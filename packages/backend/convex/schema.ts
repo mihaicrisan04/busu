@@ -1,0 +1,105 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+// GTFS-shaped transit data synced from the Tranzy API.
+// Ported from crud-project-mihaicrisan04 — see .claude/plans for the full port plan.
+export default defineSchema({
+  vehicles: defineTable({
+    vehicleId: v.optional(v.number()),
+    label: v.optional(v.string()),
+    latitude: v.optional(v.number()),
+    longitude: v.optional(v.number()),
+    timestamp: v.optional(v.string()),
+    speed: v.optional(v.number()),
+    routeId: v.optional(v.number()),
+    tripId: v.optional(v.string()),
+    vehicleType: v.optional(v.number()),
+    bikeAccessible: v.optional(v.string()),
+    wheelchairAccessible: v.optional(v.string()),
+  })
+    .index("by_label", ["label"])
+    .index("by_route", ["routeId"])
+    .index("by_trip", ["tripId"]),
+
+  routes: defineTable({
+    routeId: v.number(),
+    agencyId: v.number(),
+    routeShortName: v.string(),
+    routeLongName: v.string(),
+    routeType: v.number(), // GTFS: 0=tram, 3=bus, 11=trolleybus
+    routeColor: v.optional(v.string()),
+    routeDesc: v.optional(v.string()),
+  })
+    .index("by_route_id", ["routeId"])
+    .index("by_agency", ["agencyId"])
+    .index("by_type", ["routeType"]),
+
+  trips: defineTable({
+    routeId: v.number(),
+    tripId: v.string(),
+    tripHeadsign: v.string(),
+    directionId: v.number(), // 0 or 1
+    blockId: v.optional(v.number()),
+    shapeId: v.string(),
+    wheelchairAccessible: v.optional(v.number()),
+    bikesAllowed: v.optional(v.number()),
+  })
+    .index("by_trip_id", ["tripId"])
+    .index("by_route", ["routeId"])
+    .index("by_shape", ["shapeId"]),
+
+  shapes: defineTable({
+    shapeId: v.string(),
+    shapePtLat: v.number(),
+    shapePtLon: v.number(),
+    shapePtSequence: v.number(),
+    shapeDistTraveled: v.optional(v.number()),
+  })
+    .index("by_shape_id", ["shapeId"])
+    .index("by_shape_sequence", ["shapeId", "shapePtSequence"]),
+
+  stops: defineTable({
+    stopId: v.number(),
+    stopName: v.string(),
+    stopDesc: v.optional(v.string()),
+    stopLat: v.number(),
+    stopLon: v.number(),
+    locationType: v.optional(v.number()), // 0-4 GTFS location type
+    stopCode: v.optional(v.string()),
+  })
+    .index("by_stop_id", ["stopId"])
+    .index("by_location_type", ["locationType"]),
+
+  stopTimes: defineTable({
+    tripId: v.string(),
+    stopId: v.number(),
+    stopSequence: v.number(),
+    arrivalTime: v.optional(v.string()), // HH:MM:SS
+    departureTime: v.optional(v.string()), // HH:MM:SS
+    stopHeadsign: v.optional(v.string()),
+    pickupType: v.optional(v.number()),
+    dropOffType: v.optional(v.number()),
+    shapeDistTraveled: v.optional(v.number()),
+    timepoint: v.optional(v.number()),
+  })
+    .index("by_trip", ["tripId"])
+    .index("by_stop", ["stopId"])
+    .index("by_trip_sequence", ["tripId", "stopSequence"]),
+
+  agencies: defineTable({
+    agencyId: v.union(v.number(), v.string()),
+    agencyName: v.string(),
+    agencyUrl: v.optional(v.string()),
+    agencyTimezone: v.optional(v.string()),
+    agencyLang: v.optional(v.string()),
+  }).index("by_agency_id", ["agencyId"]),
+
+  // deviceId-based for now; moves to Clerk user IDs once auth lands
+  // (see .claude/plans/backlog/clerk-auth.md)
+  favorites: defineTable({
+    deviceId: v.string(),
+    routeId: v.number(),
+  })
+    .index("by_device", ["deviceId"])
+    .index("by_device_route", ["deviceId", "routeId"]),
+});

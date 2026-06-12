@@ -1,0 +1,24 @@
+# deps
+node_modules/
+
+# builds
+.next/
+.turbo/
+out/
+dist/
+
+# env & secrets — never commit, never read
+.env
+.env.*
+!.env.example
+
+# macOS
+.DS_Store
+
+# claude
+.claude/scratch/
+.claude/settings.local.json
+
+# misc
+*.log
+*.tsbuildinfo

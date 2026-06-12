@@ -1,0 +1,45 @@
+[tools]
+bun = "latest"
+xcodegen = "latest"
+xcbeautify = "latest"
+swiftformat = "latest"
+swiftlint = "latest"
+
+[tasks."ios:generate"]
+description = "Regenerate Busu.xcodeproj from project.yml"
+dir = "{{config_root}}/apps/ios"
+run = "xcodegen generate"
+
+[tasks."ios:build"]
+description = "Build the iOS app for the simulator (no Xcode needed)"
+dir = "{{config_root}}/apps/ios"
+run = """
+set -o pipefail
+xcodebuild -project Busu.xcodeproj -scheme Busu \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -derivedDataPath .build build | xcbeautify --quieter
+"""
+
+[tasks."ios:run"]
+description = "Build, install and launch on the iPhone 17 simulator"
+dir = "{{config_root}}/apps/ios"
+run = """
+set -o pipefail
+xcrun simctl boot "iPhone 17" 2>/dev/null || true
+open -a Simulator
+xcodebuild -project Busu.xcodeproj -scheme Busu \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -derivedDataPath .build build | xcbeautify --quieter
+xcrun simctl install booted .build/Build/Products/Debug-iphonesimulator/Busu.app
+xcrun simctl launch booted com.mihaicrisan.busucluj
+"""
+
+[tasks."ios:lsp"]
+description = "Configure xcode-build-server so SourceKit-LSP works in VS Code/Cursor"
+dir = "{{config_root}}/apps/ios"
+run = "xcode-build-server config -project Busu.xcodeproj -scheme Busu"
+
+[tasks."ios:format"]
+description = "Format and lint Swift sources"
+dir = "{{config_root}}/apps/ios"
+run = ["swiftformat Sources", "swiftlint --fix Sources"]
