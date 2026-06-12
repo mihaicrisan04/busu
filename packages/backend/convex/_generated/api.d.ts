@@ -8,7 +8,10 @@
  * @module
  */
 
+import type * as actions from "../actions.js";
 import type * as agencies from "../agencies.js";
+import type * as favorites from "../favorites.js";
+import type * as queries from "../queries.js";
 import type * as routes from "../routes.js";
 import type * as shapes from "../shapes.js";
 import type * as stopTimes from "../stopTimes.js";
@@ -39,7 +42,10 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  actions: typeof actions;
   agencies: typeof agencies;
+  favorites: typeof favorites;
+  queries: typeof queries;
   routes: typeof routes;
   shapes: typeof shapes;
   stopTimes: typeof stopTimes;
