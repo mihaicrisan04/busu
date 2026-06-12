@@ -12,44 +12,28 @@ type StopWithArrival = Doc<"stops"> & {
   sequence: number;
 };
 
-export const getRouteById = action({
-  args: { routeId: v.number() },
-  handler: async (ctx, args): Promise<Doc<"routes"> | null> => {
-    return await ctx.runQuery(api.queries.routeById, args);
-  },
-});
-
-export const getTripsForRoute = action({
-  args: { routeId: v.number() },
-  handler: async (ctx, args): Promise<Doc<"trips">[]> => {
-    return await ctx.runQuery(api.queries.tripsForRoute, args);
-  },
-});
-
-export const getShapeForTrip = action({
-  args: { shapeId: v.string() },
-  handler: async (ctx, args): Promise<Doc<"shapes">[]> => {
-    return await ctx.runQuery(api.queries.shapeForTrip, args);
-  },
-});
-
-export const getStopsForTrip = action({
-  args: { tripId: v.string() },
-  handler: async (ctx, args): Promise<StopWithArrival[]> => {
-    return await ctx.runQuery(api.queries.stopsForTrip, args);
-  },
-});
-
-export const getRouteByShortName = action({
-  args: { shortName: v.string() },
-  handler: async (ctx, args): Promise<Doc<"routes"> | null> => {
-    return await ctx.runQuery(api.queries.routeByShortName, args);
-  },
-});
+type RouteBundle = {
+  route: Doc<"routes">;
+  trips: Doc<"trips">[];
+  activeTrip: Doc<"trips"> | null;
+  shape: Doc<"shapes">[] | null;
+  stops: StopWithArrival[];
+};
 
 export const getAllRoutes = action({
   args: {},
   handler: async (ctx): Promise<Doc<"routes">[]> => {
     return await ctx.runQuery(api.queries.routes);
+  },
+});
+
+export const getRouteBundle = action({
+  args: {
+    routeId: v.number(),
+    tripId: v.optional(v.string()),
+    includeShape: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args): Promise<RouteBundle | null> => {
+    return await ctx.runQuery(api.queries.routeBundle, args);
   },
 });

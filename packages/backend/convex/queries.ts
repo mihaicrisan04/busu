@@ -1,20 +1,46 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 
-export const vehicles = query({
+// Map subscription: only displayable vehicles (in service, resolvable route,
+// has coordinates), enriched with route identity so the client never joins.
+export const liveVehicles = query({
   args: {},
   handler: async (ctx) => {
-    return await ctx.db.query("vehicles").collect();
-  },
-});
+    const [vehicles, routes] = await Promise.all([
+      ctx.db.query("vehicles").collect(),
+      ctx.db.query("routes").collect(),
+    ]);
+    const routesById = new Map(routes.map((r) => [r.routeId, r]));
 
-export const vehiclesByRoute = query({
-  args: { routeId: v.number() },
-  handler: async (ctx, { routeId }) => {
-    return await ctx.db
-      .query("vehicles")
-      .withIndex("by_route", (q) => q.eq("routeId", routeId))
-      .collect();
+    return vehicles.flatMap((vehicle) => {
+      if (
+        vehicle.routeId === undefined ||
+        vehicle.latitude === undefined ||
+        vehicle.longitude === undefined
+      ) {
+        return [];
+      }
+      const route = routesById.get(vehicle.routeId);
+      if (!route) return [];
+
+      return [
+        {
+          _id: vehicle._id,
+          label: vehicle.label,
+          latitude: vehicle.latitude,
+          longitude: vehicle.longitude,
+          timestamp: vehicle.timestamp,
+          speed: vehicle.speed,
+          routeId: vehicle.routeId,
+          tripId: vehicle.tripId,
+          routeShortName: route.routeShortName,
+          routeColor: route.routeColor,
+          routeType: route.routeType,
+          wheelchairAccessible: vehicle.wheelchairAccessible,
+          bikeAccessible: vehicle.bikeAccessible,
+        },
+      ];
+    });
   },
 });
 
@@ -25,115 +51,70 @@ export const routes = query({
   },
 });
 
-export const routeById = query({
-  args: { routeId: v.number() },
-  handler: async (ctx, { routeId }) => {
-    return await ctx.db
+// Everything the route sheet needs in one read: route + trips + the trip to
+// render (tapped vehicle's tripId if known, else direction 0) + its shape
+// (skippable on client cache hits) + its stops timeline.
+export const routeBundle = query({
+  args: {
+    routeId: v.number(),
+    tripId: v.optional(v.string()),
+    includeShape: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { routeId, tripId, includeShape }) => {
+    const route = await ctx.db
       .query("routes")
       .withIndex("by_route_id", (q) => q.eq("routeId", routeId))
       .first();
-  },
-});
+    if (!route) return null;
 
-export const routeByShortName = query({
-  args: { shortName: v.string() },
-  handler: async (ctx, { shortName }) => {
-    return await ctx.db
-      .query("routes")
-      .withIndex("by_short_name", (q) => q.eq("routeShortName", shortName))
-      .first();
-  },
-});
-
-export const routesByType = query({
-  args: { routeType: v.number() },
-  handler: async (ctx, { routeType }) => {
-    return await ctx.db
-      .query("routes")
-      .withIndex("by_type", (q) => q.eq("routeType", routeType))
-      .collect();
-  },
-});
-
-export const stops = query({
-  args: {},
-  handler: async (ctx) => {
-    return await ctx.db.query("stops").collect();
-  },
-});
-
-export const stopById = query({
-  args: { stopId: v.number() },
-  handler: async (ctx, { stopId }) => {
-    return await ctx.db
-      .query("stops")
-      .withIndex("by_stop_id", (q) => q.eq("stopId", stopId))
-      .first();
-  },
-});
-
-export const tripsForRoute = query({
-  args: { routeId: v.number() },
-  handler: async (ctx, { routeId }) => {
-    return await ctx.db
+    const trips = await ctx.db
       .query("trips")
       .withIndex("by_route", (q) => q.eq("routeId", routeId))
       .collect();
-  },
-});
 
-export const tripById = query({
-  args: { tripId: v.string() },
-  handler: async (ctx, { tripId }) => {
-    return await ctx.db
-      .query("trips")
-      .withIndex("by_trip_id", (q) => q.eq("tripId", tripId))
-      .first();
-  },
-});
+    const activeTrip =
+      trips.find((t) => t.tripId === tripId) ??
+      trips.find((t) => t.directionId === 0) ??
+      trips[0] ??
+      null;
 
-export const shapeForTrip = query({
-  args: { shapeId: v.string() },
-  handler: async (ctx, { shapeId }) => {
-    return await ctx.db
-      .query("shapes")
-      .withIndex("by_shape_sequence", (q) => q.eq("shapeId", shapeId))
-      .collect();
-  },
-});
+    if (!activeTrip) {
+      return { route, trips, activeTrip: null, shape: null, stops: [] };
+    }
 
-export const stopTimesForTrip = query({
-  args: { tripId: v.string() },
-  handler: async (ctx, { tripId }) => {
-    return await ctx.db
-      .query("stopTimes")
-      .withIndex("by_trip_sequence", (q) => q.eq("tripId", tripId))
-      .collect();
-  },
-});
+    const shape =
+      includeShape === false
+        ? null
+        : await ctx.db
+            .query("shapes")
+            .withIndex("by_shape_sequence", (q) =>
+              q.eq("shapeId", activeTrip.shapeId),
+            )
+            .collect();
 
-export const stopsForTrip = query({
-  args: { tripId: v.string() },
-  handler: async (ctx, { tripId }) => {
     const stopTimes = await ctx.db
       .query("stopTimes")
-      .withIndex("by_trip_sequence", (q) => q.eq("tripId", tripId))
+      .withIndex("by_trip_sequence", (q) => q.eq("tripId", activeTrip.tripId))
       .collect();
 
-    const stops = await Promise.all(
-      stopTimes.map(async (st) => {
-        const stop = await ctx.db
-          .query("stops")
-          .withIndex("by_stop_id", (q) => q.eq("stopId", st.stopId))
-          .first();
-        return stop
-          ? { ...stop, arrivalTime: st.arrivalTime, sequence: st.stopSequence }
-          : null;
-      }),
-    );
+    const stops = (
+      await Promise.all(
+        stopTimes.map(async (st) => {
+          const stop = await ctx.db
+            .query("stops")
+            .withIndex("by_stop_id", (q) => q.eq("stopId", st.stopId))
+            .first();
+          return stop
+            ? {
+                ...stop,
+                arrivalTime: st.arrivalTime,
+                sequence: st.stopSequence,
+              }
+            : null;
+        }),
+      )
+    ).filter((s) => s !== null);
 
-    return stops
-      .filter((s) => s !== null)
-      .sort((a, b) => a.sequence - b.sequence);
+    return { route, trips, activeTrip, shape, stops };
   },
 });
