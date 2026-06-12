@@ -32,7 +32,8 @@ export default defineSchema({
   })
     .index("by_route_id", ["routeId"])
     .index("by_agency", ["agencyId"])
-    .index("by_type", ["routeType"]),
+    .index("by_type", ["routeType"])
+    .index("by_short_name", ["routeShortName"]),
 
   trips: defineTable({
     routeId: v.number(),
@@ -93,6 +94,12 @@ export default defineSchema({
     agencyTimezone: v.optional(v.string()),
     agencyLang: v.optional(v.string()),
   }).index("by_agency_id", ["agencyId"]),
+
+  // singleton row — last time any client called activity.heartbeat;
+  // gates the realtime sync crons (see activity.ts)
+  clientActivity: defineTable({
+    lastSeenAt: v.number(),
+  }),
 
   // deviceId-based for now; moves to Clerk user IDs once auth lands
   // (see .claude/plans/backlog/clerk-auth.md)

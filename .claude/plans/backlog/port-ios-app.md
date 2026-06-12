@@ -20,6 +20,8 @@ Port `native/Busu/Busu/` from `/Users/mihai/dev/UBB/Semester5/ma/crud-project-mi
 - `Config.swift` here reads the new Convex deployment URL
 - ConvexMobile SPM dep already declared in project.yml
 - iOS 17 minimum (SwiftData)
+- **new vs source**: call the backend's `activity.heartbeat` mutation on app-foreground and every ~60s while active — the realtime sync crons are gated on it (see the transit-backend plan); without it the map shows stale vehicles
+- check whether current convex-swift supports one-shot queries — if yes, drop the backend's `actions.ts` wrappers and call queries directly
 - file-by-file port, building after each chunk via `mise run ios:build` (see ios-dev-loop skill)
 
 ## Open questions
