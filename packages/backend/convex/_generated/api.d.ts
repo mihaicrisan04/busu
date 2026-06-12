@@ -9,7 +9,9 @@
  */
 
 import type * as actions from "../actions.js";
+import type * as activity from "../activity.js";
 import type * as agencies from "../agencies.js";
+import type * as cronManager from "../cronManager.js";
 import type * as favorites from "../favorites.js";
 import type * as queries from "../queries.js";
 import type * as routes from "../routes.js";
@@ -43,7 +45,9 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   actions: typeof actions;
+  activity: typeof activity;
   agencies: typeof agencies;
+  cronManager: typeof cronManager;
   favorites: typeof favorites;
   queries: typeof queries;
   routes: typeof routes;

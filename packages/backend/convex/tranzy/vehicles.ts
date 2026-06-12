@@ -4,7 +4,12 @@ import { tranzyFetch } from "./lib";
 
 export const fetchVehicles = internalAction({
   args: {},
-  handler: async (ctx) => {
+  handler: async (ctx): Promise<{ success: boolean; count: number }> => {
+    if (!(await ctx.runQuery(internal.activity.isClientActive, {}))) {
+      console.log("no active clients; disarming realtime crons");
+      await ctx.runMutation(internal.cronManager.deregisterRealtimeCrons, {});
+      return { success: true, count: 0 };
+    }
     try {
       const vehicles = await tranzyFetch<
         Array<{
