@@ -73,6 +73,8 @@ Each step should pass `bun run typecheck` + `bun run lint`. Load the official `c
 
 ## Testing plan
 
+> Verified 2026-06-12 on a local anonymous deployment (`CONVEX_AGENT_MODE=anonymous`): typecheck/lint clean, push clean, favorites round-trip, indexed routeByShortName, and the full gating cycle (idle skip → heartbeat arms 20s crons → ticks pass the gate → self-disarm 5min after last heartbeat, static crons untouched). Live Tranzy data steps still pending — need the API key on a real dev deployment (runbook above).
+
 - `bun run typecheck` and `bun run lint` clean at every step.
 - `bunx convex dev` runs clean with the component installed.
 - From the dashboard (dev deployment): run each `tranzy/*` fetch action once manually; tables fill with plausible counts (routes ≈ dozens, stops/trips ≈ thousands, shapes ≈ tens of thousands via `initShapes`).
