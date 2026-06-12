@@ -9,6 +9,9 @@ Busu Cluj — real-time public transport tracking for Cluj-Napoca (live GTFS dat
 | `working-with-plans` | starting, saving, or resuming any non-trivial piece of work |
 | `commits-and-prs` | writing any commit or PR, creating branches |
 | `ios-dev-loop` | building/running/testing/debugging `apps/ios` — never open Xcode for routine work |
+| `convex` (official) | writing any Convex function, schema, or component code |
+| `clerk` (official) | Clerk auth integration work |
+| `swiftui-expert-skill` | writing SwiftUI views/state management |
 
 Reference docs: `.claude/docs/` (`stack-decisions.md` — why Clerk/Polar/XcodeGen/bun). Shipped plans archive: `.claude/docs/shipped/`.
 

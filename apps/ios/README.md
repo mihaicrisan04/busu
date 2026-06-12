@@ -8,6 +8,7 @@ Day-to-day development happens in your editor + terminal. Xcode is only for Inst
 
 ```bash
 mise install            # once: xcodegen, xcbeautify, swiftformat, swiftlint
+xcodebuild -downloadPlatform iOS   # once per Xcode update: simulator runtime
 mise run ios:generate   # project.yml -> Busu.xcodeproj
 mise run ios:build      # build for simulator, pretty output
 mise run ios:run        # build + install + launch on iPhone 17 simulator

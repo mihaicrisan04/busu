@@ -15,23 +15,25 @@ description = "Build the iOS app for the simulator (no Xcode needed)"
 dir = "{{config_root}}/apps/ios"
 run = """
 set -o pipefail
+UDID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {gsub(/ /, "", $2); print $2; exit}')
 xcodebuild -project Busu.xcodeproj -scheme Busu \
-  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -destination "id=$UDID" \
   -derivedDataPath .build build | xcbeautify --quieter
 """
 
 [tasks."ios:run"]
-description = "Build, install and launch on the iPhone 17 simulator"
+description = "Build, install and launch on the first available iPhone simulator"
 dir = "{{config_root}}/apps/ios"
 run = """
 set -o pipefail
-xcrun simctl boot "iPhone 17" 2>/dev/null || true
+UDID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {gsub(/ /, "", $2); print $2; exit}')
+xcrun simctl boot "$UDID" 2>/dev/null || true
 open -a Simulator
 xcodebuild -project Busu.xcodeproj -scheme Busu \
-  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -destination "id=$UDID" \
   -derivedDataPath .build build | xcbeautify --quieter
-xcrun simctl install booted .build/Build/Products/Debug-iphonesimulator/Busu.app
-xcrun simctl launch booted com.mihaicrisan.busucluj
+xcrun simctl install "$UDID" .build/Build/Products/Debug-iphonesimulator/Busu.app
+xcrun simctl launch "$UDID" com.mihaicrisan.busucluj
 """
 
 [tasks."ios:lsp"]
