@@ -34,6 +34,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
       configs:
         debug:
-          # hot reload via Inject/InjectionIII; harmless when unused
-          OTHER_LDFLAGS: -Xlinker -interposable
+          # NOTE: -interposable (Inject hot reload) breaks dyld binding of
+          # ConvexMobile's Rust FFI weak symbols -> crash at launch; keep it off
           EMIT_FRONTEND_COMMAND_LINES: YES
