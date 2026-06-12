@@ -1,6 +1,6 @@
 # Port the SwiftUI app from the uni project
 
-> **Status:** in-progress · **Updated:** 2026-06-12
+> **Status:** shipped · **Updated:** 2026-06-12
 
 ## Goal
 
