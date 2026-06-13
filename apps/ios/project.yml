@@ -8,7 +8,7 @@ options:
 packages:
   ConvexMobile:
     url: https://github.com/get-convex/convex-swift
-    from: "0.4.0"
+    from: "0.8.1"
 
 targets:
   Busu:
@@ -34,6 +34,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
       configs:
         debug:
-          # hot reload via Inject/InjectionIII; harmless when unused
-          OTHER_LDFLAGS: -Xlinker -interposable
+          # NOTE: -interposable (Inject hot reload) breaks dyld binding of
+          # ConvexMobile's Rust FFI weak symbols -> crash at launch; keep it off
           EMIT_FRONTEND_COMMAND_LINES: YES
