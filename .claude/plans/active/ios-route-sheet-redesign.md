@@ -110,6 +110,12 @@ Likely tweak-after-seeing-it-run: purple hexes, spotlight glow strength, the
 
 ### Step 1 — Home sheet (`HomeSheet`, replaces `FavoritesSheet`)
 
+> **Superseded (2026-06-13):** the home surface is moving to a map-first
+> `TabView` with a dedicated search tab (custom keypad in a sheet) — see
+> `backlog/ios-tab-navigation.md`. The built `HomeSheet` (search button +
+> favourites) is interim until that lands. Everything else in this plan
+> (route detail, schedule timeline, stops, settings, palette) stays.
+
 Collapsed peek shows, top-to-bottom:
 
 ```
