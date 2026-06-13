@@ -34,8 +34,7 @@ final class LocalRoute {
     }
 
     var color: Color {
-        guard let hex = routeColor else { return .blue }
-        return Color(hex: hex)
+        Color.forRouteType(routeType)
     }
 
     var typeLabel: String {

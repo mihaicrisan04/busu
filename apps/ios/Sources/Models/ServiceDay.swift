@@ -1,0 +1,56 @@
+import Foundation
+
+/// CTP service days — the three timetable tabs. Raw values match the scraped
+/// `schedules.serviceDay` ("lv"/"s"/"d").
+enum ServiceDay: String, CaseIterable, Identifiable {
+    case weekday = "lv"
+    case saturday = "s"
+    case sunday = "d"
+
+    var id: String { rawValue }
+
+    var shortLabel: String {
+        switch self {
+        case .weekday: "Mon–Fri"
+        case .saturday: "Sat"
+        case .sunday: "Sun"
+        }
+    }
+
+    /// Today's service day in the device calendar. (CTP runs the Sunday schedule
+    /// on public holidays, but the CSVs don't encode holidays — out of scope.)
+    static var current: ServiceDay {
+        switch Calendar.current.component(.weekday, from: Date()) {
+        case 1: .sunday // Calendar weekday: 1 = Sunday
+        case 7: .saturday // 7 = Saturday
+        default: .weekday
+        }
+    }
+}
+
+/// One "HH:MM" departure, parsed for hour-grouping and past/future comparison.
+/// Hours may exceed 23 for after-midnight runs; comparisons still hold.
+struct Departure: Identifiable, Hashable {
+    let hour: Int
+    let minute: Int
+
+    var id: Int { minutesOfDay }
+    var minutesOfDay: Int { hour * 60 + minute }
+    var text: String { String(format: "%02d:%02d", hour, minute) }
+
+    init?(_ raw: String) {
+        let parts = raw.split(separator: ":")
+        guard parts.count >= 2, let h = Int(parts[0]), let m = Int(parts[1]) else {
+            return nil
+        }
+        hour = h
+        minute = m
+    }
+}
+
+extension [String] {
+    /// Parse + sort raw "HH:MM" strings into `Departure`s.
+    var departures: [Departure] {
+        compactMap(Departure.init).sorted { $0.minutesOfDay < $1.minutesOfDay }
+    }
+}

@@ -93,6 +93,31 @@ final class TransitDataRepository: ObservableObject {
         }
     }
 
+    // MARK: - Schedule (Cached, Like Shapes)
+
+    /// Day-split timetable for a line. Cache-first with a weekly TTL; on a
+    /// network failure or empty result, falls back to whatever is cached
+    /// (possibly stale, possibly empty for lines CTP doesn't publish).
+    func fetchRouteSchedule(routeShortName: String) async -> [PlainSchedule] {
+        if await syncManager.isScheduleFresh(routeShortName) {
+            return await syncManager.getCachedSchedule(routeShortName)
+        }
+        do {
+            let rows: [PlainSchedule] = try await convex.action(
+                "actions:getRouteSchedule",
+                with: ["routeShortName": routeShortName]
+            )
+            if rows.isEmpty {
+                return await syncManager.getCachedSchedule(routeShortName)
+            }
+            await syncManager.cacheSchedule(routeShortName, rows: rows)
+            return rows
+        } catch {
+            print("❌ Failed to fetch schedule: \(error)")
+            return await syncManager.getCachedSchedule(routeShortName)
+        }
+    }
+
     // MARK: - Shape Cache
 
     func areShapesCached(_ shapeIds: [String]) async -> Bool {

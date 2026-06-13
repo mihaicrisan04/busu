@@ -28,8 +28,7 @@ final class FavoriteRoute {
     }
 
     var color: Color {
-        guard let hex = routeColor else { return .blue }
-        return Color(hex: hex)
+        Color.forRouteType(routeType)
     }
 
     var typeIcon: String {

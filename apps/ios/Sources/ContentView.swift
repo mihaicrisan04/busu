@@ -6,8 +6,9 @@ struct ContentView: View {
     @EnvironmentObject private var favorites: FavoritesManager
     @StateObject private var mapVM = MapViewModel()
 
-    @State private var sheetDetent: PresentationDetent = .fraction(0.15)
+    @State private var sheetDetent: PresentationDetent = .height(190)
     @State private var navigationPath = NavigationPath()
+    @State private var showSettings = false
 
     var body: some View {
         TransitMapView(
@@ -32,10 +33,13 @@ struct ContentView: View {
                         }
                     }
             }
-            .presentationDetents([.fraction(0.15), .medium, .large], selection: $sheetDetent)
+            .presentationDetents([.height(190), .medium, .large], selection: $sheetDetent)
             .presentationDragIndicator(.hidden)
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             .interactiveDismissDisabled()
+            .sheet(isPresented: $showSettings) {
+                SettingsView()
+            }
         }
         .task {
             mapVM.bind(to: repository)
@@ -52,6 +56,8 @@ struct ContentView: View {
                 bundle: mapVM.bundle,
                 vehicle: mapVM.selectedVehicle,
                 stops: mapVM.routeStops,
+                schedule: mapVM.schedule,
+                liveCount: mapVM.vehicles.count,
                 isLoading: mapVM.isLoadingDetails,
                 isFavorite: favorites.isFavorite(routeId: selection.routeId),
                 onToggleFavorite: {
@@ -65,11 +71,15 @@ struct ContentView: View {
                 },
                 onClose: {
                     mapVM.clearSelection()
-                    sheetDetent = .fraction(0.15)
+                    sheetDetent = .height(190)
                 }
             )
+            .id(selection.routeId)
         } else {
-            FavoritesSheet(onShowAllRoutes: { navigationPath.append("allRoutes") }) { favorite in
+            HomeSheet(
+                onSearch: { navigationPath.append("allRoutes") },
+                onOpenSettings: { showSettings = true }
+            ) { favorite in
                 mapVM.selectFavorite(favorite)
                 sheetDetent = .medium
             }
