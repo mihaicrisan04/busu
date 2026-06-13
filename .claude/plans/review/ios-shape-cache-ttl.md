@@ -39,9 +39,12 @@ Introduce a TTL and treat "cached" as "cached AND fresh":
 - `isShapeFresh(_ shapeId:)` → metadata exists AND
   `now - downloadedAt < shapeCacheTTL`.
 - In `MapViewModel.loadDetails`, the cache probe uses `isShapeFresh` instead of
-  `isShapeCached`: stale or missing → fetch with `includeShape: true` and
+  `isShapeCached`: stale or missing → fetch with `includeShapes: true` and
   re-cache (which refreshes `downloadedAt`); fresh → serve from cache, skip the
   payload.
+- **Both directions** (`ios-route-polyline.md`) → a route caches **2** shapes,
+  one per direction; the probe must find **both** fresh to skip the payload,
+  otherwise fetch shapes and re-cache. Each shape's `downloadedAt` is independent.
 - `cacheShape` already overwrites points + bumps `downloadedAt`, so a refresh is
   just "fetch with shape, then cacheShape" — no new write path.
 

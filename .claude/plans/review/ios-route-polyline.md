@@ -1,17 +1,18 @@
-# Show the route polyline when a bus is tapped
+# Show the route polyline(s) when a bus is tapped
 
 > **Status:** in-review · **Updated:** 2026-06-13
 
 ## Goal
 
-Tap a bus → draw the line it rides on as a colored polyline on the map. Get the
-points from the GTFS relations, render them in order, clear/swap cleanly on
-selection change.
+Tap a bus → draw the route's line on the map. Show **both directions**: the
+direction the bus is travelling at full opacity, the opposite direction dimmed.
+Get the points from the GTFS relations, render them in sequence order,
+clear/swap cleanly on selection change.
 
-Part of the active refactor (`.claude/plans/active/ios-route-selection-refactor.md`);
-carved out as a focused, reviewable plan. **Most of this already exists,
-uncommitted, on `mihai/bus-route-selection-refactor`** — this doc is the design
-record + the decisions + the manual verification checklist.
+Part of the active refactor (`.claude/plans/active/ios-route-selection-refactor.md`).
+The single-direction version is already implemented uncommitted on
+`mihai/bus-route-selection-refactor`; **both-directions is new work** (backend
+bundle + client render change).
 
 ## Context — the data path
 
@@ -22,58 +23,82 @@ vehicle (tapped) ──tripId──▶ trips ──shapeId──▶ shapes   (or
                   └─routeId─▶ routes            (polyline color = routeColor)
 ```
 
-Cluj convention: `tripId == "{routeId}_{directionId}"` and `shapeId == tripId`,
-so a bus on `82_0` rides shape `82_0`. Verified on dev: route 82 → 322 points,
-sequence-ordered.
+A route has **2 trips** (directions 0 and 1), each with its own `shapeId`. Cluj
+convention: `tripId == "{routeId}_{directionId}"` and `shapeId == tripId`, so a
+route has shapes `{routeId}_0` and `{routeId}_1`. Verified on dev: route 82 →
+trips `82_0`/`82_1`, ~322 points each, sequence-ordered.
 
 Relevant files: `packages/backend/convex/queries.ts` (`routeBundle`),
+`apps/ios/Sources/Models/RouteBundle.swift` (DTO),
 `apps/ios/Sources/ViewModels/MapViewModel.swift` (`loadDetails`),
 `apps/ios/Sources/Views/TransitMapView.swift` (`updateOverlay`, `ColoredPolyline`),
 `apps/ios/Sources/Services/{TransitDataRepository,SyncManager}.swift`.
 
 ## Approach
 
-- **Backend**: `queries:routeBundle` already returns `{ route, trips, activeTrip,
-  shape, stops }` in one read. `activeTrip` resolves to the tapped vehicle's
-  `tripId`, else direction 0. `shape` = the active trip's points ordered by
-  `shapePtSequence`. `includeShape:false` skips the heavy payload on cache hits.
-- **Client** (`MapViewModel.loadDetails`): cache-probe → fetch bundle → cache
-  points into SwiftData (`LocalShape`) → publish `routeShape`.
-- **Render** (`TransitMapView.updateOverlay`): one `ColoredPolyline` tinted with
-  the route color, drawn `aboveRoads`; removed and replaced on selection change.
+- **Backend** — extend `queries:routeBundle` to return **both directions'**
+  shapes instead of just the active one. Iterate the route's `trips`, fetch each
+  trip's shape (ordered by `shapePtSequence`), return:
+  ```
+  { route, trips, activeTrip, shapes: [{ tripId, directionId, shapeId, points }], stops }
+  ```
+  `activeTrip` still identifies the full-opacity line (tapped vehicle's `tripId`,
+  else direction 0). `stops` stays the active trip's timeline only — the sheet is
+  about the bus you tapped; only the *map* shows both lines. Rename the
+  `includeShape` arg to `includeShapes` (still skips the heavy points payload when
+  the client has them cached).
+- **Client** — `MapViewModel` holds an ordered list of route shapes plus which is
+  active. Cache each shape in SwiftData keyed by its own `shapeId` (already works;
+  now 2 rows of metadata per route). Publish `[(coords, isActive)]`.
+- **Render** (`TransitMapView`) — draw **2 `ColoredPolyline`s**:
+  - inactive direction first (drawn underneath), route color at **~0.35 opacity**;
+  - active direction on top, full opacity.
+  Add an `alpha`/`isActive` flag to `ColoredPolyline` and apply
+  `strokeColor.withAlphaComponent(...)` in `rendererFor`. Remove/replace **both**
+  overlays on selection change.
 
-## Decisions (per "go with your recommendation")
+## Decisions
 
-1. **One direction, not both** — draw the *active trip's* shape (the direction
-   the bus is travelling). "The line it rides on." Both-directions is the
-   deferred direction-toggle (refactor open question 4).
-2. **Keep the shape bundled in `routeBundle`** — one round-trip for the whole
-   sheet; no dedicated `shapeForRoute` query. The header already paints instantly
-   from the enriched vehicle, so shape + stops arriving together is fine.
-3. **Safe-case for missing shapes** — in practice every route has shapes, but if
-   `activeTrip` is nil or `shape` is empty: no polyline, sheet still renders, no
-   crash. (Guarded already: `guard let trip = bundle.activeTrip else { return }`
-   and `guard !shape.isEmpty` in `updateOverlay`.)
+1. **Both directions, inactive dimmed** — active = full opacity on top; opposite
+   direction = same route color at ~0.35 opacity underneath. (Optional polish:
+   slightly thinner inactive line — decide visually.)
+2. **Keep shapes bundled in `routeBundle`** — one round-trip for the whole sheet;
+   no dedicated `shapeForRoute` query.
+3. **Safe-case for missing shapes** — every route has shapes in practice, but if a
+   trip has no shape rows, draw the one(s) that exist; if none, no polyline and
+   the sheet still renders. Route with only one trip → draw just that direction.
 
-## Implementation status
+## Implementation steps (commit-sized)
 
-Already implemented on the branch (uncommitted). Remaining = review + verify, no
-new code expected unless verification turns something up. Caching strategy
-(permanent vs TTL refresh) is split into its own plan — see
-`ios-shape-cache-ttl.md`.
+1. **Backend**: `routeBundle` returns `shapes: [{tripId, directionId, shapeId,
+   points}]` for all trips; `includeShape` → `includeShapes`. `bun run typecheck`;
+   verify on dev (`convex run`).
+2. **iOS DTO**: `RouteBundle.shape` → `shapes: [TripShape]?` (each `{tripId,
+   directionId, shapeId, points:[PlainShapePoint]}`). Build.
+3. **iOS state/render**: `MapViewModel` publishes both shapes + active flag;
+   cache both; `TransitMapView` draws 2 opacity-layered polylines; `ColoredPolyline`
+   gains an alpha/active flag. Build.
+4. Manual verify.
 
 ## Risks / edge cases
 
-- Cache probe guesses `"{routeId}_0"` when the vehicle has no `tripId`; if
-  `activeTrip.shapeId` differs, a one-time refetch-with-shape covers it.
-- Polyline must clear on close and swap when switching routes without closing.
-- Route with trips but no shape rows → no polyline, sheet still renders.
+- **~2× shape payload** per route on a cold tap — mitigated by the SwiftData cache
+  + TTL (`ios-shape-cache-ttl.md`); the `includeShapes:false` path skips it once
+  both are cached+fresh.
+- **Cache probe**: skip the payload only when **both** directions are cached/fresh;
+  otherwise fetch with shapes and re-cache.
+- **Z-order**: add inactive overlay before active so the active line sits on top
+  (or use `MKOverlayLevel`).
+- Polyline(s) must clear on close and swap cleanly when switching routes without
+  closing.
+- Route with one trip/direction → draw only that line, no crash.
 
 ## Testing plan (manual — user runs the simulator)
 
-- Tap a bus → its line draws in the route color, following the streets; the stops
-  timeline matches the line.
-- Tap a bus on another route → old line clears, new one draws.
+- Tap a bus → **two** lines in the route color; the bus's direction is solid, the
+  opposite is faint; both follow the streets; stops timeline matches the active
+  direction.
+- Tap a bus on another route → both old lines clear, new pair draws.
 - Re-tap the same route → served from `LocalShape` cache, no heavy refetch.
-- Backend: `bunx convex run queries:routeBundle '{"routeId":82}'` → sequence-
-  ordered `shape` of ~322 points.
+- Backend: `bunx convex run queries:routeBundle '{"routeId":82}'` → `shapes` has 2
+  entries (dir 0/1), each sequence-ordered (~322 pts), and `activeTrip` set.
