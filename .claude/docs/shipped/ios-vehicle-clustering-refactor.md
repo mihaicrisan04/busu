@@ -1,6 +1,6 @@
 # Vehicle clustering — refinement & refactor
 
-> **Status:** in-progress · **Updated:** 2026-06-13 · **Branch:** `mihai/bus-vehicle-clustering-refactor`
+> **Status:** shipped · **Updated:** 2026-06-13 · **Branch:** `mihai/bus-vehicle-clustering-refactor` (PR pending)
 
 ## Goal
 
