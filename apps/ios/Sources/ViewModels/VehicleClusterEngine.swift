@@ -1,0 +1,112 @@
+import CoreLocation
+import MapKit
+
+/// One thing the map draws: either a lone vehicle or a grouped cluster.
+/// `id` is stable across ticks — a solo keeps its vehicle id, a cluster keeps
+/// the id of its lowest-id member — so the renderer can diff and move/animate
+/// instead of churning.
+enum ClusterItem: Identifiable {
+    case vehicle(Vehicle)
+    case cluster(id: String, coordinate: CLLocationCoordinate2D, members: [Vehicle])
+
+    var id: String {
+        switch self {
+        case let .vehicle(vehicle): "v-\(vehicle.id)"
+        case let .cluster(id, _, _): id
+        }
+    }
+}
+
+/// Pure, view-free clustering. Distance-based (the canonical Google-Maps-Utils
+/// `NonHierarchicalDistanceBasedAlgorithm`): walk the vehicles in a fixed order,
+/// and for each one not yet taken, start a cluster and absorb every other vehicle
+/// within `clusterRadius` *screen points*. Because the radius is screen-space
+/// (converted through the current zoom), the same patch of screen always groups
+/// the same way — dense areas collapse when zoomed out, resolve into individuals
+/// when zoomed in. Unlike a grid, this guarantees cluster seeds end up more than
+/// a radius apart, so bubbles don't pile on top of each other.
+///
+/// No MapKit auto-clustering, no `clusteringIdentifier`, so there's no
+/// MapKit-managed cluster table to race with our coordinate writes — this class
+/// is the model step (algorithm), kept fully separate from the renderer.
+struct VehicleClusterEngine {
+    /// Merge distance in screen points: two dots whose on-screen centers fall
+    /// within this of a cluster seed group together. ~a couple of dot-widths, so
+    /// markers that would visually touch collapse.
+    var clusterRadius: Double = 76
+
+    /// How far past the visible rect we still render, as a fraction of the rect
+    /// on each edge (0.5 → render a viewport-and-a-half). Keeps clusters stable
+    /// as the user pans a little without re-fetching off-screen vehicles.
+    var cullMargin: Double = 0.5
+
+    /// - Parameters:
+    ///   - vehicles: the snapshot to lay out.
+    ///   - mapRect: the map's current `visibleMapRect`.
+    ///   - zoomScale: screen points per map point (`mapView.bounds.width /
+    ///     visibleMapRect.size.width`) — converts the pt-based `clusterRadius`
+    ///     into a map-point distance at the current zoom.
+    func clusterItems(for vehicles: [Vehicle], in mapRect: MKMapRect, zoomScale: Double) -> [ClusterItem] {
+        guard zoomScale > 0 else { return vehicles.map { .vehicle($0) } }
+
+        // grow the visible rect by the cull margin on every edge
+        let pad = mapRect.size.width * cullMargin
+        let padY = mapRect.size.height * cullMargin
+        let visible = mapRect.insetBy(dx: -pad, dy: -padY)
+
+        // merge distance in map points: a fixed screen distance ÷ the current zoom
+        let radius = clusterRadius / zoomScale
+        guard radius > 0 else { return vehicles.map { .vehicle($0) } }
+        let radiusSq = radius * radius
+
+        // visible vehicles, projected, in a deterministic (id) order — so the
+        // same seeds win every tick and cluster identity stays put (no flicker)
+        let points = vehicles
+            .filter { visible.contains(MKMapPoint($0.coordinate)) }
+            .sorted { $0.id < $1.id }
+            .map { (vehicle: $0, point: MKMapPoint($0.coordinate)) }
+
+        var taken = [Bool](repeating: false, count: points.count)
+        var items: [ClusterItem] = []
+
+        for i in points.indices where !taken[i] {
+            taken[i] = true
+            let seed = points[i].point
+            var members = [points[i].vehicle]
+
+            for j in points.indices where j > i && !taken[j] {
+                let dx = points[j].point.x - seed.x
+                let dy = points[j].point.y - seed.y
+                if dx * dx + dy * dy <= radiusSq {
+                    taken[j] = true
+                    members.append(points[j].vehicle)
+                }
+            }
+
+            if members.count == 1 {
+                items.append(.vehicle(members[0]))
+            } else {
+                // members are already in id order; key on the lowest (unique
+                // across clusters, since each vehicle joins exactly one)
+                items.append(.cluster(
+                    id: "c-\(members[0].id)",
+                    coordinate: Self.centroid(of: members),
+                    members: members
+                ))
+            }
+        }
+        return items
+    }
+
+    private static func centroid(of vehicles: [Vehicle]) -> CLLocationCoordinate2D {
+        // average in projected map space so the point sits visually centered
+        var x = 0.0, y = 0.0
+        for vehicle in vehicles {
+            let point = MKMapPoint(vehicle.coordinate)
+            x += point.x
+            y += point.y
+        }
+        let count = Double(vehicles.count)
+        return MKMapPoint(x: x / count, y: y / count).coordinate
+    }
+}
