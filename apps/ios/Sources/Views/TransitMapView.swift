@@ -4,10 +4,9 @@ import SwiftUI
 
 struct TransitMapView: UIViewRepresentable {
     let vehicles: [Vehicle]
-    let selectedVehicle: Vehicle?
+    let selectedVehicleId: String?
     let routeShape: [CLLocationCoordinate2D]
-    let selectedRoute: LocalRoute?
-    let routeMap: [Int: LocalRoute]
+    let selectionColor: Color?
     @Binding var region: MKCoordinateRegion
     @Binding var shouldCenter: Bool
     let onVehicleTap: (Vehicle) -> Void
@@ -25,10 +24,13 @@ struct TransitMapView: UIViewRepresentable {
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
-        context.coordinator.routeMap = routeMap
-        context.coordinator.selectedRoute = selectedRoute
-        context.coordinator.updateAnnotations(on: map, vehicles: vehicles, selected: selectedVehicle)
-        context.coordinator.updateOverlay(on: map, shape: routeShape, color: selectedRoute?.color ?? .blue)
+        context.coordinator.updateAnnotations(
+            on: map,
+            vehicles: vehicles,
+            selectedId: selectedVehicleId,
+            selectionColor: selectionColor
+        )
+        context.coordinator.updateOverlay(on: map, shape: routeShape, color: selectionColor ?? .blue)
 
         if shouldCenter {
             DispatchQueue.main.async {
@@ -44,8 +46,6 @@ struct TransitMapView: UIViewRepresentable {
 
     class Coordinator: NSObject, MKMapViewDelegate {
         let parent: TransitMapView
-        var routeMap: [Int: LocalRoute] = [:]
-        var selectedRoute: LocalRoute?
         private var currentAnnotations: [String: VehicleAnnotation] = [:]
         private var currentPolyline: MKPolyline?
 
@@ -53,42 +53,61 @@ struct TransitMapView: UIViewRepresentable {
             self.parent = parent
         }
 
-        func updateAnnotations(on map: MKMapView, vehicles: [Vehicle], selected: Vehicle?) {
-            let validVehicles = vehicles.filter { $0.coordinate != nil }
-            let newIds = Set(validVehicles.map { $0.id })
+        func updateAnnotations(
+            on map: MKMapView,
+            vehicles: [Vehicle],
+            selectedId: String?,
+            selectionColor: Color?
+        ) {
+            let newIds = Set(vehicles.map { $0.id })
             let existingIds = Set(currentAnnotations.keys)
 
-            let toRemove = existingIds.subtracting(newIds)
-            let toAdd = newIds.subtracting(existingIds)
-            let toUpdate = existingIds.intersection(newIds)
-
-            for id in toRemove {
-                if let annotation = currentAnnotations.removeValue(forKey: id) {
-                    map.removeAnnotation(annotation)
-                }
+            // phase 1: removes + adds — these trigger MapKit's cluster recompute
+            let removed = existingIds.subtracting(newIds).compactMap {
+                currentAnnotations.removeValue(forKey: $0)
+            }
+            if !removed.isEmpty {
+                map.removeAnnotations(removed)
             }
 
-            for vehicle in validVehicles where toAdd.contains(vehicle.id) {
-                let shortName = routeMap[vehicle.routeId ?? 0]?.shortName
-                let annotation = VehicleAnnotation(vehicle: vehicle, routeShortName: shortName)
+            var added: [VehicleAnnotation] = []
+            for vehicle in vehicles where !existingIds.contains(vehicle.id) {
+                let annotation = VehicleAnnotation(vehicle: vehicle)
                 currentAnnotations[vehicle.id] = annotation
-                map.addAnnotation(annotation)
+                added.append(annotation)
+            }
+            if !added.isEmpty {
+                map.addAnnotations(added)
             }
 
-            for vehicle in validVehicles where toUpdate.contains(vehicle.id) {
-                if let annotation = currentAnnotations[vehicle.id], let coord = vehicle.coordinate {
+            let updates = vehicles.filter { existingIds.contains($0.id) }
+
+            // phase 2: coordinate mutations deferred one runloop turn so their KVO
+            // cascade never overlaps the cluster recompute from phase 1 — MapKit
+            // crashes with a mutated-while-enumerating NSConcreteHashTable otherwise
+            DispatchQueue.main.async { [self] in
+                for vehicle in updates {
+                    guard let annotation = currentAnnotations[vehicle.id] else { continue }
                     annotation.vehicle = vehicle
-                    annotation.routeShortName = routeMap[vehicle.routeId ?? 0]?.shortName
-                    UIView.animate(withDuration: 0.3) {
-                        annotation.coordinate = coord
+
+                    let coordinate = vehicle.coordinate
+                    if annotation.coordinate.latitude != coordinate.latitude
+                        || annotation.coordinate.longitude != coordinate.longitude {
+                        UIView.animate(withDuration: 0.3) {
+                            annotation.coordinate = coordinate
+                        }
+                    }
+
+                    // refresh visible badges in place — they otherwise update only on dequeue
+                    if let view = map.view(for: annotation) as? VehicleAnnotationView {
+                        view.configure(vehicle: vehicle)
                     }
                 }
-            }
 
-            for (_, annotation) in currentAnnotations {
-                if let view = map.view(for: annotation) as? VehicleAnnotationView {
-                    let isSelected = selected?.id == annotation.vehicle.id
-                    view.setSelected(isSelected, routeColor: selectedRoute?.color)
+                for (_, annotation) in currentAnnotations {
+                    if let view = map.view(for: annotation) as? VehicleAnnotationView {
+                        view.setSelected(annotation.vehicle.id == selectedId, routeColor: selectionColor)
+                    }
                 }
             }
         }
@@ -121,7 +140,7 @@ struct TransitMapView: UIViewRepresentable {
             if let vehicle = annotation as? VehicleAnnotation {
                 let view = map.dequeueReusableAnnotationView(withIdentifier: VehicleAnnotationView.id, for: annotation) as? VehicleAnnotationView
                     ?? VehicleAnnotationView(annotation: vehicle, reuseIdentifier: VehicleAnnotationView.id)
-                view.configure(vehicle: vehicle.vehicle, routeShortName: vehicle.routeShortName)
+                view.configure(vehicle: vehicle.vehicle)
                 return view
             }
 
@@ -159,13 +178,11 @@ struct TransitMapView: UIViewRepresentable {
 
 class VehicleAnnotation: MKPointAnnotation {
     var vehicle: Vehicle
-    var routeShortName: String?
 
-    init(vehicle: Vehicle, routeShortName: String? = nil) {
+    init(vehicle: Vehicle) {
         self.vehicle = vehicle
-        self.routeShortName = routeShortName
         super.init()
-        coordinate = vehicle.coordinate ?? CLLocationCoordinate2D()
+        coordinate = vehicle.coordinate
     }
 }
 
@@ -173,7 +190,6 @@ class VehicleAnnotationView: MKAnnotationView {
     static let id = "Vehicle"
 
     private let circleView = UIView()
-    private let iconView = UIImageView()
     private let labelView = UILabel()
     private var isSelectedState = false
 
@@ -194,18 +210,12 @@ class VehicleAnnotationView: MKAnnotationView {
         circleView.layer.shadowOpacity = 0.15
         addSubview(circleView)
 
-        iconView.frame = CGRect(x: 8, y: 8, width: 20, height: 20)
-        iconView.contentMode = .scaleAspectFit
-        iconView.tintColor = .label
-        circleView.addSubview(iconView)
-
         labelView.frame = CGRect(x: 0, y: 0, width: 36, height: 36)
         labelView.textAlignment = .center
         labelView.font = .systemFont(ofSize: 12, weight: .bold)
         labelView.textColor = .label
         labelView.adjustsFontSizeToFitWidth = true
         labelView.minimumScaleFactor = 0.6
-        labelView.isHidden = false
         circleView.addSubview(labelView)
     }
 
@@ -214,16 +224,16 @@ class VehicleAnnotationView: MKAnnotationView {
         fatalError()
     }
 
-    func configure(vehicle: Vehicle, routeShortName: String? = nil) {
+    func configure(vehicle: Vehicle) {
         clusteringIdentifier = "vehicle-cluster"
-        iconView.isHidden = true
-        labelView.isHidden = false
-        labelView.text = routeShortName ?? vehicle.label ?? "?"
-        labelView.textColor = routeColor(for: vehicle)
+        labelView.text = vehicle.routeShortName
+        if !isSelectedState {
+            labelView.textColor = routeColor(for: vehicle)
+        }
     }
 
     private func routeColor(for vehicle: Vehicle) -> UIColor {
-        switch vehicle.vehicleType {
+        switch vehicle.routeType {
         case 0: return .systemPurple
         case 3: return .systemBlue
         case 11: return .systemGreen
@@ -232,6 +242,7 @@ class VehicleAnnotationView: MKAnnotationView {
     }
 
     func setSelected(_ selected: Bool, routeColor: Color?) {
+        guard selected != isSelectedState else { return }
         isSelectedState = selected
 
         UIView.animate(withDuration: 0.2) {
@@ -376,18 +387,14 @@ class ClusterAnnotationView: MKAnnotationView {
         label.textAlignment = .center
         label.font = .systemFont(ofSize: size * 0.4, weight: .bold)
         label.textColor = routeColor(for: annotation.vehicle)
-        label.text = routeLabel(for: annotation)
+        label.text = annotation.vehicle.routeShortName
         bubble.addSubview(label)
 
         return bubble
     }
 
-    private func routeLabel(for annotation: VehicleAnnotation) -> String {
-        annotation.routeShortName ?? annotation.vehicle.label ?? "?"
-    }
-
     private func routeColor(for vehicle: Vehicle) -> UIColor {
-        switch vehicle.vehicleType {
+        switch vehicle.routeType {
         case 0: return .systemPurple
         case 3: return .systemBlue
         case 11: return .systemGreen

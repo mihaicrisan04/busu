@@ -1,11 +1,12 @@
 import SwiftUI
 
 struct RouteSheet: View {
-    let vehicle: Vehicle
+    let selection: RouteSelection
     let route: LocalRoute?
+    let bundle: RouteBundle?
+    let vehicle: Vehicle?
     let stops: [PlainStopWithTime]
     let isLoading: Bool
-    let isDownloadingShape: Bool
     let isFavorite: Bool
     let onToggleFavorite: () -> Void
     let onClose: () -> Void
@@ -14,21 +15,20 @@ struct RouteSheet: View {
         VStack(spacing: 0) {
             handle
             header
-            if let route = route {
-                vehicleInfo
-                if isDownloadingShape {
-                    downloadingShape
-                }
-                Divider()
-                if isLoading && stops.isEmpty {
-                    loadingStops
-                } else {
-                    stopsList(color: route.color)
-                }
+            vehicleInfo
+            Divider()
+            if isLoading, stops.isEmpty {
+                loadingStops
+            } else if stops.isEmpty {
+                scheduleUnavailable
             } else {
-                loadingHeader
+                stopsList
             }
         }
+    }
+
+    private var longName: String? {
+        bundle?.route.routeLongName ?? route?.longName
     }
 
     private var handle: some View {
@@ -40,16 +40,18 @@ struct RouteSheet: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 12) {
-            if let route = route {
-                routeBadge(route)
-                routeInfo(route)
-            } else {
-                ProgressView()
-                    .frame(width: 56, height: 56)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Loading...")
-                        .font(.headline)
-                    Text(vehicle.label ?? "Vehicle")
+            Text(selection.shortName)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundColor(.white)
+                .frame(width: 56, height: 56)
+                .background(selection.color)
+                .cornerRadius(12)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(longName ?? selection.typeLabel)
+                    .font(.headline)
+                    .lineLimit(2)
+                if longName != nil {
+                    Text(selection.typeLabel)
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }
@@ -60,46 +62,12 @@ struct RouteSheet: View {
         .padding()
     }
 
-    private func routeBadge(_ route: LocalRoute) -> some View {
-        Text(route.shortName)
-            .font(.system(size: 20, weight: .bold))
-            .foregroundColor(.white)
-            .frame(width: 56, height: 56)
-            .background(route.color)
-            .cornerRadius(12)
-    }
-
-    private func routeInfo(_ route: LocalRoute) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(route.longName)
-                .font(.headline)
-                .lineLimit(2)
-            Text(route.typeLabel)
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-        }
-    }
-
-    private var downloadingShape: some View {
-        HStack(spacing: 8) {
-            ProgressView()
-                .scaleEffect(0.8)
-            Text("Downloading route shape...")
-                .font(.caption)
-                .foregroundColor(.secondary)
-        }
-        .padding(.horizontal)
-        .padding(.bottom, 8)
-    }
-
     private var actions: some View {
         HStack(spacing: 12) {
-            if route != nil {
-                Button(action: onToggleFavorite) {
-                    Image(systemName: isFavorite ? "star.fill" : "star")
-                        .font(.title2)
-                        .foregroundColor(isFavorite ? .yellow : .gray)
-                }
+            Button(action: onToggleFavorite) {
+                Image(systemName: isFavorite ? "star.fill" : "star")
+                    .font(.title2)
+                    .foregroundColor(isFavorite ? .yellow : .gray)
             }
             Button(action: onClose) {
                 Image(systemName: "xmark.circle.fill")
@@ -109,37 +77,32 @@ struct RouteSheet: View {
         }
     }
 
+    @ViewBuilder
     private var vehicleInfo: some View {
-        HStack(spacing: 12) {
-            InfoPill(icon: "speedometer", value: speedText, label: "Speed")
-            if let label = vehicle.label {
-                InfoPill(icon: "number", value: label, label: "Vehicle")
+        if let vehicle {
+            HStack(spacing: 12) {
+                InfoPill(icon: "speedometer", value: speedText(vehicle), label: "Speed")
+                if let label = vehicle.label {
+                    InfoPill(icon: "number", value: label, label: "Vehicle")
+                }
+                if vehicle.isWheelchairAccessible {
+                    InfoPill(icon: "figure.roll", value: "Yes", label: "Accessible")
+                }
+                if vehicle.isBikeAccessible {
+                    InfoPill(icon: "bicycle", value: "Yes", label: "Bikes")
+                }
+                Spacer()
             }
-            if vehicle.wheelchairAccessible == "1" {
-                InfoPill(icon: "figure.roll", value: "Yes", label: "Accessible")
-            }
-            Spacer()
+            .padding(.horizontal)
+            .padding(.bottom, 12)
         }
-        .padding(.horizontal)
-        .padding(.bottom, 12)
     }
 
-    private var speedText: String {
+    private func speedText(_ vehicle: Vehicle) -> String {
         if let speed = vehicle.speed {
             return "\(Int(speed)) km/h"
         }
         return "—"
-    }
-
-    private var loadingHeader: some View {
-        VStack(spacing: 16) {
-            ProgressView()
-            Text("Loading route details...")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
     }
 
     private var loadingStops: some View {
@@ -153,11 +116,24 @@ struct RouteSheet: View {
         .padding(.vertical, 32)
     }
 
-    private func stopsList(color: Color) -> some View {
+    private var scheduleUnavailable: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "clock.badge.questionmark")
+                .font(.system(size: 28))
+                .foregroundColor(.secondary)
+            Text("Schedule unavailable")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 32)
+    }
+
+    private var stopsList: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(stops.enumerated()), id: \.element.id) { idx, stop in
-                    StopRow(stop: stop, isLast: idx == stops.count - 1, color: color)
+                    StopRow(stop: stop, isLast: idx == stops.count - 1, color: selection.color)
                 }
             }
             .padding(.horizontal)

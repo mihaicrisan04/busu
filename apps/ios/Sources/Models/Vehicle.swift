@@ -3,35 +3,36 @@ import ConvexMobile
 import CoreLocation
 import Foundation
 
+/// Mirrors queries:liveVehicles — the backend only emits in-service vehicles
+/// with coordinates and a resolvable route, enriched with route identity.
 struct Vehicle: Decodable, Identifiable, Equatable {
     let _id: String
-    @OptionalConvexInt var vehicleId: Int?
     let label: String?
-    @OptionalConvexFloat var latitude: Double?
-    @OptionalConvexFloat var longitude: Double?
+    @ConvexFloat var latitude: Double
+    @ConvexFloat var longitude: Double
     let timestamp: String?
     @OptionalConvexFloat var speed: Double?
-    @OptionalConvexInt var routeId: Int?
+    let routeId: Int
     let tripId: String?
-    @OptionalConvexInt var vehicleType: Int?
-    let bikeAccessible: String?
+    let routeShortName: String
+    let routeColor: String?
+    let routeType: Int
     let wheelchairAccessible: String?
+    let bikeAccessible: String?
 
     var id: String {
         _id
     }
 
-    var coordinate: CLLocationCoordinate2D? {
-        guard let lat = latitude, let lon = longitude else { return nil }
-        return CLLocationCoordinate2D(latitude: lat, longitude: lon)
+    var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
-    var typeIcon: String {
-        switch vehicleType {
-        case 0: return "tram.fill"
-        case 3: return "bus.fill"
-        case 11: return "bus.fill"
-        default: return "bus.fill"
-        }
+    var isWheelchairAccessible: Bool {
+        wheelchairAccessible == "WHEELCHAIR_ACCESSIBLE"
+    }
+
+    var isBikeAccessible: Bool {
+        bikeAccessible == "BIKE_ACCESSIBLE"
     }
 }
