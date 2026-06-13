@@ -268,12 +268,7 @@ struct TransitMapView: UIViewRepresentable {
                 let center = MKMapPoint(x: rect.midX, y: rect.midY)
                 rect = MKMapRect(x: center.x - minSpan / 2, y: center.y - minSpan / 2, width: minSpan, height: minSpan)
             }
-            // drive the camera ourselves with a shorter duration — MapKit's own
-            // `animated: true` zoom is slower than the snappy de-cluster we want
-            let padded = UIEdgeInsets(top: 90, left: 70, bottom: 90, right: 70)
-            UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseOut]) {
-                map.setVisibleMapRect(rect, edgePadding: padded, animated: false)
-            }
+            map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 90, left: 70, bottom: 90, right: 70), animated: true)
         }
 
         // MARK: - Overlays
