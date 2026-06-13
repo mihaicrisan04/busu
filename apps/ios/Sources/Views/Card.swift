@@ -7,6 +7,7 @@ import UIKit
 /// without being heavy. Use `Card { … }` or `someView.card()`.
 struct Card<Content: View>: View {
     var padding: CGFloat = 14
+    var shadow: Bool = false
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -16,14 +17,15 @@ struct Card<Content: View>: View {
             .background(Color.cardInterior, in: .rect(cornerRadius: 17))
             .padding(4) // the darker frame shows through here as a soft border
             .background(Color.cardBorder, in: .rect(cornerRadius: 21))
-            .shadow(color: .black.opacity(0.04), radius: 6, y: 2)
+            .shadow(color: shadow ? .black.opacity(0.06) : .clear,
+                    radius: shadow ? 8 : 0, y: shadow ? 2 : 0)
     }
 }
 
 extension View {
     /// Wrap any view in a `Card`.
-    func card(padding: CGFloat = 14) -> some View {
-        Card(padding: padding) { self }
+    func card(padding: CGFloat = 14, shadow: Bool = false) -> some View {
+        Card(padding: padding, shadow: shadow) { self }
     }
 }
 
