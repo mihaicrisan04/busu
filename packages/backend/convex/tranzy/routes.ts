@@ -1,6 +1,6 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { tranzyFetch } from "./lib";
+import { pick, tranzyFetch } from "./lib";
 
 export const fetchRoutes = internalAction({
   args: {},
@@ -18,7 +18,17 @@ export const fetchRoutes = internalAction({
         }>
       >({ endpoint: "routes" });
 
-      await ctx.runMutation(internal.routes.updateRoutes, { routes });
+      await ctx.runMutation(internal.routes.updateRoutes, {
+        routes: pick(routes, [
+          "route_id",
+          "agency_id",
+          "route_short_name",
+          "route_long_name",
+          "route_color",
+          "route_type",
+          "route_desc",
+        ]),
+      });
 
       return { success: true, count: routes.length };
     } catch (error) {

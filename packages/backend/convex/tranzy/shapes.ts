@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { tranzyFetch } from "./lib";
+import { pick, tranzyFetch } from "./lib";
 
 const BATCH_SIZE = 500;
 
@@ -36,7 +36,13 @@ export const fetchShapes = internalAction({
         );
 
         const result = await ctx.runMutation(internal.shapes.updateShapes, {
-          shapes: batch,
+          shapes: pick(batch, [
+            "shape_id",
+            "shape_pt_lat",
+            "shape_pt_lon",
+            "shape_pt_sequence",
+            "shape_dist_traveled",
+          ]),
           insertOnly,
         });
         totalInserted += result.inserted;

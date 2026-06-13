@@ -11,6 +11,17 @@ Use this as the routing skill for Convex work in this repo.
 
 If a more specific Convex skill clearly matches the request, use that instead.
 
+## Project: Busu Cluj transit data
+
+Before writing any query, mutation, action, or schema change that reads or writes
+the transit tables (`vehicles`, `routes`, `trips`, `shapes`, `stops`,
+`stopTimes`, `agencies`) or the Tranzy sync layer (`convex/tranzy/*`), read
+**`.claude/docs/transit-data-model.md`** — it documents how the GTFS tables
+relate, the canonical join paths and indexes, and the data-quality gotchas
+(nullable vehicle fields, badge = `routeShortName`, accessibility enum vs number,
+Cluj id conventions). It will save you from re-deriving the joins or shipping a
+query against dirty realtime data.
+
 ## Start Here
 
 If the project does not already have Convex AI guidance installed, or the

@@ -1,6 +1,6 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { tranzyFetch } from "./lib";
+import { pick, tranzyFetch } from "./lib";
 
 export const fetchAgencies = internalAction({
   args: {},
@@ -16,7 +16,15 @@ export const fetchAgencies = internalAction({
         }>
       >({ endpoint: "agency", requiresAgency: false });
 
-      await ctx.runMutation(internal.agencies.updateAgencies, { agencies });
+      await ctx.runMutation(internal.agencies.updateAgencies, {
+        agencies: pick(agencies, [
+          "agency_id",
+          "agency_name",
+          "agency_url",
+          "agency_timezone",
+          "agency_lang",
+        ]),
+      });
 
       return { success: true, count: agencies.length };
     } catch (error) {

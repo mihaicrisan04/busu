@@ -11,12 +11,9 @@ actor SyncManager {
     private var routesSyncedAt: Date?
     private let routeSyncInterval: TimeInterval = 120
 
-    nonisolated let downloadProgress: DownloadProgress
-
-    init(container: ModelContainer, downloadProgress: DownloadProgress) {
+    init(container: ModelContainer) {
         self.container = container
         convex = ConvexService.shared.client
-        self.downloadProgress = downloadProgress
     }
 
     // MARK: - Routes Sync
@@ -83,18 +80,10 @@ actor SyncManager {
         return (try? context.fetch(descriptor).first) != nil
     }
 
-    func downloadShape(_ shapeId: String) async -> [CLLocationCoordinate2D] {
-        await downloadProgress.setDownloading(shapeId)
-        defer { Task { await downloadProgress.clearDownloading() } }
-
+    func cacheShape(_ shapeId: String, points: [PlainShapePoint]) async -> [CLLocationCoordinate2D] {
         let shapeIdToFind = shapeId
 
         do {
-            let points: [PlainShapePoint] = try await convex.action(
-                "actions:getShapeForTrip",
-                with: ["shapeId": shapeId]
-            )
-
             let context = ModelContext(container)
 
             let deleteDescriptor = FetchDescriptor<LocalShape>(
@@ -129,14 +118,13 @@ actor SyncManager {
 
             try context.save()
             print("✅ Cached \(points.count) shape points for \(shapeId)")
-
-            return points
-                .sorted { $0.shapePtSequence < $1.shapePtSequence }
-                .map { $0.coordinate }
         } catch {
-            print("❌ Shape download failed: \(error)")
-            return []
+            print("❌ Shape caching failed: \(error)")
         }
+
+        return points
+            .sorted { $0.shapePtSequence < $1.shapePtSequence }
+            .map { $0.coordinate }
     }
 
     func getCachedShape(_ shapeId: String) async -> [CLLocationCoordinate2D] {
@@ -151,13 +139,6 @@ actor SyncManager {
         return points.map { $0.coordinate }
     }
 
-    func getShape(_ shapeId: String) async -> [CLLocationCoordinate2D] {
-        if await isShapeCached(shapeId) {
-            return await getCachedShape(shapeId)
-        }
-        return await downloadShape(shapeId)
-    }
-
     // MARK: - Local Routes Query
 
     func getAllRoutes() async -> [LocalRoute] {
@@ -165,59 +146,5 @@ actor SyncManager {
         var descriptor = FetchDescriptor<LocalRoute>()
         descriptor.sortBy = [SortDescriptor(\.shortName)]
         return (try? context.fetch(descriptor)) ?? []
-    }
-
-    func getRoute(byId routeId: Int) async -> LocalRoute? {
-        let context = ModelContext(container)
-        let routeIdToFind = routeId
-        let descriptor = FetchDescriptor<LocalRoute>(
-            predicate: #Predicate { $0.routeId == routeIdToFind }
-        )
-        return try? context.fetch(descriptor).first
-    }
-}
-
-// MARK: - Download Progress (Observable)
-
-@MainActor
-final class DownloadProgress: ObservableObject {
-    @Published var downloadingShapeId: String?
-
-    var isDownloading: Bool {
-        downloadingShapeId != nil
-    }
-
-    func setDownloading(_ shapeId: String) {
-        downloadingShapeId = shapeId
-    }
-
-    func clearDownloading() {
-        downloadingShapeId = nil
-    }
-}
-
-// MARK: - Plain DTOs for Action Decoding (no ConvexMobile wrappers)
-
-struct PlainRoute: Decodable {
-    let _id: String
-    let routeId: Int
-    let agencyId: Int
-    let routeShortName: String
-    let routeLongName: String
-    let routeType: Int
-    let routeColor: String?
-    let routeDesc: String?
-}
-
-struct PlainShapePoint: Decodable {
-    let _id: String
-    let shapeId: String
-    let shapePtLat: Double
-    let shapePtLon: Double
-    let shapePtSequence: Int
-    let shapeDistTraveled: Double?
-
-    var coordinate: CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: shapePtLat, longitude: shapePtLon)
     }
 }

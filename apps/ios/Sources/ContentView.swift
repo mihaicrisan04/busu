@@ -11,11 +11,10 @@ struct ContentView: View {
 
     var body: some View {
         TransitMapView(
-            vehicles: repository.vehicles,
-            selectedVehicle: mapVM.selectedVehicle,
+            vehicles: mapVM.vehicles,
+            selectedVehicleId: mapVM.selection?.tappedVehicleId,
             routeShape: mapVM.routeShape,
-            selectedRoute: mapVM.selectedRoute,
-            routeMap: repository.routeMap,
+            selectionColor: mapVM.selection?.color,
             region: $mapVM.region,
             shouldCenter: $mapVM.shouldCenterOnSelection
         ) { vehicle in
@@ -45,17 +44,23 @@ struct ContentView: View {
 
     @ViewBuilder
     private var sheetContent: some View {
-        if let vehicle = mapVM.selectedVehicle {
+        if let selection = mapVM.selection {
             RouteSheet(
-                vehicle: vehicle,
-                route: mapVM.selectedRoute,
+                selection: selection,
+                route: mapVM.selectedLocalRoute,
+                bundle: mapVM.bundle,
+                vehicle: mapVM.selectedVehicle,
                 stops: mapVM.routeStops,
-                isLoading: mapVM.isLoading,
-                isDownloadingShape: mapVM.isDownloadingShape,
-                isFavorite: mapVM.selectedRoute.map { favorites.isFavorite(routeId: $0.routeId) } ?? false,
+                isLoading: mapVM.isLoadingDetails,
+                isFavorite: favorites.isFavorite(routeId: selection.routeId),
                 onToggleFavorite: {
-                    guard let route = mapVM.selectedRoute else { return }
-                    favorites.toggleFavorite(from: route)
+                    favorites.toggleFavorite(
+                        routeId: selection.routeId,
+                        shortName: selection.shortName,
+                        routeColor: selection.routeColorHex,
+                        routeType: selection.routeType,
+                        shapeId: mapVM.bundle?.activeTrip?.shapeId
+                    )
                 },
                 onClose: {
                     mapVM.clearSelection()
@@ -64,11 +69,8 @@ struct ContentView: View {
             )
         } else {
             FavoritesSheet(onShowAllRoutes: { navigationPath.append("allRoutes") }) { favorite in
-                let vehicles = repository.vehicles.filter { $0.routeId == favorite.routeId }
-                if let vehicle = vehicles.first {
-                    mapVM.selectVehicle(vehicle)
-                    sheetDetent = .medium
-                }
+                mapVM.selectFavorite(favorite)
+                sheetDetent = .medium
             }
         }
     }
