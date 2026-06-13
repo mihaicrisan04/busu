@@ -1,6 +1,10 @@
 # Refactor: make route selection just work (backend-enriched vehicles + stable map)
 
-> **Status:** in-progress · **Updated:** 2026-06-12
+> **Status:** shipped (PR #3, merged to main 2026-06-13) · **Updated:** 2026-06-13
+>
+> Core refactor shipped. Follow-ups split into their own plans in `.claude/plans/review/`:
+> `ios-route-polyline.md` (now both-directions), `ios-shape-cache-ttl.md`,
+> `ios-bus-dot-theming.md`; sheet redesign in `backlog/ios-route-sheet-redesign.md`.
 
 ## Goal
 
