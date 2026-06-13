@@ -48,11 +48,18 @@ struct RouteSelection: Equatable {
     }
 }
 
+/// One direction's drawable polyline. `isActive` is the direction the tapped
+/// vehicle is travelling (full opacity); the other is dimmed underneath.
+struct RouteShape {
+    let coordinates: [CLLocationCoordinate2D]
+    let isActive: Bool
+}
+
 @MainActor
 final class MapViewModel: ObservableObject {
     @Published var selection: RouteSelection?
     @Published var bundle: RouteBundle?
-    @Published var routeShape: [CLLocationCoordinate2D] = []
+    @Published var routeShapes: [RouteShape] = []
     @Published var routeStops: [PlainStopWithTime] = []
     @Published var isLoadingDetails = false
     @Published var shouldCenterOnSelection = false
@@ -105,7 +112,7 @@ final class MapViewModel: ObservableObject {
         loadTask?.cancel()
         selection = nil
         bundle = nil
-        routeShape = []
+        routeShapes = []
         routeStops = []
         isLoadingDetails = false
     }
@@ -116,7 +123,7 @@ final class MapViewModel: ObservableObject {
         loadTask?.cancel()
         selection = newSelection
         bundle = nil
-        routeShape = []
+        routeShapes = []
         routeStops = []
         isLoadingDetails = true
 
@@ -131,42 +138,62 @@ final class MapViewModel: ObservableObject {
     private func loadDetails(for selection: RouteSelection) async {
         guard let repository else { return }
 
-        // shapeId convention is "{routeId}_{direction}" — used only as a cache
-        // probe to skip the heavy shape payload; verified against the bundle below
-        let candidateShapeId = selection.tripId ?? "\(selection.routeId)_0"
-        let probablyCached = await repository.isShapeCached(candidateShapeId)
+        // shapeId convention is "{routeId}_{direction}" — a probe to skip the
+        // heavy points payload only when BOTH directions are already cached.
+        // Confirmed against the bundle's real shapeIds below.
+        let includePoints = await !repository.areShapesCached([
+            "\(selection.routeId)_0", "\(selection.routeId)_1"
+        ])
 
         guard let bundle = await repository.fetchRouteBundle(
             routeId: selection.routeId,
             tripId: selection.tripId,
-            includeShape: !probablyCached
+            includeShapes: includePoints
         ), !Task.isCancelled else { return }
 
         self.bundle = bundle
         routeStops = bundle.stops
 
-        guard let trip = bundle.activeTrip else { return }
+        var shapes = await resolveShapes(from: bundle)
 
-        var shape: [CLLocationCoordinate2D] = []
-        if let points = bundle.shape {
-            shape = await repository.cacheShape(trip.shapeId, points: points)
-        } else if await repository.isShapeCached(trip.shapeId) {
-            shape = await repository.getCachedShape(trip.shapeId)
-        } else if let refetched = await repository.fetchRouteBundle(
-            routeId: selection.routeId,
-            tripId: trip.tripId,
-            includeShape: true
-        ), let points = refetched.shape {
-            // cache probe guessed the wrong shapeId — fetch the shape after all
-            shape = await repository.cacheShape(trip.shapeId, points: points)
+        // Cache probe guessed wrong shapeIds: points were skipped but aren't in
+        // the cache. Refetch once with points and re-resolve.
+        if !includePoints, shapes.contains(where: { $0.coordinates.isEmpty }),
+           let refetched = await repository.fetchRouteBundle(
+               routeId: selection.routeId,
+               tripId: selection.tripId,
+               includeShapes: true
+           ), !Task.isCancelled {
+            self.bundle = refetched
+            shapes = await resolveShapes(from: refetched)
         }
 
         guard !Task.isCancelled else { return }
-        routeShape = shape
+        routeShapes = shapes
 
-        if selection.tappedVehicleId == nil, vehicles.isEmpty, !shape.isEmpty {
-            fitRegion(to: shape)
+        if selection.tappedVehicleId == nil, vehicles.isEmpty {
+            let active = (shapes.first(where: \.isActive) ?? shapes.first)?.coordinates ?? []
+            if !active.isEmpty { fitRegion(to: active) }
         }
+    }
+
+    /// Resolves each direction's coordinates from the bundle payload (caching it)
+    /// or, when points were skipped, from the SwiftData cache.
+    private func resolveShapes(from bundle: RouteBundle) async -> [RouteShape] {
+        guard let repository else { return [] }
+        let activeTripId = bundle.activeTrip?.tripId
+
+        var shapes: [RouteShape] = []
+        for shape in bundle.shapes {
+            let coordinates = shape.points.isEmpty
+                ? await repository.getCachedShape(shape.shapeId)
+                : await repository.cacheShape(shape.shapeId, points: shape.points)
+            shapes.append(RouteShape(
+                coordinates: coordinates,
+                isActive: shape.tripId == activeTripId
+            ))
+        }
+        return shapes
     }
 
     // MARK: - Region

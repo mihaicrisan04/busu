@@ -12,11 +12,18 @@ type StopWithArrival = Doc<"stops"> & {
   sequence: number;
 };
 
+type TripShape = {
+  tripId: string;
+  directionId: number;
+  shapeId: string;
+  points: Doc<"shapes">[];
+};
+
 type RouteBundle = {
   route: Doc<"routes">;
   trips: Doc<"trips">[];
   activeTrip: Doc<"trips"> | null;
-  shape: Doc<"shapes">[] | null;
+  shapes: TripShape[];
   stops: StopWithArrival[];
 };
 
@@ -31,7 +38,7 @@ export const getRouteBundle = action({
   args: {
     routeId: v.number(),
     tripId: v.optional(v.string()),
-    includeShape: v.optional(v.boolean()),
+    includeShapes: v.optional(v.boolean()),
   },
   handler: async (ctx, args): Promise<RouteBundle | null> => {
     return await ctx.runQuery(api.queries.routeBundle, args);

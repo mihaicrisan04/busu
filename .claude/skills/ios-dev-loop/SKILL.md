@@ -55,6 +55,17 @@ enum). Note: numbers from Convex queries arrive as tagged values and need
 `@ConvexInt` / `@ConvexFloat` wrappers, but plain JSON from **actions** does not —
 mixing these up is the usual cause of a decode failure.
 
+**Number encoding also bites on the request side.** A Swift `Int64` argument
+encodes as a Convex **int64**, which a `v.number()` (float64) validator rejects
+server-side — the call fails with `ArgumentValidationError: ... Validator:
+v.float64()` *before* the function runs, so the client just sees a nil result.
+Send `Double(...)` for any numeric arg whose validator is `v.number()` (e.g.
+`routeId`). Symptom: an action that returns nothing and a feature that silently
+never loads (this is exactly what hid the route polylines — see
+`.claude/docs/shipped/ios-route-polyline.md`). `print()` goes to stdout, which
+`log stream`/`log show` do **not** capture — launch with
+`xcrun simctl launch --console-pty booted <bundleId>` to see these errors.
+
 ## When Xcode IS the right tool
 
 Instruments profiling, animation fine-tuning, signing/capabilities changes, and Interface debugging. Open it with `xed apps/ios` — and remember any project-structure change made in Xcode's UI will be lost on the next `xcodegen generate`; mirror it into `project.yml`.

@@ -75,11 +75,13 @@ final class TransitDataRepository: ObservableObject {
 
     // MARK: - Route Bundle (One-Shot Fetch)
 
-    func fetchRouteBundle(routeId: Int, tripId: String?, includeShape: Bool) async -> RouteBundle? {
+    func fetchRouteBundle(routeId: Int, tripId: String?, includeShapes: Bool) async -> RouteBundle? {
         do {
             var args: [String: ConvexEncodable?] = [
-                "routeId": Int64(routeId),
-                "includeShape": includeShape
+                // routeId is v.number() (float64) server-side — Int64 would encode
+                // as a Convex int64 and fail arg validation.
+                "routeId": Double(routeId),
+                "includeShapes": includeShapes
             ]
             if let tripId {
                 args["tripId"] = tripId
@@ -93,8 +95,8 @@ final class TransitDataRepository: ObservableObject {
 
     // MARK: - Shape Cache
 
-    func isShapeCached(_ shapeId: String) async -> Bool {
-        await syncManager.isShapeCached(shapeId)
+    func areShapesCached(_ shapeIds: [String]) async -> Bool {
+        await syncManager.areShapesCached(shapeIds)
     }
 
     func getCachedShape(_ shapeId: String) async -> [CLLocationCoordinate2D] {

@@ -71,13 +71,16 @@ actor SyncManager {
 
     // MARK: - Shape Cache
 
-    func isShapeCached(_ shapeId: String) async -> Bool {
+    func areShapesCached(_ shapeIds: [String]) async -> Bool {
         let context = ModelContext(container)
-        let shapeIdToFind = shapeId
-        let descriptor = FetchDescriptor<ShapeCacheMetadata>(
-            predicate: #Predicate { $0.shapeId == shapeIdToFind }
-        )
-        return (try? context.fetch(descriptor).first) != nil
+        for shapeId in shapeIds {
+            let shapeIdToFind = shapeId
+            let descriptor = FetchDescriptor<ShapeCacheMetadata>(
+                predicate: #Predicate { $0.shapeId == shapeIdToFind }
+            )
+            if (try? context.fetch(descriptor).first) == nil { return false }
+        }
+        return true
     }
 
     func cacheShape(_ shapeId: String, points: [PlainShapePoint]) async -> [CLLocationCoordinate2D] {

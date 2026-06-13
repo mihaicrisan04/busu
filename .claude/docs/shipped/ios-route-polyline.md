@@ -1,6 +1,6 @@
 # Show the route polyline(s) when a bus is tapped
 
-> **Status:** in-review · **Updated:** 2026-06-13
+> **Status:** shipped · **Updated:** 2026-06-13
 
 ## Goal
 
@@ -102,3 +102,24 @@ Relevant files: `packages/backend/convex/queries.ts` (`routeBundle`),
 - Re-tap the same route → served from `LocalShape` cache, no heavy refetch.
 - Backend: `bunx convex run queries:routeBundle '{"routeId":82}'` → `shapes` has 2
   entries (dir 0/1), each sequence-ordered (~322 pts), and `activeTrip` set.
+
+## Outcome (implemented 2026-06-13)
+
+Both-directions render works: active solid + inactive dimmed (~0.35α), drawn in
+z-order, served from the SwiftData cache on re-tap. Verified on the simulator
+(routes 22, 3) and on dev for routes 48/82.
+
+**Bug found + fixed along the way — the polyline never actually worked before.**
+`TransitDataRepository.fetchRouteBundle` sent `routeId` as `Int64(routeId)`, which
+ConvexMobile encodes as a Convex **int64**. The `routeBundle` arg validator is
+`v.number()` (float64), so **every** fetch was rejected server-side with
+`ArgumentValidationError: ... Validator: v.float64()` before the function ran —
+the client got a nil bundle, so there was no polyline *and* always "Schedule
+unavailable" (stops never loaded either). The single-direction version had the
+same latent bug; it was just never noticed because it failed silently. Fix: send
+`Double(routeId)`. Caught via `simctl launch --console-pty` (the `print()` errors
+don't show in `log show`). Durable note added to the `ios-dev-loop` skill.
+
+Follow-up ideas captured in backlog: `ios-polyline-trace-animation.md` (animate
+the active line drawing on in sequence order) and `ios-route-stops-on-map.md`
+(render the active trip's stops as map markers — data already in the bundle).

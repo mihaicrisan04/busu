@@ -52,15 +52,16 @@ export const routes = query({
 });
 
 // Everything the route sheet needs in one read: route + trips + the trip to
-// render (tapped vehicle's tripId if known, else direction 0) + its shape
-// (skippable on client cache hits) + its stops timeline.
+// render at full opacity (tapped vehicle's tripId if known, else direction 0) +
+// every direction's shape for the map (skippable on client cache hits) + the
+// active trip's stops timeline.
 export const routeBundle = query({
   args: {
     routeId: v.number(),
     tripId: v.optional(v.string()),
-    includeShape: v.optional(v.boolean()),
+    includeShapes: v.optional(v.boolean()),
   },
-  handler: async (ctx, { routeId, tripId, includeShape }) => {
+  handler: async (ctx, { routeId, tripId, includeShapes }) => {
     const route = await ctx.db
       .query("routes")
       .withIndex("by_route_id", (q) => q.eq("routeId", routeId))
@@ -79,18 +80,28 @@ export const routeBundle = query({
       null;
 
     if (!activeTrip) {
-      return { route, trips, activeTrip: null, shape: null, stops: [] };
+      return { route, trips, activeTrip: null, shapes: [], stops: [] };
     }
 
-    const shape =
-      includeShape === false
-        ? null
-        : await ctx.db
-            .query("shapes")
-            .withIndex("by_shape_sequence", (q) =>
-              q.eq("shapeId", activeTrip.shapeId),
-            )
-            .collect();
+    // Both directions' polylines, ordered by shapePtSequence. Points are skipped
+    // when the client already has every direction cached — the per-trip metadata
+    // still ships so the client knows which shapeId/direction to render.
+    const shapes = await Promise.all(
+      trips.map(async (trip) => ({
+        tripId: trip.tripId,
+        directionId: trip.directionId,
+        shapeId: trip.shapeId,
+        points:
+          includeShapes === false
+            ? []
+            : await ctx.db
+                .query("shapes")
+                .withIndex("by_shape_sequence", (q) =>
+                  q.eq("shapeId", trip.shapeId),
+                )
+                .collect(),
+      })),
+    );
 
     const stopTimes = await ctx.db
       .query("stopTimes")
@@ -115,6 +126,6 @@ export const routeBundle = query({
       )
     ).filter((s) => s !== null);
 
-    return { route, trips, activeTrip, shape, stops };
+    return { route, trips, activeTrip, shapes, stops };
   },
 });

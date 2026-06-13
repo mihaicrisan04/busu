@@ -5,7 +5,7 @@ import SwiftUI
 struct TransitMapView: UIViewRepresentable {
     let vehicles: [Vehicle]
     let selectedVehicleId: String?
-    let routeShape: [CLLocationCoordinate2D]
+    let routeShapes: [RouteShape]
     let selectionColor: Color?
     @Binding var region: MKCoordinateRegion
     @Binding var shouldCenter: Bool
@@ -30,7 +30,7 @@ struct TransitMapView: UIViewRepresentable {
             selectedId: selectedVehicleId,
             selectionColor: selectionColor
         )
-        context.coordinator.updateOverlay(on: map, shape: routeShape, color: selectionColor ?? .blue)
+        context.coordinator.updateOverlays(on: map, shapes: routeShapes, color: selectionColor ?? .blue)
 
         if shouldCenter {
             DispatchQueue.main.async {
@@ -47,7 +47,7 @@ struct TransitMapView: UIViewRepresentable {
     class Coordinator: NSObject, MKMapViewDelegate {
         let parent: TransitMapView
         private var currentAnnotations: [String: VehicleAnnotation] = [:]
-        private var currentPolyline: MKPolyline?
+        private var currentPolylines: [MKPolyline] = []
 
         init(parent: TransitMapView) {
             self.parent = parent
@@ -112,19 +112,23 @@ struct TransitMapView: UIViewRepresentable {
             }
         }
 
-        func updateOverlay(on map: MKMapView, shape: [CLLocationCoordinate2D], color: Color) {
-            if let old = currentPolyline {
-                map.removeOverlay(old)
-                currentPolyline = nil
+        func updateOverlays(on map: MKMapView, shapes: [RouteShape], color: Color) {
+            if !currentPolylines.isEmpty {
+                map.removeOverlays(currentPolylines)
+                currentPolylines = []
             }
 
-            guard !shape.isEmpty else { return }
-
-            var coords = shape
-            let polyline = ColoredPolyline(coordinates: &coords, count: coords.count)
-            polyline.color = UIColor(color)
-            currentPolyline = polyline
-            map.addOverlay(polyline, level: .aboveRoads)
+            let base = UIColor(color)
+            // Inactive direction added first so the active line draws on top.
+            let ordered = shapes.filter { !$0.isActive } + shapes.filter(\.isActive)
+            for shape in ordered where !shape.coordinates.isEmpty {
+                var coords = shape.coordinates
+                let polyline = ColoredPolyline(coordinates: &coords, count: coords.count)
+                polyline.color = base
+                polyline.isActive = shape.isActive
+                currentPolylines.append(polyline)
+                map.addOverlay(polyline, level: .aboveRoads)
+            }
         }
 
         func mapView(_ map: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
@@ -162,8 +166,10 @@ struct TransitMapView: UIViewRepresentable {
         func mapView(_: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let polyline = overlay as? ColoredPolyline {
                 let renderer = MKPolylineRenderer(polyline: polyline)
-                renderer.strokeColor = polyline.color
-                renderer.lineWidth = 5
+                renderer.strokeColor = polyline.isActive
+                    ? polyline.color
+                    : polyline.color.withAlphaComponent(0.35)
+                renderer.lineWidth = polyline.isActive ? 5 : 4
                 renderer.lineCap = .round
                 return renderer
             }
@@ -405,4 +411,5 @@ class ClusterAnnotationView: MKAnnotationView {
 
 class ColoredPolyline: MKPolyline {
     var color: UIColor = .systemBlue
+    var isActive = true
 }

@@ -8,8 +8,17 @@ struct RouteBundle: Decodable {
     let route: PlainRoute
     let trips: [PlainTrip]
     let activeTrip: PlainTrip?
-    let shape: [PlainShapePoint]?
+    let shapes: [TripShape]
     let stops: [PlainStopWithTime]
+}
+
+// One direction's polyline. `points` is empty when the client requested
+// includeShapes: false (it already has this shape cached).
+struct TripShape: Decodable {
+    let tripId: String
+    let directionId: Int
+    let shapeId: String
+    let points: [PlainShapePoint]
 }
 
 struct PlainRoute: Decodable {

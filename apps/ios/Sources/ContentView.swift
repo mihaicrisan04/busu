@@ -13,7 +13,7 @@ struct ContentView: View {
         TransitMapView(
             vehicles: mapVM.vehicles,
             selectedVehicleId: mapVM.selection?.tappedVehicleId,
-            routeShape: mapVM.routeShape,
+            routeShapes: mapVM.routeShapes,
             selectionColor: mapVM.selection?.color,
             region: $mapVM.region,
             shouldCenter: $mapVM.shouldCenterOnSelection
