@@ -51,6 +51,21 @@ export const routes = query({
   },
 });
 
+// Day-split departure timetables for one line (up to 3 rows: lv/s/d). Keyed by
+// routeShortName since the CTP source is line-level, not trip-level. The client
+// caches these per line in SwiftData, like shapes.
+export const routeSchedule = query({
+  args: { routeShortName: v.string() },
+  handler: async (ctx, { routeShortName }) => {
+    return await ctx.db
+      .query("schedules")
+      .withIndex("by_short_name", (q) =>
+        q.eq("routeShortName", routeShortName),
+      )
+      .collect();
+  },
+});
+
 // Everything the route sheet needs in one read: route + trips + the trip to
 // render at full opacity (tapped vehicle's tripId if known, else direction 0) +
 // every direction's shape for the map (skippable on client cache hits) + the

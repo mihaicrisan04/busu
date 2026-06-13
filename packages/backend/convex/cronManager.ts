@@ -57,6 +57,12 @@ export const STATIC_CRONS: SyncCron[] = [
     intervalMs: 86_400_000,
     fn: internal.tranzy.agencies.fetchAgencies,
   },
+  {
+    // scraped from ctpcj.ro, not Tranzy; timetables change rarely (seasonal)
+    name: "sync-schedules",
+    intervalMs: 604_800_000, // weekly
+    fn: internal.ctp.schedules.fetchSchedules,
+  },
 ];
 
 export async function registerCrons(

@@ -44,3 +44,10 @@ export const getRouteBundle = action({
     return await ctx.runQuery(api.queries.routeBundle, args);
   },
 });
+
+export const getRouteSchedule = action({
+  args: { routeShortName: v.string() },
+  handler: async (ctx, args): Promise<Doc<"schedules">[]> => {
+    return await ctx.runQuery(api.queries.routeSchedule, args);
+  },
+});

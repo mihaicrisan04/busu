@@ -6,23 +6,30 @@ struct ContentView: View {
     @EnvironmentObject private var favorites: FavoritesManager
     @StateObject private var mapVM = MapViewModel()
 
-    @State private var sheetDetent: PresentationDetent = .fraction(0.15)
+    @State private var sheetDetent: PresentationDetent = .height(190)
     @State private var navigationPath = NavigationPath()
+    @State private var showSettings = false
 
     var body: some View {
-        TransitMapView(
-            vehicles: mapVM.vehicles,
-            selectedVehicleId: mapVM.selection?.tappedVehicleId,
-            routeShapes: mapVM.routeShapes,
-            routeStops: mapVM.routeStops,
-            selectionColor: mapVM.selection?.color,
-            region: $mapVM.region,
-            shouldCenter: $mapVM.shouldCenterOnSelection
-        ) { vehicle in
-            mapVM.selectVehicle(vehicle)
-            sheetDetent = .medium
+        ZStack(alignment: .topTrailing) {
+            TransitMapView(
+                vehicles: mapVM.vehicles,
+                selectedVehicleId: mapVM.selection?.tappedVehicleId,
+                routeShapes: mapVM.routeShapes,
+                routeStops: mapVM.routeStops,
+                selectionColor: mapVM.selection?.color,
+                region: $mapVM.region,
+                shouldCenter: $mapVM.shouldCenterOnSelection
+            ) { vehicle in
+                mapVM.selectVehicle(vehicle)
+                sheetDetent = .medium
+            }
+            .ignoresSafeArea()
+
+            profileButton
+                .padding(.trailing, 16)
+                .padding(.top, 8)
         }
-        .ignoresSafeArea()
         .sheet(isPresented: .constant(true)) {
             NavigationStack(path: $navigationPath) {
                 sheetContent
@@ -32,15 +39,34 @@ struct ContentView: View {
                         }
                     }
             }
-            .presentationDetents([.fraction(0.15), .medium, .large], selection: $sheetDetent)
-            .presentationDragIndicator(.hidden)
+            .fontDesign(.rounded)
+            .presentationDetents([.height(190), .medium, .large], selection: $sheetDetent)
+            .presentationDragIndicator(.visible)
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             .interactiveDismissDisabled()
+            // presented from the bottom sheet (not the root) so SwiftUI allows
+            // it — the trigger is the profile button over the map
+            .sheet(isPresented: $showSettings) {
+                SettingsView()
+            }
         }
         .task {
             mapVM.bind(to: repository)
             repository.start()
         }
+    }
+
+    private var profileButton: some View {
+        Button { showSettings = true } label: {
+            Image(systemName: "person.crop.circle.fill")
+                .font(.system(size: 30))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(.primary)
+                .padding(7)
+                .background(.regularMaterial, in: Circle())
+                .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+        }
+        .accessibilityLabel("Profile and settings")
     }
 
     @ViewBuilder
@@ -52,6 +78,7 @@ struct ContentView: View {
                 bundle: mapVM.bundle,
                 vehicle: mapVM.selectedVehicle,
                 stops: mapVM.routeStops,
+                schedule: mapVM.schedule,
                 isLoading: mapVM.isLoadingDetails,
                 isFavorite: favorites.isFavorite(routeId: selection.routeId),
                 onToggleFavorite: {
@@ -65,11 +92,12 @@ struct ContentView: View {
                 },
                 onClose: {
                     mapVM.clearSelection()
-                    sheetDetent = .fraction(0.15)
+                    sheetDetent = .height(190)
                 }
             )
+            .id(selection.routeId)
         } else {
-            FavoritesSheet(onShowAllRoutes: { navigationPath.append("allRoutes") }) { favorite in
+            HomeSheet(onSearch: { navigationPath.append("allRoutes") }) { favorite in
                 mapVM.selectFavorite(favorite)
                 sheetDetent = .medium
             }

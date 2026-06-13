@@ -7,12 +7,14 @@ struct BusuApp: App {
     @StateObject private var repository: TransitDataRepository
     @StateObject private var favorites: FavoritesManager
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("appearance") private var appearance: AppAppearance = .system
 
     init() {
         let schema = Schema([
             LocalRoute.self,
             LocalShape.self,
             ShapeCacheMetadata.self,
+            LocalSchedule.self,
             FavoriteRoute.self
         ])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
@@ -34,6 +36,8 @@ struct BusuApp: App {
             ContentView()
                 .environmentObject(repository)
                 .environmentObject(favorites)
+                .fontDesign(.rounded)
+                .preferredColorScheme(appearance.colorScheme)
         }
         .modelContainer(container)
         .onChange(of: scenePhase) { _, phase in

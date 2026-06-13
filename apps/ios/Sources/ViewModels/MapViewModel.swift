@@ -34,8 +34,7 @@ struct RouteSelection: Equatable {
     }
 
     var color: Color {
-        guard let hex = routeColorHex else { return .blue }
-        return Color(hex: hex)
+        Color.forRouteType(routeType)
     }
 
     var typeLabel: String {
@@ -61,6 +60,7 @@ final class MapViewModel: ObservableObject {
     @Published var bundle: RouteBundle?
     @Published var routeShapes: [RouteShape] = []
     @Published var routeStops: [PlainStopWithTime] = []
+    @Published var schedule: [PlainSchedule] = []
     @Published var isLoadingDetails = false
     @Published var shouldCenterOnSelection = false
     @Published var region = MKCoordinateRegion(
@@ -114,6 +114,7 @@ final class MapViewModel: ObservableObject {
         bundle = nil
         routeShapes = []
         routeStops = []
+        schedule = []
         isLoadingDetails = false
     }
 
@@ -125,13 +126,27 @@ final class MapViewModel: ObservableObject {
         bundle = nil
         routeShapes = []
         routeStops = []
+        schedule = []
         isLoadingDetails = true
 
         loadTask = Task {
+            async let scheduleLoad: Void = loadSchedule(for: newSelection)
             await loadDetails(for: newSelection)
+            await scheduleLoad
             if !Task.isCancelled {
                 isLoadingDetails = false
             }
+        }
+    }
+
+    /// Prefetches + caches the line's timetable alongside the bundle (independent
+    /// of it, so it still loads if the bundle fails). The sheet UI consumes
+    /// `schedule` later.
+    private func loadSchedule(for selection: RouteSelection) async {
+        guard let repository else { return }
+        let rows = await repository.fetchRouteSchedule(routeShortName: selection.shortName)
+        if !Task.isCancelled {
+            schedule = rows
         }
     }
 

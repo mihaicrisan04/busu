@@ -142,6 +142,70 @@ actor SyncManager {
         return points.map { $0.coordinate }
     }
 
+    // MARK: - Schedule Cache
+
+    /// CTP timetables change seasonally; a week-stale cache is fine and avoids
+    /// re-scraping every time a route is opened.
+    private let scheduleCacheTTL: TimeInterval = 7 * 24 * 60 * 60
+
+    func isScheduleFresh(_ routeShortName: String) async -> Bool {
+        let context = ModelContext(container)
+        let name = routeShortName
+        let descriptor = FetchDescriptor<LocalSchedule>(
+            predicate: #Predicate { $0.routeShortName == name }
+        )
+        guard let rows = try? context.fetch(descriptor),
+              let newest = rows.map(\.cachedAt).max() else { return false }
+        return Date().timeIntervalSince(newest) < scheduleCacheTTL
+    }
+
+    func cacheSchedule(_ routeShortName: String, rows: [PlainSchedule]) async {
+        let name = routeShortName
+        do {
+            let context = ModelContext(container)
+
+            let existing = try context.fetch(
+                FetchDescriptor<LocalSchedule>(
+                    predicate: #Predicate { $0.routeShortName == name }
+                )
+            )
+            for row in existing {
+                context.delete(row)
+            }
+
+            let now = Date()
+            for row in rows {
+                context.insert(LocalSchedule(
+                    routeShortName: row.routeShortName,
+                    serviceDay: row.serviceDay,
+                    routeLongName: row.routeLongName,
+                    serviceName: row.serviceName,
+                    serviceStart: row.serviceStart,
+                    inStopName: row.inStopName,
+                    outStopName: row.outStopName,
+                    inDepartures: row.inDepartures,
+                    outDepartures: row.outDepartures,
+                    cachedAt: now
+                ))
+            }
+
+            try context.save()
+            print("✅ Cached \(rows.count) schedule rows for \(name)")
+        } catch {
+            print("❌ Schedule caching failed: \(error)")
+        }
+    }
+
+    func getCachedSchedule(_ routeShortName: String) async -> [PlainSchedule] {
+        let context = ModelContext(container)
+        let name = routeShortName
+        let descriptor = FetchDescriptor<LocalSchedule>(
+            predicate: #Predicate { $0.routeShortName == name }
+        )
+        guard let rows = try? context.fetch(descriptor) else { return [] }
+        return rows.map { PlainSchedule(local: $0) }
+    }
+
     // MARK: - Local Routes Query
 
     func getAllRoutes() async -> [LocalRoute] {
