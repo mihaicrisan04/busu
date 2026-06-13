@@ -16,6 +16,7 @@ struct TransitMapView: UIViewRepresentable {
         let map = MKMapView()
         map.delegate = context.coordinator
         map.showsUserLocation = true
+        map.showsCompass = false // would collide with the profile button (top-right)
         map.setRegion(region, animated: false)
 
         map.register(VehicleAnnotationView.self, forAnnotationViewWithReuseIdentifier: VehicleAnnotationView.id)
@@ -152,7 +153,9 @@ struct TransitMapView: UIViewRepresentable {
                     newCentroid[vehicle.id] = vehicle.coordinate
                 case let .cluster(id, coordinate, members):
                     newClusters.append((id, coordinate, members))
-                    for member in members { newCentroid[member.id] = coordinate }
+                    for member in members {
+                        newCentroid[member.id] = coordinate
+                    }
                 }
             }
 
@@ -581,12 +584,7 @@ class VehicleAnnotationView: MKAnnotationView {
     }
 
     private func routeColor(for vehicle: Vehicle) -> UIColor {
-        switch vehicle.routeType {
-        case 0: return .systemPurple
-        case 3: return .systemBlue
-        case 11: return .systemGreen
-        default: return .systemBlue
-        }
+        UIColor.forRouteType(vehicle.routeType)
     }
 
     func setSelected(_ selected: Bool, routeColor: Color?) {
@@ -766,12 +764,7 @@ class ClusterAnnotationView: MKAnnotationView {
     }
 
     private func routeColor(for vehicle: Vehicle) -> UIColor {
-        switch vehicle.routeType {
-        case 0: return .systemPurple
-        case 3: return .systemBlue
-        case 11: return .systemGreen
-        default: return .systemBlue
-        }
+        UIColor.forRouteType(vehicle.routeType)
     }
 }
 

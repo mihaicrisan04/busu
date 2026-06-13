@@ -82,6 +82,7 @@ struct ScheduleSection: View {
             Text(text)
         }
         .font(.subheadline)
+        .fontDesign(.default)
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .center)
         .padding(.vertical, 24)
@@ -98,7 +99,10 @@ private struct ScheduleDayPage: View {
     @State private var selSide: Int? // 0 = left/in, 1 = right/out
     @State private var selRow: Int?
 
-    private var isToday: Bool { day == .current }
+    private var isToday: Bool {
+        day == .current
+    }
+
     private var nowMinutes: Int {
         let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
         return (c.hour ?? 0) * 60 + (c.minute ?? 0)
@@ -115,6 +119,7 @@ private struct ScheduleDayPage: View {
                     Text("No service on \(day.shortLabel)")
                 }
                 .font(.subheadline)
+                .fontDesign(.default)
                 .foregroundStyle(.secondary)
                 Spacer()
             }
@@ -126,34 +131,39 @@ private struct ScheduleDayPage: View {
         let right = row.outDepartures.departures
         let count = max(left.count, right.count)
 
-        return ScrollViewReader { proxy in
-            ScrollView(showsIndicators: true) {
-                if count == 0 {
-                    Text("No departures listed")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 24)
-                } else {
-                    VStack(spacing: 8) {
-                        terminals(row)
-                        ForEach(0 ..< count, id: \.self) { i in
-                            timelineRow(
-                                left: i < left.count ? left[i] : nil,
-                                right: i < right.count ? right[i] : nil,
-                                rowIndex: i
-                            )
-                            .id(i)
+        return VStack(spacing: 8) {
+            terminals(row) // pinned — the start stops stay visible while scrolling
+            if count == 0 {
+                Text("No departures listed")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fontDesign(.default)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+                Spacer(minLength: 0)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView(showsIndicators: true) {
+                        VStack(spacing: 8) {
+                            ForEach(0 ..< count, id: \.self) { i in
+                                timelineRow(
+                                    left: i < left.count ? left[i] : nil,
+                                    right: i < right.count ? right[i] : nil,
+                                    rowIndex: i
+                                )
+                                .id(i)
+                            }
+                        }
+                        .padding(.top, 2)
+                    }
+                    .onAppear {
+                        if isToday, selSide == nil {
+                            selectNext(left: left, right: right)
+                        }
+                        if let selRow {
+                            proxy.scrollTo(selRow, anchor: .center)
                         }
                     }
-                    .padding(.top, 4)
-                }
-            }
-            .onAppear {
-                if isToday, selSide == nil {
-                    selectNext(left: left, right: right)
-                }
-                if let selRow {
-                    proxy.scrollTo(selRow, anchor: .center)
                 }
             }
         }
@@ -167,8 +177,10 @@ private struct ScheduleDayPage: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .font(.caption.weight(.medium))
+        .fontDesign(.default)
         .foregroundStyle(.secondary)
         .lineLimit(2)
+        .minimumScaleFactor(0.8)
         .padding(.bottom, 4)
     }
 
@@ -193,8 +205,7 @@ private struct ScheduleDayPage: View {
             let isSel = selSide == side && selRow == row
             Button {
                 withAnimation(.snappy) {
-                    if isSel { selSide = nil; selRow = nil }
-                    else { selSide = side; selRow = row }
+                    if isSel { selSide = nil; selRow = nil } else { selSide = side; selRow = row }
                 }
             } label: {
                 Text(dep.text)
@@ -241,8 +252,7 @@ private struct ScheduleDayPage: View {
         let nextRight = right.firstIndex { $0.minutesOfDay >= nowMinutes }
         switch (nextLeft, nextRight) {
         case let (l?, r?):
-            if left[l].minutesOfDay <= right[r].minutesOfDay { selSide = 0; selRow = l }
-            else { selSide = 1; selRow = r }
+            if left[l].minutesOfDay <= right[r].minutesOfDay { selSide = 0; selRow = l } else { selSide = 1; selRow = r }
         case let (l?, nil): selSide = 0; selRow = l
         case let (nil, r?): selSide = 1; selRow = r
         case (nil, nil): break

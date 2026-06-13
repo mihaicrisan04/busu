@@ -7,7 +7,9 @@ enum ServiceDay: String, CaseIterable, Identifiable {
     case saturday = "s"
     case sunday = "d"
 
-    var id: String { rawValue }
+    var id: String {
+        rawValue
+    }
 
     var shortLabel: String {
         switch self {
@@ -34,9 +36,17 @@ struct Departure: Identifiable, Hashable {
     let hour: Int
     let minute: Int
 
-    var id: Int { minutesOfDay }
-    var minutesOfDay: Int { hour * 60 + minute }
-    var text: String { String(format: "%02d:%02d", hour, minute) }
+    var id: Int {
+        minutesOfDay
+    }
+
+    var minutesOfDay: Int {
+        hour * 60 + minute
+    }
+
+    var text: String {
+        String(format: "%02d:%02d", hour, minute)
+    }
 
     init?(_ raw: String) {
         let parts = raw.split(separator: ":")

@@ -21,6 +21,7 @@ struct SettingsView: View {
                                     .foregroundStyle(.primary)
                                 Text("Sync favorites & preferences across devices")
                                     .font(.caption)
+                                    .fontDesign(.default)
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()

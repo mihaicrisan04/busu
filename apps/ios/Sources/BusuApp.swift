@@ -36,6 +36,7 @@ struct BusuApp: App {
             ContentView()
                 .environmentObject(repository)
                 .environmentObject(favorites)
+                .fontDesign(.rounded)
                 .preferredColorScheme(appearance.colorScheme)
         }
         .modelContainer(container)

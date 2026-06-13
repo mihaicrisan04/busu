@@ -7,8 +7,13 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     case light
     case dark
 
-    var id: String { rawValue }
-    var label: String { rawValue.capitalized }
+    var id: String {
+        rawValue
+    }
+
+    var label: String {
+        rawValue.capitalized
+    }
 
     var colorScheme: ColorScheme? {
         switch self {

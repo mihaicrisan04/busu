@@ -6,52 +6,34 @@ import SwiftUI
 struct HomeSheet: View {
     @EnvironmentObject private var favorites: FavoritesManager
     let onSearch: () -> Void
-    let onOpenSettings: () -> Void
     let onRouteTap: (FavoriteRoute) -> Void
 
     var body: some View {
         VStack(spacing: 16) {
-            handle
-            topBar
+            searchButton
             favoritesSection
             Spacer(minLength: 0)
         }
+        .padding(.top, 20)
     }
 
-    private var handle: some View {
-        Capsule()
-            .fill(Color(.systemGray4))
-            .frame(width: 36, height: 5)
-            .padding(.top, 8)
-    }
-
-    private var topBar: some View {
-        HStack(spacing: 12) {
-            Button(action: onSearch) {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                    Text("Search for a line")
-                    Spacer(minLength: 0)
-                }
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-                .background(Color(.systemGray6), in: Capsule())
+    private var searchButton: some View {
+        Button(action: onSearch) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                Text("Search for a line")
+                Spacer(minLength: 0)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Search for a line")
-
-            Button(action: onOpenSettings) {
-                Image(systemName: "gearshape")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, height: 44)
-                    .background(Color(.systemGray6), in: Circle())
-            }
-            .accessibilityLabel("Settings")
+            .font(.body)
+            .fontDesign(.default)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(Color(.systemGray6), in: Capsule())
         }
+        .buttonStyle(.plain)
         .padding(.horizontal)
+        .accessibilityLabel("Search for a line")
     }
 
     @ViewBuilder
@@ -99,7 +81,7 @@ struct FavoriteCard: View {
         Button(action: onTap) {
             VStack(spacing: 6) {
                 Text(favorite.shortName)
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
                     .frame(width: 56, height: 56)
                     .background(favorite.color, in: .rect(cornerRadius: 14))

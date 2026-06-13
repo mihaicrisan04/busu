@@ -144,8 +144,8 @@ actor SyncManager {
 
     // MARK: - Schedule Cache
 
-    // CTP timetables change seasonally; a week-stale cache is fine and avoids
-    // re-scraping every time a route is opened.
+    /// CTP timetables change seasonally; a week-stale cache is fine and avoids
+    /// re-scraping every time a route is opened.
     private let scheduleCacheTTL: TimeInterval = 7 * 24 * 60 * 60
 
     func isScheduleFresh(_ routeShortName: String) async -> Bool {

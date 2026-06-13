@@ -16,7 +16,9 @@ struct PlainSchedule: Decodable, Identifiable {
     let inDepartures: [String]
     let outDepartures: [String]
 
-    var id: String { _id }
+    var id: String {
+        _id
+    }
 
     init(local: LocalSchedule) {
         _id = "\(local.routeShortName)_\(local.serviceDay)"

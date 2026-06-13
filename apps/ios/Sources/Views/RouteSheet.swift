@@ -7,7 +7,6 @@ struct RouteSheet: View {
     let vehicle: Vehicle?
     let stops: [PlainStopWithTime]
     let schedule: [PlainSchedule]
-    let liveCount: Int
     let isLoading: Bool
     let isFavorite: Bool
     let onToggleFavorite: () -> Void
@@ -17,57 +16,48 @@ struct RouteSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            handle
             header
-            Divider()
+                .padding(.top, 8)
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    if vehicle != nil { vehicleInfo }
-                    ScheduleSection(schedule: schedule, isLoading: isLoading, color: selection.color)
-                    stopsSection
-                    detailsSection
+                VStack(spacing: 16) {
+                    if vehicle != nil {
+                        Card { vehicleInfo }
+                    }
+                    Card {
+                        ScheduleSection(schedule: schedule, isLoading: isLoading, color: selection.color)
+                    }
+                    if !stops.isEmpty || isLoading {
+                        Card { stopsSection }
+                    }
+                    Card { detailsSection }
                 }
-                .padding()
+                .padding(.horizontal)
                 .padding(.bottom, 24)
             }
         }
+        .background(Color(.systemGroupedBackground))
     }
 
     private var longName: String? {
         bundle?.route.routeLongName ?? route?.longName
     }
 
-    private var handle: some View {
-        Capsule()
-            .fill(Color(.systemGray4))
-            .frame(width: 36, height: 5)
-            .padding(.top, 8)
-    }
-
     private var header: some View {
         HStack(alignment: .top, spacing: 12) {
             Text(selection.shortName)
-                .font(.system(size: 20, weight: .bold))
+                .font(.system(size: 20, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
                 .frame(width: 56, height: 56)
-                .background(selection.color, in: .rect(cornerRadius: 12))
+                .background(selection.color, in: .rect(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 4) {
                 Text(longName ?? selection.typeLabel)
                     .font(.headline)
                     .lineLimit(2)
-                HStack(spacing: 8) {
-                    Text(selection.typeLabel)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    if liveCount > 0 {
-                        HStack(spacing: 5) {
-                            Circle().fill(.green).frame(width: 7, height: 7)
-                            Text("\(liveCount) running")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
+                    .minimumScaleFactor(0.8)
+                Text(selection.typeLabel)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fontDesign(.default)
             }
             Spacer()
             actions
@@ -159,6 +149,7 @@ struct RouteSheet: View {
                     HStack(spacing: 6) {
                         Text("\(max(stops.count - 2, 0)) stops between")
                             .foregroundStyle(.secondary)
+                            .fontDesign(.default)
                         Spacer()
                         Text("Show all")
                         Image(systemName: "chevron.down")
@@ -264,6 +255,7 @@ struct RouteSheet: View {
                 .multilineTextAlignment(.trailing)
         }
         .font(.subheadline)
+        .fontDesign(.default)
     }
 }
 
@@ -283,6 +275,7 @@ struct InfoPill: View {
             Text(label)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+                .fontDesign(.default)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
