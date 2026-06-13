@@ -43,6 +43,18 @@ xcodebuild test -project Busu.xcodeproj -scheme Busu \
 - "Cannot find 'X' in scope" after adding a file → regenerate: `mise run ios:generate`.
 - SPM resolution issues → `rm -rf apps/ios/.build` and rebuild.
 
+## Data the app consumes
+
+The app renders Tranzy/GTFS transit data served by the Convex backend. Before
+debugging missing badges, empty sheets, a Convex decode failure ("data isn't in
+the correct format"), or anything about how vehicles/routes/trips/stops relate,
+read **`.claude/docs/transit-data-model.md`** — the table relationships, the
+enriched `liveVehicles` / `routeBundle` shapes the app subscribes to, and the
+gotchas (badge = `routeShortName` not `label`; vehicle accessibility is a string
+enum). Note: numbers from Convex queries arrive as tagged values and need
+`@ConvexInt` / `@ConvexFloat` wrappers, but plain JSON from **actions** does not —
+mixing these up is the usual cause of a decode failure.
+
 ## When Xcode IS the right tool
 
 Instruments profiling, animation fine-tuning, signing/capabilities changes, and Interface debugging. Open it with `xed apps/ios` — and remember any project-structure change made in Xcode's UI will be lost on the next `xcodegen generate`; mirror it into `project.yml`.
