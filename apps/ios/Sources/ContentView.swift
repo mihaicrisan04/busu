@@ -14,6 +14,7 @@ struct ContentView: View {
             vehicles: mapVM.vehicles,
             selectedVehicleId: mapVM.selection?.tappedVehicleId,
             routeShapes: mapVM.routeShapes,
+            routeStops: mapVM.routeStops,
             selectionColor: mapVM.selection?.color,
             region: $mapVM.region,
             shouldCenter: $mapVM.shouldCenterOnSelection

@@ -6,6 +6,7 @@ struct TransitMapView: UIViewRepresentable {
     let vehicles: [Vehicle]
     let selectedVehicleId: String?
     let routeShapes: [RouteShape]
+    let routeStops: [PlainStopWithTime]
     let selectionColor: Color?
     @Binding var region: MKCoordinateRegion
     @Binding var shouldCenter: Bool
@@ -18,6 +19,7 @@ struct TransitMapView: UIViewRepresentable {
         map.setRegion(region, animated: false)
 
         map.register(VehicleAnnotationView.self, forAnnotationViewWithReuseIdentifier: VehicleAnnotationView.id)
+        map.register(StopAnnotationView.self, forAnnotationViewWithReuseIdentifier: StopAnnotationView.id)
         map.register(ClusterAnnotationView.self, forAnnotationViewWithReuseIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier)
 
         return map
@@ -31,6 +33,7 @@ struct TransitMapView: UIViewRepresentable {
             selectionColor: selectionColor
         )
         context.coordinator.updateOverlays(on: map, shapes: routeShapes, color: selectionColor ?? .blue)
+        context.coordinator.updateStops(on: map, stops: routeStops, color: selectionColor ?? .blue)
 
         if shouldCenter {
             DispatchQueue.main.async {
@@ -48,6 +51,8 @@ struct TransitMapView: UIViewRepresentable {
         let parent: TransitMapView
         private var currentAnnotations: [String: VehicleAnnotation] = [:]
         private var currentPolylines: [MKPolyline] = []
+        private var currentStops: [StopAnnotation] = []
+        private var stopColor: UIColor = .systemBlue
 
         init(parent: TransitMapView) {
             self.parent = parent
@@ -131,8 +136,28 @@ struct TransitMapView: UIViewRepresentable {
             }
         }
 
+        /// The active trip's stops as small markers. They only change on selection
+        /// change, so diff by stopId and skip the no-op rebuilds on vehicle ticks.
+        func updateStops(on map: MKMapView, stops: [PlainStopWithTime], color: Color) {
+            let newIds = Set(stops.map(\.stopId))
+            let existingIds = Set(currentStops.map(\.stopId))
+            guard newIds != existingIds else { return }
+
+            map.removeAnnotations(currentStops)
+            stopColor = UIColor(color)
+            currentStops = stops.map { StopAnnotation(stop: $0) }
+            map.addAnnotations(currentStops)
+        }
+
         func mapView(_ map: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             if annotation is MKUserLocation { return nil }
+
+            if let stop = annotation as? StopAnnotation {
+                let view = map.dequeueReusableAnnotationView(withIdentifier: StopAnnotationView.id, for: stop) as? StopAnnotationView
+                    ?? StopAnnotationView(annotation: stop, reuseIdentifier: StopAnnotationView.id)
+                view.configure(color: stopColor)
+                return view
+            }
 
             if let cluster = annotation as? MKClusterAnnotation {
                 let view = map.dequeueReusableAnnotationView(withIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier, for: annotation) as? ClusterAnnotationView
@@ -152,6 +177,8 @@ struct TransitMapView: UIViewRepresentable {
         }
 
         func mapView(_ map: MKMapView, didSelect view: MKAnnotationView) {
+            // let a stop keep its selection so its name callout stays up
+            if view.annotation is StopAnnotation { return }
             map.deselectAnnotation(view.annotation, animated: false)
 
             if let cluster = view.annotation as? MKClusterAnnotation {
@@ -189,6 +216,54 @@ class VehicleAnnotation: MKPointAnnotation {
         self.vehicle = vehicle
         super.init()
         coordinate = vehicle.coordinate
+    }
+}
+
+class StopAnnotation: MKPointAnnotation {
+    let stopId: Int
+
+    init(stop: PlainStopWithTime) {
+        stopId = stop.stopId
+        super.init()
+        coordinate = CLLocationCoordinate2D(latitude: stop.stopLat, longitude: stop.stopLon)
+        title = stop.stopName
+        subtitle = stop.arrivalTime
+    }
+}
+
+class StopAnnotationView: MKAnnotationView {
+    static let id = "Stop"
+
+    private let dot = UIView()
+
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        // never merge into the vehicle clusters; yield to vehicle pins and to
+        // each other when crowded so MapKit thins them out as you zoom out
+        collisionMode = .circle
+        displayPriority = .defaultLow
+        canShowCallout = true
+
+        frame = CGRect(x: 0, y: 0, width: 13, height: 13)
+
+        dot.frame = bounds
+        dot.layer.cornerRadius = bounds.width / 2
+        dot.layer.borderWidth = 2
+        dot.layer.borderColor = UIColor.white.cgColor
+        dot.layer.shadowColor = UIColor.black.cgColor
+        dot.layer.shadowOffset = CGSize(width: 0, height: 1)
+        dot.layer.shadowRadius = 1.5
+        dot.layer.shadowOpacity = 0.2
+        addSubview(dot)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError()
+    }
+
+    func configure(color: UIColor) {
+        dot.backgroundColor = color
     }
 }
 

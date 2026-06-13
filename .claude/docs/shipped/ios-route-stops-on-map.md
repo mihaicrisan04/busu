@@ -1,6 +1,6 @@
 # Show the selected route's stops as markers on the map
 
-> **Status:** needs-shaping · **Updated:** 2026-06-13
+> **Status:** shipped (functional v1; UI overhaul pending) · **Updated:** 2026-06-13
 
 ## Goal
 
@@ -58,3 +58,18 @@ Relevant files: `apps/ios/Sources/ViewModels/MapViewModel.swift` (`routeStops`),
 Tap a bus → its stops appear as markers along the line, in the route color;
 tapping a stop shows its name + arrival; switching routes swaps them; closing
 clears them.
+
+## Outcome (implemented 2026-06-13)
+
+Functional v1 shipped and verified on the simulator (route 45). `TransitMapView`
+gains `StopAnnotation` / `StopAnnotationView` (small route-colored dot, white
+border) rendered from `MapViewModel.routeStops` — no backend/fetch change, the
+data was already in the bundle. `updateStops` diffs by `stopId` so vehicle ticks
+don't rebuild them; stops use `displayPriority = .defaultLow` + `collisionMode =
+.circle` so they yield to vehicle pins and thin out when zoomed out; `didSelect`
+ignores stop taps so the name+arrival callout stays up without hijacking route
+selection.
+
+**UI overhaul still pending** (user wants functionality first): marker styling,
+callout design, denser/zoom-aware behavior, and the open questions above
+(active-only vs both directions, tap-target tuning) are deferred to that pass.
