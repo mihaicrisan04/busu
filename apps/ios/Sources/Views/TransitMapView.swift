@@ -53,6 +53,8 @@ struct TransitMapView: UIViewRepresentable {
         private var currentPolylines: [MKPolyline] = []
         private var currentStops: [StopAnnotation] = []
         private var stopColor: UIColor = .systemBlue
+        private var overlaySignature: String?
+        private var routeSelected = false
 
         init(parent: TransitMapView) {
             self.parent = parent
@@ -64,6 +66,9 @@ struct TransitMapView: UIViewRepresentable {
             selectedId: String?,
             selectionColor: Color?
         ) {
+            // While a route is selected the map shows only its vehicles — keep them
+            // as individual dots instead of merging into clusters when zoomed out.
+            routeSelected = selectionColor != nil
             let newIds = Set(vehicles.map { $0.id })
             let existingIds = Set(currentAnnotations.keys)
 
@@ -105,7 +110,7 @@ struct TransitMapView: UIViewRepresentable {
 
                     // refresh visible badges in place — they otherwise update only on dequeue
                     if let view = map.view(for: annotation) as? VehicleAnnotationView {
-                        view.configure(vehicle: vehicle)
+                        view.configure(vehicle: vehicle, clustered: selectionColor == nil)
                     }
                 }
 
@@ -118,22 +123,40 @@ struct TransitMapView: UIViewRepresentable {
         }
 
         func updateOverlays(on map: MKMapView, shapes: [RouteShape], color: Color) {
-            if !currentPolylines.isEmpty {
-                map.removeOverlays(currentPolylines)
-                currentPolylines = []
-            }
+            // Only rebuild when the route (or its active direction) changes —
+            // not on every vehicle tick.
+            let signature = Self.overlaySignature(for: shapes)
+            guard signature != overlaySignature else { return }
+            overlaySignature = signature
+
+            map.removeOverlays(currentPolylines)
+            currentPolylines = []
+            guard !shapes.isEmpty else { return }
 
             let base = UIColor(color)
-            // Inactive direction added first so the active line draws on top.
-            let ordered = shapes.filter { !$0.isActive } + shapes.filter(\.isActive)
-            for shape in ordered where !shape.coordinates.isEmpty {
-                var coords = shape.coordinates
-                let polyline = ColoredPolyline(coordinates: &coords, count: coords.count)
-                polyline.color = base
-                polyline.isActive = shape.isActive
-                currentPolylines.append(polyline)
-                map.addOverlay(polyline, level: .aboveRoads)
+            // Inactive first so the active line draws on top.
+            let ordered = (shapes.filter { !$0.isActive } + shapes.filter(\.isActive))
+                .filter { !$0.coordinates.isEmpty }
+            for shape in ordered {
+                let line = makeLine(shape.coordinates, color: base, isActive: shape.isActive)
+                currentPolylines.append(line)
+                map.addOverlay(line, level: .aboveRoads)
             }
+        }
+
+        private func makeLine(_ coords: [CLLocationCoordinate2D], color: UIColor, isActive: Bool) -> ColoredPolyline {
+            var c = coords
+            let line = ColoredPolyline(coordinates: &c, count: c.count)
+            line.color = color
+            line.isActive = isActive
+            return line
+        }
+
+        private static func overlaySignature(for shapes: [RouteShape]) -> String {
+            shapes.map { s in
+                let first = s.coordinates.first
+                return "\(s.isActive):\(s.coordinates.count):\(first?.latitude ?? 0):\(first?.longitude ?? 0)"
+            }.joined(separator: ";")
         }
 
         /// The active trip's stops as small markers. They only change on selection
@@ -169,7 +192,7 @@ struct TransitMapView: UIViewRepresentable {
             if let vehicle = annotation as? VehicleAnnotation {
                 let view = map.dequeueReusableAnnotationView(withIdentifier: VehicleAnnotationView.id, for: annotation) as? VehicleAnnotationView
                     ?? VehicleAnnotationView(annotation: vehicle, reuseIdentifier: VehicleAnnotationView.id)
-                view.configure(vehicle: vehicle.vehicle)
+                view.configure(vehicle: vehicle.vehicle, clustered: !routeSelected)
                 return view
             }
 
@@ -192,12 +215,13 @@ struct TransitMapView: UIViewRepresentable {
 
         func mapView(_: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let polyline = overlay as? ColoredPolyline {
-                let renderer = MKPolylineRenderer(polyline: polyline)
+                let renderer = ChevronPolylineRenderer(polyline: polyline)
                 renderer.strokeColor = polyline.isActive
                     ? polyline.color
-                    : polyline.color.withAlphaComponent(0.35)
-                renderer.lineWidth = polyline.isActive ? 5 : 4
+                    : polyline.color.withAlphaComponent(0.5)
+                renderer.lineWidth = polyline.isActive ? 6.5 : 4
                 renderer.lineCap = .round
+                renderer.lineJoin = .round
                 return renderer
             }
             return MKOverlayRenderer(overlay: overlay)
@@ -283,7 +307,7 @@ class VehicleAnnotationView: MKAnnotationView {
         centerOffset = CGPoint(x: 0, y: -18)
 
         circleView.frame = bounds
-        circleView.backgroundColor = .white
+        circleView.backgroundColor = DotStyle.background
         circleView.layer.cornerRadius = 18
         circleView.layer.shadowColor = UIColor.black.cgColor
         circleView.layer.shadowOffset = CGSize(width: 0, height: 2)
@@ -293,7 +317,7 @@ class VehicleAnnotationView: MKAnnotationView {
 
         labelView.frame = CGRect(x: 0, y: 0, width: 36, height: 36)
         labelView.textAlignment = .center
-        labelView.font = .systemFont(ofSize: 12, weight: .bold)
+        labelView.font = DotStyle.roundedFont(size: 13, weight: .heavy)
         labelView.textColor = .label
         labelView.adjustsFontSizeToFitWidth = true
         labelView.minimumScaleFactor = 0.6
@@ -305,8 +329,10 @@ class VehicleAnnotationView: MKAnnotationView {
         fatalError()
     }
 
-    func configure(vehicle: Vehicle) {
-        clusteringIdentifier = "vehicle-cluster"
+    func configure(vehicle: Vehicle, clustered: Bool) {
+        // a unique id per vehicle keeps a selected route's dots from merging when
+        // zoomed out — a nil clusteringIdentifier crashes MapKit's cluster grouping
+        clusteringIdentifier = clustered ? "vehicle-cluster" : "solo-\(vehicle.id)"
         labelView.text = vehicle.routeShortName
         if !isSelectedState {
             labelView.textColor = routeColor(for: vehicle)
@@ -332,7 +358,7 @@ class VehicleAnnotationView: MKAnnotationView {
                 self.labelView.textColor = .white
                 self.transform = CGAffineTransform(scaleX: 1.2, y: 1.2)
             } else {
-                self.circleView.backgroundColor = .white
+                self.circleView.backgroundColor = DotStyle.background
                 if let annotation = self.annotation as? VehicleAnnotation {
                     self.labelView.textColor = self.routeColor(for: annotation.vehicle)
                 }
@@ -354,10 +380,10 @@ class ClusterAnnotationView: MKAnnotationView {
         containerView.backgroundColor = .clear
         addSubview(containerView)
 
-        countLabel.font = .systemFont(ofSize: 10, weight: .bold)
+        countLabel.font = DotStyle.roundedFont(size: 10, weight: .heavy)
         countLabel.textColor = .white
         countLabel.textAlignment = .center
-        countLabel.backgroundColor = UIColor.systemGray
+        countLabel.backgroundColor = DotStyle.countBackground
         countLabel.layer.cornerRadius = 10
         countLabel.layer.masksToBounds = true
     }
@@ -446,7 +472,7 @@ class ClusterAnnotationView: MKAnnotationView {
             let offset = offsets[3]
             let remaining = total - 3
             countLabel.text = "+\(remaining)"
-            countLabel.font = remaining >= 100 ? .systemFont(ofSize: 8, weight: .bold) : .systemFont(ofSize: 10, weight: .bold)
+            countLabel.font = DotStyle.roundedFont(size: remaining >= 100 ? 8 : 10, weight: .heavy)
             countLabel.adjustsFontSizeToFitWidth = true
             countLabel.minimumScaleFactor = 0.7
             countLabel.frame = CGRect(x: offset.0, y: offset.1, width: size, height: size)
@@ -457,7 +483,7 @@ class ClusterAnnotationView: MKAnnotationView {
 
     private func createBubble(for annotation: VehicleAnnotation, size: CGFloat) -> UIView {
         let bubble = UIView(frame: CGRect(x: 0, y: 0, width: size, height: size))
-        bubble.backgroundColor = .white
+        bubble.backgroundColor = DotStyle.background
         bubble.layer.cornerRadius = size / 2
         bubble.layer.shadowColor = UIColor.black.cgColor
         bubble.layer.shadowOffset = CGSize(width: 0, height: 1)
@@ -466,7 +492,7 @@ class ClusterAnnotationView: MKAnnotationView {
 
         let label = UILabel(frame: bubble.bounds)
         label.textAlignment = .center
-        label.font = .systemFont(ofSize: size * 0.4, weight: .bold)
+        label.font = DotStyle.roundedFont(size: size * 0.42, weight: .heavy)
         label.textColor = routeColor(for: annotation.vehicle)
         label.text = annotation.vehicle.routeShortName
         bubble.addSubview(label)
@@ -487,4 +513,79 @@ class ClusterAnnotationView: MKAnnotationView {
 class ColoredPolyline: MKPolyline {
     var color: UIColor = .systemBlue
     var isActive = true
+}
+
+/// Shared dot styling: theme-aware backgrounds + Apple's rounded label font.
+private enum DotStyle {
+    /// white in light mode, Apple-Maps-style dark gray in dark mode
+    static let background = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(white: 0.20, alpha: 1) : .white
+    }
+
+    /// the cluster "+N" badge — a dimmer gray in light, a darker gray in dark
+    static let countBackground = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(white: 0.32, alpha: 1) : UIColor(white: 0.56, alpha: 1)
+    }
+
+    static func roundedFont(size: CGFloat, weight: UIFont.Weight) -> UIFont {
+        let base = UIFont.systemFont(ofSize: size, weight: weight)
+        guard let descriptor = base.fontDescriptor.withDesign(.rounded) else { return base }
+        return UIFont(descriptor: descriptor, size: size)
+    }
+}
+
+/// Draws the colored route line, then stamps white direction chevrons (›) along
+/// it — spaced and sized in screen points (÷ zoomScale) so they stay constant as
+/// you zoom, each rotated to the local heading.
+class ChevronPolylineRenderer: MKPolylineRenderer {
+    override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
+        super.draw(mapRect, zoomScale: zoomScale, in: context) // the colored line
+
+        let count = polyline.pointCount
+        guard count > 1 else { return }
+        let isActive = (polyline as? ColoredPolyline)?.isActive ?? true
+        let mapPoints = polyline.points()
+
+        var pts = [CGPoint]()
+        pts.reserveCapacity(count)
+        for i in 0 ..< count {
+            pts.append(point(for: mapPoints[i]))
+        }
+
+        let spacing = 72 / zoomScale
+        let size = 9 / zoomScale
+
+        context.setStrokeColor(UIColor.white.withAlphaComponent(isActive ? 0.95 : 0.6).cgColor)
+        context.setLineWidth(3 / zoomScale)
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+
+        var sinceLast = spacing * 0.5 // first chevron a little in from the start
+        for i in 1 ..< count {
+            let a = pts[i - 1], b = pts[i]
+            let dx = b.x - a.x, dy = b.y - a.y
+            let segment = hypot(dx, dy)
+            guard segment > 0 else { continue }
+            let ux = dx / segment, uy = dy / segment
+            var traveled: CGFloat = 0
+            while sinceLast + (segment - traveled) >= spacing {
+                traveled += spacing - sinceLast
+                sinceLast = 0
+                addChevron(at: CGPoint(x: a.x + ux * traveled, y: a.y + uy * traveled),
+                           ux: ux, uy: uy, size: size, in: context)
+            }
+            sinceLast += segment - traveled
+        }
+        context.strokePath()
+    }
+
+    private func addChevron(at c: CGPoint, ux: CGFloat, uy: CGFloat, size: CGFloat, in context: CGContext) {
+        let half = size / 2
+        let px = -uy, py = ux // perpendicular to the heading
+        let tip = CGPoint(x: c.x + ux * half, y: c.y + uy * half)
+        let backX = c.x - ux * half, backY = c.y - uy * half
+        context.move(to: CGPoint(x: backX + px * half, y: backY + py * half))
+        context.addLine(to: tip)
+        context.addLine(to: CGPoint(x: backX - px * half, y: backY - py * half))
+    }
 }

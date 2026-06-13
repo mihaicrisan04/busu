@@ -1,6 +1,6 @@
 # Bus dot theming (system appearance) + SF Rounded labels
 
-> **Status:** in-review · **Updated:** 2026-06-13
+> **Status:** shipped · **Updated:** 2026-06-13
 
 ## Goal
 
@@ -60,3 +60,23 @@ Map-annotation styling only — distinct from the sheet redesign
 - Toggle appearance with the app open → dots restyle without needing a relaunch.
 - Clusters (+N bubbles) match the single-dot styling in both themes.
 - Selected dot still highlights in the route color with white rounded text.
+
+## Outcome (implemented 2026-06-13)
+
+Shipped via `DotStyle` (a small file-scoped helper in `TransitMapView.swift`):
+- `DotStyle.background` — dynamic `UIColor` (white / `white:0.20` dark), applied to
+  `VehicleAnnotationView`, cluster bubbles, and the unselected-dot reset.
+- `DotStyle.roundedFont(size:weight:)` — SF Rounded via `withDesign(.rounded)`,
+  `.heavy`, on dot + cluster labels.
+- `DotStyle.countBackground` — the cluster `+N` badge, also theme-aware
+  (`white:0.56` light / `white:0.32` dark) so it tracks appearance.
+
+Extras folded in beyond the original plan:
+- **Selected route's vehicles don't cluster** when zoomed out — a unique
+  `clusteringIdentifier` (`"solo-<id>"`) per vehicle while selected; a `nil`
+  identifier crashes MapKit's cluster grouping (`key cannot be nil`).
+- Route line: thicker active (6.5pt) over a more-visible inactive (0.5α), round joins.
+- A direction cue along the line (`ChevronPolylineRenderer`) — **the chevron look
+  is being iterated on for a more native feel**, see follow-up.
+
+Verified in light + dark on the simulator (dots, cluster bubbles, `+N` badge).
