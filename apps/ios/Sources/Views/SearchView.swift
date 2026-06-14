@@ -145,43 +145,10 @@ struct SearchView: View {
     // MARK: - Matching (fuzzy, order-independent)
 
     private var matches: [LocalRoute] {
-        let q = query.uppercased()
-        guard !q.isEmpty else {
-            return repository.routes.sorted {
-                $0.shortName.localizedStandardCompare($1.shortName) == .orderedAscending
-            }
+        let base = repository.routes.sorted {
+            $0.shortName.localizedStandardCompare($1.shortName) == .orderedAscending
         }
-        return repository.routes
-            .filter { containsChars(of: q, in: $0.shortName.uppercased()) }
-            .sorted {
-                let (a, b) = ($0.shortName.uppercased(), $1.shortName.uppercased())
-                let (ra, rb) = (relevance(a, q), relevance(b, q))
-                if ra != rb { return ra < rb }
-                return $0.shortName.localizedStandardCompare($1.shortName) == .orderedAscending
-            }
-    }
-
-    /// True when every character of `query` (with multiplicity) appears in
-    /// `name`, regardless of order — so "31M" matches "M31".
-    private func containsChars(of query: String, in name: String) -> Bool {
-        var counts: [Character: Int] = [:]
-        for c in name {
-            counts[c, default: 0] += 1
-        }
-        for c in query {
-            guard let remaining = counts[c], remaining > 0 else { return false }
-            counts[c] = remaining - 1
-        }
-        return true
-    }
-
-    /// Lower is better: exact, then prefix, then same-length (anagram, e.g.
-    /// 31M→M31), then everything else.
-    private func relevance(_ name: String, _ query: String) -> Int {
-        if name == query { return 0 }
-        if name.hasPrefix(query) { return 1 }
-        if name.count == query.count { return 2 }
-        return 3
+        return RouteMatching.filter(base, query: query)
     }
 
     private func selectFavorite(_ fav: FavoriteRoute) {
