@@ -59,10 +59,53 @@ export const routeSchedule = query({
   handler: async (ctx, { routeShortName }) => {
     return await ctx.db
       .query("schedules")
-      .withIndex("by_short_name", (q) =>
-        q.eq("routeShortName", routeShortName),
-      )
+      .withIndex("by_short_name", (q) => q.eq("routeShortName", routeShortName))
       .collect();
+  },
+});
+
+// Reverse lookup: for each stop, the lines that serve it (any direction).
+// Route-agnostic so the client can cache it per stop and reuse it across every
+// line detail (stops are shared between routes). Static reference data — changes
+// only on GTFS re-sync, like shapes/schedules; kept out of the hot routeBundle.
+export const stopRoutes = query({
+  args: { stopIds: v.array(v.number()) },
+  handler: async (ctx, { stopIds }) => {
+    const [trips, routes] = await Promise.all([
+      ctx.db.query("trips").collect(),
+      ctx.db.query("routes").collect(),
+    ]);
+    const routesById = new Map(routes.map((r) => [r.routeId, r]));
+    const routeByTrip = new Map(
+      trips.flatMap((t) => {
+        const route = routesById.get(t.routeId);
+        return route ? [[t.tripId, route] as const] : [];
+      }),
+    );
+
+    return await Promise.all(
+      stopIds.map(async (stopId) => {
+        const times = await ctx.db
+          .query("stopTimes")
+          .withIndex("by_stop", (q) => q.eq("stopId", stopId))
+          .collect();
+        const seen = new Map<
+          number,
+          { routeId: number; routeShortName: string; routeType: number }
+        >();
+        for (const st of times) {
+          const route = routeByTrip.get(st.tripId);
+          if (route && !seen.has(route.routeId)) {
+            seen.set(route.routeId, {
+              routeId: route.routeId,
+              routeShortName: route.routeShortName,
+              routeType: route.routeType,
+            });
+          }
+        }
+        return { stopId, routes: [...seen.values()] };
+      }),
+    );
   },
 });
 

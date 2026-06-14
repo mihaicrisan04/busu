@@ -6,6 +6,7 @@ import SwiftUI
 final class LineDetailViewModel: ObservableObject {
     @Published var bundle: RouteBundle?
     @Published var stops: [PlainStopWithTime] = []
+    @Published var stopRoutes: [Int: [ConnectingRoute]] = [:]
     @Published var schedule: [PlainSchedule] = []
     @Published var isLoading = true
 
@@ -24,6 +25,7 @@ final class LineDetailViewModel: ObservableObject {
         stops = bundle?.stops ?? []
         schedule = await scheduleLoad
         isLoading = false
+        stopRoutes = await repository.fetchStopRoutes(stopIds: stops.map(\.stopId))
     }
 
     /// Reload the opposite direction's bundle + stops (schedule is per-line).
@@ -40,6 +42,7 @@ final class LineDetailViewModel: ObservableObject {
             stops = newBundle.stops
         }
         isLoading = false
+        stopRoutes = await repository.fetchStopRoutes(stopIds: stops.map(\.stopId))
     }
 }
 
@@ -52,6 +55,7 @@ struct LineDetailView: View {
     @EnvironmentObject private var repository: TransitDataRepository
     @EnvironmentObject private var favorites: FavoritesManager
     @StateObject private var vm = LineDetailViewModel()
+    @State private var connection: RouteSelection?
 
     var body: some View {
         RouteSheet(
@@ -60,6 +64,7 @@ struct LineDetailView: View {
             bundle: vm.bundle,
             vehicle: nil,
             stops: vm.stops,
+            stopRoutes: vm.stopRoutes,
             schedule: vm.schedule,
             isLoading: vm.isLoading,
             isFavorite: favorites.isFavorite(routeId: selection.routeId),
@@ -73,9 +78,16 @@ struct LineDetailView: View {
                 )
             },
             onClose: onClose,
-            onFlipDirection: { Task { await vm.flip(selection: selection, repository: repository) } }
+            onFlipDirection: { Task { await vm.flip(selection: selection, repository: repository) } },
+            onSelectRoute: { routeId in
+                if let route = repository.route(for: routeId) { connection = RouteSelection(route: route) }
+            }
         )
         .fontDesign(.rounded)
         .task { await vm.load(selection: selection, repository: repository) }
+        // tapping a connecting line drills into its own detail
+        .fullScreenCover(item: $connection) { selection in
+            LineDetailView(selection: selection) { connection = nil }
+        }
     }
 }

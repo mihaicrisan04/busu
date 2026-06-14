@@ -35,13 +35,23 @@ struct MapScreen: View {
                     SettingsView()
                 }
         }
-        .sheet(item: $mapVM.selection, onDismiss: mapVM.clearSelection) { _ in
+        // presented via isPresented (not item) so selecting another line from a
+        // connecting chip swaps the sheet content in place instead of dismissing
+        // it (an item-identity change would fire onDismiss → clearSelection).
+        .sheet(isPresented: routeSheetPresented) {
             routeSheet
         }
         // each newly opened line/bus starts at medium
         .onChange(of: mapVM.selection?.id) { _, id in
             if id != nil { routeDetent = .medium }
         }
+    }
+
+    private var routeSheetPresented: Binding<Bool> {
+        Binding(
+            get: { mapVM.selection != nil },
+            set: { if !$0 { mapVM.clearSelection() } }
+        )
     }
 
     private var profileButton: some View {
@@ -67,6 +77,7 @@ struct MapScreen: View {
                 bundle: mapVM.bundle,
                 vehicle: mapVM.selectedVehicle,
                 stops: mapVM.routeStops,
+                stopRoutes: mapVM.stopRoutes,
                 schedule: mapVM.schedule,
                 isLoading: mapVM.isLoadingDetails,
                 isFavorite: favorites.isFavorite(routeId: selection.routeId),
@@ -80,7 +91,10 @@ struct MapScreen: View {
                     )
                 },
                 onClose: { mapVM.clearSelection() },
-                onFlipDirection: { mapVM.flipDirection() }
+                onFlipDirection: { mapVM.flipDirection() },
+                onSelectRoute: { routeId in
+                    if let route = repository.route(for: routeId) { mapVM.selectLine(route) }
+                }
             )
             .id(selection.routeId)
             .fontDesign(.rounded)

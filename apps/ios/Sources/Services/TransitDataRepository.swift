@@ -118,6 +118,33 @@ final class TransitDataRepository: ObservableObject {
         }
     }
 
+    // MARK: - Stop → Routes (Connecting Lines)
+
+    /// Lines serving each stop, route-agnostic and static — cached in memory and
+    /// reused across line details (stops are shared between routes). Only the
+    /// uncached ids hit the network; the result is the requested subset.
+    private var stopRoutesCache: [Int: [ConnectingRoute]] = [:]
+
+    func fetchStopRoutes(stopIds: [Int]) async -> [Int: [ConnectingRoute]] {
+        let missing = stopIds.filter { stopRoutesCache[$0] == nil }
+        if !missing.isEmpty {
+            do {
+                let rows: [PlainStopRoutes] = try await convex.action(
+                    "actions:getStopRoutes",
+                    with: ["stopIds": missing.map(Double.init)]
+                )
+                for row in rows {
+                    stopRoutesCache[row.stopId] = row.routes
+                }
+            } catch {
+                print("❌ Failed to fetch stop routes: \(error)")
+            }
+        }
+        return Dictionary(uniqueKeysWithValues: stopIds.compactMap { id in
+            stopRoutesCache[id].map { (id, $0) }
+        })
+    }
+
     // MARK: - Shape Cache
 
     func areShapesCached(_ shapeIds: [String]) async -> Bool {

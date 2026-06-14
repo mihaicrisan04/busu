@@ -51,3 +51,15 @@ export const getRouteSchedule = action({
     return await ctx.runQuery(api.queries.routeSchedule, args);
   },
 });
+
+type StopRoutes = {
+  stopId: number;
+  routes: { routeId: number; routeShortName: string; routeType: number }[];
+};
+
+export const getStopRoutes = action({
+  args: { stopIds: v.array(v.number()) },
+  handler: async (ctx, args): Promise<StopRoutes[]> => {
+    return await ctx.runQuery(api.queries.stopRoutes, args);
+  },
+});

@@ -11,12 +11,14 @@ struct RouteSheet: View {
     let bundle: RouteBundle?
     let vehicle: Vehicle?
     let stops: [PlainStopWithTime]
+    let stopRoutes: [Int: [ConnectingRoute]]
     let schedule: [PlainSchedule]
     let isLoading: Bool
     let isFavorite: Bool
     let onToggleFavorite: () -> Void
     let onClose: () -> Void
     let onFlipDirection: () -> Void
+    let onSelectRoute: (Int) -> Void
 
     @State private var closeFeedback = false
 
@@ -182,41 +184,46 @@ struct RouteSheet: View {
 
     // MARK: - Stops
 
+    /// Stops live directly on the sheet (not in a card) so the continuous rail can
+    /// run unbroken down the whole timeline.
     @ViewBuilder
     private var stopsSection: some View {
         if !stops.isEmpty {
             let rows = renderedStops
-            section {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        Text("Stops")
-                            .font(.headline)
-                        Spacer()
-                        Text(isLiveBus ? "\(rows.count) remaining" : "\(rows.count)")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .fontDesign(.default)
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                stopsHeader(count: rows.count)
                     .padding(.bottom, DS.Space.s)
-                    ForEach(Array(rows.enumerated()), id: \.element.stop.id) { position, item in
-                        StopTimelineRow(
-                            stop: item.stop,
-                            lineShort: selection.shortName,
-                            color: selection.color,
-                            isFirst: position == 0,
-                            isLast: position == rows.count - 1,
-                            trailing: trailing(forStopAt: item.index)
-                        )
-                    }
+                ForEach(Array(rows.enumerated()), id: \.element.stop.id) { position, item in
+                    StopTimelineRow(
+                        stop: item.stop,
+                        color: selection.color,
+                        isFirst: position == 0,
+                        isLast: position == rows.count - 1,
+                        trailing: trailing(forStopAt: item.index),
+                        connections: connections(for: item.stop),
+                        onSelectRoute: onSelectRoute
+                    )
                 }
             }
         } else if isLoading {
-            section {
-                HStack {
-                    Text("Stops").font(.headline)
-                    Spacer()
-                    ProgressView()
-                }
+            HStack {
+                stopsHeader(count: nil)
+                Spacer()
+                ProgressView()
+            }
+        }
+    }
+
+    private func stopsHeader(count: Int?) -> some View {
+        HStack {
+            Text("Stops")
+                .font(.title3.weight(.bold))
+            Spacer()
+            if let count {
+                Text(isLiveBus ? "\(count) remaining" : "\(count)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fontDesign(.default)
             }
         }
     }
@@ -244,6 +251,18 @@ struct RouteSheet: View {
             }
         }
         return best
+    }
+
+    /// Other lines serving a stop — the current line removed (it's redundant on
+    /// its own stops), tram/trolley before bus, then numeric-ish by name.
+    private func connections(for stop: PlainStopWithTime) -> [ConnectingRoute] {
+        (stopRoutes[stop.stopId] ?? [])
+            .filter { $0.routeId != selection.routeId }
+            .sorted {
+                $0.routeType != $1.routeType
+                    ? $0.routeType < $1.routeType
+                    : $0.routeShortName.localizedStandardCompare($1.routeShortName) == .orderedAscending
+            }
     }
 
     /// Live bus → ETA from its nearest stop (relative offsets, so correct
@@ -290,57 +309,137 @@ struct RouteSheet: View {
     }
 }
 
-/// One stop on the Transit-style timeline: thick rounded rail + white dot, bold
-/// name with a line chip, ETA/time trailing.
+/// One stop on the Transit-style timeline: a bold continuous rail with a large
+/// dot sitting on top of it (the line runs unbroken behind the dot, capping at
+/// the first/last stop), the stop name with ETA/time trailing, and — below —
+/// tappable chips for the other lines serving this stop, collapsed to a few with
+/// a "+N" expander when there are many.
 struct StopTimelineRow: View {
     let stop: PlainStopWithTime
-    let lineShort: String
     let color: Color
     let isFirst: Bool
     let isLast: Bool
     let trailing: String
+    let connections: [ConnectingRoute]
+    let onSelectRoute: (Int) -> Void
+
+    @State private var expanded = false
+
+    /// how many connecting chips to show before collapsing behind a "+N"
+    private let collapsedCount = 4
+    // dot center sits this far below the row top, aligning it with the name line
+    private let dotCenterY: CGFloat = 12
+    private let dotSize: CGFloat = 22
+    private let lineWidth: CGFloat = 8
 
     var body: some View {
-        HStack(alignment: .center, spacing: DS.Space.card) {
+        HStack(alignment: .top, spacing: DS.Space.card) {
             rail
-            VStack(alignment: .leading, spacing: 5) {
-                Text(stop.stopName)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                HStack(spacing: 5) {
-                    Image(systemName: "bus.fill")
-                        .font(.caption2)
+            VStack(alignment: .leading, spacing: DS.Space.s) {
+                HStack(alignment: .firstTextBaseline, spacing: DS.Space.s) {
+                    Text(stop.stopName)
+                        .font(.headline)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.85)
+                    Spacer(minLength: DS.Space.s)
+                    Text(trailing)
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
-                    LineChip(shortName: lineShort, color: color)
+                        .monospacedDigit()
+                }
+                connectionChips
+            }
+            .padding(.bottom, DS.Space.m)
+        }
+        .frame(minHeight: 46, alignment: .top)
+    }
+
+    @ViewBuilder
+    private var connectionChips: some View {
+        if !connections.isEmpty {
+            let shown = expanded ? connections : Array(connections.prefix(collapsedCount))
+            let overflow = connections.count - shown.count
+            FlowLayout(spacing: 6) {
+                ForEach(shown) { route in
+                    ConnectingRouteChip(route: route) { onSelectRoute(route.routeId) }
+                }
+                if overflow > 0 || expanded {
+                    MoreChip(label: expanded ? "less" : "+\(overflow)") {
+                        withAnimation(.snappy) { expanded.toggle() }
+                    }
                 }
             }
-            Spacer(minLength: DS.Space.s)
-            Text(trailing)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
         }
-        // fixed row height (no vertical padding) so the rail is continuous between
-        // rows instead of breaking at each gap
-        .frame(minHeight: 56)
     }
 
     private var rail: some View {
-        // a continuous colored bar with a white node; top half clear on the first
-        // stop, bottom half clear on the last, so the line caps cleanly
-        VStack(spacing: 0) {
-            Rectangle()
-                .fill(isFirst ? Color.clear : color)
-                .frame(width: 9)
+        // one continuous bold line with the dot overlaid on top, so the line reads
+        // as unbroken behind the dot. Above-dot is clear on the first stop and
+        // below-dot clear on the last, so the timeline caps at its ends.
+        ZStack(alignment: .top) {
+            VStack(spacing: 0) {
+                Rectangle()
+                    .fill(isFirst ? Color.clear : color)
+                    .frame(width: lineWidth, height: dotCenterY)
+                Rectangle()
+                    .fill(isLast ? Color.clear : color)
+                    .frame(width: lineWidth)
+                    .frame(maxHeight: .infinity)
+            }
             Circle()
                 .fill(.white)
-                .frame(width: 11, height: 11)
-            Rectangle()
-                .fill(isLast ? Color.clear : color)
-                .frame(width: 9)
+                .overlay(Circle().strokeBorder(color, lineWidth: 4))
+                .frame(width: dotSize, height: dotSize)
+                .shadow(color: .black.opacity(0.18), radius: 1.5, y: 0.5)
+                .offset(y: dotCenterY - dotSize / 2)
         }
-        .frame(width: 11)
-        .frame(maxHeight: .infinity)
+        .frame(width: dotSize)
+    }
+}
+
+/// The "+N" / "less" expander chip for a stop's overflowing connecting lines.
+struct MoreChip: View {
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .font(.caption.weight(.heavy))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(.gray.opacity(0.16), in: .capsule)
+                .overlay(Capsule().strokeBorder(.gray.opacity(0.25), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label == "less" ? "Show fewer lines" : "Show more lines")
+    }
+}
+
+/// A small tappable chip for a line serving a stop — its number in the line's
+/// colour on a soft tinted card, à la the Transit connections row.
+struct ConnectingRouteChip: View {
+    let route: ConnectingRoute
+    let action: () -> Void
+
+    @State private var tapped = false
+
+    var body: some View {
+        Button {
+            tapped.toggle()
+            action()
+        } label: {
+            Text(route.routeShortName)
+                .font(.caption.weight(.heavy))
+                .foregroundStyle(route.color)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(route.color.opacity(0.14), in: .capsule)
+                .overlay(Capsule().strokeBorder(route.color.opacity(0.28), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: tapped)
+        .accessibilityLabel("Line \(route.routeShortName)")
     }
 }

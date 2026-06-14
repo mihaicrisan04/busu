@@ -75,6 +75,7 @@ final class MapViewModel: ObservableObject {
     @Published var bundle: RouteBundle?
     @Published var routeShapes: [RouteShape] = []
     @Published var routeStops: [PlainStopWithTime] = []
+    @Published var stopRoutes: [Int: [ConnectingRoute]] = [:]
     @Published var schedule: [PlainSchedule] = []
     @Published var isLoadingDetails = false
     @Published var shouldCenterOnSelection = false
@@ -145,6 +146,7 @@ final class MapViewModel: ObservableObject {
             if !Task.isCancelled {
                 isLoadingDetails = false
             }
+            await loadStopRoutes()
         }
     }
 
@@ -154,6 +156,7 @@ final class MapViewModel: ObservableObject {
         bundle = nil
         routeShapes = []
         routeStops = []
+        stopRoutes = [:]
         schedule = []
         isLoadingDetails = false
     }
@@ -166,6 +169,7 @@ final class MapViewModel: ObservableObject {
         bundle = nil
         routeShapes = []
         routeStops = []
+        stopRoutes = [:]
         schedule = []
         isLoadingDetails = true
 
@@ -176,6 +180,7 @@ final class MapViewModel: ObservableObject {
             if !Task.isCancelled {
                 isLoadingDetails = false
             }
+            await loadStopRoutes()
         }
     }
 
@@ -232,6 +237,16 @@ final class MapViewModel: ObservableObject {
         if selection.tappedVehicleId == nil, vehicles.isEmpty {
             let active = (shapes.first(where: \.isActive) ?? shapes.first)?.coordinates ?? []
             if !active.isEmpty { fitRegion(to: active) }
+        }
+    }
+
+    /// Connecting lines per stop — loaded after the details so a slow or failed
+    /// lookup never holds up the stops timeline or the loading state.
+    private func loadStopRoutes() async {
+        guard let repository, !routeStops.isEmpty else { return }
+        let connections = await repository.fetchStopRoutes(stopIds: routeStops.map(\.stopId))
+        if !Task.isCancelled {
+            stopRoutes = connections
         }
     }
 
