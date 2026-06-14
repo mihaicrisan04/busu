@@ -7,6 +7,7 @@ import SwiftUI
 struct MapScreen: View {
     @EnvironmentObject private var repository: TransitDataRepository
     @EnvironmentObject private var favorites: FavoritesManager
+    @EnvironmentObject private var settings: AppSettings
     @ObservedObject var mapVM: MapViewModel
 
     @State private var showSettings = false
@@ -26,6 +27,7 @@ struct MapScreen: View {
                 selectionColor: mapVM.selection?.color,
                 stations: repository.allStops,
                 selectedStopId: mapVM.focusedStopId ?? selectedStation?.stopId,
+                vehiclePinStyle: settings.vehiclePinStyle,
                 region: $mapVM.region,
                 shouldCenter: $mapVM.shouldCenterOnSelection,
                 onVehicleTap: { mapVM.selectVehicle($0) },

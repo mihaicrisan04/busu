@@ -14,6 +14,8 @@ struct TransitMapView: UIViewRepresentable {
     /// The focused stop (from a sheet stop tap or a station tap) — its pin shows
     /// the active state.
     let selectedStopId: Int?
+    /// How buses are drawn (circle+number vs icon+number rounded rect).
+    let vehiclePinStyle: VehiclePinStyle
     @Binding var region: MKCoordinateRegion
     @Binding var shouldCenter: Bool
     let onVehicleTap: (Vehicle) -> Void
@@ -62,7 +64,8 @@ struct TransitMapView: UIViewRepresentable {
             on: map,
             vehicles: vehicles,
             selectedId: selectedVehicleId,
-            selectionColor: selectionColor
+            selectionColor: selectionColor,
+            pinStyle: vehiclePinStyle
         )
         let vehicleLocation = vehicles.first { $0.id == selectedVehicleId }?.coordinate
         context.coordinator.updateOverlays(on: map, shapes: routeShapes, color: selectionColor ?? .blue, vehicle: vehicleLocation)
@@ -121,6 +124,9 @@ struct TransitMapView: UIViewRepresentable {
 
         /// the stop pin drawn in the active state (route-stop or station)
         private var selectedStopId: Int?
+
+        /// how solo bus pins are drawn (user setting)
+        private var vehiclePinStyle: VehiclePinStyle = .minimal
 
         private let locationManager = CLLocationManager()
         private weak var locationButton: UIButton?
@@ -194,12 +200,25 @@ struct TransitMapView: UIViewRepresentable {
         /// Store the latest snapshot and re-cluster. A selection change clusters
         /// immediately (snappy highlight + narrowed set); plain data ticks are
         /// throttled so a burst of subscription updates can't thrash the map.
-        func updateData(on map: MKMapView, vehicles: [Vehicle], selectedId: String?, selectionColor: Color?) {
+        func updateData(on map: MKMapView, vehicles: [Vehicle], selectedId: String?, selectionColor: Color?, pinStyle: VehiclePinStyle) {
             let selectionChanged = selectedId != self.selectedId || selectionColor != self.selectionColor
+            let styleChanged = pinStyle != vehiclePinStyle
             latestVehicles = vehicles
             self.selectedId = selectedId
             self.selectionColor = selectionColor
+            vehiclePinStyle = pinStyle
+            if styleChanged { restyleVehicles(on: map) }
             scheduleRecompute(on: map, immediate: selectionChanged)
+        }
+
+        /// Reconfigure on-screen solo pins after a live style toggle (pins added
+        /// later pick the style up straight from `viewFor`).
+        private func restyleVehicles(on map: MKMapView) {
+            for (id, annotation) in vehicleAnnotations {
+                guard let view = map.view(for: annotation) as? VehicleAnnotationView else { continue }
+                view.configure(vehicle: annotation.vehicle, style: vehiclePinStyle)
+                view.setSelected(id == selectedId, routeColor: selectionColor)
+            }
         }
 
         private func scheduleRecompute(on map: MKMapView, immediate: Bool) {
@@ -335,7 +354,7 @@ struct TransitMapView: UIViewRepresentable {
 
                 // refresh contents + selection on the markers that stayed
                 for (annotation, vehicle) in vehicleMoves {
-                    (map.view(for: annotation) as? VehicleAnnotationView)?.configure(vehicle: vehicle)
+                    (map.view(for: annotation) as? VehicleAnnotationView)?.configure(vehicle: vehicle, style: vehiclePinStyle)
                 }
                 for (annotation, _, members) in clusterMoves {
                     (map.view(for: annotation) as? ClusterAnnotationView)?.configure(members: members)
@@ -570,7 +589,7 @@ struct TransitMapView: UIViewRepresentable {
                 let view = map.dequeueReusableAnnotationView(withIdentifier: VehicleAnnotationView.id, for: annotation) as? VehicleAnnotationView
                     ?? VehicleAnnotationView(annotation: vehicleAnnotation, reuseIdentifier: VehicleAnnotationView.id)
                 view.alpha = 1 // reset a recycled view left faded by a merge
-                view.configure(vehicle: vehicleAnnotation.vehicle)
+                view.configure(vehicle: vehicleAnnotation.vehicle, style: vehiclePinStyle)
                 view.setSelected(vehicleAnnotation.vehicle.id == selectedId, routeColor: selectionColor)
                 if appearingVehicleIds.remove(vehicleAnnotation.vehicle.id) != nil {
                     // a dot breaking off a cluster: spawn at the cluster centroid
@@ -785,10 +804,24 @@ class StationAnnotationView: StopAnnotationView {
 class VehicleAnnotationView: MKAnnotationView {
     static let id = "Vehicle"
 
-    private let circleView = UIView()
-    private let innerView = UIView()
-    private let labelView = UILabel()
+    // shared chip; the minimal style is a circle, the detailed style a rounded
+    // rect with a mode glyph beside the number. innerFill gives the minimal
+    // selected "container in container" look; the icon is detailed-only.
+    private let chip = UIView()
+    private let innerFill = UIView()
+    private let iconView = UIImageView()
+    private let label = UILabel()
+
+    private var style: VehiclePinStyle = .minimal
     private var isSelectedState = false
+    private var routeType = 3
+    // skip the (costly) re-layout + rim rebuild on steady data ticks
+    private var laidOutStyle: VehiclePinStyle?
+    private var laidOutText: String?
+
+    private let minimalSize: CGFloat = 36
+    private let detailedHeight: CGFloat = 30
+    private let detailedRadius: CGFloat = 8
 
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
@@ -796,38 +829,29 @@ class VehicleAnnotationView: MKAnnotationView {
         // a dot the engine chose to show
         collisionMode = .circle
         displayPriority = .required
-
-        frame = CGRect(x: 0, y: 0, width: 36, height: 36)
-        centerOffset = CGPoint(x: 0, y: -18)
         isAccessibilityElement = true
 
-        circleView.frame = bounds
-        circleView.backgroundColor = DotStyle.background
-        circleView.layer.cornerRadius = 18
-        circleView.layer.shadowColor = UIColor.black.cgColor
-        circleView.layer.shadowOffset = CGSize(width: 0, height: 2)
-        circleView.layer.shadowRadius = 4
-        circleView.layer.shadowOpacity = 0.15
-        addSubview(circleView)
+        chip.layer.shadowColor = UIColor.black.cgColor
+        chip.layer.shadowOffset = CGSize(width: 0, height: 2)
+        chip.layer.shadowRadius = 4
+        chip.layer.shadowOpacity = 0.15
+        addSubview(chip)
 
-        // inner "container": stays the dot's own background while the outer turns
-        // the route colour on selection, giving a container-in-container look
-        innerView.frame = circleView.bounds.insetBy(dx: 3, dy: 3)
-        innerView.backgroundColor = DotStyle.background
-        innerView.layer.cornerRadius = innerView.bounds.width / 2
-        circleView.addSubview(innerView)
+        innerFill.backgroundColor = DotStyle.background
+        chip.addSubview(innerFill)
 
-        labelView.frame = CGRect(x: 0, y: 0, width: 36, height: 36)
-        labelView.textAlignment = .center
-        labelView.font = DotStyle.roundedFont(size: 13, weight: .heavy)
-        labelView.textColor = .label
-        labelView.adjustsFontSizeToFitWidth = true
-        labelView.minimumScaleFactor = 0.6
-        circleView.addSubview(labelView)
+        iconView.contentMode = .scaleAspectFit
+        iconView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 12, weight: .bold)
+        chip.addSubview(iconView)
 
-        DotStyle.applyLitRim(to: circleView, dark: traitCollection.userInterfaceStyle == .dark)
+        label.textAlignment = .center
+        label.font = DotStyle.roundedFont(size: 13, weight: .heavy)
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.6
+        chip.addSubview(label)
+
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: VehicleAnnotationView, _: UITraitCollection) in
-            DotStyle.applyLitRim(to: view.circleView, dark: view.traitCollection.userInterfaceStyle == .dark)
+            view.applyRim()
         }
     }
 
@@ -836,41 +860,98 @@ class VehicleAnnotationView: MKAnnotationView {
         fatalError()
     }
 
-    func configure(vehicle: Vehicle) {
-        labelView.text = vehicle.routeShortName
-        accessibilityLabel = "Route \(vehicle.routeShortName)"
-        if !isSelectedState {
-            labelView.textColor = routeColor(for: vehicle)
+    func configure(vehicle: Vehicle, style: VehiclePinStyle) {
+        routeType = vehicle.routeType
+        self.style = style
+        label.text = vehicle.routeShortName
+        accessibilityLabel = "\(Self.typeLabel(vehicle.routeType)) \(vehicle.routeShortName)"
+
+        if laidOutStyle != style || laidOutText != vehicle.routeShortName {
+            layoutChip()
+            laidOutStyle = style
+            laidOutText = vehicle.routeShortName
+        }
+        applyColors()
+    }
+
+    /// Resize/reshape the chip for the current style (via bounds, not frame — the
+    /// view may carry the selected scale transform) and rebuild the lit rim.
+    private func layoutChip() {
+        switch style {
+        case .minimal:
+            innerFill.isHidden = false
+            iconView.isHidden = true
+            setSize(width: minimalSize, height: minimalSize)
+            chip.layer.cornerRadius = minimalSize / 2
+            chip.layer.cornerCurve = .circular
+            innerFill.frame = chip.bounds.insetBy(dx: 3, dy: 3)
+            innerFill.layer.cornerRadius = innerFill.bounds.width / 2
+            label.frame = chip.bounds
+        case .detailed:
+            innerFill.isHidden = true
+            iconView.isHidden = false
+            iconView.image = UIImage.forRouteType(routeType)
+            label.sizeToFit()
+            let iconSize: CGFloat = 16
+            let hPad: CGFloat = 8
+            let gap: CGFloat = 4
+            let textW = min(max(label.bounds.width, 12), 48)
+            setSize(width: hPad + iconSize + gap + textW + hPad, height: detailedHeight)
+            chip.layer.cornerRadius = detailedRadius
+            chip.layer.cornerCurve = .continuous
+            iconView.frame = CGRect(x: hPad, y: (detailedHeight - iconSize) / 2, width: iconSize, height: iconSize)
+            label.frame = CGRect(x: hPad + iconSize + gap, y: 0, width: textW, height: detailedHeight)
+        }
+        applyRim()
+    }
+
+    private func setSize(width: CGFloat, height: CGFloat) {
+        bounds = CGRect(x: 0, y: 0, width: width, height: height)
+        chip.frame = bounds
+        centerOffset = CGPoint(x: 0, y: -height / 2)
+    }
+
+    private func applyRim() {
+        DotStyle.applyLitRim(
+            to: chip,
+            dark: traitCollection.userInterfaceStyle == .dark,
+            cornerRadius: style == .minimal ? nil : detailedRadius
+        )
+    }
+
+    /// Fill/text colours for the current selected state: selected = route-colour
+    /// chip with white content; unselected = neutral chip with route-colour content.
+    private func applyColors() {
+        let color = UIColor.forRouteType(routeType)
+        if isSelectedState {
+            chip.backgroundColor = style == .minimal ? color.darkened(by: 0.14) : color
+            innerFill.backgroundColor = color
+            label.textColor = .white
+            iconView.tintColor = .white
+        } else {
+            chip.backgroundColor = DotStyle.background
+            innerFill.backgroundColor = DotStyle.background
+            label.textColor = color
+            iconView.tintColor = color
         }
     }
 
-    private func routeColor(for vehicle: Vehicle) -> UIColor {
-        UIColor.forRouteType(vehicle.routeType)
-    }
-
-    func setSelected(_ selected: Bool, routeColor: Color?) {
-        // draw the selected dot above clusters and every other marker
+    func setSelected(_ selected: Bool, routeColor _: Color?) {
+        // draw the selected marker above clusters and every other marker
         zPriority = selected ? .max : .defaultUnselected
         guard selected != isSelectedState else { return }
         isSelectedState = selected
-
         UIView.animate(withDuration: 0.2) {
-            if selected {
-                // nested like the cards: inner is the actual route colour, the
-                // thin outer ring is just a touch darker (close to the inner)
-                let base = UIColor(routeColor ?? .blue)
-                self.innerView.backgroundColor = base
-                self.circleView.backgroundColor = base.darkened(by: 0.14)
-                self.labelView.textColor = .white
-                self.transform = CGAffineTransform(scaleX: 1.2, y: 1.2)
-            } else {
-                self.circleView.backgroundColor = DotStyle.background
-                self.innerView.backgroundColor = DotStyle.background
-                if let annotation = self.annotation as? VehicleAnnotation {
-                    self.labelView.textColor = self.routeColor(for: annotation.vehicle)
-                }
-                self.transform = .identity
-            }
+            self.applyColors()
+            self.transform = selected ? CGAffineTransform(scaleX: 1.2, y: 1.2) : .identity
+        }
+    }
+
+    private static func typeLabel(_ type: Int) -> String {
+        switch type {
+        case 0: "Tram"
+        case 11: "Trolleybus"
+        default: "Bus"
         }
     }
 }

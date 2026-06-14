@@ -39,6 +39,19 @@ extension Color {
     }
 }
 
+extension UIImage {
+    /// Mode glyph for a route type — tram vs bus. SF Symbols has no trolleybus
+    /// icon, so trolleybus (11) reuses the bus glyph; the purple shade
+    /// distinguishes it.
+    static func forRouteType(_ type: Int) -> UIImage? {
+        let name = switch type {
+        case 0: "tram.fill"
+        default: "bus.fill"
+        }
+        return UIImage(systemName: name)
+    }
+}
+
 extension UIColor {
     /// Theme-aware: resolves to the light or dark purple for the current trait,
     /// so MapKit overlays and SwiftUI views both follow the active appearance.
