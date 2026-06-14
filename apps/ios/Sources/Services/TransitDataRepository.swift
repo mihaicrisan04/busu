@@ -15,6 +15,10 @@ final class TransitDataRepository: ObservableObject {
     @Published var routes: [LocalRoute] = []
     @Published var routeMap: [Int: LocalRoute] = [:]
 
+    /// All physical stops, fetched once per session — backs the map's station
+    /// layer. Static reference data; an in-memory cache is enough.
+    @Published var allStops: [PlainStop] = []
+
     // MARK: - Dependencies
 
     private let convex: ConvexClient
@@ -34,6 +38,7 @@ final class TransitDataRepository: ObservableObject {
             await syncManager.syncRoutesIfNeeded()
             await refreshLocalRoutes()
         }
+        Task { await loadAllStops() }
     }
 
     func stop() {
@@ -71,6 +76,17 @@ final class TransitDataRepository: ObservableObject {
 
     func route(for routeId: Int) -> LocalRoute? {
         routeMap[routeId]
+    }
+
+    // MARK: - All Stops (Map Station Layer)
+
+    func loadAllStops() async {
+        guard allStops.isEmpty else { return }
+        do {
+            allStops = try await convex.action("actions:getAllStops", with: [:])
+        } catch {
+            print("❌ Failed to fetch all stops: \(error)")
+        }
     }
 
     // MARK: - Route Bundle (One-Shot Fetch)

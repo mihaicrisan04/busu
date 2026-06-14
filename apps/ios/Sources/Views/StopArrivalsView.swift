@@ -63,6 +63,40 @@ struct StopArrivalsView: View {
     }
 }
 
+/// Stop arrivals presented as its own sheet — from a map station tap. Wraps
+/// `StopArrivalsView` with the station name in the nav bar and a close button.
+struct StationArrivalsSheet: View {
+    let station: PlainStop
+    let onSelect: (StopArrival) -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color(.systemGroupedBackground).ignoresSafeArea()
+                StopArrivalsView(stopId: station.stopId, onSelect: onSelect)
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(station.stopName)
+                        .font(.headline)
+                        .lineLimit(1)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                    }
+                    .accessibilityLabel("Close")
+                }
+            }
+        }
+        .fontDesign(.rounded)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+}
+
 /// One approaching bus — coloured line number, destination + stops-away, and the
 /// ETA in the line's colour. Full-width tappable, on a lit card surface.
 private struct ArrivalRow: View {

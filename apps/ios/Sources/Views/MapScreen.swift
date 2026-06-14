@@ -11,6 +11,10 @@ struct MapScreen: View {
 
     @State private var showSettings = false
     @State private var routeDetent: PresentationDetent = .medium
+    @State private var selectedStation: PlainStop?
+    /// An arrival tapped in the station sheet — selected once the sheet dismisses,
+    /// so the route sheet doesn't fight the station sheet's dismissal.
+    @State private var pendingArrival: StopArrival?
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -20,11 +24,12 @@ struct MapScreen: View {
                 routeShapes: mapVM.routeShapes,
                 routeStops: mapVM.routeStops,
                 selectionColor: mapVM.selection?.color,
+                stations: repository.allStops,
                 region: $mapVM.region,
-                shouldCenter: $mapVM.shouldCenterOnSelection
-            ) { vehicle in
-                mapVM.selectVehicle(vehicle)
-            }
+                shouldCenter: $mapVM.shouldCenterOnSelection,
+                onVehicleTap: { mapVM.selectVehicle($0) },
+                onStationTap: { selectedStation = $0 }
+            )
             .ignoresSafeArea()
 
             // profile shares the controls' top inset (8) so they line up
@@ -41,9 +46,33 @@ struct MapScreen: View {
         .sheet(isPresented: routeSheetPresented) {
             routeSheet
         }
+        // station tap → its arrivals; tapping an arrival defers bus selection to
+        // onDismiss so the route sheet presents cleanly after this one closes
+        .sheet(item: $selectedStation, onDismiss: selectPendingArrival) { station in
+            StationArrivalsSheet(
+                station: station,
+                onSelect: { arrival in
+                    pendingArrival = arrival
+                    selectedStation = nil
+                },
+                onClose: { selectedStation = nil }
+            )
+        }
         // each newly opened line/bus starts at medium
         .onChange(of: mapVM.selection?.id) { _, id in
             if id != nil { routeDetent = .medium }
+        }
+    }
+
+    /// Move to the bus tapped in a station's arrivals (resolved after the station
+    /// sheet has dismissed). Falls back to the line if the vehicle just vanished.
+    private func selectPendingArrival() {
+        guard let arrival = pendingArrival else { return }
+        pendingArrival = nil
+        if let vehicle = repository.vehicles.first(where: { $0.id == arrival.vehicleId }) {
+            mapVM.selectVehicle(vehicle)
+        } else if let route = repository.route(for: arrival.routeId) {
+            mapVM.selectLine(route)
         }
     }
 

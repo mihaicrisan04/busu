@@ -8,9 +8,13 @@ struct TransitMapView: UIViewRepresentable {
     let routeShapes: [RouteShape]
     let routeStops: [PlainStopWithTime]
     let selectionColor: Color?
+    /// Every physical stop — drawn as a faint station layer when zoomed in and no
+    /// route is selected (viewport-culled). Empty hides the layer.
+    let stations: [PlainStop]
     @Binding var region: MKCoordinateRegion
     @Binding var shouldCenter: Bool
     let onVehicleTap: (Vehicle) -> Void
+    let onStationTap: (PlainStop) -> Void
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
@@ -21,6 +25,7 @@ struct TransitMapView: UIViewRepresentable {
 
         map.register(VehicleAnnotationView.self, forAnnotationViewWithReuseIdentifier: VehicleAnnotationView.id)
         map.register(StopAnnotationView.self, forAnnotationViewWithReuseIdentifier: StopAnnotationView.id)
+        map.register(StationAnnotationView.self, forAnnotationViewWithReuseIdentifier: StationAnnotationView.reuseId)
         map.register(ClusterAnnotationView.self, forAnnotationViewWithReuseIdentifier: ClusterAnnotationView.id)
 
         context.coordinator.requestLocationAuthorization()
@@ -59,6 +64,8 @@ struct TransitMapView: UIViewRepresentable {
         let vehicleLocation = vehicles.first { $0.id == selectedVehicleId }?.coordinate
         context.coordinator.updateOverlays(on: map, shapes: routeShapes, color: selectionColor ?? .blue, vehicle: vehicleLocation)
         context.coordinator.updateStops(on: map, stops: routeStops, color: selectionColor ?? .blue)
+        // stations are secondary context — only with no active route selection
+        context.coordinator.updateStations(on: map, stations: stations, allowed: selectionColor == nil)
 
         if shouldCenter {
             DispatchQueue.main.async {
@@ -100,6 +107,13 @@ struct TransitMapView: UIViewRepresentable {
         private var currentStops: [StopAnnotation] = []
         private var stopColor: UIColor = .systemBlue
         private var overlaySignature: String?
+
+        // global station layer — shown zoomed in with no selection, keyed by stopId
+        private var latestStations: [PlainStop] = []
+        private var stationsAllowed = false
+        private var currentStations: [Int: StationAnnotation] = [:]
+        /// region span (latitudeDelta) below which the station layer appears
+        private let stationZoomThreshold = 0.02
 
         private let locationManager = CLLocationManager()
         private weak var locationButton: UIButton?
@@ -448,10 +462,66 @@ struct TransitMapView: UIViewRepresentable {
             map.addAnnotations(currentStops)
         }
 
+        // MARK: - Stations (global layer)
+
+        /// Store the latest station set + gate, then reconcile. `allowed` is false
+        /// while a route is selected (the route draws its own coloured stops).
+        func updateStations(on map: MKMapView, stations: [PlainStop], allowed: Bool) {
+            latestStations = stations
+            stationsAllowed = allowed
+            refreshStations(on: map)
+        }
+
+        /// Show the station layer only when allowed and zoomed in past the
+        /// threshold; cull to the (padded) visible rect and diff by stopId so a
+        /// pan/zoom only touches the dots that actually entered or left.
+        private func refreshStations(on map: MKMapView) {
+            let show = stationsAllowed
+                && !latestStations.isEmpty
+                && map.region.span.latitudeDelta < stationZoomThreshold
+            guard show else {
+                if !currentStations.isEmpty {
+                    map.removeAnnotations(Array(currentStations.values))
+                    currentStations.removeAll()
+                }
+                return
+            }
+
+            let rect = map.visibleMapRect.insetBy(
+                dx: -map.visibleMapRect.size.width * 0.2,
+                dy: -map.visibleMapRect.size.height * 0.2
+            )
+            var wanted: [Int: PlainStop] = [:]
+            for stop in latestStations where rect.contains(MKMapPoint(stop.coordinate)) {
+                wanted[stop.stopId] = stop
+            }
+
+            var toRemove: [StationAnnotation] = []
+            for (id, annotation) in currentStations where wanted[id] == nil {
+                toRemove.append(annotation)
+                currentStations.removeValue(forKey: id)
+            }
+            var toAdd: [StationAnnotation] = []
+            for (id, stop) in wanted where currentStations[id] == nil {
+                let annotation = StationAnnotation(stop: stop)
+                currentStations[id] = annotation
+                toAdd.append(annotation)
+            }
+            if !toRemove.isEmpty { map.removeAnnotations(toRemove) }
+            if !toAdd.isEmpty { map.addAnnotations(toAdd) }
+        }
+
         // MARK: - MKMapViewDelegate
 
         func mapView(_ map: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             if annotation is MKUserLocation { return nil }
+
+            if let station = annotation as? StationAnnotation {
+                let view = map.dequeueReusableAnnotationView(withIdentifier: StationAnnotationView.reuseId, for: station) as? StationAnnotationView
+                    ?? StationAnnotationView(annotation: station, reuseIdentifier: StationAnnotationView.reuseId)
+                view.configure(color: .secondaryLabel)
+                return view
+            }
 
             if let stop = annotation as? StopAnnotation {
                 let view = map.dequeueReusableAnnotationView(withIdentifier: StopAnnotationView.id, for: stop) as? StopAnnotationView
@@ -494,7 +564,7 @@ struct TransitMapView: UIViewRepresentable {
         }
 
         func mapView(_ map: MKMapView, didSelect view: MKAnnotationView) {
-            // let a stop keep its selection so its name callout stays up
+            // let a route stop keep its selection so its name callout stays up
             if view.annotation is StopAnnotation { return }
             map.deselectAnnotation(view.annotation, animated: false)
 
@@ -502,6 +572,8 @@ struct TransitMapView: UIViewRepresentable {
                 zoomToFit(cluster.members, on: map)
             } else if let annotation = view.annotation as? VehicleAnnotation {
                 parent.onVehicleTap(annotation.vehicle)
+            } else if let station = view.annotation as? StationAnnotation {
+                parent.onStationTap(station.stop)
             }
         }
 
@@ -541,6 +613,7 @@ struct TransitMapView: UIViewRepresentable {
                 guard let self, let map else { return }
                 parent.region = map.region
                 recompute(on: map)
+                refreshStations(on: map)
             }
             cameraIdleWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work)
@@ -617,6 +690,35 @@ class StopAnnotationView: MKAnnotationView {
 
     func configure(color: UIColor) {
         dot.backgroundColor = color
+    }
+}
+
+/// A stop in the global station layer — distinct from `StopAnnotation` (the
+/// selected route's stops) so the two never collide and taps can be told apart.
+class StationAnnotation: MKPointAnnotation {
+    let stop: PlainStop
+
+    init(stop: PlainStop) {
+        self.stop = stop
+        super.init()
+        coordinate = stop.coordinate
+        title = stop.stopName
+    }
+}
+
+/// Reuses the route-stop dot styling (neutral colour) but opens its arrivals on
+/// tap instead of a name callout.
+class StationAnnotationView: StopAnnotationView {
+    static let reuseId = "Station"
+
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        canShowCallout = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError()
     }
 }
 
