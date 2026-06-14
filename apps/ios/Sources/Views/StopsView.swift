@@ -199,40 +199,6 @@ struct StopTimelineRow: View {
     }
 }
 
-/// Per-stop detail — pushed when tapping a stop. A placeholder for now (lists the
-/// lines serving the stop); real departures/board info to be filled in later.
-struct StopDetailView: View {
-    let stop: PlainStopWithTime
-    let color: Color
-    let lines: [ConnectingRoute]
-    let onSelectRoute: (Int) -> Void
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: DS.Space.l) {
-                if !lines.isEmpty {
-                    VStack(alignment: .leading, spacing: DS.Space.s) {
-                        Text("Lines here")
-                            .font(.headline)
-                        FlowLayout(spacing: 6) {
-                            ForEach(lines) { route in
-                                ConnectingRouteChip(route: route) { onSelectRoute(route.routeId) }
-                            }
-                        }
-                    }
-                }
-                Text("More stop details coming soon.")
-                    .font(.subheadline)
-                    .fontDesign(.default)
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
-        }
-        .scrollIndicators(.hidden)
-    }
-}
-
 /// A small tappable chip for a line serving a stop — its number in the line's
 /// colour on a soft tinted card, à la the Transit connections row.
 struct ConnectingRouteChip: View {

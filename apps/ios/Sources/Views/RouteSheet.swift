@@ -21,6 +21,9 @@ struct RouteSheet: View {
     let onClose: () -> Void
     let onSelectRoute: (Int) -> Void
     let onSelectStop: (PlainStopWithTime) -> Void
+    /// An approaching bus was tapped in a stop's arrivals — move to it (the host
+    /// resolves the live vehicle and selects it).
+    let onSelectArrival: (StopArrival) -> Void
     /// The sheet flipped direction — let the host re-highlight the map.
     let onDirectionChange: (Int) -> Void
     /// Which direction to open on (the schedules row's current page).
@@ -44,6 +47,7 @@ struct RouteSheet: View {
         onClose: @escaping () -> Void,
         onSelectRoute: @escaping (Int) -> Void,
         onSelectStop: @escaping (PlainStopWithTime) -> Void,
+        onSelectArrival: @escaping (StopArrival) -> Void,
         onDirectionChange: @escaping (Int) -> Void,
         initialDirection: Int
     ) {
@@ -60,6 +64,7 @@ struct RouteSheet: View {
         self.onClose = onClose
         self.onSelectRoute = onSelectRoute
         self.onSelectStop = onSelectStop
+        self.onSelectArrival = onSelectArrival
         self.onDirectionChange = onDirectionChange
         self.initialDirection = initialDirection
         _currentDirection = State(initialValue: initialDirection)
@@ -81,13 +86,8 @@ struct RouteSheet: View {
             ZStack {
                 Color(.systemGroupedBackground).ignoresSafeArea()
                 if let stop = selectedStop {
-                    StopDetailView(
-                        stop: stop,
-                        color: selection.color,
-                        lines: linesServing(stop),
-                        onSelectRoute: onSelectRoute
-                    )
-                    .transition(.opacity)
+                    StopArrivalsView(stopId: stop.stopId, onSelect: selectArrival)
+                        .transition(.opacity)
                 } else {
                     routeContent
                         .id(displayDirection) // crossfade the whole view on a direction change
@@ -345,21 +345,19 @@ struct RouteSheet: View {
         }
     }
 
-    /// Replace the sheet content with the stop's detail (in place) and select it
+    /// Replace the sheet content with the stop's arrivals (in place) and centre it
     /// on the map.
     private func selectStop(_ stop: PlainStopWithTime) {
         onSelectStop(stop)
         selectedStop = stop
     }
 
-    /// Every line serving a stop (current line included) for its detail view.
-    private func linesServing(_ stop: PlainStopWithTime) -> [ConnectingRoute] {
-        (stopRoutes[stop.stopId] ?? [])
-            .sorted {
-                $0.routeType != $1.routeType
-                    ? $0.routeType < $1.routeType
-                    : $0.routeShortName.localizedStandardCompare($1.routeShortName) == .orderedAscending
-            }
+    /// A bus in the stop's arrivals was tapped — leave the stop view and move to
+    /// that bus. Clearing `selectedStop` matters when the bus is on the same line
+    /// (the sheet isn't re-presented, so it must swap back to route content here).
+    private func selectArrival(_ arrival: StopArrival) {
+        selectedStop = nil
+        onSelectArrival(arrival)
     }
 
     /// Live bus → minutes from its nearest stop to the final stop, off the

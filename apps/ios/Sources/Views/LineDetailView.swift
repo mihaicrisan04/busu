@@ -82,6 +82,10 @@ struct LineDetailView: View {
                 if let route = repository.route(for: routeId) { connection = RouteSelection(route: route) }
             },
             onSelectStop: { _ in }, // no map on the schedules tab; content replaces in place
+            onSelectArrival: { arrival in
+                // no map here — drill into the tapped bus's line detail
+                if let route = repository.route(for: arrival.routeId) { connection = RouteSelection(route: route) }
+            },
             onDirectionChange: { _ in }, // no map to re-highlight on the schedules tab
             initialDirection: initialDirection
         )

@@ -95,6 +95,13 @@ struct MapScreen: View {
                     if let route = repository.route(for: routeId) { mapVM.selectLine(route) }
                 },
                 onSelectStop: { mapVM.focusStop($0) },
+                onSelectArrival: { arrival in
+                    if let vehicle = repository.vehicles.first(where: { $0.id == arrival.vehicleId }) {
+                        mapVM.selectVehicle(vehicle)
+                    } else if let route = repository.route(for: arrival.routeId) {
+                        mapVM.selectLine(route)
+                    }
+                },
                 onDirectionChange: { mapVM.selectDirection($0) },
                 initialDirection: mapVM.activeDirection
             )
