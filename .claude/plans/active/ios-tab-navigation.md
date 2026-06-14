@@ -147,8 +147,11 @@ User rejected the custom tab bar; wants the **native** iOS 26 tab bar.
 - **Location button fade**: glyph change on tracking-state switch now animates with
   `UIView.transition(.transitionCrossDissolve, 0.2)`.
 - **Selected bus shades flipped + thinner ring**: inner = the **actual route colour**,
-  outer ring = `route.darkened(by: 0.28)` (dimmed border), inset reduced 5→**3** for a
-  smaller-looking border. White number. (`lightened` helper → `darkened`.)
+  outer ring = `route.darkened(by: 0.14)` (subtle, close to the inner), inset reduced
+  5→**3** for a smaller-looking border. White number. (`lightened` helper → `darkened`.)
+- **Selected bus never clusters**: `VehicleClusterEngine.clusterItems` takes a
+  `selectedId`, pulls that vehicle out of the clustering pass and re-adds it as a solo
+  dot (shown even if it'd otherwise cull), so the selected bus is never hidden in a bubble.
 
 ## Goal
 

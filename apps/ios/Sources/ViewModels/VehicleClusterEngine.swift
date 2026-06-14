@@ -46,7 +46,14 @@ struct VehicleClusterEngine {
     ///   - zoomScale: screen points per map point (`mapView.bounds.width /
     ///     visibleMapRect.size.width`) — converts the pt-based `clusterRadius`
     ///     into a map-point distance at the current zoom.
-    func clusterItems(for vehicles: [Vehicle], in mapRect: MKMapRect, zoomScale: Double) -> [ClusterItem] {
+    ///   - selectedId: a vehicle that must stay a solo dot — it's pulled out of
+    ///     clustering entirely so the selected bus is never hidden inside a bubble.
+    func clusterItems(
+        for vehicles: [Vehicle],
+        in mapRect: MKMapRect,
+        zoomScale: Double,
+        selectedId: String? = nil
+    ) -> [ClusterItem] {
         guard zoomScale > 0 else { return vehicles.map { .vehicle($0) } }
 
         // grow the visible rect by the cull margin on every edge
@@ -54,15 +61,19 @@ struct VehicleClusterEngine {
         let padY = mapRect.size.height * cullMargin
         let visible = mapRect.insetBy(dx: -pad, dy: -padY)
 
+        // the selected vehicle never clusters — keep it aside and re-add as a solo
+        let selected = selectedId.flatMap { id in vehicles.first { $0.id == id } }
+
         // merge distance in map points: a fixed screen distance ÷ the current zoom
         let radius = clusterRadius / zoomScale
         guard radius > 0 else { return vehicles.map { .vehicle($0) } }
         let radiusSq = radius * radius
 
-        // visible vehicles, projected, in a deterministic (id) order — so the
-        // same seeds win every tick and cluster identity stays put (no flicker)
+        // visible vehicles (minus the selected), projected, in a deterministic
+        // (id) order — so the same seeds win every tick and cluster identity stays
+        // put (no flicker)
         let points = vehicles
-            .filter { visible.contains(MKMapPoint($0.coordinate)) }
+            .filter { $0.id != selectedId && visible.contains(MKMapPoint($0.coordinate)) }
             .sorted { $0.id < $1.id }
             .map { (vehicle: $0, point: MKMapPoint($0.coordinate)) }
 
@@ -94,6 +105,12 @@ struct VehicleClusterEngine {
                     members: members
                 ))
             }
+        }
+
+        // the selected bus, always on its own (shown even if it'd otherwise cull,
+        // since the map keeps it centered)
+        if let selected {
+            items.append(.vehicle(selected))
         }
         return items
     }

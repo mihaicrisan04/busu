@@ -212,7 +212,7 @@ struct TransitMapView: UIViewRepresentable {
             guard width > 0, rect.size.width > 0 else { return }
 
             let zoomScale = width / rect.size.width
-            let items = engine.clusterItems(for: latestVehicles, in: rect, zoomScale: zoomScale)
+            let items = engine.clusterItems(for: latestVehicles, in: rect, zoomScale: zoomScale, selectedId: selectedId)
             apply(items, on: map)
         }
 
