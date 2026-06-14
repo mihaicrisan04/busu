@@ -3,11 +3,11 @@ import SwiftUI
 enum AppTab: Hashable {
     case map
     case schedules
-    case news
+    // case news // hidden until the news feature is built out
     case search
 }
 
-/// Root navigation: native `TabView` with Map + News, plus a separated search
+/// Root navigation: native `TabView` with Map + Schedules, plus a separated search
 /// tab (`role: .search`) that the system pins to the bottom-right on iOS 26.
 /// Picking a line in search jumps to the map and selects it.
 struct AppTabView: View {
@@ -23,9 +23,10 @@ struct AppTabView: View {
             Tab("Schedules", systemImage: "clock.fill", value: AppTab.schedules) {
                 SchedulesView()
             }
-            Tab("News", systemImage: "newspaper.fill", value: AppTab.news) {
-                NewsView()
-            }
+            // News tab hidden until the feature is developed.
+            // Tab("News", systemImage: "newspaper.fill", value: AppTab.news) {
+            //     NewsView()
+            // }
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 SearchView(
                     onSelect: { route in
