@@ -662,6 +662,11 @@ class VehicleAnnotationView: MKAnnotationView {
         labelView.adjustsFontSizeToFitWidth = true
         labelView.minimumScaleFactor = 0.6
         circleView.addSubview(labelView)
+
+        DotStyle.applyLitRim(to: circleView, dark: traitCollection.userInterfaceStyle == .dark)
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: VehicleAnnotationView, _: UITraitCollection) in
+            DotStyle.applyLitRim(to: view.circleView, dark: view.traitCollection.userInterfaceStyle == .dark)
+        }
     }
 
     @available(*, unavailable)
@@ -853,6 +858,7 @@ class ClusterAnnotationView: MKAnnotationView {
         bubble.layer.shadowOffset = CGSize(width: 0, height: 1)
         bubble.layer.shadowRadius = 2
         bubble.layer.shadowOpacity = 0.15
+        DotStyle.applyLitRim(to: bubble, dark: traitCollection.userInterfaceStyle == .dark)
 
         let label = UILabel(frame: bubble.bounds)
         label.textAlignment = .center
@@ -948,6 +954,35 @@ private enum DotStyle {
         let base = UIFont.systemFont(ofSize: size, weight: weight)
         guard let descriptor = base.fontDescriptor.withDesign(.rounded) else { return base }
         return UIFont(descriptor: descriptor, size: size)
+    }
+
+    /// The same "lit" edge as the SwiftUI cards, for a circular dot: a thin rim
+    /// gradient — highlighted at the top (light from above), faint dark rim at the
+    /// bottom. Theme-aware; re-apply on trait changes (CGColors aren't dynamic).
+    static func applyLitRim(to view: UIView, dark: Bool) {
+        let top = dark ? 0.18 : 0.5
+        let bottom = dark ? 0.04 : 0.10
+        let name = "litRim"
+        view.layer.sublayers?.removeAll { $0.name == name }
+
+        let gradient = CAGradientLayer()
+        gradient.name = name
+        gradient.frame = view.bounds
+        gradient.colors = [
+            UIColor.white.withAlphaComponent(top).cgColor,
+            UIColor.white.withAlphaComponent(0).cgColor,
+            UIColor.black.withAlphaComponent(bottom).cgColor
+        ]
+        gradient.startPoint = CGPoint(x: 0.5, y: 0)
+        gradient.endPoint = CGPoint(x: 0.5, y: 1)
+
+        let ring = CAShapeLayer()
+        ring.path = UIBezierPath(ovalIn: view.bounds.insetBy(dx: 0.5, dy: 0.5)).cgPath
+        ring.fillColor = UIColor.clear.cgColor
+        ring.strokeColor = UIColor.black.cgColor
+        ring.lineWidth = 1
+        gradient.mask = ring
+        view.layer.addSublayer(gradient)
     }
 }
 

@@ -18,7 +18,6 @@ struct RouteSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-                .padding(.top, 8)
             ScrollView {
                 VStack(spacing: 16) {
                     if vehicle != nil {
@@ -44,12 +43,9 @@ struct RouteSheet: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text(selection.shortName)
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-                .frame(width: 56, height: 56)
-                .background(selection.color, in: .rect(cornerRadius: 14))
+        HStack(alignment: .center, spacing: 12) {
+            LineNumber(shortName: selection.shortName, color: selection.color, size: 40)
+                .frame(minWidth: 56, alignment: .leading)
             VStack(alignment: .leading, spacing: 4) {
                 Text(longName ?? selection.typeLabel)
                     .font(.headline)
@@ -63,7 +59,8 @@ struct RouteSheet: View {
             Spacer()
             actions
         }
-        .padding()
+        // even inset all around so the number + X hug the sheet's rounded corners
+        .padding(DS.Space.l)
     }
 
     private var actions: some View {

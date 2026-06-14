@@ -38,3 +38,44 @@ enum DS {
         static let snappy: Animation = .snappy
     }
 }
+
+extension View {
+    /// Premium "lit" edge (Transit-style polish): a thin inset stroke highlighted
+    /// along the top (light from above) with a faint rim at the bottom. Apply over
+    /// a filled background. Subtle by design; tuned per theme. The outer drop
+    /// shadow is opt-in (default off).
+    func litCard(cornerRadius: CGFloat = DS.Radii.card, shadow: Bool = false) -> some View {
+        modifier(LitCard(cornerRadius: cornerRadius, shadow: shadow))
+    }
+}
+
+private struct LitCard: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    let cornerRadius: CGFloat
+    let shadow: Bool
+
+    func body(content: Content) -> some View {
+        // dark theme: softer top highlight + lighter bottom rim (the bright top /
+        // heavy bottom read as too much there); light theme keeps more contrast.
+        let topOpacity = scheme == .dark ? 0.18 : 0.5
+        let bottomOpacity = scheme == .dark ? 0.04 : 0.08
+        content
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                .white.opacity(topOpacity),
+                                .white.opacity(0.0),
+                                .black.opacity(bottomOpacity)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 1
+                    )
+            }
+            .shadow(color: shadow ? .black.opacity(0.15) : .clear,
+                    radius: shadow ? 5 : 0, y: shadow ? 2 : 0)
+    }
+}

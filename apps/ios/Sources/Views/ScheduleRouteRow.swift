@@ -118,10 +118,7 @@ struct ScheduleRouteRow: View {
     }
 
     private var numberText: some View {
-        Text(route.shortName)
-            .font(.system(size: 34, weight: .heavy, design: .rounded))
-            .foregroundStyle(route.color)
-            .lineLimit(1)
+        LineNumber(shortName: route.shortName, color: route.color)
     }
 
     private func minutes(_ dir: DirectionSchedule) -> some View {

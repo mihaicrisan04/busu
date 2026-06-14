@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Dial-a-line search shown in the bottom-right search tab. A keypad builds a
-/// query; matching lines update live above it. Matching is fuzzy and
-/// order-independent — typing "31M" finds "M31". Picking a line hands it back
-/// via `onSelect`; the parent switches to the map and selects it.
+/// query; matching lines update live above it as premium tappable cards.
+/// Matching is fuzzy and order-independent — typing "31M" finds "M31". Picking a
+/// line hands it back via `onSelect`; the parent switches to the map.
 struct SearchView: View {
     @EnvironmentObject private var repository: TransitDataRepository
     @EnvironmentObject private var favorites: FavoritesManager
@@ -13,9 +13,8 @@ struct SearchView: View {
     @State private var query = ""
     @State private var closeFeedback = false
 
-    // The only non-digit prefixes Cluj line short names actually use.
+    /// The only non-digit prefixes Cluj line short names actually use.
     private let letterKeys = ["B", "M", "N", "P", "S"]
-    private let columns = [GridItem(.adaptive(minimum: 64), spacing: 12)]
 
     var body: some View {
         NavigationStack {
@@ -55,52 +54,28 @@ struct SearchView: View {
 
     private var results: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            LazyVStack(alignment: .leading, spacing: DS.Space.s) {
                 if query.isEmpty {
-                    if !favorites.favorites.isEmpty {
-                        favoritesSection
+                    if !favoriteRoutes.isEmpty {
+                        sectionHeader("Favorites")
+                        cards(favoriteRoutes)
+                        sectionHeader("All lines").padding(.top, DS.Space.s)
                     }
-                    lineSection(title: "All lines", routes: matches)
+                    cards(matches)
                 } else if matches.isEmpty {
                     noMatches
                 } else {
-                    lineSection(title: nil, routes: matches)
+                    cards(matches)
                 }
             }
             .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxHeight: .infinity)
     }
 
-    private var favoritesSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("Favorites")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(favorites.favorites, id: \.routeId) { fav in
-                        LineBadge(shortName: fav.shortName, color: fav.color) {
-                            selectFavorite(fav)
-                        }
-                    }
-                }
-                .padding(.horizontal, 1)
-            }
-        }
-    }
-
-    private func lineSection(title: String?, routes: [LocalRoute]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let title {
-                sectionHeader(title)
-            }
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-                ForEach(routes, id: \.routeId) { route in
-                    LineBadge(shortName: route.shortName, color: route.color) {
-                        onSelect(route)
-                    }
-                }
-            }
+    private func cards(_ routes: [LocalRoute]) -> some View {
+        ForEach(routes, id: \.routeId) { route in
+            LineCard(route: route) { onSelect(route) }
         }
     }
 
@@ -142,36 +117,16 @@ struct SearchView: View {
         .padding(.vertical, 12)
     }
 
-    // MARK: - Matching (fuzzy, order-independent)
+    // MARK: - Matching
+
+    private var favoriteRoutes: [LocalRoute] {
+        favorites.favorites.compactMap { repository.route(for: $0.routeId) }
+    }
 
     private var matches: [LocalRoute] {
         let base = repository.routes.sorted {
             $0.shortName.localizedStandardCompare($1.shortName) == .orderedAscending
         }
         return RouteMatching.filter(base, query: query)
-    }
-
-    private func selectFavorite(_ fav: FavoriteRoute) {
-        if let route = repository.route(for: fav.routeId) {
-            onSelect(route)
-        }
-    }
-}
-
-private struct LineBadge: View {
-    let shortName: String
-    let color: Color
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(shortName)
-                .font(.system(size: 18, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-                .frame(width: 64, height: 52)
-                .background(color, in: .rect(cornerRadius: 13))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Line \(shortName)")
     }
 }
