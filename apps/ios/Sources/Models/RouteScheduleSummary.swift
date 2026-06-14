@@ -48,3 +48,14 @@ extension Date {
         return (c.hour ?? 0) * 60 + (c.minute ?? 0)
     }
 }
+
+extension PlainSchedule {
+    /// Departures for a direction. Direction→terminal column is a heuristic
+    /// (0→in, 1→out); falls back to the non-empty column.
+    func departures(directionId: Int) -> [Departure] {
+        let outbound = directionId == 1
+        let primary = outbound ? outDepartures : inDepartures
+        let fallback = outbound ? inDepartures : outDepartures
+        return (primary.isEmpty ? fallback : primary).departures
+    }
+}

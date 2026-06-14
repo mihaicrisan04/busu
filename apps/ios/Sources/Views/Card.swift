@@ -33,12 +33,11 @@ extension View {
 }
 
 extension Color {
-    /// Card content surface — white in light, ~#1C1C1E in dark.
-    static let cardInterior = Color(UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(white: 0.11, alpha: 1)
-            : .white
-    })
+    /// Card content surface — Apple's grouped "card" colour, one elevation step
+    /// above the page background (`systemGroupedBackground`) in both themes *and*
+    /// inside sheets (where the system elevates backgrounds), so a card never
+    /// blends into the sheet.
+    static let cardInterior = Color(.secondarySystemGroupedBackground)
 
     /// Card frame/border — always a notch darker than `cardInterior`: a faint
     /// grey in light, near-black in dark.

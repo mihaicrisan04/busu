@@ -16,6 +16,21 @@ struct LineNumber: View {
     }
 }
 
+/// Small line pill — the line number on its colour, for inline use (stop rows).
+struct LineChip: View {
+    let shortName: String
+    let color: Color
+
+    var body: some View {
+        Text(shortName)
+            .font(.caption2.weight(.heavy))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(color, in: .capsule)
+    }
+}
+
 /// Premium tappable line card — coloured number + long name on a lit surface.
 /// The Transit-style replacement for the dense badge grid.
 struct LineCard: View {

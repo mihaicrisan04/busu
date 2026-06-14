@@ -1,5 +1,10 @@
+import CoreLocation
 import SwiftUI
 
+/// Shared detail sheet for a line — presented from the map (bus tap) and from the
+/// schedules tab (route tap). Leads with the next scheduled departures, then the
+/// stops timeline (remaining + ETA for a live bus, all stops for a plain route),
+/// then the full timetable.
 struct RouteSheet: View {
     let selection: RouteSelection
     let route: LocalRoute?
@@ -12,59 +17,82 @@ struct RouteSheet: View {
     let onToggleFavorite: () -> Void
     let onClose: () -> Void
 
-    @State private var stopsExpanded = false
     @State private var closeFeedback = false
+    @State private var headerHeight: CGFloat = 0
+
+    /// How far *below* the header the fog keeps fading. The gradient starts at the
+    /// very top (top of the header) and runs gradually over `headerHeight +
+    /// fogReach`, so the fade is soft across plenty of vertical space.
+    private let fogReach: CGFloat = 96
+
+    private var isLiveBus: Bool {
+        vehicle != nil
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            ScrollView {
-                VStack(spacing: 16) {
-                    if vehicle != nil {
-                        Card { vehicleInfo }
-                    }
-                    Card {
-                        ScheduleSection(schedule: schedule, isLoading: isLoading, color: selection.color)
-                    }
-                    if !stops.isEmpty || isLoading {
-                        Card { stopsSection }
-                    }
-                    Card { detailsSection }
-                }
-                .padding(.horizontal)
-                .padding(.bottom, 24)
+        ScrollView {
+            VStack(spacing: DS.Space.l) {
+                nextDepartures
+                stopsSection
+                timetableSection
             }
+            .padding(.horizontal)
+            .padding(.top, DS.Space.l) // start the cards a touch lower on first paint
+            .padding(.bottom, DS.Space.xl)
+        }
+        // content dissolves into "fog" (lowering opacity) as it rises toward the
+        // floating header, instead of a hard cut at the container edge
+        .mask(scrollMask)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            headerRow
+                .padding(.horizontal, DS.Space.l)
+                .padding(.vertical, DS.Space.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
         }
         .background(Color(.systemGroupedBackground))
     }
 
-    private var longName: String? {
-        bundle?.route.routeLongName ?? route?.longName
+    // MARK: - Header (floating, no bar — the fog does the separation)
+
+    private var scrollMask: some View {
+        VStack(spacing: 0) {
+            // one long, gradual fog starting at the very top (top of the header)
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: headerHeight + fogReach)
+            Color.black
+        }
+        .ignoresSafeArea()
     }
 
-    private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
-            LineNumber(shortName: selection.shortName, color: selection.color, size: 40)
-                .frame(minWidth: 56, alignment: .leading)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(longName ?? selection.typeLabel)
+    private var headerRow: some View {
+        HStack(alignment: .center, spacing: DS.Space.m) {
+            LineNumber(shortName: selection.shortName, color: selection.color, size: 36)
+                .frame(minWidth: 52, alignment: .leading)
+            HStack(spacing: 5) {
+                Image(systemName: "arrow.right.circle.fill")
+                    .font(.footnote)
+                Text(headsign)
                     .font(.headline)
-                    .lineLimit(2)
+                    .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                Text(selection.typeLabel)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fontDesign(.default)
             }
+            .foregroundStyle(selection.color)
             Spacer()
             actions
         }
-        // even inset all around so the number + X hug the sheet's rounded corners
-        .padding(DS.Space.l)
+    }
+
+    private var headsign: String {
+        bundle?.activeTrip?.tripHeadsign
+            ?? stops.last?.stopName
+            ?? bundle?.route.routeLongName
+            ?? route?.longName
+            ?? selection.typeLabel
     }
 
     private var actions: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: DS.Space.m) {
             Button(action: onToggleFavorite) {
                 Image(systemName: isFavorite ? "star.fill" : "star")
                     .font(.title2)
@@ -76,7 +104,7 @@ struct RouteSheet: View {
                 onClose()
             } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 32))
+                    .font(.system(size: 30))
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(.gray)
             }
@@ -85,234 +113,222 @@ struct RouteSheet: View {
         }
     }
 
-    private var vehicleInfo: some View {
-        FlowLayout(spacing: 10) {
-            if let vehicle {
-                InfoPill(icon: "speedometer", value: speedText(vehicle), label: "Speed")
-                if let label = vehicle.label {
-                    InfoPill(icon: "number", value: label, label: "Vehicle")
-                }
-                if vehicle.isWheelchairAccessible {
-                    InfoPill(icon: "figure.roll", value: "Yes", label: "Accessible")
-                }
-                if vehicle.isBikeAccessible {
-                    InfoPill(icon: "bicycle", value: "Yes", label: "Bikes")
-                }
-            }
-        }
-    }
-
-    private func speedText(_ vehicle: Vehicle) -> String {
-        if let speed = vehicle.speed {
-            return "\(Int(speed)) km/h"
-        }
-        return "—"
-    }
+    // MARK: - Next departures (hero)
 
     @ViewBuilder
-    private var stopsSection: some View {
-        if !stops.isEmpty {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Text("Stops")
-                        .font(.headline)
-                    Spacer()
-                    Text("\(stops.count)")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                if stopsExpanded {
-                    expandedStops
-                } else {
-                    collapsedStops
-                }
-            }
-        } else if isLoading {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Stops")
-                    .font(.headline)
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-            }
-        }
-    }
-
-    private var collapsedStops: some View {
-        Button {
-            withAnimation(.snappy) { stopsExpanded = true }
-        } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                stopRailRow(dot: true) {
-                    Text(stops.first?.stopName ?? "—")
-                        .font(.subheadline.weight(.semibold))
-                }
-                stopRailRow(dot: false) {
-                    HStack(spacing: 6) {
-                        Text("\(max(stops.count - 2, 0)) stops between")
-                            .foregroundStyle(.secondary)
-                            .fontDesign(.default)
-                        Spacer()
-                        Text("Show all")
-                        Image(systemName: "chevron.down")
-                            .font(.caption)
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(selection.color)
-                }
-                stopRailRow(dot: true) {
-                    Text(stops.last?.stopName ?? "—")
-                        .font(.subheadline.weight(.semibold))
-                }
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func stopRailRow(dot: Bool, @ViewBuilder content: () -> some View) -> some View {
-        HStack(alignment: .center, spacing: 14) {
-            Group {
-                if dot {
-                    Circle()
-                        .fill(selection.color)
-                        .frame(width: 11, height: 11)
-                } else {
-                    VStack(spacing: 3) {
-                        ForEach(0 ..< 3) { _ in
-                            Circle()
-                                .fill(selection.color.opacity(0.4))
-                                .frame(width: 3, height: 3)
+    private var nextDepartures: some View {
+        let departures = directionDepartures
+        if !departures.isEmpty {
+            TimelineView(.everyMinute) { context in
+                let now = context.date.minutesOfDay
+                let upcoming = Array(departures.filter { $0.minutesOfDay >= now }.prefix(3))
+                HStack(spacing: DS.Space.m) {
+                    if upcoming.isEmpty {
+                        departureCard(minutes: nil, highlighted: true)
+                    } else {
+                        ForEach(Array(upcoming.enumerated()), id: \.element.id) { index, dep in
+                            departureCard(minutes: dep.minutesOfDay - now, highlighted: index == 0)
                         }
                     }
                 }
             }
-            .frame(width: 12)
-            content()
-            Spacer(minLength: 0)
         }
     }
 
-    private var expandedStops: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(stops.enumerated()), id: \.element.id) { idx, stop in
-                StopRow(
-                    name: stop.stopName,
-                    isFirst: idx == 0,
-                    isLast: idx == stops.count - 1,
-                    color: selection.color
-                )
-            }
-            Button {
-                withAnimation(.snappy) { stopsExpanded = false }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.up").font(.caption)
-                    Text("Show less")
-                }
-                .font(.subheadline)
-                .foregroundStyle(selection.color)
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 10)
-            .padding(.leading, 26)
-        }
-    }
-
-    private var detailsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Details")
-                .font(.headline)
-            detailRow("Type", selection.typeLabel)
-            if !stops.isEmpty {
-                detailRow("Stops", "\(stops.count)")
-            }
-            if let access = accessibilityText {
-                detailRow("Accessibility", access)
-            }
-            if let desc = bundle?.route.routeDesc, !desc.isEmpty {
-                detailRow("About", desc)
-            }
-            detailRow("Data", "Tranzy · CTP Cluj")
-        }
-    }
-
-    private var accessibilityText: String? {
-        guard let trips = bundle?.trips, !trips.isEmpty else { return nil }
-        let wheelchair = trips.contains { $0.wheelchairAccessible == 1 }
-        let bikes = trips.contains { $0.bikesAllowed == 1 }
-        switch (wheelchair, bikes) {
-        case (true, true): return "Wheelchair · Bikes"
-        case (true, false): return "Wheelchair accessible"
-        case (false, true): return "Bikes allowed"
-        case (false, false): return nil
-        }
-    }
-
-    private func detailRow(_ label: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Text(value)
-                .multilineTextAlignment(.trailing)
-        }
-        .font(.subheadline)
-        .fontDesign(.default)
-    }
-}
-
-struct InfoPill: View {
-    let icon: String
-    let value: String
-    let label: String
-
-    var body: some View {
+    private func departureCard(minutes: Int?, highlighted: Bool) -> some View {
         VStack(spacing: 2) {
-            HStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.caption)
-                Text(value)
-                    .font(.subheadline.bold())
-            }
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .fontDesign(.default)
+            Text(minutes.map(String.init) ?? "—")
+                .font(.system(size: 32, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+            Text(minutes == 1 ? "minute" : "minutes")
+                .font(.caption.weight(.semibold))
+            Text(minutes == nil ? "NONE TODAY" : "SCHEDULED")
+                .font(.system(size: 9, weight: .heavy))
+                .tracking(0.5)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(.white.opacity(0.22), in: .capsule)
+                .padding(.top, 3)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color(.systemGray6), in: .rect(cornerRadius: 8))
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, DS.Space.card)
+        .background(
+            (highlighted ? selection.color : selection.color.opacity(0.55)).gradient,
+            in: .rect(cornerRadius: DS.Radii.card)
+        )
+        .litCard(cornerRadius: DS.Radii.card)
+    }
+
+    private var directionId: Int {
+        bundle?.activeTrip?.directionId ?? 0
+    }
+
+    /// Today's departures for the active direction (CTP timetable).
+    private var directionDepartures: [Departure] {
+        schedule
+            .first { $0.serviceDay == ServiceDay.current.rawValue }?
+            .departures(directionId: directionId) ?? []
+    }
+
+    // MARK: - Stops
+
+    @ViewBuilder
+    private var stopsSection: some View {
+        if !stops.isEmpty {
+            let rows = renderedStops
+            section {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack {
+                        Text("Stops")
+                            .font(.headline)
+                        Spacer()
+                        Text(isLiveBus ? "\(rows.count) remaining" : "\(rows.count)")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fontDesign(.default)
+                    }
+                    .padding(.bottom, DS.Space.s)
+                    ForEach(Array(rows.enumerated()), id: \.element.stop.id) { position, item in
+                        StopTimelineRow(
+                            stop: item.stop,
+                            lineShort: selection.shortName,
+                            color: selection.color,
+                            isFirst: position == 0,
+                            isLast: position == rows.count - 1,
+                            trailing: trailing(forStopAt: item.index)
+                        )
+                    }
+                }
+            }
+        } else if isLoading {
+            section {
+                HStack {
+                    Text("Stops").font(.headline)
+                    Spacer()
+                    ProgressView()
+                }
+            }
+        }
+    }
+
+    /// All stops, or — for a live bus — only those from its nearest stop onward.
+    private var renderedStops: [(index: Int, stop: PlainStopWithTime)] {
+        let all = stops.enumerated().map { (index: $0.offset, stop: $0.element) }
+        if isLiveBus, let nearest = nearestStopIndex {
+            return Array(all[nearest...])
+        }
+        return all
+    }
+
+    private var nearestStopIndex: Int? {
+        guard let coordinate = vehicle?.coordinate, !stops.isEmpty else { return nil }
+        var best = 0
+        var bestDistance = Double.greatestFiniteMagnitude
+        for (i, stop) in stops.enumerated() {
+            let dLat = stop.stopLat - coordinate.latitude
+            let dLon = stop.stopLon - coordinate.longitude
+            let d = dLat * dLat + dLon * dLon
+            if d < bestDistance {
+                bestDistance = d
+                best = i
+            }
+        }
+        return best
+    }
+
+    /// Live bus → ETA from its nearest stop (relative offsets, so correct
+    /// regardless of the trip's absolute schedule time). Plain route → clock time.
+    private func trailing(forStopAt index: Int) -> String {
+        if isLiveBus, let nearest = nearestStopIndex,
+           let base = minutesOfDay(stops[nearest].arrivalTime),
+           let target = minutesOfDay(stops[index].arrivalTime) {
+            let eta = max(target - base, 0)
+            return eta == 0 ? "now" : "\(eta) min"
+        }
+        return clock(stops[index].arrivalTime)
+    }
+
+    private func minutesOfDay(_ time: String?) -> Int? {
+        guard let time, let departure = Departure(time) else { return nil }
+        return departure.minutesOfDay
+    }
+
+    private func clock(_ time: String?) -> String {
+        guard let time, let departure = Departure(time) else { return "" }
+        return departure.text
+    }
+
+    // MARK: - Timetable
+
+    @ViewBuilder
+    private var timetableSection: some View {
+        if !schedule.isEmpty {
+            section {
+                TimetableView(schedule: schedule, directionId: directionId, color: selection.color)
+            }
+        }
+    }
+
+    // MARK: - Section container (lit card)
+
+    private func section(@ViewBuilder _ content: () -> some View) -> some View {
+        content()
+            .padding(DS.Space.card)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
+            .litCard(cornerRadius: DS.Radii.card)
     }
 }
 
-struct StopRow: View {
-    let name: String
+/// One stop on the Transit-style timeline: thick rounded rail + white dot, bold
+/// name with a line chip, ETA/time trailing.
+struct StopTimelineRow: View {
+    let stop: PlainStopWithTime
+    let lineShort: String
+    let color: Color
     let isFirst: Bool
     let isLast: Bool
-    let color: Color
+    let trailing: String
 
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
-            timeline
-            Text(name)
-                .font(.subheadline)
-                .fontWeight(isFirst || isLast ? .semibold : .regular)
-            Spacer(minLength: 0)
+        HStack(alignment: .center, spacing: DS.Space.card) {
+            rail
+            VStack(alignment: .leading, spacing: 5) {
+                Text(stop.stopName)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                HStack(spacing: 5) {
+                    Image(systemName: "bus.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    LineChip(shortName: lineShort, color: color)
+                }
+            }
+            Spacer(minLength: DS.Space.s)
+            Text(trailing)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
         }
+        .padding(.vertical, DS.Space.s)
     }
 
-    private var timeline: some View {
+    private var rail: some View {
         VStack(spacing: 0) {
             Rectangle()
-                .fill(isFirst ? Color.clear : color.opacity(0.4))
-                .frame(width: 2, height: 16)
+                .fill(isFirst ? Color.clear : color)
+                .frame(width: 9)
             Circle()
-                .fill(color)
-                .frame(width: isFirst || isLast ? 11 : 7, height: isFirst || isLast ? 11 : 7)
+                .fill(.white)
+                .frame(width: 11, height: 11)
+                .shadow(color: .black.opacity(0.15), radius: 1, y: 0.5)
             Rectangle()
-                .fill(isLast ? Color.clear : color.opacity(0.4))
-                .frame(width: 2, height: 16)
+                .fill(isLast ? Color.clear : color)
+                .frame(width: 9)
         }
-        .frame(width: 12)
+        .frame(width: 11)
+        .frame(maxHeight: .infinity)
     }
 }

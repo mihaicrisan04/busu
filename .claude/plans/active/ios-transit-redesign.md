@@ -44,6 +44,60 @@ Very subtle; values are tunable (user verifies visually). Two variants:
 - **Colored** (route-colour gradient fill, lighter at top) — for stat cards.
 - **Neutral surface** (`cardInterior`) — for content cards / search cards.
 
+## Sheet redesign — locked decisions (2026-06-14)
+
+The detail sheet (`RouteSheet`, **shared** by map bus-tap and schedules-tap):
+
+1. **Drop the current header** (big number + long name + type) — useless. Lead with
+   a **compact header** (colored `LineNumber` + → destination headsign + favourite
+   + close) then the hero content.
+2. **Hero = next-departure cards** at the very top: next ~3 scheduled departures
+   for the current direction as **lit colored cards** ("14 min · SCHEDULED"), first
+   highlighted. From the CTP `schedule` (current service day).
+3. **Direction:**
+   - From a **specific bus** → use the bus's direction (`activeTrip` from its
+     `tripId`). No toggle needed by default.
+   - From **search** (route only, no bus) → show a **flip-direction button**
+     (toggles `tripId` "{routeId}_0" ↔ "_1"; host VM re-fetches that trip's stops).
+4. **Stops:**
+   - **Specific bus** → show **only remaining stops** (from the bus's nearest stop
+     onward) with **ETA per stop** (`arrivalTime` offset from the nearest stop, in
+     min). Passed stops hidden by default.
+   - **Whole route** (search) → show **all stops** (generic), with scheduled times.
+   - **Stops design mimics Transit**: thick rounded colored rail + white dots, bold
+     stop name, time/ETA on the right, a line chip (+ bus glyph) under the name,
+     dividers. (Single-line context → the chip is the current line; multi-line per
+     stop needs stop→routes data we don't have.)
+5. **Remove the final Details card** — useless.
+6. **Use the lit card** (`litCard`) for section surfaces, not the old bevel `Card`.
+7. **Timetable: rebuild from scratch.** The current `ScheduleSection` (2-column
+   terminal timeline, paged days) is wrong for the Transit look — replace with a
+   clean day-tabbed, hour-grouped premium timetable for the current direction
+   (next departure highlighted, past dimmed). Keep timetables — they matter.
+
+ETAs use `stopTimes.arrivalTime` (HH:MM:SS) joined per trip — already in
+`PlainStopWithTime.arrivalTime`. Direction→schedule-column mapping is fuzzy
+(CTP terminal names vs Tranzy stops): use `directionId` heuristic (0→in, 1→out),
+fall back to the non-empty column; refine later.
+
+### Staged implementation
+- **Stage 1 (DONE, builds clean):** `RouteSheet` rewritten — compact header
+  (colored number + → headsign + favourite/close), hero next-departure lit cards
+  (`SCHEDULED`), Transit stops timeline (`StopTimelineRow`: rail + white dot + bold
+  name + bus/line chip + ETA), remaining+ETA for a live bus / all stops + clock for
+  a route, details card removed, sections on `litCard`. Direction = `activeTrip`
+  (no flip yet). `LineChip` added. Old `InfoPill`/`StopRow`/vehicle pills removed
+  (`FlowLayout.swift` now unused).
+- **Stage 2:** flip-direction button + host VM re-fetch (`MapViewModel` /
+  `LineDetailViewModel`). STILL TODO.
+- **Stage 3 (DONE, builds clean):** `TimetableView` rebuilt from scratch —
+  day tabs (Mon–Fri/Sat/Sun) over an hour-grouped grid (hour + wrapping minutes via
+  `FlowLayout`), **not internally scrollable** (grows the page); today's tab trims
+  to last-passed + upcoming and highlights the next departure; past dimmed. Old
+  `ScheduleSection.swift` deleted. Also fixed card contrast: `cardInterior` now uses
+  `secondarySystemGroupedBackground` (elevation-aware) so cards never blend into the
+  sheet background.
+
 ## Pieces / steps
 
 1. **Design-system foundation** (`DesignSystem.swift` / `design-system.md`)
