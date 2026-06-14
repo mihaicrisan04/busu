@@ -5,6 +5,7 @@ import SwiftUI
 /// Clerk-auth plans land.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var settings: AppSettings
     @AppStorage("appearance") private var appearance: AppAppearance = .system
     @State private var doneFeedback = false
 
@@ -43,10 +44,16 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("Show vehicle numbers", isOn: .constant(false))
-                    Toggle("Show stops on map", isOn: .constant(true))
+                    Toggle("Detailed bus markers", isOn: $settings.detailedPins)
                 } header: {
                     Text("Map")
+                } footer: {
+                    Text("Show the vehicle type and line number on each bus, instead of just the number.")
+                }
+
+                Section {
+                    Toggle("Show vehicle numbers", isOn: .constant(false))
+                    Toggle("Show stops on map", isOn: .constant(true))
                 } footer: {
                     Text("Coming soon.")
                 }

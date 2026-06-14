@@ -7,6 +7,7 @@ struct BusuApp: App {
     let container: ModelContainer
     @StateObject private var repository: TransitDataRepository
     @StateObject private var favorites: FavoritesManager
+    @StateObject private var settings = AppSettings()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appearance") private var appearance: AppAppearance = .system
 
@@ -66,6 +67,7 @@ struct BusuApp: App {
             AppTabView()
                 .environmentObject(repository)
                 .environmentObject(favorites)
+                .environmentObject(settings)
                 .fontDesign(.rounded)
                 .preferredColorScheme(appearance.colorScheme)
         }
