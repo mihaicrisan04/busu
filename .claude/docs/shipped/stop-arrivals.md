@@ -1,6 +1,6 @@
 # Stop arrivals + map stations
 
-> **Status:** in-progress (built + green; pending simulator verification) · **Updated:** 2026-06-14
+> **Status:** shipped (verified on simulator) · **Updated:** 2026-06-14
 
 ## Decisions taken (were open questions)
 
