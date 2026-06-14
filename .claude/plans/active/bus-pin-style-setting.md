@@ -1,6 +1,6 @@
 # Bus pin style setting (+ stop icon swap)
 
-> **Status:** ready · **Updated:** 2026-06-14
+> **Status:** in-progress (built + green; pending simulator verification) · **Updated:** 2026-06-14
 
 ## Decisions (resolved)
 
