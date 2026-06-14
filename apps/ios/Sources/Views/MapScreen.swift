@@ -1,0 +1,108 @@
+import MapKit
+import SwiftUI
+
+/// The map tab: a full-bleed live map and a profile button. Tapping a bus raises
+/// the route-detail sheet; the map filters to the selected line while a
+/// selection is live. Search lives in the floating tab bar, not on the map.
+struct MapScreen: View {
+    @EnvironmentObject private var repository: TransitDataRepository
+    @EnvironmentObject private var favorites: FavoritesManager
+    @ObservedObject var mapVM: MapViewModel
+
+    @State private var showSettings = false
+    @State private var routeDetent: PresentationDetent = .medium
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            TransitMapView(
+                vehicles: mapVM.vehicles,
+                selectedVehicleId: mapVM.selection?.tappedVehicleId,
+                routeShapes: mapVM.routeShapes,
+                routeStops: mapVM.routeStops,
+                selectionColor: mapVM.selection?.color,
+                region: $mapVM.region,
+                shouldCenter: $mapVM.shouldCenterOnSelection
+            ) { vehicle in
+                mapVM.selectVehicle(vehicle)
+            }
+            .ignoresSafeArea()
+
+            // profile shares the controls' top inset (8) so they line up
+            profileButton
+                .padding(.trailing, 16)
+                .padding(.top, 8)
+                .sheet(isPresented: $showSettings) {
+                    SettingsView()
+                }
+        }
+        .sheet(item: $mapVM.selection, onDismiss: mapVM.clearSelection) { _ in
+            routeSheet
+        }
+        // each newly opened line/bus starts at medium
+        .onChange(of: mapVM.selection?.id) { _, id in
+            if id != nil { routeDetent = .medium }
+        }
+    }
+
+    private var profileButton: some View {
+        Button { showSettings = true } label: {
+            Image(systemName: "person.crop.circle")
+                .font(.system(size: 17, weight: .regular))
+                .frame(width: 30, height: 30)
+        }
+        .tint(.primary)
+        .controlSize(.small)
+        .profileGlass()
+        .accessibilityLabel("Profile and settings")
+    }
+
+    /// Reads live from `mapVM` (not the sheet's captured item) so selecting a bus
+    /// of the already-selected line updates the sheet in place.
+    @ViewBuilder
+    private var routeSheet: some View {
+        if let selection = mapVM.selection {
+            RouteSheet(
+                selection: selection,
+                route: mapVM.selectedLocalRoute,
+                bundle: mapVM.bundle,
+                vehicle: mapVM.selectedVehicle,
+                stops: mapVM.routeStops,
+                schedule: mapVM.schedule,
+                isLoading: mapVM.isLoadingDetails,
+                isFavorite: favorites.isFavorite(routeId: selection.routeId),
+                onToggleFavorite: {
+                    favorites.toggleFavorite(
+                        routeId: selection.routeId,
+                        shortName: selection.shortName,
+                        routeColor: selection.routeColorHex,
+                        routeType: selection.routeType,
+                        shapeId: mapVM.bundle?.activeTrip?.shapeId
+                    )
+                },
+                onClose: { mapVM.clearSelection() }
+            )
+            .id(selection.routeId)
+            .fontDesign(.rounded)
+            .presentationDetents([.height(150), .medium, .large], selection: $routeDetent)
+            .presentationDragIndicator(.visible)
+            .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+            // dismiss only via the sheet's X button (drag still resizes between detents)
+            .interactiveDismissDisabled()
+        }
+    }
+}
+
+private extension View {
+    /// Circular glass button on iOS 26; material circle below it. Monochrome
+    /// glyph (no accent tint, no translucent blue cast from the map).
+    @ViewBuilder
+    func profileGlass() -> some View {
+        if #available(iOS 26, *) {
+            buttonStyle(.glass).buttonBorderShape(.circle)
+        } else {
+            background(.regularMaterial, in: .circle)
+                .overlay(Circle().strokeBorder(.primary.opacity(0.06)))
+                .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+        }
+    }
+}

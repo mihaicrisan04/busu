@@ -13,6 +13,7 @@ struct RouteSheet: View {
     let onClose: () -> Void
 
     @State private var stopsExpanded = false
+    @State private var closeFeedback = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -73,12 +74,16 @@ struct RouteSheet: View {
                     .foregroundStyle(isFavorite ? .yellow : .gray)
             }
             .sensoryFeedback(.selection, trigger: isFavorite)
-            Button(action: onClose) {
+            Button {
+                closeFeedback.toggle()
+                onClose()
+            } label: {
                 Image(systemName: "xmark.circle.fill")
                     .font(.system(size: 32))
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(.gray)
             }
+            .sensoryFeedback(.impact, trigger: closeFeedback)
             .accessibilityLabel("Close")
         }
     }

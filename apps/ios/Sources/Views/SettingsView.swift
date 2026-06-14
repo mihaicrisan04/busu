@@ -6,6 +6,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appearance") private var appearance: AppAppearance = .system
+    @State private var doneFeedback = false
 
     var body: some View {
         NavigationStack {
@@ -73,9 +74,13 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button("Done") {
+                        doneFeedback.toggle()
+                        dismiss()
+                    }
                 }
             }
+            .sensoryFeedback(.impact, trigger: doneFeedback)
         }
     }
 

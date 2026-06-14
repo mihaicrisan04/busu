@@ -16,14 +16,37 @@ struct TransitMapView: UIViewRepresentable {
         let map = MKMapView()
         map.delegate = context.coordinator
         map.showsUserLocation = true
-        map.showsCompass = false // would collide with the profile button (top-right)
+        map.showsCompass = false // replaced by our own MKCompassButton (placement control)
         map.setRegion(region, animated: false)
 
         map.register(VehicleAnnotationView.self, forAnnotationViewWithReuseIdentifier: VehicleAnnotationView.id)
         map.register(StopAnnotationView.self, forAnnotationViewWithReuseIdentifier: StopAnnotationView.id)
         map.register(ClusterAnnotationView.self, forAnnotationViewWithReuseIdentifier: ClusterAnnotationView.id)
 
+        context.coordinator.requestLocationAuthorization()
+        addControls(to: map, coordinator: context.coordinator)
         return map
+    }
+
+    /// Native compass rose + a circular glass location button, stacked top-left
+    /// (top inset matches the profile button so they line up).
+    private func addControls(to map: MKMapView, coordinator: Coordinator) {
+        let compass = MKCompassButton(mapView: map)
+        compass.compassVisibility = .visible
+
+        let location = coordinator.makeLocationButton(for: map)
+
+        let stack = UIStackView(arrangedSubviews: [compass, location])
+        stack.axis = .vertical
+        stack.spacing = 10
+        stack.alignment = .center
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        map.addSubview(stack)
+
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: map.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            stack.topAnchor.constraint(equalTo: map.safeAreaLayoutGuide.topAnchor, constant: 8)
+        ])
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
@@ -78,8 +101,71 @@ struct TransitMapView: UIViewRepresentable {
         private var stopColor: UIColor = .systemBlue
         private var overlaySignature: String?
 
+        private let locationManager = CLLocationManager()
+        private weak var locationButton: UIButton?
+
         init(parent: TransitMapView) {
             self.parent = parent
+        }
+
+        // MARK: - Location
+
+        /// Trigger the when-in-use prompt the first time; the map's
+        /// `showsUserLocation` then renders the blue dot once authorized, and the
+        /// location button can follow.
+        func requestLocationAuthorization() {
+            if locationManager.authorizationStatus == .notDetermined {
+                locationManager.requestWhenInUseAuthorization()
+            }
+        }
+
+        /// Circular glass button that cycles user tracking none → follow →
+        /// follow-with-heading, mirroring the system tracking button.
+        func makeLocationButton(for map: MKMapView) -> UIButton {
+            var config: UIButton.Configuration
+            if #available(iOS 26, *) {
+                config = .glass()
+            } else {
+                config = .filled()
+                config.baseBackgroundColor = .secondarySystemBackground
+                config.baseForegroundColor = .label
+            }
+            config.cornerStyle = .capsule
+            config.image = UIImage(systemName: "location")
+
+            let button = UIButton(configuration: config)
+            button.translatesAutoresizingMaskIntoConstraints = false
+            button.addAction(UIAction { [weak map] _ in
+                guard let map else { return }
+                let next: MKUserTrackingMode
+                switch map.userTrackingMode {
+                case .none: next = .follow
+                case .follow: next = .followWithHeading
+                default: next = .none
+                }
+                map.setUserTrackingMode(next, animated: true)
+            }, for: .touchUpInside)
+            NSLayoutConstraint.activate([
+                button.widthAnchor.constraint(equalToConstant: 44),
+                button.heightAnchor.constraint(equalToConstant: 44)
+            ])
+            locationButton = button
+            return button
+        }
+
+        /// Fade the glyph when the tracking state changes.
+        func mapView(_: MKMapView, didChange mode: MKUserTrackingMode, animated _: Bool) {
+            let symbol: String
+            switch mode {
+            case .none: symbol = "location"
+            case .follow: symbol = "location.fill"
+            case .followWithHeading: symbol = "location.north.line.fill"
+            @unknown default: symbol = "location"
+            }
+            guard let button = locationButton else { return }
+            UIView.transition(with: button, duration: 0.2, options: .transitionCrossDissolve) {
+                button.configuration?.image = UIImage(systemName: symbol)
+            }
         }
 
         // MARK: - Clustering
@@ -538,6 +624,7 @@ class VehicleAnnotationView: MKAnnotationView {
     static let id = "Vehicle"
 
     private let circleView = UIView()
+    private let innerView = UIView()
     private let labelView = UILabel()
     private var isSelectedState = false
 
@@ -560,6 +647,13 @@ class VehicleAnnotationView: MKAnnotationView {
         circleView.layer.shadowRadius = 4
         circleView.layer.shadowOpacity = 0.15
         addSubview(circleView)
+
+        // inner "container": stays the dot's own background while the outer turns
+        // the route colour on selection, giving a container-in-container look
+        innerView.frame = circleView.bounds.insetBy(dx: 3, dy: 3)
+        innerView.backgroundColor = DotStyle.background
+        innerView.layer.cornerRadius = innerView.bounds.width / 2
+        circleView.addSubview(innerView)
 
         labelView.frame = CGRect(x: 0, y: 0, width: 36, height: 36)
         labelView.textAlignment = .center
@@ -593,11 +687,16 @@ class VehicleAnnotationView: MKAnnotationView {
 
         UIView.animate(withDuration: 0.2) {
             if selected {
-                self.circleView.backgroundColor = UIColor(routeColor ?? .blue)
+                // nested like the cards: inner is the actual route colour, the
+                // thin outer ring is just a touch darker (close to the inner)
+                let base = UIColor(routeColor ?? .blue)
+                self.innerView.backgroundColor = base
+                self.circleView.backgroundColor = base.darkened(by: 0.14)
                 self.labelView.textColor = .white
                 self.transform = CGAffineTransform(scaleX: 1.2, y: 1.2)
             } else {
                 self.circleView.backgroundColor = DotStyle.background
+                self.innerView.backgroundColor = DotStyle.background
                 if let annotation = self.annotation as? VehicleAnnotation {
                     self.labelView.textColor = self.routeColor(for: annotation.vehicle)
                 }
@@ -847,5 +946,15 @@ private enum DotStyle {
         let base = UIFont.systemFont(ofSize: size, weight: weight)
         guard let descriptor = base.fontDescriptor.withDesign(.rounded) else { return base }
         return UIFont(descriptor: descriptor, size: size)
+    }
+}
+
+private extension UIColor {
+    /// Blend toward black by `amount` (0–1) — the dimmed outer-ring shade of the
+    /// selected vehicle dot.
+    func darkened(by amount: CGFloat) -> UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard getRed(&r, green: &g, blue: &b, alpha: &a) else { return self }
+        return UIColor(red: r * (1 - amount), green: g * (1 - amount), blue: b * (1 - amount), alpha: a)
     }
 }

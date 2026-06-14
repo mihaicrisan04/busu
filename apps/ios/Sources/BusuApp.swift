@@ -33,7 +33,7 @@ struct BusuApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            AppTabView()
                 .environmentObject(repository)
                 .environmentObject(favorites)
                 .fontDesign(.rounded)
