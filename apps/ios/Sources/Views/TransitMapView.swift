@@ -682,6 +682,8 @@ class VehicleAnnotationView: MKAnnotationView {
     }
 
     func setSelected(_ selected: Bool, routeColor: Color?) {
+        // draw the selected dot above clusters and every other marker
+        zPriority = selected ? .max : .defaultUnselected
         guard selected != isSelectedState else { return }
         isSelectedState = selected
 
