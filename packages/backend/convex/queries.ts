@@ -51,6 +51,15 @@ export const routes = query({
   },
 });
 
+// Every physical stop (~913 rows). Static reference data, cached on the client
+// like routes — used to draw station dots on the map when zoomed in.
+export const allStops = query({
+  args: {},
+  handler: async (ctx) => {
+    return await ctx.db.query("stops").collect();
+  },
+});
+
 // Day-split departure timetables for one line (up to 3 rows: lv/s/d). Keyed by
 // routeShortName since the CTP source is line-level, not trip-level. The client
 // caches these per line in SwiftData, like shapes.
@@ -108,6 +117,146 @@ export const stopRoutes = query({
     );
   },
 });
+
+// Live, ETA-ordered list of buses approaching a stop. Reads `vehicles`, so as a
+// Convex query it re-runs on every realtime sync → subscribers get live updates.
+// The Cluj GTFS `stopTimes` carry no scheduled times (arrival/departure are
+// empty), so ETA is distance-based: for each live bus on a trip serving the
+// stop, find its nearest stop by GPS, sum the along-route distance from there to
+// the target, and divide by an assumed average transit speed. Buses past the
+// stop are dropped. Tranzy gives positions, not predictions — it's an estimate.
+const AVG_SPEED_KMH = 18;
+
+export const stopArrivals = query({
+  args: { stopId: v.number() },
+  handler: async (ctx, { stopId }) => {
+    // 1. Trips serving this stop → the target stop's sequence on each.
+    const serving = await ctx.db
+      .query("stopTimes")
+      .withIndex("by_stop", (q) => q.eq("stopId", stopId))
+      .collect();
+    const targetSeq = new Map<string, number>();
+    for (const st of serving) targetSeq.set(st.tripId, st.stopSequence);
+    if (targetSeq.size === 0) return [];
+
+    // 2. Live vehicles on a serving trip, with route + coordinates.
+    const vehicles = (await ctx.db.query("vehicles").collect()).filter(
+      (vh) =>
+        vh.tripId !== undefined &&
+        targetSeq.has(vh.tripId) &&
+        vh.routeId !== undefined &&
+        vh.latitude !== undefined &&
+        vh.longitude !== undefined,
+    );
+    if (vehicles.length === 0) return [];
+
+    // 3. Ordered stops (with coords) for each trip that has a live vehicle.
+    const tripIds = [...new Set(vehicles.map((vh) => vh.tripId as string))];
+    const tripStops = new Map<string, { lat: number; lon: number }[]>();
+    await Promise.all(
+      tripIds.map(async (tripId) => {
+        const times = await ctx.db
+          .query("stopTimes")
+          .withIndex("by_trip_sequence", (q) => q.eq("tripId", tripId))
+          .collect();
+        const withCoords = await Promise.all(
+          times.map(async (st) => {
+            const stop = await ctx.db
+              .query("stops")
+              .withIndex("by_stop_id", (q) => q.eq("stopId", st.stopId))
+              .first();
+            return stop ? { lat: stop.stopLat, lon: stop.stopLon } : null;
+          }),
+        );
+        tripStops.set(
+          tripId,
+          withCoords.filter((s) => s !== null),
+        );
+      }),
+    );
+
+    // 4–6. Per vehicle: nearest stop → along-route ETA; drop those past the stop.
+    const [routes, trips] = await Promise.all([
+      ctx.db.query("routes").collect(),
+      ctx.db.query("trips").collect(),
+    ]);
+    const routesById = new Map(routes.map((r) => [r.routeId, r]));
+    const tripsById = new Map(trips.map((t) => [t.tripId, t]));
+
+    const arrivals = vehicles.flatMap((vh) => {
+      const tripId = vh.tripId as string;
+      const stops = tripStops.get(tripId);
+      const tIdx = targetSeq.get(tripId);
+      const route = routesById.get(vh.routeId as number);
+      if (!stops || stops.length === 0 || tIdx === undefined || !route)
+        return [];
+      // by_trip_sequence is ordered, so the array index is the stop sequence.
+      const targetIdx = Math.min(tIdx, stops.length - 1);
+
+      const lat = vh.latitude as number;
+      const lon = vh.longitude as number;
+      let nearestIdx = 0;
+      let best = Infinity;
+      for (let i = 0; i < stops.length; i++) {
+        const d = haversineKm(lat, lon, stops[i].lat, stops[i].lon);
+        if (d < best) {
+          best = d;
+          nearestIdx = i;
+        }
+      }
+      // Already passed the target stop on this run.
+      if (nearestIdx > targetIdx) return [];
+
+      let distKm = best; // bus → its nearest stop
+      for (let i = nearestIdx; i < targetIdx; i++) {
+        distKm += haversineKm(
+          stops[i].lat,
+          stops[i].lon,
+          stops[i + 1].lat,
+          stops[i + 1].lon,
+        );
+      }
+      const etaMinutes = Math.round((distKm / AVG_SPEED_KMH) * 60);
+
+      return [
+        {
+          vehicleId: vh._id,
+          label: vh.label,
+          routeId: vh.routeId as number,
+          routeShortName: route.routeShortName,
+          routeType: route.routeType,
+          routeColor: route.routeColor,
+          tripId,
+          headsign: tripsById.get(tripId)?.tripHeadsign ?? "",
+          etaMinutes,
+          stopsAway: targetIdx - nearestIdx,
+        },
+      ];
+    });
+
+    arrivals.sort(
+      (a, b) => a.etaMinutes - b.etaMinutes || a.stopsAway - b.stopsAway,
+    );
+    return arrivals;
+  },
+});
+
+// Great-circle distance in km between two lat/lon points.
+function haversineKm(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number,
+): number {
+  const R = 6371;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+}
 
 // Everything the route sheet needs in one read: route + trips + the trip to
 // render at full opacity (tapped vehicle's tripId if known, else direction 0) +

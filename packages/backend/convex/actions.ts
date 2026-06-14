@@ -63,3 +63,30 @@ export const getStopRoutes = action({
     return await ctx.runQuery(api.queries.stopRoutes, args);
   },
 });
+
+type StopArrival = {
+  vehicleId: string;
+  label: string | undefined;
+  routeId: number;
+  routeShortName: string;
+  routeType: number;
+  routeColor: string | undefined;
+  tripId: string;
+  headsign: string;
+  etaMinutes: number;
+  stopsAway: number;
+};
+
+export const getStopArrivals = action({
+  args: { stopId: v.number() },
+  handler: async (ctx, args): Promise<StopArrival[]> => {
+    return await ctx.runQuery(api.queries.stopArrivals, args);
+  },
+});
+
+export const getAllStops = action({
+  args: {},
+  handler: async (ctx): Promise<Doc<"stops">[]> => {
+    return await ctx.runQuery(api.queries.allStops);
+  },
+});

@@ -48,31 +48,40 @@ arrivals view. Ticket: BUS-? (create in Linear). Branch off `develop`.
 Returns the buses approaching the stop, sorted by ETA. Reads `vehicles`, so as a
 Convex query it **re-runs on every realtime sync** → subscribers get live updates.
 
+**IMPORTANT FINDING (validated on dev):** the Cluj GTFS `stopTimes` carry **no
+scheduled times** — `arrivalTime`, `departureTime`, and `shapeDistTraveled` are
+all empty across every one of the ~4083 rows. So the originally-planned
+schedule-relative ETA is **impossible**. The only per-stop data is `stopSequence`
++ stop coordinates. Vehicle `speed` is unusable as a basis too (~76% report 0,
+i.e. stopped at sample time). **ETA is therefore distance-based** against a fixed
+average transit speed (`AVG_SPEED_KMH = 18`), which is stable and counts down as
+the bus advances. Validated against P-ța Mărăști (stopId 169): ETAs ascending,
+~2 min/stop, passed buses excluded.
+
 Algorithm:
-1. `stopTimes.by_stop(stopId)` → serving entries; build `target: tripId → {seq, arrival}`.
-2. `vehicles.collect()` → keep those whose `tripId` is in `target`, with `routeId`
+1. `stopTimes.by_stop(stopId)` → serving entries; build `targetSeq: tripId → stopSequence`.
+2. `vehicles.collect()` → keep those whose `tripId` is in `targetSeq`, with `routeId`
    and coordinates present.
 3. Group those vehicles by `tripId`. For each such trip, load its ordered stops
-   once: `stopTimes.by_trip_sequence(tripId)` joined to `stops.by_stop_id` for
-   coords + `arrivalTime`.
-4. Per vehicle: find its **nearest stop on the trip** by position → that stop's
-   `stopSequence` + `arrivalTime`. If `nearestSeq <= targetSeq` (not yet passed),
-   `etaMinutes = max(targetArrival − nearestArrival, 0)` and
-   `stopsAway = targetSeq − nearestSeq`; otherwise drop it (already passed).
+   once: `stopTimes.by_trip_sequence(tripId)` joined to `stops.by_stop_id` for coords.
+4. Per vehicle: find its **nearest stop on the trip** by haversine to position →
+   `nearestIdx`. If `nearestIdx <= targetIdx` (not yet passed),
+   `distKm = haversine(bus→nearest) + Σ along-route segments nearest→target`,
+   `etaMinutes = round(distKm / AVG_SPEED_KMH × 60)`, `stopsAway = targetIdx − nearestIdx`;
+   otherwise drop it (already passed).
 5. Enrich: `routes.by_route_id` → `routeShortName`, `routeType`, `routeColor`;
    `trips` → `tripHeadsign`.
-6. Sort by `etaMinutes` asc.
+6. Sort by `etaMinutes` asc (tiebreak `stopsAway`).
 
-Return: `[{ vehicleId, routeId, routeShortName, routeType, routeColor?, tripId,
-headsign, etaMinutes, stopsAway }]`.
+Return: `[{ vehicleId, label?, routeId, routeShortName, routeType, routeColor?,
+tripId, headsign, etaMinutes, stopsAway }]`.
 
-**ETA caveat:** schedule-relative (assumes the bus runs to timetable from its
-nearest stop). Tranzy gives positions, not predictions — this is the best estimate
-without a routing engine; refine later. Note clearly in the UI it's an estimate.
+**ETA caveat:** distance/speed estimate, not a prediction (no schedule data, no
+routing engine). Surface it as an estimate in the UI; tune `AVG_SPEED_KMH` later.
 
-**Open:** if a serving trip has **no live vehicle**, optionally fold in the **next
-scheduled departure** from the CTP timetable as a greyed fallback row (merge live +
-scheduled). Decide during review — start with **live only**.
+**No scheduled fallback possible:** the CTP `schedules` table is line-level (two
+terminal departure lists), not per-stop, so we can't synthesize a per-stop
+scheduled arrival for stops with no live bus. Empty state = "no buses approaching".
 
 ### Client: subscription + view
 
