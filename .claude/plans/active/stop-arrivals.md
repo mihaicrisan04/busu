@@ -1,6 +1,30 @@
 # Stop arrivals + map stations
 
-> **Status:** in-review · **Updated:** 2026-06-14
+> **Status:** in-progress (built + green; pending simulator verification) · **Updated:** 2026-06-14
+
+## Decisions taken (were open questions)
+
+- **ETA: distance-based** — forced by the data (no scheduled stop times; see the
+  finding below). `AVG_SPEED_KMH = 18`, tune later.
+- **No scheduled fallback** — CTP schedules are line-level, not per-stop, so an
+  empty arrivals list just shows "no buses approaching".
+- **Stations: only when no route is selected** (a selection draws its own
+  coloured stops); zoom-gated (`region.span.latitudeDelta < 0.02`) + viewport-culled.
+- **Stop view: arrivals only** — dropped the "lines here" chips / placeholder.
+- **Reactive subscription** (confirmed convex-swift `subscribe(with:)` takes args),
+  no polling fallback needed.
+
+## What shipped (commits on `develop`)
+
+1. backend `stopArrivals` + `allStops` queries (+ action wrappers), validated on dev.
+2. ios `StopArrival` model, `StopArrivalsModel` subscription, `StopArrivalsView`
+   cards; replaced the `StopDetailView` placeholder in the route sheet; tap an
+   arrival → `selectVehicle` (map) / drill into the line (schedules tab).
+3. `PlainStop` + `repository.allStops`; map `StationAnnotation` layer (zoom-gated,
+   culled) + `StationArrivalsSheet`; tap a station → arrivals → tap a bus → select.
+
+Remaining: simulator pass (both entry points, light/dark, ETA sanity, map perf,
+station zoom threshold tuning).
 
 ## Goal
 
