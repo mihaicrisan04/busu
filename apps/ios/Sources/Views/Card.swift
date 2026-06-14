@@ -5,8 +5,11 @@ import UIKit
 /// frame whose padding reads as a soft border. The frame is always a notch
 /// *darker* than the interior in both light and dark, so it stays visible
 /// without being heavy. Use `Card { … }` or `someView.card()`.
+///
+/// NOTE: the bevel treatment is **not finalised** — inset/radius/colours are
+/// likely to be redesigned; don't treat these exact values as canonical.
 struct Card<Content: View>: View {
-    var padding: CGFloat = 14
+    var padding: CGFloat = DS.Space.card
     var shadow: Bool = false
     @ViewBuilder var content: Content
 
@@ -14,9 +17,9 @@ struct Card<Content: View>: View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
-            .background(Color.cardInterior, in: .rect(cornerRadius: 17))
-            .padding(4) // the darker frame shows through here as a soft border
-            .background(Color.cardBorder, in: .rect(cornerRadius: 21))
+            .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
+            .padding(DS.Space.xs) // the darker frame shows through here as a soft border
+            .background(Color.cardBorder, in: .rect(cornerRadius: DS.Radii.cardFrame))
             .shadow(color: shadow ? .black.opacity(0.06) : .clear,
                     radius: shadow ? 8 : 0, y: shadow ? 2 : 0)
     }
@@ -24,7 +27,7 @@ struct Card<Content: View>: View {
 
 extension View {
     /// Wrap any view in a `Card`.
-    func card(padding: CGFloat = 14, shadow: Bool = false) -> some View {
+    func card(padding: CGFloat = DS.Space.card, shadow: Bool = false) -> some View {
         Card(padding: padding, shadow: shadow) { self }
     }
 }

@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 @main
 struct BusuApp: App {
@@ -10,6 +11,8 @@ struct BusuApp: App {
     @AppStorage("appearance") private var appearance: AppAppearance = .system
 
     init() {
+        Self.configureNavigationBarFont()
+
         let schema = Schema([
             LocalRoute.self,
             LocalShape.self,
@@ -29,6 +32,33 @@ struct BusuApp: App {
         self.container = container
         _repository = StateObject(wrappedValue: TransitDataRepository(container: container))
         _favorites = StateObject(wrappedValue: FavoritesManager(container: container))
+    }
+
+    /// Render navigation-bar titles in the rounded system font (UIKit draws them,
+    /// so SwiftUI's app-wide `.fontDesign(.rounded)` doesn't reach them).
+    private static func configureNavigationBarFont() {
+        func rounded(_ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
+            let base = UIFont.systemFont(ofSize: size, weight: weight)
+            guard let descriptor = base.fontDescriptor.withDesign(.rounded) else { return base }
+            return UIFont(descriptor: descriptor, size: size)
+        }
+        let largeTitle = [NSAttributedString.Key.font: rounded(34, .bold)]
+        let inlineTitle = [NSAttributedString.Key.font: rounded(17, .semibold)]
+
+        let standard = UINavigationBarAppearance()
+        standard.configureWithDefaultBackground()
+        standard.largeTitleTextAttributes = largeTitle
+        standard.titleTextAttributes = inlineTitle
+
+        let scrollEdge = UINavigationBarAppearance()
+        scrollEdge.configureWithTransparentBackground()
+        scrollEdge.largeTitleTextAttributes = largeTitle
+        scrollEdge.titleTextAttributes = inlineTitle
+
+        let navBar = UINavigationBar.appearance()
+        navBar.standardAppearance = standard
+        navBar.compactAppearance = standard
+        navBar.scrollEdgeAppearance = scrollEdge
     }
 
     var body: some Scene {

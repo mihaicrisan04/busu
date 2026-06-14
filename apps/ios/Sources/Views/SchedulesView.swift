@@ -1,19 +1,81 @@
 import SwiftUI
 
-/// Quick-glance schedules tab — for users who just want timetables without the
-/// map. Scaffold for now; a real timetable browser lands in a later plan.
+/// Schedules tab — a Transit-style list of every line with its next scheduled
+/// departure per direction (swipe a row to flip direction). Favourites sit in
+/// their own section on top, then all other lines. Tapping a line opens its full
+/// detail + timetable in a full-screen cover, reusing the map's `RouteSheet`.
 struct SchedulesView: View {
+    @EnvironmentObject private var repository: TransitDataRepository
+    @EnvironmentObject private var favorites: FavoritesManager
+    @StateObject private var vm = SchedulesViewModel()
+
+    @State private var selected: RouteSelection?
+
     var body: some View {
         NavigationStack {
-            List {}
-                .navigationTitle("Schedules")
-                .overlay {
-                    ContentUnavailableView(
-                        "Schedules coming soon",
-                        systemImage: "clock",
-                        description: Text("Quick timetables for every line will live here.")
-                    )
+            Group {
+                if repository.routes.isEmpty {
+                    ContentUnavailableView("Loading lines…", systemImage: "clock")
+                } else {
+                    list
                 }
+            }
+            .navigationTitle("Schedules")
         }
+        .fullScreenCover(item: $selected) { sel in
+            LineDetailView(selection: sel, onClose: { selected = nil })
+        }
+        .task { vm.bind(repository: repository) }
+        .sensoryFeedback(.selection, trigger: selected?.routeId)
+    }
+
+    private var list: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                if !favoriteRoutes.isEmpty {
+                    header("Favorites")
+                    rows(favoriteRoutes)
+                    header("All lines")
+                }
+                rows(otherRoutes)
+            }
+        }
+    }
+
+    private func rows(_ routes: [LocalRoute]) -> some View {
+        ForEach(routes, id: \.routeId) { route in
+            ScheduleRouteRow(
+                route: route,
+                summary: vm.summaries[route.routeId],
+                isLoaded: vm.isLoaded(route.routeId),
+                onSelect: { selected = RouteSelection(route: route) }
+            )
+            .task { await vm.load(route: route) }
+            Divider()
+        }
+    }
+
+    private func header(_ title: String) -> some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal)
+            .padding(.top, DS.Space.l)
+            .padding(.bottom, DS.Space.s)
+    }
+
+    private var favoriteRoutes: [LocalRoute] {
+        let favIds = Set(favorites.favorites.map(\.routeId))
+        return repository.routes
+            .filter { favIds.contains($0.routeId) }
+            .sorted { $0.shortName.localizedStandardCompare($1.shortName) == .orderedAscending }
+    }
+
+    private var otherRoutes: [LocalRoute] {
+        let favIds = Set(favorites.favorites.map(\.routeId))
+        return repository.routes
+            .filter { !favIds.contains($0.routeId) }
+            .sorted { $0.shortName.localizedStandardCompare($1.shortName) == .orderedAscending }
     }
 }

@@ -13,7 +13,7 @@ Busu Cluj — real-time public transport tracking for Cluj-Napoca (live GTFS dat
 | `clerk` (official) | Clerk auth integration work |
 | `swiftui-expert-skill` | writing SwiftUI views/state management |
 
-Reference docs: `.claude/docs/` (`stack-decisions.md` — why Clerk/Polar/XcodeGen/bun; `transit-data-model.md` — how the Tranzy/GTFS tables relate + the canonical joins, **read before touching transit data**). Shipped plans archive: `.claude/docs/shipped/`.
+Reference docs: `.claude/docs/` (`stack-decisions.md` — why Clerk/Polar/XcodeGen/bun; `transit-data-model.md` — how the Tranzy/GTFS tables relate + the canonical joins, **read before touching transit data**; `design-system.md` — palette/type/spacing tokens + component catalog, **read before building iOS UI**). Shipped plans archive: `.claude/docs/shipped/`.
 
 ## Layout
 
