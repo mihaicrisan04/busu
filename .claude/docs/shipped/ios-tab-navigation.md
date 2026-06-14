@@ -1,6 +1,6 @@
 # iOS tab navigation — map-first, search tab, room for announcements
 
-> **Status:** in-progress · **Updated:** 2026-06-13
+> **Status:** shipped (merged to develop) · **Updated:** 2026-06-14
 
 ## Decided during impl (2026-06-13)
 
