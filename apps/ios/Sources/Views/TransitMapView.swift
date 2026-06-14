@@ -660,7 +660,9 @@ class StopAnnotation: MKPointAnnotation {
 class StopAnnotationView: MKAnnotationView {
     static let id = "Stop"
 
-    private let dot = UIView()
+    private let pin = UIView()
+    private let size: CGFloat = 14
+    private let cornerRadius: CGFloat = 4
 
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
@@ -670,17 +672,22 @@ class StopAnnotationView: MKAnnotationView {
         displayPriority = .defaultLow
         canShowCallout = true
 
-        frame = CGRect(x: 0, y: 0, width: 13, height: 13)
+        // a small rounded-rect chip with the same "lit" card edge (bright top,
+        // faint dark bottom) instead of a flat circle
+        frame = CGRect(x: 0, y: 0, width: size, height: size)
+        pin.frame = bounds
+        pin.layer.cornerRadius = cornerRadius
+        pin.layer.cornerCurve = .continuous
+        pin.layer.shadowColor = UIColor.black.cgColor
+        pin.layer.shadowOffset = CGSize(width: 0, height: 1)
+        pin.layer.shadowRadius = 1.5
+        pin.layer.shadowOpacity = 0.2
+        addSubview(pin)
 
-        dot.frame = bounds
-        dot.layer.cornerRadius = bounds.width / 2
-        dot.layer.borderWidth = 2
-        dot.layer.borderColor = UIColor.white.cgColor
-        dot.layer.shadowColor = UIColor.black.cgColor
-        dot.layer.shadowOffset = CGSize(width: 0, height: 1)
-        dot.layer.shadowRadius = 1.5
-        dot.layer.shadowOpacity = 0.2
-        addSubview(dot)
+        applyRim()
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: StopAnnotationView, _: UITraitCollection) in
+            view.applyRim()
+        }
     }
 
     @available(*, unavailable)
@@ -688,8 +695,12 @@ class StopAnnotationView: MKAnnotationView {
         fatalError()
     }
 
+    private func applyRim() {
+        DotStyle.applyLitRim(to: pin, dark: traitCollection.userInterfaceStyle == .dark, cornerRadius: cornerRadius)
+    }
+
     func configure(color: UIColor) {
-        dot.backgroundColor = color
+        pin.backgroundColor = color
     }
 }
 
@@ -1058,10 +1069,11 @@ private enum DotStyle {
         return UIFont(descriptor: descriptor, size: size)
     }
 
-    /// The same "lit" edge as the SwiftUI cards, for a circular dot: a thin rim
-    /// gradient — highlighted at the top (light from above), faint dark rim at the
-    /// bottom. Theme-aware; re-apply on trait changes (CGColors aren't dynamic).
-    static func applyLitRim(to view: UIView, dark: Bool) {
+    /// The same "lit" edge as the SwiftUI cards: a thin rim gradient — highlighted
+    /// at the top (light from above), faint dark rim at the bottom. Theme-aware;
+    /// re-apply on trait changes (CGColors aren't dynamic). `cornerRadius` nil
+    /// means a circle (radius = half the width); pass a value for a rounded rect.
+    static func applyLitRim(to view: UIView, dark: Bool, cornerRadius: CGFloat? = nil) {
         let top = dark ? 0.18 : 0.5
         let bottom = dark ? 0.04 : 0.10
         let name = "litRim"
@@ -1078,8 +1090,9 @@ private enum DotStyle {
         gradient.startPoint = CGPoint(x: 0.5, y: 0)
         gradient.endPoint = CGPoint(x: 0.5, y: 1)
 
+        let rect = view.bounds.insetBy(dx: 0.5, dy: 0.5)
         let ring = CAShapeLayer()
-        ring.path = UIBezierPath(ovalIn: view.bounds.insetBy(dx: 0.5, dy: 0.5)).cgPath
+        ring.path = UIBezierPath(roundedRect: rect, cornerRadius: cornerRadius ?? rect.width / 2).cgPath
         ring.fillColor = UIColor.clear.cgColor
         ring.strokeColor = UIColor.black.cgColor
         ring.lineWidth = 1
