@@ -7,13 +7,19 @@ import SwiftUI
 /// Selecting anything on the map selects a route. Carries enough identity
 /// (from the enriched vehicle or the stored favorite) to render the sheet
 /// header instantly, before the bundle arrives.
-struct RouteSelection: Equatable {
+struct RouteSelection: Equatable, Identifiable {
     let routeId: Int
     let shortName: String
     let routeColorHex: String?
     let routeType: Int
     let tappedVehicleId: String?
     let tripId: String?
+
+    /// identity is the route — selecting a different vehicle of the same line
+    /// updates content in place rather than re-presenting the sheet.
+    var id: Int {
+        routeId
+    }
 
     init(vehicle: Vehicle) {
         routeId = vehicle.routeId
@@ -29,6 +35,15 @@ struct RouteSelection: Equatable {
         shortName = favorite.shortName
         routeColorHex = favorite.routeColor
         routeType = favorite.routeType
+        tappedVehicleId = nil
+        tripId = nil
+    }
+
+    init(route: LocalRoute) {
+        routeId = route.routeId
+        shortName = route.shortName
+        routeColorHex = route.routeColor
+        routeType = route.routeType
         tappedVehicleId = nil
         tripId = nil
     }
@@ -106,6 +121,16 @@ final class MapViewModel: ObservableObject {
             center(on: liveVehicle.coordinate)
         }
         // with no live vehicle the map fits to the shape once it loads
+    }
+
+    /// Picking a line from search: select it with no bus chosen (shows the line's
+    /// general schedule) and centre on a live vehicle if one is running.
+    func selectLine(_ route: LocalRoute) {
+        let liveVehicle = repository?.vehicles.first { $0.routeId == route.routeId }
+        select(RouteSelection(route: route))
+        if let liveVehicle {
+            center(on: liveVehicle.coordinate)
+        }
     }
 
     func clearSelection() {
