@@ -20,7 +20,9 @@ struct RouteSheet: View {
     let onToggleFavorite: () -> Void
     let onClose: () -> Void
     let onSelectRoute: (Int) -> Void
-    let onSelectStop: (PlainStopWithTime) -> Void
+    /// The viewed stop changed — a stop opened (centre + activate its map pin) or
+    /// the stop view closed (nil — clear the active pin).
+    let onFocusStop: (PlainStopWithTime?) -> Void
     /// An approaching bus was tapped in a stop's arrivals — move to it (the host
     /// resolves the live vehicle and selects it).
     let onSelectArrival: (StopArrival) -> Void
@@ -46,7 +48,7 @@ struct RouteSheet: View {
         onToggleFavorite: @escaping () -> Void,
         onClose: @escaping () -> Void,
         onSelectRoute: @escaping (Int) -> Void,
-        onSelectStop: @escaping (PlainStopWithTime) -> Void,
+        onFocusStop: @escaping (PlainStopWithTime?) -> Void,
         onSelectArrival: @escaping (StopArrival) -> Void,
         onDirectionChange: @escaping (Int) -> Void,
         initialDirection: Int
@@ -63,7 +65,7 @@ struct RouteSheet: View {
         self.onToggleFavorite = onToggleFavorite
         self.onClose = onClose
         self.onSelectRoute = onSelectRoute
-        self.onSelectStop = onSelectStop
+        self.onFocusStop = onFocusStop
         self.onSelectArrival = onSelectArrival
         self.onDirectionChange = onDirectionChange
         self.initialDirection = initialDirection
@@ -100,6 +102,8 @@ struct RouteSheet: View {
             .animation(.easeInOut(duration: 0.25), value: displayDirection)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
+            // map focus + active pin follow the viewed stop (and clear on back)
+            .onChange(of: selectedStop) { _, stop in onFocusStop(stop) }
         }
     }
 
@@ -345,10 +349,9 @@ struct RouteSheet: View {
         }
     }
 
-    /// Replace the sheet content with the stop's arrivals (in place) and centre it
-    /// on the map.
+    /// Replace the sheet content with the stop's arrivals (in place). The map
+    /// focus (centre + active pin) follows `selectedStop` via `onChange`.
     private func selectStop(_ stop: PlainStopWithTime) {
-        onSelectStop(stop)
         selectedStop = stop
     }
 

@@ -79,6 +79,8 @@ final class MapViewModel: ObservableObject {
     @Published var directionStops: [Int: [PlainStopWithTime]] = [:]
     @Published var stopRoutes: [Int: [ConnectingRoute]] = [:]
     @Published var schedule: [PlainSchedule] = []
+    /// The stop being viewed in the sheet — its map pin shows the active state.
+    @Published var focusedStopId: Int?
     @Published var isLoadingDetails = false
     @Published var shouldCenterOnSelection = false
     @Published var region = MKCoordinateRegion(
@@ -142,9 +144,13 @@ final class MapViewModel: ObservableObject {
         bundle?.activeTrip?.directionId ?? 0
     }
 
-    /// Centre the map on a stop the user tapped in the sheet.
-    func focusStop(_ stop: PlainStopWithTime) {
-        center(on: CLLocationCoordinate2D(latitude: stop.stopLat, longitude: stop.stopLon))
+    /// The sheet's stop view opened (centre + activate its pin) or closed (nil —
+    /// clear the active pin, don't move the map).
+    func focusStop(_ stop: PlainStopWithTime?) {
+        focusedStopId = stop?.stopId
+        if let stop {
+            center(on: CLLocationCoordinate2D(latitude: stop.stopLat, longitude: stop.stopLon))
+        }
     }
 
     /// The sheet toggled direction — highlight that direction's polyline + draw its
@@ -167,6 +173,7 @@ final class MapViewModel: ObservableObject {
         directionStops = [:]
         stopRoutes = [:]
         schedule = []
+        focusedStopId = nil
         isLoadingDetails = false
     }
 
@@ -181,6 +188,7 @@ final class MapViewModel: ObservableObject {
         directionStops = [:]
         stopRoutes = [:]
         schedule = []
+        focusedStopId = nil
         isLoadingDetails = true
 
         loadTask = Task {

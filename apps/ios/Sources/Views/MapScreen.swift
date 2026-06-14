@@ -25,6 +25,7 @@ struct MapScreen: View {
                 routeStops: mapVM.routeStops,
                 selectionColor: mapVM.selection?.color,
                 stations: repository.allStops,
+                selectedStopId: mapVM.focusedStopId ?? selectedStation?.stopId,
                 region: $mapVM.region,
                 shouldCenter: $mapVM.shouldCenterOnSelection,
                 onVehicleTap: { mapVM.selectVehicle($0) },
@@ -123,7 +124,7 @@ struct MapScreen: View {
                 onSelectRoute: { routeId in
                     if let route = repository.route(for: routeId) { mapVM.selectLine(route) }
                 },
-                onSelectStop: { mapVM.focusStop($0) },
+                onFocusStop: { mapVM.focusStop($0) },
                 onSelectArrival: { arrival in
                     if let vehicle = repository.vehicles.first(where: { $0.id == arrival.vehicleId }) {
                         mapVM.selectVehicle(vehicle)

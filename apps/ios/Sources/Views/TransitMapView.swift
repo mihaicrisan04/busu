@@ -11,6 +11,9 @@ struct TransitMapView: UIViewRepresentable {
     /// Every physical stop — drawn as a faint station layer when zoomed in and no
     /// route is selected (viewport-culled). Empty hides the layer.
     let stations: [PlainStop]
+    /// The focused stop (from a sheet stop tap or a station tap) — its pin shows
+    /// the active state.
+    let selectedStopId: Int?
     @Binding var region: MKCoordinateRegion
     @Binding var shouldCenter: Bool
     let onVehicleTap: (Vehicle) -> Void
@@ -66,6 +69,7 @@ struct TransitMapView: UIViewRepresentable {
         context.coordinator.updateStops(on: map, stops: routeStops, color: selectionColor ?? .blue)
         // stations are secondary context — only with no active route selection
         context.coordinator.updateStations(on: map, stations: stations, allowed: selectionColor == nil)
+        context.coordinator.updateStopSelection(on: map, selectedStopId: selectedStopId)
 
         if shouldCenter {
             DispatchQueue.main.async {
@@ -114,6 +118,9 @@ struct TransitMapView: UIViewRepresentable {
         private var currentStations: [Int: StationAnnotation] = [:]
         /// region span (latitudeDelta) below which the station layer appears
         private let stationZoomThreshold = 0.02
+
+        /// the stop pin drawn in the active state (route-stop or station)
+        private var selectedStopId: Int?
 
         private let locationManager = CLLocationManager()
         private weak var locationButton: UIButton?
@@ -511,6 +518,22 @@ struct TransitMapView: UIViewRepresentable {
             if !toAdd.isEmpty { map.addAnnotations(toAdd) }
         }
 
+        /// Toggle the active state on the focused pin (route-stop or station). New
+        /// pins read `selectedStopId` straight from `viewFor`; this only retints
+        /// the ones already on screen when the focus changes.
+        func updateStopSelection(on map: MKMapView, selectedStopId: Int?) {
+            guard selectedStopId != self.selectedStopId else { return }
+            self.selectedStopId = selectedStopId
+            for annotation in currentStops {
+                (map.view(for: annotation) as? StopAnnotationView)?
+                    .setActive(annotation.stopId == selectedStopId)
+            }
+            for annotation in currentStations.values {
+                (map.view(for: annotation) as? StopAnnotationView)?
+                    .setActive(annotation.stop.stopId == selectedStopId)
+            }
+        }
+
         // MARK: - MKMapViewDelegate
 
         func mapView(_ map: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
@@ -520,6 +543,7 @@ struct TransitMapView: UIViewRepresentable {
                 let view = map.dequeueReusableAnnotationView(withIdentifier: StationAnnotationView.reuseId, for: station) as? StationAnnotationView
                     ?? StationAnnotationView(annotation: station, reuseIdentifier: StationAnnotationView.reuseId)
                 view.configure(color: .secondaryLabel)
+                view.setActive(station.stop.stopId == selectedStopId, animated: false)
                 return view
             }
 
@@ -527,6 +551,7 @@ struct TransitMapView: UIViewRepresentable {
                 let view = map.dequeueReusableAnnotationView(withIdentifier: StopAnnotationView.id, for: stop) as? StopAnnotationView
                     ?? StopAnnotationView(annotation: stop, reuseIdentifier: StopAnnotationView.id)
                 view.configure(color: stopColor)
+                view.setActive(stop.stopId == selectedStopId, animated: false)
                 return view
             }
 
@@ -661,8 +686,10 @@ class StopAnnotationView: MKAnnotationView {
     static let id = "Stop"
 
     private let pin = UIView()
+    private let icon = UIImageView()
     private let size: CGFloat = 14
     private let cornerRadius: CGFloat = 4
+    private var isSelectedState = false
 
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
@@ -684,6 +711,16 @@ class StopAnnotationView: MKAnnotationView {
         pin.layer.shadowOpacity = 0.2
         addSubview(pin)
 
+        // tiny transit glyph centered in the chip
+        icon.frame = pin.bounds.insetBy(dx: 2.5, dy: 2.5)
+        icon.contentMode = .scaleAspectFit
+        icon.tintColor = .white
+        icon.image = UIImage(
+            systemName: "bus.fill",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 7, weight: .bold)
+        )
+        pin.addSubview(icon)
+
         applyRim()
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: StopAnnotationView, _: UITraitCollection) in
             view.applyRim()
@@ -701,6 +738,18 @@ class StopAnnotationView: MKAnnotationView {
 
     func configure(color: UIColor) {
         pin.backgroundColor = color
+    }
+
+    /// Active pin: scales up and rises above the others. Idempotent so a recycled
+    /// view can be reset without animation in `viewFor`.
+    func setActive(_ selected: Bool, animated: Bool = true) {
+        zPriority = selected ? .max : .defaultUnselected
+        isSelectedState = selected
+        let apply = {
+            self.transform = selected ? CGAffineTransform(scaleX: 1.6, y: 1.6) : .identity
+            self.pin.layer.shadowOpacity = selected ? 0.35 : 0.2
+        }
+        if animated { UIView.animate(withDuration: 0.2, animations: apply) } else { apply() }
     }
 }
 
