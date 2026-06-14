@@ -735,7 +735,7 @@ class StopAnnotationView: MKAnnotationView {
         icon.contentMode = .scaleAspectFit
         icon.tintColor = .white
         icon.image = UIImage(
-            systemName: "signpost.right.fill",
+            systemName: "door.garage.open",
             withConfiguration: UIImage.SymbolConfiguration(pointSize: 7, weight: .bold)
         )
         pin.addSubview(icon)
