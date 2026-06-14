@@ -76,7 +76,7 @@ struct MapScreen: View {
                 route: mapVM.selectedLocalRoute,
                 bundle: mapVM.bundle,
                 vehicle: mapVM.selectedVehicle,
-                stops: mapVM.routeStops,
+                directionStops: mapVM.directionStops,
                 stopRoutes: mapVM.stopRoutes,
                 schedule: mapVM.schedule,
                 isLoading: mapVM.isLoadingDetails,
@@ -91,10 +91,12 @@ struct MapScreen: View {
                     )
                 },
                 onClose: { mapVM.clearSelection() },
-                onFlipDirection: { mapVM.flipDirection() },
                 onSelectRoute: { routeId in
                     if let route = repository.route(for: routeId) { mapVM.selectLine(route) }
-                }
+                },
+                onSelectStop: { mapVM.focusStop($0) },
+                onDirectionChange: { mapVM.selectDirection($0) },
+                initialDirection: mapVM.activeDirection
             )
             .id(selection.routeId)
             .fontDesign(.rounded)

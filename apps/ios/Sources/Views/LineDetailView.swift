@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// Loads the data the full-screen line detail needs — bundle (no shapes; there's
-/// no map here), stops, and timetable — mirroring the map's detail load.
+/// Loads the data the full-screen line detail needs — both directions' stops, and
+/// the timetable — mirroring the map's detail load (no shapes; there's no map
+/// here).
 @MainActor
 final class LineDetailViewModel: ObservableObject {
     @Published var bundle: RouteBundle?
-    @Published var stops: [PlainStopWithTime] = []
+    @Published var directionStops: [Int: [PlainStopWithTime]] = [:]
     @Published var stopRoutes: [Int: [ConnectingRoute]] = [:]
     @Published var schedule: [PlainSchedule] = []
     @Published var isLoading = true
@@ -22,34 +23,33 @@ final class LineDetailViewModel: ObservableObject {
             includeShapes: false
         )
         self.bundle = bundle
-        stops = bundle?.stops ?? []
+        if let bundle, let activeDir = bundle.activeTrip?.directionId {
+            directionStops[activeDir] = bundle.stops
+        }
         schedule = await scheduleLoad
         isLoading = false
-        stopRoutes = await repository.fetchStopRoutes(stopIds: stops.map(\.stopId))
-    }
 
-    /// Reload the opposite direction's bundle + stops (schedule is per-line).
-    func flip(selection: RouteSelection, repository: TransitDataRepository) async {
-        guard let currentDir = bundle?.activeTrip?.directionId else { return }
-        let otherTripId = "\(selection.routeId)_\(1 - currentDir)"
-        isLoading = true
-        if let newBundle = await repository.fetchRouteBundle(
-            routeId: selection.routeId,
-            tripId: otherTripId,
-            includeShapes: false
-        ) {
-            bundle = newBundle
-            stops = newBundle.stops
+        // preload the other directions' stops so the sheet can page between them
+        if let bundle {
+            for trip in bundle.trips where directionStops[trip.directionId] == nil {
+                if let other = await repository.fetchRouteBundle(
+                    routeId: selection.routeId, tripId: trip.tripId, includeShapes: false
+                ) {
+                    directionStops[trip.directionId] = other.stops
+                }
+            }
         }
-        isLoading = false
-        stopRoutes = await repository.fetchStopRoutes(stopIds: stops.map(\.stopId))
+        let stopIds = Set(directionStops.values.flatMap { $0.map(\.stopId) })
+        stopRoutes = await repository.fetchStopRoutes(stopIds: Array(stopIds))
     }
 }
 
 /// Full-screen line detail for the Schedules tab — reuses the map's `RouteSheet`
-/// (no live vehicle) so it matches tapping a bus on the map.
+/// (no live vehicle) so it matches tapping a bus on the map. Opens on the
+/// direction the schedules row was showing.
 struct LineDetailView: View {
     let selection: RouteSelection
+    var initialDirection: Int = 0
     let onClose: () -> Void
 
     @EnvironmentObject private var repository: TransitDataRepository
@@ -63,7 +63,7 @@ struct LineDetailView: View {
             route: repository.route(for: selection.routeId),
             bundle: vm.bundle,
             vehicle: nil,
-            stops: vm.stops,
+            directionStops: vm.directionStops,
             stopRoutes: vm.stopRoutes,
             schedule: vm.schedule,
             isLoading: vm.isLoading,
@@ -78,10 +78,12 @@ struct LineDetailView: View {
                 )
             },
             onClose: onClose,
-            onFlipDirection: { Task { await vm.flip(selection: selection, repository: repository) } },
             onSelectRoute: { routeId in
                 if let route = repository.route(for: routeId) { connection = RouteSelection(route: route) }
-            }
+            },
+            onSelectStop: { _ in }, // no map on the schedules tab; content replaces in place
+            onDirectionChange: { _ in }, // no map to re-highlight on the schedules tab
+            initialDirection: initialDirection
         )
         .fontDesign(.rounded)
         .task { await vm.load(selection: selection, repository: repository) }

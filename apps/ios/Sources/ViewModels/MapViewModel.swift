@@ -62,11 +62,12 @@ struct RouteSelection: Equatable, Identifiable {
     }
 }
 
-/// One direction's drawable polyline. `isActive` is the direction the tapped
-/// vehicle is travelling (full opacity); the other is dimmed underneath.
+/// One direction's drawable polyline. `isActive` is the direction currently shown
+/// in the sheet (full opacity); the other is dimmed underneath.
 struct RouteShape {
     let coordinates: [CLLocationCoordinate2D]
     let isActive: Bool
+    let directionId: Int
 }
 
 @MainActor
@@ -75,6 +76,7 @@ final class MapViewModel: ObservableObject {
     @Published var bundle: RouteBundle?
     @Published var routeShapes: [RouteShape] = []
     @Published var routeStops: [PlainStopWithTime] = []
+    @Published var directionStops: [Int: [PlainStopWithTime]] = [:]
     @Published var stopRoutes: [Int: [ConnectingRoute]] = [:]
     @Published var schedule: [PlainSchedule] = []
     @Published var isLoadingDetails = false
@@ -134,19 +136,25 @@ final class MapViewModel: ObservableObject {
         }
     }
 
-    /// Flip to the other direction (route-only selections) — reload the bundle,
-    /// stops and shapes for the opposite trip ("{routeId}_{0|1}").
-    func flipDirection() {
-        guard let selection, let currentDir = bundle?.activeTrip?.directionId else { return }
-        let otherTripId = "\(selection.routeId)_\(1 - currentDir)"
-        loadTask?.cancel()
-        isLoadingDetails = true
-        loadTask = Task {
-            await loadDetails(for: selection, tripIdOverride: otherTripId)
-            if !Task.isCancelled {
-                isLoadingDetails = false
-            }
-            await loadStopRoutes()
+    /// The bus's direction (live bus) or direction 0 (route view) — where the
+    /// sheet's direction pager opens.
+    var activeDirection: Int {
+        bundle?.activeTrip?.directionId ?? 0
+    }
+
+    /// Centre the map on a stop the user tapped in the sheet.
+    func focusStop(_ stop: PlainStopWithTime) {
+        center(on: CLLocationCoordinate2D(latitude: stop.stopLat, longitude: stop.stopLon))
+    }
+
+    /// The sheet toggled direction — highlight that direction's polyline + draw its
+    /// stops on the map (both are already loaded, so no fetch).
+    func selectDirection(_ dir: Int) {
+        routeShapes = routeShapes.map {
+            RouteShape(coordinates: $0.coordinates, isActive: $0.directionId == dir, directionId: $0.directionId)
+        }
+        if let stops = directionStops[dir] {
+            routeStops = stops
         }
     }
 
@@ -156,6 +164,7 @@ final class MapViewModel: ObservableObject {
         bundle = nil
         routeShapes = []
         routeStops = []
+        directionStops = [:]
         stopRoutes = [:]
         schedule = []
         isLoadingDetails = false
@@ -169,6 +178,7 @@ final class MapViewModel: ObservableObject {
         bundle = nil
         routeShapes = []
         routeStops = []
+        directionStops = [:]
         stopRoutes = [:]
         schedule = []
         isLoadingDetails = true
@@ -195,11 +205,10 @@ final class MapViewModel: ObservableObject {
         }
     }
 
-    private func loadDetails(for selection: RouteSelection, tripIdOverride: String? = nil) async {
+    private func loadDetails(for selection: RouteSelection) async {
         guard let repository else { return }
 
-        // a specific trip when flipping direction, otherwise the tapped bus's trip
-        let tripId = tripIdOverride ?? selection.tripId
+        let tripId = selection.tripId
 
         // shapeId convention is "{routeId}_{direction}" — a probe to skip the
         // heavy points payload only when BOTH directions are already cached.
@@ -216,6 +225,9 @@ final class MapViewModel: ObservableObject {
 
         self.bundle = bundle
         routeStops = bundle.stops
+        if let activeDir = bundle.activeTrip?.directionId {
+            directionStops[activeDir] = bundle.stops
+        }
 
         var shapes = await resolveShapes(from: bundle)
 
@@ -238,13 +250,26 @@ final class MapViewModel: ObservableObject {
             let active = (shapes.first(where: \.isActive) ?? shapes.first)?.coordinates ?? []
             if !active.isEmpty { fitRegion(to: active) }
         }
+
+        // route view (no specific bus): preload the other directions' stops so the
+        // sheet can page between them
+        if selection.tappedVehicleId == nil {
+            for trip in bundle.trips where directionStops[trip.directionId] == nil {
+                guard let other = await repository.fetchRouteBundle(
+                    routeId: selection.routeId, tripId: trip.tripId, includeShapes: false
+                ), !Task.isCancelled else { continue }
+                directionStops[trip.directionId] = other.stops
+            }
+        }
     }
 
-    /// Connecting lines per stop — loaded after the details so a slow or failed
-    /// lookup never holds up the stops timeline or the loading state.
+    /// Connecting lines per stop (across both directions' stops) — loaded after the
+    /// details so a slow or failed lookup never holds up the timeline.
     private func loadStopRoutes() async {
-        guard let repository, !routeStops.isEmpty else { return }
-        let connections = await repository.fetchStopRoutes(stopIds: routeStops.map(\.stopId))
+        guard let repository else { return }
+        let stopIds = Set(directionStops.values.flatMap { $0.map(\.stopId) })
+        guard !stopIds.isEmpty else { return }
+        let connections = await repository.fetchStopRoutes(stopIds: Array(stopIds))
         if !Task.isCancelled {
             stopRoutes = connections
         }
@@ -263,7 +288,8 @@ final class MapViewModel: ObservableObject {
                 : await repository.cacheShape(shape.shapeId, points: shape.points)
             shapes.append(RouteShape(
                 coordinates: coordinates,
-                isActive: shape.tripId == activeTripId
+                isActive: shape.tripId == activeTripId,
+                directionId: shape.directionId
             ))
         }
         return shapes

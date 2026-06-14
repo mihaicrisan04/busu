@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Full day timetable for a line + direction: day tabs (Mon–Fri / Sat / Sun) over
-/// an hour-grouped grid (hour on the left, that hour's minutes wrapping on the
-/// right). Deliberately **not** internally scrollable — it lays out inline and
-/// grows the page, since the timetable is core information. Today's tab starts at
-/// the last passed departure and highlights the next one.
+/// Full day timetable for a line + direction — an old-school printed-style table:
+/// a native segmented day switcher (Mon–Fri / Sat / Sun) over a bordered grid with
+/// a shaded hour column on the left and that hour's minutes on the right. Not
+/// internally scrollable — it lays out inline and grows the page. Today's tab
+/// starts at the last passed departure and highlights the next one.
 struct TimetableView: View {
     let schedule: [PlainSchedule]
     let directionId: Int
@@ -18,8 +18,14 @@ struct TimetableView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.card) {
-            Text("Timetable").font(.headline)
-            dayPicker
+            Text("Timetable")
+                .font(.title3.weight(.bold))
+            Picker("Service day", selection: $day) {
+                ForEach(ServiceDay.allCases) { day in
+                    Text(day.shortLabel).tag(day)
+                }
+            }
+            .pickerStyle(.segmented)
             content
         }
     }
@@ -31,71 +37,79 @@ struct TimetableView: View {
             if departures.isEmpty {
                 emptyState("No departures listed")
             } else {
-                grid(departures)
+                table(departures)
             }
         } else {
             emptyState("No service on \(day.shortLabel)")
         }
     }
 
-    private var dayPicker: some View {
-        HStack(spacing: DS.Space.s) {
-            ForEach(ServiceDay.allCases) { day in
-                let selected = self.day == day
-                Button {
-                    withAnimation(.snappy) { self.day = day }
-                } label: {
-                    Text(day.shortLabel)
-                        .font(.subheadline.weight(selected ? .bold : .medium))
-                        .foregroundStyle(selected ? .white : .secondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
-                        .background {
-                            if selected { Capsule().fill(color) }
-                        }
+    private func table(_ departures: [Departure]) -> some View {
+        TimelineView(.everyMinute) { context in
+            let isToday = day == .current
+            let now = context.date.minutesOfDay
+            let trimmed = trim(departures, isToday: isToday, now: now)
+            let nextId = isToday ? trimmed.first(where: { $0.minutesOfDay >= now })?.id : nil
+            let byHour = Dictionary(grouping: trimmed, by: \.hour).sorted { $0.key < $1.key }
+
+            VStack(spacing: 0) {
+                ForEach(Array(byHour.enumerated()), id: \.element.key) { index, group in
+                    if index > 0 {
+                        Rectangle().fill(Color.cardBorder).frame(height: 1)
+                    }
+                    hourRow(
+                        hour: group.key,
+                        minutes: group.value,
+                        isToday: isToday,
+                        now: now,
+                        nextId: nextId
+                    )
                 }
-                .buttonStyle(.plain)
             }
+            .background(Color.cardInterior)
+            .clipShape(RoundedRectangle(cornerRadius: DS.Radii.card))
+            .overlay(
+                RoundedRectangle(cornerRadius: DS.Radii.card)
+                    .strokeBorder(Color.cardBorder, lineWidth: 1)
+            )
         }
     }
 
-    private func grid(_ departures: [Departure]) -> some View {
-        let isToday = day == .current
-        let now = Date().minutesOfDay
-        let trimmed = trim(departures, isToday: isToday, now: now)
-        let nextId = isToday ? trimmed.first(where: { $0.minutesOfDay >= now })?.id : nil
-        let byHour = Dictionary(grouping: trimmed, by: \.hour).sorted { $0.key < $1.key }
-
-        return VStack(alignment: .leading, spacing: DS.Space.m) {
-            ForEach(byHour, id: \.key) { hour, minutes in
-                HStack(alignment: .top, spacing: DS.Space.m) {
-                    Text(String(format: "%02d", hour))
-                        .font(.title3.weight(.heavy))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .frame(width: 34, alignment: .leading)
-                    FlowLayout(spacing: DS.Space.m) {
-                        ForEach(minutes) { departure in
-                            minute(
-                                departure,
-                                isPast: isToday && departure.minutesOfDay < now,
-                                isNext: departure.id == nextId
-                            )
-                        }
-                    }
+    private func hourRow(hour: Int, minutes: [Departure], isToday: Bool, now: Int, nextId: Int?) -> some View {
+        HStack(spacing: 0) {
+            Text(String(format: "%02d", hour))
+                .font(.title3.weight(.heavy))
+                .monospacedDigit()
+                .foregroundStyle(color)
+                .frame(width: 52)
+                .frame(maxHeight: .infinity)
+                .background(color.opacity(0.12))
+            Rectangle().fill(Color.cardBorder).frame(width: 1)
+            FlowLayout(spacing: DS.Space.m) {
+                ForEach(minutes) { departure in
+                    minute(
+                        departure,
+                        isPast: isToday && departure.minutesOfDay < now,
+                        isNext: departure.id == nextId
+                    )
                 }
             }
+            .padding(.horizontal, DS.Space.card)
+            .padding(.vertical, DS.Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(minHeight: 46)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func minute(_ departure: Departure, isPast: Bool, isNext: Bool) -> some View {
         Text(String(format: "%02d", departure.minute))
-            .font(.callout.weight(isNext ? .heavy : .regular))
+            .font(.callout.weight(isNext ? .heavy : .medium))
             .monospacedDigit()
             .foregroundStyle(isNext ? .white : .primary)
-            .opacity(isPast ? 0.35 : 1)
+            .opacity(isPast ? 0.3 : 1)
             .padding(.horizontal, isNext ? 8 : 0)
-            .padding(.vertical, isNext ? 4 : 0)
+            .padding(.vertical, isNext ? 3 : 0)
             .background {
                 if isNext { Capsule().fill(color) }
             }

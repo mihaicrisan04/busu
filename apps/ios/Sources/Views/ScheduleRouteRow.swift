@@ -9,7 +9,8 @@ struct ScheduleRouteRow: View {
     let route: LocalRoute
     let summary: RouteScheduleSummary?
     let isLoaded: Bool
-    let onSelect: () -> Void
+    /// Opens the line on the given directionId (the row's current page).
+    let onSelect: (Int) -> Void
 
     @State private var page: Int? = 0
     /// Fractional page position (0 = first page centered, 1 = second), tracked
@@ -18,6 +19,13 @@ struct ScheduleRouteRow: View {
 
     private var directions: [DirectionSchedule] {
         summary?.directions ?? []
+    }
+
+    /// The directionId behind the current page (directions may be filtered to the
+    /// ones running today, so the page index isn't the directionId).
+    private var currentDirectionId: Int {
+        let index = page ?? 0
+        return directions.indices.contains(index) ? directions[index].directionId : 0
     }
 
     var body: some View {
@@ -32,7 +40,7 @@ struct ScheduleRouteRow: View {
             }
             // tap anywhere in the row opens detail; horizontal drags still page
             .contentShape(.rect)
-            .onTapGesture { onSelect() }
+            .onTapGesture { onSelect(currentDirectionId) }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel("Line \(route.shortName)")
@@ -62,7 +70,7 @@ struct ScheduleRouteRow: View {
                         .containerRelativeFrame(.horizontal)
                         // taps over the scroll area also open detail (drag pages)
                         .contentShape(.rect)
-                        .onTapGesture { onSelect() }
+                        .onTapGesture { onSelect(currentDirectionId) }
                         .id(index)
                 }
             }
@@ -98,19 +106,19 @@ struct ScheduleRouteRow: View {
                 // invisible placeholder reserves the number's space; the real one
                 // is pinned as an overlay so it stays put while pages slide.
                 numberText.opacity(numberHidden ? 0 : 1)
+                Text("departs from")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                // the boarding (first) stop — a stop pin, not the direction arrow
                 HStack(spacing: 5) {
-                    Image(systemName: "arrow.right.circle.fill")
-                        .font(.headline)
-                    Text(dir.destination)
+                    Image(systemName: "smallcircle.filled.circle.fill")
+                        .font(.subheadline)
+                    Text(dir.boardStop)
                         .font(.title3.weight(.bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
                 .foregroundStyle(route.color)
-                Text(dir.boardStop)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
             }
             Spacer(minLength: DS.Space.s)
             minutes(dir).opacity(minutesOpacity)

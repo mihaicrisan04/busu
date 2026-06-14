@@ -4,12 +4,22 @@ import SwiftUI
 /// departure per direction (swipe a row to flip direction). Favourites sit in
 /// their own section on top, then all other lines. Tapping a line opens its full
 /// detail + timetable in a full-screen cover, reusing the map's `RouteSheet`.
+/// A tapped line + the direction the row was showing, so the detail opens on the
+/// matching page.
+private struct LineEntry: Identifiable {
+    let selection: RouteSelection
+    let direction: Int
+    var id: Int {
+        selection.routeId
+    }
+}
+
 struct SchedulesView: View {
     @EnvironmentObject private var repository: TransitDataRepository
     @EnvironmentObject private var favorites: FavoritesManager
     @StateObject private var vm = SchedulesViewModel()
 
-    @State private var selected: RouteSelection?
+    @State private var selected: LineEntry?
 
     var body: some View {
         NavigationStack {
@@ -22,11 +32,11 @@ struct SchedulesView: View {
             }
             .navigationTitle("Schedules")
         }
-        .fullScreenCover(item: $selected) { sel in
-            LineDetailView(selection: sel, onClose: { selected = nil })
+        .fullScreenCover(item: $selected) { entry in
+            LineDetailView(selection: entry.selection, initialDirection: entry.direction) { selected = nil }
         }
         .task { vm.bind(repository: repository) }
-        .sensoryFeedback(.selection, trigger: selected?.routeId)
+        .sensoryFeedback(.selection, trigger: selected?.id)
     }
 
     private var list: some View {
@@ -48,7 +58,9 @@ struct SchedulesView: View {
                 route: route,
                 summary: vm.summaries[route.routeId],
                 isLoaded: vm.isLoaded(route.routeId),
-                onSelect: { selected = RouteSelection(route: route) }
+                onSelect: { direction in
+                    selected = LineEntry(selection: RouteSelection(route: route), direction: direction)
+                }
             )
             .task { await vm.load(route: route) }
             Divider()
