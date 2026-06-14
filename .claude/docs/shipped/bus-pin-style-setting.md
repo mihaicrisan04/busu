@@ -1,13 +1,15 @@
 # Bus pin style setting (+ stop icon swap)
 
-> **Status:** in-progress (built + green; pending simulator verification) · **Updated:** 2026-06-14
+> **Status:** shipped (verified on simulator) · **Updated:** 2026-06-14
 
 ## Decisions (resolved)
 
-- **Stop/station icon:** `signpost.right.fill`.
+- **Stop/station icon:** `door.garage.open` (tried signpost + a custom SVG; the
+  garage-door glyph read best at the tiny pin size — final).
 - **Trolleybus glyph:** `bus.fill` (colour-only distinction).
 - **Settings copy:** "Detailed bus markers" toggle (default).
 - **Branch:** continue on `develop`.
+- **Also shipped alongside:** News tab hidden until that feature is built.
 
 ## Goal
 
