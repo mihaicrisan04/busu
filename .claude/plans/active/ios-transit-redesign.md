@@ -107,6 +107,38 @@ fall back to the non-empty column; refine later.
   `secondarySystemGroupedBackground` (elevation-aware) so cards never blend into the
   sheet background.
 
+## Next round — stops v2 + timetable v2 (2026-06-14, NOT STARTED)
+
+Header + sheet structure are good (passes 1–3 committed). The user is **not happy
+with the stops or the timetable** — both should be **bolder** with a **more
+interesting layout** (not "two cards stacked"). Continue on branch
+`mihai/transit-redesign`.
+
+### Stops v2 — Transit-style rail + connecting routes
+- **Large bold rail** like the Transit app (thicker rounded colored rail + white
+  nodes), bolder than the current thin rail.
+- **Under each stop**, small card-like buttons (chips) for the **other routes that
+  pass through that stop** (route short names, tappable). Clean + helpful — riders
+  see their connections at each stop.
+- **DATA DEPENDENCY (blocker):** needs a **stop → routes** reverse lookup we don't
+  have client-side. Backend has it via `stopTimes → trips → routes`. Options:
+  - enrich `routeBundle` so each `PlainStopWithTime` carries its serving route
+    short-names (+ `routeType` for the chip colour via `forRouteType`), or
+  - a dedicated `stopRoutes(stopId)` query.
+  - Either is **backend work** — scope it first when starting this.
+- Keep current behaviour: remaining-only + ETA for a live bus, all stops for a
+  plain route.
+
+### Timetable v2 — bold table that pops
+- The current `TimetableView` (day tabs + hour-grouped minute grid) reads flat.
+  Want a **bold, premium table, on-theme with Transit, that pops**.
+- Layout is **open** — reason it through with the user before building. Candidate
+  ideas: big bold hour rows with colored time chips; a stronger day selector; the
+  next departure as a hero; sharper past/future contrast.
+
+### Keep
+- The lit-card surface + colored `LineNumber` / `LineChip` design language.
+
 ## Pieces / steps
 
 1. **Design-system foundation** (`DesignSystem.swift` / `design-system.md`)
