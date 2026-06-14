@@ -16,71 +16,69 @@ struct RouteSheet: View {
     let isFavorite: Bool
     let onToggleFavorite: () -> Void
     let onClose: () -> Void
+    let onFlipDirection: () -> Void
 
     @State private var closeFeedback = false
-    @State private var headerHeight: CGFloat = 0
-
-    /// How far *below* the header the fog keeps fading. The gradient starts at the
-    /// very top (top of the header) and runs gradually over `headerHeight +
-    /// fogReach`, so the fade is soft across plenty of vertical space.
-    private let fogReach: CGFloat = 96
 
     private var isLiveBus: Bool {
         vehicle != nil
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: DS.Space.l) {
-                nextDepartures
-                stopsSection
-                timetableSection
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: DS.Space.l) {
+                    directionToggle
+                    nextDepartures
+                    stopsSection
+                    timetableSection
+                }
+                .padding(.horizontal)
+                .padding(.top, DS.Space.s)
+                .padding(.bottom, DS.Space.xl)
             }
-            .padding(.horizontal)
-            .padding(.top, DS.Space.l) // start the cards a touch lower on first paint
-            .padding(.bottom, DS.Space.xl)
+            .background(Color(.systemGroupedBackground))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar }
         }
-        // content dissolves into "fog" (lowering opacity) as it rises toward the
-        // floating header, instead of a hard cut at the container edge
-        .mask(scrollMask)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            headerRow
-                .padding(.horizontal, DS.Space.l)
-                .padding(.vertical, DS.Space.m)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
-        }
-        .background(Color(.systemGroupedBackground))
     }
 
-    // MARK: - Header (floating, no bar — the fog does the separation)
+    // MARK: - Header (native nav bar: number · direction · close)
 
-    private var scrollMask: some View {
-        VStack(spacing: 0) {
-            // one long, gradual fog starting at the very top (top of the header)
-            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                .frame(height: headerHeight + fogReach)
-            Color.black
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        // the line number, with no glass background (iOS 26 adds one by default)
+        if #available(iOS 26, *) {
+            ToolbarItem(placement: .topBarLeading) { numberLabel }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .topBarLeading) { numberLabel }
         }
-        .ignoresSafeArea()
-    }
-
-    private var headerRow: some View {
-        HStack(alignment: .center, spacing: DS.Space.m) {
-            LineNumber(shortName: selection.shortName, color: selection.color, size: 36)
-                .frame(minWidth: 52, alignment: .leading)
+        ToolbarItem(placement: .principal) {
             HStack(spacing: 5) {
                 Image(systemName: "arrow.right.circle.fill")
                     .font(.footnote)
                 Text(headsign)
                     .font(.headline)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
             }
             .foregroundStyle(selection.color)
-            Spacer()
-            actions
         }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button {
+                closeFeedback.toggle()
+                onClose()
+            } label: {
+                Image(systemName: "xmark")
+            }
+            .sensoryFeedback(.impact, trigger: closeFeedback)
+            .accessibilityLabel("Close")
+        }
+    }
+
+    private var numberLabel: some View {
+        LineNumber(shortName: selection.shortName, color: selection.color, size: 28)
+            .fixedSize() // don't let the nav bar truncate 3-char lines (e.g. "102")
     }
 
     private var headsign: String {
@@ -91,25 +89,36 @@ struct RouteSheet: View {
             ?? selection.typeLabel
     }
 
-    private var actions: some View {
-        HStack(spacing: DS.Space.m) {
-            Button(action: onToggleFavorite) {
-                Image(systemName: isFavorite ? "star.fill" : "star")
-                    .font(.title2)
-                    .foregroundStyle(isFavorite ? .yellow : .gray)
+    /// The other direction's destination — only when there's no specific bus
+    /// (i.e. arrived from search) and the line actually has two directions.
+    private var otherHeadsign: String? {
+        guard !isLiveBus, let trips = bundle?.trips, trips.count > 1,
+              let current = bundle?.activeTrip?.directionId else { return nil }
+        return trips.first { $0.directionId != current }?.tripHeadsign
+    }
+
+    @ViewBuilder
+    private var directionToggle: some View {
+        if let other = otherHeadsign {
+            Button(action: onFlipDirection) {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.footnote.weight(.bold))
+                    Text("To \(other)")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(selection.color)
+                .padding(.horizontal, DS.Space.card)
+                .padding(.vertical, DS.Space.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
+                .litCard(cornerRadius: DS.Radii.card)
             }
-            .sensoryFeedback(.selection, trigger: isFavorite)
-            Button {
-                closeFeedback.toggle()
-                onClose()
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 30))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.gray)
-            }
-            .sensoryFeedback(.impact, trigger: closeFeedback)
-            .accessibilityLabel("Close")
+            .buttonStyle(.plain)
+            .sensoryFeedback(.selection, trigger: directionId)
         }
     }
 
@@ -312,10 +321,14 @@ struct StopTimelineRow: View {
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
         }
-        .padding(.vertical, DS.Space.s)
+        // fixed row height (no vertical padding) so the rail is continuous between
+        // rows instead of breaking at each gap
+        .frame(minHeight: 56)
     }
 
     private var rail: some View {
+        // a continuous colored bar with a white node; top half clear on the first
+        // stop, bottom half clear on the last, so the line caps cleanly
         VStack(spacing: 0) {
             Rectangle()
                 .fill(isFirst ? Color.clear : color)
@@ -323,7 +336,6 @@ struct StopTimelineRow: View {
             Circle()
                 .fill(.white)
                 .frame(width: 11, height: 11)
-                .shadow(color: .black.opacity(0.15), radius: 1, y: 0.5)
             Rectangle()
                 .fill(isLast ? Color.clear : color)
                 .frame(width: 9)

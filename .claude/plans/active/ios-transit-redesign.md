@@ -88,8 +88,17 @@ fall back to the non-empty column; refine later.
   a route, details card removed, sections on `litCard`. Direction = `activeTrip`
   (no flip yet). `LineChip` added. Old `InfoPill`/`StopRow`/vehicle pills removed
   (`FlowLayout.swift` now unused).
-- **Stage 2:** flip-direction button + host VM re-fetch (`MapViewModel` /
-  `LineDetailViewModel`). STILL TODO.
+- **Stage 1.5 (DONE):** the floating fog header was reworked into a **native
+  `NavigationStack` + toolbar** (number leading · direction inline title w/
+  `arrow.forward` · favourite + glassy X trailing) — stops fighting iOS, fixes the
+  status-bar breakage on the full-screen cover, matches the search page. Also:
+  stops rail made continuous (fixed-height rows, no padding gaps); map sheet small
+  detent 150 → 220 so the hero cards show by default.
+- **Stage 2 (DONE, builds clean):** flip-direction button (`directionToggle`, shown
+  only when no specific bus + the line has 2 directions) → `onFlipDirection`
+  re-fetches the opposite trip's bundle/stops in `MapViewModel.flipDirection()`
+  (threaded a `tripIdOverride` through `loadDetails`) and
+  `LineDetailViewModel.flip(...)`.
 - **Stage 3 (DONE, builds clean):** `TimetableView` rebuilt from scratch —
   day tabs (Mon–Fri/Sat/Sun) over an hour-grouped grid (hour + wrapping minutes via
   `FlowLayout`), **not internally scrollable** (grows the page); today's tab trims

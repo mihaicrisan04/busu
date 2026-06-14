@@ -133,6 +133,21 @@ final class MapViewModel: ObservableObject {
         }
     }
 
+    /// Flip to the other direction (route-only selections) — reload the bundle,
+    /// stops and shapes for the opposite trip ("{routeId}_{0|1}").
+    func flipDirection() {
+        guard let selection, let currentDir = bundle?.activeTrip?.directionId else { return }
+        let otherTripId = "\(selection.routeId)_\(1 - currentDir)"
+        loadTask?.cancel()
+        isLoadingDetails = true
+        loadTask = Task {
+            await loadDetails(for: selection, tripIdOverride: otherTripId)
+            if !Task.isCancelled {
+                isLoadingDetails = false
+            }
+        }
+    }
+
     func clearSelection() {
         loadTask?.cancel()
         selection = nil
@@ -175,8 +190,11 @@ final class MapViewModel: ObservableObject {
         }
     }
 
-    private func loadDetails(for selection: RouteSelection) async {
+    private func loadDetails(for selection: RouteSelection, tripIdOverride: String? = nil) async {
         guard let repository else { return }
+
+        // a specific trip when flipping direction, otherwise the tapped bus's trip
+        let tripId = tripIdOverride ?? selection.tripId
 
         // shapeId convention is "{routeId}_{direction}" — a probe to skip the
         // heavy points payload only when BOTH directions are already cached.
@@ -187,7 +205,7 @@ final class MapViewModel: ObservableObject {
 
         guard let bundle = await repository.fetchRouteBundle(
             routeId: selection.routeId,
-            tripId: selection.tripId,
+            tripId: tripId,
             includeShapes: includePoints
         ), !Task.isCancelled else { return }
 
@@ -201,7 +219,7 @@ final class MapViewModel: ObservableObject {
         if !includePoints, shapes.contains(where: { $0.coordinates.isEmpty }),
            let refetched = await repository.fetchRouteBundle(
                routeId: selection.routeId,
-               tripId: selection.tripId,
+               tripId: tripId,
                includeShapes: true
            ), !Task.isCancelled {
             self.bundle = refetched

@@ -79,11 +79,12 @@ struct MapScreen: View {
                         shapeId: mapVM.bundle?.activeTrip?.shapeId
                     )
                 },
-                onClose: { mapVM.clearSelection() }
+                onClose: { mapVM.clearSelection() },
+                onFlipDirection: { mapVM.flipDirection() }
             )
             .id(selection.routeId)
             .fontDesign(.rounded)
-            .presentationDetents([.height(150), .medium, .large], selection: $routeDetent)
+            .presentationDetents([.height(220), .medium, .large], selection: $routeDetent)
             .presentationDragIndicator(.visible)
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             // dismiss only via the sheet's X button (drag still resizes between detents)

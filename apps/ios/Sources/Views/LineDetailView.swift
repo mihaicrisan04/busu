@@ -25,6 +25,22 @@ final class LineDetailViewModel: ObservableObject {
         schedule = await scheduleLoad
         isLoading = false
     }
+
+    /// Reload the opposite direction's bundle + stops (schedule is per-line).
+    func flip(selection: RouteSelection, repository: TransitDataRepository) async {
+        guard let currentDir = bundle?.activeTrip?.directionId else { return }
+        let otherTripId = "\(selection.routeId)_\(1 - currentDir)"
+        isLoading = true
+        if let newBundle = await repository.fetchRouteBundle(
+            routeId: selection.routeId,
+            tripId: otherTripId,
+            includeShapes: false
+        ) {
+            bundle = newBundle
+            stops = newBundle.stops
+        }
+        isLoading = false
+    }
 }
 
 /// Full-screen line detail for the Schedules tab — reuses the map's `RouteSheet`
@@ -56,7 +72,8 @@ struct LineDetailView: View {
                     shapeId: vm.bundle?.activeTrip?.shapeId
                 )
             },
-            onClose: onClose
+            onClose: onClose,
+            onFlipDirection: { Task { await vm.flip(selection: selection, repository: repository) } }
         )
         .fontDesign(.rounded)
         .task { await vm.load(selection: selection, repository: repository) }
