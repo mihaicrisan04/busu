@@ -243,11 +243,11 @@ struct RouteSheet: View {
                     }
                 }
             } label: {
-                headsignLabel(interactive: true)
+                reservedHeadsignTitle
             }
             .sensoryFeedback(.selection, trigger: currentDirection)
         } else {
-            headsignLabel(interactive: false)
+            headsignLabel(for: displayDirection, interactive: false)
         }
     }
 
@@ -255,14 +255,31 @@ struct RouteSheet: View {
     /// ("start na…end name"). The open menu shows full names. Tunable.
     private let headsignTitleLimit = 25
 
-    /// The "→ destination" title; gains a chevron when it doubles as the direction
-    /// menu trigger. A live bus also shows its ETA to the terminal.
-    private func headsignLabel(interactive: Bool) -> some View {
+    /// Reserves the WIDER direction's width: every direction's label is laid out in
+    /// a ZStack and only the active one is shown. The title view's intrinsic width
+    /// is then constant across a switch, so UIKit never resizes it — which is what
+    /// was clipping the edge glyphs when switching to a longer headsign. (Hidden
+    /// labels still occupy layout space; opacity doesn't remove them.)
+    private var reservedHeadsignTitle: some View {
+        // center the active label within the reserved (wider) width so a shorter
+        // headsign stays centered in the bar instead of hugging the left edge
+        ZStack {
+            ForEach(allDirections, id: \.self) { dir in
+                headsignLabel(for: dir, interactive: true)
+                    .opacity(dir == displayDirection ? 1 : 0)
+                    .accessibilityHidden(dir != displayDirection)
+            }
+        }
+    }
+
+    /// The "→ destination" title for a direction; gains a chevron when it doubles as
+    /// the direction menu trigger. A live bus also shows its ETA to the terminal.
+    private func headsignLabel(for dir: Int, interactive: Bool) -> some View {
         HStack(spacing: 6) {
             HStack(spacing: 5) {
                 Image(systemName: "arrow.right.circle.fill")
                     .font(.footnote)
-                Text(headsign(displayDirection).middleTruncated(to: headsignTitleLimit))
+                Text(headsign(dir).middleTruncated(to: headsignTitleLimit))
                     .font(.headline)
                     .lineLimit(1)
                 if interactive {
