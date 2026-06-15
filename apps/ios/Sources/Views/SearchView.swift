@@ -98,23 +98,23 @@ struct SearchView: View {
     // MARK: - Query bar
 
     private var queryBar: some View {
-        HStack(spacing: 12) {
-            Text(query.isEmpty ? "Type a line" : query)
-                .font(.system(size: 24, weight: .semibold, design: .rounded))
-                .foregroundStyle(query.isEmpty ? .secondary : .primary)
-                .animation(.none, value: query)
-            Spacer()
-            if !query.isEmpty {
-                Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
+        Text(query.isEmpty ? "Type a line" : query)
+            .font(.system(size: 24, weight: .semibold, design: .rounded))
+            .foregroundStyle(query.isEmpty ? .secondary : .primary)
+            .padding(.horizontal, 44)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .trailing) {
+                if !query.isEmpty {
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityLabel("Clear")
                 }
-                .accessibilityLabel("Clear")
             }
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 12)
+            .padding(.horizontal)
+            .padding(.vertical, 12)
     }
 
     // MARK: - Matching
