@@ -16,6 +16,36 @@ struct LineNumber: View {
     }
 }
 
+/// A compact "shine" chip — a bus glyph + the line number on a route-tinted lit
+/// card. Inline line identity for lead-in subtitles (e.g. the timetable header).
+struct LineChip: View {
+    let shortName: String
+    let color: Color
+    let routeType: Int
+
+    /// Tram gets the tram glyph; trolleybus + bus share the bus glyph (no distinct
+    /// SF Symbol for a trolleybus). Mirrors the app's other mode→icon mappings.
+    private var icon: String {
+        routeType == 0 ? "tram" : "bus"
+    }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.caption2.weight(.bold))
+            Text(shortName)
+                .font(.subheadline.weight(.heavy))
+                .monospacedDigit()
+        }
+        .foregroundStyle(color)
+        .padding(.horizontal, DS.Space.s)
+        .padding(.vertical, 3)
+        .background(color.opacity(0.14), in: .rect(cornerRadius: DS.Radii.pill))
+        .litCard(cornerRadius: DS.Radii.pill)
+        .accessibilityLabel("Line \(shortName)")
+    }
+}
+
 /// Premium tappable line card — coloured number + long name on a lit surface.
 /// The Transit-style replacement for the dense badge grid.
 struct LineCard: View {

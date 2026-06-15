@@ -8,6 +8,8 @@ import SwiftUI
 struct TimetableView: View {
     let schedule: [PlainSchedule]
     let directionId: Int
+    let shortName: String
+    let routeType: Int
     let color: Color
 
     @State private var day: ServiceDay = .current
@@ -18,8 +20,15 @@ struct TimetableView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.card) {
-            Text("Timetable")
-                .font(.title3.weight(.bold))
+            VStack(alignment: .leading, spacing: DS.Space.xs) {
+                Text("Timetable")
+                    .dsSectionTitle()
+                LeadInSubtitle {
+                    Text("The next")
+                    LineChip(shortName: shortName, color: color, routeType: routeType)
+                    Text("leaves at:")
+                }
+            }
             Picker("Service day", selection: $day) {
                 ForEach(ServiceDay.allCases) { day in
                     Text(day.shortLabel).tag(day)

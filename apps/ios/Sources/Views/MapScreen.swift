@@ -105,6 +105,7 @@ struct MapScreen: View {
         if let selection = mapVM.selection {
             RouteSheet(
                 selection: selection,
+                source: .map,
                 route: mapVM.selectedLocalRoute,
                 bundle: mapVM.bundle,
                 vehicle: mapVM.selectedVehicle,

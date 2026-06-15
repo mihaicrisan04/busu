@@ -1,13 +1,23 @@
 import CoreLocation
 import SwiftUI
 
+/// Where the route detail is shown from — drives section order. From the map we
+/// lead with stops (you tapped a moving bus and want to track it); from the
+/// schedules tab we lead with the timetable (you came to read the schedule).
+enum RoutePresentation {
+    case map
+    case schedules
+}
+
 /// Shared detail sheet for a line — presented from the map (bus tap) and from the
 /// schedules tab (route tap). Shows one direction at a time; a route view gets a
-/// glass toggle to flip directions (both are preloaded, so it's instant). Tapping
-/// a stop replaces the sheet content with that stop's detail in place (and selects
-/// it on the map).
+/// nav-bar swap button to flip directions (both are preloaded, so it's instant).
+/// Tapping a stop replaces the sheet content with that stop's detail in place (and
+/// selects it on the map).
 struct RouteSheet: View {
     let selection: RouteSelection
+    /// The entry point — decides whether stops or the timetable lead.
+    let source: RoutePresentation
     let route: LocalRoute?
     let bundle: RouteBundle?
     let vehicle: Vehicle?
@@ -37,6 +47,7 @@ struct RouteSheet: View {
 
     init(
         selection: RouteSelection,
+        source: RoutePresentation,
         route: LocalRoute?,
         bundle: RouteBundle?,
         vehicle: Vehicle?,
@@ -54,6 +65,7 @@ struct RouteSheet: View {
         initialDirection: Int
     ) {
         self.selection = selection
+        self.source = source
         self.route = route
         self.bundle = bundle
         self.vehicle = vehicle
@@ -110,10 +122,7 @@ struct RouteSheet: View {
     private var routeContent: some View {
         ScrollView {
             VStack(spacing: DS.Space.l) {
-                directionToggle
-                nextDeparturesSection(displayDirection)
-                stopsSection(displayDirection)
-                timetableSection(displayDirection)
+                sections
                 lastUpdatedFooter
             }
             .padding(.horizontal)
@@ -122,33 +131,41 @@ struct RouteSheet: View {
         }
     }
 
-    // MARK: - Direction toggle (glass) — route view with two directions
-
+    /// Section order depends on the entry point. A live bus has departed, so
+    /// `nextDeparturesSection` renders nothing for it regardless of order.
     @ViewBuilder
-    private var directionToggle: some View {
-        if !isLiveBus, let other = otherDirection {
-            Button {
-                currentDirection = other
-                onDirectionChange(other)
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.left.arrow.right")
-                        .font(.footnote.weight(.bold))
-                    Text("To \(headsign(other))")
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                    Spacer(minLength: 0)
-                }
-                .foregroundStyle(selection.color)
-                .padding(.horizontal, DS.Space.card)
-                .padding(.vertical, DS.Space.m)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .glassToggle(cornerRadius: DS.Radii.card)
-            }
-            .buttonStyle(.plain)
-            .sensoryFeedback(.selection, trigger: currentDirection)
+    private var sections: some View {
+        let dir = displayDirection
+        switch source {
+        case .map: // tracking a bus → stops first
+            nextDeparturesSection(dir)
+            stopsSection(dir)
+            timetableSection(dir)
+        case .schedules: // reading the schedule → timetable above stops
+            nextDeparturesSection(dir)
+            timetableSection(dir)
+            stopsSection(dir)
         }
+    }
+
+    // MARK: - Direction flip (tap the title → glass menu of the two directions)
+
+    /// The title doubles as a direction picker only for a route view (no live bus)
+    /// with a second direction, and not while a stop is open.
+    private var showDirectionMenu: Bool {
+        selectedStop == nil && !isLiveBus && otherDirection != nil
+    }
+
+    /// Drives the direction `Picker` in the title menu — flips the rendered
+    /// direction and re-highlights the map.
+    private var directionSelection: Binding<Int> {
+        Binding(
+            get: { currentDirection },
+            set: { newValue in
+                currentDirection = newValue
+                onDirectionChange(newValue)
+            }
+        )
     }
 
     /// The live bus's direction, resolved from the loaded bundle (falls back to the
@@ -217,22 +234,48 @@ struct RouteSheet: View {
             Text(stop.stopName)
                 .font(.headline)
                 .lineLimit(1)
+        } else if showDirectionMenu {
+            // tap the destination → a glass menu of both directions, current ticked
+            Menu {
+                Picker("Direction", selection: directionSelection) {
+                    ForEach(allDirections, id: \.self) { dir in
+                        Text(headsign(dir)).tag(dir)
+                    }
+                }
+            } label: {
+                headsignLabel(interactive: true)
+            }
+            .sensoryFeedback(.selection, trigger: currentDirection)
         } else {
-            HStack(spacing: 6) {
-                HStack(spacing: 5) {
-                    Image(systemName: "arrow.right.circle.fill")
-                        .font(.footnote)
-                    Text(headsign(displayDirection))
-                        .font(.headline)
-                        .lineLimit(1)
+            headsignLabel(interactive: false)
+        }
+    }
+
+    /// Max characters for the nav-bar direction title before middle-truncation
+    /// ("start na…end name"). The open menu shows full names. Tunable.
+    private let headsignTitleLimit = 25
+
+    /// The "→ destination" title; gains a chevron when it doubles as the direction
+    /// menu trigger. A live bus also shows its ETA to the terminal.
+    private func headsignLabel(interactive: Bool) -> some View {
+        HStack(spacing: 6) {
+            HStack(spacing: 5) {
+                Image(systemName: "arrow.right.circle.fill")
+                    .font(.footnote)
+                Text(headsign(displayDirection).middleTruncated(to: headsignTitleLimit))
+                    .font(.headline)
+                    .lineLimit(1)
+                if interactive {
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.bold))
                 }
-                .foregroundStyle(selection.color)
-                if let eta = etaToDestination {
-                    Text("\(eta) min")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
+            }
+            .foregroundStyle(selection.color)
+            if let eta = etaToDestination {
+                Text("\(eta) min")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
         }
     }
@@ -245,108 +288,32 @@ struct RouteSheet: View {
             ?? selection.typeLabel
     }
 
-    // MARK: - Next departures (hero — route view only; a live bus has departed)
+    // MARK: - Sections (composed from extracted component views)
 
+    /// Hero next-departures — route view only; a live bus has already departed.
     @ViewBuilder
     private func nextDeparturesSection(_ dir: Int) -> some View {
         if !isLiveBus {
-            let departures = directionDepartures(dir)
-            if !departures.isEmpty {
-                VStack(alignment: .leading, spacing: DS.Space.s) {
-                    departsFromHeader(dir)
-                    departureCards(departures)
-                }
-            }
-        }
-    }
-
-    /// "Departs from {origin}" — the origin terminal in a bolder, larger run.
-    @ViewBuilder
-    private func departsFromHeader(_ dir: Int) -> some View {
-        if let origin = directionStops[dir]?.first?.stopName {
-            (
-                Text("Departs from ")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    + Text(origin)
-                    .font(.headline)
-                    .foregroundStyle(.primary)
+            NextDeparturesSection(
+                schedule: schedule,
+                directionId: dir,
+                originStopName: directionStops[dir]?.first?.stopName,
+                color: selection.color
             )
-            .lineLimit(1)
-            .minimumScaleFactor(0.85)
         }
     }
 
-    private func departureCards(_ departures: [Departure]) -> some View {
-        TimelineView(.everyMinute) { context in
-            let now = context.date.minutesOfDay
-            let upcoming = Array(departures.filter { $0.minutesOfDay >= now }.prefix(3))
-            HStack(spacing: DS.Space.m) {
-                if upcoming.isEmpty {
-                    departureCard(minutes: nil, highlighted: true)
-                } else {
-                    ForEach(Array(upcoming.enumerated()), id: \.element.id) { index, dep in
-                        departureCard(minutes: dep.minutesOfDay - now, highlighted: index == 0)
-                    }
-                }
-            }
-        }
-    }
-
-    private func departureCard(minutes: Int?, highlighted: Bool) -> some View {
-        VStack(spacing: 2) {
-            Text(minutes.map(String.init) ?? "—")
-                .font(.system(size: 32, weight: .heavy, design: .rounded))
-                .monospacedDigit()
-            Text(minutes == 1 ? "minute" : "minutes")
-                .font(.caption.weight(.semibold))
-            Text(minutes == nil ? "NONE TODAY" : "SCHEDULED")
-                .font(.system(size: 9, weight: .heavy))
-                .tracking(0.5)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(.white.opacity(0.22), in: .capsule)
-                .padding(.top, 3)
-        }
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, DS.Space.card)
-        .background(
-            (highlighted ? selection.color : selection.color.opacity(0.55)).gradient,
-            in: .rect(cornerRadius: DS.Radii.card)
-        )
-        .litCard(cornerRadius: DS.Radii.card)
-    }
-
-    /// Today's departures for a direction (CTP timetable).
-    private func directionDepartures(_ dir: Int) -> [Departure] {
-        schedule
-            .first { $0.serviceDay == ServiceDay.current.rawValue }?
-            .departures(directionId: dir) ?? []
-    }
-
-    // MARK: - Stops
-
-    @ViewBuilder
     private func stopsSection(_ dir: Int) -> some View {
-        let stops = directionStops[dir] ?? []
-        if !stops.isEmpty {
-            StopsTimeline(
-                color: selection.color,
-                routeId: selection.routeId,
-                stops: stops,
-                vehicle: vehicle,
-                stopRoutes: stopRoutes,
-                onSelectRoute: onSelectRoute,
-                onSelectStop: selectStop
-            )
-        } else if isLoading {
-            HStack {
-                Text("Stops").font(.title3.weight(.bold))
-                Spacer()
-                ProgressView()
-            }
-        }
+        StopsSection(
+            stops: directionStops[dir] ?? [],
+            isLoading: isLoading,
+            color: selection.color,
+            routeId: selection.routeId,
+            vehicle: vehicle,
+            stopRoutes: stopRoutes,
+            onSelectRoute: onSelectRoute,
+            onSelectStop: selectStop
+        )
     }
 
     /// Replace the sheet content with the stop's arrivals (in place). The map
@@ -381,7 +348,7 @@ struct RouteSheet: View {
     @ViewBuilder
     private func timetableSection(_ dir: Int) -> some View {
         if !schedule.isEmpty {
-            TimetableView(schedule: schedule, directionId: dir, color: selection.color)
+            TimetableView(schedule: schedule, directionId: dir, shortName: selection.shortName, routeType: selection.routeType, color: selection.color)
         }
     }
 
@@ -403,23 +370,6 @@ struct RouteSheet: View {
                 .foregroundStyle(.tertiary)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.top, DS.Space.xs)
-        }
-    }
-}
-
-private extension View {
-    /// Glass surface for the direction toggle — Liquid Glass on iOS 26, a material
-    /// capsule-ish card below it.
-    @ViewBuilder
-    func glassToggle(cornerRadius: CGFloat) -> some View {
-        if #available(iOS 26, *) {
-            glassEffect(.regular.interactive(), in: .rect(cornerRadius: cornerRadius))
-        } else {
-            background(.ultraThinMaterial, in: .rect(cornerRadius: cornerRadius))
-                .overlay(
-                    RoundedRectangle(cornerRadius: cornerRadius)
-                        .strokeBorder(.primary.opacity(0.08))
-                )
         }
     }
 }

@@ -60,6 +60,7 @@ struct LineDetailView: View {
     var body: some View {
         RouteSheet(
             selection: selection,
+            source: .schedules,
             route: repository.route(for: selection.routeId),
             bundle: vm.bundle,
             vehicle: nil,

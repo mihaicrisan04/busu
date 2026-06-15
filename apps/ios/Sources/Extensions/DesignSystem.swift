@@ -40,6 +40,12 @@ enum DS {
 }
 
 extension View {
+    /// Section title — bold rounded `title3`. The recurring header in the route
+    /// detail (Stops, Timetable). Keeps the weight/size in one place.
+    func dsSectionTitle() -> some View {
+        font(.title3.weight(.bold))
+    }
+
     /// Premium "lit" edge (Transit-style polish): a thin inset stroke highlighted
     /// along the top (light from above) with a faint rim at the bottom. Apply over
     /// a filled background. Subtle by design; tuned per theme. The outer drop

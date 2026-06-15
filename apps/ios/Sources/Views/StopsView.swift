@@ -41,7 +41,7 @@ struct StopsTimeline: View {
     private func header(count: Int) -> some View {
         HStack {
             Text("Stops")
-                .font(.title3.weight(.bold))
+                .dsSectionTitle()
             Spacer()
             Text(isLiveBus ? "\(count) remaining" : "\(count)")
                 .font(.subheadline)

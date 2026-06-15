@@ -1,6 +1,6 @@
 # iOS Transit-style visual redesign — main sheet, schedules, search
 
-> **Status:** in-progress · **Updated:** 2026-06-14
+> **Status:** in-progress · **Updated:** 2026-06-15
 
 ## Goal
 
@@ -107,7 +107,13 @@ fall back to the non-empty column; refine later.
   `secondarySystemGroupedBackground` (elevation-aware) so cards never blend into the
   sheet background.
 
-## Next round — stops v2 + timetable v2 (2026-06-14, NOT STARTED)
+## Next round — stops v2 + timetable v2 (2026-06-14)
+
+> **Update 2026-06-15:** stops-v2 connecting-routes shipped (`StopsTimeline` +
+> `ConnectingRouteChip` + `fetchStopRoutes`, with a bold rail). The timetable-v2
+> work plus four new user asks (direction control, source-aware layout, component
+> split, lead-in subtitles) are specced + decided in **Round 5** below — build
+> from there.
 
 Header + sheet structure are good (passes 1–3 committed). The user is **not happy
 with the stops or the timetable** — both should be **bolder** with a **more
@@ -138,6 +144,100 @@ interesting layout** (not "two cards stacked"). Continue on branch
 
 ### Keep
 - The lit-card surface + colored `LineNumber` / `LineChip` design language.
+
+## Round 5 — direction control, source-aware layout, component split, lead-in subtitles (2026-06-15, decisions LOCKED)
+
+Continues on `mihai/transit-redesign`. From a user review of the built sheet. Five
+changes; **full component extraction** (decided) so they land cleanly and `③` is a
+reorder, not a rewrite. Plan-then-implement: this is specced, not yet built.
+
+### Decisions locked (2026-06-15)
+- **Direction control = the title IS the picker** (revised mid-build from a swap
+  button — user's call). Removed `directionToggle` slab + `glassToggle`. The nav-bar
+  `principal` "→ destination" headsign becomes a `Menu` whose label is that headsign
+  (+ a `chevron.down` when interactive); inside, a `Picker` bound to
+  `directionSelection` lists both directions by headsign with the current one
+  ticked. Picking the other flips `currentDirection` + `onDirectionChange` → the
+  `.id(displayDirection)` content crossfades to that direction's data. Shown only
+  for a route view with two directions (`!isLiveBus && otherDirection != nil`);
+  a live bus keeps a static title. Renders as the native glass menu on iOS 26.
+- **Source-aware ordering.** New `enum RoutePresentation { case map, schedules }`
+  passed into `RouteSheet`; `MapScreen` → `.map`, `LineDetailView` → `.schedules`.
+  - `.map` (live bus): **unchanged** — stops (remaining + ETA) → timetable.
+  - `.schedules` (route): **timetable above stops.** Order: next-departures hero →
+    timetable → stops. The firm requirement is *timetable-above-stops*; the hero's
+    exact placement is provisional (see the card-redesign follow-up).
+- **Full component split** (chosen). Structure below.
+- **Lead-in subtitles** (edits ① & ②) via a shared `LeadInSubtitle`.
+
+### New / extracted components (group under `Sources/Views/Components/`)
+- **`LineChip`** (atom, NEW) — bus glyph + line number on a route-tinted `litCard`
+  ("shine card"). For the timetable subtitle. (`ConnectingRouteChip` is
+  stop-specific — don't reuse it.)
+- **`DepartureCard`** — extract from `RouteSheet.swift:296-319` (the colored
+  "N / minutes / SCHEDULED" lit card).
+- **`.dsSectionTitle`** modifier (`.title3.weight(.bold)`) — replaces the duplicated
+  titles in `StopsTimeline.header` + `TimetableView`. (The `ios-design-system.md`
+  plan already calls for type-role modifiers.)
+- **`LeadInSubtitle`** — the "Text … ⟨chip⟩ …" lead-in shared by ① and ②.
+- **Section views** — `NextDeparturesSection`, `StopsSection`, `TimetableSection`
+  (wrap the existing `TimetableView`), `DirectionControl` (the toolbar button).
+- **Layout** — `RouteSheet` becomes a thin orchestrator: header/toolbar + an
+  ordered list of section views chosen by `source`.
+
+### The five edits
+1. **Timetable subtitle** (`TimetableView`) — under "Timetable", a `LeadInSubtitle`:
+   "The next ⟨`LineChip`⟩ leaves at:" then the day picker + grid. The grid already
+   highlights the next departure (`TimetableView.swift:114`).
+   - Open: subtitle descriptive (grid carries the time) vs subtitle prints the time.
+     Default **descriptive**; the highlighted capsule in the grid is the time.
+2. **"Departs from {origin} in"** — append " in" in `departsFromHeader`
+   (`RouteSheet.swift:265`) so it reads straight into the countdown cards.
+3. **Restructure** — source-aware ordering (above). Map order unchanged.
+4. **Component split** — extract the atoms/sections/layout above.
+5. **Direction control** — tap-the-title glass menu (above).
+
+### Implementation status — BUILT (2026-06-15, branch `mihai/route-detail-restructure` off `develop`)
+
+`mise run ios:build` clean; not yet eyeballed in the sim (user runs it). Branch is
+fresh off `develop` because `mihai/transit-redesign` is fully merged + 14 behind.
+
+- New `Sources/Views/Components/`: `LeadInSubtitle`, `NextDeparturesSection`
+  (+ extracted `DepartureCard`), `StopsSection`.
+- `LineChip` added to `LineComponents.swift`; `.dsSectionTitle()` added to
+  `DesignSystem.swift` (adopted in `TimetableView` + `StopsTimeline`).
+- `TimetableView` gains `shortName` + the "The next ⟨LineChip⟩ leaves at:" lead-in.
+- `RouteSheet`: `RoutePresentation` enum + `source` param; `sections` orders by
+  source (`.schedules` → timetable above stops); `departsFromHeader` → "Departs from
+  ⟨origin⟩ in" via `NextDeparturesSection`; direction control is the title `Menu`.
+- Call sites pass `source`: `MapScreen` `.map`, `LineDetailView` `.schedules`.
+
+**To eyeball in the sim:** title menu opens + flips data (schedules cover, both
+dirs); timetable-above-stops only from schedules; chip/subtitles read well light +
+dark; nav-bar title menu doesn't crowd the ✕.
+
+### Immediately after (separate round, user-flagged): redesign the hero cards
+The user finds the "Departs from … in" departure cards **off**. Likely cause: they
+duplicate the timetable's highlighted next departure — even more so once the
+timetable sits right above them from the schedules tab. Candidate fixes for the
+follow-up: merge the hero into the timetable's next-departure highlight, or restyle
+(drop the SCHEDULED chrome, tighten). **Decide with the user before building; don't
+over-invest in the cards this round.**
+
+### Risks
+- **Toolbar crowding** — LineNumber leading + headsign principal + swap + ✕. Verify
+  on a narrow device; swap may need to live inside `principal`.
+- **Shared + shipped** — `RouteSheet` serves both entry points; verify map bus-tap
+  *and* schedules cover after the split. The extraction must be visually identical
+  except the intended changes.
+- **Crossfade** — `.id(displayDirection)` content crossfade must still animate with
+  the swap moving to the toolbar.
+
+### Testing (Round 5)
+- `mise run ios:build` clean; user runs the sim. **Map bus-tap:** stops → timetable,
+  no direction button (live bus), swap absent. **Schedules cover:** timetable above
+  stops; swap flips direction + headsign + content; subtitle `LineChip` shows the
+  line; "Departs from … in" reads into the cards. Light + dark, both entry points.
 
 ## Pieces / steps
 
