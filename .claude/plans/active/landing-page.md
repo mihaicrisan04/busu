@@ -135,9 +135,15 @@ Layer geometry (measured off joi's live DOM + the red bbox) lives in `.phone-sta
 
 Load the `frontend-design` skill before step 4, and the `convex` skill before step 3.
 
-## Open questions
+## Follow-ups (post-launch)
 
-- **Domain/deploy:** Vercel project + domain (busucluj.ro? busu.app?) still TBD — deploy step out of scope for this plan.
+- **Connect the GitHub repo to the Vercel project** (`busu-cluj` under mihai-crisans-projects) so pushes auto-deploy — set Root Directory to `apps/landing` in project settings. Until then deploys are manual: `vercel deploy --prod` from `apps/landing`.
+- **Attach busu-cluj.app** to the Vercel project (registered under a different Vercel context; add via dashboard → Settings → Domains). Canonicals/OG already point at it.
+- Linear ticket skipped (free plan team limit) — create BUS team + ticket when upgrading.
+
+## Shipped state (2026-07-09)
+
+- Live at busu-cluj.vercel.app · PR #7 · Convex prod (pleasant-bobcat-422) has schema + waitlist:join; CLERK_JWT_ISSUER_DOMAIN set to the same placeholder as dev.
 
 ## Testing plan
 
