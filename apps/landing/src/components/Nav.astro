@@ -1,0 +1,51 @@
+---
+import type { Locale } from "../i18n";
+import { CONTACT_EMAIL, t } from "../i18n";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const s = t(locale);
+---
+
+<nav class="nav-pill" id="nav" aria-label="Main">
+  <a href={locale === "ro" ? "/" : "/en/"} class="text-xl font-extrabold tracking-tight">Busu</a>
+  <div class="flex items-center gap-5">
+    <button
+      type="button"
+      data-copy-email={CONTACT_EMAIL}
+      data-copied-label={s.contactCopied}
+      class="hidden cursor-pointer font-semibold sm:block"
+    >{s.navContact}</button>
+    <a href={s.navToggleHref} class="font-semibold text-muted transition-colors hover:text-ink" aria-label="Switch language">{s.navToggle}</a>
+    <a href="#waitlist" class="pill-btn !py-2.5 !px-5 text-sm">{s.cta}</a>
+  </div>
+</nav>
+
+<script>
+  const nav = document.getElementById("nav");
+  addEventListener(
+    "scroll",
+    () => nav?.classList.toggle("shown", scrollY > 320),
+    { passive: true },
+  );
+
+  // contact buttons copy the email address; mailto fallback if the
+  // clipboard is unavailable
+  for (const el of document.querySelectorAll<HTMLElement>("[data-copy-email]")) {
+    el.addEventListener("click", async () => {
+      const email = el.dataset.copyEmail ?? "";
+      try {
+        await navigator.clipboard.writeText(email);
+        const original = el.textContent;
+        el.textContent = el.dataset.copiedLabel ?? "";
+        setTimeout(() => {
+          el.textContent = original;
+        }, 1400);
+      } catch {
+        location.href = `mailto:${email}`;
+      }
+    });
+  }
+</script>

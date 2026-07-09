@@ -1,0 +1,43 @@
+---
+import type { Locale } from "../i18n";
+import Base from "../layouts/Base.astro";
+import FinalCta from "./FinalCta.astro";
+import Footer from "./Footer.astro";
+import Hero from "./Hero.astro";
+import Nav from "./Nav.astro";
+import PhoneHand from "./PhoneHand.astro";
+import Statements from "./Statements.astro";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+---
+
+<Base locale={locale}>
+  <Nav locale={locale} />
+  <main>
+    <Hero locale={locale} />
+    <PhoneHand />
+    <Statements locale={locale} />
+    <FinalCta locale={locale} />
+  </main>
+  <Footer locale={locale} />
+</Base>
+
+<script>
+  // scroll reveals — .js gates the hidden state so no-JS still shows content
+  document.documentElement.classList.add("js");
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in");
+          io.unobserve(entry.target);
+        }
+      }
+    },
+    { threshold: 0.2, rootMargin: "0px 0px -12% 0px" },
+  );
+  for (const el of document.querySelectorAll(".reveal")) io.observe(el);
+</script>

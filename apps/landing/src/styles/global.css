@@ -1,0 +1,306 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #131316;
+  --color-paper: #ffffff;
+  --color-mist: #f6f6f7;
+  --color-muted: #a2a2ab;
+  --color-accent: #6c5bd4;
+  --font-rounded: ui-rounded, "SF Pro Rounded", -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-rounded);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* giant display type shared by hero + statements */
+.display {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+
+/* inline icon glyphs inside headlines */
+.glyph {
+  display: inline-flex;
+  vertical-align: -0.08em;
+  width: 0.82em;
+  height: 0.82em;
+  margin-inline: 0.05em;
+}
+.glyph svg {
+  width: 100%;
+  height: 100%;
+}
+.glyph-accent {
+  color: var(--color-accent);
+}
+
+/* laurel branches (public/laurel-*.svg via mask so they follow currentColor) */
+.laurel {
+  display: inline-block;
+  width: 2.4rem;
+  height: 3rem;
+  background: currentColor;
+  mask: no-repeat center / contain;
+  -webkit-mask: no-repeat center / contain;
+}
+.laurel-l {
+  mask-image: url("/laurel-left.svg");
+  -webkit-mask-image: url("/laurel-left.svg");
+}
+.laurel-r {
+  mask-image: url("/laurel-right.svg");
+  -webkit-mask-image: url("/laurel-right.svg");
+}
+
+/* black pill button (joi-style) */
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-weight: 700;
+  border-radius: 9999px;
+  padding: 0.9rem 1.6rem;
+  transition:
+    transform 0.18s ease,
+    background 0.18s ease;
+}
+.pill-btn:hover {
+  background: #000;
+  transform: scale(1.03);
+}
+.pill-btn:active {
+  transform: scale(0.98);
+}
+
+/* waitlist pill form */
+.waitlist {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1.5px solid #e4e4e8;
+  background: var(--color-paper);
+  border-radius: 9999px;
+  padding: 0.35rem 0.35rem 0.35rem 1.4rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  transition: border-color 0.18s ease;
+}
+.waitlist:focus-within {
+  border-color: var(--color-ink);
+}
+.waitlist input {
+  border: none;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  min-width: 0;
+  width: clamp(9rem, 30vw, 15rem);
+  color: var(--color-ink);
+}
+.waitlist input::placeholder {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+.waitlist button {
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* nav pill */
+.nav-pill {
+  position: fixed;
+  inset-inline: 0;
+  top: 1rem;
+  z-index: 50;
+  margin-inline: auto;
+  width: min(72rem, calc(100% - 2rem));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: rgb(255 255 255 / 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-radius: 9999px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.03), 0 8px 32px rgb(0 0 0 / 0.06);
+  padding: 0.6rem 0.6rem 0.6rem 1.5rem;
+  opacity: 0;
+  transform: translateY(-120%);
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.nav-pill.shown {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* hand + phone composite — all geometry derived from phone frame width.
+   native assets: frame 823x1663 (screen 750x1626 @ +36+20), hand 1670x2835
+   positioned at (-259,-375) relative to the frame (measured off joi.software).
+   Every knob is a CSS var so the dev TunePanel can play with them live. */
+.phone-section {
+  /* values hand-tuned by Mihai via the TunePanel, 2026-07-09 */
+  --phone-w: min(410px, 72vw);
+  --stage-dx: 0px; /* shift the whole phone+hand left/right */
+  --stage-dy: 0px; /* ...and down */
+  --screen-x: 4%;
+  --screen-y: 1.15%;
+  --screen-w: 92.15%;
+  --hand-x: -30.9%;
+  --hand-y: -23.8%;
+  --hand-w: 203%;
+  padding-top: clamp(3rem, 8vw, 6.5rem);
+  padding-bottom: calc(var(--phone-w) * 0.78);
+}
+.phone-stage {
+  position: relative;
+  width: var(--phone-w);
+  aspect-ratio: 823 / 1663;
+  margin-left: var(--stage-dx);
+  margin-top: var(--stage-dy);
+}
+.phone-stage .screen {
+  position: absolute;
+  left: var(--screen-x);
+  top: var(--screen-y);
+  width: var(--screen-w);
+}
+.phone-stage .frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.phone-stage .hand {
+  position: absolute;
+  left: var(--hand-x);
+  top: var(--hand-y);
+  width: var(--hand-w);
+  max-width: none;
+}
+.stage-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
+  mask-image: linear-gradient(to bottom, transparent 80%, black 99%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 80%, black 99%);
+}
+
+/* page-load entrance — the hero just appears, quickly */
+@media (prefers-reduced-motion: no-preference) {
+  .enter {
+    animation: enter-in 0.3s ease-out both;
+  }
+}
+@keyframes enter-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* scroll reveal — slide + fade in. IntersectionObserver adds .in (see
+   Landing.astro script). Hidden state only applies once JS marked
+   <html class="js">, so content stays visible without JS. */
+@media (prefers-reduced-motion: no-preference) {
+  .js .reveal {
+    opacity: 0;
+    transform: translateY(3rem);
+    transition:
+      opacity 0.8s cubic-bezier(0.21, 0.47, 0.32, 0.98),
+      transform 0.8s cubic-bezier(0.21, 0.47, 0.32, 0.98);
+  }
+  .js .reveal.in {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* phone parallax — decorative, scroll-driven where supported */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .phone-stage {
+      animation: stage-rise both ease-out;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+    .phone-stage .hand {
+      animation: hand-drift both linear;
+      animation-timeline: view();
+      animation-range: entry 0% exit 100%;
+    }
+  }
+}
+@keyframes stage-rise {
+  from {
+    transform: translateY(4rem) scale(0.96);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes hand-drift {
+  from {
+    translate: 0 2.5%;
+  }
+  to {
+    translate: 0 -2.5%;
+  }
+}
+
+/* dev-only geometry tuning panel */
+.tune-panel {
+  position: fixed;
+  bottom: 1rem;
+  left: 1rem;
+  z-index: 100;
+  width: 300px;
+  background: rgb(19 19 22 / 0.92);
+  backdrop-filter: blur(12px);
+  color: #eee;
+  border-radius: 1rem;
+  padding: 0.9rem 1rem;
+  font-size: 12px;
+  font-family: ui-monospace, monospace;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
+}
+.tune-panel label {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr 3.4rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.15rem;
+}
+.tune-panel input[type="range"] {
+  width: 100%;
+  accent-color: var(--color-accent);
+}
+.tune-panel button {
+  margin-top: 0.5rem;
+  width: 100%;
+  background: var(--color-accent);
+  color: white;
+  border-radius: 0.5rem;
+  padding: 0.4rem;
+  font-weight: 700;
+  cursor: pointer;
+}
