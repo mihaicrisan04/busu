@@ -22,3 +22,6 @@ dist/
 # misc
 *.log
 *.tsbuildinfo
+
+# astro generated
+.astro/
