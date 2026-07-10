@@ -1,6 +1,6 @@
 # Landing page v1 — joi.software-style
 
-> **Status:** in-progress · **Updated:** 2026-07-09
+> **Status:** shipped (PR #7 merge pending) · **Updated:** 2026-07-10
 
 **Approved decisions (2026-07-09):** Astro (speed-first) instead of the Next.js stub · functional email waitlist backed by Convex · bilingual RO/EN from the start · laurel row uses stand-in badges until real social proof exists.
 
@@ -144,7 +144,8 @@ Load the `frontend-design` skill before step 4, and the `convex` skill before st
 ## Shipped state (2026-07-10)
 
 - Live at busu-cluj.app (+ busu-cluj.vercel.app) · PR #7 · Convex prod (pleasant-bobcat-422) has schema + waitlist:join; CLERK_JWT_ISSUER_DOMAIN set to the same placeholder as dev.
-- 2026-07-10 redeploy: prod blur fix (backdrop-filter lost in minification), copy pass, custom laurel + Icons8 vehicle glyphs, mobile headline wrap fixes.
+- 2026-07-10 redeploy: prod blur fix (backdrop-filter lost in minification), copy pass, custom laurel + Icons8 vehicle glyphs, mobile headline wrap fixes, hand-parallax animation-range minifier fix.
+- Watch out: lightningcss minification has twice produced dev-vs-prod visual bugs (dropped `backdrop-filter` when a `-webkit-` duplicate was authored; corrupted `animation-range: entry 0% exit 100%`). If prod looks subtly different from dev, diff `dist/_astro/*.css` against the source first.
 
 ## Testing plan
 
