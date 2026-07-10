@@ -138,12 +138,13 @@ Load the `frontend-design` skill before step 4, and the `convex` skill before st
 ## Follow-ups (post-launch)
 
 - **Connect the GitHub repo to the Vercel project** (`busu-cluj` under mihai-crisans-projects) so pushes auto-deploy — set Root Directory to `apps/landing` in project settings. Until then deploys are manual: `vercel deploy --prod` from `apps/landing`.
-- **Attach busu-cluj.app** to the Vercel project (registered under a different Vercel context; add via dashboard → Settings → Domains). Canonicals/OG already point at it.
+- ~~Attach busu-cluj.app~~ done 2026-07-10 — apex redirects to www.busu-cluj.app, but canonicals/OG point at the non-www apex; either make apex primary in Vercel domain settings or switch `site` in astro.config.mjs to www.
 - Linear ticket skipped (free plan team limit) — create BUS team + ticket when upgrading.
 
-## Shipped state (2026-07-09)
+## Shipped state (2026-07-10)
 
-- Live at busu-cluj.vercel.app · PR #7 · Convex prod (pleasant-bobcat-422) has schema + waitlist:join; CLERK_JWT_ISSUER_DOMAIN set to the same placeholder as dev.
+- Live at busu-cluj.app (+ busu-cluj.vercel.app) · PR #7 · Convex prod (pleasant-bobcat-422) has schema + waitlist:join; CLERK_JWT_ISSUER_DOMAIN set to the same placeholder as dev.
+- 2026-07-10 redeploy: prod blur fix (backdrop-filter lost in minification), copy pass, custom laurel + Icons8 vehicle glyphs, mobile headline wrap fixes.
 
 ## Testing plan
 
