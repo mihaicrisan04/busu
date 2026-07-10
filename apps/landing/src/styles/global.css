@@ -37,10 +37,14 @@ body {
   width: 0.82em;
   height: 0.82em;
   margin-inline: 0.05em;
+  background: currentColor;
+  mask: no-repeat center / contain;
 }
-.glyph svg {
-  width: 100%;
-  height: 100%;
+.glyph-bus {
+  mask-image: url("/glyph-bus.png");
+}
+.glyph-tram {
+  mask-image: url("/glyph-tram.png");
 }
 .glyph-accent {
   color: var(--color-accent);
