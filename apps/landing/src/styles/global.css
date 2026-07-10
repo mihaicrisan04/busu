@@ -46,22 +46,19 @@ body {
   color: var(--color-accent);
 }
 
-/* laurel branches (public/laurel-*.svg via mask so they follow currentColor) */
+/* laurel branches (public/laurel-*.png via mask so they follow currentColor) */
 .laurel {
   display: inline-block;
-  width: 2.4rem;
+  width: 1.375rem;
   height: 3rem;
   background: currentColor;
   mask: no-repeat center / contain;
-  -webkit-mask: no-repeat center / contain;
 }
 .laurel-l {
-  mask-image: url("/laurel-left.svg");
-  -webkit-mask-image: url("/laurel-left.svg");
+  mask-image: url("/laurel-left.png");
 }
 .laurel-r {
-  mask-image: url("/laurel-right.svg");
-  -webkit-mask-image: url("/laurel-right.svg");
+  mask-image: url("/laurel-right.png");
 }
 
 /* black pill button (joi-style) */

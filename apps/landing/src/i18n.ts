@@ -2,7 +2,7 @@ export type Locale = "ro" | "en";
 
 export const CONTACT_EMAIL = "crisanmihai2004@gmail.com";
 
-// [bus] [bolt] [pin] tokens are swapped for inline SVG glyphs at render time
+// [bus] [tram] tokens are swapped for inline SVG glyphs at render time
 export const strings = {
   ro: {
     title: "Busu Cluj · autobuzele din Cluj, live pe hartă",
@@ -10,7 +10,7 @@ export const strings = {
       "Vezi fiecare autobuz, tramvai și troleibuz din Cluj‑Napoca live pe hartă. Poziții reale, nu estimări.",
     label: "Busu Cluj",
     headline:
-      "Aplicația Tranzy [bus]\npe care ar fi trebuit\nsă o primim [bolt]",
+      "Aplicația Tranzy [bus]\npe care ar fi trebuit\nsă o primim [tram]",
     emailPlaceholder: "emailul tău",
     cta: "Intră pe listă",
     joined: "Ești pe listă! Te anunțăm când apare Busu.",
@@ -73,7 +73,7 @@ export const strings = {
     description:
       "See every bus, tram and trolleybus in Cluj‑Napoca live on the map. Real positions, not guesses.",
     label: "Busu Cluj",
-    headline: "The Tranzy [bus]\napp we should\nhave got [bolt]",
+    headline: "The Tranzy [bus]\napp we should\nhave got [tram]",
     emailPlaceholder: "your email",
     cta: "Join the waitlist",
     joined: "You're on the list! We'll let you know when it drops.",
