@@ -45,3 +45,7 @@ run = "xcode-build-server config -project Busu.xcodeproj -scheme Busu"
 description = "Format and lint Swift sources"
 dir = "{{config_root}}/apps/ios"
 run = ["swiftformat Sources", "swiftlint --fix Sources"]
+
+[tasks.check]
+description = "Lint + typecheck all JS workspaces"
+run = ["bun run lint", "bun run typecheck"]

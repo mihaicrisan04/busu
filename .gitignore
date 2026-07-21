@@ -22,3 +22,7 @@ dist/
 # misc
 *.log
 *.tsbuildinfo
+
+# build output
+.astro/
+.vercel/
