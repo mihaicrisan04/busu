@@ -1,0 +1,54 @@
+# AGENTS.md
+
+Busu Cluj — real-time public transport tracking for Cluj-Napoca (live GTFS data from the Tranzy API). Monorepo: native SwiftUI iOS app, Convex backend, Next.js landing page, future admin dashboard. Auth via Clerk; monetization TBD (Polar/StoreKit — see plans).
+
+## Layout
+
+```
+apps/ios            SwiftUI app — XcodeGen (project.yml), .xcodeproj is generated+gitignored
+apps/landing        Next.js 16 + Tailwind 4
+packages/backend    Convex (schema, auth.config for Clerk; sync layer being ported)
+apps/admin          (future) Next.js admin over Convex
+```
+
+## Commands
+
+```bash
+bun install                  # all JS workspaces (bun, NEVER npm/pnpm/yarn)
+bun dev                      # turbo: landing + convex dev
+mise run check               # lint + typecheck — run before ending any JS/TS coding task
+mise run ios:generate        # project.yml -> xcodeproj (required after editing project.yml)
+mise run ios:build           # simulator build — run to verify any iOS change compiles
+mise run ios:run             # build + install + launch on simulator
+mise run ios:format          # swiftformat + swiftlint --fix
+cd packages/backend && bunx convex dev   # backend alone
+```
+
+## Skills (Claude Code: load the relevant one before working)
+
+| Skill | When |
+|---|---|
+| `working-with-plans` | starting, saving, or resuming any non-trivial piece of work |
+| `commits-and-prs` | writing any commit or PR, creating branches |
+| `ios-dev-loop` | building/running/testing/debugging `apps/ios` — never open Xcode for routine work |
+| `convex` (official) | writing any Convex function, schema, or component code |
+| `clerk` (official) | Clerk auth integration work |
+| `swiftui-expert-skill` | writing SwiftUI views/state management |
+
+Reference docs in `.claude/docs/`: `stack-decisions.md` (why Clerk/Polar/XcodeGen/bun), `transit-data-model.md` (Tranzy/GTFS tables + canonical joins), `design-system.md` (tokens + component catalog). Path-scoped agent rules in `.claude/rules/`. Shipped plans archive: `.claude/docs/shipped/`.
+
+## Facts and conventions
+
+- **Plans-first**: research → plan md in `.claude/plans/` → implement later, possibly in another session (see `working-with-plans`).
+- **Linear**: team key `BUS`; branches `mihai/bus-123-slug`; `Fixes BUS-123` in PR bodies; `main` is protected — everything via PRs.
+- **bun everywhere** for JS. Stage `package.json` + `bun.lock` together.
+- `convex/_generated` is committed; refresh via `bunx convex dev`/`codegen`.
+- Lint is biome (`bun run lint`); typecheck via turbo (`bun run typecheck`).
+- Code style: clean and concise, minimal comments, no unnecessary abstractions, no backward-compat remnants.
+- Verify with evidence: paste test/build output, don't assert success.
+
+## Safety — NEVER without explicit user approval
+
+- `convex deploy`, `convex env set`, `convex run` against **prod**, or any data-mutating one-offs
+- deleting/regenerating Clerk/Polar/Tranzy API keys
+- Never read `.env*` or secret files — list variable names only (`grep -o '^[A-Z_]*'`), ask for values. (Also enforced by `.claude/hooks/guard.py` for Claude Code.)

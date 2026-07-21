@@ -31,6 +31,7 @@ import type * as tranzy_stops from "../tranzy/stops.js";
 import type * as tranzy_trips from "../tranzy/trips.js";
 import type * as tranzy_vehicles from "../tranzy/vehicles.js";
 import type * as trips from "../trips.js";
+import type * as userPreferences from "../userPreferences.js";
 import type * as validators_agency from "../validators/agency.js";
 import type * as validators_route from "../validators/route.js";
 import type * as validators_schedule from "../validators/schedule.js";
@@ -71,6 +72,7 @@ declare const fullApi: ApiFromModules<{
   "tranzy/trips": typeof tranzy_trips;
   "tranzy/vehicles": typeof tranzy_vehicles;
   trips: typeof trips;
+  userPreferences: typeof userPreferences;
   "validators/agency": typeof validators_agency;
   "validators/route": typeof validators_route;
   "validators/schedule": typeof validators_schedule;

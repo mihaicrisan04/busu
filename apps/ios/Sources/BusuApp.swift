@@ -70,6 +70,7 @@ struct BusuApp: App {
                 .environmentObject(settings)
                 .fontDesign(.rounded)
                 .preferredColorScheme(appearance.colorScheme)
+                .task { settings.start() }
         }
         .modelContainer(container)
         .onChange(of: scenePhase) { _, phase in
