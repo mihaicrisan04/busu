@@ -49,8 +49,6 @@ Reference docs in `.claude/docs/`: `stack-decisions.md` (why Clerk/Polar/XcodeGe
 
 ## Safety — NEVER without explicit user approval
 
-(Enforced by `.claude/hooks/guard.py` for Claude Code; other agents must follow these too.)
-
 - `convex deploy`, `convex env set`, `convex run` against **prod**, or any data-mutating one-offs
 - deleting/regenerating Clerk/Polar/Tranzy API keys
-- Never read `.env*` or secret files — list variable names only (`grep -o '^[A-Z_]*'`), ask for values.
+- Never read `.env*` or secret files — list variable names only (`grep -o '^[A-Z_]*'`), ask for values. (Also enforced by `.claude/hooks/guard.py` for Claude Code.)
