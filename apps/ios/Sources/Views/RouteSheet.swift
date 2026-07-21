@@ -293,6 +293,8 @@ struct RouteSheet: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(eta)))
+                    .animation(DS.Motion.snappy, value: eta)
             }
         }
     }

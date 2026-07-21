@@ -156,10 +156,12 @@ private struct ArrivalRow: View {
                 Text("\(arrival.etaMinutes)")
                     .font(.title2.weight(.heavy))
                     .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(arrival.etaMinutes)))
                 Text("min")
                     .font(.caption.weight(.semibold))
             }
             .foregroundStyle(arrival.color)
+            .animation(DS.Motion.snappy, value: arrival.etaMinutes)
         }
     }
 

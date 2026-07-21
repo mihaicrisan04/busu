@@ -9,6 +9,7 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @EnvironmentObject private var settings: AppSettings
     @AppStorage("appearance") private var appearance: AppAppearance = .system
+    @AppStorage("onboarded") private var onboarded = false
     @State private var doneFeedback = false
 
     var body: some View {
@@ -20,6 +21,9 @@ struct SettingsView: View {
                 notificationsSection
                 supportSection
                 aboutSection
+                #if DEBUG
+                    debugSection
+                #endif
                 footer
             }
             .listStyle(.insetGrouped)
@@ -149,6 +153,36 @@ struct SettingsView: View {
             Text("About")
         }
     }
+
+    #if DEBUG
+
+        // MARK: - Debug
+
+        /// Dev-only (Debug builds never ship): resets the first-run flag so the
+        /// onboarding flow can be replayed repeatedly on a real device. Dismisses
+        /// first so the sheet is out of the way before the overlay fades in.
+        private var debugSection: some View {
+            Section {
+                Button {
+                    dismiss()
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        withAnimation(.smooth(duration: 0.5)) { onboarded = false }
+                    }
+                } label: {
+                    rowAction(
+                        rowLabel(
+                            "arrow.counterclockwise.circle.fill", .orange, "Replay onboarding",
+                            "Reset the first-run flow and show it again."
+                        ),
+                        accessory: "chevron.right"
+                    )
+                }
+            } header: {
+                Text("Debug")
+            }
+        }
+    #endif
 
     // MARK: - Footer
 
