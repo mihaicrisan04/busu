@@ -1,6 +1,31 @@
 # Shared design system — cross-platform design.md + mirrored tokens
 
-> **Status:** in-review · **Updated:** 2026-07-12
+> **Status:** ready · **Updated:** 2026-07-22
+
+## Research findings (2026-07-22, code audit)
+
+- **Landing is still the untouched scaffold** — `app/globals.css` is one line
+  (`@import "tailwindcss";`), no `@theme` vars, no dark mode, no `public/` dir.
+  Step 2 (Tailwind mirror) is greenfield, not a merge. (Git-ignored `dist/` +
+  `.astro/` leftovers from an abandoned Astro experiment contain purple CSS —
+  ignore them.) Repo-root `docs/` doesn't exist yet either.
+- **Canonical values to pin** (from code, the source of truth):
+  - purples (light/dark): tram `4B2E83`/`A78BEA`, trolleybus `6D44B8`/`BCA6F0`,
+    bus `9173D6`/`D0C2F7` (`TransitPalette.swift`)
+  - `DS.Space` 4/8/12/14/16/24 · `DS.Radii` 8/14/17/21 · motion `.snappy`
+  - card geometry: interior pad 14 / radius 17, frame inset 4 / radius 21
+    (marked not-finalised in `Card.swift`); `cardInterior` is the *system*
+    `.secondarySystemGroupedBackground`, not a fixed hex — doc accordingly
+- **Doc split buckets**: agnostic → principles, purple table, type voice +
+  monospaced digits, spacing/radii/motion, flatness + no-loop + numericText
+  rules, dark-badge contrast caveat. iOS-only → nav-bar font config, `litCard`
+  values (dark 0.18/0.04, light 0.5/0.08), surfaces/system greys, haptics
+  idiom, component catalog, `DS.*`/`forRouteType` names.
+- **Pointers to update**: `CLAUDE.md:38` + `AGENTS.md:38` (mirrored line) and
+  `.claude/rules/ios-ui.md:9`. Keep `.claude/docs/design-system.md` as a
+  redirect stub — several plan/shipped docs reference the old path.
+- Goes hand in hand with `app-assets.md` (icon/mark colors come from the
+  canonical palette).
 
 ## Goal
 

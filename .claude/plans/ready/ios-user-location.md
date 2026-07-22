@@ -1,6 +1,37 @@
 # iOS user location
 
-> **Status:** in-review · **Updated:** 2026-06-13
+> **Status:** ready · **Updated:** 2026-07-22
+
+## Research findings (2026-07-22, code audit) — most of this already shipped
+
+Already built and working: `showsUserLocation = true` (TransitMapView:27),
+`NSLocationWhenInUseUsageDescription` in `project.yml:32`, when-in-use request
+in the coordinator (`requestLocationAuthorization()`, TransitMapView:143) plus
+onboarding's `LocationPrompter`, and a custom recenter/tracking button
+(`makeLocationButton(for:)`, TransitMapView:151-181) that cycles
+`none → follow → followWithHeading` with glass styling and glyph cross-fades —
+keep it, don't swap for `MKUserTrackingButton`.
+
+**Remaining implementation surface:**
+
+1. `LocationService` (`@MainActor @Observable`): `CLServiceSession(authorization:
+   .whenInUse)` + stored `Task` over `CLLocationUpdate.liveUpdates()`; filter
+   fixes (`horizontalAccuracy` 0..<100m, staleness >15s); cancel Task/session
+   when the map tab isn't active. Only needed for launch-centering, denial
+   diagnostics, and future nearby — the blue dot + follow work without it.
+   Consider consolidating the two existing `CLLocationManager`s onto it.
+2. Denial recovery: watch `authorizationDenied(Globally)` / `.denied/.restricted`;
+   one-time inline hint + `openSettingsURLString` deep link. Missing entirely today.
+3. Launch centering (open question answered): **keep the Cluj overview**
+   (MapViewModel:86, 46.7712/23.6236 span 0.05) as default; optionally gentle
+   auto-center only if authorized AND fix is inside a Cluj bounding box, via the
+   existing `center(on:)`/`shouldCenter` path (`setRegion(animated:)`).
+
+**Smoothness/risk notes:** per-tick annotation glide never touches the camera —
+independent of follow, no conflict. `regionDidChangeAnimated` re-clusters on a
+0.18s debounce during follow — watch CPU but low risk. `setRegion` while
+`userTrackingMode == .follow` silently cancels tracking — center *before*
+enabling follow, never auto-enable follow at launch.
 
 ## Goal
 
