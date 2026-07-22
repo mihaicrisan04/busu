@@ -62,6 +62,8 @@ struct DepartureCard: View {
             Text(minutes.map(String.init) ?? "—")
                 .font(.system(size: 32, weight: .heavy, design: .rounded))
                 .monospacedDigit()
+                .contentTransition(.numericText(value: Double(minutes ?? 0)))
+                .animation(DS.Motion.snappy, value: minutes)
             Text(minutes == 1 ? "minute" : "minutes")
                 .font(.caption.weight(.semibold))
             Text(minutes == nil ? "NONE TODAY" : "SCHEDULED")

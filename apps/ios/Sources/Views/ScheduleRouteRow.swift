@@ -146,11 +146,13 @@ struct ScheduleRouteRow: View {
             Text("\(m)")
                 .font(.system(size: 40, weight: .heavy, design: .rounded))
                 .foregroundStyle(route.color)
+                .contentTransition(.numericText(value: Double(m)))
             Text(m == 1 ? "minute" : "minutes")
                 .font(.caption.weight(.medium))
                 .foregroundStyle(route.color.opacity(0.7))
         }
         .monospacedDigit()
+        .animation(DS.Motion.snappy, value: m)
     }
 
     private var noMore: some View {

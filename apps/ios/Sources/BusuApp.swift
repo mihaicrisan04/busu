@@ -10,6 +10,7 @@ struct BusuApp: App {
     @StateObject private var settings = AppSettings()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appearance") private var appearance: AppAppearance = .system
+    @AppStorage("onboarded") private var onboarded = false
 
     init() {
         Self.configureNavigationBarFont()
@@ -64,13 +65,24 @@ struct BusuApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AppTabView()
-                .environmentObject(repository)
-                .environmentObject(favorites)
-                .environmentObject(settings)
-                .fontDesign(.rounded)
-                .preferredColorScheme(appearance.colorScheme)
-                .task { settings.start() }
+            ZStack {
+                AppTabView()
+
+                // First run (and Settings replay): onboarding sits opaquely
+                // over the app and simply fades in/out.
+                if !onboarded {
+                    OnboardingView { onboarded = true }
+                        .transition(.opacity)
+                        .zIndex(1)
+                }
+            }
+            .animation(.easeOut(duration: 0.35), value: onboarded)
+            .environmentObject(repository)
+            .environmentObject(favorites)
+            .environmentObject(settings)
+            .fontDesign(.rounded)
+            .preferredColorScheme(appearance.colorScheme)
+            .task { settings.start() }
         }
         .modelContainer(container)
         .onChange(of: scenePhase) { _, phase in

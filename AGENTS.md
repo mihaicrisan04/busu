@@ -40,7 +40,7 @@ Reference docs in `.claude/docs/`: `stack-decisions.md` (why Clerk/Polar/XcodeGe
 ## Facts and conventions
 
 - **Plans-first**: research → plan md in `.claude/plans/` → implement later, possibly in another session (see `working-with-plans`).
-- **Linear**: team key `BUS`; branches `mihai/bus-123-slug`; `Fixes BUS-123` in PR bodies; `main` is protected — everything via PRs.
+- **Branches/PRs**: branches `mihai/short-kebab-slug`; PRs target `develop`; `main` is protected. Linear (team `BUS`) is not in use yet — skip ticket refs until it is.
 - **bun everywhere** for JS. Stage `package.json` + `bun.lock` together.
 - `convex/_generated` is committed; refresh via `bunx convex dev`/`codegen`.
 - Lint is biome (`bun run lint`); typecheck via turbo (`bun run typecheck`).

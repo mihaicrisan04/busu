@@ -78,6 +78,13 @@ Named in `DS.Space` / `DS.Radii` — reference these, don't hardcode.
 ## Motion & feedback
 
 - Animations: **`.snappy`** (`DS.Motion.snappy`) — keep transitions consistent.
+- **Changing numbers roll, never blink**: any live numeric text (countdowns,
+  ETAs, schedule minutes) gets `.contentTransition(.numericText(value:))` +
+  `.animation(DS.Motion.snappy, value:)` so digits roll to the new value.
+  (User preference — "the nicest transition ever".)
+- **No looping/decorative animation** (`repeatForever` drift, pulse, sonar) —
+  animate entrances and state changes only. **No colored glow shadows** and no
+  gradients on buttons: controls are flat solid palette fills.
 - Haptics: `.sensoryFeedback(.selection, …)` on taps / query changes;
   `.sensoryFeedback(.impact, …)` on close / confirm.
 - Spotlight emphasis: a coloured `.shadow(radius: 12)` glow on the selected item.
