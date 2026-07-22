@@ -77,13 +77,17 @@ struct OnboardingView: View {
     private var actions: some View {
         VStack(spacing: DS.Space.xs) {
             Button(action: advance) {
-                Text(primaryLabel)
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(.white)
-                    .contentTransition(.opacity)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 56)
-                    .background(Color.forRouteType(0), in: .rect(cornerRadius: DS.Radii.card))
+                HStack(spacing: DS.Space.s) {
+                    Text(primaryLabel)
+                        .contentTransition(.opacity)
+                    Image(systemName: "arrow.right")
+                        .fontWeight(.heavy)
+                }
+                .font(.title3.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 56)
+                .background(Color.forRouteType(0), in: .rect(cornerRadius: DS.Radii.card))
             }
             .buttonStyle(PressScaleStyle())
 
@@ -194,11 +198,71 @@ private struct WelcomePage: View {
     }
 
     private var appMark: some View {
-        Image(systemName: "bus.fill")
-            .font(.system(size: 52, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: 118, height: 118)
-            .background(Color.forRouteType(0), in: .rect(cornerRadius: DS.Radii.cardFrame))
+        AppMark()
+    }
+}
+
+/// Our own mark — a friendly front-facing bus drawn in code on the identity
+/// gradient (trolleybus→tram hexes, fixed like an app icon so it reads the
+/// same in both themes).
+private struct AppMark: View {
+    private let deep = Color(hex: TransitPalette.lightHex(forRouteType: 0))
+    private let mid = Color(hex: TransitPalette.lightHex(forRouteType: 11))
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: DS.Radii.cardFrame)
+                .fill(LinearGradient(colors: [mid, deep], startPoint: .topLeading, endPoint: .bottomTrailing))
+            bus
+        }
+        .frame(width: 118, height: 118)
+    }
+
+    private var bus: some View {
+        VStack(spacing: -7) {
+            busFront
+            wheels
+        }
+    }
+
+    private var busFront: some View {
+        VStack(spacing: 8) {
+            Capsule()
+                .fill(deep.opacity(0.35))
+                .frame(width: 30, height: 6)
+            RoundedRectangle(cornerRadius: 8)
+                .fill(deep.opacity(0.22))
+                .frame(width: 58, height: 26)
+            HStack {
+                headlight
+                Spacer()
+                headlight
+            }
+            .frame(width: 58)
+        }
+        .padding(.vertical, 10)
+        .frame(width: 76)
+        .background(.white, in: .rect(cornerRadius: 20))
+    }
+
+    private var headlight: some View {
+        Circle()
+            .fill(Color(hex: "FFD666"))
+            .frame(width: 10, height: 10)
+    }
+
+    private var wheels: some View {
+        HStack(spacing: 32) {
+            wheel
+            wheel
+        }
+    }
+
+    private var wheel: some View {
+        Circle()
+            .fill(Color(white: 0.16))
+            .frame(width: 16, height: 16)
+            .overlay(Circle().fill(.white.opacity(0.85)).frame(width: 6, height: 6))
     }
 }
 
@@ -222,33 +286,50 @@ private struct LivePage: View {
 
     private var pins: some View {
         ZStack {
-            VehiclePin(number: "101", routeType: 0, size: 72)
-                .offset(x: -78, y: -36)
+            MapVehicleChip(number: "101", routeType: 0, selected: true)
+                .offset(x: -70, y: -36)
                 .reveal(shown, delay: 0.1)
-            VehiclePin(number: "25", routeType: 11, size: 60)
-                .offset(x: 70, y: -62)
+            MapVehicleChip(number: "25", routeType: 11)
+                .offset(x: 72, y: -62)
                 .reveal(shown, delay: 0.2)
-            VehiclePin(number: "35", routeType: 3, size: 64)
-                .offset(x: 16, y: 56)
+            MapVehicleChip(number: "35", routeType: 3)
+                .offset(x: 16, y: 52)
                 .reveal(shown, delay: 0.3)
         }
     }
 }
 
-/// A map-style vehicle dot — mode purple, white heavy number. Static; it only
-/// takes part in the entrance reveal.
-private struct VehiclePin: View {
+/// A scaled-up copy of the map's detailed vehicle chip (`VehicleAnnotationView`):
+/// neutral surface, mode glyph + heavy number in the route purple; `selected`
+/// flips to the route-colour fill with white content, exactly like a tapped pin.
+private struct MapVehicleChip: View {
     let number: String
     let routeType: Int
-    let size: CGFloat
+    var selected = false
+
+    private let scale: CGFloat = 1.9
+
+    private var surface: Color {
+        Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark ? UIColor(white: 0.20, alpha: 1) : .white
+        })
+    }
 
     var body: some View {
-        Text(number)
-            .font(.system(size: size * 0.36, weight: .heavy, design: .rounded))
-            .foregroundStyle(.white)
-            .minimumScaleFactor(0.7)
-            .frame(width: size, height: size)
-            .background(Color.forRouteType(routeType), in: .circle)
+        HStack(spacing: 4 * scale) {
+            Image(systemName: routeType == 0 ? "tram.fill" : "bus.fill")
+                .font(.system(size: 12 * scale, weight: .bold))
+            Text(number)
+                .font(.system(size: 13 * scale, weight: .heavy, design: .rounded))
+        }
+        .foregroundStyle(selected ? .white : Color.forRouteType(routeType))
+        .padding(.horizontal, 8 * scale)
+        .frame(height: 30 * scale)
+        .background(
+            selected ? Color.forRouteType(routeType) : surface,
+            in: .rect(cornerRadius: 8 * scale)
+        )
+        .litCard(cornerRadius: 8 * scale, shadow: true)
     }
 }
 
@@ -352,11 +433,21 @@ private struct LocationBeacon: View {
             Circle()
                 .fill(Color.forRouteType(0).opacity(0.12))
                 .frame(width: 140, height: 140)
-            Image(systemName: "location.fill")
-                .font(.system(size: 40, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 96, height: 96)
-                .background(Color.forRouteType(0), in: .circle)
+            dot
+        }
+    }
+
+    /// Inner circle goes Liquid Glass on iOS 26 (purple-tinted), plain purple
+    /// fill before that.
+    @ViewBuilder private var dot: some View {
+        let icon = Image(systemName: "location.fill")
+            .font(.system(size: 40, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 96, height: 96)
+        if #available(iOS 26.0, *) {
+            icon.glassEffect(.regular.tint(Color.forRouteType(0).opacity(0.85)), in: .circle)
+        } else {
+            icon.background(Color.forRouteType(0), in: .circle)
         }
     }
 }

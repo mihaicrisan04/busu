@@ -1,6 +1,20 @@
 # iOS onboarding
 
-> **Status:** in-progress (v1 built 2026-07-11, awaiting user test on simulator) · **Updated:** 2026-07-11
+> **Status:** done — v1 merged to develop 2026-07-22 · **Updated:** 2026-07-22
+
+## v1.1 polish (2026-07-22, after simulator test)
+
+- welcome mark: stock `bus.fill` replaced with code-drawn `AppMark` (friendly
+  front-facing bus on the trolleybus→tram gradient) — still a placeholder, real
+  asset tracked in `app-assets.md`
+- page 2 pins now mirror the real map chips (`MapVehicleChip` = scaled
+  `VehicleAnnotationView` detailed style; "101" shown selected)
+- location beacon inner circle is Liquid Glass on iOS 26 (flat purple fallback)
+- CTA gained a heavy `arrow.right`
+- exit transition: tried blur+scale and fullScreenCover-style slide (glitchy
+  with the map zooming underneath) — settled on a plain 0.35s fade, driven by
+  `.animation(value: onboarded)` on the container (withAnimation around the
+  `@AppStorage` write didn't animate); Settings replay fades in the same way
 
 ## Goal
 

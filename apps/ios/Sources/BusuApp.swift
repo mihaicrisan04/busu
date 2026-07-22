@@ -68,16 +68,15 @@ struct BusuApp: App {
             ZStack {
                 AppTabView()
 
-                // First run: onboarding sits opaquely over the app (which keeps
-                // loading underneath) and cross-fades away on "Get started".
+                // First run (and Settings replay): onboarding sits opaquely
+                // over the app and simply fades in/out.
                 if !onboarded {
-                    OnboardingView {
-                        withAnimation(.smooth(duration: 0.5)) { onboarded = true }
-                    }
-                    .transition(.opacity.combined(with: .scale(scale: 1.04)))
-                    .zIndex(1)
+                    OnboardingView { onboarded = true }
+                        .transition(.opacity)
+                        .zIndex(1)
                 }
             }
+            .animation(.easeOut(duration: 0.35), value: onboarded)
             .environmentObject(repository)
             .environmentObject(favorites)
             .environmentObject(settings)
