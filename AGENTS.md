@@ -21,6 +21,7 @@ mise run ios:generate        # project.yml -> xcodeproj (required after editing 
 mise run ios:build           # simulator build — run to verify any iOS change compiles
 mise run ios:run             # build + install + launch on simulator
 mise run ios:format          # swiftformat + swiftlint --fix
+mise run worktree:setup      # fresh git worktree: bun install + xcodegen + copy .env files
 cd packages/backend && bunx convex dev   # backend alone
 ```
 
