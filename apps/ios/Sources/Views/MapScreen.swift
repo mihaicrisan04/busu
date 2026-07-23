@@ -11,6 +11,8 @@ struct MapScreen: View {
     @ObservedObject var mapVM: MapViewModel
 
     @State private var showSettings = false
+    @State private var location = LocationService()
+    @State private var showLocationDeniedAlert = false
     @State private var routeDetent: PresentationDetent = .medium
     @State private var selectedStation: PlainStop?
     /// An arrival tapped in the station sheet — selected once the sheet dismisses,
@@ -31,7 +33,8 @@ struct MapScreen: View {
                 region: $mapVM.region,
                 shouldCenter: $mapVM.shouldCenterOnSelection,
                 onVehicleTap: { mapVM.selectVehicle($0) },
-                onStationTap: { selectedStation = $0 }
+                onStationTap: { selectedStation = $0 },
+                onLocationDenied: { showLocationDeniedAlert = true }
             )
             .ignoresSafeArea()
 
@@ -65,6 +68,38 @@ struct MapScreen: View {
         .onChange(of: mapVM.selection?.id) { _, id in
             if id != nil { routeDetent = .medium }
         }
+        .onAppear { location.start() }
+        .onDisappear { location.stop() }
+        .onChange(of: location.latest) { _, fix in
+            autoCenterIfAppropriate(on: fix)
+        }
+        .alert("Location is off", isPresented: $showLocationDeniedAlert) {
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text("Turn on location access for Busu in Settings to see yourself on the map.")
+        }
+    }
+
+    /// One gentle zoom to the user per launch — only with a fresh fix inside
+    /// Cluj, no active selection, and before any follow mode could be running
+    /// (`setRegion` would silently cancel tracking).
+    private func autoCenterIfAppropriate(on fix: CLLocation?) {
+        guard let fix,
+              !mapVM.didAutoCenterOnUser,
+              mapVM.selection == nil,
+              LocationService.isInCluj(fix.coordinate)
+        else { return }
+        mapVM.didAutoCenterOnUser = true
+        mapVM.region = MKCoordinateRegion(
+            center: fix.coordinate,
+            span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)
+        )
+        mapVM.shouldCenterOnSelection = true
     }
 
     /// Move to the bus tapped in a station's arrivals (resolved after the station

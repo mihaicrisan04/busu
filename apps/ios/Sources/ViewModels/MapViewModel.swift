@@ -88,6 +88,9 @@ final class MapViewModel: ObservableObject {
         span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
     )
 
+    /// One gentle auto-center on the user per launch (gated on a Cluj fix).
+    var didAutoCenterOnUser = false
+
     private weak var repository: TransitDataRepository?
     private var loadTask: Task<Void, Never>?
 
