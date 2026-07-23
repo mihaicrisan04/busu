@@ -1,6 +1,6 @@
 # iOS user location
 
-> **Status:** ready · **Updated:** 2026-07-22
+> **Status:** in-progress (implemented on mihai/ios-user-location, awaiting simulator test) · **Updated:** 2026-07-23
 
 ## Research findings (2026-07-22, code audit) — most of this already shipped
 
