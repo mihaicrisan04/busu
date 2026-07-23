@@ -1,0 +1,86 @@
+# Busu design
+
+The canonical, platform-agnostic design contract for Busu Cluj — every surface
+(iOS app, landing page, future Android/admin) draws from this. Values live in
+code as the per-platform source of truth; this doc pins the brand so those
+sources stay in agreement. Platform docs: iOS → `.claude/docs/design-ios.md`,
+web → `apps/landing/src/styles/global.css`.
+
+Served publicly at `busu-cluj.app/design.md`.
+
+> North-star inspiration: the Transit app (transitapp.com) — bold rounded type,
+> big colour-coded line badges, countdown-first departures, minimal chrome,
+> content-forward.
+
+## Principles
+
+- **Purple is the identity** — Cluj's colour. Every transit line renders in a
+  shade of purple; the shade encodes the mode (overriding feed colours).
+- **Rounded & friendly** — a rounded typeface is the voice, bold included.
+- **Content-forward** — timetables, lines, and the map are the UI; chrome
+  recedes. Native idiom on each platform; don't port one platform's chrome to
+  another.
+- **Flat & calm** — no gradients on controls, no glows, no looping decoration.
+
+## Colour
+
+### Mode purples — theme-aware
+
+Tram is the strongest shade, bus the softest, in both themes. The set flips by
+theme so it stays readable (darker purples on light, lighter on dark). Change
+hexes only in the platform token sources, and keep all platforms in sync with
+this table.
+
+| Mode | Light | Dark |
+|---|---|---|
+| Tram | `#4B2E83` | `#A78BEA` |
+| Trolleybus | `#6D44B8` | `#BCA6F0` |
+| Bus | `#9173D6` | `#D0C2F7` |
+
+The single brand accent, where a surface needs just one purple (links, CTAs,
+selected states), is the **trolleybus purple** of the active theme.
+
+> Contrast caveat: white text on the *dark-theme* (light) purples is
+> low-contrast. Fine for accents (dots, lines, rails); avoid for text-bearing
+> badges until resolved.
+
+### Neutrals
+
+Each platform uses its native neutral ramp (iOS system greys, web ink/paper
+tokens). Screen backgrounds are soft neutrals, content sits on white/near-black
+surfaces. Favourite star is system yellow.
+
+## Typography
+
+- Rounded-first: SF Pro Rounded / `ui-rounded` stack, **bold rounded is
+  encouraged** for emphasis — badges, numbers, headers.
+- Non-rounded is an opt-out exception for dense secondary text, never a habit.
+- Tabular/monospaced digits for any column of times.
+- Big numbers first: countdowns and line numbers are the loudest thing on a
+  surface.
+
+## Spacing & radii
+
+One scale everywhere; don't invent values outside it.
+
+- **Space (pt/px):** 4, 8, 12, 14 (card padding), 16, 24.
+- **Radii:** 8 (pill), 14 (badge), 17 (card), 21 (card frame), full (circular
+  controls).
+
+## Motion
+
+- Short and snappy; animate entrances and state changes only.
+- **Changing numbers roll, never blink** (numeric-text/odometer transitions).
+- **No looping/decorative animation** — no pulse, drift, sonar, marquee.
+- **No colored glow shadows.** Shadows are soft, neutral, and small.
+- Controls are flat solid fills — no gradients, lit edges, or glows on buttons.
+- Respect reduced-motion: reveals collapse to plain fades.
+
+## Do / don't
+
+- **Do** go through the platform token source (Swift `DS.*`/`forRouteType`,
+  web `@theme` vars) — never hardcode a value that has a token.
+- **Do** test every surface in both light and dark.
+- **Don't** introduce new spacing/radius values without adding them here and
+  in the platform tokens.
+- **Don't** use per-route feed colours — modes map to the purple table.

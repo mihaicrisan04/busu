@@ -1,12 +1,12 @@
 # AGENTS.md
 
-Busu Cluj — real-time public transport tracking for Cluj-Napoca (live GTFS data from the Tranzy API). Monorepo: native SwiftUI iOS app, Convex backend, Next.js landing page, future admin dashboard. Auth via Clerk; monetization TBD (Polar/StoreKit — see plans).
+Busu Cluj — real-time public transport tracking for Cluj-Napoca (live GTFS data from the Tranzy API). Monorepo: native SwiftUI iOS app, Convex backend, Astro landing page (live on busu-cluj.app), future admin dashboard. Auth via Clerk; monetization TBD (Polar/StoreKit — see plans).
 
 ## Layout
 
 ```
 apps/ios            SwiftUI app — XcodeGen (project.yml), .xcodeproj is generated+gitignored
-apps/landing        Next.js 16 + Tailwind 4
+apps/landing        Astro + Tailwind 4 (live: busu-cluj.app)
 packages/backend    Convex (schema, auth.config for Clerk; sync layer being ported)
 apps/admin          (future) Next.js admin over Convex
 ```
@@ -35,7 +35,7 @@ cd packages/backend && bunx convex dev   # backend alone
 | `clerk` (official) | Clerk auth integration work |
 | `swiftui-expert-skill` | writing SwiftUI views/state management |
 
-Reference docs in `.claude/docs/`: `stack-decisions.md` (why Clerk/Polar/XcodeGen/bun), `transit-data-model.md` (Tranzy/GTFS tables + canonical joins), `design-system.md` (tokens + component catalog). Path-scoped agent rules in `.claude/rules/`. Shipped plans archive: `.claude/docs/shipped/`.
+Reference docs in `.claude/docs/`: `stack-decisions.md` (why Clerk/Polar/XcodeGen/bun), `transit-data-model.md` (Tranzy/GTFS tables + canonical joins), `design-ios.md` (iOS idioms + component catalog); canonical brand contract at repo-root `docs/design.md` — read before UI work on any app. Path-scoped agent rules in `.claude/rules/`. Shipped plans archive: `.claude/docs/shipped/`.
 
 ## Facts and conventions
 
