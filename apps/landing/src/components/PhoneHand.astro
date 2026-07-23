@@ -1,0 +1,24 @@
+---
+// hand + iPhone composite, joi.software-style. Layer geometry lives in
+// .phone-stage (global.css). Screen is overscanned 7px into the bezel to hide
+// the frame's red-key blend ring. To swap the screenshot, re-run the mask bake:
+//   magick phone-redscreen.png -channel R -separate +channel -morphology Dilate Disk:5 -crop 764x1640+29+13 +repage mask.png
+//   magick <shot.png> -resize 764x1640! mask.png -alpha off -compose CopyOpacity -composite out.png
+---
+
+<section class="px-3 sm:px-6" aria-hidden="true">
+  <div class="phone-section relative mx-auto flex max-w-7xl justify-center overflow-hidden rounded-[2.5rem] bg-mist">
+    <div class="phone-stage">
+      <picture class="screen">
+        <source srcset="/screen-map.avif" type="image/avif" />
+        <img src="/screen-map.webp" alt="" width="764" height="1640" class="w-full" />
+      </picture>
+      <picture class="frame">
+        <source srcset="/phone-frame.avif" type="image/avif" />
+        <img src="/phone-frame.png" alt="" width="823" height="1663" class="w-full" />
+      </picture>
+      <img src="/hand.avif" alt="" width="1670" height="2835" class="hand" />
+    </div>
+    <div class="stage-fade"></div>
+  </div>
+</section>

@@ -120,6 +120,12 @@ export default defineSchema({
     lastSeenAt: v.number(),
   }),
 
+  // landing page email waitlist (apps/landing)
+  waitlist: defineTable({
+    email: v.string(),
+    locale: v.string(), // "ro" | "en"
+  }).index("by_email", ["email"]),
+
   // deviceId-based for now; moves to Clerk user IDs once auth lands
   // (see .claude/plans/backlog/clerk-auth.md)
   favorites: defineTable({

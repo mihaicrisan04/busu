@@ -1,0 +1,37 @@
+---
+import type { Locale } from "../i18n";
+import { t } from "../i18n";
+import { headlineHtml, laurelLeft, laurelRight } from "../icons";
+import WaitlistForm from "./WaitlistForm.astro";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const s = t(locale);
+---
+
+<header class="flex min-h-[92svh] flex-col items-center justify-center gap-9 px-5 py-24 text-center">
+  <p class="enter text-xl font-bold">{s.label}</p>
+  <h1
+    class="display enter text-[clamp(2.375rem,8.2vw,7rem)]"
+    set:html={headlineHtml(s.headline)}
+  />
+  <div class="enter">
+    <WaitlistForm locale={locale} id="waitlist" />
+  </div>
+  <div class="enter mt-4 flex flex-col items-center gap-6 text-muted sm:flex-row sm:gap-10">
+    {
+      s.laurels.map((laurel) => (
+        <div class="flex items-center gap-1.5">
+          <span set:html={laurelLeft} />
+          <span class="text-center leading-tight">
+            <span class="block text-sm font-semibold">{laurel.top}</span>
+            <span class="block text-lg font-bold">{laurel.bottom}</span>
+          </span>
+          <span set:html={laurelRight} />
+        </div>
+      ))
+    }
+  </div>
+</header>

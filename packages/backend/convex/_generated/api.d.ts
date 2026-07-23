@@ -41,6 +41,7 @@ import type * as validators_stopTime from "../validators/stopTime.js";
 import type * as validators_trip from "../validators/trip.js";
 import type * as validators_vehicle from "../validators/vehicle.js";
 import type * as vehicles from "../vehicles.js";
+import type * as waitlist from "../waitlist.js";
 
 import type {
   ApiFromModules,
@@ -82,6 +83,7 @@ declare const fullApi: ApiFromModules<{
   "validators/trip": typeof validators_trip;
   "validators/vehicle": typeof validators_vehicle;
   vehicles: typeof vehicles;
+  waitlist: typeof waitlist;
 }>;
 
 /**

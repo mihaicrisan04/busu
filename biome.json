@@ -6,7 +6,15 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/_generated", "!**/.next"]
+    "includes": [
+      "**",
+      "!**/_generated",
+      "!**/.next",
+      "!**/.astro",
+      "!**/*.astro",
+      "!apps/landing/public",
+      "!apps/landing/src/styles"
+    ]
   },
   "formatter": {
     "enabled": true,
