@@ -313,10 +313,10 @@ private enum AppLinks {
     static let linksLive = false
 
     // TODO: point at the real domain / support inbox once they're live.
-    static let help = "https://busucluj.app/help"
-    static let privacy = "https://busucluj.app/privacy"
-    static let terms = "https://busucluj.app/terms"
-    static let supportEmail = "support@busucluj.app"
+    static let help = "https://busu-cluj.app/help"
+    static let privacy = "https://busu-cluj.app/privacy"
+    static let terms = "https://busu-cluj.app/terms"
+    static let supportEmail = "support@busu-cluj.app"
 
     /// `mailto:` prefilled with a subject and the app version, so reports arrive
     /// with the build already attached.

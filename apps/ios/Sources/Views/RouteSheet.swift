@@ -198,6 +198,16 @@ struct RouteSheet: View {
             ToolbarItem(placement: .topBarLeading) { leading }
         }
         ToolbarItem(placement: .principal) { principal }
+        if selectedStop == nil {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: onToggleFavorite) {
+                    Image(systemName: isFavorite ? "star.fill" : "star")
+                }
+                .tint(isFavorite ? .yellow : nil)
+                .sensoryFeedback(.selection, trigger: isFavorite)
+                .accessibilityLabel(isFavorite ? "Remove favourite" : "Add favourite")
+            }
+        }
         ToolbarItem(placement: .topBarTrailing) {
             Button {
                 closeFeedback.toggle()
