@@ -46,6 +46,21 @@ description = "Format and lint Swift sources"
 dir = "{{config_root}}/apps/ios"
 run = ["swiftformat Sources", "swiftlint --fix Sources"]
 
+[tasks."worktree:setup"]
+description = "Make a fresh git worktree productive: deps, xcodeproj, env files"
+run = """
+set -e
+bun install
+mise run ios:generate
+MAIN=$(git worktree list --porcelain | head -1 | cut -d' ' -f2)
+if [ "$MAIN" != "$PWD" ]; then
+  for f in $(cd "$MAIN" && git ls-files --others --ignored --exclude-standard | grep -E '(^|/)\\.env[^/]*$'); do
+    mkdir -p "$(dirname "$f")"
+    cp -n "$MAIN/$f" "$f" && echo "copied $f"
+  done
+fi
+"""
+
 [tasks.check]
 description = "Lint + typecheck all JS workspaces"
 run = ["bun run lint", "bun run typecheck"]

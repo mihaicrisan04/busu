@@ -6,7 +6,7 @@ paths:
 
 # iOS UI work
 
-- Read `.claude/docs/design-system.md` before building or changing any UI — palette/type/spacing tokens and the component catalog live there; never hardcode colors or fonts that have a token.
+- Read `docs/design.md` (canonical brand contract) and `.claude/docs/design-ios.md` (iOS idioms + component catalog) before building or changing any UI; never hardcode colors or fonts that have a token.
 - Design language north star is the Transit app (transitapp.com). Rounded system font everywhere, including bold.
 - Flat buttons only: no gradients, lit edges, or glows — CTAs are solid flat fills.
 - No `repeatForever` decorative animations; entrance reveals are fine.

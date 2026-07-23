@@ -1,11 +1,38 @@
 @import "tailwindcss";
 
+/* brand tokens mirror the canonical contract in docs/design.md (repo root) —
+   keep the purples + scales in sync with it and the iOS TransitPalette */
 @theme {
   --color-ink: #131316;
   --color-paper: #ffffff;
   --color-mist: #f6f6f7;
   --color-muted: #a2a2ab;
-  --color-accent: #6c5bd4;
+
+  /* mode purples — light theme set (dark set below for future dark surfaces) */
+  --color-tram: #4b2e83;
+  --color-trolleybus: #6d44b8;
+  --color-bus: #9173d6;
+  --color-tram-dark: #a78bea;
+  --color-trolleybus-dark: #bca6f0;
+  --color-bus-dark: #d0c2f7;
+
+  /* single brand accent = trolleybus purple of the active theme */
+  --color-accent: #6d44b8;
+
+  /* spacing scale (px): 4 / 8 / 12 / 14 / 16 / 24 */
+  --spacing-ds-xs: 4px;
+  --spacing-ds-s: 8px;
+  --spacing-ds-m: 12px;
+  --spacing-ds-card: 14px;
+  --spacing-ds-l: 16px;
+  --spacing-ds-xl: 24px;
+
+  /* radii: pill 8 / badge 14 / card 17 / card frame 21 */
+  --radius-ds-pill: 8px;
+  --radius-ds-badge: 14px;
+  --radius-ds-card: 17px;
+  --radius-ds-frame: 21px;
+
   --font-rounded: ui-rounded, "SF Pro Rounded", -apple-system,
     BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
