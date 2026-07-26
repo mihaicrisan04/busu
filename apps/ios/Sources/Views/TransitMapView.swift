@@ -20,6 +20,9 @@ struct TransitMapView: UIViewRepresentable {
     @Binding var shouldCenter: Bool
     let onVehicleTap: (Vehicle) -> Void
     let onStationTap: (PlainStop) -> Void
+    /// Location button tapped while access is denied/restricted — the host
+    /// shows the recovery path (Settings deep link) instead of a silent no-op.
+    let onLocationDenied: () -> Void
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
@@ -162,8 +165,13 @@ struct TransitMapView: UIViewRepresentable {
 
             let button = UIButton(configuration: config)
             button.translatesAutoresizingMaskIntoConstraints = false
-            button.addAction(UIAction { [weak map] _ in
-                guard let map else { return }
+            button.addAction(UIAction { [weak self, weak map] _ in
+                guard let self, let map else { return }
+                let status = locationManager.authorizationStatus
+                if status == .denied || status == .restricted {
+                    parent.onLocationDenied()
+                    return
+                }
                 let next: MKUserTrackingMode
                 switch map.userTrackingMode {
                 case .none: next = .follow
