@@ -1,6 +1,6 @@
 # iOS user location
 
-> **Status:** in-progress (PR #12 open against develop, rebased + builds clean, awaiting simulator test) · **Updated:** 2026-07-26
+> **Status:** shipped (PR #12 merged to develop) · **Updated:** 2026-07-26
 
 ## Research findings (2026-07-22, code audit) — most of this already shipped
 
