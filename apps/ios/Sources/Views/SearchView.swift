@@ -58,14 +58,14 @@ struct SearchView: View {
                 if query.isEmpty {
                     if !favoriteRoutes.isEmpty {
                         sectionHeader("Favorites")
-                        cards(favoriteRoutes)
+                        cards(favoriteRoutes, section: "favorites")
                         sectionHeader("All lines").padding(.top, DS.Space.s)
                     }
-                    cards(matches)
+                    cards(matches, section: "all")
                 } else if matches.isEmpty {
                     noMatches
                 } else {
-                    cards(matches)
+                    cards(matches, section: "results")
                 }
             }
             .padding()
@@ -73,10 +73,18 @@ struct SearchView: View {
         .frame(maxHeight: .infinity)
     }
 
-    private func cards(_ routes: [LocalRoute]) -> some View {
-        ForEach(routes, id: \.routeId) { route in
-            LineCard(route: route) { onSelect(route) }
+    /// Favourites also appear under "All lines", so a bare routeId would repeat
+    /// inside the one LazyVStack — duplicate identities make lazy rows vanish
+    /// while scrolling. The section prefix keeps every row id unique.
+    private func cards(_ routes: [LocalRoute], section: String) -> some View {
+        ForEach(routes.map { CardEntry(id: "\(section)-\($0.routeId)", route: $0) }) { entry in
+            LineCard(route: entry.route) { onSelect(entry.route) }
         }
+    }
+
+    private struct CardEntry: Identifiable {
+        let id: String
+        let route: LocalRoute
     }
 
     private func sectionHeader(_ title: String) -> some View {

@@ -39,7 +39,7 @@ struct MapScreen: View {
             .ignoresSafeArea()
 
             // profile shares the controls' top inset (8) so they line up
-            profileButton
+            settingsButton
                 .padding(.trailing, 16)
                 .padding(.top, 8)
                 .sheet(isPresented: $showSettings) {
@@ -121,16 +121,16 @@ struct MapScreen: View {
         )
     }
 
-    private var profileButton: some View {
+    private var settingsButton: some View {
         Button { showSettings = true } label: {
-            Image(systemName: "person.crop.circle")
+            Image(systemName: "gearshape")
                 .font(.system(size: 17, weight: .regular))
                 .frame(width: 30, height: 30)
         }
         .tint(.primary)
         .controlSize(.small)
-        .profileGlass()
-        .accessibilityLabel("Profile and settings")
+        .settingsGlass()
+        .accessibilityLabel("Settings")
     }
 
     /// Reads live from `mapVM` (not the sheet's captured item) so selecting a bus
@@ -188,7 +188,7 @@ private extension View {
     /// Circular glass button on iOS 26; material circle below it. Monochrome
     /// glyph (no accent tint, no translucent blue cast from the map).
     @ViewBuilder
-    func profileGlass() -> some View {
+    func settingsGlass() -> some View {
         if #available(iOS 26, *) {
             buttonStyle(.glass).buttonBorderShape(.circle)
         } else {
