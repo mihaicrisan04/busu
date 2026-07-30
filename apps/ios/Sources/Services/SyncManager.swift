@@ -71,14 +71,23 @@ actor SyncManager {
 
     // MARK: - Shape Cache
 
-    func areShapesCached(_ shapeIds: [String]) async -> Bool {
+    /// Shapes are GTFS-stable; refetch after this long so a reshaped route can't
+    /// show a stale polyline forever.
+    static let shapeCacheTTL: TimeInterval = 30 * 24 * 60 * 60
+
+    /// True only when every shape is cached AND younger than the TTL — a stale
+    /// entry triggers a refetch, which re-caches and bumps `downloadedAt`.
+    func areShapesFresh(_ shapeIds: [String]) async -> Bool {
         let context = ModelContext(container)
+        let oldestAllowed = Date().addingTimeInterval(-Self.shapeCacheTTL)
         for shapeId in shapeIds {
             let shapeIdToFind = shapeId
             let descriptor = FetchDescriptor<ShapeCacheMetadata>(
                 predicate: #Predicate { $0.shapeId == shapeIdToFind }
             )
-            if (try? context.fetch(descriptor).first) == nil { return false }
+            guard let meta = try? context.fetch(descriptor).first,
+                  meta.downloadedAt > oldestAllowed
+            else { return false }
         }
         return true
     }
