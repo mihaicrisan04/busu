@@ -1,6 +1,8 @@
 # Local shape cache with staleness refresh (TTL)
 
-> **Status:** in-review · **Updated:** 2026-06-13
+> **Status:** in-progress — implemented on `mihai/shape-cache-ttl` (30-day TTL,
+> `areShapesFresh` replaces `areShapesCached` end-to-end), PR open, awaiting
+> device test · **Updated:** 2026-07-30
 
 ## Goal
 

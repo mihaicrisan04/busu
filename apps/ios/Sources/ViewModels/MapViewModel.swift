@@ -222,9 +222,9 @@ final class MapViewModel: ObservableObject {
         let tripId = selection.tripId
 
         // shapeId convention is "{routeId}_{direction}" — a probe to skip the
-        // heavy points payload only when BOTH directions are already cached.
-        // Confirmed against the bundle's real shapeIds below.
-        let includePoints = await !repository.areShapesCached([
+        // heavy points payload only when BOTH directions are cached and fresh
+        // (30-day TTL). Confirmed against the bundle's real shapeIds below.
+        let includePoints = await !repository.areShapesFresh([
             "\(selection.routeId)_0", "\(selection.routeId)_1"
         ])
 

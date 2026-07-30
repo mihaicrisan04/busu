@@ -163,8 +163,8 @@ final class TransitDataRepository: ObservableObject {
 
     // MARK: - Shape Cache
 
-    func areShapesCached(_ shapeIds: [String]) async -> Bool {
-        await syncManager.areShapesCached(shapeIds)
+    func areShapesFresh(_ shapeIds: [String]) async -> Bool {
+        await syncManager.areShapesFresh(shapeIds)
     }
 
     func getCachedShape(_ shapeId: String) async -> [CLLocationCoordinate2D] {
