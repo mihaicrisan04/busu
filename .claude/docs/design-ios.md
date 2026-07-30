@@ -44,17 +44,24 @@ covers the SwiftUI/UIKit idioms and the component catalog. Token sources:
 
 | Component | File | Use for |
 |---|---|---|
+| `LineNumber` / `LineChip` / `LineCard` | `Views/LineComponents.swift` | The line identity family: bold coloured number (nav bars, rows), small inline chip (subtitles, connections), tappable card (search grid). |
 | `Card` / `.card()` | `Views/Card.swift` | Bevel container for grouped content. **WIP — not finalised.** |
-| Route badge | `Views/RouteSheet.swift` (`header`) | Big line number, white on mode colour, `Radii.badge`. |
-| `LineBadge` | `Views/SearchView.swift` (private today) | Tappable line chip in grids/rows. **To be promoted to shared.** |
-| `InfoPill` | `Views/RouteSheet.swift` | icon + value + caption pill (`systemGray6`, `Radii.pill`). |
-| `StopRow` + rail | `Views/RouteSheet.swift` | Stop timeline with dots + connector in route colour. |
+| `litCard` surface | `Extensions/DesignSystem.swift` | Section surfaces in sheets (see Colour & surfaces above). |
+| `NextDeparturesSection` / `DepartureCard` | `Views/Components/NextDeparturesSection.swift` | Hero next-departures cards atop the route sheet. **Redesign pending — user flagged the cards as "off".** |
+| `StopsSection` + timeline | `Views/Components/StopsSection.swift`, `Views/StopsView.swift` | Transit-style stops rail (thick coloured rail, white dots, connecting-route chips). |
+| `TimetableView` | `Views/TimetableView.swift` | Day-tabbed hour/minutes grid; full day, past dimmed, next highlighted. |
+| `LeadInSubtitle` | `Views/Components/LeadInSubtitle.swift` | "The next [chip] leaves at:" section lead-ins. |
 | `DialPad` / `DialKey` | `Views/DialPad.swift` | Phone-style line keypad. |
-| Schedule timeline | `Views/ScheduleSection.swift` | 2-column terminal timetable, paged by day, dims past. |
 | Empty states | everywhere | `ContentUnavailableView` — never an endless spinner. |
+
+(`LineBadge`, `InfoPill`, `StopRow`, `ScheduleSection` are gone — replaced by the
+rows above; don't resurrect them.)
 
 ## Open / WIP
 
 - Bevel `Card` redesign (current treatment is provisional).
-- Unify route badge (`14`) vs `LineBadge` (`13`) radius on promotion.
+- Hero `DepartureCard` redesign — decide with the user before building (see
+  `plans/active/ios-transit-redesign.md`).
 - Dark-theme badge text contrast (see caveat in `docs/design.md`).
+- Token crumbs: `DialPad`/`SearchView` literals, `.dsTime`/`.dsSecondaryText`
+  modifiers (`plans/backlog/ds-token-crumbs.md`).
