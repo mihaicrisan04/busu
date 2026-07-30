@@ -73,6 +73,19 @@ export const routeSchedule = query({
   },
 });
 
+// One service day's rows for EVERY line in a single shot — backs the schedules
+// tab, replacing ~170 per-line fetches. ~170 rows / ~100 KB; the client computes
+// next-departure locally (tz-safe, live countdown recomputes anyway).
+export const daySchedules = query({
+  args: { serviceDay: v.string() },
+  handler: async (ctx, { serviceDay }) => {
+    return await ctx.db
+      .query("schedules")
+      .withIndex("by_service_day", (q) => q.eq("serviceDay", serviceDay))
+      .collect();
+  },
+});
+
 // Reverse lookup: for each stop, the lines that serve it (any direction).
 // Route-agnostic so the client can cache it per stop and reuse it across every
 // line detail (stops are shared between routes). Static reference data — changes

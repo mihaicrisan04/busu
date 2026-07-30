@@ -104,7 +104,8 @@ export default defineSchema({
     syncedAt: v.number(),
   })
     .index("by_short_name", ["routeShortName"])
-    .index("by_short_name_service", ["routeShortName", "serviceDay"]),
+    .index("by_short_name_service", ["routeShortName", "serviceDay"])
+    .index("by_service_day", ["serviceDay"]),
 
   agencies: defineTable({
     agencyId: v.union(v.number(), v.string()),

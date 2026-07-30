@@ -35,7 +35,10 @@ struct SchedulesView: View {
         .fullScreenCover(item: $selected) { entry in
             LineDetailView(selection: entry.selection, initialDirection: entry.direction) { selected = nil }
         }
-        .task { vm.bind(repository: repository) }
+        .task {
+            vm.bind(repository: repository)
+            await vm.loadAll()
+        }
         .sensoryFeedback(.selection, trigger: selected?.id)
     }
 
@@ -79,15 +82,32 @@ struct SchedulesView: View {
 
     private var favoriteRoutes: [LocalRoute] {
         let favIds = Set(favorites.favorites.map(\.routeId))
-        return repository.routes
-            .filter { favIds.contains($0.routeId) }
-            .sorted { $0.shortName.localizedStandardCompare($1.shortName) == .orderedAscending }
+        return sortedBySoonest(repository.routes.filter { favIds.contains($0.routeId) })
     }
 
     private var otherRoutes: [LocalRoute] {
         let favIds = Set(favorites.favorites.map(\.routeId))
-        return repository.routes
-            .filter { !favIds.contains($0.routeId) }
-            .sorted { $0.shortName.localizedStandardCompare($1.shortName) == .orderedAscending }
+        return sortedBySoonest(repository.routes.filter { !favIds.contains($0.routeId) })
+    }
+
+    /// Soonest next departure first; lines with nothing left today (or no
+    /// service) sink to the bottom. Alphabetical within ties, so the order is
+    /// stable before summaries load and among the sunk rows.
+    private func sortedBySoonest(_ routes: [LocalRoute]) -> [LocalRoute] {
+        let now = Date().minutesOfDay
+        func next(_ route: LocalRoute) -> Int? {
+            vm.summaries[route.routeId]?.directions
+                .compactMap { $0.next(after: now)?.minutesOfDay }
+                .min()
+        }
+        return routes.sorted { a, b in
+            let byName = a.shortName.localizedStandardCompare(b.shortName) == .orderedAscending
+            switch (next(a), next(b)) {
+            case let (m?, n?): return m == n ? byName : m < n
+            case (.some, nil): return true
+            case (nil, .some): return false
+            case (nil, nil): return byName
+            }
+        }
     }
 }

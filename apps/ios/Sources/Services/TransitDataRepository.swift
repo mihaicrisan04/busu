@@ -134,6 +134,21 @@ final class TransitDataRepository: ObservableObject {
         }
     }
 
+    /// One service day's rows for every line in a single call — backs the
+    /// schedules tab. No cache layer of its own: the tab falls back to the
+    /// per-line schedule cache when this fails (offline).
+    func fetchDaySchedules(serviceDay: String) async -> [PlainSchedule] {
+        do {
+            return try await convex.action(
+                "actions:getDaySchedules",
+                with: ["serviceDay": serviceDay]
+            )
+        } catch {
+            print("❌ Failed to fetch day schedules: \(error)")
+            return []
+        }
+    }
+
     // MARK: - Stop → Routes (Connecting Lines)
 
     /// Lines serving each stop, route-agnostic and static — cached in memory and
