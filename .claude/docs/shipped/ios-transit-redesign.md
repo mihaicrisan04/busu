@@ -1,6 +1,11 @@
 # iOS Transit-style visual redesign — main sheet, schedules, search
 
-> **Status:** in-progress — stages 1–3 + round 5 + 2026-07-30 polish shipped; live items: hero departure-card redesign (decide with user), timetable-v2 "bold table" call (possibly satisfied by the polish pass — ask), schedules-row lit-edge vs colour-wash · **Updated:** 2026-07-30
+> **Status:** shipped — stages 1–3, round 5, and the 2026-07-30 polish are all in
+> code. Final open items closed with the user (2026-07-30): hero departure cards
+> **kept as-is** (they grew on him), timetable v2 **satisfied** by the polish pass
+> (header row, full day, centered cells), schedules rows **keep the flat colour
+> wash** (no lit-edge). Carried-over follow-ups live in `plans/backlog/`
+> (`backend-schedules-summary.md`, `ds-token-crumbs.md`) · **Updated:** 2026-07-30
 
 ## Goal
 
