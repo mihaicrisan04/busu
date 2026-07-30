@@ -1,10 +1,12 @@
 # Schedules tab: one-shot day schedules (replaces 169 lazy fetches)
 
-> **Status:** in-progress — implemented on `mihai/schedules-summary` (verified on
-> dev: 104 rows / 88 KB for "lv" vs ~106 per-line calls), PR open, awaiting
-> device test. Deviation from draft: no SwiftData write-through for the bulk
+> **Status:** shipped (PR #15 — verified on
+> dev: 104 rows / 88 KB for "lv" vs ~106 per-line calls, device-tested).
+> Deviation from draft: no SwiftData write-through for the bulk
 > rows (would pollute the per-line cache's freshness); offline falls back to the
-> retained lazy per-line path, same as today · **Updated:** 2026-07-30
+> retained lazy per-line path, same as today. Known cosmetic quirk: around
+> midnight a countdown can read ~300 min (time to first morning departure) —
+> accepted, reads fine during the day · **Updated:** 2026-07-31
 
 ## Goal / problem
 
