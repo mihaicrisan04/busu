@@ -1,7 +1,8 @@
 import Foundation
 
-/// Backs the Schedules tab list: lazily loads each line's today-timetable
-/// summary (cache-first, once per line) as its row scrolls into view.
+/// Backs the Schedules tab list: one bulk fetch of today's rows for every line
+/// (replacing ~170 per-line calls). When the bulk fetch fails (offline), rows
+/// fall back to the lazy per-line path, which serves the SwiftData cache.
 @MainActor
 final class SchedulesViewModel: ObservableObject {
     @Published private(set) var summaries: [Int: RouteScheduleSummary] = [:]
@@ -9,6 +10,7 @@ final class SchedulesViewModel: ObservableObject {
 
     private weak var repository: TransitDataRepository?
     private var inFlight: Set<Int> = []
+    private var didLoadAll = false
 
     func bind(repository: TransitDataRepository) {
         self.repository = repository
@@ -18,8 +20,28 @@ final class SchedulesViewModel: ObservableObject {
         loaded.contains(routeId)
     }
 
-    /// Loads today's summary for a line once. Lines with no CTP timetable load
-    /// to "no summary" (marked loaded, absent from `summaries`).
+    /// One-shot load of every line's today-summary. Empty result (offline /
+    /// backend hiccup) marks nothing loaded, so the per-row fallback kicks in.
+    func loadAll() async {
+        guard !didLoadAll, let repository else { return }
+        didLoadAll = true
+        let rows = await repository.fetchDaySchedules(serviceDay: ServiceDay.current.rawValue)
+        guard !rows.isEmpty else {
+            didLoadAll = false // retry on next tab visit
+            return
+        }
+        let byShortName = Dictionary(rows.map { ($0.routeShortName, $0) },
+                                     uniquingKeysWith: { first, _ in first })
+        for route in repository.routes {
+            if let today = byShortName[route.shortName] {
+                summaries[route.routeId] = RouteScheduleSummary(today)
+            }
+            loaded.insert(route.routeId)
+        }
+    }
+
+    /// Per-line fallback (cache-first) — only fires for rows the bulk load
+    /// didn't cover, i.e. when it failed or a route has no matching row yet.
     func load(route: LocalRoute) async {
         let id = route.routeId
         guard !loaded.contains(id), !inFlight.contains(id), let repository else { return }

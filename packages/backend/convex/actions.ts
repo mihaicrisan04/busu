@@ -52,6 +52,13 @@ export const getRouteSchedule = action({
   },
 });
 
+export const getDaySchedules = action({
+  args: { serviceDay: v.string() },
+  handler: async (ctx, args): Promise<Doc<"schedules">[]> => {
+    return await ctx.runQuery(api.queries.daySchedules, args);
+  },
+});
+
 type StopRoutes = {
   stopId: number;
   routes: { routeId: number; routeShortName: string; routeType: number }[];
