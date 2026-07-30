@@ -4,7 +4,7 @@ import SwiftUI
 /// a native segmented day switcher (Mon–Fri / Sat / Sun) over a bordered grid with
 /// a shaded hour column on the left and that hour's minutes on the right. Not
 /// internally scrollable — it lays out inline and grows the page. Today's tab
-/// starts at the last passed departure and highlights the next one.
+/// shows the full day: passed departures dimmed, the next one highlighted.
 struct TimetableView: View {
     let schedule: [PlainSchedule]
     let directionId: Int
@@ -54,18 +54,18 @@ struct TimetableView: View {
     }
 
     private func table(_ departures: [Departure]) -> some View {
-        TimelineView(.everyMinute) { context in
+        // hour grouping only depends on the departures — keep it out of the
+        // TimelineView closure so the minute tick doesn't regroup the whole day
+        let byHour = Dictionary(grouping: departures, by: \.hour).sorted { $0.key < $1.key }
+        return TimelineView(.everyMinute) { context in
             let isToday = day == .current
             let now = context.date.minutesOfDay
-            let trimmed = trim(departures, isToday: isToday, now: now)
-            let nextId = isToday ? trimmed.first(where: { $0.minutesOfDay >= now })?.id : nil
-            let byHour = Dictionary(grouping: trimmed, by: \.hour).sorted { $0.key < $1.key }
+            let nextId = isToday ? departures.first(where: { $0.minutesOfDay >= now })?.id : nil
 
             VStack(spacing: 0) {
-                ForEach(Array(byHour.enumerated()), id: \.element.key) { index, group in
-                    if index > 0 {
-                        Rectangle().fill(Color.cardBorder).frame(height: 1)
-                    }
+                columnHeader
+                ForEach(byHour, id: \.key) { group in
+                    Rectangle().fill(Color.cardBorder).frame(height: 1)
                     hourRow(
                         hour: group.key,
                         minutes: group.value,
@@ -82,6 +82,26 @@ struct TimetableView: View {
                     .strokeBorder(Color.cardBorder, lineWidth: 1)
             )
         }
+    }
+
+    /// "Hour | Minutes" legend row — the table reads as hour on the left, that
+    /// hour's departure minutes on the right, which isn't obvious without it.
+    private var columnHeader: some View {
+        HStack(spacing: 0) {
+            Text("Hour")
+                .frame(width: 52)
+                .frame(maxHeight: .infinity)
+                .background(color.opacity(0.12))
+            Rectangle().fill(Color.cardBorder).frame(width: 1)
+            Text("Minutes")
+                .padding(.horizontal, DS.Space.card)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(.caption2.weight(.semibold))
+        .textCase(.uppercase)
+        .foregroundStyle(.secondary)
+        .frame(height: 28)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func hourRow(hour: Int, minutes: [Departure], isToday: Bool, now: Int, nextId: Int?) -> some View {
@@ -118,18 +138,14 @@ struct TimetableView: View {
             .foregroundStyle(isNext ? .white : .primary)
             .opacity(isPast ? 0.3 : 1)
             .padding(.horizontal, isNext ? 8 : 0)
-            .padding(.vertical, isNext ? 3 : 0)
+            // equal vertical padding keeps every cell the same height, so plain
+            // minutes stay centered in a row that contains the taller next-pill
+            .padding(.vertical, 3)
             .background {
-                if isNext { Capsule().fill(color) }
+                if isNext {
+                    Capsule().fill(color)
+                }
             }
-    }
-
-    /// Today: keep the last passed departure + everything after (don't show the
-    /// whole morning). Other days: the full list.
-    private func trim(_ departures: [Departure], isToday: Bool, now: Int) -> [Departure] {
-        guard isToday, let firstUpcoming = departures.firstIndex(where: { $0.minutesOfDay >= now })
-        else { return departures }
-        return Array(departures[max(firstUpcoming - 1, 0)...])
     }
 
     private func emptyState(_ text: String) -> some View {

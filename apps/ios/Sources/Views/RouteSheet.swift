@@ -198,8 +198,12 @@ struct RouteSheet: View {
             ToolbarItem(placement: .topBarLeading) { leading }
         }
         ToolbarItem(placement: .principal) { principal }
-        if selectedStop == nil {
-            ToolbarItem(placement: .topBarTrailing) {
+        // one unconditional group — a conditional ToolbarItem freezes sibling
+        // toolbar updates on iOS 26 (the principal title stayed stuck on its
+        // pre-bundle render, killing the direction menu). The star lives inside
+        // the group so opening a stop morphs the glass down to just the X.
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if selectedStop == nil {
                 Button(action: onToggleFavorite) {
                     Image(systemName: isFavorite ? "star.fill" : "star")
                 }
@@ -207,8 +211,6 @@ struct RouteSheet: View {
                 .sensoryFeedback(.selection, trigger: isFavorite)
                 .accessibilityLabel(isFavorite ? "Remove favourite" : "Add favourite")
             }
-        }
-        ToolbarItem(placement: .topBarTrailing) {
             Button {
                 closeFeedback.toggle()
                 onClose()
@@ -225,7 +227,7 @@ struct RouteSheet: View {
     private var leading: some View {
         if selectedStop != nil {
             Button {
-                selectedStop = nil
+                withAnimation { selectedStop = nil }
             } label: {
                 Image(systemName: "chevron.left")
             }
@@ -249,11 +251,16 @@ struct RouteSheet: View {
             Menu {
                 Picker("Direction", selection: directionSelection) {
                     ForEach(allDirections, id: \.self) { dir in
-                        Text(headsign(dir)).tag(dir)
+                        Text(titleHeadsign(dir)).tag(dir)
                     }
                 }
             } label: {
-                reservedHeadsignTitle
+                // fresh identity per direction: the title view is rebuilt at its
+                // new size instead of resized in place (resizing clipped the edge
+                // glyphs), and the label never outgrows the nav bar's available
+                // width — an overflowing principal view stops receiving taps
+                headsignLabel(for: displayDirection, interactive: true)
+                    .id(displayDirection)
             }
             .sensoryFeedback(.selection, trigger: currentDirection)
         } else {
@@ -261,25 +268,13 @@ struct RouteSheet: View {
         }
     }
 
-    /// Max characters for the nav-bar direction title before middle-truncation
-    /// ("start na…end name"). The open menu shows full names. Tunable.
-    private let headsignTitleLimit = 25
+    /// Max characters for the direction texts (nav-bar title + menu rows) before
+    /// middle-truncation ("start na…end name") — longer labels break the layout.
+    private let headsignTitleLimit = 17
 
-    /// Reserves the WIDER direction's width: every direction's label is laid out in
-    /// a ZStack and only the active one is shown. The title view's intrinsic width
-    /// is then constant across a switch, so UIKit never resizes it — which is what
-    /// was clipping the edge glyphs when switching to a longer headsign. (Hidden
-    /// labels still occupy layout space; opacity doesn't remove them.)
-    private var reservedHeadsignTitle: some View {
-        // center the active label within the reserved (wider) width so a shorter
-        // headsign stays centered in the bar instead of hugging the left edge
-        ZStack {
-            ForEach(allDirections, id: \.self) { dir in
-                headsignLabel(for: dir, interactive: true)
-                    .opacity(dir == displayDirection ? 1 : 0)
-                    .accessibilityHidden(dir != displayDirection)
-            }
-        }
+    /// Display-ready (truncated) headsign — resolved before it reaches any view.
+    private func titleHeadsign(_ dir: Int) -> String {
+        headsign(dir).middleTruncated(to: headsignTitleLimit)
     }
 
     /// The "→ destination" title for a direction; gains a chevron when it doubles as
@@ -289,7 +284,7 @@ struct RouteSheet: View {
             HStack(spacing: 5) {
                 Image(systemName: "arrow.right.circle.fill")
                     .font(.footnote)
-                Text(headsign(dir).middleTruncated(to: headsignTitleLimit))
+                Text(titleHeadsign(dir))
                     .font(.headline)
                     .lineLimit(1)
                 if interactive {
@@ -348,14 +343,14 @@ struct RouteSheet: View {
     /// Replace the sheet content with the stop's arrivals (in place). The map
     /// focus (centre + active pin) follows `selectedStop` via `onChange`.
     private func selectStop(_ stop: PlainStopWithTime) {
-        selectedStop = stop
+        withAnimation { selectedStop = stop }
     }
 
     /// A bus in the stop's arrivals was tapped — leave the stop view and move to
     /// that bus. Clearing `selectedStop` matters when the bus is on the same line
     /// (the sheet isn't re-presented, so it must swap back to route content here).
     private func selectArrival(_ arrival: StopArrival) {
-        selectedStop = nil
+        withAnimation { selectedStop = nil }
         onSelectArrival(arrival)
     }
 
