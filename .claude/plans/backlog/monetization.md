@@ -1,6 +1,6 @@
 # Monetization
 
-> **Status:** needs-decision (strategy researched 2026-07-23, awaiting Mihai's call) · **Updated:** 2026-07-23
+> **Status:** needs-decision (strategy researched 2026-07-23; payment rail decided 2026-07-31: **native StoreKit 2**, not Polar/Stripe — no user accounts needed, entitlements ride the Apple ID; see backlog/clerk-auth-deferred.md) · **Updated:** 2026-07-31
 
 ## Goal
 
