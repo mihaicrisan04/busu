@@ -2,8 +2,10 @@ import SwiftUI
 
 /// Settings sheet — minimal, grouped, native; the home for user preferences as
 /// they grow. "Detailed bus markers" is backed by Convex (`AppSettings`);
-/// appearance is device-local; sign-in and notifications are honest placeholders
-/// until those features land. Add a row by dropping it into the matching section.
+/// appearance is device-local; notifications is an honest placeholder until the
+/// feature lands. No accounts by design — the app is anonymous, keyed by device
+/// (see .claude/plans/backlog/clerk-auth-deferred.md). Add a row by dropping it
+/// into the matching section.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -15,7 +17,6 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
-                accountSection
                 mapSection
                 appearanceSection
                 notificationsSection
@@ -39,31 +40,6 @@ struct SettingsView: View {
                 }
             }
             .sensoryFeedback(.impact, trigger: doneFeedback)
-        }
-    }
-
-    // MARK: - Account
-
-    private var accountSection: some View {
-        Section {
-            HStack(spacing: DS.Space.m) {
-                Image(systemName: "person.crop.circle.fill")
-                    .font(.system(size: 36))
-                    .foregroundStyle(.white, .purple)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Sign in")
-                        .font(.headline)
-                    Text("Sync your settings across devices")
-                        .font(.caption)
-                        .fontDesign(.default)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: DS.Space.s)
-                soonPill
-            }
-            .padding(.vertical, DS.Space.xs)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Sign in. Coming soon — sync your settings across devices.")
         }
     }
 
