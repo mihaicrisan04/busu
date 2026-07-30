@@ -101,8 +101,9 @@ fall back to the non-empty column; refine later.
   `LineDetailViewModel.flip(...)`.
 - **Stage 3 (DONE, builds clean):** `TimetableView` rebuilt from scratch —
   day tabs (Mon–Fri/Sat/Sun) over an hour-grouped grid (hour + wrapping minutes via
-  `FlowLayout`), **not internally scrollable** (grows the page); today's tab trims
-  to last-passed + upcoming and highlights the next departure; past dimmed. Old
+  `FlowLayout`), **not internally scrollable** (grows the page); today's tab
+  highlights the next departure; past dimmed. (~~trims to last-passed + upcoming~~
+  — superseded 2026-07-30: full day always shown, see the update at the end.) Old
   `ScheduleSection.swift` deleted. Also fixed card contrast: `cardInterior` now uses
   `secondarySystemGroupedBackground` (elevation-aware) so cards never blend into the
   sheet background.
@@ -303,3 +304,29 @@ over-invest in the cards this round.**
 
 - [[design-inspiration-transit]], `design-system.md`, `ios-design-system.md`
   (tokens + rounded font), `ios-schedules-tab.md` (the list this polishes).
+
+## Update 2026-07-30 — UI polish (branch `mihai/ui-polish-fixes`)
+
+- **Direction menu tap regression fixed.** Adding the favourites star toolbar item
+  (`1ba2063`) shrank the nav bar space; the width-reserving ZStack title (which laid
+  out *both* directions' labels to keep constant width) then overflowed, and an
+  overflowing principal view stops receiving taps — the menu appeared dead.
+  `reservedHeadsignTitle` removed; the `Menu` label is the active direction's
+  single-line `headsignLabel` (user's call — tried a two-line origin/destination
+  stack, rejected) with `.id(displayDirection)`, so the title view is rebuilt (not
+  resized) on a switch — which also solves the original edge-glyph clipping the
+  ZStack existed for. Second, real cause of the "dead switcher": the star was a
+  *conditional* `ToolbarItem`, which on iOS 26 freezes sibling toolbar updates —
+  the principal title stayed stuck on its pre-bundle render. It's now always
+  present, faded/disabled while a stop is open. Third cause on fresh machines: a
+  stale dev Convex deployment fails `getRouteBundle` arg validation (old
+  `includeShape` validator) → bundle nil → no menu at all; push with
+  `bunx convex dev --once`.
+- **Timetable**: today's tab no longer trims to last-passed + upcoming — the full
+  day always renders with passed times dimmed (`trim()` deleted). Added an
+  uppercase "Hour | Minutes" `columnHeader` legend row at the top of the grid.
+  Minute cells all get equal `.padding(.vertical, 3)` so plain minutes are the same
+  height as the next-pill and stay vertically centered in `FlowLayout` rows (it
+  places top-aligned).
+- **Tab bar haptics**: `.sensoryFeedback(.selection, trigger: selectedTab)` on the
+  root `TabView` in `AppTabView`.

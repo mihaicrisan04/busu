@@ -37,6 +37,7 @@ struct AppTabView: View {
                 )
             }
         }
+        .sensoryFeedback(.selection, trigger: selectedTab)
         .task {
             mapVM.bind(to: repository)
             repository.start()
