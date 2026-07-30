@@ -47,7 +47,7 @@ covers the SwiftUI/UIKit idioms and the component catalog. Token sources:
 | `LineNumber` / `LineChip` / `LineCard` | `Views/LineComponents.swift` | The line identity family: bold coloured number (nav bars, rows), small inline chip (subtitles, connections), tappable card (search grid). |
 | `Card` / `.card()` | `Views/Card.swift` | Bevel container for grouped content. **WIP — not finalised.** |
 | `litCard` surface | `Extensions/DesignSystem.swift` | Section surfaces in sheets (see Colour & surfaces above). |
-| `NextDeparturesSection` / `DepartureCard` | `Views/Components/NextDeparturesSection.swift` | Hero next-departures cards atop the route sheet. **Redesign pending — user flagged the cards as "off".** |
+| `NextDeparturesSection` / `DepartureCard` | `Views/Components/NextDeparturesSection.swift` | Hero next-departures cards atop the route sheet. |
 | `StopsSection` + timeline | `Views/Components/StopsSection.swift`, `Views/StopsView.swift` | Transit-style stops rail (thick coloured rail, white dots, connecting-route chips). |
 | `TimetableView` | `Views/TimetableView.swift` | Day-tabbed hour/minutes grid; full day, past dimmed, next highlighted. |
 | `LeadInSubtitle` | `Views/Components/LeadInSubtitle.swift` | "The next [chip] leaves at:" section lead-ins. |
@@ -60,8 +60,6 @@ rows above; don't resurrect them.)
 ## Open / WIP
 
 - Bevel `Card` redesign (current treatment is provisional).
-- Hero `DepartureCard` redesign — decide with the user before building (see
-  `plans/active/ios-transit-redesign.md`).
 - Dark-theme badge text contrast (see caveat in `docs/design.md`).
 - Token crumbs: `DialPad`/`SearchView` literals, `.dsTime`/`.dsSecondaryText`
   modifiers (`plans/backlog/ds-token-crumbs.md`).
