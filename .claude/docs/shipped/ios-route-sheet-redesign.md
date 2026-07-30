@@ -1,6 +1,6 @@
 # Route sheet redesign — home, route detail, schedule, settings
 
-> **Status:** in-progress (Track A; Track B data layer done on dev) · **Updated:** 2026-06-13
+> **Status:** superseded by `ios-transit-redesign.md` (same surface, later era — its artifacts replaced this plan's: ScheduleSection→TimetableView, segmented toggle→title menu, HomeSheet→tab bar). Track B data layer shipped on dev; the **prod deploy** of the schedules scrape was lifted to `plans/backlog/convex-prod-schedules-deploy.md` · **Updated:** 2026-07-30
 
 ## Goal
 

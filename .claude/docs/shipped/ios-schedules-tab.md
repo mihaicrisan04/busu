@@ -1,6 +1,6 @@
 # iOS schedules tab — Transit-style next-departure list
 
-> **Status:** in-progress · **Updated:** 2026-06-14
+> **Status:** shipped (steps 1–7 all in code; follow-ups `schedulesSummary` query → `plans/backlog/backend-schedules-summary.md`, real-time nearest-stop minutes → future) · **Updated:** 2026-07-30
 
 ## Goal
 

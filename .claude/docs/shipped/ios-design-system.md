@@ -1,6 +1,6 @@
 # iOS design system — tokens + reference doc
 
-> **Status:** in-progress · **Updated:** 2026-06-14
+> **Status:** superseded by `shared-design-system.md` (canonical doc now repo-root `docs/design.md`; tokens live in `Extensions/DesignSystem.swift`). Leftover crumbs (DialPad/SearchView token migration, `.dsTime`/`.dsSecondaryText` modifiers) noted in `plans/backlog/ds-token-crumbs.md` · **Updated:** 2026-07-30
 
 ## User direction (2026-06-14, locked while implementing)
 

@@ -1,6 +1,6 @@
 # iOS Transit-style visual redesign — main sheet, schedules, search
 
-> **Status:** in-progress · **Updated:** 2026-06-15
+> **Status:** in-progress — stages 1–3 + round 5 + 2026-07-30 polish shipped; live items: hero departure-card redesign (decide with user), timetable-v2 "bold table" call (possibly satisfied by the polish pass — ask), schedules-row lit-edge vs colour-wash · **Updated:** 2026-07-30
 
 ## Goal
 
