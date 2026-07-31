@@ -110,7 +110,7 @@ struct SearchView: View {
     // MARK: - Query bar
 
     private var queryBar: some View {
-        Text(query.isEmpty ? "Type a line" : query)
+        Text(query.isEmpty ? String(localized: "Type a line") : query)
             .font(.system(size: 24, weight: .semibold, design: .rounded))
             .foregroundStyle(query.isEmpty ? .secondary : .primary)
             .padding(.horizontal, 44)
