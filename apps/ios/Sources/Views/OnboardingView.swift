@@ -277,7 +277,7 @@ private struct LivePage: View {
         OnboardingPage(
             active: $shown,
             title: "Every bus, live",
-            subtitle: "Trams, trolleybuses and buses across the city — watch them move in real time."
+            subtitle: "Watch trams, trolleybuses and buses across the city move in real time."
         ) {
             pins.frame(height: 200)
         }

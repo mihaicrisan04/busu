@@ -1104,17 +1104,6 @@
         }
       }
     },
-    "Trams, trolleybuses and buses across the city — watch them move in real time.": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tramvaie, troleibuze și autobuze din tot orașul — urmărește-le cum se mișcă în timp real."
-          }
-        }
-      }
-    },
     "Trolleybus": {
       "extractionState": "manual",
       "localizations": {
@@ -1170,20 +1159,20 @@
         }
       }
     },
-    "Vinerea Verde — public transport in Cluj is free on Fridays.": {
+    "Vinerea Verde 🌿": {
+      "extractionState": "manual",
+      "shouldTranslate": false
+    },
+    "Vinerea Verde: public transport in Cluj is free on Fridays.": {
       "extractionState": "manual",
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vinerea Verde — transportul public în Cluj este gratuit vinerea."
+            "value": "Vinerea Verde: transportul public în Cluj este gratuit vinerea."
           }
         }
       }
-    },
-    "Vinerea Verde 🌿": {
-      "extractionState": "manual",
-      "shouldTranslate": false
     },
     "Visit the support page.": {
       "extractionState": "manual",
@@ -1207,13 +1196,24 @@
         }
       }
     },
-    "With Always location access, Busu learns where home is and reminds you the moment you head out on Friday — instead of at a fixed 7:30. Location never leaves your device.": {
+    "Watch trams, trolleybuses and buses across the city move in real time.": {
       "extractionState": "manual",
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cu localizarea pe „Întotdeauna”, Busu învață singur unde e acasă și îți trimite notificarea vineri chiar când ieși pe ușă — nu la o oră fixă. Localizarea rămâne doar pe telefonul tău."
+            "value": "Urmărește tramvaiele, troleibuzele și autobuzele din tot orașul cum se mișcă în timp real."
+          }
+        }
+      }
+    },
+    "With Always location access, Busu learns where home is and reminds you the moment you head out on Friday, not at a fixed 7:30. Location never leaves your device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cu localizarea pe „Întotdeauna”, Busu învață singur unde e acasă și îți trimite notificarea vineri chiar când ieși pe ușă, nu la o oră fixă. Localizarea rămâne doar pe telefonul tău."
           }
         }
       }

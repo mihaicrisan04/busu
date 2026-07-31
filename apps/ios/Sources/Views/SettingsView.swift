@@ -109,7 +109,7 @@ struct SettingsView: View {
             Toggle(isOn: $fridayReminder) {
                 rowLabel(
                     "leaf.fill", .green, "Friday free-ride reminder",
-                    "Vinerea Verde — public transport in Cluj is free on Fridays."
+                    "Vinerea Verde: public transport in Cluj is free on Fridays."
                 )
             }
         } header: {
@@ -341,7 +341,7 @@ private struct LeaveHomeUpgradeSheet: View {
                 .font(.title3.weight(.bold))
                 .multilineTextAlignment(.center)
             Text(
-                "With Always location access, Busu learns where home is and reminds you the moment you head out on Friday — instead of at a fixed 7:30. Location never leaves your device."
+                "With Always location access, Busu learns where home is and reminds you the moment you head out on Friday, not at a fixed 7:30. Location never leaves your device."
             )
             .font(.subheadline)
             .fontDesign(.default)
@@ -387,8 +387,8 @@ private enum AppLinks {
     /// `mailto:` prefilled with a subject and the app version, so reports arrive
     /// with the build already attached.
     static func reportBug(version: String) -> String {
-        let subject = "Busu Cluj — bug report"
-        let body = "\n\n—\nApp version: \(version)"
+        let subject = "Busu Cluj bug report"
+        let body = "\n\nApp version: \(version)"
         let query = [("subject", subject), ("body", body)]
             .compactMap { key, value in
                 value.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
