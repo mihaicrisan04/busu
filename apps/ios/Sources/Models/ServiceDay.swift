@@ -13,9 +13,9 @@ enum ServiceDay: String, CaseIterable, Identifiable {
 
     var shortLabel: String {
         switch self {
-        case .weekday: "Mon–Fri"
-        case .saturday: "Sat"
-        case .sunday: "Sun"
+        case .weekday: String(localized: "Mon–Fri")
+        case .saturday: String(localized: "Sat")
+        case .sunday: String(localized: "Sun")
         }
     }
 

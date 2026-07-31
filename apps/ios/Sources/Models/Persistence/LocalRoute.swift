@@ -39,10 +39,10 @@ final class LocalRoute {
 
     var typeLabel: String {
         switch routeType {
-        case 0: return "Tram"
-        case 3: return "Bus"
-        case 11: return "Trolleybus"
-        default: return "Bus"
+        case 0: return String(localized: "Tram")
+        case 3: return String(localized: "Bus")
+        case 11: return String(localized: "Trolleybus")
+        default: return String(localized: "Bus")
         }
     }
 

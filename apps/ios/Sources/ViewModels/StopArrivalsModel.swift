@@ -30,7 +30,9 @@ final class StopArrivalsModel: ObservableObject {
             } catch {
                 print("❌ Stop arrivals subscription failed: \(error)")
             }
-            if Task.isCancelled { break }
+            if Task.isCancelled {
+                break
+            }
             try? await Task.sleep(for: .seconds(2))
         }
     }

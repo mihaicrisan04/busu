@@ -238,7 +238,9 @@ struct SettingsView: View {
     /// Leading icon + title (+ optional subtitle). The shared row anatomy; titles
     /// stay rounded, the small descriptive subtitle opts out to the default font
     /// (rounded gets noisy on long captions — see design-system.md).
-    private func rowLabel(_ icon: String, _ color: Color, _ title: String, _ subtitle: String? = nil) -> some View {
+    private func rowLabel(
+        _ icon: String, _ color: Color, _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey? = nil
+    ) -> some View {
         HStack(spacing: DS.Space.m) {
             Image(systemName: icon)
                 .font(.system(size: 16, weight: .semibold))
@@ -278,7 +280,8 @@ struct SettingsView: View {
     /// rather than opening a dead domain.
     @ViewBuilder
     private func linkRow(
-        _ icon: String, _ color: Color, _ title: String, _ subtitle: String? = nil, url: String
+        _ icon: String, _ color: Color, _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey? = nil,
+        url: String
     ) -> some View {
         if AppLinks.linksLive {
             Button {

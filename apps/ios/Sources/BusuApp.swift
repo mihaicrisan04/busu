@@ -21,7 +21,7 @@ struct BusuApp: App {
             LocalShape.self,
             ShapeCacheMetadata.self,
             LocalSchedule.self,
-            FavoriteRoute.self,
+            FavoriteRoute.self
         ])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 

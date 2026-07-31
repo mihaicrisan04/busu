@@ -1,0 +1,40 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSLocationAlwaysAndWhenInUseUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With Always access, Busu can notice when you leave home on Friday mornings and remind you that public transport is free that day. Location is processed on your device only."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cu acces Permanent, Busu poate observa când pleci de acasă vineri dimineața și îți poate aminti că transportul public este gratuit în acea zi. Localizarea este procesată doar pe dispozitivul tău."
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busu uses your location to show where you are on the map and find buses near you."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busu folosește localizarea ca să arate unde ești pe hartă și să găsească autobuze lângă tine."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

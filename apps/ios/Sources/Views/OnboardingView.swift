@@ -105,7 +105,7 @@ struct OnboardingView: View {
         isLocationPage && !location.isDetermined
     }
 
-    private var primaryLabel: String {
+    private var primaryLabel: LocalizedStringKey {
         guard isLocationPage else { return "Continue" }
         return location.isDetermined ? "Get started" : "Enable location"
     }
@@ -193,7 +193,9 @@ private struct WelcomePage: View {
         }
         .padding(.horizontal, DS.Space.xl)
         .onChange(of: active, initial: true) { _, isActive in
-            if isActive { shown = true }
+            if isActive {
+                shown = true
+            }
         }
     }
 
@@ -280,7 +282,9 @@ private struct LivePage: View {
             pins.frame(height: 200)
         }
         .onChange(of: active, initial: true) { _, isActive in
-            if isActive { shown = true }
+            if isActive {
+                shown = true
+            }
         }
     }
 
@@ -348,7 +352,9 @@ private struct SchedulesPage: View {
                 .reveal(shown, delay: 0.1)
         }
         .onChange(of: active, initial: true) { _, isActive in
-            if isActive { shown = true }
+            if isActive {
+                shown = true
+            }
         }
     }
 
@@ -417,7 +423,9 @@ private struct LocationPage: View {
                 .reveal(shown, delay: 0.1)
         }
         .onChange(of: active, initial: true) { _, isActive in
-            if isActive { shown = true }
+            if isActive {
+                shown = true
+            }
         }
     }
 }
@@ -458,8 +466,8 @@ private struct LocationBeacon: View {
 /// title and subtitle reveal on the same stagger everywhere.
 private struct OnboardingPage<Visual: View>: View {
     @Binding var active: Bool
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
     @ViewBuilder let visual: Visual
 
     var body: some View {
