@@ -58,14 +58,18 @@ struct DepartureCard: View {
     let color: Color
 
     var body: some View {
+        let parts = minutes.map(Countdown.parts)
         VStack(spacing: 2) {
-            Text(minutes.map(String.init) ?? "—")
+            Text(parts?.value ?? "—")
                 .font(.system(size: 32, weight: .heavy, design: .rounded))
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(minutes ?? 0)))
                 .animation(DS.Motion.snappy, value: minutes)
-            Text(minutes == 1 ? "minute" : "minutes")
+            // hidden (not removed) when the value carries the unit, so the
+            // three cards keep the same height
+            Text(parts?.unit ?? "minutes")
                 .font(.caption.weight(.semibold))
+                .opacity(parts?.unit == nil ? 0 : 1)
             Text(minutes == nil ? "NONE TODAY" : "SCHEDULED")
                 .font(.system(size: 9, weight: .heavy))
                 .tracking(0.5)

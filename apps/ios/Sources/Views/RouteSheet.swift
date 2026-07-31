@@ -251,7 +251,8 @@ struct RouteSheet: View {
             Menu {
                 Picker("Direction", selection: directionSelection) {
                     ForEach(allDirections, id: \.self) { dir in
-                        Text(titleHeadsign(dir)).tag(dir)
+                        // menu rows have room — show the full headsign untruncated
+                        Text(headsign(dir)).tag(dir)
                     }
                 }
             } label: {
@@ -270,7 +271,7 @@ struct RouteSheet: View {
 
     /// Max characters for the direction texts (nav-bar title + menu rows) before
     /// middle-truncation ("start na…end name") — longer labels break the layout.
-    private let headsignTitleLimit = 17
+    private let headsignTitleLimit = 16
 
     /// Display-ready (truncated) headsign — resolved before it reaches any view.
     private func titleHeadsign(_ dir: Int) -> String {

@@ -142,14 +142,17 @@ struct ScheduleRouteRow: View {
     }
 
     private func countdown(_ m: Int) -> some View {
-        VStack(alignment: .trailing, spacing: -2) {
-            Text("\(m)")
+        let parts = Countdown.parts(m)
+        return VStack(alignment: .trailing, spacing: -2) {
+            Text(parts.value)
                 .font(.system(size: 40, weight: .heavy, design: .rounded))
                 .foregroundStyle(route.color)
                 .contentTransition(.numericText(value: Double(m)))
-            Text(m == 1 ? "minute" : "minutes")
-                .font(.caption.weight(.medium))
-                .foregroundStyle(route.color.opacity(0.7))
+            if let unit = parts.unit {
+                Text(unit)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(route.color.opacity(0.7))
+            }
         }
         .monospacedDigit()
         .animation(DS.Motion.snappy, value: m)
