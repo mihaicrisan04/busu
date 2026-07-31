@@ -20,7 +20,8 @@ targets:
       - package: ConvexMobile
         product: ConvexMobile
     scheme:
-      testTargets: []
+      testTargets:
+        - BusuTests
       gatherCoverageData: false
     settings:
       base:
@@ -39,3 +40,16 @@ targets:
           # NOTE: -interposable (Inject hot reload) breaks dyld binding of
           # ConvexMobile's Rust FFI weak symbols -> crash at launch; keep it off
           EMIT_FRONTEND_COMMAND_LINES: YES
+
+  BusuTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: Busu
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mihaicrisan.busucluj.tests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES

@@ -4,6 +4,7 @@ import UIKit
 
 @main
 struct BusuApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     let container: ModelContainer
     @StateObject private var repository: TransitDataRepository
     @StateObject private var favorites: FavoritesManager
