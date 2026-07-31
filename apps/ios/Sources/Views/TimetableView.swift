@@ -148,7 +148,7 @@ struct TimetableView: View {
             }
     }
 
-    private func emptyState(_ text: String) -> some View {
+    private func emptyState(_ text: LocalizedStringKey) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "clock.badge.questionmark")
             Text(text)

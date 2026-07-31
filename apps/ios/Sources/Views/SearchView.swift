@@ -25,7 +25,11 @@ struct SearchView: View {
                 DialPad(
                     letterKeys: letterKeys,
                     onKey: { query.append($0) },
-                    onDelete: { if !query.isEmpty { query.removeLast() } }
+                    onDelete: {
+                        if !query.isEmpty {
+                            query.removeLast()
+                        }
+                    }
                 )
                 .padding(.horizontal)
                 .padding(.bottom, 12)
@@ -87,7 +91,7 @@ struct SearchView: View {
         let route: LocalRoute
     }
 
-    private func sectionHeader(_ title: String) -> some View {
+    private func sectionHeader(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(.headline)
             .foregroundStyle(.secondary)
@@ -106,7 +110,7 @@ struct SearchView: View {
     // MARK: - Query bar
 
     private var queryBar: some View {
-        Text(query.isEmpty ? "Type a line" : query)
+        Text(query.isEmpty ? String(localized: "Type a line") : query)
             .font(.system(size: 24, weight: .semibold, design: .rounded))
             .foregroundStyle(query.isEmpty ? .secondary : .primary)
             .padding(.horizontal, 44)

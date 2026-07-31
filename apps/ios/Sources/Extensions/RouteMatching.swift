@@ -13,7 +13,9 @@ enum RouteMatching {
             .sorted {
                 let (a, b) = ($0.shortName.uppercased(), $1.shortName.uppercased())
                 let (ra, rb) = (relevance(a, q), relevance(b, q))
-                if ra != rb { return ra < rb }
+                if ra != rb {
+                    return ra < rb
+                }
                 return $0.shortName.localizedStandardCompare($1.shortName) == .orderedAscending
             }
     }
@@ -34,9 +36,15 @@ enum RouteMatching {
 
     /// Lower is better: exact, then prefix, then same-length (anagram), then else.
     static func relevance(_ name: String, _ query: String) -> Int {
-        if name == query { return 0 }
-        if name.hasPrefix(query) { return 1 }
-        if name.count == query.count { return 2 }
+        if name == query {
+            return 0
+        }
+        if name.hasPrefix(query) {
+            return 1
+        }
+        if name.count == query.count {
+            return 2
+        }
         return 3
     }
 }

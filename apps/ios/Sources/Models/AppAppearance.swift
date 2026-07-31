@@ -11,8 +11,12 @@ enum AppAppearance: String, CaseIterable, Identifiable {
         rawValue
     }
 
-    var label: String {
-        rawValue.capitalized
+    var label: LocalizedStringKey {
+        switch self {
+        case .system: "System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
     }
 
     var colorScheme: ColorScheme? {

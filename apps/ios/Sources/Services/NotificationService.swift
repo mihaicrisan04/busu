@@ -86,8 +86,8 @@ enum NotificationService {
 
     private static func content() -> UNNotificationContent {
         let content = UNMutableNotificationContent()
-        content.title = "Vinerea Verde 🌿"
-        content.body = "Buses, trams and trolleybuses are free in Cluj today."
+        content.title = String(localized: "Vinerea Verde 🌿")
+        content.body = String(localized: "Buses, trams and trolleybuses are free in Cluj today.")
         content.sound = .default
         return content
     }

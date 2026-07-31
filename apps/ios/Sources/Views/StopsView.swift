@@ -83,7 +83,7 @@ struct StopsTimeline: View {
            let base = minutesOfDay(stops[nearest].arrivalTime),
            let target = minutesOfDay(stops[index].arrivalTime) {
             let eta = max(target - base, 0)
-            return eta == 0 ? "now" : "\(eta) min"
+            return eta == 0 ? String(localized: "now") : String(localized: "\(eta) min")
         }
         return clock(stops[index].arrivalTime)
     }
@@ -166,7 +166,7 @@ struct StopTimelineRow: View {
                     ConnectingRouteChip(route: route) { onSelectRoute(route.routeId) }
                 }
                 if overflow > 0 || expanded {
-                    MoreChip(label: expanded ? "less" : "+\(overflow)") {
+                    MoreChip(expanded: expanded, overflow: overflow) {
                         withAnimation(.snappy) { expanded.toggle() }
                     }
                 }
@@ -228,12 +228,13 @@ struct ConnectingRouteChip: View {
 
 /// The "+N" / "less" expander chip for a stop's overflowing connecting lines.
 struct MoreChip: View {
-    let label: String
+    let expanded: Bool
+    let overflow: Int
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(label)
+            Text(expanded ? String(localized: "less") : "+\(overflow)")
                 .font(.caption.weight(.heavy))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 8)
@@ -242,6 +243,6 @@ struct MoreChip: View {
                 .overlay(Capsule().strokeBorder(.gray.opacity(0.25), lineWidth: 1))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(label == "less" ? "Show fewer lines" : "Show more lines")
+        .accessibilityLabel(expanded ? "Show fewer lines" : "Show more lines")
     }
 }

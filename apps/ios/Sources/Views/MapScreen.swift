@@ -66,7 +66,9 @@ struct MapScreen: View {
         }
         // each newly opened line/bus starts at medium
         .onChange(of: mapVM.selection?.id) { _, id in
-            if id != nil { routeDetent = .medium }
+            if id != nil {
+                routeDetent = .medium
+            }
         }
         .onAppear { location.start() }
         .onDisappear { location.stop() }
@@ -117,7 +119,11 @@ struct MapScreen: View {
     private var routeSheetPresented: Binding<Bool> {
         Binding(
             get: { mapVM.selection != nil },
-            set: { if !$0 { mapVM.clearSelection() } }
+            set: {
+                if !$0 {
+                    mapVM.clearSelection()
+                }
+            }
         )
     }
 
@@ -160,7 +166,9 @@ struct MapScreen: View {
                 },
                 onClose: { mapVM.clearSelection() },
                 onSelectRoute: { routeId in
-                    if let route = repository.route(for: routeId) { mapVM.selectLine(route) }
+                    if let route = repository.route(for: routeId) {
+                        mapVM.selectLine(route)
+                    }
                 },
                 onFocusStop: { mapVM.focusStop($0) },
                 onSelectArrival: { arrival in

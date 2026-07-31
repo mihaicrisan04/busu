@@ -138,11 +138,9 @@ private struct ArrivalRow: View {
     }
 
     private var stopsAwayLabel: String {
-        switch arrival.stopsAway {
-        case 0: "at the stop"
-        case 1: "1 stop away"
-        default: "\(arrival.stopsAway) stops away"
-        }
+        arrival.stopsAway == 0
+            ? String(localized: "at the stop")
+            : String(localized: "\(arrival.stopsAway) stops away")
     }
 
     @ViewBuilder
@@ -166,6 +164,8 @@ private struct ArrivalRow: View {
     }
 
     private var etaAccessibility: String {
-        arrival.etaMinutes <= 0 ? "arriving now" : "\(arrival.etaMinutes) minutes"
+        arrival.etaMinutes <= 0
+            ? String(localized: "arriving now")
+            : String(localized: "\(arrival.etaMinutes) minutes")
     }
 }

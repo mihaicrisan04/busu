@@ -55,7 +55,9 @@ extension Date {
     /// seconds tolerated.
     static func fromISO8601(_ string: String) -> Date? {
         iso8601.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = iso8601.date(from: string) { return date }
+        if let date = iso8601.date(from: string) {
+            return date
+        }
         iso8601.formatOptions = [.withInternetDateTime]
         return iso8601.date(from: string)
     }

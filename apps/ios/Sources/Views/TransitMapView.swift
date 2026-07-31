@@ -215,7 +215,9 @@ struct TransitMapView: UIViewRepresentable {
             self.selectedId = selectedId
             self.selectionColor = selectionColor
             vehiclePinStyle = pinStyle
-            if styleChanged { restyleVehicles(on: map) }
+            if styleChanged {
+                restyleVehicles(on: map)
+            }
             scheduleRecompute(on: map, immediate: selectionChanged)
         }
 
@@ -344,7 +346,9 @@ struct TransitMapView: UIViewRepresentable {
             // viewFor's appear animations actually animate
             DispatchQueue.main.async { [weak self, weak map] in
                 guard let self, let map else { return }
-                if !newAnnotations.isEmpty { map.addAnnotations(newAnnotations) }
+                if !newAnnotations.isEmpty {
+                    map.addAnnotations(newAnnotations)
+                }
 
                 UIView.animate(withDuration: 0.3) {
                     for (annotation, vehicle) in vehicleMoves {
@@ -541,8 +545,12 @@ struct TransitMapView: UIViewRepresentable {
                 currentStations[id] = annotation
                 toAdd.append(annotation)
             }
-            if !toRemove.isEmpty { map.removeAnnotations(toRemove) }
-            if !toAdd.isEmpty { map.addAnnotations(toAdd) }
+            if !toRemove.isEmpty {
+                map.removeAnnotations(toRemove)
+            }
+            if !toAdd.isEmpty {
+                map.addAnnotations(toAdd)
+            }
         }
 
         /// Toggle the active state on the focused pin (route-stop or station). New
@@ -564,7 +572,9 @@ struct TransitMapView: UIViewRepresentable {
         // MARK: - MKMapViewDelegate
 
         func mapView(_ map: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
-            if annotation is MKUserLocation { return nil }
+            if annotation is MKUserLocation {
+                return nil
+            }
 
             if let station = annotation as? StationAnnotation {
                 let view = map.dequeueReusableAnnotationView(withIdentifier: StationAnnotationView.reuseId, for: station) as? StationAnnotationView
@@ -617,7 +627,9 @@ struct TransitMapView: UIViewRepresentable {
 
         func mapView(_ map: MKMapView, didSelect view: MKAnnotationView) {
             // let a route stop keep its selection so its name callout stays up
-            if view.annotation is StopAnnotation { return }
+            if view.annotation is StopAnnotation {
+                return
+            }
             map.deselectAnnotation(view.annotation, animated: false)
 
             if let cluster = view.annotation as? VehicleClusterAnnotation {
@@ -776,7 +788,11 @@ class StopAnnotationView: MKAnnotationView {
             self.transform = selected ? CGAffineTransform(scaleX: 1.6, y: 1.6) : .identity
             self.pin.layer.shadowOpacity = selected ? 0.35 : 0.2
         }
-        if animated { UIView.animate(withDuration: 0.2, animations: apply) } else { apply() }
+        if animated {
+            UIView.animate(withDuration: 0.2, animations: apply)
+        } else {
+            apply()
+        }
     }
 }
 
@@ -957,9 +973,9 @@ class VehicleAnnotationView: MKAnnotationView {
 
     private static func typeLabel(_ type: Int) -> String {
         switch type {
-        case 0: "Tram"
-        case 11: "Trolleybus"
-        default: "Bus"
+        case 0: String(localized: "Tram")
+        case 11: String(localized: "Trolleybus")
+        default: String(localized: "Bus")
         }
     }
 }
@@ -1000,7 +1016,7 @@ class ClusterAnnotationView: MKAnnotationView {
         countLabel.removeFromSuperview()
 
         let count = members.count
-        accessibilityLabel = "\(count) vehicles"
+        accessibilityLabel = String(localized: "\(count) vehicles")
 
         switch count {
         case 2: configureTwoVehicles(members)

@@ -54,10 +54,10 @@ struct RouteSelection: Equatable, Identifiable {
 
     var typeLabel: String {
         switch routeType {
-        case 0: return "Tram"
-        case 3: return "Bus"
-        case 11: return "Trolleybus"
-        default: return "Bus"
+        case 0: return String(localized: "Tram")
+        case 3: return String(localized: "Bus")
+        case 11: return String(localized: "Trolleybus")
+        default: return String(localized: "Bus")
         }
     }
 }
@@ -259,7 +259,9 @@ final class MapViewModel: ObservableObject {
 
         if selection.tappedVehicleId == nil, vehicles.isEmpty {
             let active = (shapes.first(where: \.isActive) ?? shapes.first)?.coordinates ?? []
-            if !active.isEmpty { fitRegion(to: active) }
+            if !active.isEmpty {
+                fitRegion(to: active)
+            }
         }
 
         // route view (no specific bus): preload the other directions' stops so the
