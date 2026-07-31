@@ -113,18 +113,11 @@ struct SettingsView: View {
                     "Vinerea Verde — public transport in Cluj is free on Fridays."
                 )
             }
-            Toggle(isOn: .constant(false)) {
-                rowLabel(
-                    "bell.badge.fill", .pink, "Arrival alerts",
-                    "Get a heads-up before your bus reaches the stop."
-                )
-            }
-            .disabled(true)
         } header: {
             Text("Notifications")
         } footer: {
             Text(
-                "Delivered when you leave home on Friday mornings, or at 7:30 if location isn't allowed. Arrival alerts are coming soon."
+                "Delivered when you leave home on Friday mornings, or at 7:30 if location isn't allowed."
             )
         }
     }
@@ -358,15 +351,15 @@ private struct LeaveHomeUpgradeSheet: View {
                 dismiss()
             } label: {
                 Text("Enable leave-home reminders")
-                    .font(.headline)
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, DS.Space.m)
+                    .frame(height: 56)
+                    .background(Color.forRouteType(0), in: .rect(cornerRadius: DS.Radii.card))
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(.white)
-            .background(.green, in: .rect(cornerRadius: DS.Radii.badge))
+            .buttonStyle(PressScaleStyle())
             Button("Not now") { dismiss() }
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline.weight(.bold))
                 .foregroundStyle(.secondary)
                 .padding(.bottom, DS.Space.m)
         }
