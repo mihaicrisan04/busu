@@ -49,7 +49,7 @@ final class LocationService {
 
     /// Rough Cluj-Napoca bounding box — gates launch auto-centering so a user
     /// (or reviewer) outside the city never gets dumped on an empty map.
-    static func isInCluj(_ coordinate: CLLocationCoordinate2D) -> Bool {
+    nonisolated static func isInCluj(_ coordinate: CLLocationCoordinate2D) -> Bool {
         (46.70 ... 46.84).contains(coordinate.latitude)
             && (23.52 ... 23.75).contains(coordinate.longitude)
     }

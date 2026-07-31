@@ -509,16 +509,6 @@ private extension View {
     }
 }
 
-/// Gentle press-down for the primary button — scale + slight dim, snappy.
-private struct PressScaleStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(configuration.isPressed ? 0.9 : 1)
-            .animation(.snappy(duration: 0.2), value: configuration.isPressed)
-    }
-}
-
 #Preview {
     OnboardingView(onFinish: {})
         .fontDesign(.rounded)
