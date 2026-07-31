@@ -41,6 +41,35 @@ struct SettingsView: View {
                 }
             }
             .sensoryFeedback(.impact, trigger: doneFeedback)
+            // presentation modifiers live here, not on the notifications
+            // Section — Section isn't a real view, so a sheet attached there
+            // collapses the whole presentation stack when the list re-renders
+            .onChange(of: fridayReminder) { _, enabled in
+                Task {
+                    if enabled {
+                        if await NotificationService.requestAuthorization() {
+                            await NotificationService.scheduleFridayFallback()
+                            if HomeInferenceService.shared.hasAlwaysAuthorization {
+                                HomeInferenceService.shared.start()
+                            } else {
+                                showLeaveHomeUpgrade = true
+                            }
+                        } else {
+                            fridayReminder = false
+                        }
+                    } else {
+                        NotificationService.cancelFridayFallback()
+                        HomeInferenceService.shared.stop()
+                    }
+                }
+            }
+            .sheet(isPresented: $showLeaveHomeUpgrade) {
+                LeaveHomeUpgradeSheet {
+                    HomeInferenceService.shared.requestAlwaysAuthorization()
+                    HomeInferenceService.shared.start()
+                }
+                .presentationDetents([.medium])
+            }
         }
     }
 
@@ -97,32 +126,6 @@ struct SettingsView: View {
             Text(
                 "Delivered when you leave home on Friday mornings, or at 7:30 if location isn't allowed. Arrival alerts are coming soon."
             )
-        }
-        .onChange(of: fridayReminder) { _, enabled in
-            Task {
-                if enabled {
-                    if await NotificationService.requestAuthorization() {
-                        await NotificationService.scheduleFridayFallback()
-                        if HomeInferenceService.shared.hasAlwaysAuthorization {
-                            HomeInferenceService.shared.start()
-                        } else {
-                            showLeaveHomeUpgrade = true
-                        }
-                    } else {
-                        fridayReminder = false
-                    }
-                } else {
-                    NotificationService.cancelFridayFallback()
-                    HomeInferenceService.shared.stop()
-                }
-            }
-        }
-        .sheet(isPresented: $showLeaveHomeUpgrade) {
-            LeaveHomeUpgradeSheet {
-                HomeInferenceService.shared.requestAlwaysAuthorization()
-                HomeInferenceService.shared.start()
-            }
-            .presentationDetents([.medium])
         }
     }
 
