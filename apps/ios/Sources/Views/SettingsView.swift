@@ -12,6 +12,7 @@ struct SettingsView: View {
     @AppStorage("appearance") private var appearance: AppAppearance = .system
     @AppStorage("onboarded") private var onboarded = false
     @AppStorage("fridayReminder") private var fridayReminder = false
+    @State private var showLeaveHomeUpgrade = false
     @State private var doneFeedback = false
 
     var body: some View {
@@ -93,20 +94,35 @@ struct SettingsView: View {
         } header: {
             Text("Notifications")
         } footer: {
-            Text("Delivered Friday mornings at 7:30. Arrival alerts are coming soon.")
+            Text(
+                "Delivered when you leave home on Friday mornings, or at 7:30 if location isn't allowed. Arrival alerts are coming soon."
+            )
         }
         .onChange(of: fridayReminder) { _, enabled in
             Task {
                 if enabled {
                     if await NotificationService.requestAuthorization() {
                         await NotificationService.scheduleFridayFallback()
+                        if HomeInferenceService.shared.hasAlwaysAuthorization {
+                            HomeInferenceService.shared.start()
+                        } else {
+                            showLeaveHomeUpgrade = true
+                        }
                     } else {
                         fridayReminder = false
                     }
                 } else {
                     NotificationService.cancelFridayFallback()
+                    HomeInferenceService.shared.stop()
                 }
             }
+        }
+        .sheet(isPresented: $showLeaveHomeUpgrade) {
+            LeaveHomeUpgradeSheet {
+                HomeInferenceService.shared.requestAlwaysAuthorization()
+                HomeInferenceService.shared.start()
+            }
+            .presentationDetents([.medium])
         }
     }
 
@@ -158,6 +174,17 @@ struct SettingsView: View {
         /// first so the sheet is out of the way before the overlay fades in.
         private var debugSection: some View {
             Section {
+                Button {
+                    HomeInferenceService.shared.simulateFridayDeparture()
+                } label: {
+                    rowAction(
+                        rowLabel(
+                            "figure.walk.departure", .green, "Simulate Friday departure",
+                            "Run the leave-home path with a synthetic visit."
+                        ),
+                        accessory: "chevron.right"
+                    )
+                }
                 Button {
                     dismiss()
                     Task {
@@ -296,6 +323,52 @@ struct SettingsView: View {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
         return build.map { "\(version) (\($0))" } ?? version
+    }
+}
+
+/// Pre-prompt for the leave-home upgrade: explains why Always location is worth
+/// it before iOS shows its own dialog, so the system prompt never comes as a
+/// surprise. Declining simply keeps the 7:30 time-only mode.
+private struct LeaveHomeUpgradeSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let onEnable: () -> Void
+
+    var body: some View {
+        VStack(spacing: DS.Space.m) {
+            Image(systemName: "figure.walk.departure")
+                .font(.system(size: 40, weight: .semibold))
+                .foregroundStyle(.green)
+                .padding(.top, DS.Space.xl)
+            Text("Want it right when you leave home?")
+                .font(.title3.weight(.bold))
+                .multilineTextAlignment(.center)
+            Text(
+                "With Always location access, Busu learns where home is and reminds you the moment you head out on Friday — instead of at a fixed 7:30. Location never leaves your device."
+            )
+            .font(.subheadline)
+            .fontDesign(.default)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            Spacer(minLength: 0)
+            Button {
+                onEnable()
+                dismiss()
+            } label: {
+                Text("Enable leave-home reminders")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, DS.Space.m)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.white)
+            .background(.green, in: .rect(cornerRadius: DS.Radii.badge))
+            Button("Not now") { dismiss() }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.bottom, DS.Space.m)
+        }
+        .padding(.horizontal, DS.Space.xl)
+        .fontDesign(.rounded)
     }
 }
 
