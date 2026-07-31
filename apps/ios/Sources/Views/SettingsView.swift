@@ -11,7 +11,7 @@ struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @AppStorage("appearance") private var appearance: AppAppearance = .system
     @AppStorage("onboarded") private var onboarded = false
-    @AppStorage("fridayReminder") private var fridayReminder = false
+    @AppStorage(NotificationService.enabledKey) private var fridayReminder = false
     @State private var showLeaveHomeUpgrade = false
     @State private var doneFeedback = false
 
@@ -41,9 +41,8 @@ struct SettingsView: View {
                 }
             }
             .sensoryFeedback(.impact, trigger: doneFeedback)
-            // presentation modifiers live here, not on the notifications
-            // Section — Section isn't a real view, so a sheet attached there
-            // collapses the whole presentation stack when the list re-renders
+            // sheet/onChange must attach to the List — on a Section the nested
+            // presentation collapses when the list re-renders
             .onChange(of: fridayReminder) { _, enabled in
                 Task {
                     if enabled {

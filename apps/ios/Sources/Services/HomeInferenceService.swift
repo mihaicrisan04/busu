@@ -58,7 +58,7 @@ final class HomeInferenceService: NSObject, CLLocationManagerDelegate {
 
     private func evaluateDeparture(_ record: VisitRecord) {
         let lastFired = UserDefaults.standard.string(forKey: NotificationService.lastFiredKey)
-        guard UserDefaults.standard.bool(forKey: "fridayReminder"),
+        guard UserDefaults.standard.bool(forKey: NotificationService.enabledKey),
               FridayTrigger.shouldFire(now: record.departure, lastFired: lastFired),
               let home,
               home.contains(record.coordinate),
@@ -139,52 +139,52 @@ final class HomeInferenceService: NSObject, CLLocationManagerDelegate {
         from records: [VisitRecord],
         calendar: Calendar = FridayTrigger.clujCalendar
     ) -> Home? {
-        struct CellStats {
-            var hours = 0.0
-            var stays = 0
-            var latSum = 0.0, lonSum = 0.0, weight = 0.0
-        }
         var cells: [Cell: CellStats] = [:]
         for record in records {
             let hours = overnightHours(of: record, calendar: calendar)
             guard hours > 0 else { continue }
-            var stats = cells[Cell(for: record), default: CellStats()]
-            stats.hours += hours
-            stats.stays += hours >= 2 ? 1 : 0
-            stats.latSum += record.latitude * hours
-            stats.lonSum += record.longitude * hours
-            stats.weight += hours
-            cells[Cell(for: record)] = stats
+            cells[Cell(for: record), default: CellStats()].add(record, hours: hours)
         }
         guard !cells.isEmpty else { return nil }
 
-        func cluster(around cell: Cell) -> (score: Double, stays: Int, stats: CellStats) {
-            var merged = CellStats()
-            for neighbor in cell.withNeighbors() {
-                guard let stats = cells[neighbor] else { continue }
-                merged.hours += stats.hours
-                merged.stays += stats.stays
-                merged.latSum += stats.latSum
-                merged.lonSum += stats.lonSum
-                merged.weight += stats.weight
+        func cluster(around cell: Cell) -> CellStats {
+            cell.withNeighbors().reduce(into: CellStats()) { merged, neighbor in
+                cells[neighbor].map { merged.merge($0) }
             }
-            return (merged.hours, merged.stays, merged)
         }
 
-        let clusters = cells.keys.map { (cell: $0, result: cluster(around: $0)) }
-        guard let top = clusters.max(by: { $0.result.score < $1.result.score }) else { return nil }
+        let clusters = cells.keys.map { (cell: $0, stats: cluster(around: $0)) }
+        guard let top = clusters.max(by: { $0.stats.hours < $1.stats.hours }) else { return nil }
         let runnerUp = clusters
             .filter { !top.cell.withNeighbors().contains($0.cell) }
-            .map(\.result.score)
+            .map(\.stats.hours)
             .max() ?? 0
-        guard top.result.stays >= 3, top.result.score >= 2 * runnerUp else { return nil }
+        guard top.stats.stays >= 3, top.stats.hours >= 2 * runnerUp else { return nil }
+        return top.stats.home
+    }
 
-        let stats = top.result.stats
-        return Home(
-            latitude: stats.latSum / stats.weight,
-            longitude: stats.lonSum / stats.weight,
-            radius: 150
-        )
+    private struct CellStats {
+        var hours = 0.0
+        var stays = 0
+        var latSum = 0.0, lonSum = 0.0
+
+        mutating func add(_ record: VisitRecord, hours added: Double) {
+            hours += added
+            stays += added >= 2 ? 1 : 0
+            latSum += record.latitude * added
+            lonSum += record.longitude * added
+        }
+
+        mutating func merge(_ other: CellStats) {
+            hours += other.hours
+            stays += other.stays
+            latSum += other.latSum
+            lonSum += other.lonSum
+        }
+
+        var home: Home {
+            Home(latitude: latSum / hours, longitude: lonSum / hours, radius: 150)
+        }
     }
 
     /// Total overlap of the visit interval with 00:00–06:00 windows, in hours.

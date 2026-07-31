@@ -7,13 +7,12 @@ import UserNotifications
 /// the leave-home visit path. A `UserDefaults` day stamp keeps it to one per
 /// Friday. Fully on-device — no push server involved.
 enum NotificationService {
+    static let enabledKey = "fridayReminder"
     static let fallbackId = "vinerea-verde-fallback"
     static let lastFiredKey = "friday.lastFired"
 
     /// Provisional authorization delivers quietly to Notification Center with no
-    /// permission dialog — the right first ask for a low-stakes weekly reminder.
-    /// Returns whether notifications are still allowed (false = user denied).
-    @discardableResult
+    /// permission dialog. Returns false when the user has denied notifications.
     static func requestAuthorization() async -> Bool {
         let center = UNUserNotificationCenter.current()
         _ = try? await center.requestAuthorization(options: [.alert, .sound, .provisional])
@@ -75,11 +74,15 @@ enum NotificationService {
     }
 
     static func dayStamp(for date: Date = .now) -> String {
+        stampFormatter.string(from: date)
+    }
+
+    private static let stampFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
-        formatter.timeZone = TimeZone(identifier: "Europe/Bucharest")
-        return formatter.string(from: date)
-    }
+        formatter.timeZone = FridayTrigger.timeZone
+        return formatter
+    }()
 
     private static func content() -> UNNotificationContent {
         let content = UNMutableNotificationContent()

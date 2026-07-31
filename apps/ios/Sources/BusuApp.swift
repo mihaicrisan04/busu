@@ -21,7 +21,7 @@ struct BusuApp: App {
             LocalShape.self,
             ShapeCacheMetadata.self,
             LocalSchedule.self,
-            FavoriteRoute.self
+            FavoriteRoute.self,
         ])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
@@ -89,7 +89,7 @@ struct BusuApp: App {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 ConvexService.shared.startHeartbeat()
-                let enabled = UserDefaults.standard.bool(forKey: "fridayReminder")
+                let enabled = UserDefaults.standard.bool(forKey: NotificationService.enabledKey)
                 Task { await NotificationService.syncFallback(enabled: enabled) }
             } else {
                 ConvexService.shared.stopHeartbeat()

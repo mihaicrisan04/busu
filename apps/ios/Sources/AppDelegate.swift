@@ -12,7 +12,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
-        if launchOptions?[.location] != nil || UserDefaults.standard.bool(forKey: "fridayReminder") {
+        if launchOptions?[.location] != nil
+            || UserDefaults.standard.bool(forKey: NotificationService.enabledKey)
+        {
             HomeInferenceService.shared.start()
         }
         return true
