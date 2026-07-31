@@ -1,6 +1,6 @@
 # Multi-language support (Romanian + English)
 
-> **Status:** in-progress (implemented, awaiting ro review + simulator check) · **Updated:** 2026-07-31
+> **Status:** shipped · **Updated:** 2026-07-31
 
 ## Goal
 

@@ -1,6 +1,6 @@
 # Friday free-tickets notification (Vinerea Verde)
 
-> **Status:** in-progress (implemented on `mihai/vinerea-verde-notification`, PR #17 — awaiting Mihai's device pass) · **Updated:** 2026-07-31
+> **Status:** shipped · **Updated:** 2026-07-31
 
 ## Goal
 
