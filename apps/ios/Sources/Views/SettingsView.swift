@@ -2,8 +2,7 @@ import SwiftUI
 
 /// Settings sheet — minimal, grouped, native; the home for user preferences as
 /// they grow. "Detailed bus markers" is backed by Convex (`AppSettings`);
-/// appearance is device-local; notifications is an honest placeholder until the
-/// feature lands. No accounts by design — the app is anonymous, keyed by device
+/// appearance is device-local. No accounts by design — the app is anonymous, keyed by device
 /// (see .claude/plans/backlog/clerk-auth-deferred.md). Add a row by dropping it
 /// into the matching section.
 struct SettingsView: View {
@@ -12,6 +11,7 @@ struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @AppStorage("appearance") private var appearance: AppAppearance = .system
     @AppStorage("onboarded") private var onboarded = false
+    @AppStorage("fridayReminder") private var fridayReminder = false
     @State private var doneFeedback = false
 
     var body: some View {
@@ -77,6 +77,12 @@ struct SettingsView: View {
 
     private var notificationsSection: some View {
         Section {
+            Toggle(isOn: $fridayReminder) {
+                rowLabel(
+                    "leaf.fill", .green, "Friday free-ride reminder",
+                    "Vinerea Verde — public transport in Cluj is free on Fridays."
+                )
+            }
             Toggle(isOn: .constant(false)) {
                 rowLabel(
                     "bell.badge.fill", .pink, "Arrival alerts",
@@ -87,7 +93,20 @@ struct SettingsView: View {
         } header: {
             Text("Notifications")
         } footer: {
-            Text("Coming soon.")
+            Text("Delivered Friday mornings at 7:30. Arrival alerts are coming soon.")
+        }
+        .onChange(of: fridayReminder) { _, enabled in
+            Task {
+                if enabled {
+                    if await NotificationService.requestAuthorization() {
+                        await NotificationService.scheduleFridayFallback()
+                    } else {
+                        fridayReminder = false
+                    }
+                } else {
+                    NotificationService.cancelFridayFallback()
+                }
+            }
         }
     }
 

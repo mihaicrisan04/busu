@@ -88,6 +88,8 @@ struct BusuApp: App {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 ConvexService.shared.startHeartbeat()
+                let enabled = UserDefaults.standard.bool(forKey: "fridayReminder")
+                Task { await NotificationService.syncFallback(enabled: enabled) }
             } else {
                 ConvexService.shared.stopHeartbeat()
             }
