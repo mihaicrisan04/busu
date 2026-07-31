@@ -1,7 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "—": {},
     "%lld": {},
     "%lld min": {
       "extractionState": "manual",
@@ -166,17 +165,6 @@
         }
       }
     },
-    "© 2026 · Made in Cluj": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "© 2026 · Făcut în Cluj"
-          }
-        }
-      }
-    },
     "About": {
       "extractionState": "manual",
       "localizations": {
@@ -210,6 +198,17 @@
         }
       }
     },
+    "Allow location access": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permite accesul la localizare"
+          }
+        }
+      }
+    },
     "Appearance": {
       "extractionState": "manual",
       "localizations": {
@@ -228,28 +227,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Orele de sosire sunt estimative"
-          }
-        }
-      }
-    },
-    "arriving now": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sosește acum"
-          }
-        }
-      }
-    },
-    "at the stop": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "la stație"
           }
         }
       }
@@ -394,17 +371,6 @@
         }
       }
     },
-    "departs from": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "pleacă din"
-          }
-        }
-      }
-    },
     "Departs from": {
       "extractionState": "manual",
       "localizations": {
@@ -445,17 +411,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gata"
-          }
-        }
-      }
-    },
-    "Enable leave-home reminders": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activează memento la plecare"
           }
         }
       }
@@ -544,39 +499,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ora"
-          }
-        }
-      }
-    },
-    "in": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "în"
-          }
-        }
-      }
-    },
-    "leaves at:": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "pleacă la:"
-          }
-        }
-      }
-    },
-    "less": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "mai puțin"
           }
         }
       }
@@ -670,39 +592,6 @@
         }
       }
     },
-    "min": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "min"
-          }
-        }
-      }
-    },
-    "minute": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "minut"
-          }
-        }
-      }
-    },
-    "minutes": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "minute"
-          }
-        }
-      }
-    },
     "Minutes": {
       "extractionState": "manual",
       "localizations": {
@@ -721,6 +610,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lun–Vin"
+          }
+        }
+      }
+    },
+    "NONE TODAY": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NIMIC AZI"
           }
         }
       }
@@ -758,17 +658,6 @@
         }
       }
     },
-    "No line “%@”": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nicio linie „%@”"
-          }
-        }
-      }
-    },
     "No line matches those keys. Try different ones.": {
       "extractionState": "manual",
       "localizations": {
@@ -780,13 +669,13 @@
         }
       }
     },
-    "no more today": {
+    "No line “%@”": {
       "extractionState": "manual",
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "nu mai sunt azi"
+            "value": "Nicio linie „%@”"
           }
         }
       }
@@ -824,17 +713,6 @@
         }
       }
     },
-    "NONE TODAY": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "NIMIC AZI"
-          }
-        }
-      }
-    },
     "Not now": {
       "extractionState": "manual",
       "localizations": {
@@ -857,17 +735,6 @@
         }
       }
     },
-    "now": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "acum"
-          }
-        }
-      }
-    },
     "Open Settings": {
       "extractionState": "manual",
       "localizations": {
@@ -879,17 +746,6 @@
         }
       }
     },
-    "Opens in browser": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se deschide în browser"
-          }
-        }
-      }
-    },
     "Opens Mail": {
       "extractionState": "manual",
       "localizations": {
@@ -897,6 +753,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deschide Mail"
+          }
+        }
+      }
+    },
+    "Opens in browser": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se deschide în browser"
           }
         }
       }
@@ -968,6 +835,17 @@
       "extractionState": "manual",
       "shouldTranslate": false
     },
+    "SCHEDULED": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PROGRAMAT"
+          }
+        }
+      }
+    },
     "Sat": {
       "extractionState": "manual",
       "localizations": {
@@ -981,17 +859,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Saturday"
-          }
-        }
-      }
-    },
-    "SCHEDULED": {
-      "extractionState": "manual",
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PROGRAMAT"
           }
         }
       }
@@ -1335,7 +1202,7 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Îl vrei exact când pleci de acasă?"
+            "value": "Vrei notificarea fix când pleci de acasă?"
           }
         }
       }
@@ -1346,11 +1213,144 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cu acces Permanent la localizare, Busu învață unde e acasă și îți amintește chiar în momentul în care pleci vineri — nu la o oră fixă, 7:30. Localizarea nu părăsește niciodată dispozitivul."
+            "value": "Cu localizarea pe „Întotdeauna”, Busu învață singur unde e acasă și îți trimite notificarea vineri chiar când ieși pe ușă — nu la o oră fixă. Localizarea rămâne doar pe telefonul tău."
           }
         }
       }
-    }
+    },
+    "arriving now": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sosește acum"
+          }
+        }
+      }
+    },
+    "at the stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "la stație"
+          }
+        }
+      }
+    },
+    "departs from": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pleacă din"
+          }
+        }
+      }
+    },
+    "in": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "în"
+          }
+        }
+      }
+    },
+    "leaves at:": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pleacă la:"
+          }
+        }
+      }
+    },
+    "less": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mai puțin"
+          }
+        }
+      }
+    },
+    "min": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "min"
+          }
+        }
+      }
+    },
+    "minute": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "minut"
+          }
+        }
+      }
+    },
+    "minutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "minute"
+          }
+        }
+      }
+    },
+    "no more today": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nu mai sunt azi"
+          }
+        }
+      }
+    },
+    "now": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "acum"
+          }
+        }
+      }
+    },
+    "© 2026 · Made in Cluj": {
+      "extractionState": "manual",
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "© 2026 · Făcut în Cluj"
+          }
+        }
+      }
+    },
+    "—": {}
   },
   "version": "1.0"
 }

@@ -352,7 +352,7 @@ private struct LeaveHomeUpgradeSheet: View {
                 onEnable()
                 dismiss()
             } label: {
-                Text("Enable leave-home reminders")
+                Text("Allow location access")
                     .font(.title3.weight(.bold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
