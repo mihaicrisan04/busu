@@ -8,8 +8,6 @@ struct DialPad: View {
     let onKey: (String) -> Void
     let onDelete: () -> Void
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
-
     var body: some View {
         VStack(spacing: 8) {
             if !letterKeys.isEmpty {
@@ -22,16 +20,24 @@ struct DialPad: View {
                     }
                 }
             }
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(1 ... 9, id: \.self) { digit in
-                    DialKey(label: "\(digit)") { onKey("\(digit)") }
+            // eager Grid, not LazyVGrid — the pad must animate in/out as one
+            // unit; lazy cells pop in row by row mid-transition
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                GridRow { digit(1); digit(2); digit(3) }
+                GridRow { digit(4); digit(5); digit(6) }
+                GridRow { digit(7); digit(8); digit(9) }
+                GridRow {
+                    Color.clear.frame(height: DialKey.height)
+                    digit(0)
+                    DialKey(systemImage: "delete.left", action: onDelete)
+                        .accessibilityLabel("Delete")
                 }
-                Color.clear.frame(height: DialKey.height)
-                DialKey(label: "0") { onKey("0") }
-                DialKey(systemImage: "delete.left", action: onDelete)
-                    .accessibilityLabel("Delete")
             }
         }
+    }
+
+    private func digit(_ d: Int) -> some View {
+        DialKey(label: "\(d)") { onKey("\(d)") }
     }
 }
 

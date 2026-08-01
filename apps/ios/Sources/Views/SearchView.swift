@@ -22,6 +22,14 @@ struct SearchView: View {
     /// The only non-digit prefixes Cluj line short names actually use.
     private let letterKeys = ["B", "M", "N", "P", "S"]
 
+    /// Fast ease-out for the dial show/hide — it must keep up with the scroll
+    /// gesture, not trail it on a long spring.
+    private let dialAnimation: Animation = .easeOut(duration: 0.2)
+
+    /// How far above the results' top edge rows stay visible while fading —
+    /// roughly the status-bar strip.
+    private let statusBarFade: CGFloat = 64
+
     var body: some View {
         VStack(spacing: 0) {
             results
@@ -45,7 +53,7 @@ struct SearchView: View {
         .background(Color(.systemGroupedBackground))
         .onChange(of: query) { _, newValue in
             if newValue.isEmpty {
-                withAnimation(DS.Motion.snappy) { dialHidden = false }
+                withAnimation(dialAnimation) { dialHidden = false }
             }
         }
         .fullScreenCover(item: $selected) { selection in
@@ -86,8 +94,20 @@ struct SearchView: View {
         .onScrollPhaseChange { _, newPhase, context in
             let scrollable = context.geometry.contentSize.height > context.geometry.containerSize.height
             if newPhase == .interacting, scrollable {
-                withAnimation(DS.Motion.snappy) { dialHidden = true }
+                withAnimation(dialAnimation) { dialHidden = true }
             }
+        }
+        .scrollClipDisabled()
+        // rows keep drawing above the top edge — under the status bar — and
+        // dissolve there instead of hard-clipping; the mask re-clips every
+        // other edge
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                    .frame(height: statusBarFade)
+                Color.black
+            }
+            .padding(.top, -statusBarFade)
         }
     }
 
@@ -137,7 +157,7 @@ struct SearchView: View {
             .padding(.vertical, 12)
             .contentShape(.rect)
             .onTapGesture {
-                withAnimation(DS.Motion.snappy) { dialHidden = false }
+                withAnimation(dialAnimation) { dialHidden = false }
             }
     }
 
