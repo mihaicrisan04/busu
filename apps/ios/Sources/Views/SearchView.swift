@@ -16,16 +16,21 @@ struct SearchView: View {
     @State private var query = ""
     @State private var selected: RouteSelection?
     @State private var closeFeedback = false
+    /// Scrolling the results tucks the dial away (keyboard-style) so the list
+    /// gets the height; tapping the query bar — or clearing the query — brings
+    /// it back.
+    @State private var dialHidden = false
 
     /// The only non-digit prefixes Cluj line short names actually use.
     private let letterKeys = ["B", "M", "N", "P", "S"]
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                results
-                Divider()
-                queryBar
+        VStack(spacing: 0) {
+            closeHeader
+            results
+            Divider()
+            queryBar
+            if !dialHidden {
                 DialPad(
                     letterKeys: letterKeys,
                     onKey: { query.append($0) },
@@ -36,21 +41,14 @@ struct SearchView: View {
                     }
                 )
                 .padding(.horizontal)
-                .padding(.bottom, 12)
+                .padding(.bottom, DS.Space.s)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("Search")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        closeFeedback.toggle()
-                        onClose()
-                    } label: {
-                        Image(systemName: "xmark")
-                    }
-                    .accessibilityLabel("Close search")
-                }
+        }
+        .background(Color(.systemGroupedBackground))
+        .onChange(of: query) { _, newValue in
+            if newValue.isEmpty {
+                withAnimation(DS.Motion.snappy) { dialHidden = false }
             }
         }
         .fullScreenCover(item: $selected) { selection in
@@ -66,6 +64,29 @@ struct SearchView: View {
         .sensoryFeedback(.selection, trigger: selected?.routeId)
         .sensoryFeedback(.impact, trigger: closeFeedback)
         .fontDesign(.rounded)
+    }
+
+    // MARK: - Header (no nav bar — the results clip crisply at the top edge
+
+    // instead of ghosting under bar material)
+
+    private var closeHeader: some View {
+        HStack {
+            Spacer()
+            Button {
+                closeFeedback.toggle()
+                onClose()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 32, height: 32)
+                    .background(Color(.systemGray6), in: .circle)
+            }
+            .accessibilityLabel("Close search")
+        }
+        .padding(.horizontal)
+        .padding(.vertical, DS.Space.xs)
     }
 
     // MARK: - Results
@@ -89,6 +110,12 @@ struct SearchView: View {
             .padding()
         }
         .frame(maxHeight: .infinity)
+        .onScrollPhaseChange { _, newPhase, context in
+            let scrollable = context.geometry.contentSize.height > context.geometry.containerSize.height
+            if newPhase == .interacting, scrollable {
+                withAnimation(DS.Motion.snappy) { dialHidden = true }
+            }
+        }
     }
 
     /// Favourites also appear under "All lines", so a bare routeId would repeat
@@ -141,6 +168,10 @@ struct SearchView: View {
             }
             .padding(.horizontal)
             .padding(.vertical, 12)
+            .contentShape(.rect)
+            .onTapGesture {
+                withAnimation(DS.Motion.snappy) { dialHidden = false }
+            }
     }
 
     // MARK: - Matching
