@@ -1,8 +1,8 @@
 # Android app — port of the iOS app (Kotlin + Compose + Mapbox)
 
-> **Status:** in-progress (implementation complete, blocked-on mapbox-token + emulator verification) · **Updated:** 2026-08-01
+> **Status:** in-review (PR #20) · **Updated:** 2026-08-01
 
-Implemented 2026-08-01 on `mihai/android-app` (worktree `busu-cluj-android`): all phases through integration; builds green, 61 unit tests pass. Outstanding: MAPBOX_ACCESS_TOKEN in `apps/android/local.properties`, manual emulator pass, re-home RollingNumber/BusuIcons into design/, "detailed bus markers" server-synced setting, PR.
+Implemented 2026-08-01 on `mihai/android-app` (worktree `busu-cluj-android`), PR #20 → develop. Emulator-verified: live vehicles glide, sheets, search, settings, onboarding, themes; token set locally. Follow-ups after merge: re-home RollingNumber/BusuIcons into design/, "detailed bus markers" server-synced setting, fling-past-peek sheet close, shared-axis LineDetail transition, predictive-back animations, themed launcher icon, home-inference exploration (no CLVisit on Android).
 
 ## Goal
 
