@@ -1,0 +1,201 @@
+package com.mihaicrisan.busucluj.map.cluster
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private const val ORIGIN_LAT = 46.77
+private const val ORIGIN_LON = 23.59
+private const val SCALE = 1000.0
+
+private data class Dot(
+    override val id: String,
+    override val lat: Double,
+    override val lon: Double,
+) : ClusterItem
+
+/** Builds a dot that lands on exactly ([x], [y]) under [projection]. */
+private fun dot(id: String, x: Double, y: Double) =
+    Dot(id, ORIGIN_LAT - y / SCALE, ORIGIN_LON + x / SCALE)
+
+private val projection = Projection { lat, lon ->
+    ScreenPoint((lon - ORIGIN_LON) * SCALE, (ORIGIN_LAT - lat) * SCALE)
+}
+
+class VehicleClusterEngineTests {
+    private val engine = VehicleClusterEngine()
+    private val viewport = ScreenRect(0.0, 0.0, 400.0, 800.0)
+
+    private fun cluster(items: List<Dot>, selectedId: String? = null) =
+        engine.clusterItems(items, projection, viewport, selectedId)
+
+    private fun ids(items: List<Dot>, selectedId: String? = null) =
+        cluster(items, selectedId).map { it.id }
+
+    private fun memberIds(node: ClusterNode<Dot>) =
+        (node as ClusterNode.Cluster).members.map { it.id }
+
+    @Test
+    fun emptyInputProducesNothing() {
+        assertEquals(emptyList<ClusterNode<Dot>>(), cluster(emptyList()))
+    }
+
+    @Test
+    fun absorbsNearbyItems() {
+        val nodes = cluster(listOf(dot("a", 100.0, 100.0), dot("b", 140.0, 140.0)))
+        assertEquals(listOf("c-a"), nodes.map { it.id })
+        assertEquals(listOf("a", "b"), memberIds(nodes[0]))
+    }
+
+    @Test
+    fun leavesDistantItemsAlone() {
+        assertEquals(
+            listOf("v-a", "v-b"),
+            ids(listOf(dot("a", 100.0, 100.0), dot("b", 300.0, 300.0))),
+        )
+    }
+
+    @Test
+    fun radiusBoundary() {
+        assertEquals(
+            listOf("c-a"),
+            ids(listOf(dot("a", 100.0, 100.0), dot("b", 175.9, 100.0))),
+        )
+        assertEquals(
+            listOf("v-a", "v-b"),
+            ids(listOf(dot("a", 100.0, 100.0), dot("b", 176.1, 100.0))),
+        )
+    }
+
+    @Test
+    fun clusterKeepsLowestMemberId() {
+        val nodes = cluster(
+            listOf(dot("c", 100.0, 100.0), dot("a", 110.0, 110.0), dot("b", 120.0, 120.0)),
+        )
+        assertEquals(listOf("c-a"), nodes.map { it.id })
+        assertEquals(listOf("a", "b", "c"), memberIds(nodes[0]))
+    }
+
+    @Test
+    fun clusterIdSurvivesMovementAcrossTicks() {
+        val tick1 = cluster(listOf(dot("a", 100.0, 100.0), dot("b", 130.0, 130.0)))
+        val tick2 = cluster(listOf(dot("a", 104.0, 97.0), dot("b", 128.0, 133.0)))
+        assertEquals(tick1.map { it.id }, tick2.map { it.id })
+
+        // a newcomer with a higher id joins without renaming the cluster
+        val tick3 = cluster(
+            listOf(dot("a", 104.0, 97.0), dot("b", 128.0, 133.0), dot("z", 120.0, 120.0)),
+        )
+        assertEquals(listOf("c-a"), tick3.map { it.id })
+        assertEquals(listOf("a", "b", "z"), memberIds(tick3[0]))
+    }
+
+    @Test
+    fun inputOrderDoesNotChangeTheLayout() {
+        val items = listOf(
+            dot("b", 100.0, 100.0),
+            dot("d", 320.0, 400.0),
+            dot("a", 130.0, 120.0),
+            dot("c", 350.0, 430.0),
+        )
+        val expected = cluster(items.sortedBy { it.id })
+        assertEquals(expected, cluster(items.reversed()))
+        assertEquals(expected, cluster(items.shuffled()))
+        assertEquals(listOf("c-a", "c-c"), expected.map { it.id })
+    }
+
+    @Test
+    fun seedsStayMoreThanARadiusApart() {
+        // b is within reach of a, c is within reach of b but not of the seed a
+        val nodes = cluster(
+            listOf(dot("a", 0.0, 100.0), dot("b", 70.0, 100.0), dot("c", 140.0, 100.0)),
+        )
+        assertEquals(listOf("c-a", "v-c"), nodes.map { it.id })
+        assertEquals(listOf("a", "b"), memberIds(nodes[0]))
+    }
+
+    @Test
+    fun selectedItemNeverClusters() {
+        val nodes = cluster(
+            listOf(dot("a", 100.0, 100.0), dot("b", 110.0, 110.0), dot("c", 120.0, 120.0)),
+            selectedId = "b",
+        )
+        assertEquals(listOf("c-a", "v-b"), nodes.map { it.id })
+        assertEquals(listOf("a", "c"), memberIds(nodes[0]))
+    }
+
+    @Test
+    fun selectedItemSurvivesCulling() {
+        val nodes = cluster(
+            listOf(dot("a", 100.0, 100.0), dot("b", 5000.0, 5000.0)),
+            selectedId = "b",
+        )
+        assertEquals(listOf("v-a", "v-b"), nodes.map { it.id })
+    }
+
+    @Test
+    fun keepsItemsInsideTheGrownViewport() {
+        // viewport is 400x800, so the cull rect spans -200..600 by -400..1200
+        assertEquals(
+            listOf("v-a", "v-b", "v-c"),
+            ids(listOf(dot("a", 200.0, 400.0), dot("b", 500.0, 400.0), dot("c", -150.0, 1100.0))),
+        )
+    }
+
+    @Test
+    fun dropsItemsBeyondTheGrownViewport() {
+        assertEquals(
+            listOf("v-a"),
+            ids(listOf(dot("a", 200.0, 400.0), dot("b", 700.0, 400.0), dot("c", 200.0, 1300.0))),
+        )
+    }
+
+    @Test
+    fun degenerateViewportSkipsClustering() {
+        val items = listOf(dot("a", 100.0, 100.0), dot("b", 110.0, 110.0), dot("z", 9000.0, 9000.0))
+        val nodes = engine.clusterItems(items, projection, ScreenRect(0.0, 0.0, 0.0, 800.0))
+        assertEquals(listOf("v-a", "v-b", "v-z"), nodes.map { it.id })
+    }
+
+    @Test
+    fun clusterSitsAtTheCentreOfItsMembers() {
+        val nodes = cluster(listOf(dot("a", 100.0, 100.0), dot("b", 100.0, 140.0)))
+        val centre = nodes[0] as ClusterNode.Cluster
+        val point = projection.toScreen(centre.lat, centre.lon)
+        assertEquals(100.0, point.x, 1e-6)
+        // averaging happens in Mercator, so the centre drifts a hair poleward
+        assertEquals(120.0, point.y, 0.05)
+    }
+
+    @Test
+    fun clusterRadiusIsScreenSpaceSoZoomChangesGrouping() {
+        val items = listOf(dot("a", 0.0, 0.0), dot("b", 200.0, 0.0))
+        val zoomedOut = Projection { lat, lon ->
+            val point = projection.toScreen(lat, lon)
+            ScreenPoint(point.x / 4, point.y / 4)
+        }
+        assertEquals(listOf("v-a", "v-b"), cluster(items).map { it.id })
+        assertEquals(
+            listOf("c-a"),
+            engine.clusterItems(items, zoomedOut, viewport).map { it.id },
+        )
+    }
+
+    @Test
+    fun customRadiusIsHonoured() {
+        val items = listOf(dot("a", 100.0, 100.0), dot("b", 200.0, 100.0))
+        assertEquals(listOf("v-a", "v-b"), cluster(items).map { it.id })
+        assertEquals(
+            listOf("c-a"),
+            VehicleClusterEngine(clusterRadius = 150.0)
+                .clusterItems(items, projection, viewport).map { it.id },
+        )
+    }
+
+    @Test
+    fun culledItemsNeverJoinAVisibleCluster() {
+        val nodes = cluster(listOf(dot("a", 590.0, 100.0), dot("b", 630.0, 100.0)))
+        assertEquals(listOf("v-a"), nodes.map { it.id })
+        assertTrue(nodes[0] is ClusterNode.Solo)
+    }
+}
