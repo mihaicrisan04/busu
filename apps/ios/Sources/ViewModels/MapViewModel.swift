@@ -156,11 +156,19 @@ final class MapViewModel: ObservableObject {
     }
 
     /// The sheet's stop view opened (centre + activate its pin) or closed (nil —
-    /// clear the active pin, don't move the map).
+    /// clear the pin and restore the pre-stop view: the tapped bus if there is
+    /// one, otherwise the whole route).
     func focusStop(_ stop: PlainStopWithTime?) {
         focusedStopId = stop?.stopId
         if let stop {
             center(on: CLLocationCoordinate2D(latitude: stop.stopLat, longitude: stop.stopLon))
+        } else if let vehicle = selectedVehicle {
+            center(on: vehicle.coordinate)
+        } else {
+            let active = (routeShapes.first(where: \.isActive) ?? routeShapes.first)?.coordinates ?? []
+            if !active.isEmpty {
+                fitRegion(to: active)
+            }
         }
     }
 

@@ -57,10 +57,12 @@ struct SearchView: View {
                 .padding(.horizontal)
                 .padding(.bottom, DS.Space.s)
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { dialHeight = $0 }
-                // follow the finger: slide down and give the freed height back
-                // to the results while the drag is live
-                .offset(y: dialDrag)
-                .padding(.bottom, -dialDrag)
+                // the slot shrinks with the drag while the pad stays anchored to
+                // its top: keys track the finger 1:1 (layout already moves the
+                // slot down), the overflow clips at the bottom edge, and the
+                // freed height goes back to the results live
+                .frame(height: dialHeight == 0 ? nil : max(dialHeight - dialDrag, 0), alignment: .top)
+                .clipped()
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -81,11 +83,11 @@ struct SearchView: View {
         }
         .sensoryFeedback(.selection, trigger: query)
         .sensoryFeedback(.selection, trigger: selected?.routeId)
-        // soft thunk whenever the dial settles hidden/shown (chevron key, drag
-        // commit, scroll tuck, raise), and a tick when a live drag crosses the
+        // barely-there taps: when the dial settles hidden/shown (chevron key,
+        // drag commit, scroll tuck, raise), and when a live drag crosses the
         // commit threshold either way — but not on the post-release reset
-        .sensoryFeedback(.impact(weight: .light), trigger: dialHidden)
-        .sensoryFeedback(.selection, trigger: dragPastBreakpoint) { _, _ in dialDrag > 0 }
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.4), trigger: dialHidden)
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.3), trigger: dragPastBreakpoint) { _, _ in dialDrag > 0 }
         .fontDesign(.rounded)
     }
 
