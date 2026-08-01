@@ -121,6 +121,7 @@ struct RouteSheet: View {
             .toolbar { toolbar }
             // map focus + active pin follow the viewed stop (and clear on back)
             .onChange(of: selectedStop) { _, stop in onFocusStop(stop) }
+            .overlay(alignment: .bottomTrailing) { floatingMapButton }
         }
     }
 
@@ -148,30 +149,35 @@ struct RouteSheet: View {
             timetableSection(dir)
         case .schedules: // reading the schedule → timetable above stops
             nextDeparturesSection(dir)
-            viewOnMapButton
             timetableSection(dir)
             stopsSection(dir)
         }
     }
 
-    /// Flat solid-fill CTA to the live map — the deliberate one-tap path there
-    /// now that tapping a line anywhere opens this detail instead.
+    /// Floating glass capsule to the live map — anchored bottom-trailing so the
+    /// jump is one tap away at any scroll depth. Hidden while a stop's arrivals
+    /// are open (that context has its own focus).
     @ViewBuilder
-    private var viewOnMapButton: some View {
-        if source != .map, let onShowMap {
+    private var floatingMapButton: some View {
+        if source != .map, let onShowMap, selectedStop == nil {
             Button(action: onShowMap) {
                 HStack(spacing: DS.Space.s) {
                     Image(systemName: "map.fill")
-                    Text("View on map")
+                        .foregroundStyle(selection.color)
+                    Text("Map")
+                        .foregroundStyle(.primary)
                 }
                 .font(.headline)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, DS.Space.card)
-                .background(selection.color, in: .rect(cornerRadius: DS.Radii.card))
-                .contentShape(.rect)
+                .padding(.horizontal, DS.Space.l)
+                .frame(height: 48)
+                .contentShape(.capsule)
             }
             .buttonStyle(PressScaleStyle())
+            .modifier(GlassCapsule())
+            .transition(.opacity)
+            .padding(.horizontal)
+            .padding(.bottom, DS.Space.l)
+            .accessibilityLabel("View on map")
         }
     }
 

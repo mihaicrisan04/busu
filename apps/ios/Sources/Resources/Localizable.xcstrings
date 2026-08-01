@@ -581,7 +581,6 @@
       }
     },
     "Map" : {
-      "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
@@ -589,7 +588,8 @@
             "value" : "Hartă"
           }
         }
-      }
+      },
+      "extractionState" : "manual"
     },
     "Maybe later" : {
       "extractionState" : "manual",
