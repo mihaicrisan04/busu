@@ -19,7 +19,7 @@ struct MapScreen: View {
     @State private var pendingArrival: StopArrival?
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack(alignment: .topLeading) {
             TransitMapView(
                 vehicles: mapVM.vehicles,
                 selectedVehicleId: mapVM.selection?.tappedVehicleId,
@@ -37,9 +37,9 @@ struct MapScreen: View {
             )
             .ignoresSafeArea()
 
-            // profile shares the controls' top inset (8) so they line up
+            // settings shares the controls' top inset (8) so they line up
             settingsButton
-                .padding(.trailing, 16)
+                .padding(.leading, 16)
                 .padding(.top, 8)
                 .sheet(isPresented: $showSettings) {
                     SettingsView()

@@ -41,8 +41,8 @@ struct TransitMapView: UIViewRepresentable {
         return map
     }
 
-    /// Native compass rose + a circular glass location button, stacked top-left
-    /// (top inset matches the profile button so they line up).
+    /// Native compass rose + a circular glass location button, stacked top-right
+    /// (top inset matches the settings button so they line up).
     private func addControls(to map: MKMapView, coordinator: Coordinator) {
         let compass = MKCompassButton(mapView: map)
         compass.compassVisibility = .visible
@@ -57,7 +57,7 @@ struct TransitMapView: UIViewRepresentable {
         map.addSubview(stack)
 
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: map.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: map.safeAreaLayoutGuide.trailingAnchor, constant: -16),
             stack.topAnchor.constraint(equalTo: map.safeAreaLayoutGuide.topAnchor, constant: 8)
         ])
     }
