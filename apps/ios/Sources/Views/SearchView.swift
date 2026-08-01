@@ -3,14 +3,18 @@ import SwiftUI
 /// Dial-a-line search shown in the bottom-right search tab. A keypad builds a
 /// query; matching lines update live above it as premium tappable cards.
 /// Matching is fuzzy and order-independent — typing "31M" finds "M31". Picking a
-/// line hands it back via `onSelect`; the parent switches to the map.
+/// line opens its detail cover in place (same as the Schedules tab), so closing
+/// it returns to the query; "View on map" inside the cover jumps to the map.
 struct SearchView: View {
     @EnvironmentObject private var repository: TransitDataRepository
     @EnvironmentObject private var favorites: FavoritesManager
-    let onSelect: (LocalRoute) -> Void
+    /// "View on map" tapped inside the detail cover — the cover is already
+    /// dismissed; the host switches to the map with the line selected.
+    let onShowMap: (RouteSelection) -> Void
     let onClose: () -> Void
 
     @State private var query = ""
+    @State private var selected: RouteSelection?
     @State private var closeFeedback = false
 
     /// The only non-digit prefixes Cluj line short names actually use.
@@ -49,7 +53,17 @@ struct SearchView: View {
                 }
             }
         }
+        .fullScreenCover(item: $selected) { selection in
+            LineDetailView(
+                selection: selection,
+                onShowMap: { selection in
+                    selected = nil // dismiss the cover stack before leaving the tab
+                    onShowMap(selection)
+                }
+            ) { selected = nil }
+        }
         .sensoryFeedback(.selection, trigger: query)
+        .sensoryFeedback(.selection, trigger: selected?.routeId)
         .sensoryFeedback(.impact, trigger: closeFeedback)
         .fontDesign(.rounded)
     }
@@ -82,7 +96,7 @@ struct SearchView: View {
     /// while scrolling. The section prefix keeps every row id unique.
     private func cards(_ routes: [LocalRoute], section: String) -> some View {
         ForEach(routes.map { CardEntry(id: "\(section)-\($0.routeId)", route: $0) }) { entry in
-            LineCard(route: entry.route) { onSelect(entry.route) }
+            LineCard(route: entry.route) { selected = RouteSelection(route: entry.route) }
         }
     }
 

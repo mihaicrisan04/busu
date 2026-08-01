@@ -9,7 +9,8 @@ enum AppTab: Hashable {
 
 /// Root navigation: native `TabView` with Map + Schedules, plus a separated search
 /// tab (`role: .search`) that the system pins to the bottom-right on iOS 26.
-/// Picking a line in search jumps to the map and selects it.
+/// Tapping a line anywhere opens its detail cover; "View on map" in that cover
+/// lands here — switch to the map with the line selected.
 struct AppTabView: View {
     @EnvironmentObject private var repository: TransitDataRepository
     @StateObject private var mapVM = MapViewModel()
@@ -21,20 +22,14 @@ struct AppTabView: View {
                 MapScreen(mapVM: mapVM)
             }
             Tab("Schedules", systemImage: "clock.fill", value: AppTab.schedules) {
-                SchedulesView()
+                SchedulesView(onShowMap: showOnMap)
             }
             // News tab hidden until the feature is developed.
             // Tab("News", systemImage: "newspaper.fill", value: AppTab.news) {
             //     NewsView()
             // }
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
-                SearchView(
-                    onSelect: { route in
-                        mapVM.selectLine(route)
-                        selectedTab = .map
-                    },
-                    onClose: { selectedTab = .map }
-                )
+                SearchView(onShowMap: showOnMap, onClose: { selectedTab = .map })
             }
         }
         .sensoryFeedback(.selection, trigger: selectedTab)
@@ -42,5 +37,12 @@ struct AppTabView: View {
             mapVM.bind(to: repository)
             repository.start()
         }
+    }
+
+    private func showOnMap(_ selection: RouteSelection) {
+        if let route = repository.route(for: selection.routeId) {
+            mapVM.selectLine(route)
+        }
+        selectedTab = .map
     }
 }

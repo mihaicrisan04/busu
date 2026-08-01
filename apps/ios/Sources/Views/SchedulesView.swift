@@ -16,6 +16,10 @@ private struct LineEntry: Identifiable {
 }
 
 struct SchedulesView: View {
+    /// "View on map" tapped inside the detail cover — the cover is already
+    /// dismissed; the host switches to the map with the line selected.
+    let onShowMap: (RouteSelection) -> Void
+
     @EnvironmentObject private var repository: TransitDataRepository
     @EnvironmentObject private var favorites: FavoritesManager
     @StateObject private var vm = SchedulesViewModel()
@@ -35,7 +39,14 @@ struct SchedulesView: View {
             .navigationTitle("Schedules")
         }
         .fullScreenCover(item: $selected) { entry in
-            LineDetailView(selection: entry.selection, initialDirection: entry.direction) { selected = nil }
+            LineDetailView(
+                selection: entry.selection,
+                initialDirection: entry.direction,
+                onShowMap: { selection in
+                    selected = nil // dismiss the cover stack before leaving the tab
+                    onShowMap(selection)
+                }
+            ) { selected = nil }
         }
         .task {
             vm.bind(repository: repository)
