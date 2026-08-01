@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_vehicle_content_description">Line %1$s</string>
+    <string name="map_cluster_content_description">%1$d vehicles</string>
+    <string name="map_locate_me">Show my location</string>
+    <string name="map_open_settings">Settings</string>
+</resources>

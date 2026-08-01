@@ -1,0 +1,286 @@
+package com.mihaicrisan.busucluj.map
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
+import com.mihaicrisan.busucluj.design.Busu
+import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.Nunito
+import com.mihaicrisan.busucluj.design.TransitMode
+import com.mihaicrisan.busucluj.design.iconRes
+import com.mihaicrisan.busucluj.feature.schedules.transitMode
+
+/** How solo bus pins are drawn (a user setting on iOS). */
+enum class VehiclePinStyle { MINIMAL, DETAILED }
+
+/**
+ * Shared dot styling, mirroring iOS's `DotStyle`: theme-aware chip surfaces plus
+ * the thin "lit" rim — highlighted at the top, faint dark at the bottom. Markers
+ * are the one place the flat-surface rule bends, exactly as it does on iOS: over
+ * photographic map tiles a dot needs an edge to read as an object.
+ */
+object DotStyle {
+    val background: Color
+        @Composable @ReadOnlyComposable
+        get() = if (isSystemInDarkTheme()) Color(0xFF333333) else Color.White
+
+    val countBackground: Color
+        @Composable @ReadOnlyComposable
+        get() = if (isSystemInDarkTheme()) Color(0xFF525252) else Color(0xFF8F8F8F)
+
+    val litRim: Brush
+        @Composable @ReadOnlyComposable
+        get() {
+            val dark = isSystemInDarkTheme()
+            return Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (dark) 0.18f else 0.5f),
+                    Color.White.copy(alpha = 0f),
+                    Color.Black.copy(alpha = if (dark) 0.04f else 0.10f),
+                ),
+            )
+        }
+}
+
+@Composable
+private fun Modifier.dotChip(shape: Shape, fill: Color): Modifier =
+    background(fill, shape).border(1.dp, DotStyle.litRim, shape)
+
+/** Blend toward black — the dimmed outer ring of a selected minimal dot. */
+private fun Color.darkened(amount: Float) =
+    copy(red = red * (1 - amount), green = green * (1 - amount), blue = blue * (1 - amount))
+
+private const val SELECTED_SCALE = 1.2f
+
+/**
+ * A live bus. Unselected it is a neutral chip carrying the line number in the
+ * mode colour; selected it inverts into a solid mode-coloured chip with white
+ * content and grows — both animated, so a selection change reads as motion.
+ */
+@Composable
+fun VehicleChip(
+    vehicle: Vehicle,
+    style: VehiclePinStyle,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val mode = transitMode(vehicle.routeType)
+    val color = Busu.colors.forMode(mode)
+    val neutral = DotStyle.background
+    val scale by animateFloatAsState(
+        targetValue = if (selected) SELECTED_SCALE else 1f,
+        animationSpec = tween(DS.Motion.QuickMillis),
+        label = "vehicleChipScale",
+    )
+    val content by animateColorAsState(
+        targetValue = if (selected) Color.White else color,
+        animationSpec = tween(DS.Motion.QuickMillis),
+        label = "vehicleChipContent",
+    )
+    val description = stringResource(R.string.map_vehicle_content_description, vehicle.routeShortName)
+
+    Box(modifier = modifier.scale(scale).semanticLabel(description)) {
+        when (style) {
+            VehiclePinStyle.MINIMAL -> MinimalChip(vehicle.routeShortName, color, neutral, content, selected)
+            VehiclePinStyle.DETAILED -> DetailedChip(vehicle.routeShortName, mode, color, neutral, content, selected)
+        }
+    }
+}
+
+/** Circle with the line number; when selected the ring darkens around a
+ *  full-colour core — iOS's "container in container" look. */
+@Composable
+private fun MinimalChip(
+    shortName: String,
+    color: Color,
+    neutral: Color,
+    contentColor: Color,
+    selected: Boolean,
+) {
+    val outer by animateColorAsState(
+        targetValue = if (selected) color.darkened(0.14f) else neutral,
+        animationSpec = tween(DS.Motion.QuickMillis),
+        label = "minimalChipOuter",
+    )
+    val inner by animateColorAsState(
+        targetValue = if (selected) color else neutral,
+        animationSpec = tween(DS.Motion.QuickMillis),
+        label = "minimalChipInner",
+    )
+    Box(
+        modifier = Modifier.requiredSize(36.dp).dotChip(CircleShape, outer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(modifier = Modifier.requiredSize(30.dp).background(inner, CircleShape))
+        MarkerLabel(shortName, contentColor, 13.sp)
+    }
+}
+
+/** Rounded rect with a mode glyph beside the number. */
+@Composable
+private fun DetailedChip(
+    shortName: String,
+    mode: TransitMode,
+    color: Color,
+    neutral: Color,
+    contentColor: Color,
+    selected: Boolean,
+) {
+    val shape = RoundedCornerShape(DS.Radii.pill)
+    val fill by animateColorAsState(
+        targetValue = if (selected) color else neutral,
+        animationSpec = tween(DS.Motion.QuickMillis),
+        label = "detailedChipFill",
+    )
+    Row(
+        modifier = Modifier.height(30.dp).dotChip(shape, fill).padding(horizontal = DS.Space.s),
+        horizontalArrangement = Arrangement.spacedBy(DS.Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(mode.iconRes),
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(16.dp),
+        )
+        MarkerLabel(shortName, contentColor, 13.sp)
+    }
+}
+
+@Composable
+private fun MarkerLabel(text: String, color: Color, size: TextUnit) {
+    Text(
+        text = text,
+        color = color,
+        fontFamily = Nunito,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = size,
+        maxLines = 1,
+    )
+}
+
+private fun Modifier.semanticLabel(label: String) =
+    clearAndSetSemantics { contentDescription = label }
+
+/**
+ * A cluster of buses: their line numbers as overlapping bubbles. Two and three
+ * members get hand-placed arrangements; beyond that a loose 2x2 grid whose last
+ * slot becomes a "+N" badge.
+ */
+@Composable
+fun ClusterBubbles(members: List<Vehicle>, modifier: Modifier = Modifier) {
+    val description = stringResource(R.string.map_cluster_content_description, members.size)
+    val frame = modifier.semanticLabel(description)
+    when (members.size) {
+        2 -> Box(frame.requiredSize(52.dp, 36.dp)) {
+            Bubble(members[0], 28.dp, (-2).dp, 2.dp)
+            Bubble(members[1], 28.dp, 24.dp, (-2).dp)
+        }
+        3 -> Box(frame.requiredSize(56.dp, 48.dp)) {
+            Bubble(members[0], 26.dp, 15.dp, 0.dp)
+            Bubble(members[1], 26.dp, 0.dp, 20.dp)
+            Bubble(members[2], 26.dp, 30.dp, 18.dp)
+        }
+        else -> Box(frame.requiredSize(60.dp)) { ClusterGrid(members) }
+    }
+}
+
+/** Bubble slots for the 2x2 grid, with iOS's slight per-slot jitter baked in. */
+private val GridSlots = listOf(
+    5.dp to 7.dp,
+    35.dp to 5.dp,
+    6.dp to 36.dp,
+    34.dp to 34.dp,
+)
+
+@Composable
+private fun BoxScope.ClusterGrid(members: List<Vehicle>) {
+    val total = members.size
+    val dots = if (total <= 4) total else 3
+    members.take(dots).forEachIndexed { index, member ->
+        Bubble(member, 26.dp, GridSlots[index].first, GridSlots[index].second)
+    }
+    if (total > 4) {
+        val remaining = total - 3
+        Box(
+            modifier = Modifier
+                .offset(GridSlots[3].first, GridSlots[3].second)
+                .requiredSize(26.dp)
+                .dotChip(CircleShape, DotStyle.countBackground),
+            contentAlignment = Alignment.Center,
+        ) {
+            MarkerLabel("+$remaining", Color.White, if (remaining >= 100) 8.sp else 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun Bubble(vehicle: Vehicle, size: Dp, x: Dp, y: Dp) {
+    Box(
+        modifier = Modifier
+            .offset(x, y)
+            .requiredSize(size)
+            .dotChip(CircleShape, DotStyle.background),
+        contentAlignment = Alignment.Center,
+    ) {
+        MarkerLabel(vehicle.routeShortName, Busu.colors.forMode(transitMode(vehicle.routeType)), 11.sp)
+    }
+}
+
+private const val ACTIVE_STOP_SCALE = 1.6f
+
+/**
+ * A stop on the selected route: a small chip in the route colour. The focused one
+ * scales up, mirroring the active pin on iOS.
+ */
+@Composable
+fun StopChip(color: Color, active: Boolean, name: String, modifier: Modifier = Modifier) {
+    val scale by animateFloatAsState(
+        targetValue = if (active) ACTIVE_STOP_SCALE else 1f,
+        animationSpec = tween(DS.Motion.QuickMillis),
+        label = "stopChipScale",
+    )
+    Box(
+        modifier = modifier
+            .semanticLabel(name)
+            .scale(scale)
+            .requiredSize(14.dp)
+            .dotChip(RoundedCornerShape(4.dp), color),
+    )
+}

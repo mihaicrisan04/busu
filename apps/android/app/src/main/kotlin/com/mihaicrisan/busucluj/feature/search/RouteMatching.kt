@@ -50,7 +50,7 @@ object RouteMatching {
 }
 
 /** Case-insensitive and digit-run aware, so "9" sorts before "10". */
-private object NaturalOrder : Comparator<String> {
+object NaturalOrder : Comparator<String> {
     override fun compare(a: String, b: String): Int {
         var i = 0
         var j = 0
