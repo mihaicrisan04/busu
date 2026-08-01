@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Setări</string>
+    <string name="settings_done">Gata</string>
+
+    <string name="settings_section_appearance">Aspect</string>
+    <string name="settings_appearance">Aspect</string>
+    <string name="settings_appearance_system">Sistem</string>
+    <string name="settings_appearance_light">Luminos</string>
+    <string name="settings_appearance_dark">Întunecat</string>
+    <string name="settings_appearance_footer">Tema este salvată pe acest dispozitiv.</string>
+
+    <string name="settings_section_notifications">Notificări</string>
+    <string name="settings_vinerea_verde">Notificare Vinerea Verde</string>
+    <string name="settings_vinerea_verde_subtitle">Vinerea Verde: transportul public în Cluj este gratuit vinerea.</string>
+    <string name="settings_vinerea_verde_footer">Trimis în fiecare vineri la 7:30 dimineața.</string>
+
+    <string name="settings_section_support">Asistență</string>
+    <string name="settings_report_bug">Raportează o problemă</string>
+    <string name="settings_report_bug_subtitle">Spune-ne ce nu a mers.</string>
+    <string name="settings_report_bug_email">support@busu-cluj.app</string>
+    <string name="settings_report_bug_email_subject">Busu Cluj bug report</string>
+    <string name="settings_report_bug_email_body">\n\nVersiune aplicație: %1$s</string>
+    <string name="settings_get_help">Obține ajutor</string>
+    <string name="settings_get_help_subtitle">Vizitează pagina de asistență.</string>
+
+    <string name="settings_section_about">Despre</string>
+    <string name="settings_version">Versiune</string>
+    <string name="settings_privacy">Politica de confidențialitate</string>
+    <string name="settings_terms">Termeni și condiții</string>
+    <string name="settings_soon">În curând</string>
+
+    <string name="settings_footer_name">Busu Cluj</string>
+    <string name="settings_footer_source">Date live de la Tranzy · CTP Cluj-Napoca</string>
+    <string name="settings_footer_credit">© 2026 · Făcut în Cluj</string>
+
+    <string name="settings_opens_in_browser">Se deschide în browser</string>
+    <string name="settings_opens_mail">Deschide Mail</string>
+</resources>

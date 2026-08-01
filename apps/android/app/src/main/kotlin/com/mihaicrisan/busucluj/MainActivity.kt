@@ -4,26 +4,28 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import com.mihaicrisan.busucluj.design.BusuTheme
+import com.mihaicrisan.busucluj.ui.BusuApp
 
 class MainActivity : ComponentActivity() {
+    private val graph get() = (application as BusuApplication).graph
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            BusuTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                        Text(text = "Busu")
-                    }
-                }
-            }
+            BusuApp(graph = graph)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        graph.repository.start()
+        graph.convex.startHeartbeat()
+    }
+
+    override fun onStop() {
+        graph.convex.stopHeartbeat()
+        graph.repository.stop()
+        super.onStop()
     }
 }
