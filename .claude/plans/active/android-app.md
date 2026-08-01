@@ -1,6 +1,8 @@
 # Android app — port of the iOS app (Kotlin + Compose + Mapbox)
 
-> **Status:** in-progress · **Updated:** 2026-08-01
+> **Status:** in-progress (implementation complete, blocked-on mapbox-token + emulator verification) · **Updated:** 2026-08-01
+
+Implemented 2026-08-01 on `mihai/android-app` (worktree `busu-cluj-android`): all phases through integration; builds green, 61 unit tests pass. Outstanding: MAPBOX_ACCESS_TOKEN in `apps/android/local.properties`, manual emulator pass, re-home RollingNumber/BusuIcons into design/, "detailed bus markers" server-synced setting, PR.
 
 ## Goal
 
