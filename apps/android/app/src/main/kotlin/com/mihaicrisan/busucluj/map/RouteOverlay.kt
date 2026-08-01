@@ -8,11 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import com.mapbox.bindgen.DataRef
 import com.mapbox.geojson.Feature
 import com.mapbox.geojson.LineString
-import com.mapbox.maps.Image
 import com.mapbox.maps.MapboxDelicateApi
 import com.mapbox.maps.extension.compose.MapboxMapComposable
 import com.mapbox.maps.extension.compose.style.BooleanValue
@@ -20,8 +19,6 @@ import com.mapbox.maps.extension.compose.style.ColorValue
 import com.mapbox.maps.extension.compose.style.DoubleValue
 import com.mapbox.maps.extension.compose.style.StyleImage
 import com.mapbox.maps.extension.compose.style.layers.ImageValue
-import com.mapbox.maps.extension.compose.style.layers.generated.CircleLayer
-import com.mapbox.maps.extension.compose.style.layers.generated.CircleLayerState
 import com.mapbox.maps.extension.compose.style.layers.generated.LineCapValue
 import com.mapbox.maps.extension.compose.style.layers.generated.LineJoinValue
 import com.mapbox.maps.extension.compose.style.layers.generated.LineLayer
@@ -32,6 +29,7 @@ import com.mapbox.maps.extension.compose.style.layers.generated.SymbolPlacementV
 import com.mapbox.maps.extension.compose.style.sources.GeoJSONData
 import com.mapbox.maps.extension.compose.style.sources.generated.GeoJsonSourceState
 import com.mapbox.maps.extension.compose.style.sources.generated.rememberGeoJsonSourceState
+import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.model.Coordinate
 
@@ -169,28 +167,25 @@ private fun arrowImage(density: Float): StyleImage {
         },
         paint,
     )
-    return StyleImage(imageId = "busu-route-arrow", image = bitmap.toMapboxImage(), scale = density)
+    return bitmap.asStyleImage("busu-route-arrow", density)
 }
 
-private fun Bitmap.toMapboxImage(): Image {
-    val ref = DataRef.allocateNative(byteCount)
-    copyPixelsToBuffer(ref.buffer)
-    ref.buffer.rewind()
-    return Image(width, height, ref)
-}
-
-private const val STATION_RADIUS = 4.0
-private const val SELECTED_STATION_RADIUS = STATION_RADIUS * 1.6
+private const val SELECTED_STATION_SCALE = 1.6
 
 /**
- * The city-wide stop layer — faint dots, only drawn zoomed in with no route
- * selected. Rendered as a style layer rather than one view per stop: there are
- * ~900 of them and a few hundred can be on screen at once.
+ * The city-wide stop layer — neutral badges with a white transit glyph, only
+ * drawn zoomed in with no route selected. Two rasterized icons carry the whole
+ * layer: there are ~900 stops and a few hundred can be on screen at once, which
+ * is far too many view annotations.
+ *
+ * The unselected layer lets Mapbox collide badges away when they crowd, the way
+ * MapKit thins low-priority pins on iOS; the focused one is a layer of its own so
+ * it draws larger, on top, and is never culled.
  */
 @Composable
 @MapboxMapComposable
 @OptIn(MapboxDelicateApi::class)
-internal fun StationDots(stations: List<PlainStop>, selectedStopId: Int?, color: Color, ringColor: Color) {
+internal fun StationBadges(stations: List<PlainStop>, selectedStopId: Int?, fill: Color, dark: Boolean) {
     val source = rememberGeoJsonSourceState(sourceId = "busu-stations")
     val selectedSource = rememberGeoJsonSourceState(sourceId = "busu-station-selected")
 
@@ -201,26 +196,42 @@ internal fun StationDots(stations: List<PlainStop>, selectedStopId: Int?, color:
         selectedSource.setPoints(stations.filter { it.stopId == selectedStopId }.map { it.coordinate })
     }
 
-    CircleLayer(
+    val context = LocalContext.current
+    val density = LocalDensity.current.density
+    // the id carries the theme: the style caches images by id, so a light badge
+    // would otherwise survive the switch to dark
+    val badge = remember(context, density, dark, fill) {
+        stationBadge(
+            context = context,
+            imageId = "busu-station-badge-${if (dark) "dark" else "light"}",
+            fill = fill,
+            glyphRes = R.drawable.ic_mode_bus,
+            dark = dark,
+            density = density,
+        )
+    }
+
+    SymbolLayer(
         sourceState = source,
         layerId = "busu-stations-layer",
-        circleLayerState = remember(color, ringColor) { stationCircleState(color, ringColor, STATION_RADIUS) },
+        symbolLayerState = remember(badge) { stationBadgeState(badge, scale = 1.0, alwaysVisible = false) },
     )
-    CircleLayer(
+    SymbolLayer(
         sourceState = selectedSource,
         layerId = "busu-station-selected-layer",
-        circleLayerState = remember(color, ringColor) {
-            stationCircleState(color, ringColor, SELECTED_STATION_RADIUS)
+        symbolLayerState = remember(badge) {
+            stationBadgeState(badge, scale = SELECTED_STATION_SCALE, alwaysVisible = true)
         },
     )
 }
 
-private fun stationCircleState(color: Color, ringColor: Color, radius: Double) = CircleLayerState().apply {
-    circleColor = ColorValue(color)
-    circleRadius = DoubleValue(radius)
-    circleStrokeColor = ColorValue(ringColor)
-    circleStrokeWidth = DoubleValue(1.5)
-}
+private fun stationBadgeState(badge: StyleImage, scale: Double, alwaysVisible: Boolean) =
+    SymbolLayerState().apply {
+        iconImage = ImageValue(badge)
+        iconSize = DoubleValue(scale)
+        iconAllowOverlap = BooleanValue(alwaysVisible)
+        iconIgnorePlacement = BooleanValue(alwaysVisible)
+    }
 
 private fun GeoJsonSourceState.setPoints(coordinates: List<Coordinate>) {
     data = GeoJSONData(coordinates.map { Feature.fromGeometry(it.toPoint()) })

@@ -79,7 +79,8 @@ fun MapScreen(
         if (granted) tracking = tracking.next() else onLocationDenied()
     }
 
-    val selectionColor = state.selection?.let { Busu.colors.forMode(transitMode(it.routeType)) }
+    val selectionMode = state.selection?.let { transitMode(it.routeType) }
+    val selectionColor = selectionMode?.let { Busu.colors.forMode(it) }
 
     Box(modifier = modifier.fillMaxSize()) {
         MapboxTransitMap(
@@ -88,6 +89,7 @@ fun MapScreen(
             routeShapes = state.routeShapes,
             routeStops = state.routeStops,
             selectionColor = selectionColor,
+            selectionMode = selectionMode,
             stations = stations,
             selectedStopId = state.focusedStopId,
             region = region,

@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -56,18 +57,27 @@ enum class VehiclePinStyle { MINIMAL, DETAILED }
  * photographic map tiles a dot needs an edge to read as an object.
  */
 object DotStyle {
+    /**
+     * Whether the app is painting its dark palette — read off the theme in scope,
+     * not `isSystemInDarkTheme()`, because the appearance setting can override the
+     * system and the map has to follow the app, not the OS.
+     */
+    val isDark: Boolean
+        @Composable @ReadOnlyComposable
+        get() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
     val background: Color
         @Composable @ReadOnlyComposable
-        get() = if (isSystemInDarkTheme()) Color(0xFF333333) else Color.White
+        get() = if (isDark) Color(0xFF333333) else Color.White
 
     val countBackground: Color
         @Composable @ReadOnlyComposable
-        get() = if (isSystemInDarkTheme()) Color(0xFF525252) else Color(0xFF8F8F8F)
+        get() = if (isDark) Color(0xFF525252) else Color(0xFF8F8F8F)
 
     val litRim: Brush
         @Composable @ReadOnlyComposable
         get() {
-            val dark = isSystemInDarkTheme()
+            val dark = isDark
             return Brush.verticalGradient(
                 listOf(
                     Color.White.copy(alpha = if (dark) 0.18f else 0.5f),
@@ -271,12 +281,24 @@ private fun Bubble(vehicle: Vehicle, size: Dp, x: Dp, y: Dp) {
 
 private const val ACTIVE_STOP_SCALE = 1.6f
 
+/** Chip edge and glyph size, mirroring iOS's 14 pt stop pin and its 2.5 pt inset.
+ *  Kept in step with the rasterized station badge in `MarkerBadges.kt`. */
+private val STOP_CHIP_SIZE = 14.dp
+private val STOP_GLYPH_SIZE = 9.dp
+
 /**
- * A stop on the selected route: a small chip in the route colour. The focused one
+ * A stop on the selected route: a chip in the route colour carrying a white
+ * transit glyph — the badge every native map uses to mark a stop. The focused one
  * scales up, mirroring the active pin on iOS.
  */
 @Composable
-fun StopChip(color: Color, active: Boolean, name: String, modifier: Modifier = Modifier) {
+fun StopChip(
+    color: Color,
+    mode: TransitMode,
+    active: Boolean,
+    name: String,
+    modifier: Modifier = Modifier,
+) {
     val scale by animateFloatAsState(
         targetValue = if (active) ACTIVE_STOP_SCALE else 1f,
         animationSpec = tween(DS.Motion.QuickMillis),
@@ -287,8 +309,16 @@ fun StopChip(color: Color, active: Boolean, name: String, modifier: Modifier = M
             modifier = Modifier
                 .padding(MARKER_BLEED)
                 .scale(scale)
-                .requiredSize(14.dp)
+                .requiredSize(STOP_CHIP_SIZE)
                 .dotChip(RoundedCornerShape(4.dp), color),
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(mode.iconRes),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.requiredSize(STOP_GLYPH_SIZE),
+            )
+        }
     }
 }

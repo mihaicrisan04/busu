@@ -3,7 +3,6 @@ package com.mihaicrisan.busucluj.map
 import android.os.SystemClock
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -58,6 +57,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.map.cluster.Projection
 import com.mihaicrisan.busucluj.map.cluster.ScreenPoint
 import com.mihaicrisan.busucluj.map.cluster.ScreenRect
@@ -105,6 +105,7 @@ fun MapboxTransitMap(
     routeShapes: List<RouteShape>,
     routeStops: List<PlainStopWithTime>,
     selectionColor: Color?,
+    selectionMode: TransitMode?,
     stations: List<PlainStop>,
     selectedStopId: Int?,
     region: MapRegion,
@@ -122,7 +123,7 @@ fun MapboxTransitMap(
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
-    val darkTheme = isSystemInDarkTheme()
+    val darkTheme = DotStyle.isDark
 
     val mapViewportState = rememberMapViewportState()
     val mapState = rememberMapState()
@@ -216,8 +217,8 @@ fun MapboxTransitMap(
     }
 
     val routeColor = selectionColor ?: MaterialTheme.colorScheme.primary
-    val stationColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val stationRing = DotStyle.background
+    val routeMode = selectionMode ?: TransitMode.BUS
+    val stationFill = MaterialTheme.colorScheme.onSurfaceVariant
     val onStationHit by rememberUpdatedState(onStationTap)
     val stationClick = remember(camera, density) {
         object : OnMapClickListener {
@@ -238,13 +239,16 @@ fun MapboxTransitMap(
             color = routeColor,
             splitIndex = splitIndexFor(routeShapes, vehicles, selectedVehicleId),
         )
-        StationDots(visibleStations, selectedStopId, stationColor, stationRing)
+        StationBadges(visibleStations, selectedStopId, stationFill, darkTheme)
 
         routeStops.forEach { stop ->
             key(stop.stopId) {
-                MarkerAnnotation({ stop.coordinate }) {
+                // a stop badge sits centred on its coordinate; only vehicles and
+                // clusters stand above theirs, exactly as on iOS
+                MarkerAnnotation({ stop.coordinate }, anchor = ViewAnnotationAnchor.CENTER) {
                     StopChip(
                         color = routeColor,
+                        mode = routeMode,
                         active = stop.stopId == selectedStopId,
                         name = stop.stopName,
                         modifier = Modifier.noRippleClickable { onStopTap(stop) },
@@ -324,6 +328,7 @@ private fun TransitMapStyle(dark: Boolean) {
 private fun MarkerAnnotation(
     coordinate: () -> Coordinate,
     priority: Long = 0,
+    anchor: ViewAnnotationAnchor = ViewAnnotationAnchor.BOTTOM,
     content: @Composable @UiComposable () -> Unit,
 ) {
     ViewAnnotation(
@@ -333,7 +338,7 @@ private fun MarkerAnnotation(
             allowOverlapWithPuck(true)
             ignoreCameraPadding(true)
             priority(priority)
-            annotationAnchor { anchor(ViewAnnotationAnchor.BOTTOM) }
+            annotationAnchor { anchor(anchor) }
         },
         content = content,
     )
