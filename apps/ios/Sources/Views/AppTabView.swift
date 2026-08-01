@@ -43,6 +43,7 @@ struct AppTabView: View {
         if let route = repository.route(for: selection.routeId) {
             mapVM.selectLine(route)
         }
+        mapVM.routeDetent = MapViewModel.lowDetent // keep the framed route visible
         selectedTab = .map
     }
 }

@@ -18,6 +18,10 @@ struct SearchView: View {
     /// gets the height; tapping the query bar — or clearing the query — brings
     /// it back.
     @State private var dialHidden = false
+    /// Live drag offset while pulling the dial down from the query bar; the pad
+    /// follows the finger and commits or springs back on release.
+    @State private var dialDrag: CGFloat = 0
+    @State private var dialHeight: CGFloat = 0
 
     /// The only non-digit prefixes Cluj line short names actually use.
     private let letterKeys = ["B", "M", "N", "P", "S"]
@@ -50,6 +54,11 @@ struct SearchView: View {
                 )
                 .padding(.horizontal)
                 .padding(.bottom, DS.Space.s)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { dialHeight = $0 }
+                // follow the finger: slide down and give the freed height back
+                // to the results while the drag is live
+                .offset(y: dialDrag)
+                .padding(.bottom, -dialDrag)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -162,8 +171,35 @@ struct SearchView: View {
             .onTapGesture {
                 withAnimation(dialAnimation) { dialHidden = false }
             }
+            .gesture(dialDragGesture)
             .accessibilityAddTraits(.isButton)
             .accessibilityHint("Shows the keypad")
+    }
+
+    /// Drag the query bar to move the dial like the system keyboard: down past
+    /// half the pad's height (or a quick flick) tucks it away, anything less
+    /// springs back; a short upward pull raises it while hidden.
+    private var dialDragGesture: some Gesture {
+        DragGesture(minimumDistance: 5)
+            .onChanged { value in
+                if dialHidden {
+                    if value.translation.height < -24 {
+                        withAnimation(dialAnimation) { dialHidden = false }
+                    }
+                } else {
+                    dialDrag = max(value.translation.height, 0)
+                }
+            }
+            .onEnded { value in
+                guard !dialHidden else { return }
+                let flungDown = value.velocity.height > 500
+                withAnimation(dialAnimation) {
+                    if dialDrag > dialHeight / 2 || flungDown {
+                        dialHidden = true
+                    }
+                    dialDrag = 0
+                }
+            }
     }
 
     // MARK: - Matching

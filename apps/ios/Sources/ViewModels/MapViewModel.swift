@@ -88,6 +88,13 @@ final class MapViewModel: ObservableObject {
         span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
     )
 
+    /// The route sheet's smallest detent — leaves the fitted polyline visible.
+    static let lowDetent: PresentationDetent = .height(220)
+
+    /// Detent of the map's route sheet. Owned here so "view on map" can start
+    /// the sheet low instead of half-covering the route it just framed.
+    @Published var routeDetent: PresentationDetent = .medium
+
     /// One gentle auto-center on the user per launch (gated on a Cluj fix).
     var didAutoCenterOnUser = false
 
@@ -186,6 +193,11 @@ final class MapViewModel: ObservableObject {
     private func select(_ newSelection: RouteSelection) {
         loadTask?.cancel()
         fitToShapeOnLoad = false
+        // each newly opened line/bus starts at medium ("view on map" lowers it
+        // after); re-selecting the same line keeps the user's detent
+        if selection?.id != newSelection.id {
+            routeDetent = .medium
+        }
         selection = newSelection
         bundle = nil
         routeShapes = []
