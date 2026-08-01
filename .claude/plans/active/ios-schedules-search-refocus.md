@@ -98,6 +98,23 @@ All paths under `apps/ios/Sources/`.
    into one component; have `RouteMatching`'s "shared" claim actually be true
    or fix its doc comment.
 
+## Phase 1 status — implemented (2026-08-01, branch `mihai/ios-schedules-search-refocus`)
+
+All five steps committed, each builds clean (`mise run ios:build`). Deviations
+from the spec, decided during implementation:
+
+- **Search dropped the whole nav bar**, not just the title — the results
+  ScrollView now clips at its own top edge, which kills the ghosting at the
+  source (no bar material to scroll under). The X close moved to a compact
+  header row (32pt circle, top-trailing).
+- **Dial collapse** uses `onScrollPhaseChange` (iOS 18): hides on `.interacting`
+  only when the content actually overflows; returns on query-bar tap or when
+  the query empties. Slide-down + fade transition.
+- **Dial tightened**: keys 54→46pt, gaps 10→8, key font 24→22.
+- Bonus dedupe: `FavoritesManager.favoriteIds` for the favourites-first splits.
+
+Simulator checklist not yet run — user eyeballs it next.
+
 ## Phase 2 — nearby lines on the board (separate PR, after phase 1)
 
 - Nearest N stops within a radius of the user (from in-memory `allStops`) →
