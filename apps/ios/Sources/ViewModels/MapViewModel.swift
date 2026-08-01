@@ -88,11 +88,24 @@ final class MapViewModel: ObservableObject {
         span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
     )
 
+    /// The route sheet's smallest detent — leaves the fitted polyline visible.
+    static let lowDetent: PresentationDetent = .height(220)
+
+    /// Detent of the map's route sheet. Owned here so "view on map" can start
+    /// the sheet low instead of half-covering the route it just framed.
+    @Published var routeDetent: PresentationDetent = .medium
+
     /// One gentle auto-center on the user per launch (gated on a Cluj fix).
     var didAutoCenterOnUser = false
 
     private weak var repository: TransitDataRepository?
     private var loadTask: Task<Void, Never>?
+    /// Set by `selectLine` — fit the region to the full route shape when it
+    /// loads, even if the line has live vehicles.
+    private var fitToShapeOnLoad = false
+    /// The stop the sheet is viewing — kept whole (not just the id) so a detent
+    /// change can re-centre on it without a lookup.
+    private var focusedStop: PlainStopWithTime?
 
     func bind(to repository: TransitDataRepository) {
         self.repository = repository
@@ -131,14 +144,12 @@ final class MapViewModel: ObservableObject {
         // with no live vehicle the map fits to the shape once it loads
     }
 
-    /// Picking a line from search: select it with no bus chosen (shows the line's
-    /// general schedule) and centre on a live vehicle if one is running.
+    /// "View on map" from a line detail: select the line with no bus chosen and
+    /// fit the map to its whole polyline once the shape loads — never zoomed in
+    /// on one vehicle or end of the route.
     func selectLine(_ route: LocalRoute) {
-        let liveVehicle = repository?.vehicles.first { $0.routeId == route.routeId }
         select(RouteSelection(route: route))
-        if let liveVehicle {
-            center(on: liveVehicle.coordinate)
-        }
+        fitToShapeOnLoad = true
     }
 
     /// The bus's direction (live bus) or direction 0 (route view) — where the
@@ -148,11 +159,33 @@ final class MapViewModel: ObservableObject {
     }
 
     /// The sheet's stop view opened (centre + activate its pin) or closed (nil —
-    /// clear the active pin, don't move the map).
+    /// clear the pin and restore the pre-stop view: the tapped bus if there is
+    /// one, otherwise the whole route).
     func focusStop(_ stop: PlainStopWithTime?) {
         focusedStopId = stop?.stopId
-        if let stop {
+        focusedStop = stop
+        reframeCurrentFocus()
+    }
+
+    /// The sheet moved to another detent — the visible map strip changed size,
+    /// so re-frame whatever is in focus for it.
+    func detentChanged() {
+        guard selection != nil else { return }
+        reframeCurrentFocus()
+    }
+
+    /// Centre/fit the current focus for the visible strip: the viewed stop,
+    /// else the tapped bus, else the whole route.
+    private func reframeCurrentFocus() {
+        if let stop = focusedStop {
             center(on: CLLocationCoordinate2D(latitude: stop.stopLat, longitude: stop.stopLon))
+        } else if let vehicle = selectedVehicle {
+            center(on: vehicle.coordinate)
+        } else {
+            let active = (routeShapes.first(where: \.isActive) ?? routeShapes.first)?.coordinates ?? []
+            if !active.isEmpty {
+                fitRegion(to: active)
+            }
         }
     }
 
@@ -177,6 +210,7 @@ final class MapViewModel: ObservableObject {
         stopRoutes = [:]
         schedule = []
         focusedStopId = nil
+        focusedStop = nil
         isLoadingDetails = false
     }
 
@@ -184,6 +218,12 @@ final class MapViewModel: ObservableObject {
 
     private func select(_ newSelection: RouteSelection) {
         loadTask?.cancel()
+        fitToShapeOnLoad = false
+        // each newly opened line/bus starts at medium ("view on map" lowers it
+        // after); re-selecting the same line keeps the user's detent
+        if selection?.id != newSelection.id {
+            routeDetent = .medium
+        }
         selection = newSelection
         bundle = nil
         routeShapes = []
@@ -192,6 +232,7 @@ final class MapViewModel: ObservableObject {
         stopRoutes = [:]
         schedule = []
         focusedStopId = nil
+        focusedStop = nil
         isLoadingDetails = true
 
         loadTask = Task {
@@ -257,11 +298,12 @@ final class MapViewModel: ObservableObject {
         guard !Task.isCancelled else { return }
         routeShapes = shapes
 
-        if selection.tappedVehicleId == nil, vehicles.isEmpty {
+        if fitToShapeOnLoad || (selection.tappedVehicleId == nil && vehicles.isEmpty) {
             let active = (shapes.first(where: \.isActive) ?? shapes.first)?.coordinates ?? []
             if !active.isEmpty {
                 fitRegion(to: active)
             }
+            fitToShapeOnLoad = false
         }
 
         // route view (no specific bus): preload the other directions' stops so the
@@ -310,9 +352,17 @@ final class MapViewModel: ObservableObject {
 
     // MARK: - Region
 
+    /// Fraction of the screen the route sheet covers at its current detent —
+    /// all centering math frames targets in the visible strip above it.
+    private var sheetCoverage: Double {
+        routeDetent == Self.lowDetent ? 0.25 : 0.5
+    }
+
     private func center(on coordinate: CLLocationCoordinate2D) {
         let zoomSpan = 0.01
-        let offsetLat = zoomSpan * 0.35
+        // shift the map centre south so the target sits in the middle of the
+        // strip the sheet leaves visible
+        let offsetLat = zoomSpan * sheetCoverage / 2
 
         region = MKCoordinateRegion(
             center: CLLocationCoordinate2D(
@@ -330,13 +380,17 @@ final class MapViewModel: ObservableObject {
               let minLon = shape.map(\.longitude).min(),
               let maxLon = shape.map(\.longitude).max() else { return }
 
+        // widen the span so the whole shape fits in the strip above the sheet,
+        // and shift the centre south so the shape occupies that strip
+        let coverage = sheetCoverage
+        let latDelta = ((maxLat - minLat) * 1.3 + 0.005) / (1 - coverage)
         region = MKCoordinateRegion(
             center: CLLocationCoordinate2D(
-                latitude: (minLat + maxLat) / 2,
+                latitude: (minLat + maxLat) / 2 - latDelta * coverage / 2,
                 longitude: (minLon + maxLon) / 2
             ),
             span: MKCoordinateSpan(
-                latitudeDelta: (maxLat - minLat) * 1.3 + 0.005,
+                latitudeDelta: latDelta,
                 longitudeDelta: (maxLon - minLon) * 1.3 + 0.005
             )
         )

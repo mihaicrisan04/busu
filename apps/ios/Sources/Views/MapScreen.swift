@@ -13,14 +13,13 @@ struct MapScreen: View {
     @State private var showSettings = false
     @State private var location = LocationService()
     @State private var showLocationDeniedAlert = false
-    @State private var routeDetent: PresentationDetent = .medium
     @State private var selectedStation: PlainStop?
     /// An arrival tapped in the station sheet — selected once the sheet dismisses,
     /// so the route sheet doesn't fight the station sheet's dismissal.
     @State private var pendingArrival: StopArrival?
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack(alignment: .topLeading) {
             TransitMapView(
                 vehicles: mapVM.vehicles,
                 selectedVehicleId: mapVM.selection?.tappedVehicleId,
@@ -38,9 +37,9 @@ struct MapScreen: View {
             )
             .ignoresSafeArea()
 
-            // profile shares the controls' top inset (8) so they line up
+            // settings shares the controls' top inset (8) so they line up
             settingsButton
-                .padding(.trailing, 16)
+                .padding(.leading, 16)
                 .padding(.top, 8)
                 .sheet(isPresented: $showSettings) {
                     SettingsView()
@@ -64,12 +63,9 @@ struct MapScreen: View {
                 onClose: { selectedStation = nil }
             )
         }
-        // each newly opened line/bus starts at medium
-        .onChange(of: mapVM.selection?.id) { _, id in
-            if id != nil {
-                routeDetent = .medium
-            }
-        }
+        // dragging the sheet to another detent re-frames the focus for the
+        // strip of map it leaves visible
+        .onChange(of: mapVM.routeDetent) { _, _ in mapVM.detentChanged() }
         .onAppear { location.start() }
         .onDisappear { location.stop() }
         .onChange(of: location.latest) { _, fix in
@@ -183,7 +179,7 @@ struct MapScreen: View {
             )
             .id(selection.routeId)
             .fontDesign(.rounded)
-            .presentationDetents([.height(220), .medium, .large], selection: $routeDetent)
+            .presentationDetents([MapViewModel.lowDetent, .medium, .large], selection: $mapVM.routeDetent)
             .presentationDragIndicator(.visible)
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             // dismiss only via the sheet's X button (drag still resizes between detents)

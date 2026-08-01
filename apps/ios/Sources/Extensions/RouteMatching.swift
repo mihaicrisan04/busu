@@ -1,7 +1,7 @@
 import Foundation
 
-/// Fuzzy, order-independent line matching shared by the Search and Schedules
-/// tabs — typing "31M" finds "M31".
+/// Fuzzy, order-independent line matching for the Search tab — typing "31M"
+/// finds "M31".
 enum RouteMatching {
     /// Routes whose short name contains every query character (any order),
     /// ranked by relevance then natural order. Empty query → input unchanged.

@@ -50,6 +50,9 @@ final class LineDetailViewModel: ObservableObject {
 struct LineDetailView: View {
     let selection: RouteSelection
     var initialDirection: Int = 0
+    /// "View on map" tapped — the host dismisses the whole cover stack and lands
+    /// the map on this line. Passed down unchanged to nested connection covers.
+    var onShowMap: ((RouteSelection) -> Void)?
     let onClose: () -> Void
 
     @EnvironmentObject private var repository: TransitDataRepository
@@ -79,6 +82,7 @@ struct LineDetailView: View {
                 )
             },
             onClose: onClose,
+            onShowMap: onShowMap.map { show in { show(selection) } },
             onSelectRoute: { routeId in
                 if let route = repository.route(for: routeId) {
                     connection = RouteSelection(route: route)
@@ -98,7 +102,7 @@ struct LineDetailView: View {
         .task { await vm.load(selection: selection, repository: repository) }
         // tapping a connecting line drills into its own detail
         .fullScreenCover(item: $connection) { selection in
-            LineDetailView(selection: selection) { connection = nil }
+            LineDetailView(selection: selection, onShowMap: onShowMap) { connection = nil }
         }
     }
 }

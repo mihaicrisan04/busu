@@ -86,6 +86,20 @@ private struct LitCard: ViewModifier {
     }
 }
 
+/// Floating-control surface: Liquid Glass capsule on iOS 26, material capsule
+/// with a soft shadow on earlier versions.
+struct GlassCapsule: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.glassEffect(.regular.interactive(), in: .capsule)
+        } else {
+            content
+                .background(.regularMaterial, in: .capsule)
+                .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
+        }
+    }
+}
+
 /// Gentle press-down for primary CTA buttons — scale + slight dim, snappy.
 struct PressScaleStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

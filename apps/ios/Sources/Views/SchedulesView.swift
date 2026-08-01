@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Schedules tab — a Transit-style list of every line with its next scheduled
 /// departure per direction (swipe a row to flip direction). Favourites sit in
-/// their own section on top, then all other lines. Tapping a line opens its full
+/// their own section on top, then all other lines; lines with nothing left today
+/// collapse behind a "Not running today" toggle. Tapping a line opens its full
 /// detail + timetable in a full-screen cover, reusing the map's `RouteSheet`.
 /// A tapped line + the direction the row was showing, so the detail opens on the
 /// matching page.
@@ -15,11 +16,16 @@ private struct LineEntry: Identifiable {
 }
 
 struct SchedulesView: View {
+    /// "View on map" tapped inside the detail cover — the cover is already
+    /// dismissed; the host switches to the map with the line selected.
+    let onShowMap: (RouteSelection) -> Void
+
     @EnvironmentObject private var repository: TransitDataRepository
     @EnvironmentObject private var favorites: FavoritesManager
     @StateObject private var vm = SchedulesViewModel()
 
     @State private var selected: LineEntry?
+    @State private var showNotRunning = false
 
     var body: some View {
         NavigationStack {
@@ -33,7 +39,14 @@ struct SchedulesView: View {
             .navigationTitle("Schedules")
         }
         .fullScreenCover(item: $selected) { entry in
-            LineDetailView(selection: entry.selection, initialDirection: entry.direction) { selected = nil }
+            LineDetailView(
+                selection: entry.selection,
+                initialDirection: entry.direction,
+                onShowMap: { selection in
+                    selected = nil // dismiss the cover stack before leaving the tab
+                    onShowMap(selection)
+                }
+            ) { selected = nil }
         }
         .task {
             vm.bind(repository: repository)
@@ -43,16 +56,44 @@ struct SchedulesView: View {
     }
 
     private var list: some View {
-        ScrollView {
+        let (running, notRunning) = partitionedOthers
+        return ScrollView {
             LazyVStack(spacing: 0) {
                 if !favoriteRoutes.isEmpty {
                     header("Favorites")
                     rows(favoriteRoutes)
                     header("All lines")
                 }
-                rows(otherRoutes)
+                rows(running)
+                if !notRunning.isEmpty {
+                    notRunningToggle(count: notRunning.count)
+                    if showNotRunning {
+                        rows(notRunning)
+                    }
+                }
             }
         }
+    }
+
+    private func notRunningToggle(count: Int) -> some View {
+        Button {
+            withAnimation(DS.Motion.snappy) { showNotRunning.toggle() }
+        } label: {
+            HStack(spacing: DS.Space.s) {
+                Text("Not running today (\(count))")
+                    .font(.subheadline.weight(.semibold))
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.bold))
+                    .rotationEffect(.degrees(showNotRunning ? 180 : 0))
+                Spacer()
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal)
+            .padding(.vertical, DS.Space.l)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: showNotRunning)
     }
 
     private func rows(_ routes: [LocalRoute]) -> some View {
@@ -71,23 +112,35 @@ struct SchedulesView: View {
     }
 
     private func header(_ title: LocalizedStringKey) -> some View {
-        Text(title)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        ListSectionHeader(title: title)
             .padding(.horizontal)
             .padding(.top, DS.Space.l)
             .padding(.bottom, DS.Space.s)
     }
 
     private var favoriteRoutes: [LocalRoute] {
-        let favIds = Set(favorites.favorites.map(\.routeId))
-        return sortedBySoonest(repository.routes.filter { favIds.contains($0.routeId) })
+        sortedBySoonest(repository.routes.filter { favorites.favoriteIds.contains($0.routeId) })
     }
 
     private var otherRoutes: [LocalRoute] {
-        let favIds = Set(favorites.favorites.map(\.routeId))
-        return sortedBySoonest(repository.routes.filter { !favIds.contains($0.routeId) })
+        sortedBySoonest(repository.routes.filter { !favorites.favoriteIds.contains($0.routeId) })
+    }
+
+    /// Splits the sorted non-favourites at the fold: lines with a departure still
+    /// ahead today stay on the board; the rest (no timetable, or finished for the
+    /// day) collapse behind the "Not running today" toggle. Unloaded lines count
+    /// as running so the board doesn't jump while summaries stream in.
+    private var partitionedOthers: (running: [LocalRoute], notRunning: [LocalRoute]) {
+        let now = Date().minutesOfDay
+        func isDone(_ route: LocalRoute) -> Bool {
+            guard vm.isLoaded(route.routeId) else { return false }
+            let directions = vm.summaries[route.routeId]?.directions ?? []
+            return !directions.contains { $0.next(after: now) != nil }
+        }
+        let routes = otherRoutes
+        let running = routes.filter { !isDone($0) }
+        let notRunning = routes.filter(isDone)
+        return (running, notRunning)
     }
 
     /// Soonest next departure first; lines with nothing left today (or no
