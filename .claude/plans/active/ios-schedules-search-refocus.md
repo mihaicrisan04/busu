@@ -113,7 +113,21 @@ from the spec, decided during implementation:
 - **Dial tightened**: keys 54→46pt, gaps 10→8, key font 24→22.
 - Bonus dedupe: `FavoritesManager.favoriteIds` for the favourites-first splits.
 
-Simulator checklist not yet run — user eyeballs it next.
+Sim-tested by the user 2026-08-01; a polish round followed (same branch):
+
+- "View on map" became a floating glass capsule (bottom-trailing, `GlassCapsule`
+  in DS: liquid glass on iOS 26, material fallback); map fits the whole
+  polyline and the sheet starts at the low detent.
+- Search: nav bar and X header removed entirely; top fade under the status bar
+  (`scrollClipDisabled` + gradient mask); dial on an eager `Grid` with 0.2s
+  ease-out show/hide, chevron dismiss key, query-bar drag with 50%-or-flick
+  breakpoint, very light haptics.
+- Stop view pushes as a real `navigationDestination` child (native back).
+- Map centering is detent-aware (`sheetCoverage`) and re-frames on detent
+  change; closing a stop restores the pre-stop framing.
+- Settings button ↔ compass/location stack swapped corners on the map.
+
+Phase 1 shipped in PR (branch merged to develop); phase 2 below remains.
 
 ## Phase 2 — nearby lines on the board (separate PR, after phase 1)
 
