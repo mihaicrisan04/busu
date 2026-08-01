@@ -7,6 +7,9 @@ struct DialPad: View {
     let letterKeys: [String]
     let onKey: (String) -> Void
     let onDelete: () -> Void
+    /// Tucks the pad away — the accessible counterpart to scroll-to-hide,
+    /// occupying the otherwise empty bottom-left cell.
+    let onDismiss: () -> Void
 
     var body: some View {
         VStack(spacing: 8) {
@@ -27,7 +30,8 @@ struct DialPad: View {
                 GridRow { digit(4); digit(5); digit(6) }
                 GridRow { digit(7); digit(8); digit(9) }
                 GridRow {
-                    Color.clear.frame(height: DialKey.height)
+                    DialKey(systemImage: "chevron.down", action: onDismiss)
+                        .accessibilityLabel("Hide keypad")
                     digit(0)
                     DialKey(systemImage: "delete.left", action: onDelete)
                         .accessibilityLabel("Delete")

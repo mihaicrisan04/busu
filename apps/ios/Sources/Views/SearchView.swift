@@ -43,6 +43,9 @@ struct SearchView: View {
                         if !query.isEmpty {
                             query.removeLast()
                         }
+                    },
+                    onDismiss: {
+                        withAnimation(dialAnimation) { dialHidden = true }
                     }
                 )
                 .padding(.horizontal)
@@ -159,6 +162,8 @@ struct SearchView: View {
             .onTapGesture {
                 withAnimation(dialAnimation) { dialHidden = false }
             }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Shows the keypad")
     }
 
     // MARK: - Matching

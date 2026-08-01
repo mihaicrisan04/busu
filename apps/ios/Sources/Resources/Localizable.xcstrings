@@ -492,6 +492,16 @@
         }
       }
     },
+    "Hide keypad" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ascunde tastatura"
+          }
+        }
+      }
+    },
     "Hour" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -720,6 +730,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nu acum"
+          }
+        }
+      }
+    },
+    "Not running today (%lld)" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu circulă azi (%lld)"
           }
         }
       }
@@ -962,6 +982,16 @@
         }
       }
     },
+    "Shows the keypad" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arată tastatura"
+          }
+        }
+      }
+    },
     "Simulate Friday departure" : {
       "extractionState" : "manual",
       "shouldTranslate" : false
@@ -1159,6 +1189,16 @@
         }
       }
     },
+    "View on map" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vezi pe hartă"
+          }
+        }
+      }
+    },
     "Vinerea Verde 🌿" : {
       "extractionState" : "manual",
       "shouldTranslate" : false
@@ -1350,27 +1390,7 @@
         }
       }
     },
-    "—" : {},
-    "Not running today (%lld)" : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nu circulă azi (%lld)"
-          }
-        }
-      }
-    },
-    "View on map" : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vezi pe hartă"
-          }
-        }
-      }
-    }
+    "—" : {}
   },
   "version" : "1.0"
 }
