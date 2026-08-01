@@ -408,14 +408,19 @@ private class CameraBridge {
         density = displayDensity
     }
 
+    // Mapbox zoom is defined against logical pixels; feeding device pixels
+    // over-zooms by exactly the display density
+    private fun logicalWidth() = size.width.toDouble() / density
+    private fun logicalHeight() = size.height.toDouble() / density
+
     fun jumpTo(region: MapRegion) {
-        viewportState?.setCameraOptions(region.cameraOptions(size.width.toDouble(), size.height.toDouble()))
+        viewportState?.setCameraOptions(region.cameraOptions(logicalWidth(), logicalHeight()))
     }
 
     fun moveTo(region: MapRegion) {
         val state = viewportState ?: return
         if (size.width == 0) return
-        state.easeTo(region.cameraOptions(size.width.toDouble(), size.height.toDouble()))
+        state.easeTo(region.cameraOptions(logicalWidth(), logicalHeight()))
     }
 
     /** The visible region, read off the map's own corners so it stays exact at

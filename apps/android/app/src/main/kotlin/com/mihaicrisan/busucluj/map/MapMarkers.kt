@@ -86,7 +86,11 @@ private fun Modifier.dotChip(shape: Shape, fill: Color): Modifier =
 private fun Color.darkened(amount: Float) =
     copy(red = red * (1 - amount), green = green * (1 - amount), blue = blue * (1 - amount))
 
-private const val SELECTED_SCALE = 1.2f
+private const val SELECTED_SCALE = 1.1f
+
+/** Transparent margin so a scaled chip never draws past the annotation view's
+ *  bounds — Mapbox clips overflow to a visible square. */
+private val MARKER_BLEED = 5.dp
 
 /**
  * A live bus. Unselected it is a neutral chip carrying the line number in the
@@ -115,10 +119,12 @@ fun VehicleChip(
     )
     val description = stringResource(R.string.map_vehicle_content_description, vehicle.routeShortName)
 
-    Box(modifier = modifier.scale(scale).semanticLabel(description)) {
-        when (style) {
-            VehiclePinStyle.MINIMAL -> MinimalChip(vehicle.routeShortName, color, neutral, content, selected)
-            VehiclePinStyle.DETAILED -> DetailedChip(vehicle.routeShortName, mode, color, neutral, content, selected)
+    Box(modifier = modifier.semanticLabel(description), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.padding(MARKER_BLEED).scale(scale)) {
+            when (style) {
+                VehiclePinStyle.MINIMAL -> MinimalChip(vehicle.routeShortName, color, neutral, content, selected)
+                VehiclePinStyle.DETAILED -> DetailedChip(vehicle.routeShortName, mode, color, neutral, content, selected)
+            }
         }
     }
 }
@@ -276,11 +282,13 @@ fun StopChip(color: Color, active: Boolean, name: String, modifier: Modifier = M
         animationSpec = tween(DS.Motion.QuickMillis),
         label = "stopChipScale",
     )
-    Box(
-        modifier = modifier
-            .semanticLabel(name)
-            .scale(scale)
-            .requiredSize(14.dp)
-            .dotChip(RoundedCornerShape(4.dp), color),
-    )
+    Box(modifier = modifier.semanticLabel(name), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .padding(MARKER_BLEED)
+                .scale(scale)
+                .requiredSize(14.dp)
+                .dotChip(RoundedCornerShape(4.dp), color),
+        )
+    }
 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -23,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,7 +86,12 @@ fun SearchScreen(
 
     Column(modifier.fillMaxSize().background(Busu.colors.screen)) {
         SearchHeader(onClose)
+        val listState = rememberLazyListState()
+        // the list keeps its scroll anchor across filtering, which can leave the
+        // best match parked above the fold — snap back to the top on every keystroke
+        LaunchedEffect(query) { listState.scrollToItem(0) }
         LazyColumn(
+            state = listState,
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(DS.Space.l),
             verticalArrangement = Arrangement.spacedBy(DS.Space.s),
