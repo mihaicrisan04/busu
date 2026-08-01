@@ -22,6 +22,8 @@ struct SearchView: View {
     /// follows the finger and commits or springs back on release.
     @State private var dialDrag: CGFloat = 0
     @State private var dialHeight: CGFloat = 0
+    /// Crossing the commit threshold mid-drag ticks once each way.
+    @State private var dragPastBreakpoint = false
 
     /// The only non-digit prefixes Cluj line short names actually use.
     private let letterKeys = ["B", "M", "N", "P", "S"]
@@ -79,6 +81,11 @@ struct SearchView: View {
         }
         .sensoryFeedback(.selection, trigger: query)
         .sensoryFeedback(.selection, trigger: selected?.routeId)
+        // soft thunk whenever the dial settles hidden/shown (chevron key, drag
+        // commit, scroll tuck, raise), and a tick when a live drag crosses the
+        // commit threshold either way — but not on the post-release reset
+        .sensoryFeedback(.impact(weight: .light), trigger: dialHidden)
+        .sensoryFeedback(.selection, trigger: dragPastBreakpoint) { _, _ in dialDrag > 0 }
         .fontDesign(.rounded)
     }
 
@@ -178,9 +185,11 @@ struct SearchView: View {
 
     /// Drag the query bar to move the dial like the system keyboard: down past
     /// half the pad's height (or a quick flick) tucks it away, anything less
-    /// springs back; a short upward pull raises it while hidden.
+    /// springs back; a short upward pull raises it while hidden. Global
+    /// coordinate space is load-bearing: the bar itself moves with the shrinking
+    /// layout, so a local-space translation feeds back into itself and jitters.
     private var dialDragGesture: some Gesture {
-        DragGesture(minimumDistance: 5)
+        DragGesture(minimumDistance: 5, coordinateSpace: .global)
             .onChanged { value in
                 if dialHidden {
                     if value.translation.height < -24 {
@@ -188,17 +197,19 @@ struct SearchView: View {
                     }
                 } else {
                     dialDrag = max(value.translation.height, 0)
+                    dragPastBreakpoint = dialDrag > dialHeight / 2
                 }
             }
             .onEnded { value in
                 guard !dialHidden else { return }
                 let flungDown = value.velocity.height > 500
                 withAnimation(dialAnimation) {
-                    if dialDrag > dialHeight / 2 || flungDown {
+                    if dragPastBreakpoint || flungDown {
                         dialHidden = true
                     }
                     dialDrag = 0
                 }
+                dragPastBreakpoint = false
             }
     }
 

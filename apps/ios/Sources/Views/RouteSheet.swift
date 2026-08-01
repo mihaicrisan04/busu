@@ -104,24 +104,48 @@ struct RouteSheet: View {
         NavigationStack {
             ZStack {
                 Color(.systemGroupedBackground).ignoresSafeArea()
-                if let stop = selectedStop {
-                    StopArrivalsView(stopId: stop.stopId, onSelect: selectArrival)
-                        .transition(.opacity)
-                } else {
-                    routeContent
-                        .id(displayDirection) // crossfade the whole view on a direction change
-                        .transition(.opacity)
-                }
+                routeContent
+                    .id(displayDirection) // crossfade the whole view on a direction change
+                    .transition(.opacity)
             }
             // animate only the content crossfade — scoping it here keeps the nav
             // bar title swapping cleanly instead of zooming in from offscreen
-            .animation(.easeInOut(duration: 0.25), value: selectedStop)
             .animation(.easeInOut(duration: 0.25), value: displayDirection)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
+            .overlay(alignment: .bottomTrailing) { floatingMapButton }
+            // a tapped stop pushes as a child — the native back arrow returns
+            // to the line view it came from
+            .navigationDestination(item: $selectedStop) { stop in
+                stopDestination(stop)
+            }
             // map focus + active pin follow the viewed stop (and clear on back)
             .onChange(of: selectedStop) { _, stop in onFocusStop(stop) }
-            .overlay(alignment: .bottomTrailing) { floatingMapButton }
+        }
+    }
+
+    private func stopDestination(_ stop: PlainStopWithTime) -> some View {
+        ZStack {
+            Color(.systemGroupedBackground).ignoresSafeArea()
+            StopArrivalsView(stopId: stop.stopId, onSelect: selectArrival)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(stop.stopName)
+                    .font(.headline)
+                    .lineLimit(1)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    closeFeedback.toggle()
+                    onClose()
+                } label: {
+                    Image(systemName: "xmark")
+                }
+                .sensoryFeedback(.impact, trigger: closeFeedback)
+                .accessibilityLabel("Close")
+            }
         }
     }
 
@@ -184,9 +208,9 @@ struct RouteSheet: View {
     // MARK: - Direction flip (tap the title → glass menu of the two directions)
 
     /// The title doubles as a direction picker only for a route view (no live bus)
-    /// with a second direction, and not while a stop is open.
+    /// with a second direction.
     private var showDirectionMenu: Bool {
-        selectedStop == nil && !isLiveBus && otherDirection != nil
+        !isLiveBus && otherDirection != nil
     }
 
     /// Drives the direction `Picker` in the title menu — flips the rendered
@@ -220,7 +244,7 @@ struct RouteSheet: View {
         return dirs.first { $0 != currentDirection }
     }
 
-    // MARK: - Header (native nav bar: number/back · direction/stop · close)
+    // MARK: - Header (native nav bar: number · direction · star/close)
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
@@ -233,17 +257,14 @@ struct RouteSheet: View {
         ToolbarItem(placement: .principal) { principal }
         // one unconditional group — a conditional ToolbarItem freezes sibling
         // toolbar updates on iOS 26 (the principal title stayed stuck on its
-        // pre-bundle render, killing the direction menu). The star lives inside
-        // the group so opening a stop morphs the glass down to just the X.
+        // pre-bundle render, killing the direction menu).
         ToolbarItemGroup(placement: .topBarTrailing) {
-            if selectedStop == nil {
-                Button(action: onToggleFavorite) {
-                    Image(systemName: isFavorite ? "star.fill" : "star")
-                }
-                .tint(isFavorite ? .yellow : nil)
-                .sensoryFeedback(.selection, trigger: isFavorite)
-                .accessibilityLabel(isFavorite ? "Remove favourite" : "Add favourite")
+            Button(action: onToggleFavorite) {
+                Image(systemName: isFavorite ? "star.fill" : "star")
             }
+            .tint(isFavorite ? .yellow : nil)
+            .sensoryFeedback(.selection, trigger: isFavorite)
+            .accessibilityLabel(isFavorite ? "Remove favourite" : "Add favourite")
             Button {
                 closeFeedback.toggle()
                 onClose()
@@ -255,31 +276,15 @@ struct RouteSheet: View {
         }
     }
 
-    /// The line number, or a back chevron while viewing a stop.
-    @ViewBuilder
     private var leading: some View {
-        if selectedStop != nil {
-            Button {
-                withAnimation { selectedStop = nil }
-            } label: {
-                Image(systemName: "chevron.left")
-            }
-            .accessibilityLabel("Back to line")
-        } else {
-            LineNumber(shortName: selection.shortName, color: selection.color, size: 28)
-                .fixedSize() // don't let the nav bar truncate 3-char lines (e.g. "102")
-        }
+        LineNumber(shortName: selection.shortName, color: selection.color, size: 28)
+            .fixedSize() // don't let the nav bar truncate 3-char lines (e.g. "102")
     }
 
-    /// The stop name while viewing a stop, otherwise the direction headsign with
-    /// the live bus's ETA trailing.
+    /// The direction headsign, with the live bus's ETA trailing.
     @ViewBuilder
     private var principal: some View {
-        if let stop = selectedStop {
-            Text(stop.stopName)
-                .font(.headline)
-                .lineLimit(1)
-        } else if showDirectionMenu {
+        if showDirectionMenu {
             // tap the destination → a glass menu of both directions, current ticked
             Menu {
                 Picker("Direction", selection: directionSelection) {
@@ -374,17 +379,17 @@ struct RouteSheet: View {
         )
     }
 
-    /// Replace the sheet content with the stop's arrivals (in place). The map
-    /// focus (centre + active pin) follows `selectedStop` via `onChange`.
+    /// Push the stop's arrivals as a child. The map focus (centre + active pin)
+    /// follows `selectedStop` via `onChange`.
     private func selectStop(_ stop: PlainStopWithTime) {
-        withAnimation { selectedStop = stop }
+        selectedStop = stop
     }
 
-    /// A bus in the stop's arrivals was tapped — leave the stop view and move to
-    /// that bus. Clearing `selectedStop` matters when the bus is on the same line
-    /// (the sheet isn't re-presented, so it must swap back to route content here).
+    /// A bus in the stop's arrivals was tapped — pop back and move to that bus.
+    /// Clearing `selectedStop` matters when the bus is on the same line (the
+    /// sheet isn't re-presented, so it must pop back to route content here).
     private func selectArrival(_ arrival: StopArrival) {
-        withAnimation { selectedStop = nil }
+        selectedStop = nil
         onSelectArrival(arrival)
     }
 
