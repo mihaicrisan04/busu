@@ -4,6 +4,41 @@ xcodegen = "latest"
 xcbeautify = "latest"
 swiftformat = "latest"
 swiftlint = "latest"
+java = "temurin-21"
+
+[env]
+ANDROID_HOME = "{{env.HOME}}/Library/Android/sdk"
+
+[tasks."android:build"]
+description = "Build the Android app (debug APK, no Android Studio needed)"
+dir = "{{config_root}}/apps/android"
+run = "./gradlew --console=plain :app:assembleDebug"
+
+[tasks."android:test"]
+description = "Run Android unit tests"
+dir = "{{config_root}}/apps/android"
+run = "./gradlew --console=plain :app:testDebugUnitTest"
+
+[tasks."android:run"]
+description = "Build, install and launch on the running emulator/device"
+dir = "{{config_root}}/apps/android"
+run = """
+set -e
+./gradlew --console=plain :app:installDebug
+$ANDROID_HOME/platform-tools/adb shell am start -n com.mihaicrisan.busucluj/.MainActivity
+"""
+
+[tasks."android:emulator"]
+description = "Create (first run) and boot the Busu AVD"
+run = """
+set -e
+AVD=busu
+$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager list avd | grep -q "Name: $AVD" || \
+  $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n $AVD \
+    -k "system-images;android-36;google_apis;arm64-v8a" -d pixel_8
+$ANDROID_HOME/emulator/emulator -avd $AVD >/dev/null 2>&1 &
+echo "emulator booting"
+"""
 
 [tasks."ios:generate"]
 description = "Regenerate Busu.xcodeproj from project.yml"
