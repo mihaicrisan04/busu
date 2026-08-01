@@ -19,17 +19,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -116,7 +117,7 @@ private fun SettingsContent(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    Column(modifier = modifier.fillMaxWidth().background(Busu.colors.screen)) {
+    Column(modifier = modifier.fillMaxWidth().background(Busu.colors.screen).statusBarsPadding()) {
         TitleBar(onClose = onClose)
         Column(
             modifier = Modifier
@@ -211,23 +212,22 @@ private fun SettingsContent(
 @Composable
 private fun TitleBar(onClose: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = DS.Space.l, end = DS.Space.s, top = DS.Space.m, bottom = DS.Space.m),
+        modifier = Modifier.fillMaxWidth().padding(start = DS.Space.s, end = DS.Space.l, top = DS.Space.m, bottom = DS.Space.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        IconButton(onClick = onClose) {
+            Icon(
+                imageVector = SettingsIcons.ArrowBack,
+                contentDescription = stringResource(R.string.settings_back),
+                tint = MaterialTheme.colorScheme.onBackground,
+            )
+        }
         Text(
             text = stringResource(R.string.settings_title),
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onClose) {
-            Text(
-                text = stringResource(R.string.settings_done),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
     }
 }
 

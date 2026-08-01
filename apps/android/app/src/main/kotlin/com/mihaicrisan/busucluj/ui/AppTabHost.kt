@@ -3,6 +3,7 @@ package com.mihaicrisan.busucluj.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -75,6 +76,10 @@ fun AppTabHost(
         factory = viewModelFactory { initializer { MapViewModel(graph.repository) } },
     )
 
+    // canonical bottom-nav back behavior: secondary tabs funnel through the
+    // start tab before the system takes over
+    BackHandler(enabled = tab != AppTab.Map) { tab = AppTab.Map }
+
     Scaffold(
         modifier = modifier,
         bottomBar = {
@@ -100,7 +105,6 @@ fun AppTabHost(
                         mapViewModel.selectRoute(routeId)
                         tab = AppTab.Map
                     },
-                    onClose = { tab = AppTab.Map },
                     modifier = Modifier.statusBarsPadding(),
                 )
             }
@@ -127,6 +131,12 @@ private fun MapTab(
     var showLocationAlert by remember { mutableStateOf(false) }
     val routeSheetState = rememberAnchoredSheetState()
     val selection = state.selection
+
+    // back closes the topmost sheet; the route sheet's own handler pops its
+    // in-place stop detail first because it registers later
+    BackHandler(enabled = station != null || selection != null) {
+        if (station != null) station = null else viewModel.clearSelection()
+    }
 
     Box(Modifier.fillMaxSize()) {
         MapScreen(

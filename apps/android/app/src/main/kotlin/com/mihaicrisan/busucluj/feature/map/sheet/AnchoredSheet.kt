@@ -174,7 +174,7 @@ private fun sheetNestedScroll(
     override suspend fun onPreFling(available: Velocity): Velocity {
         val velocity = available.y
         return if (velocity < 0f && state.offset > state.anchors.minPosition()) {
-            state.settle(velocity)
+            state.flingSettle(velocity)
             available
         } else {
             Velocity.Zero
@@ -182,10 +182,23 @@ private fun sheetNestedScroll(
     }
 
     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-        state.settle(available.y)
+        state.flingSettle(available.y)
         return available
     }
 }
+
+/** Snap to the anchor the fling points at. The velocity overload of `settle`
+ *  throws on states built without thresholds, so pick the target explicitly. */
+private suspend fun AnchoredDraggableState<SheetAnchor>.flingSettle(velocity: Float) {
+    val target = when {
+        velocity < -SETTLE_VELOCITY_PX -> anchors.closestAnchor(offset, searchUpwards = false)
+        velocity > SETTLE_VELOCITY_PX -> anchors.closestAnchor(offset, searchUpwards = true)
+        else -> anchors.closestAnchor(offset)
+    } ?: return
+    animateTo(target)
+}
+
+private const val SETTLE_VELOCITY_PX = 300f
 
 private val SheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 private val SheetElevation = 12.dp

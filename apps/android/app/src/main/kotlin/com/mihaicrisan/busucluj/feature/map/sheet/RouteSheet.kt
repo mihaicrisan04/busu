@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.feature.map.sheet
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -136,6 +137,9 @@ fun RouteSheet(
     val fallbackHeadsign = stringResource(mode.labelRes)
 
     LaunchedEffect(selectedStop) { onFocusStop(selectedStop) }
+    // Android back grammar: back pops the in-place stop detail before anything
+    // closes the sheet (the host owns that layer)
+    BackHandler(enabled = selectedStop != null) { selectedStop = null }
 
     Column(modifier = modifier.fillMaxSize()) {
         RouteSheetHeader(

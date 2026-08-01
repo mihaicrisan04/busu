@@ -71,7 +71,6 @@ fun SearchScreen(
     repository: TransitDataRepository,
     favorites: FavoriteRouteDao,
     onSelectLine: (routeId: Int) -> Unit,
-    onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val routes by repository.routes.collectAsStateWithLifecycle()
@@ -85,7 +84,7 @@ fun SearchScreen(
     }
 
     Column(modifier.fillMaxSize().background(Busu.colors.screen)) {
-        SearchHeader(onClose)
+        SearchHeader()
         val listState = rememberLazyListState()
         // the list keeps its scroll anchor across filtering, which can leave the
         // best match parked above the fold — snap back to the top on every keystroke
@@ -121,27 +120,12 @@ fun SearchScreen(
 }
 
 @Composable
-private fun SearchHeader(onClose: () -> Unit) {
-    val haptics = LocalHapticFeedback.current
+private fun SearchHeader() {
     Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = DS.Space.s)) {
         Text(
             text = stringResource(R.string.search_title),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.align(Alignment.Center),
-        )
-        Icon(
-            imageVector = BusuIcons.Close,
-            contentDescription = stringResource(R.string.search_close),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .clip(CircleShape)
-                .clickable {
-                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    onClose()
-                }
-                .padding(DS.Space.s)
-                .size(22.dp),
         )
     }
 }

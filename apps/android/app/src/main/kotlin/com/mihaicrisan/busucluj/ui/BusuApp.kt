@@ -1,15 +1,20 @@
 package com.mihaicrisan.busucluj.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.AppGraph
@@ -22,7 +27,6 @@ import com.mihaicrisan.busucluj.notifications.NotificationService
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BusuApp(graph: AppGraph) {
     val settings = rememberUserSettings()
@@ -40,21 +44,23 @@ fun BusuApp(graph: AppGraph) {
     BusuTheme(darkTheme = appearance.isDark(isSystemInDarkTheme())) {
         AppTabHost(graph = graph, onOpenSettings = { showSettings = true })
 
-        if (onboarded == false) {
-            OnboardingScreen(onDone = { scope.launch { settings.setOnboarded(true) } })
+        // settings is a pushed full-screen destination, not a sheet — back pops it
+        AnimatedVisibility(
+            visible = showSettings,
+            enter = slideInHorizontally { it / 4 } + fadeIn(),
+            exit = slideOutHorizontally { it / 4 } + fadeOut(),
+        ) {
+            BackHandler { showSettings = false }
+            SettingsScreen(
+                onClose = { showSettings = false },
+                onNotificationToggle = { enabled -> NotificationService.sync(context, enabled) },
+                settings = settings,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
 
-        if (showSettings) {
-            ModalBottomSheet(
-                onDismissRequest = { showSettings = false },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            ) {
-                SettingsScreen(
-                    onClose = { showSettings = false },
-                    onNotificationToggle = { enabled -> NotificationService.sync(context, enabled) },
-                    settings = settings,
-                )
-            }
+        if (onboarded == false) {
+            OnboardingScreen(onDone = { scope.launch { settings.setOnboarded(true) } })
         }
     }
 }
