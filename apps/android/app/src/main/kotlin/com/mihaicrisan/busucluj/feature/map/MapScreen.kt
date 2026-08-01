@@ -72,12 +72,11 @@ fun MapScreen(
 
     var tracking by remember { mutableStateOf(LocationTracking.NONE) }
     var granted by remember { mutableStateOf(context.hasLocationPermission()) }
+    // onboarding owns the first ask; here the dialog appears only on button tap,
+    // and a refusal routes to the settings alert — same as iOS
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         granted = result.values.any { it }
-    }
-
-    LaunchedEffect(Unit) {
-        if (!granted) request.launch(LocationPermissions)
+        if (granted) tracking = tracking.next() else onLocationDenied()
     }
 
     val selectionColor = state.selection?.let { Busu.colors.forMode(transitMode(it.routeType)) }
@@ -118,7 +117,7 @@ fun MapScreen(
             } else {
                 MaterialTheme.colorScheme.primary
             },
-            onClick = { if (granted) tracking = tracking.next() else onLocationDenied() },
+            onClick = { if (granted) tracking = tracking.next() else request.launch(LocationPermissions) },
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(start = DS.Space.l, top = COMPASS_CLEARANCE),
