@@ -93,6 +93,9 @@ final class MapViewModel: ObservableObject {
 
     private weak var repository: TransitDataRepository?
     private var loadTask: Task<Void, Never>?
+    /// Set by `selectLine` — fit the region to the full route shape when it
+    /// loads, even if the line has live vehicles.
+    private var fitToShapeOnLoad = false
 
     func bind(to repository: TransitDataRepository) {
         self.repository = repository
@@ -131,14 +134,12 @@ final class MapViewModel: ObservableObject {
         // with no live vehicle the map fits to the shape once it loads
     }
 
-    /// Picking a line from search: select it with no bus chosen (shows the line's
-    /// general schedule) and centre on a live vehicle if one is running.
+    /// "View on map" from a line detail: select the line with no bus chosen and
+    /// fit the map to its whole polyline once the shape loads — never zoomed in
+    /// on one vehicle or end of the route.
     func selectLine(_ route: LocalRoute) {
-        let liveVehicle = repository?.vehicles.first { $0.routeId == route.routeId }
         select(RouteSelection(route: route))
-        if let liveVehicle {
-            center(on: liveVehicle.coordinate)
-        }
+        fitToShapeOnLoad = true
     }
 
     /// The bus's direction (live bus) or direction 0 (route view) — where the
@@ -184,6 +185,7 @@ final class MapViewModel: ObservableObject {
 
     private func select(_ newSelection: RouteSelection) {
         loadTask?.cancel()
+        fitToShapeOnLoad = false
         selection = newSelection
         bundle = nil
         routeShapes = []
@@ -257,11 +259,12 @@ final class MapViewModel: ObservableObject {
         guard !Task.isCancelled else { return }
         routeShapes = shapes
 
-        if selection.tappedVehicleId == nil, vehicles.isEmpty {
+        if fitToShapeOnLoad || (selection.tappedVehicleId == nil && vehicles.isEmpty) {
             let active = (shapes.first(where: \.isActive) ?? shapes.first)?.coordinates ?? []
             if !active.isEmpty {
                 fitRegion(to: active)
             }
+            fitToShapeOnLoad = false
         }
 
         // route view (no specific bus): preload the other directions' stops so the

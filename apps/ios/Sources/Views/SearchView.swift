@@ -11,11 +11,9 @@ struct SearchView: View {
     /// "View on map" tapped inside the detail cover — the cover is already
     /// dismissed; the host switches to the map with the line selected.
     let onShowMap: (RouteSelection) -> Void
-    let onClose: () -> Void
 
     @State private var query = ""
     @State private var selected: RouteSelection?
-    @State private var closeFeedback = false
     /// Scrolling the results tucks the dial away (keyboard-style) so the list
     /// gets the height; tapping the query bar — or clearing the query — brings
     /// it back.
@@ -26,7 +24,6 @@ struct SearchView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            closeHeader
             results
             Divider()
             queryBar
@@ -62,32 +59,10 @@ struct SearchView: View {
         }
         .sensoryFeedback(.selection, trigger: query)
         .sensoryFeedback(.selection, trigger: selected?.routeId)
-        .sensoryFeedback(.impact, trigger: closeFeedback)
         .fontDesign(.rounded)
     }
 
-    // MARK: - Header (no nav bar — results clip at the top edge, no ghosting)
-
-    private var closeHeader: some View {
-        HStack {
-            Spacer()
-            Button {
-                closeFeedback.toggle()
-                onClose()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 32, height: 32)
-                    .background(Color(.systemGray6), in: .circle)
-            }
-            .accessibilityLabel("Close search")
-        }
-        .padding(.horizontal)
-        .padding(.vertical, DS.Space.xs)
-    }
-
-    // MARK: - Results
+    // MARK: - Results (headerless — rows clip at the top safe-area edge)
 
     private var results: some View {
         ScrollView {

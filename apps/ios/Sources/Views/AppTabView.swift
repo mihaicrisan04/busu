@@ -29,7 +29,7 @@ struct AppTabView: View {
             //     NewsView()
             // }
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
-                SearchView(onShowMap: showOnMap, onClose: { selectedTab = .map })
+                SearchView(onShowMap: showOnMap)
             }
         }
         .sensoryFeedback(.selection, trigger: selectedTab)
