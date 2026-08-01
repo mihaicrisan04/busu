@@ -29,6 +29,9 @@ struct RouteSheet: View {
     let isFavorite: Bool
     let onToggleFavorite: () -> Void
     let onClose: () -> Void
+    /// Jump to the live map with this line selected — offered only when the sheet
+    /// isn't already on the map (`source != .map`).
+    let onShowMap: (() -> Void)?
     let onSelectRoute: (Int) -> Void
     /// The viewed stop changed — a stop opened (centre + activate its map pin) or
     /// the stop view closed (nil — clear the active pin).
@@ -58,6 +61,7 @@ struct RouteSheet: View {
         isFavorite: Bool,
         onToggleFavorite: @escaping () -> Void,
         onClose: @escaping () -> Void,
+        onShowMap: (() -> Void)? = nil,
         onSelectRoute: @escaping (Int) -> Void,
         onFocusStop: @escaping (PlainStopWithTime?) -> Void,
         onSelectArrival: @escaping (StopArrival) -> Void,
@@ -76,6 +80,7 @@ struct RouteSheet: View {
         self.isFavorite = isFavorite
         self.onToggleFavorite = onToggleFavorite
         self.onClose = onClose
+        self.onShowMap = onShowMap
         self.onSelectRoute = onSelectRoute
         self.onFocusStop = onFocusStop
         self.onSelectArrival = onSelectArrival
@@ -143,8 +148,30 @@ struct RouteSheet: View {
             timetableSection(dir)
         case .schedules: // reading the schedule → timetable above stops
             nextDeparturesSection(dir)
+            viewOnMapButton
             timetableSection(dir)
             stopsSection(dir)
+        }
+    }
+
+    /// Flat solid-fill CTA to the live map — the deliberate one-tap path there
+    /// now that tapping a line anywhere opens this detail instead.
+    @ViewBuilder
+    private var viewOnMapButton: some View {
+        if source != .map, let onShowMap {
+            Button(action: onShowMap) {
+                HStack(spacing: DS.Space.s) {
+                    Image(systemName: "map.fill")
+                    Text("View on map")
+                }
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, DS.Space.card)
+                .background(selection.color, in: .rect(cornerRadius: DS.Radii.card))
+                .contentShape(.rect)
+            }
+            .buttonStyle(PressScaleStyle())
         }
     }
 
