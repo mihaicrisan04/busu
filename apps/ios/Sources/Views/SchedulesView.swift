@@ -112,23 +112,18 @@ struct SchedulesView: View {
     }
 
     private func header(_ title: LocalizedStringKey) -> some View {
-        Text(title)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        ListSectionHeader(title: title)
             .padding(.horizontal)
             .padding(.top, DS.Space.l)
             .padding(.bottom, DS.Space.s)
     }
 
     private var favoriteRoutes: [LocalRoute] {
-        let favIds = Set(favorites.favorites.map(\.routeId))
-        return sortedBySoonest(repository.routes.filter { favIds.contains($0.routeId) })
+        sortedBySoonest(repository.routes.filter { favorites.favoriteIds.contains($0.routeId) })
     }
 
     private var otherRoutes: [LocalRoute] {
-        let favIds = Set(favorites.favorites.map(\.routeId))
-        return sortedBySoonest(repository.routes.filter { !favIds.contains($0.routeId) })
+        sortedBySoonest(repository.routes.filter { !favorites.favoriteIds.contains($0.routeId) })
     }
 
     /// Splits the sorted non-favourites at the fold: lines with a departure still

@@ -95,6 +95,11 @@ final class FavoritesManager: ObservableObject {
         }
     }
 
+    /// Favourite route ids as a set — for favourites-first list splits.
+    var favoriteIds: Set<Int> {
+        Set(favorites.map(\.routeId))
+    }
+
     func isFavorite(routeId: Int) -> Bool {
         favorites.contains { $0.routeId == routeId }
     }

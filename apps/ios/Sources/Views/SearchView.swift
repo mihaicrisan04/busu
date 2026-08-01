@@ -66,9 +66,7 @@ struct SearchView: View {
         .fontDesign(.rounded)
     }
 
-    // MARK: - Header (no nav bar — the results clip crisply at the top edge
-
-    // instead of ghosting under bar material)
+    // MARK: - Header (no nav bar — results clip at the top edge, no ghosting)
 
     private var closeHeader: some View {
         HStack {
@@ -96,9 +94,9 @@ struct SearchView: View {
             LazyVStack(alignment: .leading, spacing: DS.Space.s) {
                 if query.isEmpty {
                     if !favoriteRoutes.isEmpty {
-                        sectionHeader("Favorites")
+                        ListSectionHeader(title: "Favorites")
                         cards(favoriteRoutes, section: "favorites")
-                        sectionHeader("All lines").padding(.top, DS.Space.s)
+                        ListSectionHeader(title: "All lines").padding(.top, DS.Space.s)
                     }
                     cards(matches, section: "all")
                 } else if matches.isEmpty {
@@ -130,12 +128,6 @@ struct SearchView: View {
     private struct CardEntry: Identifiable {
         let id: String
         let route: LocalRoute
-    }
-
-    private func sectionHeader(_ title: LocalizedStringKey) -> some View {
-        Text(title)
-            .font(.headline)
-            .foregroundStyle(.secondary)
     }
 
     private var noMatches: some View {
