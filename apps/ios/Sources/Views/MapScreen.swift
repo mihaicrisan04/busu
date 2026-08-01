@@ -63,6 +63,9 @@ struct MapScreen: View {
                 onClose: { selectedStation = nil }
             )
         }
+        // dragging the sheet to another detent re-frames the focus for the
+        // strip of map it leaves visible
+        .onChange(of: mapVM.routeDetent) { _, _ in mapVM.detentChanged() }
         .onAppear { location.start() }
         .onDisappear { location.stop() }
         .onChange(of: location.latest) { _, fix in
