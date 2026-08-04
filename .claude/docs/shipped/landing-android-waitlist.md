@@ -1,6 +1,21 @@
 # Landing: /android waitlist page
 
-> **Status:** in-progress · **Updated:** 2026-08-04
+> **Status:** shipped 2026-08-04 · **Updated:** 2026-08-04
+
+## Shipped record
+
+- PR #23 merged to develop; landing deployed via `vercel --prod` and Convex
+  backend deployed to prod (both 2026-08-04, explicitly approved). Verified:
+  `/android` + `/en/android` live, prod `waitlist:join` accepts
+  `platform: "android"` and stays backward compatible with platform-less
+  callers.
+- Nav + footer wordmark renamed "Busu" → "Busu Cluj" site-wide in the same PR.
+- The page is deliberately **unlinked** from the main page — it stays that way
+  until an "Android coming" badge is added at iOS release
+  (`../../plans/backlog/landing-v2-showcase.md`).
+- Still open: phone mock uses the iPhone frame + iOS map screenshot as a
+  stand-in — Mihai generates an Android device frame / screenshot later
+  (one-image swap; mask-bake commands documented in `PhoneHand.astro`).
 
 ## Goal
 

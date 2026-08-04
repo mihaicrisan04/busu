@@ -24,8 +24,9 @@ conversion and every signup is a launch-day notification.
 
 - Swap hero waitlist → App Store badge (+ QR on desktop?); keep a low-key
   mailing-list capture somewhere?
-- Link `/android` from the main page (nav pill or hero secondary CTA:
-  "Pe Android? Intră pe listă").
+- Link `/android` from the main page — decided 2026-08-04: an "Android coming"
+  **badge** added at iOS release, linking to the (already-live, deliberately
+  unlinked) `/android` waitlist page. Until then `/android` stays unlinked.
 - Copy pass: from "coming soon" voice to "get it now" voice; feature-true
   statements (live map, departures, schedules, favourites, Vinerea Verde).
 - More pictures: real app screenshots (the PhoneHand mask-bake pipeline is

@@ -1,6 +1,21 @@
 # Landing: terms + help pages
 
-> **Status:** in-progress — **release-blocking for v1** (App Store submission needs live /terms + /help; `AppLinks.linksLive` flip is gated on them) · **Updated:** 2026-08-04
+> **Status:** shipped 2026-08-04 · **Updated:** 2026-08-04
+
+## Shipped record
+
+- PR #22 merged to develop; deployed to prod via `vercel --prod` same day —
+  `/terms`, `/help` + `/en/` variants live on busu-cluj.app (verified 200 +
+  correct copy).
+- Copy voice pass included: maker speaks first-person singular everywhere
+  ("scrie-mi", "revin", "Ce colectez"), "Busu e gratuită", "reminder-ul" not
+  "memento-ul" (RO + EN sweep, commit `012746b`).
+- `AppLinks.linksLive = true` flipped in `SettingsView.swift` 2026-08-04
+  (rides with the in-flight iOS WIP commit); stale comments cleaned up.
+- Still open (tracked in `../../plans/review/app-store-release-checklist.md`):
+  Mihai's read-through of the drafted legal copy, and the support-email
+  decision — landing says `crisanmihai2004@gmail.com`, iOS `AppLinks` says
+  `support@busu-cluj.app`.
 
 ## Goal
 
