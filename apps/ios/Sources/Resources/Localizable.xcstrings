@@ -1,7 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%lld" : {},
+    "—" : {
+
+    },
+    "%lld" : {
+
+    },
     "%lld min" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -165,6 +170,17 @@
         }
       }
     },
+    "© 2026 · Made in Cluj" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "© 2026 · Făcut în Cluj"
+          }
+        }
+      }
+    },
     "About" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -227,6 +243,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orele de sosire sunt estimative"
+          }
+        }
+      }
+    },
+    "arriving now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sosește acum"
+          }
+        }
+      }
+    },
+    "at the stop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la stație"
           }
         }
       }
@@ -371,6 +409,17 @@
         }
       }
     },
+    "departs from" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pleacă din"
+          }
+        }
+      }
+    },
     "Departs from" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -470,6 +519,17 @@
         }
       }
     },
+    "from" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "de la"
+          }
+        }
+      }
+    },
     "Get help" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -509,6 +569,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ora"
+          }
+        }
+      }
+    },
+    "in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "în"
+          }
+        }
+      }
+    },
+    "leaves at:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pleacă la:"
+          }
+        }
+      }
+    },
+    "less" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mai puțin"
           }
         }
       }
@@ -568,7 +661,9 @@
         }
       }
     },
-    "Loading lines…" : {},
+    "Loading lines…" : {
+
+    },
     "Location is off" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -581,6 +676,7 @@
       }
     },
     "Map" : {
+      "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
@@ -588,8 +684,7 @@
             "value" : "Hartă"
           }
         }
-      },
-      "extractionState" : "manual"
+      }
     },
     "Maybe later" : {
       "extractionState" : "manual",
@@ -598,6 +693,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Poate mai târziu"
+          }
+        }
+      }
+    },
+    "min" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "min"
+          }
+        }
+      }
+    },
+    "minute" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minut"
+          }
+        }
+      }
+    },
+    "minutes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minute"
           }
         }
       }
@@ -620,17 +748,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lun–Vin"
-          }
-        }
-      }
-    },
-    "NONE TODAY" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NIMIC AZI"
           }
         }
       }
@@ -668,6 +785,17 @@
         }
       }
     },
+    "No line “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicio linie „%@”"
+          }
+        }
+      }
+    },
     "No line matches those keys. Try different ones." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -679,13 +807,13 @@
         }
       }
     },
-    "No line “%@”" : {
+    "no more today" : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nicio linie „%@”"
+            "value" : "nu mai sunt azi"
           }
         }
       }
@@ -723,6 +851,17 @@
         }
       }
     },
+    "NONE TODAY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NIMIC AZI"
+          }
+        }
+      }
+    },
     "Not now" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -755,6 +894,17 @@
         }
       }
     },
+    "now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "acum"
+          }
+        }
+      }
+    },
     "Open Settings" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -766,17 +916,6 @@
         }
       }
     },
-    "Opens Mail" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deschide Mail"
-          }
-        }
-      }
-    },
     "Opens in browser" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -784,6 +923,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se deschide în browser"
+          }
+        }
+      }
+    },
+    "Opens Mail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deschide Mail"
           }
         }
       }
@@ -855,6 +1005,23 @@
       "extractionState" : "manual",
       "shouldTranslate" : false
     },
+    "Sat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saturday"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sâmbătă"
+          }
+        }
+      }
+    },
     "SCHEDULED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -862,23 +1029,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PROGRAMAT"
-          }
-        }
-      }
-    },
-    "Sat" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sâmbătă"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saturday"
           }
         }
       }
@@ -1032,16 +1182,16 @@
     "Sun" : {
       "extractionState" : "manual",
       "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duminică"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sunday"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duminică"
           }
         }
       }
@@ -1053,6 +1203,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Asistență"
+          }
+        }
+      }
+    },
+    "Swap direction" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schimbă direcția"
           }
         }
       }
@@ -1119,6 +1279,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orar"
+          }
+        }
+      }
+    },
+    "to" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "spre"
           }
         }
       }
@@ -1257,140 +1428,7 @@
           }
         }
       }
-    },
-    "arriving now" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sosește acum"
-          }
-        }
-      }
-    },
-    "at the stop" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "la stație"
-          }
-        }
-      }
-    },
-    "departs from" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "pleacă din"
-          }
-        }
-      }
-    },
-    "in" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "în"
-          }
-        }
-      }
-    },
-    "leaves at:" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "pleacă la:"
-          }
-        }
-      }
-    },
-    "less" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "mai puțin"
-          }
-        }
-      }
-    },
-    "min" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "min"
-          }
-        }
-      }
-    },
-    "minute" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "minut"
-          }
-        }
-      }
-    },
-    "minutes" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "minute"
-          }
-        }
-      }
-    },
-    "no more today" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "nu mai sunt azi"
-          }
-        }
-      }
-    },
-    "now" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "acum"
-          }
-        }
-      }
-    },
-    "© 2026 · Made in Cluj" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "© 2026 · Făcut în Cluj"
-          }
-        }
-      }
-    },
-    "—" : {}
+    }
   },
   "version" : "1.0"
 }

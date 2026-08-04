@@ -200,71 +200,7 @@ private struct WelcomePage: View {
     }
 
     private var appMark: some View {
-        AppMark()
-    }
-}
-
-/// Our own mark — a friendly front-facing bus drawn in code on the identity
-/// gradient (trolleybus→tram hexes, fixed like an app icon so it reads the
-/// same in both themes).
-private struct AppMark: View {
-    private let deep = Color(hex: TransitPalette.lightHex(forRouteType: 0))
-    private let mid = Color(hex: TransitPalette.lightHex(forRouteType: 11))
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: DS.Radii.cardFrame)
-                .fill(LinearGradient(colors: [mid, deep], startPoint: .topLeading, endPoint: .bottomTrailing))
-            bus
-        }
-        .frame(width: 118, height: 118)
-    }
-
-    private var bus: some View {
-        VStack(spacing: -7) {
-            busFront
-            wheels
-        }
-    }
-
-    private var busFront: some View {
-        VStack(spacing: 8) {
-            Capsule()
-                .fill(deep.opacity(0.35))
-                .frame(width: 30, height: 6)
-            RoundedRectangle(cornerRadius: 8)
-                .fill(deep.opacity(0.22))
-                .frame(width: 58, height: 26)
-            HStack {
-                headlight
-                Spacer()
-                headlight
-            }
-            .frame(width: 58)
-        }
-        .padding(.vertical, 10)
-        .frame(width: 76)
-        .background(.white, in: .rect(cornerRadius: 20))
-    }
-
-    private var headlight: some View {
-        Circle()
-            .fill(Color(hex: "FFD666"))
-            .frame(width: 10, height: 10)
-    }
-
-    private var wheels: some View {
-        HStack(spacing: 32) {
-            wheel
-            wheel
-        }
-    }
-
-    private var wheel: some View {
-        Circle()
-            .fill(Color(white: 0.16))
-            .frame(width: 16, height: 16)
-            .overlay(Circle().fill(.white.opacity(0.85)).frame(width: 6, height: 6))
+        BusuIcon(size: 118)
     }
 }
 

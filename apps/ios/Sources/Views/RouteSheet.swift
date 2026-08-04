@@ -10,8 +10,9 @@ enum RoutePresentation {
 }
 
 /// Shared detail sheet for a line — presented from the map (bus tap) and from the
-/// schedules tab (route tap). Shows one direction at a time; a route view gets a
-/// nav-bar swap button to flip directions (both are preloaded, so it's instant).
+/// schedules tab (route tap). Shows one direction at a time; a route view flips
+/// directions via the title menu or the timetable's swap button (both directions
+/// are preloaded, so it's instant).
 /// Tapping a stop replaces the sheet content with that stop's detail in place (and
 /// selects it on the map).
 struct RouteSheet: View {
@@ -47,6 +48,7 @@ struct RouteSheet: View {
     @State private var closeFeedback = false
     @State private var selectedStop: PlainStopWithTime?
     @State private var currentDirection: Int
+    @State private var timetableDay: ServiceDay = .current
 
     init(
         selection: RouteSelection,
@@ -307,13 +309,13 @@ struct RouteSheet: View {
         }
     }
 
-    /// Max characters for the direction texts (nav-bar title + menu rows) before
-    /// middle-truncation ("start na…end name") — longer labels break the layout.
-    private let headsignTitleLimit = 16
+    /// Max characters for the nav-bar direction title before tail-truncation —
+    /// longer labels overlap the leading line badge (menu rows stay untruncated).
+    private let headsignTitleLimit = 15
 
     /// Display-ready (truncated) headsign — resolved before it reaches any view.
     private func titleHeadsign(_ dir: Int) -> String {
-        headsign(dir).middleTruncated(to: headsignTitleLimit)
+        headsign(dir).truncated(to: headsignTitleLimit)
     }
 
     /// The "→ destination" title for a direction; gains a chevron when it doubles as
@@ -326,6 +328,7 @@ struct RouteSheet: View {
                 Text(titleHeadsign(dir))
                     .font(.headline)
                     .lineLimit(1)
+                    .accessibilityLabel(headsign(dir))
                 if interactive {
                     Image(systemName: "chevron.down")
                         .font(.caption2.weight(.bold))
@@ -411,8 +414,41 @@ struct RouteSheet: View {
     @ViewBuilder
     private func timetableSection(_ dir: Int) -> some View {
         if !schedule.isEmpty {
-            TimetableView(schedule: schedule, directionId: dir, shortName: selection.shortName, routeType: selection.routeType, color: selection.color)
+            let endpoints = directionEndpoints(dir)
+            TimetableView(
+                schedule: schedule,
+                directionId: dir,
+                shortName: selection.shortName,
+                routeType: selection.routeType,
+                color: selection.color,
+                day: $timetableDay,
+                origin: endpoints?.origin,
+                destination: endpoints?.destination,
+                onSwapDirection: swapDirection
+            )
         }
+    }
+
+    /// Where this direction boards and terminates — the first/last stop of the
+    /// displayed direction, so it always agrees with the stops rail below. The
+    /// scraped timetable's terminal pair (direction 0 rides in→out, 1 out→in,
+    /// matching `RouteScheduleSummary`) covers the gap before stops load.
+    private func directionEndpoints(_ dir: Int) -> (origin: String, destination: String)? {
+        if let stops = directionStops[dir], stops.count > 1,
+           let first = stops.first?.stopName, let last = stops.last?.stopName {
+            return (first, last)
+        }
+        guard let row = schedule.first, !row.inStopName.isEmpty, !row.outStopName.isEmpty else { return nil }
+        return dir == 1
+            ? (row.outStopName, row.inStopName)
+            : (row.inStopName, row.outStopName)
+    }
+
+    /// The timetable swap button's action — same flip as the title menu; nil
+    /// (button hidden) for a live bus or a single-direction route.
+    private var swapDirection: (() -> Void)? {
+        guard !isLiveBus, let other = otherDirection else { return nil }
+        return { directionSelection.wrappedValue = other }
     }
 
     // MARK: - Last updated footer

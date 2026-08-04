@@ -11,8 +11,12 @@ struct TimetableView: View {
     let shortName: String
     let routeType: Int
     let color: Color
-
-    @State private var day: ServiceDay = .current
+    /// Owned by the sheet so the picked day survives a direction flip (the flip
+    /// rebuilds this view's identity).
+    @Binding var day: ServiceDay
+    var origin: String?
+    var destination: String?
+    var onSwapDirection: (() -> Void)?
 
     private func row(_ day: ServiceDay) -> PlainSchedule? {
         schedule.first { $0.serviceDay == day.rawValue }
@@ -21,13 +25,15 @@ struct TimetableView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.card) {
             VStack(alignment: .leading, spacing: DS.Space.xs) {
-                Text("Timetable")
-                    .dsSectionTitle()
-                LeadInSubtitle {
-                    Text("The next")
-                    LineChip(shortName: shortName, color: color, routeType: routeType)
-                    Text("leaves at:")
+                HStack {
+                    Text("Timetable")
+                        .dsSectionTitle()
+                    Spacer()
+                    if let onSwapDirection {
+                        SwapDirectionButton(color: color, action: onSwapDirection)
+                    }
                 }
+                leadIn
             }
             Picker("Service day", selection: $day) {
                 ForEach(ServiceDay.allCases) { day in
@@ -37,6 +43,37 @@ struct TimetableView: View {
             .pickerStyle(.segmented)
             content
         }
+    }
+
+    /// "The next ⟨line⟩ from ⟨origin⟩ to ⟨destination⟩ leaves at:" — wraps as a
+    /// flowing sentence; plain words get the pills' vertical padding so mixed
+    /// rows stay visually centred (`FlowLayout` top-aligns within a row).
+    @ViewBuilder
+    private var leadIn: some View {
+        if let origin, let destination {
+            FlowLayout(spacing: 5) {
+                word("The next")
+                LineChip(shortName: shortName, color: color, routeType: routeType)
+                word("from")
+                StationPill(name: origin)
+                word("to")
+                StationPill(name: destination)
+                word("leaves at:")
+            }
+        } else {
+            LeadInSubtitle {
+                Text("The next")
+                LineChip(shortName: shortName, color: color, routeType: routeType)
+                Text("leaves at:")
+            }
+        }
+    }
+
+    private func word(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .padding(.vertical, 3)
     }
 
     @ViewBuilder

@@ -206,11 +206,7 @@ struct SettingsView: View {
     private var footer: some View {
         Section {
             VStack(spacing: DS.Space.xs) {
-                Image(systemName: "bus.fill")
-                    .font(.system(size: 24))
-                    .foregroundStyle(.white)
-                    .frame(width: 54, height: 54)
-                    .background(.purple, in: .rect(cornerRadius: DS.Radii.badge))
+                BusuIcon(size: 54, cornerRadius: DS.Radii.badge)
                     .padding(.bottom, DS.Space.xs)
                 Text("Busu Cluj")
                     .font(.headline)
@@ -370,19 +366,16 @@ private struct LeaveHomeUpgradeSheet: View {
     }
 }
 
-/// Outbound links, in one place so they're a single edit when the real site and
-/// inbox exist (the landing page is a placeholder today).
+/// Outbound links, in one place.
 private enum AppLinks {
-    /// Flip to `true` once the site + support inbox exist (one edit lights up Get
-    /// help / Privacy / Terms). Until then those rows render as inert "Soon"
-    /// placeholders instead of opening a dead domain. See landing-page.md.
-    static let linksLive = false
+    /// All three pages are live on busu-cluj.app (since 2026-08-04); `false`
+    /// renders the rows as inert "Soon" placeholders instead.
+    static let linksLive = true
 
-    // TODO: point at the real domain / support inbox once they're live.
     static let help = "https://busu-cluj.app/help"
     static let privacy = "https://busu-cluj.app/privacy"
     static let terms = "https://busu-cluj.app/terms"
-    static let supportEmail = "support@busu-cluj.app"
+    static let supportEmail = "crisanmihai2004@gmail.com"
 
     /// `mailto:` prefilled with a subject and the app version, so reports arrive
     /// with the build already attached.
