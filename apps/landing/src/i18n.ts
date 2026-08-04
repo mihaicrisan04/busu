@@ -67,6 +67,11 @@ export const strings = {
         },
       ],
     },
+    android: {
+      title: "Busu Cluj · în curând pe Android",
+      headline: "Busu vine [bus]\nși pe Android [tram]",
+      sub: "Aceeași hartă live, cu fiecare autobuz, tramvai și troleibuz din Cluj. Lasă-ți emailul și te anunțăm când apare pe Play Store.",
+    },
   },
   en: {
     title: "Busu Cluj · every bus in Cluj, live on your map",
@@ -129,6 +134,11 @@ export const strings = {
           p: "Want off the list? Write to crisanmihai2004@gmail.com and we'll delete your email right away.",
         },
       ],
+    },
+    android: {
+      title: "Busu Cluj · coming soon to Android",
+      headline: "Busu is coming [bus]\nto Android [tram]",
+      sub: "The same live map, with every bus, tram and trolleybus in Cluj. Leave your email and we'll let you know when it lands on the Play Store.",
     },
   },
 } as const;

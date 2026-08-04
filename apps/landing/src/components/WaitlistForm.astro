@@ -5,8 +5,9 @@ import { t } from "../i18n";
 interface Props {
   locale: Locale;
   id?: string;
+  platform?: "ios" | "android";
 }
-const { locale, id } = Astro.props;
+const { locale, id, platform } = Astro.props;
 const s = t(locale);
 ---
 
@@ -14,6 +15,7 @@ const s = t(locale);
   <form
     class="waitlist"
     data-locale={locale}
+    data-platform={platform}
     data-msg-joined={s.joined}
     data-msg-already={s.already}
     data-msg-invalid={s.invalid}
@@ -40,9 +42,12 @@ const s = t(locale);
   // plain fetch against Convex's public HTTP API — no client imports, so the
   // form keeps working even if bundling of the convex package ever breaks
   const CONVEX_URL = import.meta.env.PUBLIC_CONVEX_URL as string | undefined;
-  const JOINED_KEY = "busu-waitlist-joined";
 
   const boxes = document.querySelectorAll<HTMLElement>(".waitlist-box");
+
+  // per-platform joined flag; the default (ios) key predates platforms
+  const platform = boxes[0]?.querySelector<HTMLFormElement>("form.waitlist")?.dataset.platform;
+  const JOINED_KEY = platform ? `busu-waitlist-joined-${platform}` : "busu-waitlist-joined";
 
   function showJoined(text: string) {
     try {
@@ -58,12 +63,14 @@ const s = t(locale);
 
   async function join(form: HTMLFormElement): Promise<string> {
     const email = new FormData(form).get("email");
+    const args: Record<string, unknown> = { email, locale: form.dataset.locale };
+    if (form.dataset.platform) args.platform = form.dataset.platform;
     const res = await fetch(`${CONVEX_URL}/api/mutation`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         path: "waitlist:join",
-        args: { email, locale: form.dataset.locale },
+        args,
         format: "json",
       }),
     });

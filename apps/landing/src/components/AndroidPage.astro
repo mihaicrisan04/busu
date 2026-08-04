@@ -1,0 +1,40 @@
+---
+import type { Locale } from "../i18n";
+import { t } from "../i18n";
+import { headlineHtml } from "../icons";
+import Base from "../layouts/Base.astro";
+import Footer from "./Footer.astro";
+import Nav from "./Nav.astro";
+import PhoneHand from "./PhoneHand.astro";
+import WaitlistForm from "./WaitlistForm.astro";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const s = t(locale);
+const path = locale === "ro" ? "/android/" : "/en/android/";
+const altPath = locale === "ro" ? "/en/android/" : "/android/";
+---
+
+<Base locale={locale} title={s.android.title} path={path} altPath={altPath}>
+  <Nav locale={locale} />
+  <main>
+    <header class="flex min-h-[92svh] flex-col items-center justify-center gap-9 px-5 py-24 text-center">
+      <p class="enter text-xl font-bold">{s.label}</p>
+      <h1
+        class="display enter text-[clamp(2.375rem,8.2vw,7rem)]"
+        set:html={headlineHtml(s.android.headline)}
+      />
+      <p class="enter max-w-xl text-lg font-semibold leading-relaxed text-muted sm:text-xl">
+        {s.android.sub}
+      </p>
+      <div class="enter">
+        <WaitlistForm locale={locale} id="waitlist" platform="android" />
+      </div>
+    </header>
+    <!-- stand-in: iPhone frame + map shot until the Android screenshot lands (swap in PhoneHand.astro) -->
+    <PhoneHand />
+  </main>
+  <Footer locale={locale} />
+</Base>
