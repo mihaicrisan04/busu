@@ -13,8 +13,8 @@ export const strings = {
       "Aplicația Tranzy [bus]\npe care ar fi trebuit\nsă o primim [tram]",
     emailPlaceholder: "emailul tău",
     cta: "Intră pe listă",
-    joined: "Ești pe listă! Te anunțăm când apare Busu.",
-    already: "Ești deja pe listă, mulțumim!",
+    joined: "Ești pe listă! Te anunț când apare Busu.",
+    already: "Ești deja pe listă, mulțumesc!",
     invalid: "Emailul nu pare valid.",
     error: "Ceva n-a mers. Mai încearcă.",
     laurels: [
@@ -46,20 +46,20 @@ export const strings = {
       updated: "Actualizată: 9 iulie 2026",
       sections: [
         {
-          h: "Ce colectăm",
+          h: "Ce colectez",
           p: "Doar emailul pe care îl introduci în formularul de waitlist și limba paginii (română sau engleză).",
         },
         {
-          h: "Cum îl folosim",
-          p: "Îți trimitem noutăți despre lansarea Busu. Atât. Fără marketing de la terți, fără spam.",
+          h: "Cum îl folosesc",
+          p: "Îți trimit noutăți despre lansarea Busu. Atât. Fără marketing de la terți, fără spam.",
         },
         {
           h: "Unde e stocat",
           p: "Emailul e stocat securizat în Convex, backend-ul aplicației.",
         },
         {
-          h: "Ce nu facem",
-          p: "Nu vindem, nu închiriem și nu partajăm emailul tău cu nimeni.",
+          h: "Ce nu fac",
+          p: "Nu vând, nu închiriez și nu partajez emailul tău cu nimeni.",
         },
         {
           h: "Cookie-uri și tracking",
@@ -67,7 +67,7 @@ export const strings = {
         },
         {
           h: "Ștergere",
-          p: "Vrei să fii scos de pe listă? Scrie-ne la crisanmihai2004@gmail.com și ștergem emailul imediat.",
+          p: "Vrei să fii scos de pe listă? Scrie-mi la crisanmihai2004@gmail.com și șterg emailul imediat.",
         },
       ],
     },
@@ -77,31 +77,31 @@ export const strings = {
       sections: [
         {
           h: "Despre Busu",
-          p: "Busu e o aplicație independentă, făcută în Cluj‑Napoca. Nu suntem afiliați cu CTP Cluj‑Napoca, cu Primăria Cluj‑Napoca sau cu Tranzy.",
+          p: "Busu e o aplicație independentă, făcută de o singură persoană în Cluj‑Napoca. Nu sunt afiliat cu CTP Cluj‑Napoca, cu Primăria Cluj‑Napoca sau cu Tranzy.",
         },
         {
           h: "De unde vin datele",
-          p: "Pozițiile vehiculelor vin din platforma oficială de date deschise Tranzy, iar orarele din datele publicate de CTP Cluj‑Napoca. Noi nu producem datele — doar le afișăm.",
+          p: "Pozițiile vehiculelor vin din platforma oficială de date deschise Tranzy, iar orarele din datele publicate de CTP Cluj‑Napoca. Nu produc datele — aplicația doar le afișează.",
         },
         {
           h: "Doar cu titlu informativ",
-          p: "Datele în timp real și orarele pot fi întârziate, incomplete sau greșite. Nu garantăm acuratețea lor — pentru informații oficiale, verifică sursele CTP Cluj‑Napoca.",
+          p: "Datele în timp real și orarele pot fi întârziate, incomplete sau greșite. Nu garantez acuratețea lor — pentru informații oficiale, verifică sursele CTP Cluj‑Napoca.",
         },
         {
-          h: "Gratuit, fără conturi, ca atare",
-          p: "Busu e gratuit și nu are conturi de utilizator. Aplicația e oferită „ca atare”, fără garanții de niciun fel, și poate fi modificată sau întreruptă oricând.",
+          h: "Gratuită, fără conturi, ca atare",
+          p: "Busu e gratuită și nu are conturi de utilizator. Aplicația e oferită „ca atare”, fără garanții de niciun fel, și poate fi modificată sau întreruptă oricând.",
         },
         {
           h: "Limitarea răspunderii",
-          p: "Nu răspundem pentru pierderi sau daune rezultate din folosirea aplicației — de exemplu un autobuz pierdut din cauza unor date inexacte. Folosești aplicația pe propria răspundere.",
+          p: "Nu răspund pentru pierderi sau daune rezultate din folosirea aplicației — de exemplu un autobuz pierdut din cauza unor date inexacte. Folosești aplicația pe propria răspundere.",
         },
         {
           h: "Modificări",
-          p: "Putem actualiza acești termeni oricând. Versiunea curentă e mereu pe această pagină, cu data intrării în vigoare mai sus.",
+          p: "Pot actualiza acești termeni oricând. Versiunea curentă e mereu pe această pagină, cu data intrării în vigoare mai sus.",
         },
         {
           h: "Contact",
-          p: "Întrebări despre acești termeni? Scrie-ne la crisanmihai2004@gmail.com.",
+          p: "Întrebări despre acești termeni? Scrie-mi la crisanmihai2004@gmail.com.",
         },
       ],
     },
@@ -126,12 +126,12 @@ export const strings = {
           p: "Doar ca să-ți arate stațiile și vehiculele din jurul tău pe hartă. O poți activa sau dezactiva oricând din Setări → Busu → Locația.",
         },
         {
-          h: "Ce e memento-ul Vinerea Verde?",
-          p: "În fiecare vineri, transportul public din Cluj‑Napoca e gratuit prin programul Vinerea Verde. Busu îți poate aminti vinerea să lași mașina acasă — poți opri memento-ul din setările aplicației.",
+          h: "Ce e reminder-ul Vinerea Verde?",
+          p: "În fiecare vineri, transportul public din Cluj‑Napoca e gratuit prin programul Vinerea Verde. Busu îți poate aminti vinerea să lași mașina acasă — poți opri reminder-ul din setările aplicației.",
         },
         {
           h: "Contact",
-          p: "N-ai găsit răspunsul? Scrie-ne la crisanmihai2004@gmail.com și revenim cât de repede putem.",
+          p: "N-ai găsit răspunsul? Scrie-mi la crisanmihai2004@gmail.com și revin cât de repede pot.",
         },
       ],
     },
@@ -144,7 +144,7 @@ export const strings = {
     headline: "The Tranzy [bus]\napp we should\nhave got [tram]",
     emailPlaceholder: "your email",
     cta: "Join the waitlist",
-    joined: "You're on the list! We'll let you know when it drops.",
+    joined: "You're on the list! I'll let you know when it drops.",
     already: "You're already on the list, thanks!",
     invalid: "That email doesn't look right.",
     error: "Something went wrong. Try again.",
@@ -177,20 +177,20 @@ export const strings = {
       updated: "Last updated: July 9, 2026",
       sections: [
         {
-          h: "What we collect",
+          h: "What I collect",
           p: "Only the email you type into the waitlist form and the page language (Romanian or English).",
         },
         {
-          h: "How we use it",
-          p: "We send you news about the Busu launch. That's it. No third-party marketing, no spam.",
+          h: "How I use it",
+          p: "I send you news about the Busu launch. That's it. No third-party marketing, no spam.",
         },
         {
           h: "Where it lives",
           p: "Your email is stored securely in Convex, the app's backend.",
         },
         {
-          h: "What we don't do",
-          p: "We never sell, rent or share your email with anyone.",
+          h: "What I don't do",
+          p: "I never sell, rent or share your email with anyone.",
         },
         {
           h: "Cookies and tracking",
@@ -198,7 +198,7 @@ export const strings = {
         },
         {
           h: "Deletion",
-          p: "Want off the list? Write to crisanmihai2004@gmail.com and we'll delete your email right away.",
+          p: "Want off the list? Write to crisanmihai2004@gmail.com and I'll delete your email right away.",
         },
       ],
     },
@@ -208,15 +208,15 @@ export const strings = {
       sections: [
         {
           h: "About Busu",
-          p: "Busu is an independent app, made in Cluj‑Napoca. We're not affiliated with CTP Cluj‑Napoca, the Cluj‑Napoca City Hall or Tranzy.",
+          p: "Busu is an independent app, made by one person in Cluj‑Napoca. I'm not affiliated with CTP Cluj‑Napoca, the Cluj‑Napoca City Hall or Tranzy.",
         },
         {
           h: "Where the data comes from",
-          p: "Vehicle positions come from the official Tranzy open-data platform, and schedules from the data published by CTP Cluj‑Napoca. We don't produce the data — we just display it.",
+          p: "Vehicle positions come from the official Tranzy open-data platform, and schedules from the data published by CTP Cluj‑Napoca. I don't produce the data — the app just displays it.",
         },
         {
           h: "For information only",
-          p: "Real-time data and schedules can be delayed, incomplete or wrong. We can't guarantee their accuracy — for official information, check CTP Cluj‑Napoca's sources.",
+          p: "Real-time data and schedules can be delayed, incomplete or wrong. I can't guarantee their accuracy — for official information, check CTP Cluj‑Napoca's sources.",
         },
         {
           h: "Free, no accounts, as-is",
@@ -224,11 +224,11 @@ export const strings = {
         },
         {
           h: "Limitation of liability",
-          p: "We're not liable for losses or damages that come from using the app — a missed bus because of inaccurate data, for example. You use the app at your own risk.",
+          p: "I'm not liable for losses or damages that come from using the app — a missed bus because of inaccurate data, for example. You use the app at your own risk.",
         },
         {
           h: "Changes",
-          p: "We may update these terms at any time. The current version always lives on this page, with the effective date above.",
+          p: "I may update these terms at any time. The current version always lives on this page, with the effective date above.",
         },
         {
           h: "Contact",
@@ -262,7 +262,7 @@ export const strings = {
         },
         {
           h: "Contact",
-          p: "Didn't find your answer? Write to crisanmihai2004@gmail.com and we'll get back to you as soon as we can.",
+          p: "Didn't find your answer? Write to crisanmihai2004@gmail.com and I'll get back to you as soon as I can.",
         },
       ],
     },
