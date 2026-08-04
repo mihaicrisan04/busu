@@ -121,10 +121,11 @@ export default defineSchema({
     lastSeenAt: v.number(),
   }),
 
-  // landing page email waitlist (apps/landing)
+  // landing page email waitlist (apps/landing); missing platform = "ios"
   waitlist: defineTable({
     email: v.string(),
     locale: v.string(), // "ro" | "en"
+    platform: v.optional(v.union(v.literal("ios"), v.literal("android"))),
   }).index("by_email", ["email"]),
 
   // deviceId-based for now; moves to Clerk user IDs once auth lands
