@@ -50,8 +50,8 @@ extension View {
     /// along the top (light from above) with a faint rim at the bottom. Apply over
     /// a filled background. Subtle by design; tuned per theme. The outer drop
     /// shadow is opt-in (default off).
-    func litCard(cornerRadius: CGFloat = DS.Radii.card, shadow: Bool = false) -> some View {
-        modifier(LitCard(cornerRadius: cornerRadius, shadow: shadow))
+    func litCard(cornerRadius: CGFloat = DS.Radii.card, shadow: Bool = false, intensity: CGFloat = 1) -> some View {
+        modifier(LitCard(cornerRadius: cornerRadius, shadow: shadow, intensity: intensity))
     }
 }
 
@@ -59,12 +59,15 @@ private struct LitCard: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     let cornerRadius: CGFloat
     let shadow: Bool
+    /// Multiplies the rim opacities — >1 for surfaces that want a more
+    /// pronounced top shine and bottom rim (e.g. the ticket tiles).
+    let intensity: CGFloat
 
     func body(content: Content) -> some View {
         // dark theme: softer top highlight + lighter bottom rim (the bright top /
         // heavy bottom read as too much there); light theme keeps more contrast.
-        let topOpacity = scheme == .dark ? 0.18 : 0.5
-        let bottomOpacity = scheme == .dark ? 0.04 : 0.08
+        let topOpacity = (scheme == .dark ? 0.18 : 0.5) * intensity
+        let bottomOpacity = (scheme == .dark ? 0.04 : 0.08) * intensity
         content
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius)

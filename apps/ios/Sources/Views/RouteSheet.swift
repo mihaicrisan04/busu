@@ -50,7 +50,7 @@ struct RouteSheet: View {
     @State private var selectedStop: PlainStopWithTime?
     @State private var currentDirection: Int
     @State private var timetableDay: ServiceDay = .current
-    @State private var stickyTopInset: CGFloat = 0
+    @State private var stickyPinY: CGFloat = 0
 
     init(
         selection: RouteSelection,
@@ -162,18 +162,20 @@ struct RouteSheet: View {
                 .padding(.top, DS.Space.s)
                 .padding(.bottom, DS.Space.xl)
             }
-            .coordinateSpace(name: Self.scrollSpace)
-            // the nav-bar inset the sticky timetable header pins below
+            // the global y the sticky timetable header pins at (viewport top +
+            // nav-bar inset), tracked continuously — a stale one-shot read left
+            // the header stuck mid-table after a direction flip
             .background {
                 GeometryReader { geo in
-                    Color.clear.onAppear { stickyTopInset = geo.safeAreaInsets.top }
+                    let pinY = geo.frame(in: .global).minY + geo.safeAreaInsets.top
+                    Color.clear
+                        .onAppear { stickyPinY = pinY }
+                        .onChange(of: pinY) { _, newValue in stickyPinY = newValue }
                 }
             }
             .overlay(alignment: .bottomTrailing) { floatingButtons(proxy) }
         }
     }
-
-    private static let scrollSpace = "routeScroll"
 
     /// Tickets lead, then the timetable; the stops rail always sits last — riders
     /// reach for a ticket and a glance at the schedule, not the stop list.
@@ -480,8 +482,7 @@ struct RouteSheet: View {
                 origin: endpoints?.origin,
                 destination: endpoints?.destination,
                 onSwapDirection: swapDirection,
-                scrollSpace: Self.scrollSpace,
-                stickyTopInset: stickyTopInset
+                stickyPinY: stickyPinY
             )
             .id(timetableAnchor)
         }

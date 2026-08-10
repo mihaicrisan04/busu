@@ -48,11 +48,15 @@ struct Departure: Identifiable, Hashable {
         String(format: "%02d:%02d", hour, minute)
     }
 
+    /// Tolerates scrambled cached cells from an old scraper bug (e.g. "15:5200",
+    /// two source cells merged): only the leading two minute digits count, and
+    /// out-of-range values are dropped rather than rendered.
     init?(_ raw: String) {
         let parts = raw.split(separator: ":")
-        guard parts.count >= 2, let h = Int(parts[0]), let m = Int(parts[1]) else {
-            return nil
-        }
+        guard parts.count >= 2,
+              let h = Int(parts[0]), let m = Int(parts[1].prefix(2)),
+              (0...23).contains(h), (0...59).contains(m)
+        else { return nil }
         hour = h
         minute = m
     }

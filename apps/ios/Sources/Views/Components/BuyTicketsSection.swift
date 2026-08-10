@@ -71,7 +71,7 @@ private struct TicketTile: View {
                     RoundedRectangle(cornerRadius: DS.Radii.card)
                         .strokeBorder(brand.opacity(0.8), lineWidth: 1.5)
                 }
-                .litCard(cornerRadius: DS.Radii.card, shadow: true)
+                .litCard(cornerRadius: DS.Radii.card, shadow: true, intensity: 1.8)
                 .contentShape(.rect(cornerRadius: DS.Radii.card))
         }
         .buttonStyle(TicketPressStyle(brand: brand))
@@ -80,8 +80,8 @@ private struct TicketTile: View {
     }
 }
 
-/// Press state for a ticket tile: brand-tinted wash over the surface plus the
-/// standard scale-down, so the touch clearly lands on that tile.
+/// Press state for a ticket tile: a brand-tinted wash over the surface, so the
+/// touch clearly lands on that tile (no scale — the tiles stay planted).
 private struct TicketPressStyle: ButtonStyle {
     let brand: Color
 
@@ -91,7 +91,6 @@ private struct TicketPressStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: DS.Radii.card)
                     .fill(brand.opacity(configuration.isPressed ? 0.16 : 0))
             }
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.snappy(duration: 0.2), value: configuration.isPressed)
     }
 }

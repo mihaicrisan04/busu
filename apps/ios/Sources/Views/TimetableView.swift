@@ -17,11 +17,10 @@ struct TimetableView: View {
     var origin: String?
     var destination: String?
     var onSwapDirection: (() -> Void)?
-    /// Host scroll context for the sticky column header: the named coordinate
-    /// space of the enclosing ScrollView, and how far its viewport top sits from
-    /// the scroll frame (the nav-bar inset the header should stick below).
-    var scrollSpace: String?
-    var stickyTopInset: CGFloat = 0
+    /// Global y the sticky column header pins at — the host scroll viewport's
+    /// top edge below the nav bar. Global coordinates on both sides: a named
+    /// scroll space went stale across the direction-flip rebuild.
+    var stickyPinY: CGFloat = 0
 
     /// Scroll-anchor id for an hour row — the host's "Next bus" button targets
     /// the row holding the next departure.
@@ -147,11 +146,8 @@ struct TimetableView: View {
     /// background so rows vanish under it while stuck.
     private var stickyHeader: some View {
         GeometryReader { geo in
-            let travel: CGFloat = {
-                guard let scrollSpace else { return 0 }
-                let minY = geo.frame(in: .named(scrollSpace)).minY
-                return max(0, min(stickyTopInset - minY, geo.size.height - headerHeight))
-            }()
+            let minY = geo.frame(in: .global).minY
+            let travel = max(0, min(stickyPinY - minY, geo.size.height - headerHeight))
             columnHeader
                 .background(Color(.systemGroupedBackground))
                 .overlay(alignment: .bottom) { hairline }
