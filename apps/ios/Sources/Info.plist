@@ -20,5 +20,12 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>24pay</string>
+		<string>twentyfourpay</string>
+		<string>ro.24pay</string>
+		<string>com.twentyfourpay</string>
+	</array>
 </dict>
 </plist>

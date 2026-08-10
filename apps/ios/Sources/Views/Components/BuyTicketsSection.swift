@@ -19,8 +19,29 @@ struct BuyTicketsSection: View {
                 LineChip(shortName: shortName, color: color, routeType: routeType)
             }
             HStack(spacing: DS.Space.m) {
-                TicketTile(image: "TicketIMessage", brand: Self.iMessageGreen, label: "SMS ticket", action: openSMS)
-                TicketTile(image: "Ticket24Pay", brand: Self.pay24Yellow, label: "24pay", action: open24Pay)
+                TicketTile(brand: Self.iMessageGreen, label: "SMS ticket", action: openSMS) {
+                    HStack(spacing: DS.Space.s) {
+                        Image("TicketIMessage")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 30)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("SMS ticket")
+                                .font(.subheadline.weight(.bold))
+                            Text("Send \(shortName) to 7479")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    }
+                }
+                TicketTile(brand: Self.pay24Yellow, label: "24pay", action: open24Pay) {
+                    Image("Ticket24PayFull")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(height: 28)
+                }
             }
         }
     }
@@ -31,27 +52,29 @@ struct BuyTicketsSection: View {
         UIApplication.shared.open(url)
     }
 
-    /// Opens 24pay if installed, otherwise its App Store page.
+    /// Opens 24pay if installed, otherwise its App Store page. The app's URL
+    /// scheme is undocumented, so a few likely candidates (declared in
+    /// LSApplicationQueriesSchemes) are probed and the first registered one wins.
     private func open24Pay() {
-        guard let appURL = URL(string: "twentyfourpay://"),
-              let storeURL = URL(string: "https://apps.apple.com/ro/app/24pay/id1282006921")
-        else { return }
-        UIApplication.shared.open(appURL) { opened in
-            if !opened {
-                UIApplication.shared.open(storeURL)
-            }
+        let candidates = ["24pay://", "twentyfourpay://", "ro.24pay://", "com.twentyfourpay://"]
+        if let appURL = candidates.lazy
+            .compactMap(URL.init)
+            .first(where: UIApplication.shared.canOpenURL)
+        {
+            UIApplication.shared.open(appURL)
+        } else if let storeURL = URL(string: "https://apps.apple.com/ro/app/24pay/id1282006921") {
+            UIApplication.shared.open(storeURL)
         }
     }
 }
 
-/// One ticket option: the app's logo on a card surface with a brand-coloured
-/// border and the litCard rim. Pressing flashes a brand-tinted fill, scales the
-/// whole tile down, and taps out a haptic.
-private struct TicketTile: View {
-    let image: String
+/// One ticket option on a card surface with a brand-coloured border and the
+/// litCard rim. Pressing flashes a brand-tinted wash and taps out a haptic.
+private struct TicketTile<Content: View>: View {
     let brand: Color
     let label: LocalizedStringKey
     let action: () -> Void
+    @ViewBuilder var content: () -> Content
 
     @State private var tapFeedback = false
 
@@ -60,10 +83,7 @@ private struct TicketTile: View {
             tapFeedback.toggle()
             action()
         } label: {
-            Image(image)
-                .resizable()
-                .scaledToFit()
-                .frame(height: 34)
+            content()
                 .frame(maxWidth: .infinity)
                 .frame(height: 64)
                 .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))

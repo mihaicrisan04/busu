@@ -14,9 +14,6 @@ struct TimetableView: View {
     /// Owned by the sheet so the picked day survives a direction flip (the flip
     /// rebuilds this view's identity).
     @Binding var day: ServiceDay
-    var origin: String?
-    var destination: String?
-    var onSwapDirection: (() -> Void)?
     /// Live scroll position from the host sheet — drives the sticky column
     /// header. Nil (previews, other hosts) renders the header in place.
     var scrollMetrics: ScrollMetrics?
@@ -34,14 +31,8 @@ struct TimetableView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.card) {
             VStack(alignment: .leading, spacing: DS.Space.xs) {
-                HStack {
-                    Text("Timetable")
-                        .dsSectionTitle()
-                    Spacer()
-                    if let onSwapDirection {
-                        SwapDirectionButton(color: color, action: onSwapDirection)
-                    }
-                }
+                Text("Timetable")
+                    .dsSectionTitle()
                 leadIn
             }
             .padding(.horizontal)
@@ -56,27 +47,13 @@ struct TimetableView: View {
         }
     }
 
-    /// "The next ⟨line⟩ from ⟨origin⟩ to ⟨destination⟩ leaves at:" — wraps as a
-    /// flowing sentence; plain words get the pills' vertical padding so mixed
-    /// rows stay visually centred (`FlowLayout` top-aligns within a row).
-    @ViewBuilder
+    /// "The next ⟨line⟩ leaves at:" — the direction strip above already says
+    /// where from and to, so the lead-in stays a short single line.
     private var leadIn: some View {
-        if let origin, let destination {
-            FlowLayout(spacing: 5) {
-                word("The next")
-                LineChip(shortName: shortName, color: color, routeType: routeType)
-                word("from")
-                StationPill(name: origin)
-                word("to")
-                StationPill(name: destination)
-                word("leaves at:")
-            }
-        } else {
-            LeadInSubtitle {
-                Text("The next")
-                LineChip(shortName: shortName, color: color, routeType: routeType)
-                Text("leaves at:")
-            }
+        LeadInSubtitle {
+            Text("The next")
+            LineChip(shortName: shortName, color: color, routeType: routeType)
+            Text("leaves at:")
         }
     }
 
@@ -90,13 +67,6 @@ struct TimetableView: View {
             header()
                 .offset(y: max(0, min(metrics.top - tableTop, maxTravel)))
         }
-    }
-
-    private func word(_ text: LocalizedStringKey) -> some View {
-        Text(text)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .padding(.vertical, 3)
     }
 
     @ViewBuilder

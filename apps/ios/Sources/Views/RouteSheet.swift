@@ -198,6 +198,8 @@ struct RouteSheet: View {
         let dir = displayDirection
         buyTicketsSection
             .padding(.horizontal)
+        directionSection(dir)
+            .padding(.horizontal)
         timetableSection(dir)
         stopsSection(dir)
             .padding(.horizontal)
@@ -485,7 +487,6 @@ struct RouteSheet: View {
     @ViewBuilder
     private func timetableSection(_ dir: Int) -> some View {
         if !schedule.isEmpty {
-            let endpoints = directionEndpoints(dir)
             TimetableView(
                 schedule: schedule,
                 directionId: dir,
@@ -493,12 +494,23 @@ struct RouteSheet: View {
                 routeType: selection.routeType,
                 color: selection.color,
                 day: $timetableDay,
-                origin: endpoints?.origin,
-                destination: endpoints?.destination,
-                onSwapDirection: swapDirection,
                 scrollMetrics: scrollMetrics
             )
             .id(timetableAnchor)
+        }
+    }
+
+    /// Origin → destination strip with the swap control — direction's home on
+    /// the page (the timetable below just follows it).
+    @ViewBuilder
+    private func directionSection(_ dir: Int) -> some View {
+        if let endpoints = directionEndpoints(dir) {
+            DirectionSection(
+                origin: endpoints.origin,
+                destination: endpoints.destination,
+                color: selection.color,
+                onSwap: swapDirection
+            )
         }
     }
 

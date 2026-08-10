@@ -1,0 +1,60 @@
+import SwiftUI
+
+/// Compact origin → destination strip for the viewed direction — a mini route
+/// spine (origin dot, line-coloured connector, terminus arrow) with the swap
+/// control, so flipping direction has an obvious home above the timetable.
+struct DirectionSection: View {
+    let origin: String
+    let destination: String
+    let color: Color
+    var onSwap: (() -> Void)?
+
+    private let markerColumn: CGFloat = 16
+
+    var body: some View {
+        HStack(spacing: DS.Space.m) {
+            VStack(alignment: .leading, spacing: 0) {
+                stop(name: origin, isTerminus: false)
+                connector
+                stop(name: destination, isTerminus: true)
+            }
+            Spacer(minLength: DS.Space.s)
+            if let onSwap {
+                SwapDirectionButton(color: color, action: onSwap)
+            }
+        }
+        .padding(DS.Space.card)
+        .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
+        .litCard(cornerRadius: DS.Radii.card)
+    }
+
+    private func stop(name: String, isTerminus: Bool) -> some View {
+        HStack(spacing: DS.Space.m) {
+            Group {
+                if isTerminus {
+                    Image(systemName: "arrowtriangle.down.circle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(color)
+                } else {
+                    Circle()
+                        .strokeBorder(color, lineWidth: 2)
+                        .frame(width: 10, height: 10)
+                }
+            }
+            .frame(width: markerColumn)
+            Text(name)
+                .font(isTerminus ? .subheadline.weight(.bold) : .subheadline.weight(.medium))
+                .foregroundStyle(isTerminus ? .primary : .secondary)
+                .lineLimit(1)
+        }
+    }
+
+    /// Short vertical rule joining the two markers, centred in their column.
+    private var connector: some View {
+        Rectangle()
+            .fill(color.opacity(0.35))
+            .frame(width: 2, height: 14)
+            .frame(width: markerColumn)
+            .padding(.vertical, 2)
+    }
+}

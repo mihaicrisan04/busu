@@ -1092,6 +1092,9 @@
         }
       }
     },
+    "Send %@ to 7479" : {
+
+    },
     "Service day" : {
       "extractionState" : "manual",
       "localizations" : {
