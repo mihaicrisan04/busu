@@ -21,10 +21,11 @@ struct BuyTicketsSection: View {
             HStack(spacing: DS.Space.m) {
                 TicketTile(brand: Self.iMessageGreen, label: "SMS ticket", action: openSMS) {
                     HStack(spacing: DS.Space.s) {
-                        Image("TicketIMessage")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(height: 30)
+                        // SF Symbol, not the Messages app icon — Apple app icons
+                        // are off-limits in third-party UI (5.2.5)
+                        Image(systemName: "message.fill")
+                            .font(.title2)
+                            .foregroundStyle(Self.iMessageGreen)
                         VStack(alignment: .leading, spacing: 1) {
                             Text("SMS ticket")
                                 .font(.subheadline.weight(.bold))
