@@ -84,7 +84,10 @@ private struct LitCard: ViewModifier {
                         lineWidth: 1
                     )
             }
-            .shadow(color: shadow ? .black.opacity(0.15) : .clear,
+            // per-theme drop shadow: light backgrounds show black shadows at
+            // full strength (so soften), near-black backgrounds swallow them
+            // (so push harder to keep a hint of lift)
+            .shadow(color: shadow ? .black.opacity(scheme == .dark ? 0.45 : 0.08) : .clear,
                     radius: shadow ? 5 : 0, y: shadow ? 2 : 0)
     }
 }
