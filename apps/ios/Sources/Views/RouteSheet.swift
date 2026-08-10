@@ -225,8 +225,10 @@ struct RouteSheet: View {
     private func groupButton(icon: String, title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: DS.Space.s) {
+                // fixed icon column so the stacked buttons' icons line up
                 Image(systemName: icon)
                     .foregroundStyle(selection.color)
+                    .frame(width: 24)
                 if floatingButtonLabels {
                     Text(title)
                         .foregroundStyle(.primary)
@@ -236,7 +238,7 @@ struct RouteSheet: View {
             .frame(minWidth: 52)
             .frame(height: 48)
             .padding(.horizontal, floatingButtonLabels ? DS.Space.l : 0)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: floatingButtonLabels ? .leading : .center)
             .contentShape(.rect)
         }
         .buttonStyle(PressScaleStyle())
