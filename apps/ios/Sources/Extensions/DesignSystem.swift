@@ -66,8 +66,10 @@ private struct LitCard: ViewModifier {
     func body(content: Content) -> some View {
         // dark theme: softer top highlight + lighter bottom rim (the bright top /
         // heavy bottom read as too much there); light theme keeps more contrast.
+        // Intensified rims (>1) also widen the stroke and lift the dark-theme
+        // bottom — at 1pt over a coloured border the standard values vanish.
         let topOpacity = (scheme == .dark ? 0.18 : 0.5) * intensity
-        let bottomOpacity = (scheme == .dark ? 0.04 : 0.08) * intensity
+        let bottomOpacity = (scheme == .dark ? (intensity > 1 ? 0.12 : 0.04) : 0.08) * intensity
         content
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius)
@@ -81,7 +83,7 @@ private struct LitCard: ViewModifier {
                             startPoint: .top,
                             endPoint: .bottom
                         ),
-                        lineWidth: 1
+                        lineWidth: intensity > 1 ? 1.5 : 1
                     )
             }
             // per-theme drop shadow: light backgrounds show black shadows at

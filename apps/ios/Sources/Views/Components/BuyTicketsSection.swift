@@ -71,7 +71,7 @@ private struct TicketTile: View {
                     RoundedRectangle(cornerRadius: DS.Radii.card)
                         .strokeBorder(brand.opacity(0.8), lineWidth: 1.5)
                 }
-                .litCard(cornerRadius: DS.Radii.card, shadow: true, intensity: 1.8)
+                .litCard(cornerRadius: DS.Radii.card, intensity: 1.8)
                 .contentShape(.rect(cornerRadius: DS.Radii.card))
         }
         .buttonStyle(TicketPressStyle(brand: brand))
