@@ -68,8 +68,16 @@ private struct LitCard: ViewModifier {
         // heavy bottom read as too much there); light theme keeps more contrast.
         // Intensified rims (>1) also widen the stroke and lift the dark-theme
         // bottom — at 1pt over a coloured border the standard values vanish.
-        let topOpacity = (scheme == .dark ? 0.18 : 0.5) * intensity
-        let bottomOpacity = (scheme == .dark ? (intensity > 1 ? 0.12 : 0.04) : 0.08) * intensity
+        // intensified rims get their own per-theme tuning: dark leans harder
+        // (the dark surface swallows subtlety), light backs off (white-on-light
+        // glares fast)
+        let intensified = intensity > 1
+        let topOpacity = intensified
+            ? (scheme == .dark ? 0.45 : 0.55)
+            : (scheme == .dark ? 0.18 : 0.5) * intensity
+        let bottomOpacity = intensified
+            ? (scheme == .dark ? 0.3 : 0.1)
+            : (scheme == .dark ? 0.04 : 0.08) * intensity
         content
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius)
