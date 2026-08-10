@@ -17,10 +17,9 @@ struct TimetableView: View {
     var origin: String?
     var destination: String?
     var onSwapDirection: (() -> Void)?
-    /// Global y the sticky column header pins at — the host scroll viewport's
-    /// top edge below the nav bar. Global coordinates on both sides: a named
-    /// scroll space went stale across the direction-flip rebuild.
-    var stickyPinY: CGFloat = 0
+    /// Live scroll position from the host sheet — drives the sticky column
+    /// header. Nil (previews, other hosts) renders the header in place.
+    var scrollMetrics: ScrollMetrics?
 
     /// Scroll-anchor id for an hour row — the host's "Next bus" button targets
     /// the row holding the next departure.
@@ -78,6 +77,18 @@ struct TimetableView: View {
                 LineChip(shortName: shortName, color: color, routeType: routeType)
                 Text("leaves at:")
             }
+        }
+    }
+
+    private struct StickyHeader<Header: View>: View {
+        @ObservedObject var metrics: ScrollMetrics
+        let tableTop: CGFloat
+        let maxTravel: CGFloat
+        @ViewBuilder var header: () -> Header
+
+        var body: some View {
+            header()
+                .offset(y: max(0, min(metrics.top - tableTop, maxTravel)))
         }
     }
 
@@ -143,15 +154,21 @@ struct TimetableView: View {
 
     /// HTML-style sticky header: pinned below the nav bar while the table is in
     /// view, released once the table's bottom pushes it out. Opaque page
-    /// background so rows vanish under it while stuck.
+    /// background so rows vanish under it while stuck. The table's own position
+    /// is measured in the scroll content's space (scroll-invariant); the live
+    /// viewport top comes from `scrollMetrics`, observed only by the small
+    /// header subview so scrolling re-renders nothing else.
     private var stickyHeader: some View {
         GeometryReader { geo in
-            let minY = geo.frame(in: .global).minY
-            let travel = max(0, min(stickyPinY - minY, geo.size.height - headerHeight))
-            columnHeader
-                .background(Color(.systemGroupedBackground))
-                .overlay(alignment: .bottom) { hairline }
-                .offset(y: travel)
+            StickyHeader(
+                metrics: scrollMetrics ?? ScrollMetrics(),
+                tableTop: geo.frame(in: .named(RouteSheet.contentSpace)).minY,
+                maxTravel: geo.size.height - headerHeight
+            ) {
+                columnHeader
+                    .background(Color(.systemGroupedBackground))
+                    .overlay(alignment: .bottom) { hairline }
+            }
         }
     }
 

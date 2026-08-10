@@ -9,6 +9,14 @@ enum RoutePresentation {
     case schedules
 }
 
+/// Live scroll position of the route sheet, published per frame. A reference
+/// object on purpose: only the timetable's sticky header observes it, so
+/// scrolling never invalidates the rest of the sheet.
+final class ScrollMetrics: ObservableObject {
+    /// Visible top edge (below the nav bar) in scroll-content coordinates.
+    @Published var top: CGFloat = 0
+}
+
 /// Shared detail sheet for a line — presented from the map (bus tap) and from the
 /// schedules tab (route tap). Shows one direction at a time; a route view flips
 /// directions via the title menu or the timetable's swap button (both directions
@@ -50,7 +58,9 @@ struct RouteSheet: View {
     @State private var selectedStop: PlainStopWithTime?
     @State private var currentDirection: Int
     @State private var timetableDay: ServiceDay = .current
-    @State private var stickyPinY: CGFloat = 0
+    /// Plain @State (not @StateObject) on purpose: only the sticky header
+    /// observes it, so per-frame scroll updates don't re-render the sheet.
+    @State private var scrollMetrics = ScrollMetrics()
 
     init(
         selection: RouteSelection,
@@ -161,21 +171,23 @@ struct RouteSheet: View {
                 }
                 .padding(.top, DS.Space.s)
                 .padding(.bottom, DS.Space.xl)
+                .coordinateSpace(name: Self.contentSpace)
             }
-            // the global y the sticky timetable header pins at (viewport top +
-            // nav-bar inset), tracked continuously — a stale one-shot read left
-            // the header stuck mid-table after a direction flip
-            .background {
-                GeometryReader { geo in
-                    let pinY = geo.frame(in: .global).minY + geo.safeAreaInsets.top
-                    Color.clear
-                        .onAppear { stickyPinY = pinY }
-                        .onChange(of: pinY) { _, newValue in stickyPinY = newValue }
-                }
+            // live scroll position for the sticky timetable header: the visible
+            // top edge (below the nav bar) in content coordinates, straight from
+            // the scroll view — geometry-reader pin math went stale on rebuilds
+            .onScrollGeometryChange(for: CGFloat.self) { geo in
+                geo.contentOffset.y + geo.contentInsets.top
+            } action: { _, top in
+                scrollMetrics.top = top
             }
             .overlay(alignment: .bottomTrailing) { floatingButtons(proxy) }
         }
     }
+
+    /// Coordinate space of the scroll *content* — positions measured in it are
+    /// unaffected by scrolling, so they can't drift.
+    static let contentSpace = "routeContent"
 
     /// Tickets lead, then the timetable; the stops rail always sits last — riders
     /// reach for a ticket and a glance at the schedule, not the stop list.
@@ -484,7 +496,7 @@ struct RouteSheet: View {
                 origin: endpoints?.origin,
                 destination: endpoints?.destination,
                 onSwapDirection: swapDirection,
-                stickyPinY: stickyPinY
+                scrollMetrics: scrollMetrics
             )
             .id(timetableAnchor)
         }
