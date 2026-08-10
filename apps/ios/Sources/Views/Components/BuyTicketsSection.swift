@@ -52,17 +52,15 @@ struct BuyTicketsSection: View {
         UIApplication.shared.open(url)
     }
 
-    /// Opens 24pay if installed, otherwise its App Store page. The app's URL
-    /// scheme is undocumented, so a few likely candidates (declared in
-    /// LSApplicationQueriesSchemes) are probed and the first registered one wins.
+    /// Opens 24pay if installed, otherwise its App Store page. `payby24pay` is
+    /// the scheme the app registers (undocumented — read from its Info.plist).
     private func open24Pay() {
-        let candidates = ["24pay://", "twentyfourpay://", "ro.24pay://", "com.twentyfourpay://"]
-        if let appURL = candidates.lazy
-            .compactMap(URL.init)
-            .first(where: UIApplication.shared.canOpenURL)
-        {
+        guard let appURL = URL(string: "payby24pay://"),
+              let storeURL = URL(string: "https://apps.apple.com/ro/app/24pay/id1282006921")
+        else { return }
+        if UIApplication.shared.canOpenURL(appURL) {
             UIApplication.shared.open(appURL)
-        } else if let storeURL = URL(string: "https://apps.apple.com/ro/app/24pay/id1282006921") {
+        } else {
             UIApplication.shared.open(storeURL)
         }
     }

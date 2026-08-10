@@ -22,10 +22,7 @@
 	<false/>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
-		<string>24pay</string>
-		<string>twentyfourpay</string>
-		<string>ro.24pay</string>
-		<string>com.twentyfourpay</string>
+		<string>payby24pay</string>
 	</array>
 </dict>
 </plist>
