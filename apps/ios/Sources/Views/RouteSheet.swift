@@ -45,10 +45,12 @@ struct RouteSheet: View {
     /// Which direction to open on (the schedules row's current page).
     let initialDirection: Int
 
+    @AppStorage("floatingButtonLabels") private var floatingButtonLabels = true
     @State private var closeFeedback = false
     @State private var selectedStop: PlainStopWithTime?
     @State private var currentDirection: Int
     @State private var timetableDay: ServiceDay = .current
+    @State private var stickyTopInset: CGFloat = 0
 
     init(
         selection: RouteSelection,
@@ -161,9 +163,18 @@ struct RouteSheet: View {
                 .padding(.top, DS.Space.s)
                 .padding(.bottom, DS.Space.xl)
             }
+            .coordinateSpace(name: Self.scrollSpace)
+            // the nav-bar inset the sticky timetable header pins below
+            .background {
+                GeometryReader { geo in
+                    Color.clear.onAppear { stickyTopInset = geo.safeAreaInsets.top }
+                }
+            }
             .overlay(alignment: .bottomTrailing) { floatingButtons(proxy) }
         }
     }
+
+    private static let scrollSpace = "routeScroll"
 
     /// Tickets lead, then the timetable; the stops rail always sits last — riders
     /// reach for a ticket and a glance at the schedule, not the stop list.
@@ -175,45 +186,55 @@ struct RouteSheet: View {
         stopsSection(dir)
     }
 
-    /// Floating glass capsules — anchored bottom-trailing so they're one tap away
-    /// at any scroll depth: "Next bus" scrolls to the timetable (which highlights
-    /// the next departure), "Map" jumps to the live map when the sheet isn't
-    /// already on it.
+    /// Floating glass button group — a native-style vertical stack anchored
+    /// bottom-trailing so both actions are one tap away at any scroll depth:
+    /// "Next bus" scrolls to the timetable (which highlights the next
+    /// departure), "Map" jumps to the live map when the sheet isn't already on
+    /// it. Labels are a user preference (Settings → Appearance).
     private func floatingButtons(_ proxy: ScrollViewProxy) -> some View {
-        HStack(spacing: DS.Space.m) {
-            if !schedule.isEmpty {
-                floatingCapsule(icon: "clock.fill", title: "Next bus") {
-                    withAnimation(DS.Motion.snappy) {
-                        proxy.scrollTo(timetableAnchor, anchor: .top)
-                    }
+        let hasNextBus = !schedule.isEmpty
+        let showMap = source != .map && onShowMap != nil
+        return VStack(spacing: 0) {
+            if hasNextBus {
+                groupButton(icon: "clock.fill", title: "Next bus") {
+                    scrollToNextDeparture(proxy)
                 }
-                .accessibilityLabel("Scroll to timetable")
+                .accessibilityLabel("Scroll to the next departure")
             }
-            if source != .map, let onShowMap {
-                floatingCapsule(icon: "map.fill", title: "Map", action: onShowMap)
+            if hasNextBus, showMap {
+                Divider()
+                    .padding(.horizontal, DS.Space.m)
+            }
+            if showMap, let onShowMap {
+                groupButton(icon: "map.fill", title: "Map", action: onShowMap)
                     .accessibilityLabel("View on map")
             }
         }
+        .fixedSize()
+        .modifier(GlassGroup())
         .transition(.opacity)
         .padding(.horizontal)
         .padding(.bottom, DS.Space.l)
     }
 
-    private func floatingCapsule(icon: String, title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    private func groupButton(icon: String, title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: DS.Space.s) {
                 Image(systemName: icon)
                     .foregroundStyle(selection.color)
-                Text(title)
-                    .foregroundStyle(.primary)
+                if floatingButtonLabels {
+                    Text(title)
+                        .foregroundStyle(.primary)
+                }
             }
             .font(.headline)
-            .padding(.horizontal, DS.Space.l)
+            .frame(minWidth: 52)
             .frame(height: 48)
-            .contentShape(.capsule)
+            .padding(.horizontal, floatingButtonLabels ? DS.Space.l : 0)
+            .frame(maxWidth: .infinity)
+            .contentShape(.rect)
         }
         .buttonStyle(PressScaleStyle())
-        .modifier(GlassCapsule())
     }
 
     // MARK: - Direction flip (tap the title → glass menu of the two directions)
@@ -416,8 +437,31 @@ struct RouteSheet: View {
 
     // MARK: - Timetable
 
-    /// Scroll anchor for the floating "Next bus" button.
+    /// Scroll anchor for the timetable section as a whole — the "Next bus"
+    /// fallback when today has no departures left.
     private let timetableAnchor = "timetable"
+
+    /// "Next bus" tap: land the timetable on today's next departure — flip the
+    /// day tab back to today first, then centre the hour row holding it (the
+    /// row TimetableView highlights). Falls back to the section top when
+    /// today's service is done.
+    private func scrollToNextDeparture(_ proxy: ScrollViewProxy) {
+        timetableDay = .current
+        let hour = schedule
+            .first { $0.serviceDay == ServiceDay.current.rawValue }?
+            .departures(directionId: displayDirection)
+            .first { $0.minutesOfDay >= Date().minutesOfDay }?
+            .hour
+        Task { @MainActor in
+            withAnimation(DS.Motion.snappy) {
+                if let hour {
+                    proxy.scrollTo(TimetableView.hourAnchor(hour), anchor: .center)
+                } else {
+                    proxy.scrollTo(timetableAnchor, anchor: .top)
+                }
+            }
+        }
+    }
 
     @ViewBuilder
     private func timetableSection(_ dir: Int) -> some View {
@@ -432,7 +476,9 @@ struct RouteSheet: View {
                 day: $timetableDay,
                 origin: endpoints?.origin,
                 destination: endpoints?.destination,
-                onSwapDirection: swapDirection
+                onSwapDirection: swapDirection,
+                scrollSpace: Self.scrollSpace,
+                stickyTopInset: stickyTopInset
             )
             .id(timetableAnchor)
         }

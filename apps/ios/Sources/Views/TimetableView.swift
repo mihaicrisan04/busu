@@ -17,6 +17,17 @@ struct TimetableView: View {
     var origin: String?
     var destination: String?
     var onSwapDirection: (() -> Void)?
+    /// Host scroll context for the sticky column header: the named coordinate
+    /// space of the enclosing ScrollView, and how far its viewport top sits from
+    /// the scroll frame (the nav-bar inset the header should stick below).
+    var scrollSpace: String?
+    var stickyTopInset: CGFloat = 0
+
+    /// Scroll-anchor id for an hour row — the host's "Next bus" button targets
+    /// the row holding the next departure.
+    static func hourAnchor(_ hour: Int) -> String {
+        "timetable-hour-\(hour)"
+    }
 
     private func row(_ day: ServiceDay) -> PlainSchedule? {
         schedule.first { $0.serviceDay == day.rawValue }
@@ -100,7 +111,9 @@ struct TimetableView: View {
             let nextId = isToday ? departures.first(where: { $0.minutesOfDay >= now })?.id : nil
 
             VStack(spacing: 0) {
-                columnHeader
+                // layout placeholder — the real header floats in the overlay so
+                // it can stick to the viewport top while the rows scroll under
+                Color.clear.frame(height: headerHeight)
                 ForEach(byHour, id: \.key) { group in
                     Rectangle().fill(Color.cardBorder).frame(height: 1)
                     hourRow(
@@ -110,6 +123,7 @@ struct TimetableView: View {
                         now: now,
                         nextId: nextId
                     )
+                    .id(Self.hourAnchor(group.key))
                 }
             }
             .background(Color.cardInterior)
@@ -118,6 +132,34 @@ struct TimetableView: View {
                 RoundedRectangle(cornerRadius: DS.Radii.card)
                     .strokeBorder(Color.cardBorder, lineWidth: 1)
             )
+            .overlay(alignment: .top) { stickyHeader }
+        }
+    }
+
+    private let headerHeight: CGFloat = 28
+
+    /// HTML-style sticky header: pinned below the nav bar while the table is in
+    /// view, released once the table's bottom pushes it out.
+    private var stickyHeader: some View {
+        GeometryReader { geo in
+            let travel: CGFloat = {
+                guard let scrollSpace else { return 0 }
+                let minY = geo.frame(in: .named(scrollSpace)).minY
+                return max(0, min(stickyTopInset - minY, geo.size.height - headerHeight))
+            }()
+            let stuck = travel > 0
+            columnHeader
+                .background(
+                    Color.cardInterior,
+                    in: .rect(
+                        topLeadingRadius: stuck ? 0 : DS.Radii.card,
+                        topTrailingRadius: stuck ? 0 : DS.Radii.card
+                    )
+                )
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(Color.cardBorder).frame(height: 1)
+                }
+                .offset(y: travel)
         }
     }
 
@@ -137,7 +179,7 @@ struct TimetableView: View {
         .font(.caption2.weight(.semibold))
         .textCase(.uppercase)
         .foregroundStyle(.secondary)
-        .frame(height: 28)
+        .frame(height: headerHeight)
         .fixedSize(horizontal: false, vertical: true)
     }
 

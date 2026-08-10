@@ -68,6 +68,7 @@ private struct TicketTile: View {
             RoundedRectangle(cornerRadius: DS.Radii.card)
                 .strokeBorder(brand.opacity(0.8), lineWidth: 1.5)
         }
+        .litCard(cornerRadius: DS.Radii.card, shadow: true)
         .accessibilityLabel(label)
     }
 }
