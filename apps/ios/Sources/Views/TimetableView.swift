@@ -46,12 +46,14 @@ struct TimetableView: View {
                 }
                 leadIn
             }
+            .padding(.horizontal)
             Picker("Service day", selection: $day) {
                 ForEach(ServiceDay.allCases) { day in
                     Text(day.shortLabel).tag(day)
                 }
             }
             .pickerStyle(.segmented)
+            .padding(.horizontal)
             content
         }
     }
@@ -115,7 +117,7 @@ struct TimetableView: View {
                 // it can stick to the viewport top while the rows scroll under
                 Color.clear.frame(height: headerHeight)
                 ForEach(byHour, id: \.key) { group in
-                    Rectangle().fill(Color.cardBorder).frame(height: 1)
+                    hairline
                     hourRow(
                         hour: group.key,
                         minutes: group.value,
@@ -125,21 +127,24 @@ struct TimetableView: View {
                     )
                     .id(Self.hourAnchor(group.key))
                 }
+                hairline
             }
-            .background(Color.cardInterior)
-            .clipShape(RoundedRectangle(cornerRadius: DS.Radii.card))
-            .overlay(
-                RoundedRectangle(cornerRadius: DS.Radii.card)
-                    .strokeBorder(Color.cardBorder, lineWidth: 1)
-            )
             .overlay(alignment: .top) { stickyHeader }
         }
     }
 
     private let headerHeight: CGFloat = 28
+    private let hourColumnWidth: CGFloat = 60
+
+    /// Full-bleed row separator, tinted with the route colour so the grid reads
+    /// as part of the line's page rather than a boxed table.
+    private var hairline: some View {
+        Rectangle().fill(color.opacity(0.2)).frame(height: 1)
+    }
 
     /// HTML-style sticky header: pinned below the nav bar while the table is in
-    /// view, released once the table's bottom pushes it out.
+    /// view, released once the table's bottom pushes it out. Opaque page
+    /// background so rows vanish under it while stuck.
     private var stickyHeader: some View {
         GeometryReader { geo in
             let travel: CGFloat = {
@@ -147,18 +152,9 @@ struct TimetableView: View {
                 let minY = geo.frame(in: .named(scrollSpace)).minY
                 return max(0, min(stickyTopInset - minY, geo.size.height - headerHeight))
             }()
-            let stuck = travel > 0
             columnHeader
-                .background(
-                    Color.cardInterior,
-                    in: .rect(
-                        topLeadingRadius: stuck ? 0 : DS.Radii.card,
-                        topTrailingRadius: stuck ? 0 : DS.Radii.card
-                    )
-                )
-                .overlay(alignment: .bottom) {
-                    Rectangle().fill(Color.cardBorder).frame(height: 1)
-                }
+                .background(Color(.systemGroupedBackground))
+                .overlay(alignment: .bottom) { hairline }
                 .offset(y: travel)
         }
     }
@@ -168,10 +164,8 @@ struct TimetableView: View {
     private var columnHeader: some View {
         HStack(spacing: 0) {
             Text("Hour")
-                .frame(width: 52)
-                .frame(maxHeight: .infinity)
-                .background(color.opacity(0.12))
-            Rectangle().fill(Color.cardBorder).frame(width: 1)
+                .frame(width: hourColumnWidth)
+            Rectangle().fill(color.opacity(0.2)).frame(width: 1)
             Text("Minutes")
                 .padding(.horizontal, DS.Space.card)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -189,10 +183,9 @@ struct TimetableView: View {
                 .font(.title3.weight(.heavy))
                 .monospacedDigit()
                 .foregroundStyle(color)
-                .frame(width: 52)
+                .frame(width: hourColumnWidth)
                 .frame(maxHeight: .infinity)
-                .background(color.opacity(0.12))
-            Rectangle().fill(Color.cardBorder).frame(width: 1)
+            Rectangle().fill(color.opacity(0.2)).frame(width: 1)
             FlowLayout(spacing: DS.Space.m) {
                 ForEach(minutes) { departure in
                     minute(

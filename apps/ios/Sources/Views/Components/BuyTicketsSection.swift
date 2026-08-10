@@ -44,31 +44,54 @@ struct BuyTicketsSection: View {
     }
 }
 
-/// One ticket option: the app's logo on a card surface with a flat brand-coloured
-/// border.
+/// One ticket option: the app's logo on a card surface with a brand-coloured
+/// border and the litCard rim. Pressing flashes a brand-tinted fill, scales the
+/// whole tile down, and taps out a haptic.
 private struct TicketTile: View {
     let image: String
     let brand: Color
     let label: LocalizedStringKey
     let action: () -> Void
 
+    @State private var tapFeedback = false
+
     var body: some View {
-        Button(action: action) {
+        Button {
+            tapFeedback.toggle()
+            action()
+        } label: {
             Image(image)
                 .resizable()
                 .scaledToFit()
                 .frame(height: 34)
                 .frame(maxWidth: .infinity)
                 .frame(height: 64)
+                .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
+                .overlay {
+                    RoundedRectangle(cornerRadius: DS.Radii.card)
+                        .strokeBorder(brand.opacity(0.8), lineWidth: 1.5)
+                }
+                .litCard(cornerRadius: DS.Radii.card, shadow: true)
                 .contentShape(.rect(cornerRadius: DS.Radii.card))
         }
-        .buttonStyle(PressScaleStyle())
-        .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
-        .overlay {
-            RoundedRectangle(cornerRadius: DS.Radii.card)
-                .strokeBorder(brand.opacity(0.8), lineWidth: 1.5)
-        }
-        .litCard(cornerRadius: DS.Radii.card, shadow: true)
+        .buttonStyle(TicketPressStyle(brand: brand))
+        .sensoryFeedback(.impact, trigger: tapFeedback)
         .accessibilityLabel(label)
+    }
+}
+
+/// Press state for a ticket tile: brand-tinted wash over the surface plus the
+/// standard scale-down, so the touch clearly lands on that tile.
+private struct TicketPressStyle: ButtonStyle {
+    let brand: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .overlay {
+                RoundedRectangle(cornerRadius: DS.Radii.card)
+                    .fill(brand.opacity(configuration.isPressed ? 0.16 : 0))
+            }
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.snappy(duration: 0.2), value: configuration.isPressed)
     }
 }

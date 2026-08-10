@@ -514,6 +514,9 @@
         }
       }
     },
+    "Floating button labels" : {
+
+    },
     "Friday free-ride reminder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1064,7 +1067,7 @@
         }
       }
     },
-    "Scroll to timetable" : {
+    "Scroll to the next departure" : {
 
     },
     "Search" : {
@@ -1132,6 +1135,9 @@
           }
         }
       }
+    },
+    "Show text next to the quick buttons on a line's page." : {
+
     },
     "Show the vehicle type and line number on each bus, not just the number." : {
       "extractionState" : "manual",

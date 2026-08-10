@@ -159,7 +159,6 @@ struct RouteSheet: View {
                     sections
                     lastUpdatedFooter
                 }
-                .padding(.horizontal)
                 .padding(.top, DS.Space.s)
                 .padding(.bottom, DS.Space.xl)
             }
@@ -178,12 +177,16 @@ struct RouteSheet: View {
 
     /// Tickets lead, then the timetable; the stops rail always sits last — riders
     /// reach for a ticket and a glance at the schedule, not the stop list.
+    /// The timetable bleeds full width (its hairlines run edge to edge); the
+    /// other sections keep the page's horizontal inset themselves.
     @ViewBuilder
     private var sections: some View {
         let dir = displayDirection
         buyTicketsSection
+            .padding(.horizontal)
         timetableSection(dir)
         stopsSection(dir)
+            .padding(.horizontal)
     }
 
     /// Floating glass button group — a native-style vertical stack anchored
