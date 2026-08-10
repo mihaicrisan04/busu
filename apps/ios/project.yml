@@ -29,6 +29,8 @@ targets:
       properties:
         # standard HTTPS only -> exempt; skips export compliance on every upload
         ITSAppUsesNonExemptEncryption: false
+        # 24pay's registered scheme (canOpenURL needs it declared)
+        LSApplicationQueriesSchemes: [payby24pay]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
     settings:

@@ -9,6 +9,14 @@ enum RoutePresentation {
     case schedules
 }
 
+/// Live scroll position of the route sheet, published per frame. A reference
+/// object on purpose: only the timetable's sticky header observes it, so
+/// scrolling never invalidates the rest of the sheet.
+final class ScrollMetrics: ObservableObject {
+    /// Visible top edge (below the nav bar) in scroll-content coordinates.
+    @Published var top: CGFloat = 0
+}
+
 /// Shared detail sheet for a line — presented from the map (bus tap) and from the
 /// schedules tab (route tap). Shows one direction at a time; a route view flips
 /// directions via the title menu or the timetable's swap button (both directions
@@ -45,10 +53,14 @@ struct RouteSheet: View {
     /// Which direction to open on (the schedules row's current page).
     let initialDirection: Int
 
+    @AppStorage("floatingButtonLabels") private var floatingButtonLabels = true
     @State private var closeFeedback = false
     @State private var selectedStop: PlainStopWithTime?
     @State private var currentDirection: Int
     @State private var timetableDay: ServiceDay = .current
+    /// Plain @State (not @StateObject) on purpose: only the sticky header
+    /// observes it, so per-frame scroll updates don't re-render the sheet.
+    @State private var scrollMetrics = ScrollMetrics()
 
     init(
         selection: RouteSelection,
@@ -115,7 +127,6 @@ struct RouteSheet: View {
             .animation(.easeInOut(duration: 0.25), value: displayDirection)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
-            .overlay(alignment: .bottomTrailing) { floatingMapButton }
             // a tapped stop pushes as a child — the native back arrow returns
             // to the line view it came from
             .navigationDestination(item: $selectedStop) { stop in
@@ -152,59 +163,99 @@ struct RouteSheet: View {
     }
 
     private var routeContent: some View {
-        ScrollView {
-            VStack(spacing: DS.Space.l) {
-                sections
-                lastUpdatedFooter
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: DS.Space.l) {
+                    sections
+                    lastUpdatedFooter
+                }
+                .padding(.top, DS.Space.s)
+                .padding(.bottom, DS.Space.xl)
+                .coordinateSpace(name: Self.contentSpace)
             }
-            .padding(.horizontal)
-            .padding(.top, DS.Space.s)
-            .padding(.bottom, DS.Space.xl)
+            // live scroll position for the sticky timetable header: the visible
+            // top edge (below the nav bar) in content coordinates, straight from
+            // the scroll view — geometry-reader pin math went stale on rebuilds
+            .onScrollGeometryChange(for: CGFloat.self) { geo in
+                geo.contentOffset.y + geo.contentInsets.top
+            } action: { _, top in
+                scrollMetrics.top = top
+            }
+            .overlay(alignment: .bottomTrailing) { floatingButtons(proxy) }
         }
     }
 
-    /// Section order depends on the entry point. A live bus has departed, so
-    /// `nextDeparturesSection` renders nothing for it regardless of order.
+    /// Coordinate space of the scroll *content* — positions measured in it are
+    /// unaffected by scrolling, so they can't drift.
+    static let contentSpace = "routeContent"
+
+    /// Tickets lead, then the timetable; the stops rail always sits last — riders
+    /// reach for a ticket and a glance at the schedule, not the stop list.
+    /// The timetable bleeds full width (its hairlines run edge to edge); the
+    /// other sections keep the page's horizontal inset themselves.
     @ViewBuilder
     private var sections: some View {
         let dir = displayDirection
-        switch source {
-        case .map: // tracking a bus → stops first
-            nextDeparturesSection(dir)
-            stopsSection(dir)
-            timetableSection(dir)
-        case .schedules: // reading the schedule → timetable above stops
-            nextDeparturesSection(dir)
-            timetableSection(dir)
-            stopsSection(dir)
-        }
+        buyTicketsSection
+            .padding(.horizontal)
+        directionSection(dir)
+            .padding(.horizontal)
+        timetableSection(dir)
+        stopsSection(dir)
+            .padding(.horizontal)
     }
 
-    /// Floating glass capsule to the live map — anchored bottom-trailing so the
-    /// jump is one tap away at any scroll depth. Hidden while a stop's arrivals
-    /// are open (that context has its own focus).
-    @ViewBuilder
-    private var floatingMapButton: some View {
-        if source != .map, let onShowMap, selectedStop == nil {
-            Button(action: onShowMap) {
-                HStack(spacing: DS.Space.s) {
-                    Image(systemName: "map.fill")
-                        .foregroundStyle(selection.color)
-                    Text("Map")
+    /// Floating glass button group — a native-style vertical stack anchored
+    /// bottom-trailing so both actions are one tap away at any scroll depth:
+    /// "Next bus" scrolls to the timetable (which highlights the next
+    /// departure), "Map" jumps to the live map when the sheet isn't already on
+    /// it. Labels are a user preference (Settings → Appearance).
+    private func floatingButtons(_ proxy: ScrollViewProxy) -> some View {
+        let hasNextBus = !schedule.isEmpty
+        let showMap = source != .map && onShowMap != nil
+        return VStack(spacing: 0) {
+            if hasNextBus {
+                groupButton(icon: "clock.fill", title: "Next bus") {
+                    scrollToNextDeparture(proxy)
+                }
+                .accessibilityLabel("Scroll to the next departure")
+            }
+            if hasNextBus, showMap {
+                Divider()
+                    .padding(.horizontal, DS.Space.m)
+            }
+            if showMap, let onShowMap {
+                groupButton(icon: "map.fill", title: "Map", action: onShowMap)
+                    .accessibilityLabel("View on map")
+            }
+        }
+        .fixedSize()
+        .modifier(GlassGroup())
+        .transition(.opacity)
+        .padding(.horizontal)
+        .padding(.bottom, DS.Space.l)
+    }
+
+    private func groupButton(icon: String, title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: DS.Space.s) {
+                // fixed icon column so the stacked buttons' icons line up
+                Image(systemName: icon)
+                    .foregroundStyle(selection.color)
+                    .frame(width: 24)
+                if floatingButtonLabels {
+                    Text(title)
                         .foregroundStyle(.primary)
                 }
-                .font(.headline)
-                .padding(.horizontal, DS.Space.l)
-                .frame(height: 48)
-                .contentShape(.capsule)
             }
-            .buttonStyle(PressScaleStyle())
-            .modifier(GlassCapsule())
-            .transition(.opacity)
-            .padding(.horizontal)
-            .padding(.bottom, DS.Space.l)
-            .accessibilityLabel("View on map")
+            .font(.headline)
+            .frame(minWidth: 52)
+            .frame(height: 48)
+            .padding(.horizontal, floatingButtonLabels ? DS.Space.l : 0)
+            .frame(maxWidth: .infinity, alignment: floatingButtonLabels ? .leading : .center)
+            .contentShape(.rect)
         }
+        .buttonStyle(PressScaleStyle())
     }
 
     // MARK: - Direction flip (tap the title → glass menu of the two directions)
@@ -356,17 +407,13 @@ struct RouteSheet: View {
 
     // MARK: - Sections (composed from extracted component views)
 
-    /// Hero next-departures — route view only; a live bus has already departed.
-    @ViewBuilder
-    private func nextDeparturesSection(_ dir: Int) -> some View {
-        if !isLiveBus {
-            NextDeparturesSection(
-                schedule: schedule,
-                directionId: dir,
-                originStopName: directionStops[dir]?.first?.stopName,
-                color: selection.color
-            )
-        }
+    /// Hero ticket shortcuts — buying a ticket is the top job on this screen.
+    private var buyTicketsSection: some View {
+        BuyTicketsSection(
+            shortName: selection.shortName,
+            color: selection.color,
+            routeType: selection.routeType
+        )
     }
 
     private func stopsSection(_ dir: Int) -> some View {
@@ -411,10 +458,35 @@ struct RouteSheet: View {
 
     // MARK: - Timetable
 
+    /// Scroll anchor for the timetable section as a whole — the "Next bus"
+    /// fallback when today has no departures left.
+    private let timetableAnchor = "timetable"
+
+    /// "Next bus" tap: land the timetable on today's next departure — flip the
+    /// day tab back to today first, then centre the hour row holding it (the
+    /// row TimetableView highlights). Falls back to the section top when
+    /// today's service is done.
+    private func scrollToNextDeparture(_ proxy: ScrollViewProxy) {
+        timetableDay = .current
+        let hour = schedule
+            .first { $0.serviceDay == ServiceDay.current.rawValue }?
+            .departures(directionId: displayDirection)
+            .first { $0.minutesOfDay >= Date().minutesOfDay }?
+            .hour
+        Task { @MainActor in
+            withAnimation(DS.Motion.snappy) {
+                if let hour {
+                    proxy.scrollTo(TimetableView.hourAnchor(hour), anchor: .center)
+                } else {
+                    proxy.scrollTo(timetableAnchor, anchor: .top)
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private func timetableSection(_ dir: Int) -> some View {
         if !schedule.isEmpty {
-            let endpoints = directionEndpoints(dir)
             TimetableView(
                 schedule: schedule,
                 directionId: dir,
@@ -422,9 +494,22 @@ struct RouteSheet: View {
                 routeType: selection.routeType,
                 color: selection.color,
                 day: $timetableDay,
-                origin: endpoints?.origin,
-                destination: endpoints?.destination,
-                onSwapDirection: swapDirection
+                scrollMetrics: scrollMetrics
+            )
+            .id(timetableAnchor)
+        }
+    }
+
+    /// Origin → destination strip with the swap control — direction's home on
+    /// the page (the timetable below just follows it).
+    @ViewBuilder
+    private func directionSection(_ dir: Int) -> some View {
+        if let endpoints = directionEndpoints(dir) {
+            DirectionSection(
+                origin: endpoints.origin,
+                destination: endpoints.destination,
+                color: selection.color,
+                onSwap: swapDirection
             )
         }
     }
@@ -435,7 +520,8 @@ struct RouteSheet: View {
     /// matching `RouteScheduleSummary`) covers the gap before stops load.
     private func directionEndpoints(_ dir: Int) -> (origin: String, destination: String)? {
         if let stops = directionStops[dir], stops.count > 1,
-           let first = stops.first?.stopName, let last = stops.last?.stopName {
+           let first = stops.first?.stopName, let last = stops.last?.stopName
+        {
             return (first, last)
         }
         guard let row = schedule.first, !row.inStopName.isEmpty, !row.outStopName.isEmpty else { return nil }

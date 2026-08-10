@@ -181,6 +181,9 @@
         }
       }
     },
+    "24pay" : {
+
+    },
     "About" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -305,6 +308,9 @@
     "Busu Cluj" : {
       "extractionState" : "manual",
       "shouldTranslate" : false
+    },
+    "Buy a ticket for" : {
+
     },
     "Clear" : {
       "extractionState" : "manual",
@@ -507,6 +513,9 @@
           }
         }
       }
+    },
+    "Floating button labels" : {
+
     },
     "Friday free-ride reminder" : {
       "extractionState" : "manual",
@@ -762,6 +771,9 @@
           }
         }
       }
+    },
+    "Next bus" : {
+
     },
     "No buses approaching right now" : {
       "extractionState" : "manual",
@@ -1055,6 +1067,9 @@
         }
       }
     },
+    "Scroll to the next departure" : {
+
+    },
     "Search" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1076,6 +1091,9 @@
           }
         }
       }
+    },
+    "Send %@ to 7479" : {
+
     },
     "Service day" : {
       "extractionState" : "manual",
@@ -1121,6 +1139,9 @@
         }
       }
     },
+    "Show text next to the quick buttons on a line's page." : {
+
+    },
     "Show the vehicle type and line number on each bus, not just the number." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1156,6 +1177,9 @@
           }
         }
       }
+    },
+    "SMS ticket" : {
+
     },
     "Soon" : {
       "extractionState" : "manual",

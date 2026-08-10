@@ -14,9 +14,15 @@ struct TimetableView: View {
     /// Owned by the sheet so the picked day survives a direction flip (the flip
     /// rebuilds this view's identity).
     @Binding var day: ServiceDay
-    var origin: String?
-    var destination: String?
-    var onSwapDirection: (() -> Void)?
+    /// Live scroll position from the host sheet — drives the sticky column
+    /// header. Nil (previews, other hosts) renders the header in place.
+    var scrollMetrics: ScrollMetrics?
+
+    /// Scroll-anchor id for an hour row — the host's "Next bus" button targets
+    /// the row holding the next departure.
+    static func hourAnchor(_ hour: Int) -> String {
+        "timetable-hour-\(hour)"
+    }
 
     private func row(_ day: ServiceDay) -> PlainSchedule? {
         schedule.first { $0.serviceDay == day.rawValue }
@@ -25,55 +31,42 @@ struct TimetableView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.card) {
             VStack(alignment: .leading, spacing: DS.Space.xs) {
-                HStack {
-                    Text("Timetable")
-                        .dsSectionTitle()
-                    Spacer()
-                    if let onSwapDirection {
-                        SwapDirectionButton(color: color, action: onSwapDirection)
-                    }
-                }
+                Text("Timetable")
+                    .dsSectionTitle()
                 leadIn
             }
+            .padding(.horizontal)
             Picker("Service day", selection: $day) {
                 ForEach(ServiceDay.allCases) { day in
                     Text(day.shortLabel).tag(day)
                 }
             }
             .pickerStyle(.segmented)
+            .padding(.horizontal)
             content
         }
     }
 
-    /// "The next ⟨line⟩ from ⟨origin⟩ to ⟨destination⟩ leaves at:" — wraps as a
-    /// flowing sentence; plain words get the pills' vertical padding so mixed
-    /// rows stay visually centred (`FlowLayout` top-aligns within a row).
-    @ViewBuilder
+    /// "The next ⟨line⟩ leaves at:" — the direction strip above already says
+    /// where from and to, so the lead-in stays a short single line.
     private var leadIn: some View {
-        if let origin, let destination {
-            FlowLayout(spacing: 5) {
-                word("The next")
-                LineChip(shortName: shortName, color: color, routeType: routeType)
-                word("from")
-                StationPill(name: origin)
-                word("to")
-                StationPill(name: destination)
-                word("leaves at:")
-            }
-        } else {
-            LeadInSubtitle {
-                Text("The next")
-                LineChip(shortName: shortName, color: color, routeType: routeType)
-                Text("leaves at:")
-            }
+        LeadInSubtitle {
+            Text("The next")
+            LineChip(shortName: shortName, color: color, routeType: routeType)
+            Text("leaves at:")
         }
     }
 
-    private func word(_ text: LocalizedStringKey) -> some View {
-        Text(text)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .padding(.vertical, 3)
+    private struct StickyHeader<Header: View>: View {
+        @ObservedObject var metrics: ScrollMetrics
+        let tableTop: CGFloat
+        let maxTravel: CGFloat
+        @ViewBuilder var header: () -> Header
+
+        var body: some View {
+            header()
+                .offset(y: max(0, min(metrics.top - tableTop, maxTravel)))
+        }
     }
 
     @ViewBuilder
@@ -100,9 +93,11 @@ struct TimetableView: View {
             let nextId = isToday ? departures.first(where: { $0.minutesOfDay >= now })?.id : nil
 
             VStack(spacing: 0) {
-                columnHeader
+                // layout placeholder — the real header floats in the overlay so
+                // it can stick to the viewport top while the rows scroll under
+                Color.clear.frame(height: headerHeight)
                 ForEach(byHour, id: \.key) { group in
-                    Rectangle().fill(Color.cardBorder).frame(height: 1)
+                    hairline
                     hourRow(
                         hour: group.key,
                         minutes: group.value,
@@ -110,14 +105,40 @@ struct TimetableView: View {
                         now: now,
                         nextId: nextId
                     )
+                    .id(Self.hourAnchor(group.key))
                 }
+                hairline
             }
-            .background(Color.cardInterior)
-            .clipShape(RoundedRectangle(cornerRadius: DS.Radii.card))
-            .overlay(
-                RoundedRectangle(cornerRadius: DS.Radii.card)
-                    .strokeBorder(Color.cardBorder, lineWidth: 1)
-            )
+            .overlay(alignment: .top) { stickyHeader }
+        }
+    }
+
+    private let headerHeight: CGFloat = 28
+    private let hourColumnWidth: CGFloat = 60
+
+    /// Full-bleed row separator, tinted with the route colour so the grid reads
+    /// as part of the line's page rather than a boxed table.
+    private var hairline: some View {
+        Rectangle().fill(color.opacity(0.2)).frame(height: 1)
+    }
+
+    /// HTML-style sticky header: pinned below the nav bar while the table is in
+    /// view, released once the table's bottom pushes it out. Opaque page
+    /// background so rows vanish under it while stuck. The table's own position
+    /// is measured in the scroll content's space (scroll-invariant); the live
+    /// viewport top comes from `scrollMetrics`, observed only by the small
+    /// header subview so scrolling re-renders nothing else.
+    private var stickyHeader: some View {
+        GeometryReader { geo in
+            StickyHeader(
+                metrics: scrollMetrics ?? ScrollMetrics(),
+                tableTop: geo.frame(in: .named(RouteSheet.contentSpace)).minY,
+                maxTravel: geo.size.height - headerHeight
+            ) {
+                columnHeader
+                    .background(Color(.systemGroupedBackground))
+                    .overlay(alignment: .bottom) { hairline }
+            }
         }
     }
 
@@ -126,10 +147,8 @@ struct TimetableView: View {
     private var columnHeader: some View {
         HStack(spacing: 0) {
             Text("Hour")
-                .frame(width: 52)
-                .frame(maxHeight: .infinity)
-                .background(color.opacity(0.12))
-            Rectangle().fill(Color.cardBorder).frame(width: 1)
+                .frame(width: hourColumnWidth)
+            Rectangle().fill(color.opacity(0.2)).frame(width: 1)
             Text("Minutes")
                 .padding(.horizontal, DS.Space.card)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -137,7 +156,7 @@ struct TimetableView: View {
         .font(.caption2.weight(.semibold))
         .textCase(.uppercase)
         .foregroundStyle(.secondary)
-        .frame(height: 28)
+        .frame(height: headerHeight)
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -147,10 +166,9 @@ struct TimetableView: View {
                 .font(.title3.weight(.heavy))
                 .monospacedDigit()
                 .foregroundStyle(color)
-                .frame(width: 52)
+                .frame(width: hourColumnWidth)
                 .frame(maxHeight: .infinity)
-                .background(color.opacity(0.12))
-            Rectangle().fill(Color.cardBorder).frame(width: 1)
+            Rectangle().fill(color.opacity(0.2)).frame(width: 1)
             FlowLayout(spacing: DS.Space.m) {
                 ForEach(minutes) { departure in
                     minute(

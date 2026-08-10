@@ -11,6 +11,7 @@ struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @AppStorage("appearance") private var appearance: AppAppearance = .system
     @AppStorage("onboarded") private var onboarded = false
+    @AppStorage("floatingButtonLabels") private var floatingButtonLabels = true
     @AppStorage(NotificationService.enabledKey) private var fridayReminder = false
     @State private var showLeaveHomeUpgrade = false
     @State private var doneFeedback = false
@@ -97,6 +98,12 @@ struct SettingsView: View {
                 rowLabel("circle.lefthalf.filled", .indigo, "Appearance")
             }
             .pickerStyle(.menu)
+            Toggle(isOn: $floatingButtonLabels) {
+                rowLabel(
+                    "capsule.fill", .teal, "Floating button labels",
+                    "Show text next to the quick buttons on a line's page."
+                )
+            }
         } footer: {
             Text("Theme is saved on this device.")
         }

@@ -11,9 +11,29 @@ actor SyncManager {
     private var routesSyncedAt: Date?
     private let routeSyncInterval: TimeInterval = 120
 
+    /// Bump to drop every cached schedule row on next launch — for when bad
+    /// data was cached client-side (v2: pre-fix scraper merged adjacent CSV
+    /// cells into entries like "14:5800").
+    private static let scheduleCacheVersion = 2
+
     init(container: ModelContainer) {
         self.container = container
         convex = ConvexService.shared.client
+    }
+
+    /// Runs before any schedule-cache read (actor-serialized, so at most once
+    /// does work): drops all cached rows when the version moved on.
+    private var checkedScheduleCacheVersion = false
+
+    private func purgeStaleScheduleCache() {
+        guard !checkedScheduleCacheVersion else { return }
+        checkedScheduleCacheVersion = true
+        let defaults = UserDefaults.standard
+        guard defaults.integer(forKey: "scheduleCacheVersion") < Self.scheduleCacheVersion else { return }
+        let context = ModelContext(container)
+        try? context.delete(model: LocalSchedule.self)
+        try? context.save()
+        defaults.set(Self.scheduleCacheVersion, forKey: "scheduleCacheVersion")
     }
 
     // MARK: - Routes Sync
@@ -158,6 +178,7 @@ actor SyncManager {
     private let scheduleCacheTTL: TimeInterval = 7 * 24 * 60 * 60
 
     func isScheduleFresh(_ routeShortName: String) async -> Bool {
+        purgeStaleScheduleCache()
         let context = ModelContext(container)
         let name = routeShortName
         let descriptor = FetchDescriptor<LocalSchedule>(
@@ -206,6 +227,7 @@ actor SyncManager {
     }
 
     func getCachedSchedule(_ routeShortName: String) async -> [PlainSchedule] {
+        purgeStaleScheduleCache()
         let context = ModelContext(container)
         let name = routeShortName
         let descriptor = FetchDescriptor<LocalSchedule>(
