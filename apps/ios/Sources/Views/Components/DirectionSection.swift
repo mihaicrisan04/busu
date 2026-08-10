@@ -48,12 +48,13 @@ struct DirectionSection: View {
         }
     }
 
-    /// Short vertical rule joining the two markers, centred in their column.
+    /// Small rounded arrow joining the two markers, centred in their column —
+    /// reads as "travels toward" at a glance.
     private var connector: some View {
-        Rectangle()
-            .fill(color.opacity(0.35))
-            .frame(width: 2, height: 14)
+        Image(systemName: "arrow.down")
+            .font(.caption.weight(.bold))
+            .foregroundStyle(color)
             .frame(width: markerColumn)
-            .padding(.vertical, 2)
+            .padding(.vertical, 3)
     }
 }
