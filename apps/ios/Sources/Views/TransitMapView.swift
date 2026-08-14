@@ -8,6 +8,8 @@ struct TransitMapView: UIViewRepresentable {
     let routeShapes: [RouteShape]
     let routeStops: [PlainStopWithTime]
     let selectionColor: Color?
+    /// Trips on the sheet's viewed direction — those buses' chips get the tint.
+    let activeDirectionTripIds: Set<String>
     /// Every physical stop — drawn as a faint station layer when zoomed in and no
     /// route is selected (viewport-culled). Empty hides the layer.
     let stations: [PlainStop]
@@ -68,6 +70,7 @@ struct TransitMapView: UIViewRepresentable {
             vehicles: vehicles,
             selectedId: selectedVehicleId,
             selectionColor: selectionColor,
+            activeTripIds: activeDirectionTripIds,
             pinStyle: vehiclePinStyle
         )
         let vehicleLocation = vehicles.first { $0.id == selectedVehicleId }?.coordinate
@@ -107,6 +110,7 @@ struct TransitMapView: UIViewRepresentable {
         private var latestVehicles: [Vehicle] = []
         private var selectedId: String?
         private var selectionColor: Color?
+        private var activeTripIds: Set<String> = []
 
         // recompute cadence — we own it, so MapKit never re-clusters under us
         private var lastRecompute = Date.distantPast
@@ -208,12 +212,15 @@ struct TransitMapView: UIViewRepresentable {
         /// Store the latest snapshot and re-cluster. A selection change clusters
         /// immediately (snappy highlight + narrowed set); plain data ticks are
         /// throttled so a burst of subscription updates can't thrash the map.
-        func updateData(on map: MKMapView, vehicles: [Vehicle], selectedId: String?, selectionColor: Color?, pinStyle: VehiclePinStyle) {
-            let selectionChanged = selectedId != self.selectedId || selectionColor != self.selectionColor
+        func updateData(on map: MKMapView, vehicles: [Vehicle], selectedId: String?, selectionColor: Color?, activeTripIds: Set<String>, pinStyle: VehiclePinStyle) {
+            let selectionChanged = selectedId != self.selectedId
+                || selectionColor != self.selectionColor
+                || activeTripIds != self.activeTripIds
             let styleChanged = pinStyle != vehiclePinStyle
             latestVehicles = vehicles
             self.selectedId = selectedId
             self.selectionColor = selectionColor
+            self.activeTripIds = activeTripIds
             vehiclePinStyle = pinStyle
             if styleChanged {
                 restyleVehicles(on: map)
@@ -226,9 +233,14 @@ struct TransitMapView: UIViewRepresentable {
         private func restyleVehicles(on map: MKMapView) {
             for (id, annotation) in vehicleAnnotations {
                 guard let view = map.view(for: annotation) as? VehicleAnnotationView else { continue }
-                view.configure(vehicle: annotation.vehicle, style: vehiclePinStyle)
+                view.configure(vehicle: annotation.vehicle, style: vehiclePinStyle, onActiveDirection: onActiveDirection(annotation.vehicle))
                 view.setSelected(id == selectedId, routeColor: selectionColor)
             }
+        }
+
+        /// Whether this bus runs the direction the route sheet is showing.
+        private func onActiveDirection(_ vehicle: Vehicle) -> Bool {
+            vehicle.tripId.map { activeTripIds.contains($0) } ?? false
         }
 
         private func scheduleRecompute(on map: MKMapView, immediate: Bool) {
@@ -366,10 +378,11 @@ struct TransitMapView: UIViewRepresentable {
 
                 // refresh contents + selection on the markers that stayed
                 for (annotation, vehicle) in vehicleMoves {
-                    (map.view(for: annotation) as? VehicleAnnotationView)?.configure(vehicle: vehicle, style: vehiclePinStyle)
+                    (map.view(for: annotation) as? VehicleAnnotationView)?
+                        .configure(vehicle: vehicle, style: vehiclePinStyle, onActiveDirection: onActiveDirection(vehicle))
                 }
                 for (annotation, _, members) in clusterMoves {
-                    (map.view(for: annotation) as? ClusterAnnotationView)?.configure(members: members)
+                    (map.view(for: annotation) as? ClusterAnnotationView)?.configure(members: members, activeTripIds: activeTripIds)
                 }
                 for (key, annotation) in vehicleAnnotations {
                     (map.view(for: annotation) as? VehicleAnnotationView)?
@@ -596,7 +609,7 @@ struct TransitMapView: UIViewRepresentable {
                 let view = map.dequeueReusableAnnotationView(withIdentifier: ClusterAnnotationView.id, for: annotation) as? ClusterAnnotationView
                     ?? ClusterAnnotationView(annotation: cluster, reuseIdentifier: ClusterAnnotationView.id)
                 view.alpha = 1 // reset a recycled view left faded by a dissolve
-                view.configure(members: cluster.members)
+                view.configure(members: cluster.members, activeTripIds: activeTripIds)
                 if appearingClusterIds.remove(cluster.clusterId) != nil {
                     view.playAppear()
                 }
@@ -607,7 +620,7 @@ struct TransitMapView: UIViewRepresentable {
                 let view = map.dequeueReusableAnnotationView(withIdentifier: VehicleAnnotationView.id, for: annotation) as? VehicleAnnotationView
                     ?? VehicleAnnotationView(annotation: vehicleAnnotation, reuseIdentifier: VehicleAnnotationView.id)
                 view.alpha = 1 // reset a recycled view left faded by a merge
-                view.configure(vehicle: vehicleAnnotation.vehicle, style: vehiclePinStyle)
+                view.configure(vehicle: vehicleAnnotation.vehicle, style: vehiclePinStyle, onActiveDirection: onActiveDirection(vehicleAnnotation.vehicle))
                 view.setSelected(vehicleAnnotation.vehicle.id == selectedId, routeColor: selectionColor)
                 if appearingVehicleIds.remove(vehicleAnnotation.vehicle.id) != nil {
                     // a dot breaking off a cluster: spawn at the cluster centroid
@@ -839,6 +852,7 @@ class VehicleAnnotationView: MKAnnotationView {
     private var style: VehiclePinStyle = .minimal
     private var isSelectedState = false
     private var routeType = 3
+    private var onActiveDirection = false
     // skip the (costly) re-layout + rim rebuild on steady data ticks
     private var laidOutStyle: VehiclePinStyle?
     private var laidOutText: String?
@@ -884,9 +898,10 @@ class VehicleAnnotationView: MKAnnotationView {
         fatalError()
     }
 
-    func configure(vehicle: Vehicle, style: VehiclePinStyle) {
+    func configure(vehicle: Vehicle, style: VehiclePinStyle, onActiveDirection: Bool) {
         routeType = vehicle.routeType
         self.style = style
+        self.onActiveDirection = onActiveDirection
         label.text = vehicle.routeShortName
         accessibilityLabel = "\(Self.typeLabel(vehicle.routeType)) \(vehicle.routeShortName)"
 
@@ -953,8 +968,9 @@ class VehicleAnnotationView: MKAnnotationView {
             label.textColor = .white
             iconView.tintColor = .white
         } else {
-            chip.backgroundColor = DotStyle.background
-            innerFill.backgroundColor = DotStyle.background
+            let fill = onActiveDirection ? DotStyle.tintedBackground(color) : DotStyle.background
+            chip.backgroundColor = fill
+            innerFill.backgroundColor = fill
             label.textColor = color
             iconView.tintColor = color
         }
@@ -1009,7 +1025,11 @@ class ClusterAnnotationView: MKAnnotationView {
         fatalError()
     }
 
-    func configure(members: [Vehicle]) {
+    /// Tinted per bubble, so direction survives stacking in a mixed cluster.
+    private var activeTripIds: Set<String> = []
+
+    func configure(members: [Vehicle], activeTripIds: Set<String>) {
+        self.activeTripIds = activeTripIds
         containerView.transform = .identity // clear any leftover appear/disappear scale before laying out
         bubbleViews.forEach { $0.removeFromSuperview() }
         bubbleViews.removeAll()
@@ -1119,7 +1139,10 @@ class ClusterAnnotationView: MKAnnotationView {
 
     private func createBubble(for vehicle: Vehicle, size: CGFloat) -> UIView {
         let bubble = UIView(frame: CGRect(x: 0, y: 0, width: size, height: size))
-        bubble.backgroundColor = DotStyle.background
+        let onActiveDirection = vehicle.tripId.map(activeTripIds.contains) ?? false
+        bubble.backgroundColor = onActiveDirection
+            ? DotStyle.tintedBackground(routeColor(for: vehicle))
+            : DotStyle.background
         bubble.layer.cornerRadius = size / 2
         bubble.layer.shadowColor = UIColor.black.cgColor
         bubble.layer.shadowOffset = CGSize(width: 0, height: 1)
@@ -1217,6 +1240,16 @@ private enum DotStyle {
         traits.userInterfaceStyle == .dark ? UIColor(white: 0.32, alpha: 1) : UIColor(white: 0.56, alpha: 1)
     }
 
+    /// Chip background washed with a little line colour — buses on the viewed
+    /// direction. Dark mode needs a stronger dose to read over the dark chip.
+    static func tintedBackground(_ color: UIColor) -> UIColor {
+        UIColor { traits in
+            let dark = traits.userInterfaceStyle == .dark
+            let base: UIColor = dark ? UIColor(white: 0.20, alpha: 1) : .white
+            return base.blended(with: color.resolvedColor(with: traits), amount: dark ? 0.3 : 0.18)
+        }
+    }
+
     static func roundedFont(size: CGFloat, weight: UIFont.Weight) -> UIFont {
         let base = UIFont.systemFont(ofSize: size, weight: weight)
         guard let descriptor = base.fontDescriptor.withDesign(.rounded) else { return base }
@@ -1262,5 +1295,19 @@ private extension UIColor {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         guard getRed(&r, green: &g, blue: &b, alpha: &a) else { return self }
         return UIColor(red: r * (1 - amount), green: g * (1 - amount), blue: b * (1 - amount), alpha: a)
+    }
+
+    /// Mix `amount` (0–1) of another colour into this one.
+    func blended(with other: UIColor, amount: CGFloat) -> UIColor {
+        var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+        var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
+        guard getRed(&r1, green: &g1, blue: &b1, alpha: &a1),
+              other.getRed(&r2, green: &g2, blue: &b2, alpha: &a2) else { return self }
+        return UIColor(
+            red: r1 + (r2 - r1) * amount,
+            green: g1 + (g2 - g1) * amount,
+            blue: b1 + (b2 - b1) * amount,
+            alpha: a1
+        )
     }
 }

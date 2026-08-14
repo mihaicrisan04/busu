@@ -212,6 +212,7 @@ struct RouteSheet: View {
     /// it. Labels are a user preference (Settings → Appearance).
     private func floatingButtons(_ proxy: ScrollViewProxy) -> some View {
         let hasNextBus = !schedule.isEmpty
+        let hasSwap = swapDirection != nil
         let showMap = source != .map && onShowMap != nil
         return VStack(spacing: 0) {
             if hasNextBus {
@@ -220,11 +221,17 @@ struct RouteSheet: View {
                 }
                 .accessibilityLabel("Scroll to the next departure")
             }
-            if hasNextBus, showMap {
-                Divider()
-                    .padding(.horizontal, DS.Space.m)
+            if let swapDirection {
+                if hasNextBus {
+                    groupDivider
+                }
+                groupButton(icon: "arrow.up.arrow.down", title: "Direction", action: swapDirection)
+                    .accessibilityLabel("Swap direction")
             }
             if showMap, let onShowMap {
+                if hasNextBus || hasSwap {
+                    groupDivider
+                }
                 groupButton(icon: "map.fill", title: "Map", action: onShowMap)
                     .accessibilityLabel("View on map")
             }
@@ -234,6 +241,11 @@ struct RouteSheet: View {
         .transition(.opacity)
         .padding(.horizontal)
         .padding(.bottom, DS.Space.l)
+    }
+
+    private var groupDivider: some View {
+        Divider()
+            .padding(.horizontal, DS.Space.m)
     }
 
     private func groupButton(icon: String, title: LocalizedStringKey, action: @escaping () -> Void) -> some View {

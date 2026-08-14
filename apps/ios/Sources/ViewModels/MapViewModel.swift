@@ -118,6 +118,17 @@ final class MapViewModel: ObservableObject {
         return all.filter { $0.routeId == selection.routeId }
     }
 
+    /// Trip ids running the direction the sheet is showing — the map tints
+    /// those buses' chips with the line colour. Empty (no tinting) until the
+    /// bundle arrives or when nothing is selected.
+    var activeDirectionTripIds: Set<String> {
+        guard selection != nil, let bundle else { return [] }
+        let dir = routeShapes.first(where: \.isActive)?.directionId
+            ?? bundle.activeTrip?.directionId
+        guard let dir else { return [] }
+        return Set(bundle.trips.filter { $0.directionId == dir }.map(\.tripId))
+    }
+
     /// Live row for the tapped vehicle — keeps speed fresh, disappears
     /// gracefully if the vehicle goes out of service mid-selection.
     var selectedVehicle: Vehicle? {
