@@ -26,6 +26,7 @@ struct MapScreen: View {
                 routeShapes: mapVM.routeShapes,
                 routeStops: mapVM.routeStops,
                 selectionColor: mapVM.selection?.color,
+                activeDirectionTripIds: mapVM.activeDirectionTripIds,
                 stations: repository.allStops,
                 selectedStopId: mapVM.focusedStopId ?? selectedStation?.stopId,
                 vehiclePinStyle: settings.vehiclePinStyle,
