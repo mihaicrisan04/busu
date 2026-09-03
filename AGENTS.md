@@ -6,6 +6,7 @@ Busu Cluj — real-time public transport tracking for Cluj-Napoca (live GTFS dat
 
 ```
 apps/ios            SwiftUI app — XcodeGen (project.yml), .xcodeproj is generated+gitignored
+apps/android        Kotlin + Compose + Mapbox — pure Gradle (no package.json), versions in gradle/libs.versions.toml
 apps/landing        Astro + Tailwind 4 (live: busu-cluj.app)
 packages/backend    Convex (schema, auth.config for Clerk; sync layer being ported)
 apps/admin          (future) Next.js admin over Convex
@@ -21,6 +22,9 @@ mise run ios:generate        # project.yml -> xcodeproj (required after editing 
 mise run ios:build           # simulator build — run to verify any iOS change compiles
 mise run ios:run             # build + install + launch on simulator
 mise run ios:format          # swiftformat + swiftlint --fix
+mise run android:build       # debug APK — run to verify any Android change compiles
+mise run android:test        # Android unit tests
+mise run android:run         # install + launch on the running emulator (android:emulator boots one)
 mise run worktree:setup      # fresh git worktree: bun install + xcodegen + copy .env files
 cd packages/backend && bunx convex dev   # backend alone
 ```

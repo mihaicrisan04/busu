@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_vehicle_content_description">Linia %1$s</string>
+    <string name="map_cluster_content_description">%1$d vehicule</string>
+    <string name="map_locate_me">Arată locația mea</string>
+    <string name="map_open_settings">Setări</string>
+</resources>

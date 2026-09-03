@@ -1,0 +1,311 @@
+package com.mihaicrisan.busucluj.feature.map.sheet
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
+import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
+import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
+import com.mihaicrisan.busucluj.data.convex.dto.nearestIndex
+import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.design.Busu
+import com.mihaicrisan.busucluj.design.BusuTheme
+import com.mihaicrisan.busucluj.design.DS
+
+private const val CollapsedChipCount = 4
+private val RailWidth = 22.dp
+private val RailLineWidth = 8.dp
+private val DotCenterY = 12.dp
+
+/**
+ * The line's stops as a vertical timeline on a line-coloured rail. A live bus
+ * shows only the stops still ahead of it with relative ETAs; a plain route shows
+ * every stop with its scheduled time. Emitted as lazy items so a long line stays
+ * cheap to re-measure while the sheet is dragged.
+ */
+internal fun LazyListScope.stopsTimelineSection(
+    stops: List<PlainStopWithTime>,
+    color: Color,
+    routeId: Int,
+    vehicleCoordinate: Coordinate?,
+    stopRoutes: Map<Int, List<ConnectingRoute>>,
+    onSelectConnectingRoute: (Int) -> Unit,
+    onSelectStop: (PlainStopWithTime) -> Unit,
+) {
+    val nearest = vehicleCoordinate?.let { stops.nearestIndex(it) }
+    val rendered = stops.indices.drop(nearest ?: 0)
+    item(key = "stops-header") {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = DS.Space.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionTitle(stringResource(R.string.sheet_stops), Modifier.weight(1f))
+            Text(
+                text = if (nearest != null) {
+                    stringResource(R.string.sheet_stops_remaining, rendered.size)
+                } else {
+                    rendered.size.toString()
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    itemsIndexed(rendered, key = { _, index -> stops[index].id }) { position, index ->
+        val stop = stops[index]
+        StopTimelineRow(
+            stop = stop,
+            color = color,
+            isFirst = position == 0,
+            isLast = position == rendered.lastIndex,
+            trailing = stopTrailingText(stops, index, nearest),
+            connections = connections(stopRoutes[stop.stopId], routeId),
+            onSelectConnectingRoute = onSelectConnectingRoute,
+            onSelectStop = { onSelectStop(stop) },
+        )
+    }
+}
+
+/** Live bus → ETA from its nearest stop; plain route → the scheduled clock time. */
+@Composable
+private fun stopTrailingText(
+    stops: List<PlainStopWithTime>,
+    index: Int,
+    nearest: Int?,
+): String {
+    val base = nearest?.let { minutesOfDay(stops[it].arrivalTime) }
+    val target = minutesOfDay(stops[index].arrivalTime)
+    if (base == null || target == null) return clockText(stops[index].arrivalTime)
+    val eta = (target - base).coerceAtLeast(0)
+    return if (eta == 0) stringResource(R.string.sheet_now) else stringResource(R.string.sheet_min, eta)
+}
+
+/** Other lines at a stop — this one dropped, tram/trolley before bus, then by name. */
+private fun connections(all: List<ConnectingRoute>?, routeId: Int): List<ConnectingRoute> =
+    all.orEmpty()
+        .filter { it.routeId != routeId }
+        .sortedWith(compareBy({ it.routeType }, { it.routeShortName }))
+
+/**
+ * One stop: a bold continuous rail with a large dot painted behind the row (the
+ * line runs unbroken behind the dot and caps at the first and last stop), the
+ * tappable name + time, and chips for the other lines serving it.
+ */
+@Composable
+private fun StopTimelineRow(
+    stop: PlainStopWithTime,
+    color: Color,
+    isFirst: Boolean,
+    isLast: Boolean,
+    trailing: String,
+    connections: List<ConnectingRoute>,
+    onSelectConnectingRoute: (Int) -> Unit,
+    onSelectStop: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val dotFill = Busu.colors.cardInterior
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 46.dp)
+            .drawBehind {
+                val centerX = RailWidth.toPx() / 2f
+                val dotY = DotCenterY.toPx()
+                val lineWidth = RailLineWidth.toPx()
+                if (!isFirst) {
+                    drawRect(
+                        color = color,
+                        topLeft = Offset(centerX - lineWidth / 2f, 0f),
+                        size = Size(lineWidth, dotY),
+                    )
+                }
+                if (!isLast) {
+                    drawRect(
+                        color = color,
+                        topLeft = Offset(centerX - lineWidth / 2f, dotY),
+                        size = Size(lineWidth, size.height - dotY),
+                    )
+                }
+                val outerRadius = RailWidth.toPx() / 2f
+                drawCircle(dotFill, radius = outerRadius, center = Offset(centerX, dotY))
+                drawCircle(
+                    color = color,
+                    radius = outerRadius - 2.dp.toPx(),
+                    center = Offset(centerX, dotY),
+                    style = Stroke(width = 4.dp.toPx()),
+                )
+            }
+            .padding(start = RailWidth + DS.Space.card, bottom = DS.Space.m),
+        verticalArrangement = Arrangement.spacedBy(DS.Space.s),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onSelectStop),
+            verticalAlignment = Alignment.Top,
+        ) {
+            // the chevron hugs the name rather than the far edge, as on iOS
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.Top) {
+                Text(
+                    text = stop.stopName,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Icon(
+                    painter = painterResource(R.drawable.ic_sheet_chevron_right),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.size(14.dp).padding(top = 4.dp),
+                )
+            }
+            Spacer(Modifier.width(DS.Space.s))
+            RollingText(trailing) {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (connections.isNotEmpty()) {
+            val shown = if (expanded) connections else connections.take(CollapsedChipCount)
+            val overflow = connections.size - shown.size
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().animateContentSize(DS.Motion.snappy()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                shown.forEach { route ->
+                    ConnectingRouteChip(route) { onSelectConnectingRoute(route.routeId) }
+                }
+                if (overflow > 0 || expanded) {
+                    MoreChip(expanded = expanded, overflow = overflow) { expanded = !expanded }
+                }
+            }
+        }
+    }
+}
+
+/** A line serving this stop — its number in the line's colour on a soft tint. */
+@Composable
+private fun ConnectingRouteChip(route: ConnectingRoute, onClick: () -> Unit) {
+    val color = Busu.colors.forMode(transitModeOf(route.routeType))
+    val label = stringResource(R.string.line_content_description, route.routeShortName)
+    Text(
+        text = route.routeShortName,
+        modifier = Modifier
+            .clearAndSetSemantics { contentDescription = label }
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .background(color.copy(alpha = 0.14f), CircleShape)
+            .border(1.dp, color.copy(alpha = 0.28f), CircleShape)
+            .padding(horizontal = DS.Space.s, vertical = DS.Space.xs),
+        color = color,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.ExtraBold,
+    )
+}
+
+/** The "+N" / "less" expander for a stop's overflowing connecting lines. */
+@Composable
+private fun MoreChip(expanded: Boolean, overflow: Int, onClick: () -> Unit) {
+    val neutral = MaterialTheme.colorScheme.onSurfaceVariant
+    val label = stringResource(
+        if (expanded) R.string.sheet_show_fewer_lines else R.string.sheet_show_more_lines,
+    )
+    Text(
+        text = if (expanded) stringResource(R.string.sheet_less) else "+$overflow",
+        modifier = Modifier
+            .clearAndSetSemantics { contentDescription = label }
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .background(neutral.copy(alpha = 0.16f), CircleShape)
+            .border(1.dp, neutral.copy(alpha = 0.25f), CircleShape)
+            .padding(horizontal = DS.Space.s, vertical = DS.Space.xs),
+        color = neutral,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.ExtraBold,
+    )
+}
+
+@PreviewLightDark
+@Composable
+private fun StopsTimelinePreview() {
+    BusuTheme {
+        val color = Busu.colors.trolleybus
+        LazyColumn(
+            modifier = Modifier.background(Busu.colors.screen).padding(DS.Space.l),
+        ) {
+            stopsTimelineSection(
+                stops = previewStops,
+                color = color,
+                routeId = PreviewRouteId,
+                vehicleCoordinate = null,
+                stopRoutes = previewStopRoutes,
+                onSelectConnectingRoute = {},
+                onSelectStop = {},
+            )
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun StopsTimelineLivePreview() {
+    BusuTheme {
+        val color = Busu.colors.trolleybus
+        LazyColumn(
+            modifier = Modifier.background(Busu.colors.screen).padding(DS.Space.l),
+        ) {
+            stopsTimelineSection(
+                stops = previewStops,
+                color = color,
+                routeId = PreviewRouteId,
+                vehicleCoordinate = previewStops[1].coordinate,
+                stopRoutes = previewStopRoutes,
+                onSelectConnectingRoute = {},
+                onSelectStop = {},
+            )
+        }
+    }
+}

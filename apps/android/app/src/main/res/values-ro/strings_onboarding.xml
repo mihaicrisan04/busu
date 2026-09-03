@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_skip">Sari peste</string>
+    <string name="onboarding_continue">Continuă</string>
+    <string name="onboarding_get_started">Începe</string>
+    <string name="onboarding_enable_location">Activează localizarea</string>
+    <string name="onboarding_maybe_later">Poate mai târziu</string>
+    <string name="onboarding_page_indicator">Pagina %1$d din %2$d</string>
+
+    <string name="onboarding_welcome_title">Busu Cluj</string>
+    <string name="onboarding_welcome_subtitle">Transportul public din Cluj-Napoca,\nlive pe harta ta.</string>
+
+    <string name="onboarding_live_title">Fiecare autobuz, live</string>
+    <string name="onboarding_live_subtitle">Urmărește tramvaiele, troleibuzele și autobuzele din tot orașul cum se mișcă în timp real.</string>
+
+    <string name="onboarding_schedules_title">Orare și favorite</string>
+    <string name="onboarding_schedules_subtitle">Orare pe zile, următoarele plecări și liniile tale la o atingere distanță.</string>
+    <string name="onboarding_minutes_short">min</string>
+
+    <string name="onboarding_location_title">Găsește autobuze lângă tine</string>
+    <string name="onboarding_location_subtitle">Vezi-te pe hartă și prinde cea mai apropiată cursă. Doar cât timp folosești aplicația.</string>
+</resources>
