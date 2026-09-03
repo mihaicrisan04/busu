@@ -1,6 +1,6 @@
 # Android app — port of the iOS app (Kotlin + Compose + Mapbox)
 
-> **Status:** in-review (PR #20) · **Updated:** 2026-08-01
+> **Status:** shipped — merged into develop 2026-09-03 (PR #20) · **Updated:** 2026-09-03
 
 Implemented 2026-08-01 on `mihai/android-app` (worktree `busu-cluj-android`), PR #20 → develop. Emulator-verified: live vehicles glide, sheets, search, settings, onboarding, themes; token set locally. Follow-ups after merge: re-home RollingNumber/BusuIcons into design/, "detailed bus markers" server-synced setting, fling-past-peek sheet close, shared-axis LineDetail transition, predictive-back animations, themed launcher icon, home-inference exploration (no CLVisit on Android).
 
