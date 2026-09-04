@@ -85,11 +85,10 @@ fun AppTabHost(
     }
 
     // the sheet outlives the map tab so leaving and coming back keeps its detent;
-    // it opens where the selection asks and its settled anchor re-frames the map
+    // it opens where each selection asks and its settled anchor re-frames the map
     val routeSheetState = rememberAnchoredSheetState()
-    val mapState by mapViewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(mapState.selection?.routeId) {
-        if (mapState.selection != null) routeSheetState.moveTo(mapState.sheetAnchor)
+    LaunchedEffect(mapViewModel) {
+        mapViewModel.sheetOpenRequests.collect(routeSheetState::moveTo)
     }
     LaunchedEffect(routeSheetState) {
         snapshotFlow { routeSheetState.currentAnchor }.drop(1).collect(mapViewModel::sheetAnchorChanged)

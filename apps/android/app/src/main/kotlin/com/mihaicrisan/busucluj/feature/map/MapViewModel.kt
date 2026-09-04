@@ -19,11 +19,14 @@ import com.mihaicrisan.busucluj.map.RouteShape
 import com.mihaicrisan.busucluj.map.fitRegion
 import com.mihaicrisan.busucluj.map.isInCluj
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -76,8 +79,6 @@ data class MapUiState(
     val schedule: List<PlainSchedule> = emptyList(),
     val focusedStopId: Int? = null,
     val isLoadingDetails: Boolean = false,
-    /** Where the route sheet opens for this selection. */
-    val sheetAnchor: SheetAnchor = SheetAnchor.Half,
 ) {
     /** Where the sheet's direction pager opens: the bus's direction, or 0 in the
      *  route view. */
@@ -112,6 +113,11 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
 
     private val _shouldCenter = MutableStateFlow(false)
     val shouldCenter: StateFlow<Boolean> = _shouldCenter.asStateFlow()
+
+    /** Where the route sheet opens, once per selection — an event, so
+     *  re-selecting the same line from another tab still re-anchors it. */
+    private val _sheetOpenRequests = Channel<SheetAnchor>(Channel.CONFLATED)
+    val sheetOpenRequests: Flow<SheetAnchor> = _sheetOpenRequests.receiveAsFlow()
 
     /** One gentle auto-centre on the user per launch, gated on a Cluj fix. */
     private var didAutoCenterOnUser = false
@@ -255,7 +261,8 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
         fitToShapeOnLoad = false
         focusedStop = null
         sheetCoverage = anchor.coverage
-        _state.value = MapUiState(selection = selection, isLoadingDetails = true, sheetAnchor = anchor)
+        _state.value = MapUiState(selection = selection, isLoadingDetails = true)
+        _sheetOpenRequests.trySend(anchor)
         loadJob = viewModelScope.launch {
             val schedule = launch { loadSchedule(selection) }
             loadDetails(selection)
