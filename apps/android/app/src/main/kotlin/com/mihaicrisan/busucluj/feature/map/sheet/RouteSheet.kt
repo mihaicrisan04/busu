@@ -222,6 +222,7 @@ fun RouteSheet(
                         day = day,
                         nextBusRequest = nextBusRequest,
                         onDayChange = { day = it },
+                        onSwapDirection = swapDirection,
                         onSelectConnectingRoute = onSelectConnectingRoute,
                         onSelectStop = { selectedStop = it },
                     )
@@ -373,6 +374,7 @@ private fun RouteContent(
     day: ServiceDay,
     nextBusRequest: Int,
     onDayChange: (ServiceDay) -> Unit,
+    onSwapDirection: (() -> Unit)?,
     onSelectConnectingRoute: (Int) -> Unit,
     onSelectStop: (PlainStopWithTime) -> Unit,
 ) {
@@ -403,6 +405,12 @@ private fun RouteContent(
 
     val ticketsBlock: LazyListScopeBlock = {
         buyTicketsSection(shortName = selection.shortName, mode = mode, color = color)
+    }
+    val endpoints = directionEndpoints(direction, stops, schedule)
+    val directionBlock: LazyListScopeBlock = {
+        if (endpoints != null) {
+            directionSection(endpoints = endpoints, color = color, onSwap = onSwapDirection)
+        }
     }
     val stopsBlock: LazyListScopeBlock = {
         when {
@@ -445,10 +453,11 @@ private fun RouteContent(
         }
     }
 
-    // tickets lead, then the timetable, the stops rail last; empty sections drop
-    // out entirely so they don't leave a gap behind
+    // tickets lead, then direction, the timetable, the stops rail last; empty
+    // sections drop out entirely so they don't leave a gap behind
     val blocks = buildList {
         add(ticketsBlock)
+        if (endpoints != null) add(directionBlock)
         if (schedule.isNotEmpty()) add(timetableBlock)
         if (stops.isNotEmpty() || isLoading) add(stopsBlock)
     }

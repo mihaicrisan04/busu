@@ -13,13 +13,38 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
+ * Lit rim on a card-shaped surface: a top shine fading into a bottom rim, drawn
+ * as a vertical-gradient inset stroke. [strong] widens the stroke to 1.5dp with
+ * its own per-theme opacities (ticket tiles); [shadow] adds the per-theme lift.
+ */
+@Composable
+fun Modifier.litCard(
+    cornerRadius: Dp = DS.Radii.card,
+    strong: Boolean = false,
+    shadow: Boolean = false,
+): Modifier {
+    val rim = Busu.colors.rim
+    val shape = RoundedCornerShape(cornerRadius)
+    val stroke = Brush.verticalGradient(
+        0f to if (strong) rim.strongTop else rim.top,
+        0.5f to Color.Transparent,
+        1f to if (strong) rim.strongBottom else rim.bottom,
+    )
+    return this
+        .then(if (shadow) Modifier.shadow(5.dp, shape, ambientColor = rim.shadow, spotColor = rim.shadow) else Modifier)
+        .border(if (strong) 1.5.dp else 1.dp, stroke, shape)
+}
+
+/**
  * Flat content surface: the card interior on a hairline border, no bevel frame,
- * no gradient, no lit edge. The optional shadow is soft and neutral.
+ * no gradient. The optional shadow is soft and neutral.
  */
 @Composable
 fun BusuCard(

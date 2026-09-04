@@ -50,6 +50,7 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LeadInSubtitle
 import com.mihaicrisan.busucluj.design.LineChip
 import com.mihaicrisan.busucluj.design.TransitMode
+import com.mihaicrisan.busucluj.design.litCard
 
 private val SmsGreen = Color(0xFF3DC759)
 private val Pay24Yellow = Color(0xFFEDD929)
@@ -61,7 +62,7 @@ private const val Pay24StoreUrl = "https://play.google.com/store/apps/details?id
 /**
  * Quick ticket purchase for the viewed line — two flat tiles: an SMS ticket
  * (CTP's 7479 with the line number prefilled) and the 24pay app. Each tile is
- * bordered in the brand colour of the app it opens.
+ * bordered in the brand colour of the app it opens, under a strong litCard rim.
  */
 internal fun LazyListScope.buyTicketsSection(shortName: String, mode: TransitMode, color: Color) {
     item(key = "buy-tickets") {
@@ -149,6 +150,7 @@ private fun RowScope.TicketTile(
             .clip(shape)
             .background(Busu.colors.cardInterior)
             .border(1.5.dp, brand.copy(alpha = 0.8f), shape)
+            .litCard(strong = true)
             .clickable(interactionSource = interaction, indication = null) {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
