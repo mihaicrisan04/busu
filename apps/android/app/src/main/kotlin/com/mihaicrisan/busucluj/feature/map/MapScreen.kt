@@ -31,13 +31,13 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.feature.schedules.transitMode
 import com.mihaicrisan.busucluj.map.CompassOrnamentClearance
 import com.mihaicrisan.busucluj.map.CompassOrnamentSize
 import com.mihaicrisan.busucluj.map.LocationTracking
-import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.map.MapIcons
 import com.mihaicrisan.busucluj.map.MapboxTransitMap
 import com.mihaicrisan.busucluj.map.VehiclePinStyle
