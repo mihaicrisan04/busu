@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,16 +49,17 @@ import com.mihaicrisan.busucluj.feature.map.MapScreen
 import com.mihaicrisan.busucluj.feature.map.MapViewModel
 import com.mihaicrisan.busucluj.feature.map.RouteSelection
 import com.mihaicrisan.busucluj.feature.map.sheet.AnchoredSheet
+import com.mihaicrisan.busucluj.feature.map.sheet.AnchoredSheetState
 import com.mihaicrisan.busucluj.feature.map.sheet.RoutePresentation
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheetSelection
-import com.mihaicrisan.busucluj.feature.map.sheet.SheetAnchor
 import com.mihaicrisan.busucluj.feature.map.sheet.StationSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.rememberAnchoredSheetState
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
 import com.mihaicrisan.busucluj.feature.schedules.SchedulesScreen
 import com.mihaicrisan.busucluj.feature.search.SearchScreen
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 private enum class AppTab { Map, Schedules, Search }
@@ -77,13 +79,20 @@ fun AppTabHost(
         factory = viewModelFactory { initializer { MapViewModel(graph.repository) } },
     )
 
-    // "view on map" from a line detail lands the sheet low so the framed route
-    // stays visible; every other selection opens at half
-    var sheetAnchorRequest by remember { mutableStateOf(SheetAnchor.Half) }
     val showOnMap: (LocalRoute) -> Unit = { route ->
         mapViewModel.selectLine(route)
-        sheetAnchorRequest = SheetAnchor.Peek
         tab = AppTab.Map
+    }
+
+    // the sheet outlives the map tab so leaving and coming back keeps its detent;
+    // it opens where the selection asks and its settled anchor re-frames the map
+    val routeSheetState = rememberAnchoredSheetState()
+    val mapState by mapViewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(mapState.selection?.routeId) {
+        if (mapState.selection != null) routeSheetState.moveTo(mapState.sheetAnchor)
+    }
+    LaunchedEffect(routeSheetState) {
+        snapshotFlow { routeSheetState.currentAnchor }.drop(1).collect(mapViewModel::sheetAnchorChanged)
     }
 
     // canonical bottom-nav back behavior: secondary tabs funnel through the
@@ -106,8 +115,7 @@ fun AppTabHost(
                     viewModel = mapViewModel,
                     graph = graph,
                     favoritesDao = favorites,
-                    sheetAnchorRequest = sheetAnchorRequest,
-                    onSheetAnchorHandled = { sheetAnchorRequest = SheetAnchor.Half },
+                    routeSheetState = routeSheetState,
                     onOpenSettings = onOpenSettings,
                 )
                 AppTab.Schedules -> SchedulesScreen(
@@ -131,8 +139,7 @@ private fun MapTab(
     viewModel: MapViewModel,
     graph: AppGraph,
     favoritesDao: FavoriteRouteDao,
-    sheetAnchorRequest: SheetAnchor,
-    onSheetAnchorHandled: () -> Unit,
+    routeSheetState: AnchoredSheetState,
     onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -145,7 +152,6 @@ private fun MapTab(
     var station by remember { mutableStateOf<PlainStop?>(null) }
     var pendingArrival by remember { mutableStateOf<StopArrival?>(null) }
     var showLocationAlert by remember { mutableStateOf(false) }
-    val routeSheetState = rememberAnchoredSheetState()
     val selection = state.selection
 
     // back closes the topmost sheet; the route sheet's own handler pops its
@@ -166,16 +172,6 @@ private fun MapTab(
         // like iOS; keep the last selection alive so the exit slide has content
         var lastSelection by remember { mutableStateOf<RouteSelection?>(null) }
         if (selection != null) lastSelection = selection
-        LaunchedEffect(selection?.routeId) {
-            if (selection == null) return@LaunchedEffect
-            val anchor = sheetAnchorRequest
-            onSheetAnchorHandled()
-            routeSheetState.moveTo(anchor)
-        }
-        // settling at another anchor re-frames the focus for the strip of map
-        // the sheet leaves visible
-        val sheetAnchor = routeSheetState.currentAnchor
-        LaunchedEffect(sheetAnchor) { viewModel.sheetAnchorChanged(sheetAnchor) }
 
         AnimatedVisibility(
             visible = selection != null && station == null,

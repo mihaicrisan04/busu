@@ -41,8 +41,11 @@ class MapRegionTests {
         assertEquals(span, region.latitudeSpan, 1e-9)
         assertEquals(46.77 - span * 0.25, region.center.latitude, 1e-9)
         assertEquals(0.10 * 1.3 + 0.005, region.longitudeSpan, 1e-9)
-        // the shape's north edge stays inside the visible top half
-        assertTrue(region.center.latitude + span / 2 > 46.79)
+        // the whole shape sits in the strip the sheet leaves visible
+        val visibleTop = region.center.latitude + span / 2
+        val visibleBottom = visibleTop - span * 0.5
+        assertTrue(visibleTop >= 46.79)
+        assertTrue(visibleBottom <= 46.75)
     }
 
     @Test

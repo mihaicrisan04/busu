@@ -89,8 +89,8 @@ private const val USABLE_ACCURACY_METERS = 100.0
 /** Mapbox's compass rose is a fixed 48dp image; it sits top-right on the same
  *  inset as the floating controls, and [CompassOrnamentClearance] is where a
  *  control stacked under it starts. */
-private val COMPASS_SIZE = 48.dp
-val CompassOrnamentClearance = DS.Space.l + COMPASS_SIZE + DS.Space.s
+val CompassOrnamentSize = 48.dp
+val CompassOrnamentClearance = DS.Space.l + CompassOrnamentSize + DS.Space.s
 
 /** Where the map tracks the user, cycled by the location button. */
 enum class LocationTracking { NONE, FOLLOW, FOLLOW_WITH_BEARING }

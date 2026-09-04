@@ -35,6 +35,7 @@ import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.feature.schedules.transitMode
 import com.mihaicrisan.busucluj.map.CompassOrnamentClearance
+import com.mihaicrisan.busucluj.map.CompassOrnamentSize
 import com.mihaicrisan.busucluj.map.LocationTracking
 import com.mihaicrisan.busucluj.map.MapIcons
 import com.mihaicrisan.busucluj.map.MapboxTransitMap
@@ -110,8 +111,8 @@ fun MapScreen(
             modifier = Modifier.align(Alignment.TopStart).padding(DS.Space.l),
         )
 
-        // top-right, below Mapbox's own compass ornament — the same stacking iOS
-        // uses for its compass + location pair
+        // top-right, centred under Mapbox's own compass ornament — the same
+        // stacking iOS uses for its compass + location pair
         MapControl(
             icon = if (tracking == LocationTracking.FOLLOW_WITH_BEARING) MapIcons.Heading else MapIcons.Locate,
             label = stringResource(R.string.map_locate_me),
@@ -123,7 +124,10 @@ fun MapScreen(
             onClick = { if (granted) tracking = tracking.next() else request.launch(LocationPermissions) },
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(end = DS.Space.l, top = CompassOrnamentClearance),
+                .padding(
+                    end = DS.Space.l + (CompassOrnamentSize - MapControlSize) / 2,
+                    top = CompassOrnamentClearance,
+                ),
         )
     }
 }
@@ -140,7 +144,7 @@ private fun MapControl(
     IconButton(
         onClick = onClick,
         modifier = modifier
-            .size(44.dp)
+            .size(MapControlSize)
             .background(Busu.colors.cardInterior, CircleShape)
             .border(1.dp, Busu.colors.cardBorder, CircleShape),
     ) {
@@ -150,3 +154,5 @@ private fun MapControl(
 
 private fun android.content.Context.hasLocationPermission() =
     LocationPermissions.any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+
+private val MapControlSize = 44.dp

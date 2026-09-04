@@ -76,6 +76,8 @@ data class MapUiState(
     val schedule: List<PlainSchedule> = emptyList(),
     val focusedStopId: Int? = null,
     val isLoadingDetails: Boolean = false,
+    /** Where the route sheet opens for this selection. */
+    val sheetAnchor: SheetAnchor = SheetAnchor.Half,
 ) {
     /** Where the sheet's direction pager opens: the bus's direction, or 0 in the
      *  route view. */
@@ -162,7 +164,7 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
     /** "View on map" from a line detail: select the line with no bus chosen and
      *  fit the map to its whole polyline once the shape loads. */
     fun selectLine(route: LocalRoute) {
-        select(RouteSelection(route))
+        select(RouteSelection(route), SheetAnchor.Peek)
         fitToShapeOnLoad = true
     }
 
@@ -174,6 +176,7 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
      *  (clear the pin and restore the pre-stop view: the tapped bus if there is
      *  one, otherwise the whole route). */
     fun focusStop(stop: PlainStopWithTime?) {
+        if (stop?.stopId == focusedStop?.stopId) return
         _state.update { it.copy(focusedStopId = stop?.stopId) }
         focusedStop = stop
         reframeCurrentFocus()
@@ -182,6 +185,7 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
     /** The sheet settled at another anchor — the visible map strip changed
      *  size, so re-frame whatever is in focus for it. */
     fun sheetAnchorChanged(anchor: SheetAnchor) {
+        if (anchor.coverage == sheetCoverage) return
         sheetCoverage = anchor.coverage
         if (_state.value.selection != null) reframeCurrentFocus()
     }
@@ -244,11 +248,14 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
 
     // details loading
 
-    private fun select(selection: RouteSelection) {
+    /** The sheet opens at [anchor], so centring frames for its coverage from
+     *  the first move instead of catching up once the sheet settles. */
+    private fun select(selection: RouteSelection, anchor: SheetAnchor = SheetAnchor.Half) {
         loadJob?.cancel()
         fitToShapeOnLoad = false
         focusedStop = null
-        _state.value = MapUiState(selection = selection, isLoadingDetails = true)
+        sheetCoverage = anchor.coverage
+        _state.value = MapUiState(selection = selection, isLoadingDetails = true, sheetAnchor = anchor)
         loadJob = viewModelScope.launch {
             val schedule = launch { loadSchedule(selection) }
             loadDetails(selection)
