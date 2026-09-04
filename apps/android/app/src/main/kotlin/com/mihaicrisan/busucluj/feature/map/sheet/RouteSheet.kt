@@ -339,14 +339,20 @@ private fun FloatingButtonGroup(actions: List<FloatingAction>, color: Color, sho
     }
 }
 
-/** A lazy scope that counts the items emitted through it. */
-private class CountingLazyListScope(private val scope: LazyListScope) : LazyListScope by scope {
+/**
+ * A lazy scope that counts the items emitted through it and, while [inset] is on,
+ * gives each one the sheet's horizontal padding — so the timetable can bleed full
+ * width while every other section keeps the inset.
+ */
+private class SheetLazyListScope(private val scope: LazyListScope) : LazyListScope by scope {
     var count = 0
         private set
+    var inset = true
 
     override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
         count++
-        scope.item(key, contentType, content)
+        val inset = inset
+        scope.item(key, contentType) { SheetInset(inset) { content() } }
     }
 
     override fun items(
@@ -356,8 +362,20 @@ private class CountingLazyListScope(private val scope: LazyListScope) : LazyList
         itemContent: @Composable LazyItemScope.(index: Int) -> Unit,
     ) {
         this.count += count
-        scope.items(count, key, contentType, itemContent)
+        val inset = inset
+        scope.items(count, key, contentType) { index -> SheetInset(inset) { itemContent(index) } }
     }
+
+    override fun stickyHeader(key: Any?, contentType: Any?, content: @Composable LazyItemScope.(Int) -> Unit) {
+        count++
+        val inset = inset
+        scope.stickyHeader(key, contentType) { index -> SheetInset(inset) { content(index) } }
+    }
+}
+
+@Composable
+private fun SheetInset(inset: Boolean, content: @Composable () -> Unit) {
+    if (inset) Box(Modifier.padding(horizontal = DS.Space.l)) { content() } else content()
 }
 
 @Composable
@@ -459,19 +477,22 @@ private fun RouteContent(
         if (stops.isNotEmpty() || isLoading) add(stopsBlock)
     }
 
+    val padding = sheetContentPadding()
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = sheetContentPadding(),
+        contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()),
     ) {
-        val counting = CountingLazyListScope(this)
+        val sheet = SheetLazyListScope(this)
         blocks.forEachIndexed { index, block ->
-            if (block === timetableBlock) timetableHeaderIndex = counting.count
-            counting.block()
-            if (index != blocks.lastIndex) counting.item(key = "gap-$index") { SectionGap() }
+            if (block === timetableBlock) timetableHeaderIndex = sheet.count
+            sheet.inset = block !== timetableBlock
+            sheet.block()
+            sheet.inset = true
+            if (index != blocks.lastIndex) sheet.item(key = "gap-$index") { SectionGap() }
         }
         vehicle?.timestamp?.let { timestamp ->
-            item(key = "last-updated") { LastUpdatedFooter(timestamp) }
+            sheet.item(key = "last-updated") { LastUpdatedFooter(timestamp) }
         }
     }
 }

@@ -13,7 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 class AppGraph(context: Context) {
     val convex = ConvexService()
     val database = BusuDatabase.create(context)
-    val syncManager = SyncManager(database, convex)
+    val syncManager = SyncManager(database, convex, context.getSharedPreferences("sync", Context.MODE_PRIVATE))
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val repository = TransitDataRepository(convex, syncManager, scope)
 }

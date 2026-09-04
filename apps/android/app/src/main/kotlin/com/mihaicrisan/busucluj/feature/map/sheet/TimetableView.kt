@@ -34,8 +34,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,16 +51,19 @@ import com.mihaicrisan.busucluj.design.LeadInSubtitle
 import com.mihaicrisan.busucluj.design.LineChip
 import com.mihaicrisan.busucluj.design.TransitMode
 
-private val HourColumnWidth = 52.dp
+private val HourColumnWidth = 60.dp
+private const val HairlineAlpha = 0.2f
 
-/**
- * The printed-timetable block: a day switcher (Mon–Fri / Sat / Sun) over a bordered
- * grid of hour → that hour's departure minutes. On today's tab, passed departures
- * are dimmed and the next one is highlighted. Each hour is its own lazy row.
- */
-/** Hour rows follow the timetable title and the column legend. */
+/** Hour rows follow the timetable title and the sticky column legend. */
 internal const val TimetableHourRowsOffset = 2
 
+/**
+ * The printed-timetable block: a day switcher (Mon–Fri / Sat / Sun) over a grid of
+ * hour → that hour's departure minutes. The grid bleeds full width — route-tinted
+ * hairlines run edge to edge — while the title and tabs keep the sheet inset. The
+ * column legend sticks to the top while the rows scroll under it. On today's tab,
+ * passed departures are dimmed and the next one is highlighted.
+ */
 internal fun LazyListScope.timetableSection(
     schedule: List<PlainSchedule>,
     directionId: Int,
@@ -73,7 +74,10 @@ internal fun LazyListScope.timetableSection(
     onDayChange: (ServiceDay) -> Unit,
 ) {
     item(key = "timetable-header") {
-        Column(verticalArrangement = Arrangement.spacedBy(DS.Space.card)) {
+        Column(
+            modifier = Modifier.padding(horizontal = DS.Space.l),
+            verticalArrangement = Arrangement.spacedBy(DS.Space.card),
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(DS.Space.xs)) {
                 SectionTitle(stringResource(R.string.sheet_timetable))
                 LeadInSubtitle {
@@ -101,14 +105,13 @@ internal fun LazyListScope.timetableSection(
     }
 
     val byHour = departures.groupBy { it.hour }.toSortedMap().toList()
-    item(key = "timetable-columns") { TimetableColumnHeader(color) }
+    stickyHeader(key = "timetable-columns") { TimetableColumnHeader(color) }
     items(byHour, key = { (hour, _) -> "hour-$hour" }) { (hour, minutes) ->
         HourRow(
             hour = hour,
             minutes = minutes,
             color = color,
             isToday = day == ServiceDay.current(),
-            isLast = hour == byHour.last().first,
         )
     }
 }
@@ -149,21 +152,24 @@ private fun ServiceDayTabs(day: ServiceDay, color: Color, onDayChange: (ServiceD
     }
 }
 
-/** "Hour | Minutes" legend — the grid doesn't read as one without it. */
+/**
+ * "Hour | Minutes" legend — the grid doesn't read as one without it. Opaque sheet
+ * background so rows vanish under it while stuck.
+ */
 @Composable
 private fun TimetableColumnHeader(color: Color) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(28.dp)
-            .tableCell(isFirst = true, isLast = false),
+            .background(Busu.colors.screen)
+            .tableRow(color),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = stringResource(R.string.sheet_hour).uppercase(),
             modifier = Modifier
                 .width(HourColumnWidth)
-                .background(color.copy(alpha = 0.12f))
                 .padding(vertical = DS.Space.xs),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
@@ -186,7 +192,6 @@ private fun HourRow(
     minutes: List<Departure>,
     color: Color,
     isToday: Boolean,
-    isLast: Boolean,
 ) {
     val now = rememberMinuteOfDay()
     val nextMinute = if (isToday) minutes.firstOrNull { it.minutesOfDay >= now } else null
@@ -194,13 +199,12 @@ private fun HourRow(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 46.dp)
-            .tableCell(isFirst = false, isLast = isLast),
+            .tableRow(color),
     ) {
         Text(
             text = "%02d".format(hour),
             modifier = Modifier
                 .width(HourColumnWidth)
-                .background(color.copy(alpha = 0.12f))
                 .align(Alignment.CenterVertically)
                 .padding(vertical = DS.Space.m),
             style = MaterialTheme.typography.headlineSmall,
@@ -243,7 +247,9 @@ private fun MinuteCell(departure: Departure, color: Color, isPast: Boolean, isNe
 @Composable
 private fun TimetableEmptyState(text: String) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = DS.Space.l),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = DS.Space.l, vertical = DS.Space.l),
         horizontalArrangement = Arrangement.spacedBy(DS.Space.s, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -262,32 +268,15 @@ private fun TimetableEmptyState(text: String) {
 }
 
 /**
- * One cell of the bordered grid: the card interior with hairline sides, a divider
- * on top and a closing line under the final row, so consecutive lazy rows read as
- * a single framed table.
+ * One full-bleed row of the grid: a route-tinted hairline under it (so the legend
+ * and every row are separated) and a vertical divider after the hour column, so
+ * consecutive lazy rows read as one table on the sheet background.
  */
-@Composable
-private fun Modifier.tableCell(isFirst: Boolean, isLast: Boolean): Modifier {
-    val border = Busu.colors.cardBorder
-    val interior = Busu.colors.cardInterior
-    val radius = DS.Radii.card
-    val shape: Shape = when {
-        isFirst && isLast -> RoundedCornerShape(radius)
-        isFirst -> RoundedCornerShape(topStart = radius, topEnd = radius)
-        isLast -> RoundedCornerShape(bottomStart = radius, bottomEnd = radius)
-        else -> RectangleShape
-    }
-    return clip(shape)
-        .background(interior)
-        .drawBehind {
-            val line = 1.dp.toPx()
-            drawRect(border, Offset.Zero, Size(line, size.height))
-            drawRect(border, Offset(size.width - line, 0f), Size(line, size.height))
-            drawRect(border, Offset.Zero, Size(size.width, line))
-            if (isLast) {
-                drawRect(border, Offset(0f, size.height - line), Size(size.width, line))
-            }
-        }
+private fun Modifier.tableRow(color: Color): Modifier = drawBehind {
+    val hairline = color.copy(alpha = HairlineAlpha)
+    val line = 1.dp.toPx()
+    drawRect(hairline, Offset(HourColumnWidth.toPx(), 0f), Size(line, size.height))
+    drawRect(hairline, Offset(0f, size.height - line), Size(size.width, line))
 }
 
 private val ServiceDay.labelRes: Int
@@ -304,8 +293,7 @@ private fun TimetablePreview() {
         var day by remember { mutableStateOf(ServiceDay.WEEKDAY) }
         val color = Busu.colors.trolleybus
         LazyColumn(
-            modifier = Modifier.background(Busu.colors.screen).padding(DS.Space.l),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
+            modifier = Modifier.background(Busu.colors.screen).padding(vertical = DS.Space.l),
         ) {
             timetableSection(
                 schedule = previewSchedule,
