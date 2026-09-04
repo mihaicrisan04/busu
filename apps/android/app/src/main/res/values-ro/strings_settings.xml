@@ -4,6 +4,10 @@
     <string name="settings_title">Setări</string>
     <string name="settings_done">Gata</string>
 
+    <string name="settings_section_map">Hartă</string>
+    <string name="settings_detailed_markers">Marcaje detaliate pe hartă</string>
+    <string name="settings_detailed_markers_subtitle">Arată tipul vehiculului și numărul liniei pe fiecare autobuz, nu doar numărul.</string>
+
     <string name="settings_section_appearance">Aspect</string>
     <string name="settings_appearance">Aspect</string>
     <string name="settings_appearance_system">Sistem</string>
@@ -31,7 +35,6 @@
     <string name="settings_version">Versiune</string>
     <string name="settings_privacy">Politica de confidențialitate</string>
     <string name="settings_terms">Termeni și condiții</string>
-    <string name="settings_soon">În curând</string>
 
     <string name="settings_footer_name">Busu Cluj</string>
     <string name="settings_footer_source">Date live de la Tranzy · CTP Cluj-Napoca</string>

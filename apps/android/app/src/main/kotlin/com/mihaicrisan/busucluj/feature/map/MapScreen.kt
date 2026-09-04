@@ -37,6 +37,7 @@ import com.mihaicrisan.busucluj.feature.schedules.transitMode
 import com.mihaicrisan.busucluj.map.CompassOrnamentClearance
 import com.mihaicrisan.busucluj.map.CompassOrnamentSize
 import com.mihaicrisan.busucluj.map.LocationTracking
+import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.map.MapIcons
 import com.mihaicrisan.busucluj.map.MapboxTransitMap
 import com.mihaicrisan.busucluj.map.VehiclePinStyle
@@ -56,7 +57,6 @@ private val LocationPermissions = arrayOf(
 fun MapScreen(
     viewModel: MapViewModel,
     modifier: Modifier = Modifier,
-    vehiclePinStyle: VehiclePinStyle = VehiclePinStyle.MINIMAL,
     onShowStationSheet: (PlainStop) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onLocationDenied: () -> Unit = {},
@@ -67,6 +67,7 @@ fun MapScreen(
     val stations by viewModel.stations.collectAsStateWithLifecycle()
     val region by viewModel.region.collectAsStateWithLifecycle()
     val shouldCenter by viewModel.shouldCenter.collectAsStateWithLifecycle()
+    val detailedMarkers by rememberUserSettings().detailedBusMarkers.collectAsStateWithLifecycle(false)
 
     var tracking by remember { mutableStateOf(LocationTracking.NONE) }
     var granted by remember { mutableStateOf(context.hasLocationPermission()) }
@@ -94,7 +95,7 @@ fun MapScreen(
             region = region,
             shouldCenter = shouldCenter,
             tracking = tracking,
-            vehiclePinStyle = vehiclePinStyle,
+            vehiclePinStyle = if (detailedMarkers) VehiclePinStyle.DETAILED else VehiclePinStyle.MINIMAL,
             onCenterHandled = viewModel::onCenterHandled,
             onVehicleTap = viewModel::selectVehicle,
             onStopTap = viewModel::focusStop,

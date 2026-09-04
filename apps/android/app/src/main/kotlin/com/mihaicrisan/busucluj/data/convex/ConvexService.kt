@@ -7,7 +7,6 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopRoutes
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
-import com.mihaicrisan.busucluj.data.convex.dto.UserPreferencesDto
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import dev.convex.android.ConvexClient
 import kotlinx.coroutines.CoroutineScope
@@ -16,7 +15,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -39,13 +37,6 @@ class ConvexService(deploymentUrl: String = BuildConfig.CONVEX_URL) {
 
     fun stopArrivals(stopId: Int): Flow<Result<List<StopArrival>>> =
         client.subscribe("queries:stopArrivals", mapOf("stopId" to stopId.toDouble()))
-
-    /** `userPreferences:get` is a query; the Kotlin client reads queries by subscribing. */
-    fun userPreferences(deviceId: String): Flow<Result<UserPreferencesDto>> =
-        client.subscribe("userPreferences:get", mapOf("deviceId" to deviceId))
-
-    suspend fun getUserPreferences(deviceId: String): UserPreferencesDto =
-        userPreferences(deviceId).first().getOrThrow()
 
     // actions
 
@@ -87,16 +78,6 @@ class ConvexService(deploymentUrl: String = BuildConfig.CONVEX_URL) {
         )
 
     // mutations
-
-    suspend fun setUserPreferences(deviceId: String, detailedBusMarkers: Boolean? = null) {
-        client.mutation<String>(
-            "userPreferences:set",
-            buildMap {
-                put("deviceId", deviceId)
-                detailedBusMarkers?.let { put("detailedBusMarkers", it) }
-            },
-        )
-    }
 
     /**
      * The backend's realtime sync crons are armed by activity:heartbeat and

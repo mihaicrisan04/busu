@@ -4,6 +4,10 @@
     <string name="settings_title">Settings</string>
     <string name="settings_done">Done</string>
 
+    <string name="settings_section_map">Map</string>
+    <string name="settings_detailed_markers">Detailed bus markers</string>
+    <string name="settings_detailed_markers_subtitle">Show the vehicle type and line number on each bus, not just the number.</string>
+
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_system">System</string>
@@ -31,7 +35,6 @@
     <string name="settings_version">Version</string>
     <string name="settings_privacy">Privacy Policy</string>
     <string name="settings_terms">Terms of Service</string>
-    <string name="settings_soon">Soon</string>
 
     <string name="settings_footer_name">Busu Cluj</string>
     <string name="settings_footer_source">Live data from Tranzy · CTP Cluj-Napoca</string>
