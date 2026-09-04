@@ -10,6 +10,8 @@
     <string name="settings_appearance_light">Luminos</string>
     <string name="settings_appearance_dark">Întunecat</string>
     <string name="settings_appearance_footer">Tema este salvată pe acest dispozitiv.</string>
+    <string name="settings_floating_labels">Etichete pe butoanele rapide</string>
+    <string name="settings_floating_labels_subtitle">Arată text lângă butoanele rapide de pe pagina unei linii.</string>
 
     <string name="settings_section_notifications">Notificări</string>
     <string name="settings_vinerea_verde">Notificare Vinerea Verde</string>

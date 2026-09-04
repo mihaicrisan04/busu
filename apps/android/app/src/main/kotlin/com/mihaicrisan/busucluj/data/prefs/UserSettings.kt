@@ -16,6 +16,7 @@ private val Context.settingsStore by preferencesDataStore(name = "user_settings"
 private val ONBOARDED = booleanPreferencesKey("onboarded")
 private val APPEARANCE = stringPreferencesKey("appearance")
 private val VINEREA_VERDE = booleanPreferencesKey("vinereaVerde")
+private val FLOATING_BUTTON_LABELS = booleanPreferencesKey("floatingButtonLabels")
 
 /** Theme choice. [SYSTEM] follows the device setting. */
 enum class Appearance {
@@ -32,8 +33,8 @@ enum class Appearance {
 }
 
 /**
- * Device-local preferences: whether onboarding has been seen, the theme, and the
- * Vinerea Verde reminder switch. Settings that belong to the account rather than
+ * Device-local preferences: whether onboarding has been seen, the theme, the
+ * Vinerea Verde reminder switch and the floating button labels. Settings that belong to the account rather than
  * the device live in Convex and are read through the repository.
  */
 class UserSettings(private val context: Context) {
@@ -45,6 +46,8 @@ class UserSettings(private val context: Context) {
 
     val vinereaVerdeEnabled: Flow<Boolean> = context.settingsStore.data.map { it[VINEREA_VERDE] ?: false }
 
+    val floatingButtonLabels: Flow<Boolean> = context.settingsStore.data.map { it[FLOATING_BUTTON_LABELS] ?: true }
+
     suspend fun setOnboarded(value: Boolean) {
         context.settingsStore.edit { it[ONBOARDED] = value }
     }
@@ -55,6 +58,10 @@ class UserSettings(private val context: Context) {
 
     suspend fun setVinereaVerdeEnabled(value: Boolean) {
         context.settingsStore.edit { it[VINEREA_VERDE] = value }
+    }
+
+    suspend fun setFloatingButtonLabels(value: Boolean) {
+        context.settingsStore.edit { it[FLOATING_BUTTON_LABELS] = value }
     }
 }
 

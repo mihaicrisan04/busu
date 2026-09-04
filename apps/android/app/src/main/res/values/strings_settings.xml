@@ -10,6 +10,8 @@
     <string name="settings_appearance_light">Light</string>
     <string name="settings_appearance_dark">Dark</string>
     <string name="settings_appearance_footer">Theme is saved on this device.</string>
+    <string name="settings_floating_labels">Floating button labels</string>
+    <string name="settings_floating_labels_subtitle">Show text next to the quick buttons on a line\'s page.</string>
 
     <string name="settings_section_notifications">Notifications</string>
     <string name="settings_vinerea_verde">Friday free-ride reminder</string>

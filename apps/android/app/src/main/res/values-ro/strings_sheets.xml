@@ -7,6 +7,15 @@
     <string name="sheet_direction">Direcție</string>
     <string name="sheet_updated_at">Actualizat la %1$s</string>
 
+    <string name="sheet_buy_ticket_for">Cumpără bilet pentru</string>
+    <string name="sheet_sms_ticket">Bilet prin SMS</string>
+    <string name="sheet_send_to_7479">Trimite %1$s la 7479</string>
+    <string name="sheet_next_bus">Următorul bus</string>
+    <string name="sheet_map">Hartă</string>
+    <string name="sheet_scroll_to_next_departure">Derulează la următoarea plecare</string>
+    <string name="sheet_swap_direction">Schimbă direcția</string>
+    <string name="sheet_view_on_map">Vezi pe hartă</string>
+
     <string name="sheet_stops">Stații</string>
     <string name="sheet_stops_remaining">încă %1$d</string>
     <string name="sheet_now">acum</string>
@@ -16,10 +25,6 @@
     <string name="sheet_show_more_lines">Arată mai multe linii</string>
     <string name="sheet_show_fewer_lines">Arată mai puține linii</string>
 
-    <string name="sheet_departs_from">Pleacă din</string>
-    <string name="sheet_departs_in">în</string>
-    <string name="sheet_scheduled">PROGRAMAT</string>
-    <string name="sheet_none_today">NIMIC AZI</string>
     <plurals name="sheet_minutes_unit">
         <item quantity="one">minut</item>
         <item quantity="few">minute</item>

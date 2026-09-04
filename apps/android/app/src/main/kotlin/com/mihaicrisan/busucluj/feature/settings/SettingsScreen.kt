@@ -63,6 +63,7 @@ private val Green = Color(0xFF34C759)
 private val Red = Color(0xFFFF3B30)
 private val Blue = Color(0xFF0A84FF)
 private val Gray = Color(0xFF8E8E93)
+private val Teal = Color(0xFF30B0C7)
 
 /**
  * The settings surface — grouped, minimal, and presented by the host inside a
@@ -81,6 +82,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val appearance by settings.appearance.collectAsStateWithLifecycle(Appearance.SYSTEM)
     val vinereaVerde by settings.vinereaVerdeEnabled.collectAsStateWithLifecycle(false)
+    val floatingLabels by settings.floatingButtonLabels.collectAsStateWithLifecycle(true)
 
     fun enable(on: Boolean) {
         scope.launch { settings.setVinereaVerdeEnabled(on) }
@@ -94,7 +96,9 @@ fun SettingsScreen(
     SettingsContent(
         appearance = appearance,
         vinereaVerdeEnabled = vinereaVerde,
+        floatingLabelsEnabled = floatingLabels,
         onAppearanceChange = { scope.launch { settings.setAppearance(it) } },
+        onFloatingLabelsChange = { scope.launch { settings.setFloatingButtonLabels(it) } },
         onVinereaVerdeChange = { on ->
             when {
                 !on -> enable(false)
@@ -111,7 +115,9 @@ fun SettingsScreen(
 private fun SettingsContent(
     appearance: Appearance,
     vinereaVerdeEnabled: Boolean,
+    floatingLabelsEnabled: Boolean,
     onAppearanceChange: (Appearance) -> Unit,
+    onFloatingLabelsChange: (Boolean) -> Unit,
     onVinereaVerdeChange: (Boolean) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -141,30 +147,29 @@ private fun SettingsContent(
                     )
                     AppearancePicker(selected = appearance, onSelect = onAppearanceChange)
                 }
+                RowDivider()
+                SwitchRow(
+                    icon = SettingsIcons.Capsule,
+                    tint = Teal,
+                    title = stringResource(R.string.settings_floating_labels),
+                    subtitle = stringResource(R.string.settings_floating_labels_subtitle),
+                    checked = floatingLabelsEnabled,
+                    onCheckedChange = onFloatingLabelsChange,
+                )
             }
 
             SettingsSection(
                 title = stringResource(R.string.settings_section_notifications),
                 footer = stringResource(R.string.settings_vinerea_verde_footer),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(DS.Space.card),
-                    horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RowLabel(
-                        icon = SettingsIcons.Leaf,
-                        tint = Green,
-                        title = stringResource(R.string.settings_vinerea_verde),
-                        subtitle = stringResource(R.string.settings_vinerea_verde_subtitle),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = vinereaVerdeEnabled,
-                        onCheckedChange = onVinereaVerdeChange,
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Green),
-                    )
-                }
+                SwitchRow(
+                    icon = SettingsIcons.Leaf,
+                    tint = Green,
+                    title = stringResource(R.string.settings_vinerea_verde),
+                    subtitle = stringResource(R.string.settings_vinerea_verde_subtitle),
+                    checked = vinereaVerdeEnabled,
+                    onCheckedChange = onVinereaVerdeChange,
+                )
             }
 
             SettingsSection(title = stringResource(R.string.settings_section_support)) {
@@ -344,6 +349,29 @@ private fun RowLabel(
 }
 
 @Composable
+private fun SwitchRow(
+    icon: ImageVector,
+    tint: Color,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(DS.Space.card),
+        horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RowLabel(icon, tint, title, Modifier.weight(1f), subtitle)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = tint),
+        )
+    }
+}
+
+@Composable
 private fun ActionRow(
     icon: ImageVector,
     tint: Color,
@@ -488,10 +516,13 @@ private fun SettingsScreenPreview() {
     BusuTheme {
         var appearance by remember { mutableStateOf(Appearance.SYSTEM) }
         var reminder by remember { mutableStateOf(true) }
+        var labels by remember { mutableStateOf(true) }
         SettingsContent(
             appearance = appearance,
             vinereaVerdeEnabled = reminder,
+            floatingLabelsEnabled = labels,
             onAppearanceChange = { appearance = it },
+            onFloatingLabelsChange = { labels = it },
             onVinereaVerdeChange = { reminder = it },
             onClose = {},
         )

@@ -12,8 +12,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
-import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.data.model.parseDeparture
@@ -38,7 +36,7 @@ internal fun rememberMinuteOfDay(): Int = produceState(minuteOfDayNow()) {
     }
 }.value
 
-private fun minuteOfDayNow(): Int = LocalTime.now().let { it.hour * 60 + it.minute }
+internal fun minuteOfDayNow(): Int = LocalTime.now().let { it.hour * 60 + it.minute }
 
 private fun millisToNextMinute(): Long = LocalTime.now().let {
     60_000L - (it.second * 1_000L + it.nano / 1_000_000L)
@@ -50,17 +48,6 @@ internal fun List<PlainSchedule>.forDay(day: ServiceDay): PlainSchedule? =
 internal fun minutesOfDay(time: String?): Int? = time?.let(::parseDeparture)?.minutesOfDay
 
 internal fun clockText(time: String?): String = time?.let(::parseDeparture)?.text.orEmpty()
-
-/** Countdown split into the number and its unit — "42" + "minutes", "1h05" alone. */
-internal data class CountdownParts(val value: String, val unit: String?)
-
-@Composable
-internal fun countdownParts(minutes: Int): CountdownParts =
-    if (minutes >= 60) {
-        CountdownParts("%dh%02d".format(minutes / 60, minutes % 60), null)
-    } else {
-        CountdownParts(minutes.toString(), pluralStringResource(R.plurals.sheet_minutes_unit, minutes))
-    }
 
 /**
  * Every live number rolls: the outgoing value slides away and the incoming one
