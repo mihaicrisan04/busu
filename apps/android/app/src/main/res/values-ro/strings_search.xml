@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="search_title">Căutare</string>
     <string name="search_placeholder">Tastează o linie</string>
-    <string name="search_close">Închide căutarea</string>
     <string name="search_clear">Șterge</string>
+    <string name="search_show_keypad">Arată tastatura</string>
     <string name="search_no_line">Nicio linie „%1$s”</string>
     <string name="search_no_line_description">Nicio linie nu se potrivește. Încearcă alte taste.</string>
     <string name="line_card_content_description">Linia %1$s, %2$s</string>
     <string name="dial_pad_delete">Șterge</string>
+    <string name="dial_pad_hide">Ascunde tastatura</string>
 </resources>

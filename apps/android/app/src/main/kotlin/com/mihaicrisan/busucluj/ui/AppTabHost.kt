@@ -120,7 +120,6 @@ fun AppTabHost(
                     repository = graph.repository,
                     favorites = favorites,
                     onShowMap = showOnMap,
-                    modifier = Modifier.statusBarsPadding(),
                 )
             }
         }
