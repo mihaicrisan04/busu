@@ -106,6 +106,8 @@ fun MapboxTransitMap(
     routeStops: List<PlainStopWithTime>,
     selectionColor: Color?,
     selectionMode: TransitMode?,
+    /** Trips on the sheet's viewed direction — those buses' chips get the tint. */
+    activeDirectionTripIds: Set<String>,
     stations: List<PlainStop>,
     selectedStopId: Int?,
     region: MapRegion,
@@ -267,12 +269,14 @@ fun MapboxTransitMap(
                             vehicle = solo,
                             style = vehiclePinStyle,
                             selected = solo.id == selectedVehicleId,
+                            onActiveDirection = solo.tripId in activeDirectionTripIds,
                             modifier = fade.noRippleClickable { onVehicleTap(solo) },
                         )
                     } else {
                         val members = marker.members
                         ClusterBubbles(
                             members = members,
+                            activeTripIds = activeDirectionTripIds,
                             modifier = fade
                                 .scale(marker.bubbleScale)
                                 .noRippleClickable { camera.zoomToFit(members.map { it.coordinate }) },

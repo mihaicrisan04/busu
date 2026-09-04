@@ -79,6 +79,19 @@ data class MapUiState(
     /** Where the sheet's direction pager opens: the bus's direction, or 0 in the
      *  route view. */
     val activeDirection: Int get() = bundle?.activeTrip?.directionId ?: 0
+
+    /** Trips running the direction the sheet is showing — the map tints those
+     *  buses' chips with the line colour. Empty (no tinting) until the bundle
+     *  arrives or when nothing is selected. */
+    val activeDirectionTripIds: Set<String>
+        get() {
+            if (selection == null) return emptySet()
+            val trips = bundle?.trips ?: return emptySet()
+            val direction = routeShapes.firstOrNull { it.isActive }?.directionId
+                ?: bundle.activeTrip?.directionId
+                ?: return emptySet()
+            return trips.filter { it.directionId == direction }.mapTo(HashSet()) { it.tripId }
+        }
 }
 
 /** Zoom the map settles at when centring on something, in degrees of latitude. */
