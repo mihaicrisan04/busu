@@ -53,16 +53,21 @@ fun nearestIndex(coordinates: List<Coordinate>, target: Coordinate): Int? =
         dLat * dLat + dLon * dLon
     }
 
-/** The region a set of coordinates fits into, with iOS's 1.3x breathing room. */
-fun fitRegion(coordinates: List<Coordinate>): MapRegion? {
+/**
+ * The region a set of coordinates fits into, with iOS's 1.3x breathing room.
+ * [sheetCoverage] is the fraction of the viewport a bottom sheet hides: the span
+ * widens and the centre shifts south so the whole set sits in the strip above it.
+ */
+fun fitRegion(coordinates: List<Coordinate>, sheetCoverage: Double = 0.0): MapRegion? {
     if (coordinates.isEmpty()) return null
     val minLat = coordinates.minOf { it.latitude }
     val maxLat = coordinates.maxOf { it.latitude }
     val minLon = coordinates.minOf { it.longitude }
     val maxLon = coordinates.maxOf { it.longitude }
+    val latitudeSpan = ((maxLat - minLat) * 1.3 + 0.005) / (1 - sheetCoverage)
     return MapRegion(
-        center = Coordinate((minLat + maxLat) / 2, (minLon + maxLon) / 2),
-        latitudeSpan = (maxLat - minLat) * 1.3 + 0.005,
+        center = Coordinate((minLat + maxLat) / 2 - latitudeSpan * sheetCoverage / 2, (minLon + maxLon) / 2),
+        latitudeSpan = latitudeSpan,
         longitudeSpan = (maxLon - minLon) * 1.3 + 0.005,
     )
 }

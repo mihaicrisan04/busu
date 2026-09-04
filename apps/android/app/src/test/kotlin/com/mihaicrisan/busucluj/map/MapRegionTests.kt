@@ -33,6 +33,19 @@ class MapRegionTests {
     }
 
     @Test
+    fun `fit region under a sheet widens the span and drops the centre south`() {
+        val shape = listOf(Coordinate(46.75, 23.55), Coordinate(46.79, 23.65))
+        val region = requireNotNull(fitRegion(shape, sheetCoverage = 0.5))
+
+        val span = (0.04 * 1.3 + 0.005) / 0.5
+        assertEquals(span, region.latitudeSpan, 1e-9)
+        assertEquals(46.77 - span * 0.25, region.center.latitude, 1e-9)
+        assertEquals(0.10 * 1.3 + 0.005, region.longitudeSpan, 1e-9)
+        // the shape's north edge stays inside the visible top half
+        assertTrue(region.center.latitude + span / 2 > 46.79)
+    }
+
+    @Test
     fun `fit region of nothing is nothing`() {
         assertNull(fitRegion(emptyList()))
     }

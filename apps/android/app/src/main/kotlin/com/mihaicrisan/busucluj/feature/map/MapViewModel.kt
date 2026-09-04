@@ -12,6 +12,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.feature.map.sheet.SheetAnchor
 import com.mihaicrisan.busucluj.map.ClujRegion
 import com.mihaicrisan.busucluj.map.MapRegion
 import com.mihaicrisan.busucluj.map.RouteShape
@@ -97,9 +98,6 @@ data class MapUiState(
 /** Zoom the map settles at when centring on something, in degrees of latitude. */
 private const val CENTER_SPAN = 0.01
 
-/** The centre is pushed north so the sheet does not cover what was tapped. */
-private const val SHEET_CLEARANCE = 0.35
-
 private const val AUTO_CENTER_SPAN = 0.02
 
 class MapViewModel(private val repository: TransitDataRepository) : ViewModel() {
@@ -121,6 +119,14 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
     /** Set by [selectLine]: frame the whole polyline once the shape loads
      *  instead of settling on one bus. */
     private var fitToShapeOnLoad = false
+
+    /** The stop the sheet is viewing, kept whole so an anchor change can
+     *  re-centre on it without a lookup. */
+    private var focusedStop: PlainStopWithTime? = null
+
+    /** Fraction of the viewport the route sheet covers at its current anchor —
+     *  all centring math frames targets in the strip above it. */
+    private var sheetCoverage = SheetAnchor.Half.coverage
 
     /** The map shows only the selected route's vehicles while a selection is live. */
     val vehicles: StateFlow<List<Vehicle>> = combine(repository.vehicles, _state) { all, state ->
@@ -165,10 +171,39 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
     }
 
     /** The sheet's stop view opened (centre and activate its pin) or closed
-     *  (clear the active pin, leave the map alone). */
+     *  (clear the pin and restore the pre-stop view: the tapped bus if there is
+     *  one, otherwise the whole route). */
     fun focusStop(stop: PlainStopWithTime?) {
         _state.update { it.copy(focusedStopId = stop?.stopId) }
-        stop?.let { center(Coordinate(it.stopLat, it.stopLon)) }
+        focusedStop = stop
+        reframeCurrentFocus()
+    }
+
+    /** The sheet settled at another anchor — the visible map strip changed
+     *  size, so re-frame whatever is in focus for it. */
+    fun sheetAnchorChanged(anchor: SheetAnchor) {
+        sheetCoverage = anchor.coverage
+        if (_state.value.selection != null) reframeCurrentFocus()
+    }
+
+    /** Centre/fit the current focus for the visible strip: the viewed stop,
+     *  else the tapped bus, else the whole route. */
+    private fun reframeCurrentFocus() {
+        val stop = focusedStop
+        val vehicle = selectedVehicle.value
+        when {
+            stop != null -> center(Coordinate(stop.stopLat, stop.stopLon))
+            vehicle != null -> center(vehicle.coordinate)
+            else -> fitToActiveShape(_state.value.routeShapes)
+        }
+    }
+
+    private fun fitToActiveShape(shapes: List<RouteShape>) {
+        val active = (shapes.firstOrNull { it.isActive } ?: shapes.firstOrNull())?.coordinates
+        fitRegion(active.orEmpty(), sheetCoverage)?.let {
+            _region.value = it
+            _shouldCenter.value = true
+        }
     }
 
     /** The sheet toggled direction — highlight that polyline and draw its stops.
@@ -184,6 +219,7 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
 
     fun clearSelection() {
         loadJob?.cancel()
+        focusedStop = null
         _state.value = MapUiState()
     }
 
@@ -211,6 +247,7 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
     private fun select(selection: RouteSelection) {
         loadJob?.cancel()
         fitToShapeOnLoad = false
+        focusedStop = null
         _state.value = MapUiState(selection = selection, isLoadingDetails = true)
         loadJob = viewModelScope.launch {
             val schedule = launch { loadSchedule(selection) }
@@ -263,11 +300,7 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
 
         val hasLiveVehicle = repository.vehicles.value.any { it.routeId == selection.routeId }
         if (fitToShapeOnLoad || (selection.tappedVehicleId == null && !hasLiveVehicle)) {
-            val active = (shapes.firstOrNull { it.isActive } ?: shapes.firstOrNull())?.coordinates
-            fitRegion(active.orEmpty())?.let {
-                _region.value = it
-                _shouldCenter.value = true
-            }
+            fitToActiveShape(shapes)
             fitToShapeOnLoad = false
         }
 
@@ -306,9 +339,11 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
         }
     }
 
+    /** The centre shifts south so the target sits mid-way up the strip the
+     *  sheet leaves visible. */
     private fun center(coordinate: Coordinate) {
         _region.value = MapRegion(
-            center = Coordinate(coordinate.latitude - CENTER_SPAN * SHEET_CLEARANCE, coordinate.longitude),
+            center = Coordinate(coordinate.latitude - CENTER_SPAN * sheetCoverage / 2, coordinate.longitude),
             latitudeSpan = CENTER_SPAN,
             longitudeSpan = CENTER_SPAN,
         )
@@ -317,3 +352,7 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
 }
 
 private const val SUBSCRIPTION_TIMEOUT_MS = 5_000L
+
+/** Fraction of the viewport hidden behind the route sheet at each anchor. */
+private val SheetAnchor.coverage: Double
+    get() = if (this == SheetAnchor.Peek) 0.25 else 0.5

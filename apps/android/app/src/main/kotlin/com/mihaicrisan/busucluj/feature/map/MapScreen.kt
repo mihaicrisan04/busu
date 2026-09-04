@@ -34,14 +34,12 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.feature.schedules.transitMode
+import com.mihaicrisan.busucluj.map.CompassOrnamentClearance
 import com.mihaicrisan.busucluj.map.LocationTracking
 import com.mihaicrisan.busucluj.map.MapIcons
 import com.mihaicrisan.busucluj.map.MapboxTransitMap
 import com.mihaicrisan.busucluj.map.VehiclePinStyle
 import com.mihaicrisan.busucluj.map.next
-
-/** Vertical room the Mapbox compass ornament occupies at the top-left. */
-private val COMPASS_CLEARANCE = 64.dp
 
 private val LocationPermissions = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -58,7 +56,6 @@ fun MapScreen(
     viewModel: MapViewModel,
     modifier: Modifier = Modifier,
     vehiclePinStyle: VehiclePinStyle = VehiclePinStyle.MINIMAL,
-    onShowRouteSheet: (RouteSelection) -> Unit = {},
     onShowStationSheet: (PlainStop) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onLocationDenied: () -> Unit = {},
@@ -98,19 +95,22 @@ fun MapScreen(
             tracking = tracking,
             vehiclePinStyle = vehiclePinStyle,
             onCenterHandled = viewModel::onCenterHandled,
-            onVehicleTap = { vehicle ->
-                viewModel.selectVehicle(vehicle)
-                // TODO(integration): the sheet itself is wired by the host once
-                // feature/map/sheet lands; this only announces the selection.
-                onShowRouteSheet(RouteSelection(vehicle))
-            },
+            onVehicleTap = viewModel::selectVehicle,
             onStopTap = viewModel::focusStop,
             onStationTap = onShowStationSheet,
             onRegionChange = viewModel::onRegionChange,
             onUserFix = viewModel::autoCenterOnUser,
         )
 
-        // top-left, below Mapbox's own compass ornament — the same stacking iOS
+        MapControl(
+            icon = MapIcons.Settings,
+            label = stringResource(R.string.map_open_settings),
+            tint = MaterialTheme.colorScheme.onSurface,
+            onClick = onOpenSettings,
+            modifier = Modifier.align(Alignment.TopStart).padding(DS.Space.l),
+        )
+
+        // top-right, below Mapbox's own compass ornament — the same stacking iOS
         // uses for its compass + location pair
         MapControl(
             icon = if (tracking == LocationTracking.FOLLOW_WITH_BEARING) MapIcons.Heading else MapIcons.Locate,
@@ -122,16 +122,8 @@ fun MapScreen(
             },
             onClick = { if (granted) tracking = tracking.next() else request.launch(LocationPermissions) },
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = DS.Space.l, top = COMPASS_CLEARANCE),
-        )
-
-        MapControl(
-            icon = MapIcons.Settings,
-            label = stringResource(R.string.map_open_settings),
-            tint = MaterialTheme.colorScheme.onSurface,
-            onClick = onOpenSettings,
-            modifier = Modifier.align(Alignment.TopEnd).padding(DS.Space.l),
+                .align(Alignment.TopEnd)
+                .padding(end = DS.Space.l, top = CompassOrnamentClearance),
         )
     }
 }

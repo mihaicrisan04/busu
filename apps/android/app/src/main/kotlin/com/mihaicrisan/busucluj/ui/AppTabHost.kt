@@ -172,6 +172,10 @@ private fun MapTab(
             onSheetAnchorHandled()
             routeSheetState.moveTo(anchor)
         }
+        // settling at another anchor re-frames the focus for the strip of map
+        // the sheet leaves visible
+        val sheetAnchor = routeSheetState.currentAnchor
+        LaunchedEffect(sheetAnchor) { viewModel.sheetAnchorChanged(sheetAnchor) }
 
         AnimatedVisibility(
             visible = selection != null && station == null,
