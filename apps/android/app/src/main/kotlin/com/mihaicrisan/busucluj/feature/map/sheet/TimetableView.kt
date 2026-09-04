@@ -110,10 +110,14 @@ internal fun LazyListScope.timetableSection(
         HourRow(
             hour = hour,
             minutes = minutes,
+            departures = departures,
             color = color,
             isToday = day == ServiceDay.current(),
         )
     }
+    // releases the legend once the last row scrolls out, instead of pinning it
+    // over the sections below
+    stickyHeader(key = "timetable-columns-end") {}
 }
 
 @Composable
@@ -190,11 +194,12 @@ private fun TimetableColumnHeader(color: Color) {
 private fun HourRow(
     hour: Int,
     minutes: List<Departure>,
+    departures: List<Departure>,
     color: Color,
     isToday: Boolean,
 ) {
     val now = rememberMinuteOfDay()
-    val nextMinute = if (isToday) minutes.firstOrNull { it.minutesOfDay >= now } else null
+    val next = if (isToday) departures.firstOrNull { it.minutesOfDay >= now } else null
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -223,7 +228,7 @@ private fun HourRow(
                     departure = departure,
                     color = color,
                     isPast = isToday && departure.minutesOfDay < now,
-                    isNext = departure === nextMinute,
+                    isNext = departure === next,
                 )
             }
         }

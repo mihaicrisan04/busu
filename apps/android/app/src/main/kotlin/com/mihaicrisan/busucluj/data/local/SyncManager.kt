@@ -2,11 +2,11 @@ package com.mihaicrisan.busucluj.data.local
 
 import android.content.SharedPreferences
 import android.util.Log
+import androidx.core.content.edit
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainShapePoint
 import com.mihaicrisan.busucluj.data.model.Coordinate
-import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
