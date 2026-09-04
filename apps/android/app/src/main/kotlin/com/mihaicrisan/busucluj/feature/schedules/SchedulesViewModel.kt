@@ -10,6 +10,7 @@ import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
+import com.mihaicrisan.busucluj.data.local.toFavorite
 import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.feature.search.NaturalOrder
 import kotlinx.coroutines.delay
@@ -125,16 +126,7 @@ class SchedulesViewModel(
             if (route.routeId in uiState.value.favoriteIds) {
                 favorites.remove(route.routeId)
             } else {
-                favorites.add(
-                    FavoriteRoute(
-                        routeId = route.routeId,
-                        shortName = route.shortName,
-                        routeColor = route.routeColor,
-                        routeType = route.routeType,
-                        shapeId = shapeId,
-                        addedAt = System.currentTimeMillis(),
-                    ),
-                )
+                favorites.add(route.toFavorite(shapeId))
             }
         }
     }

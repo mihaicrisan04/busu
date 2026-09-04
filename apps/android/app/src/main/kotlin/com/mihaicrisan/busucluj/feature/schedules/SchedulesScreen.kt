@@ -154,6 +154,7 @@ private fun SchedulesList(
                     count = state.notRunning.size,
                     expanded = showNotRunning,
                     onToggle = onToggleNotRunning,
+                    modifier = Modifier.animateItem(),
                 )
             }
             if (showNotRunning) {
@@ -164,10 +165,10 @@ private fun SchedulesList(
 }
 
 @Composable
-private fun NotRunningToggle(count: Int, expanded: Boolean, onToggle: () -> Unit) {
+private fun NotRunningToggle(count: Int, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, DS.Motion.snappy(), label = "chevron")
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onToggle)
             .padding(horizontal = DS.Space.l, vertical = DS.Space.l),
@@ -218,14 +219,16 @@ private fun LazyListScope.scheduleRows(
     items(rows.size, key = { "$section-${rows[it].route.routeId}" }) { index ->
         val row = rows[index]
         LaunchedEffect(row.route.routeId) { onRowAppear(row.route) }
-        ScheduleRouteRow(
-            route = row.route,
-            summary = row.summary,
-            isLoaded = row.isLoaded,
-            nowMinutes = nowMinutes,
-            onSelect = { direction -> onSelect(row.route, direction) },
-        )
-        HorizontalDivider(color = Busu.colors.cardBorder)
+        Column(Modifier.animateItem()) {
+            ScheduleRouteRow(
+                route = row.route,
+                summary = row.summary,
+                isLoaded = row.isLoaded,
+                nowMinutes = nowMinutes,
+                onSelect = { direction -> onSelect(row.route, direction) },
+            )
+            HorizontalDivider(color = Busu.colors.cardBorder)
+        }
     }
 }
 

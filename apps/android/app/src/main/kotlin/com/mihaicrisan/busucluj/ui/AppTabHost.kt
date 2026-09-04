@@ -41,9 +41,9 @@ import com.mihaicrisan.busucluj.AppGraph
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
-import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
+import com.mihaicrisan.busucluj.data.local.toFavorite
 import com.mihaicrisan.busucluj.feature.map.MapScreen
 import com.mihaicrisan.busucluj.feature.map.MapViewModel
 import com.mihaicrisan.busucluj.feature.map.RouteSelection
@@ -169,8 +169,9 @@ private fun MapTab(
         if (selection != null) lastSelection = selection
         LaunchedEffect(selection?.routeId) {
             if (selection == null) return@LaunchedEffect
-            routeSheetState.moveTo(sheetAnchorRequest)
+            val anchor = sheetAnchorRequest
             onSheetAnchorHandled()
+            routeSheetState.moveTo(anchor)
         }
 
         AnimatedVisibility(
@@ -199,7 +200,7 @@ private fun MapTab(
                             if (favorites.any { it.routeId == sel.routeId }) {
                                 favoritesDao.remove(sel.routeId)
                             } else {
-                                favoritesDao.add(sel.toFavorite())
+                                selectedRoute?.let { favoritesDao.add(it.toFavorite()) }
                             }
                         }
                     },
@@ -272,15 +273,6 @@ private fun MapTab(
         }
     }
 }
-
-private fun RouteSelection.toFavorite() = FavoriteRoute(
-    routeId = routeId,
-    shortName = shortName,
-    routeColor = routeColorHex,
-    routeType = routeType,
-    shapeId = null,
-    addedAt = System.currentTimeMillis(),
-)
 
 @Composable
 private fun RowScope.TabItem(

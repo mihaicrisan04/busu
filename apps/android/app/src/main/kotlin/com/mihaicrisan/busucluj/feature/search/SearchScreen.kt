@@ -53,9 +53,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.TransitDataRepository
-import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
+import com.mihaicrisan.busucluj.data.local.toFavorite
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
@@ -134,15 +134,6 @@ fun SearchScreen(
         }
     }
 }
-
-private fun LocalRoute.toFavorite(shapeId: String?) = FavoriteRoute(
-    routeId = routeId,
-    shortName = shortName,
-    routeColor = routeColor,
-    routeType = routeType,
-    shapeId = shapeId,
-    addedAt = System.currentTimeMillis(),
-)
 
 @Composable
 private fun SearchContent(
