@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -21,25 +22,20 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Lit rim on a card-shaped surface: a top shine fading into a bottom rim, drawn
- * as a vertical-gradient inset stroke. [strong] widens the stroke to 1.5dp with
- * its own per-theme opacities (ticket tiles); [shadow] adds the per-theme lift.
+ * as a vertical-gradient inset stroke over the caller's fill. [strong] widens
+ * the stroke to 1.5dp with its own per-theme opacities (ticket tiles).
  */
 @Composable
-fun Modifier.litCard(
-    cornerRadius: Dp = DS.Radii.card,
-    strong: Boolean = false,
-    shadow: Boolean = false,
-): Modifier {
+fun Modifier.litCard(cornerRadius: Dp = DS.Radii.card, strong: Boolean = false): Modifier {
     val rim = Busu.colors.rim
-    val shape = RoundedCornerShape(cornerRadius)
-    val stroke = Brush.verticalGradient(
-        0f to if (strong) rim.strongTop else rim.top,
-        0.5f to Color.Transparent,
-        1f to if (strong) rim.strongBottom else rim.bottom,
-    )
-    return this
-        .then(if (shadow) Modifier.shadow(5.dp, shape, ambientColor = rim.shadow, spotColor = rim.shadow) else Modifier)
-        .border(if (strong) 1.5.dp else 1.dp, stroke, shape)
+    val stroke = remember(rim, strong) {
+        Brush.verticalGradient(
+            0f to if (strong) rim.strongTop else rim.top,
+            0.5f to Color.White.copy(alpha = 0f),
+            1f to if (strong) rim.strongBottom else rim.bottom,
+        )
+    }
+    return border(if (strong) 1.5.dp else 1.dp, stroke, RoundedCornerShape(cornerRadius))
 }
 
 /**

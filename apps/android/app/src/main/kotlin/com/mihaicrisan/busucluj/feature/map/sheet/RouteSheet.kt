@@ -406,11 +406,8 @@ private fun RouteContent(
     val ticketsBlock: LazyListScopeBlock = {
         buyTicketsSection(shortName = selection.shortName, mode = mode, color = color)
     }
-    val endpoints = directionEndpoints(direction, stops, schedule)
-    val directionBlock: LazyListScopeBlock = {
-        if (endpoints != null) {
-            directionSection(endpoints = endpoints, color = color, onSwap = onSwapDirection)
-        }
+    val directionBlock: LazyListScopeBlock? = directionEndpoints(direction, stops, schedule)?.let { endpoints ->
+        { directionSection(endpoints = endpoints, color = color, onSwap = onSwapDirection) }
     }
     val stopsBlock: LazyListScopeBlock = {
         when {
@@ -457,7 +454,7 @@ private fun RouteContent(
     // sections drop out entirely so they don't leave a gap behind
     val blocks = buildList {
         add(ticketsBlock)
-        if (endpoints != null) add(directionBlock)
+        directionBlock?.let(::add)
         if (schedule.isNotEmpty()) add(timetableBlock)
         if (stops.isNotEmpty() || isLoading) add(stopsBlock)
     }

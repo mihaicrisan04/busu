@@ -71,7 +71,7 @@ data class BusuColors(
 /**
  * Lit-card rim: a white shine along the top edge fading into a dark rim at the
  * bottom. Dark theme keeps the standard rim faint (the surface swallows subtlety)
- * and pushes the strong one and the shadow harder; light does the reverse.
+ * and pushes the strong one harder; light does the reverse.
  */
 @Immutable
 data class LitRim(
@@ -79,7 +79,6 @@ data class LitRim(
     val bottom: Color,
     val strongTop: Color,
     val strongBottom: Color,
-    val shadow: Color,
 )
 
 internal val LightBusuColors = BusuColors(
@@ -95,7 +94,6 @@ internal val LightBusuColors = BusuColors(
         bottom = Color.Black.copy(alpha = 0.08f),
         strongTop = Color.White.copy(alpha = 0.55f),
         strongBottom = Color.Black.copy(alpha = 0.1f),
-        shadow = Color.Black.copy(alpha = 0.08f),
     ),
 )
 
@@ -112,6 +110,5 @@ internal val DarkBusuColors = BusuColors(
         bottom = Color.Black.copy(alpha = 0.04f),
         strongTop = Color.White.copy(alpha = 0.45f),
         strongBottom = Color.Black.copy(alpha = 0.3f),
-        shadow = Color.Black.copy(alpha = 0.45f),
     ),
 )
