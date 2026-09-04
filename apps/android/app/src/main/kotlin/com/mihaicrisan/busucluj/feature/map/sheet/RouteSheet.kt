@@ -4,9 +4,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -297,11 +302,15 @@ private fun FloatingButtonGroup(actions: List<FloatingAction>, color: Color, sho
                 )
             }
             val description = stringResource(action.descriptionRes)
+            val interaction = remember { MutableInteractionSource() }
+            val pressed by interaction.collectIsPressedAsState()
+            val scale by animateFloatAsState(if (pressed) 0.97f else 1f, DS.Motion.snappy(), label = "press")
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .clickable(onClick = action.onClick)
+                    .scale(scale)
+                    .clickable(interactionSource = interaction, indication = null, onClick = action.onClick)
                     .semantics { contentDescription = description }
                     .padding(horizontal = if (showLabels) DS.Space.l else DS.Space.card),
                 horizontalArrangement = if (showLabels) Arrangement.Start else Arrangement.Center,
@@ -329,11 +338,26 @@ private fun FloatingButtonGroup(actions: List<FloatingAction>, color: Color, sho
     }
 }
 
-/** Lazy index of the timetable's title row: the tickets item and its gap sit above it. */
-private const val TimetableHeaderIndex = 2
+/** A lazy scope that counts the items emitted through it. */
+private class CountingLazyListScope(private val scope: LazyListScope) : LazyListScope by scope {
+    var count = 0
+        private set
 
-/** Hour rows follow the timetable title and the column legend. */
-private const val TimetableFirstHourIndex = TimetableHeaderIndex + 2
+    override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
+        count++
+        scope.item(key, contentType, content)
+    }
+
+    override fun items(
+        count: Int,
+        key: ((index: Int) -> Any)?,
+        contentType: (index: Int) -> Any?,
+        itemContent: @Composable LazyItemScope.(index: Int) -> Unit,
+    ) {
+        this.count += count
+        scope.items(count, key, contentType, itemContent)
+    }
+}
 
 @Composable
 private fun RouteContent(
@@ -354,20 +378,26 @@ private fun RouteContent(
 ) {
     val listState = rememberLazyListState()
     val rowHalfHeight = with(LocalDensity.current) { 23.dp.roundToPx() }
+    // resolved while the list content is emitted, so sections ahead of the
+    // timetable can come and go without moving the scroll target
+    var timetableHeaderIndex by remember { mutableIntStateOf(0) }
     // "Next bus": the host has already flipped the day tab to today; centre the
     // hour row holding today's next departure, or land on the timetable title
-    // when today's service is done
+    // when today's service is done. Only a fresh tap scrolls — a crossfade
+    // re-creating this content must not replay the last request
+    var handledRequest by remember { mutableIntStateOf(nextBusRequest) }
     LaunchedEffect(nextBusRequest) {
-        if (nextBusRequest == 0) return@LaunchedEffect
+        if (nextBusRequest == handledRequest) return@LaunchedEffect
+        handledRequest = nextBusRequest
         val today = schedule.forDay(ServiceDay.current())?.departures(direction).orEmpty()
         val now = minuteOfDayNow()
         val hours = today.map { it.hour }.distinct().sorted()
         val position = today.firstOrNull { it.minutesOfDay >= now }?.let { hours.indexOf(it.hour) }
         if (position == null) {
-            listState.animateScrollToItem(TimetableHeaderIndex)
+            listState.animateScrollToItem(timetableHeaderIndex)
         } else {
             val centre = listState.layoutInfo.viewportSize.height / 2 - rowHalfHeight
-            listState.animateScrollToItem(TimetableFirstHourIndex + position, -centre)
+            listState.animateScrollToItem(timetableHeaderIndex + TimetableHourRowsOffset + position, -centre)
         }
     }
 
@@ -428,9 +458,11 @@ private fun RouteContent(
         modifier = Modifier.fillMaxSize(),
         contentPadding = sheetContentPadding(),
     ) {
+        val counting = CountingLazyListScope(this)
         blocks.forEachIndexed { index, block ->
-            block()
-            if (index != blocks.lastIndex) item(key = "gap-$index") { SectionGap() }
+            if (block === timetableBlock) timetableHeaderIndex = counting.count
+            counting.block()
+            if (index != blocks.lastIndex) counting.item(key = "gap-$index") { SectionGap() }
         }
         vehicle?.timestamp?.let { timestamp ->
             item(key = "last-updated") { LastUpdatedFooter(timestamp) }

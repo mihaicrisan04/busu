@@ -60,6 +60,9 @@ private val HourColumnWidth = 52.dp
  * grid of hour → that hour's departure minutes. On today's tab, passed departures
  * are dimmed and the next one is highlighted. Each hour is its own lazy row.
  */
+/** Hour rows follow the timetable title and the column legend. */
+internal const val TimetableHourRowsOffset = 2
+
 internal fun LazyListScope.timetableSection(
     schedule: List<PlainSchedule>,
     directionId: Int,
