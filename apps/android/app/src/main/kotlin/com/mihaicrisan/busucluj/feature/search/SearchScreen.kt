@@ -1,52 +1,33 @@
 package com.mihaicrisan.busucluj.feature.search
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlin.math.roundToInt
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -60,6 +41,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -67,7 +50,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -76,6 +72,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,6 +91,9 @@ import com.mihaicrisan.busucluj.feature.schedules.LineDetailScreen
 import com.mihaicrisan.busucluj.feature.schedules.color
 import com.mihaicrisan.busucluj.feature.schedules.labelRes
 import com.mihaicrisan.busucluj.feature.schedules.mode
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 
 /** The only non-digit prefixes Cluj line short names actually use. */
@@ -246,6 +247,7 @@ private fun SearchContent(
         HorizontalDivider(color = Busu.colors.cardBorder)
         QueryBar(
             query = query,
+            dialHidden = dialHidden,
             onClear = { onQueryChange("") },
             onTap = { dialHidden = false },
             onDrag = { translation ->
@@ -284,6 +286,7 @@ private fun SearchContent(
             Modifier
                 .fillMaxWidth()
                 .clipToBounds()
+                .then(if (dialHidden) Modifier.clearAndSetSemantics {} else Modifier)
                 .layout { measurable, constraints ->
                     val pad = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
                     layout(pad.width, (pad.height * dialReveal.value).roundToInt()) { pad.place(0, 0) }
@@ -295,9 +298,9 @@ private fun SearchContent(
                 onDelete = { onQueryChange(query.dropLast(1)) },
                 onDismiss = { dialHidden = true },
                 modifier = Modifier
+                    .onSizeChanged { dialHeight = it.height }
                     .padding(horizontal = DS.Space.l)
-                    .padding(bottom = DS.Space.m)
-                    .onSizeChanged { dialHeight = it.height },
+                    .padding(bottom = DS.Space.s),
             )
         }
     }
@@ -324,6 +327,7 @@ private fun Modifier.topFade(color: Color, height: Dp): Modifier = drawWithConte
 @Composable
 private fun QueryBar(
     query: String,
+    dialHidden: Boolean,
     onClear: () -> Unit,
     onTap: () -> Unit,
     onDrag: (translation: Float) -> Unit,
@@ -333,7 +337,13 @@ private fun QueryBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = stringResource(R.string.search_show_keypad), onClick = onTap)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = dialHidden,
+                onClickLabel = stringResource(R.string.search_show_keypad),
+                onClick = onTap,
+            )
             .onGloballyPositioned { barTop = it.positionInRoot().y }
             .pointerInput(Unit) {
                 val tracker = VelocityTracker()
@@ -491,7 +501,7 @@ private fun SearchContentPreview() {
         Column(Modifier.background(Busu.colors.screen).padding(DS.Space.l)) {
             routes.forEach { LineCard(it) {} }
             Spacer(Modifier.height(DS.Space.l))
-            QueryBar("M3", onClear = {}, onTap = {}, onDrag = {}, onDragEnd = {})
+            QueryBar("M3", dialHidden = false, onClear = {}, onTap = {}, onDrag = {}, onDragEnd = {})
         }
     }
 }
