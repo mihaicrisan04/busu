@@ -1,5 +1,11 @@
 package com.mihaicrisan.busucluj.feature.search
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.TransitDataRepository
+import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.design.Busu
@@ -53,9 +61,11 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
+import com.mihaicrisan.busucluj.feature.schedules.LineDetailScreen
 import com.mihaicrisan.busucluj.feature.schedules.color
 import com.mihaicrisan.busucluj.feature.schedules.labelRes
 import com.mihaicrisan.busucluj.feature.schedules.mode
+import kotlinx.coroutines.launch
 
 /** The only non-digit prefixes Cluj line short names actually use. */
 private val LetterKeys = listOf("B", "M", "N", "P", "S")
@@ -63,19 +73,31 @@ private val LetterKeys = listOf("B", "M", "N", "P", "S")
 /**
  * Dial-a-line search. A keypad builds a query; matching lines update live above
  * it as tappable cards. Matching is fuzzy and order-independent — typing "31M"
- * finds "M31". Picking a line hands its id back via [onSelectLine]; the tab host
- * switches to the map.
+ * finds "M31". Picking a line opens its detail over the list, so closing returns
+ * to the query; from there [onShowMap] jumps to the live map.
  */
 @Composable
 fun SearchScreen(
     repository: TransitDataRepository,
     favorites: FavoriteRouteDao,
-    onSelectLine: (routeId: Int) -> Unit,
+    onShowMap: (LocalRoute) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val routes by repository.routes.collectAsStateWithLifecycle()
     val favoriteRows by favorites.observeAll().collectAsStateWithLifecycle(emptyList())
+    val favoriteIds = remember(favoriteRows) { favoriteRows.map { it.routeId }.toSet() }
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     var query by remember { mutableStateOf("") }
+    var stack by remember { mutableStateOf(emptyList<LocalRoute>()) }
+
+    BackHandler(enabled = stack.isNotEmpty()) { stack = stack.dropLast(1) }
+    val onSelectLine: (Int) -> Unit = { routeId ->
+        repository.route(routeId)?.let {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            stack = stack + it
+        }
+    }
 
     val sorted = remember(routes) { routes.sortedWith(compareBy(NaturalOrder) { it.shortName }) }
     val matches = remember(sorted, query) { matchingRoutes(sorted, query) }
@@ -83,7 +105,54 @@ fun SearchScreen(
         favoriteRows.mapNotNull { fav -> routes.firstOrNull { it.routeId == fav.routeId } }
     }
 
-    Column(modifier.fillMaxSize().background(Busu.colors.screen)) {
+    Box(modifier.fillMaxSize().background(Busu.colors.screen)) {
+        SearchContent(query, favoriteRoutes, matches, onSelectLine) { query = it }
+        AnimatedContent(
+            targetState = stack.lastOrNull(),
+            transitionSpec = {
+                slideInVertically(DS.Motion.snappy()) { it } + fadeIn(DS.Motion.fade()) togetherWith
+                    fadeOut(DS.Motion.fade())
+            },
+            label = "line-detail",
+        ) { route ->
+            if (route != null) {
+                LineDetailScreen(
+                    route = route,
+                    initialDirection = 0,
+                    repository = repository,
+                    isFavorite = route.routeId in favoriteIds,
+                    onToggleFavorite = { shapeId ->
+                        scope.launch {
+                            if (route.routeId in favoriteIds) favorites.remove(route.routeId) else favorites.add(route.toFavorite(shapeId))
+                        }
+                    },
+                    onSelectRoute = onSelectLine,
+                    onClose = { stack = stack.dropLast(1) },
+                    onShowMap = { onShowMap(route) },
+                )
+            }
+        }
+    }
+}
+
+private fun LocalRoute.toFavorite(shapeId: String?) = FavoriteRoute(
+    routeId = routeId,
+    shortName = shortName,
+    routeColor = routeColor,
+    routeType = routeType,
+    shapeId = shapeId,
+    addedAt = System.currentTimeMillis(),
+)
+
+@Composable
+private fun SearchContent(
+    query: String,
+    favoriteRoutes: List<LocalRoute>,
+    matches: List<LocalRoute>,
+    onSelectLine: (Int) -> Unit,
+    onQueryChange: (String) -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
         SearchHeader()
         val listState = rememberLazyListState()
         // the list keeps its scroll anchor across filtering, which can leave the
@@ -109,11 +178,11 @@ fun SearchScreen(
             }
         }
         HorizontalDivider(color = Busu.colors.cardBorder)
-        QueryBar(query) { query = "" }
+        QueryBar(query) { onQueryChange("") }
         DialPad(
             letterKeys = LetterKeys,
-            onKey = { query += it },
-            onDelete = { query = query.dropLast(1) },
+            onKey = { onQueryChange(query + it) },
+            onDelete = { onQueryChange(query.dropLast(1)) },
             modifier = Modifier.padding(horizontal = DS.Space.l).padding(bottom = DS.Space.m),
         )
     }

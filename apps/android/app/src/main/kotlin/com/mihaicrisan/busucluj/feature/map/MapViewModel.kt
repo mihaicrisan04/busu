@@ -118,6 +118,10 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
 
     private var loadJob: Job? = null
 
+    /** Set by [selectLine]: frame the whole polyline once the shape loads
+     *  instead of settling on one bus. */
+    private var fitToShapeOnLoad = false
+
     /** The map shows only the selected route's vehicles while a selection is live. */
     val vehicles: StateFlow<List<Vehicle>> = combine(repository.vehicles, _state) { all, state ->
         val selection = state.selection
@@ -149,12 +153,11 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
         live?.let { center(it.coordinate) }
     }
 
-    /** Picking a line from search: select it with no bus chosen and centre on a
-     *  live vehicle if one is running. */
+    /** "View on map" from a line detail: select the line with no bus chosen and
+     *  fit the map to its whole polyline once the shape loads. */
     fun selectLine(route: LocalRoute) {
-        val live = repository.vehicles.value.firstOrNull { it.routeId == route.routeId }
         select(RouteSelection(route))
-        live?.let { center(it.coordinate) }
+        fitToShapeOnLoad = true
     }
 
     fun selectRoute(routeId: Int) {
@@ -207,6 +210,7 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
 
     private fun select(selection: RouteSelection) {
         loadJob?.cancel()
+        fitToShapeOnLoad = false
         _state.value = MapUiState(selection = selection, isLoadingDetails = true)
         loadJob = viewModelScope.launch {
             val schedule = launch { loadSchedule(selection) }
@@ -258,12 +262,13 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
         }
 
         val hasLiveVehicle = repository.vehicles.value.any { it.routeId == selection.routeId }
-        if (selection.tappedVehicleId == null && !hasLiveVehicle) {
+        if (fitToShapeOnLoad || (selection.tappedVehicleId == null && !hasLiveVehicle)) {
             val active = (shapes.firstOrNull { it.isActive } ?: shapes.firstOrNull())?.coordinates
             fitRegion(active.orEmpty())?.let {
                 _region.value = it
                 _shouldCenter.value = true
             }
+            fitToShapeOnLoad = false
         }
 
         // route view: preload the other directions' stops so the sheet can page

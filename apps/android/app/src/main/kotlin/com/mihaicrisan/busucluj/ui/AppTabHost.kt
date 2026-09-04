@@ -43,6 +43,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
+import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.feature.map.MapScreen
 import com.mihaicrisan.busucluj.feature.map.MapViewModel
 import com.mihaicrisan.busucluj.feature.map.RouteSelection
@@ -76,6 +77,15 @@ fun AppTabHost(
         factory = viewModelFactory { initializer { MapViewModel(graph.repository) } },
     )
 
+    // "view on map" from a line detail lands the sheet low so the framed route
+    // stays visible; every other selection opens at half
+    var sheetAnchorRequest by remember { mutableStateOf(SheetAnchor.Half) }
+    val showOnMap: (LocalRoute) -> Unit = { route ->
+        mapViewModel.selectLine(route)
+        sheetAnchorRequest = SheetAnchor.Peek
+        tab = AppTab.Map
+    }
+
     // canonical bottom-nav back behavior: secondary tabs funnel through the
     // start tab before the system takes over
     BackHandler(enabled = tab != AppTab.Map) { tab = AppTab.Map }
@@ -92,19 +102,24 @@ fun AppTabHost(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (tab) {
-                AppTab.Map -> MapTab(mapViewModel, graph, favorites, onOpenSettings)
+                AppTab.Map -> MapTab(
+                    viewModel = mapViewModel,
+                    graph = graph,
+                    favoritesDao = favorites,
+                    sheetAnchorRequest = sheetAnchorRequest,
+                    onSheetAnchorHandled = { sheetAnchorRequest = SheetAnchor.Half },
+                    onOpenSettings = onOpenSettings,
+                )
                 AppTab.Schedules -> SchedulesScreen(
                     repository = graph.repository,
                     favorites = favorites,
+                    onShowMap = showOnMap,
                     modifier = Modifier.statusBarsPadding(),
                 )
                 AppTab.Search -> SearchScreen(
                     repository = graph.repository,
                     favorites = favorites,
-                    onSelectLine = { routeId ->
-                        mapViewModel.selectRoute(routeId)
-                        tab = AppTab.Map
-                    },
+                    onShowMap = showOnMap,
                     modifier = Modifier.statusBarsPadding(),
                 )
             }
@@ -117,6 +132,8 @@ private fun MapTab(
     viewModel: MapViewModel,
     graph: AppGraph,
     favoritesDao: FavoriteRouteDao,
+    sheetAnchorRequest: SheetAnchor,
+    onSheetAnchorHandled: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -151,7 +168,9 @@ private fun MapTab(
         var lastSelection by remember { mutableStateOf<RouteSelection?>(null) }
         if (selection != null) lastSelection = selection
         LaunchedEffect(selection?.routeId) {
-            if (selection != null) routeSheetState.moveTo(SheetAnchor.Half)
+            if (selection == null) return@LaunchedEffect
+            routeSheetState.moveTo(sheetAnchorRequest)
+            onSheetAnchorHandled()
         }
 
         AnimatedVisibility(

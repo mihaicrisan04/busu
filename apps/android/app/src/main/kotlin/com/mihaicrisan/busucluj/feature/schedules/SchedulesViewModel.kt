@@ -34,7 +34,8 @@ data class ScheduleRow(
 @Immutable
 data class SchedulesUiState(
     val favorites: List<ScheduleRow> = emptyList(),
-    val others: List<ScheduleRow> = emptyList(),
+    val running: List<ScheduleRow> = emptyList(),
+    val notRunning: List<ScheduleRow> = emptyList(),
     val favoriteIds: Set<Int> = emptySet(),
     val isLoadingRoutes: Boolean = true,
 )
@@ -58,13 +59,16 @@ class SchedulesViewModel(
 
     val uiState: StateFlow<SchedulesUiState> =
         combine(repository.routes, summaries, loaded, favoriteIds) { routes, summaryMap, loadedIds, favIds ->
-            val order = soonestFirst(summaryMap, minutesOfDay())
+            val now = minutesOfDay()
+            val order = soonestFirst(summaryMap, now)
             fun rows(source: List<LocalRoute>) = source
                 .sortedWith(order)
                 .map { ScheduleRow(it, summaryMap[it.routeId], it.routeId in loadedIds) }
+            val (notRunning, running) = rows(routes.filter { it.routeId !in favIds }).partition { it.isDone(now) }
             SchedulesUiState(
                 favorites = rows(routes.filter { it.routeId in favIds }),
-                others = rows(routes.filter { it.routeId !in favIds }),
+                running = running,
+                notRunning = notRunning,
                 favoriteIds = favIds,
                 isLoadingRoutes = routes.isEmpty(),
             )
@@ -140,6 +144,14 @@ class SchedulesViewModel(
             viewModelFactory { initializer { SchedulesViewModel(repository, favorites) } }
     }
 }
+
+/**
+ * Finished for the day (or no timetable) — folds behind the "Not running today"
+ * toggle. Unloaded lines count as running so the board doesn't jump while
+ * summaries stream in.
+ */
+private fun ScheduleRow.isDone(now: Int): Boolean =
+    isLoaded && summary?.directions.orEmpty().none { it.next(now) != null }
 
 /**
  * Soonest next departure first; lines with nothing left today (or no service)
