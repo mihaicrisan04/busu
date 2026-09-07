@@ -112,7 +112,9 @@ internal fun LazyListScope.buyTicketsSection(shortName: String, mode: TransitMod
                     onClick = { context.open24Pay() },
                 ) {
                     Image(
-                        painter = painterResource(R.drawable.ticket_24pay),
+                        painter = painterResource(
+                            if (Busu.colors.isDark) R.drawable.ticket_24pay_dark else R.drawable.ticket_24pay_light,
+                        ),
                         contentDescription = null,
                         modifier = Modifier.height(28.dp),
                     )

@@ -52,6 +52,7 @@ val TransitMode.iconRes: Int
  */
 @Immutable
 data class BusuColors(
+    val isDark: Boolean,
     val tram: Color,
     val trolleybus: Color,
     val bus: Color,
@@ -82,6 +83,7 @@ data class LitRim(
 )
 
 internal val LightBusuColors = BusuColors(
+    isDark = false,
     tram = TransitPalette.TramLight,
     trolleybus = TransitPalette.TrolleybusLight,
     bus = TransitPalette.BusLight,
@@ -98,6 +100,7 @@ internal val LightBusuColors = BusuColors(
 )
 
 internal val DarkBusuColors = BusuColors(
+    isDark = true,
     tram = TransitPalette.TramDark,
     trolleybus = TransitPalette.TrolleybusDark,
     bus = TransitPalette.BusDark,
