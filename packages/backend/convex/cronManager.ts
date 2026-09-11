@@ -15,6 +15,9 @@ type SyncCron = {
   fn: SchedulableFunctionReference;
 };
 
+// Intervals are bounded by the Tranzy quota of 5000 requests/day per key, not
+// by what the UI could use: vehicles at 20s alone is 4320/day.
+
 // only run while a client is active — armed by activity.heartbeat,
 // disarmed by the fetch actions themselves once clients go idle
 export const REALTIME_CRONS: SyncCron[] = [
@@ -24,8 +27,11 @@ export const REALTIME_CRONS: SyncCron[] = [
     fn: internal.tranzy.vehicles.fetchVehicles,
   },
   {
+    // trips only supply a headsign label; stopTimes (hourly) is what actually
+    // gates a vehicle appearing in arrivals, so matching vehicle cadence here
+    // bought nothing and cost half the realtime quota
     name: "sync-trips",
-    intervalMs: 20_000,
+    intervalMs: 300_000,
     fn: internal.tranzy.trips.fetchTrips,
   },
 ];
@@ -33,8 +39,9 @@ export const REALTIME_CRONS: SyncCron[] = [
 // always-on; cheap enough to keep static data fresh for cold app-opens
 export const STATIC_CRONS: SyncCron[] = [
   {
+    // reference data that effectively never changes; 2 min cost 720 req/day
     name: "sync-routes",
-    intervalMs: 120_000,
+    intervalMs: 3_600_000,
     fn: internal.tranzy.routes.fetchRoutes,
   },
   {
