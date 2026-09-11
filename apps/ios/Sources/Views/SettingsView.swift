@@ -176,6 +176,12 @@ struct SettingsView: View {
         /// first so the sheet is out of the way before the overlay fades in.
         private var debugSection: some View {
             Section {
+                LabeledContent {
+                    Text(AppConfig.convexURL.host() ?? "unknown")
+                        .foregroundStyle(.secondary)
+                } label: {
+                    rowLabel("server.rack", .purple, "Backend")
+                }
                 Button {
                     HomeInferenceService.shared.simulateFridayDeparture()
                 } label: {

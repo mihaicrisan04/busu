@@ -33,6 +33,10 @@ targets:
         LSApplicationQueriesSchemes: [payby24pay]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # per-configuration values, read back through AppConfig — iOS has no
+        # runtime environment, so this is the only way in
+        BusuEnvironment: $(BUSU_ENVIRONMENT)
+        BusuConvexURL: $(BUSU_CONVEX_URL)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mihaicrisan.busucluj
@@ -53,6 +57,15 @@ targets:
           # NOTE: -interposable (Inject hot reload) breaks dyld binding of
           # ConvexMobile's Rust FFI weak symbols -> crash at launch; keep it off
           EMIT_FRONTEND_COMMAND_LINES: YES
+          # its own id and home-screen name, so the dev app sits next to a
+          # TestFlight or App Store install instead of replacing it
+          PRODUCT_BUNDLE_IDENTIFIER: com.mihaicrisan.busucluj.dev
+          INFOPLIST_KEY_CFBundleDisplayName: Busu Dev
+          BUSU_ENVIRONMENT: development
+          BUSU_CONVEX_URL: https://api.dev.busu-cluj.app
+        release:
+          BUSU_ENVIRONMENT: production
+          BUSU_CONVEX_URL: https://api.busu-cluj.app
 
   BusuTests:
     type: bundle.unit-test

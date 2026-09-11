@@ -25,7 +25,7 @@ dir = "{{config_root}}/apps/android"
 run = """
 set -e
 ./gradlew --console=plain :app:installDebug
-$ANDROID_HOME/platform-tools/adb shell am start -n com.mihaicrisan.busucluj/.MainActivity
+$ANDROID_HOME/platform-tools/adb shell am start -n com.mihaicrisan.busucluj.dev/com.mihaicrisan.busucluj.MainActivity
 """
 
 [tasks."android:emulator"]
@@ -68,7 +68,7 @@ xcodebuild -project Busu.xcodeproj -scheme Busu \
   -destination "id=$UDID" \
   -derivedDataPath .build build | xcbeautify --quieter
 xcrun simctl install "$UDID" .build/Build/Products/Debug-iphonesimulator/Busu.app
-xcrun simctl launch "$UDID" com.mihaicrisan.busucluj
+xcrun simctl launch "$UDID" com.mihaicrisan.busucluj.dev
 """
 
 [tasks."ios:lsp"]
