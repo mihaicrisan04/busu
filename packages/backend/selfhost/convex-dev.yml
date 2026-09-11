@@ -1,0 +1,77 @@
+services:
+  backend:
+    image: ghcr.io/get-convex/convex-backend:155deb4b74a7eb091a3999027a1554bd42589137
+    stop_grace_period: 10s
+    stop_signal: SIGINT
+    expose:
+      - "3210"
+      - "3211"
+    volumes:
+      - data:/convex/data
+    environment:
+      - INSTANCE_NAME=busu-dev
+      - INSTANCE_SECRET=${INSTANCE_SECRET}
+      - CONVEX_CLOUD_ORIGIN=https://api.dev.busu-cluj.app
+      - CONVEX_SITE_ORIGIN=https://site.dev.busu-cluj.app
+      - ACTIONS_USER_TIMEOUT_SECS=900
+      - DISABLE_BEACON=true
+      - RUST_LOG=info
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    healthcheck:
+      test: curl -f http://localhost:3210/version
+      interval: 10s
+      start_period: 20s
+    networks:
+      - dokploy-network
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.routers.busu-dev-api-web.rule=Host(`api.dev.busu-cluj.app`)
+      - traefik.http.routers.busu-dev-api-web.entrypoints=web
+      - traefik.http.routers.busu-dev-api-web.middlewares=redirect-to-https@file
+      - traefik.http.routers.busu-dev-api-web.service=busu-dev-api
+      - traefik.http.routers.busu-dev-api.rule=Host(`api.dev.busu-cluj.app`)
+      - traefik.http.routers.busu-dev-api.entrypoints=websecure
+      - traefik.http.routers.busu-dev-api.tls.certresolver=letsencrypt
+      - traefik.http.routers.busu-dev-api.service=busu-dev-api
+      - traefik.http.services.busu-dev-api.loadbalancer.server.port=3210
+      - traefik.http.routers.busu-dev-site-web.rule=Host(`site.dev.busu-cluj.app`)
+      - traefik.http.routers.busu-dev-site-web.entrypoints=web
+      - traefik.http.routers.busu-dev-site-web.middlewares=redirect-to-https@file
+      - traefik.http.routers.busu-dev-site-web.service=busu-dev-site
+      - traefik.http.routers.busu-dev-site.rule=Host(`site.dev.busu-cluj.app`)
+      - traefik.http.routers.busu-dev-site.entrypoints=websecure
+      - traefik.http.routers.busu-dev-site.tls.certresolver=letsencrypt
+      - traefik.http.routers.busu-dev-site.service=busu-dev-site
+      - traefik.http.services.busu-dev-site.loadbalancer.server.port=3211
+  dashboard:
+    image: ghcr.io/get-convex/convex-dashboard:0dda4d6a68612c6ba49c755e410feca46f56f7ce
+    expose:
+      - "6791"
+    environment:
+      - NEXT_PUBLIC_DEPLOYMENT_URL=https://api.dev.busu-cluj.app
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - dokploy-network
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.routers.busu-dev-dash-web.rule=Host(`convex.dev.busu-cluj.app`)
+      - traefik.http.routers.busu-dev-dash-web.entrypoints=web
+      - traefik.http.routers.busu-dev-dash-web.middlewares=redirect-to-https@file
+      - traefik.http.routers.busu-dev-dash-web.service=busu-dev-dash
+      - traefik.http.routers.busu-dev-dash.rule=Host(`convex.dev.busu-cluj.app`)
+      - traefik.http.routers.busu-dev-dash.entrypoints=websecure
+      - traefik.http.routers.busu-dev-dash.tls.certresolver=letsencrypt
+      - traefik.http.routers.busu-dev-dash.service=busu-dev-dash
+      - traefik.http.services.busu-dev-dash.loadbalancer.server.port=6791
+volumes:
+  data:
+networks:
+  dokploy-network:
+    external: true

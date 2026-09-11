@@ -129,12 +129,17 @@ the **business keys** used for joins — not the Convex `_id`.
   `agency_phone`). Mutation arg validators reject unknown fields, so fetchers
   strip responses to declared keys via `pick()` in `convex/tranzy/lib.ts`
   before passing to mutations. Add new fields there if you want to persist them.
-- **Realtime sync is heartbeat-gated.** `vehicles`/`trips` crons only fetch while
-  a client is active (`clientActivity.lastSeenAt`, set by `activity:heartbeat`);
-  they disarm ~5 min after the last heartbeat. Schedule tables
-  (`stops`/`stopTimes`/`agencies`) sync on slower interval crons and can be
-  empty right after a fresh deploy until the first interval fires — render an
-  explicit empty state, not a spinner.
+- **Realtime sync is heartbeat-gated.** `vehicles` (20s) and `trips` (5 min)
+  crons only fetch while a client is active (`clientActivity.lastSeenAt`, set by
+  `activity:heartbeat`); they disarm ~5 min after the last heartbeat. Schedule
+  tables (`stops`/`stopTimes`/`agencies`) run on fixed hourly/daily clock slots
+  and can be empty right after a fresh deploy until the first slot comes round —
+  render an explicit empty state, not a spinner.
+- **The Tranzy key is capped at 5000 requests/day and 5 requests/second**, which
+  is what sets every interval in `cronManager.ts` — not what the UI could use.
+  `vehicles` at 20s is 4320/day on its own, so it owns ~92% of the budget and
+  nothing else is worth tuning. Static crons sit on distinct minutes so they
+  never burst together, and `tranzyFetch` retries 429s with backoff.
 
 ## Sync layer
 

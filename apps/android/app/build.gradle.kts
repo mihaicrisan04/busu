@@ -29,11 +29,6 @@ android {
             "MAPBOX_ACCESS_TOKEN",
             "\"${localProps.getProperty("MAPBOX_ACCESS_TOKEN") ?: ""}\"",
         )
-        buildConfigField(
-            "String",
-            "CONVEX_URL",
-            "\"https://doting-goat-970.convex.cloud\"",
-        )
     }
 
     buildFeatures {
@@ -51,7 +46,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "CONVEX_URL", "\"https://api.dev.busu-cluj.app\"")
+        }
         release {
+            buildConfigField("String", "CONVEX_URL", "\"https://api.busu-cluj.app\"")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
