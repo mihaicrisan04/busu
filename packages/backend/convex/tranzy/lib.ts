@@ -18,6 +18,35 @@ export function pick<T extends object, K extends keyof T>(
   });
 }
 
+// Tranzy caps bursts at 5 requests/second. Without a retry a throttled tick is
+// lost outright, since the fetch actions let the error propagate and the cron
+// simply doesn't run again until its next slot.
+const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+const BACKOFF_MS = [500, 1500];
+
+async function fetchWithBackoff(
+  url: string,
+  headers: Record<string, string>,
+): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(url, { headers });
+
+    const outOfRetries = attempt >= BACKOFF_MS.length;
+    if (
+      response.ok ||
+      outOfRetries ||
+      !RETRYABLE_STATUSES.has(response.status)
+    ) {
+      return response;
+    }
+
+    const retryAfterSecs = Number(response.headers.get("retry-after"));
+    const waitMs =
+      retryAfterSecs > 0 ? retryAfterSecs * 1000 : BACKOFF_MS[attempt];
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+  }
+}
+
 export async function tranzyFetch<T>(options: TranzyFetchOptions): Promise<T> {
   const tranzyBaseUrl = process.env.TRANZY_API_BASE_URL;
   const apiKey = process.env.TRANZY_API_KEY;
@@ -43,7 +72,7 @@ export async function tranzyFetch<T>(options: TranzyFetchOptions): Promise<T> {
     headers["X-Agency-Id"] = agencyId;
   }
 
-  const response = await fetch(url, { headers });
+  const response = await fetchWithBackoff(url, headers);
 
   if (!response.ok) {
     throw new Error(
