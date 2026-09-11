@@ -61,6 +61,7 @@ targets:
           # TestFlight or App Store install instead of replacing it
           PRODUCT_BUNDLE_IDENTIFIER: com.mihaicrisan.busucluj.dev
           INFOPLIST_KEY_CFBundleDisplayName: Busu Dev
+          ASSETCATALOG_COMPILER_APPICON_NAME: AppIconDev
           BUSU_ENVIRONMENT: development
           BUSU_CONVEX_URL: https://api.dev.busu-cluj.app
         release:

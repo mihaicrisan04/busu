@@ -32,6 +32,7 @@ decided at build time. Two configurations, each installing as its own app:
 |---|---|---|
 | Bundle id | `com.mihaicrisan.busucluj.dev` | `com.mihaicrisan.busucluj` |
 | Home screen | Busu Dev | Busu |
+| App icon | `AppIconDev` (teal) | `AppIcon` (purple) |
 | Backend | `api.dev.busu-cluj.app` | `api.busu-cluj.app` |
 | Debug settings section | shown | compiled out |
 
@@ -48,6 +49,12 @@ Two mechanisms, for two different jobs:
 - **Code that must not ship** (the Settings debug section) is wrapped in
   `#if DEBUG`, so it is absent from the release binary. A runtime flag would
   still ship the code and leave it reachable.
+
+The icon is picked by `ASSETCATALOG_COMPILER_APPICON_NAME` per configuration, so
+the dev icon never reaches a release bundle. `AppIconDev.appiconset` currently
+holds a **placeholder** derived from the production mark on a flat teal — drop
+real art over `ios-default.png` / `ios-dark.png` / `ios-tinted.png` at 1024×1024
+and nothing else needs touching.
 
 TestFlight uploads are Release builds, so `DEBUG` is off there too. To get the
 debug tools on TestFlight, add a third configuration with its own
