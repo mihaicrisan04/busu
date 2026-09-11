@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -63,6 +62,8 @@ private val Green = Color(0xFF34C759)
 private val Red = Color(0xFFFF3B30)
 private val Blue = Color(0xFF0A84FF)
 private val Gray = Color(0xFF8E8E93)
+private val Teal = Color(0xFF30B0C7)
+private val Purple = Color(0xFFAF52DE)
 
 /**
  * The settings surface — grouped, minimal, and presented by the host inside a
@@ -81,6 +82,8 @@ fun SettingsScreen(
     val context = LocalContext.current
     val appearance by settings.appearance.collectAsStateWithLifecycle(Appearance.SYSTEM)
     val vinereaVerde by settings.vinereaVerdeEnabled.collectAsStateWithLifecycle(false)
+    val floatingLabels by settings.floatingButtonLabels.collectAsStateWithLifecycle(true)
+    val detailedMarkers by settings.detailedBusMarkers.collectAsStateWithLifecycle(false)
 
     fun enable(on: Boolean) {
         scope.launch { settings.setVinereaVerdeEnabled(on) }
@@ -94,7 +97,11 @@ fun SettingsScreen(
     SettingsContent(
         appearance = appearance,
         vinereaVerdeEnabled = vinereaVerde,
+        floatingLabelsEnabled = floatingLabels,
+        detailedMarkersEnabled = detailedMarkers,
         onAppearanceChange = { scope.launch { settings.setAppearance(it) } },
+        onDetailedMarkersChange = { scope.launch { settings.setDetailedBusMarkers(it) } },
+        onFloatingLabelsChange = { scope.launch { settings.setFloatingButtonLabels(it) } },
         onVinereaVerdeChange = { on ->
             when {
                 !on -> enable(false)
@@ -111,7 +118,11 @@ fun SettingsScreen(
 private fun SettingsContent(
     appearance: Appearance,
     vinereaVerdeEnabled: Boolean,
+    floatingLabelsEnabled: Boolean,
+    detailedMarkersEnabled: Boolean,
     onAppearanceChange: (Appearance) -> Unit,
+    onDetailedMarkersChange: (Boolean) -> Unit,
+    onFloatingLabelsChange: (Boolean) -> Unit,
     onVinereaVerdeChange: (Boolean) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -126,6 +137,17 @@ private fun SettingsContent(
                 .padding(bottom = DS.Space.xl),
             verticalArrangement = Arrangement.spacedBy(DS.Space.l),
         ) {
+            SettingsSection(title = stringResource(R.string.settings_section_map)) {
+                SwitchRow(
+                    icon = SettingsIcons.Bus,
+                    tint = Purple,
+                    title = stringResource(R.string.settings_detailed_markers),
+                    subtitle = stringResource(R.string.settings_detailed_markers_subtitle),
+                    checked = detailedMarkersEnabled,
+                    onCheckedChange = onDetailedMarkersChange,
+                )
+            }
+
             SettingsSection(
                 title = stringResource(R.string.settings_section_appearance),
                 footer = stringResource(R.string.settings_appearance_footer),
@@ -141,30 +163,29 @@ private fun SettingsContent(
                     )
                     AppearancePicker(selected = appearance, onSelect = onAppearanceChange)
                 }
+                RowDivider()
+                SwitchRow(
+                    icon = SettingsIcons.Capsule,
+                    tint = Teal,
+                    title = stringResource(R.string.settings_floating_labels),
+                    subtitle = stringResource(R.string.settings_floating_labels_subtitle),
+                    checked = floatingLabelsEnabled,
+                    onCheckedChange = onFloatingLabelsChange,
+                )
             }
 
             SettingsSection(
                 title = stringResource(R.string.settings_section_notifications),
                 footer = stringResource(R.string.settings_vinerea_verde_footer),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(DS.Space.card),
-                    horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RowLabel(
-                        icon = SettingsIcons.Leaf,
-                        tint = Green,
-                        title = stringResource(R.string.settings_vinerea_verde),
-                        subtitle = stringResource(R.string.settings_vinerea_verde_subtitle),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = vinereaVerdeEnabled,
-                        onCheckedChange = onVinereaVerdeChange,
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Green),
-                    )
-                }
+                SwitchRow(
+                    icon = SettingsIcons.Leaf,
+                    tint = Green,
+                    title = stringResource(R.string.settings_vinerea_verde),
+                    subtitle = stringResource(R.string.settings_vinerea_verde_subtitle),
+                    checked = vinereaVerdeEnabled,
+                    onCheckedChange = onVinereaVerdeChange,
+                )
             }
 
             SettingsSection(title = stringResource(R.string.settings_section_support)) {
@@ -344,6 +365,29 @@ private fun RowLabel(
 }
 
 @Composable
+private fun SwitchRow(
+    icon: ImageVector,
+    tint: Color,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(DS.Space.card),
+        horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RowLabel(icon, tint, title, Modifier.weight(1f), subtitle)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = tint),
+        )
+    }
+}
+
+@Composable
 private fun ActionRow(
     icon: ImageVector,
     tint: Color,
@@ -367,10 +411,6 @@ private fun ActionRow(
     }
 }
 
-/**
- * An outbound link — tappable once the destination is live, otherwise an honest
- * inert "Soon" placeholder rather than a dead domain.
- */
 @Composable
 private fun LinkRow(
     icon: ImageVector,
@@ -380,30 +420,7 @@ private fun LinkRow(
     subtitle: String? = null,
 ) {
     val context = LocalContext.current
-    if (AppLinks.LIVE) {
-        ActionRow(icon, tint, title, SettingsIcons.OpenInNew, { context.openUrl(url) }, subtitle)
-    } else {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(DS.Space.card),
-            horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RowLabel(icon, tint, title, Modifier.weight(1f), subtitle)
-            SoonPill()
-        }
-    }
-}
-
-@Composable
-private fun SoonPill() {
-    Text(
-        text = stringResource(R.string.settings_soon),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
-            .padding(horizontal = DS.Space.s, vertical = 3.dp),
-    )
+    ActionRow(icon, tint, title, SettingsIcons.OpenInNew, { context.openUrl(url) }, subtitle)
 }
 
 @Composable
@@ -454,12 +471,7 @@ private fun Footer() {
 @Composable
 private fun appVersion() = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
 
-/**
- * Outbound links, in one place. [LIVE] flips on once the site and support inbox
- * exist; until then those rows render as "Soon".
- */
 private object AppLinks {
-    const val LIVE = false
     const val HELP = "https://busu-cluj.app/help"
     const val PRIVACY = "https://busu-cluj.app/privacy"
     const val TERMS = "https://busu-cluj.app/terms"
@@ -488,10 +500,16 @@ private fun SettingsScreenPreview() {
     BusuTheme {
         var appearance by remember { mutableStateOf(Appearance.SYSTEM) }
         var reminder by remember { mutableStateOf(true) }
+        var labels by remember { mutableStateOf(true) }
+        var detailed by remember { mutableStateOf(false) }
         SettingsContent(
             appearance = appearance,
             vinereaVerdeEnabled = reminder,
+            floatingLabelsEnabled = labels,
+            detailedMarkersEnabled = detailed,
             onAppearanceChange = { appearance = it },
+            onDetailedMarkersChange = { detailed = it },
+            onFloatingLabelsChange = { labels = it },
             onVinereaVerdeChange = { reminder = it },
             onClose = {},
         )

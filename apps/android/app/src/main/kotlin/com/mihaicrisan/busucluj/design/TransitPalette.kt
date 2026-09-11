@@ -52,6 +52,7 @@ val TransitMode.iconRes: Int
  */
 @Immutable
 data class BusuColors(
+    val isDark: Boolean,
     val tram: Color,
     val trolleybus: Color,
     val bus: Color,
@@ -59,6 +60,7 @@ data class BusuColors(
     val cardBorder: Color,
     val screen: Color,
     val favorite: Color,
+    val rim: LitRim,
 ) {
     fun forMode(mode: TransitMode) = when (mode) {
         TransitMode.TRAM -> tram
@@ -67,7 +69,21 @@ data class BusuColors(
     }
 }
 
+/**
+ * Lit-card rim: a white shine along the top edge fading into a dark rim at the
+ * bottom. Dark theme keeps the standard rim faint (the surface swallows subtlety)
+ * and pushes the strong one harder; light does the reverse.
+ */
+@Immutable
+data class LitRim(
+    val top: Color,
+    val bottom: Color,
+    val strongTop: Color,
+    val strongBottom: Color,
+)
+
 internal val LightBusuColors = BusuColors(
+    isDark = false,
     tram = TransitPalette.TramLight,
     trolleybus = TransitPalette.TrolleybusLight,
     bus = TransitPalette.BusLight,
@@ -75,9 +91,16 @@ internal val LightBusuColors = BusuColors(
     cardBorder = Color(0xFFEDEDED),
     screen = Color(0xFFF2F2F7),
     favorite = Color(0xFFFFCC00),
+    rim = LitRim(
+        top = Color.White.copy(alpha = 0.5f),
+        bottom = Color.Black.copy(alpha = 0.08f),
+        strongTop = Color.White.copy(alpha = 0.55f),
+        strongBottom = Color.Black.copy(alpha = 0.1f),
+    ),
 )
 
 internal val DarkBusuColors = BusuColors(
+    isDark = true,
     tram = TransitPalette.TramDark,
     trolleybus = TransitPalette.TrolleybusDark,
     bus = TransitPalette.BusDark,
@@ -85,4 +108,10 @@ internal val DarkBusuColors = BusuColors(
     cardBorder = Color(0xFF0C0C0C),
     screen = Color(0xFF000000),
     favorite = Color(0xFFFFD60A),
+    rim = LitRim(
+        top = Color.White.copy(alpha = 0.18f),
+        bottom = Color.Black.copy(alpha = 0.04f),
+        strongTop = Color.White.copy(alpha = 0.45f),
+        strongBottom = Color.Black.copy(alpha = 0.3f),
+    ),
 )

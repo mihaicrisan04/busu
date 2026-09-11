@@ -36,16 +36,18 @@ class ScheduleMappingTest {
     }
 
     @Test
-    fun `after midnight hours keep ordering`() {
-        assertEquals(
-            listOf(1425, 1500),
-            listOf("25:00", "23:45").toDepartures().map { it.minutesOfDay },
-        )
+    fun `malformed departures are dropped`() {
+        assertEquals(1, listOf("06:10", "oops", "7").toDepartures().size)
     }
 
     @Test
-    fun `malformed departures are dropped`() {
-        assertEquals(1, listOf("06:10", "oops", "7").toDepartures().size)
+    fun `scrambled cached cells keep only the leading minute digits`() {
+        assertEquals(listOf("15:52"), listOf("15:5200").toDepartures().map { it.text })
+    }
+
+    @Test
+    fun `out of range hours and minutes are dropped`() {
+        assertEquals(emptyList<String>(), listOf("25:00", "12:60", "-1:10").toDepartures().map { it.text })
     }
 
     @Test

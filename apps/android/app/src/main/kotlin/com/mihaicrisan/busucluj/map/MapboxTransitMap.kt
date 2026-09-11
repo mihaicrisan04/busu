@@ -3,6 +3,7 @@ package com.mihaicrisan.busucluj.map
 import android.os.SystemClock
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -16,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.UiComposable
 import androidx.compose.ui.draw.alpha
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.mapbox.geojson.Point
 import com.mapbox.maps.CameraOptions
 import com.mapbox.maps.EdgeInsets
@@ -57,6 +60,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.map.cluster.Projection
 import com.mihaicrisan.busucluj.map.cluster.ScreenPoint
@@ -82,6 +86,12 @@ private const val STATION_TAP_SLOP = 22.0
 
 private const val USABLE_ACCURACY_METERS = 100.0
 
+/** Mapbox's compass rose is a fixed 48dp image; it sits top-right on the same
+ *  inset as the floating controls, and [CompassOrnamentClearance] is where a
+ *  control stacked under it starts. */
+val CompassOrnamentSize = 48.dp
+val CompassOrnamentClearance = DS.Space.l + CompassOrnamentSize + DS.Space.s
+
 /** Where the map tracks the user, cycled by the location button. */
 enum class LocationTracking { NONE, FOLLOW, FOLLOW_WITH_BEARING }
 
@@ -106,6 +116,8 @@ fun MapboxTransitMap(
     routeStops: List<PlainStopWithTime>,
     selectionColor: Color?,
     selectionMode: TransitMode?,
+    /** Trips on the sheet's viewed direction — those buses' chips get the tint. */
+    activeDirectionTripIds: Set<String>,
     stations: List<PlainStop>,
     selectedStopId: Int?,
     region: MapRegion,
@@ -267,12 +279,14 @@ fun MapboxTransitMap(
                             vehicle = solo,
                             style = vehiclePinStyle,
                             selected = solo.id == selectedVehicleId,
+                            onActiveDirection = solo.tripId in activeDirectionTripIds,
                             modifier = fade.noRippleClickable { onVehicleTap(solo) },
                         )
                     } else {
                         val members = marker.members
                         ClusterBubbles(
                             members = members,
+                            activeTripIds = activeDirectionTripIds,
                             modifier = fade
                                 .scale(marker.bubbleScale)
                                 .noRippleClickable { camera.zoomToFit(members.map { it.coordinate }) },
@@ -307,6 +321,13 @@ fun MapboxTransitMap(
         mapState = mapState,
         style = style,
         onMapClickListener = stationClick,
+        compass = {
+            Compass(
+                contentPadding = PaddingValues(top = DS.Space.l, end = DS.Space.l),
+                alignment = Alignment.TopEnd,
+                fadeWhenFacingNorth = false,
+            )
+        },
         content = content,
     )
 }

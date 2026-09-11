@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -70,6 +71,13 @@ object DotStyle {
         @Composable @ReadOnlyComposable
         get() = if (isDark) Color(0xFF333333) else Color.White
 
+    /** Chip background washed with a little line colour — buses on the viewed
+     *  direction. Dark mode needs a stronger dose to read over the dark chip. */
+    @Composable
+    @ReadOnlyComposable
+    fun tintedBackground(color: Color): Color =
+        if (isDark) lerp(Color(0xFF333333), color, 0.3f) else lerp(Color.White, color, 0.18f)
+
     val countBackground: Color
         @Composable @ReadOnlyComposable
         get() = if (isDark) Color(0xFF525252) else Color(0xFF8F8F8F)
@@ -104,7 +112,8 @@ private val MARKER_BLEED = 5.dp
 
 /**
  * A live bus. Unselected it is a neutral chip carrying the line number in the
- * mode colour; selected it inverts into a solid mode-coloured chip with white
+ * mode colour — washed with that colour when the bus runs the sheet's viewed
+ * direction; selected it inverts into a solid mode-coloured chip with white
  * content and grows — both animated, so a selection change reads as motion.
  */
 @Composable
@@ -112,11 +121,12 @@ fun VehicleChip(
     vehicle: Vehicle,
     style: VehiclePinStyle,
     selected: Boolean,
+    onActiveDirection: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val mode = transitMode(vehicle.routeType)
     val color = Busu.colors.forMode(mode)
-    val neutral = DotStyle.background
+    val neutral = if (onActiveDirection) DotStyle.tintedBackground(color) else DotStyle.background
     val scale by animateFloatAsState(
         targetValue = if (selected) SELECTED_SCALE else 1f,
         animationSpec = tween(DS.Motion.QuickMillis),
@@ -217,23 +227,28 @@ private fun Modifier.semanticLabel(label: String) =
 /**
  * A cluster of buses: their line numbers as overlapping bubbles. Two and three
  * members get hand-placed arrangements; beyond that a loose 2x2 grid whose last
- * slot becomes a "+N" badge.
+ * slot becomes a "+N" badge. Tinted per bubble, so direction survives stacking
+ * in a mixed cluster.
  */
 @Composable
-fun ClusterBubbles(members: List<Vehicle>, modifier: Modifier = Modifier) {
+fun ClusterBubbles(
+    members: List<Vehicle>,
+    activeTripIds: Set<String>,
+    modifier: Modifier = Modifier,
+) {
     val description = stringResource(R.string.map_cluster_content_description, members.size)
     val frame = modifier.semanticLabel(description)
     when (members.size) {
         2 -> Box(frame.requiredSize(52.dp, 36.dp)) {
-            Bubble(members[0], 28.dp, (-2).dp, 2.dp)
-            Bubble(members[1], 28.dp, 24.dp, (-2).dp)
+            Bubble(members[0], activeTripIds, 28.dp, (-2).dp, 2.dp)
+            Bubble(members[1], activeTripIds, 28.dp, 24.dp, (-2).dp)
         }
         3 -> Box(frame.requiredSize(56.dp, 48.dp)) {
-            Bubble(members[0], 26.dp, 15.dp, 0.dp)
-            Bubble(members[1], 26.dp, 0.dp, 20.dp)
-            Bubble(members[2], 26.dp, 30.dp, 18.dp)
+            Bubble(members[0], activeTripIds, 26.dp, 15.dp, 0.dp)
+            Bubble(members[1], activeTripIds, 26.dp, 0.dp, 20.dp)
+            Bubble(members[2], activeTripIds, 26.dp, 30.dp, 18.dp)
         }
-        else -> Box(frame.requiredSize(60.dp)) { ClusterGrid(members) }
+        else -> Box(frame.requiredSize(60.dp)) { ClusterGrid(members, activeTripIds) }
     }
 }
 
@@ -246,11 +261,11 @@ private val GridSlots = listOf(
 )
 
 @Composable
-private fun BoxScope.ClusterGrid(members: List<Vehicle>) {
+private fun BoxScope.ClusterGrid(members: List<Vehicle>, activeTripIds: Set<String>) {
     val total = members.size
     val dots = if (total <= 4) total else 3
     members.take(dots).forEachIndexed { index, member ->
-        Bubble(member, 26.dp, GridSlots[index].first, GridSlots[index].second)
+        Bubble(member, activeTripIds, 26.dp, GridSlots[index].first, GridSlots[index].second)
     }
     if (total > 4) {
         val remaining = total - 3
@@ -267,15 +282,17 @@ private fun BoxScope.ClusterGrid(members: List<Vehicle>) {
 }
 
 @Composable
-private fun Bubble(vehicle: Vehicle, size: Dp, x: Dp, y: Dp) {
+private fun Bubble(vehicle: Vehicle, activeTripIds: Set<String>, size: Dp, x: Dp, y: Dp) {
+    val color = Busu.colors.forMode(transitMode(vehicle.routeType))
+    val fill = if (vehicle.tripId in activeTripIds) DotStyle.tintedBackground(color) else DotStyle.background
     Box(
         modifier = Modifier
             .offset(x, y)
             .requiredSize(size)
-            .dotChip(CircleShape, DotStyle.background),
+            .dotChip(CircleShape, fill),
         contentAlignment = Alignment.Center,
     ) {
-        MarkerLabel(vehicle.routeShortName, Busu.colors.forMode(transitMode(vehicle.routeType)), 11.sp)
+        MarkerLabel(vehicle.routeShortName, color, 11.sp)
     }
 }
 

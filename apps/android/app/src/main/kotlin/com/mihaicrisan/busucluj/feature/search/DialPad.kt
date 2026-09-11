@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,26 +34,30 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.Nunito
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
 
-private val KeyHeight = 54.dp
-private val LetterKeyWidth = 56.dp
+/** Compact keys keep the pad one-thumb friendly while leaving the results room. */
+private val KeyHeight = 46.dp
+private val LetterKeyWidth = 52.dp
+private val KeyGap = 8.dp
 
 /**
  * Phone-style keypad for dialing a line. Digits in a 3-wide grid; the non-digit
- * prefixes Cluj uses (B, M, N, P, S) sit centered above. Big tap targets, one
- * tick of haptic feedback per press.
+ * prefixes Cluj uses (B, M, N, P, S) sit centered above. One tick of haptic
+ * feedback per press. The bottom-left chevron tucks the pad away — the
+ * accessible counterpart to scroll-to-hide.
  */
 @Composable
 fun DialPad(
     letterKeys: List<String>,
     onKey: (String) -> Unit,
     onDelete: () -> Unit,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(KeyGap)) {
         if (letterKeys.isNotEmpty()) {
             Row(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
-                horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
+                horizontalArrangement = Arrangement.spacedBy(KeyGap),
             ) {
                 letterKeys.forEach { key ->
                     DialKey(label = key, modifier = Modifier.width(LetterKeyWidth)) { onKey(key) }
@@ -70,7 +73,12 @@ fun DialPad(
             }
         }
         DialRow {
-            Spacer(Modifier.weight(1f))
+            DialKey(
+                icon = BusuIcons.ChevronDown,
+                contentDescription = stringResource(R.string.dial_pad_hide),
+                modifier = Modifier.weight(1f),
+                onClick = onDismiss,
+            )
             DialKey(label = "0", modifier = Modifier.weight(1f)) { onKey("0") }
             DialKey(
                 icon = BusuIcons.Backspace,
@@ -86,7 +94,7 @@ fun DialPad(
 private fun DialRow(content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(KeyGap),
         content = content,
     )
 }
@@ -120,7 +128,7 @@ private fun DialKey(
                 text = label.orEmpty(),
                 fontFamily = Nunito,
                 fontWeight = FontWeight.Medium,
-                fontSize = 24.sp,
+                fontSize = 22.sp,
             )
         }
     }
@@ -131,7 +139,7 @@ private fun DialKey(
 private fun DialPadPreview() {
     BusuTheme {
         Box(Modifier.background(Busu.colors.cardInterior).padding(DS.Space.l)) {
-            DialPad(letterKeys = listOf("B", "M", "N", "P", "S"), onKey = {}, onDelete = {})
+            DialPad(letterKeys = listOf("B", "M", "N", "P", "S"), onKey = {}, onDelete = {}, onDismiss = {})
         }
     }
 }

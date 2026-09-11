@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
  */
 object BusuIcons {
     val ChevronRight by icon("M8.59,16.59 13.17,12 8.59,7.41 10,6l6,6 -6,6z")
+    val ChevronDown by icon("M7.41,8.59 12,13.17 16.59,8.59 18,10l-6,6 -6,-6z")
     val Close by icon("M19,6.41 17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z")
     val ClearCircle by icon(
         "M12,2C6.47,2 2,6.47 2,12s4.47,10 10,10 10,-4.47 10,-10S17.53,2 12,2zM17,15.59 15.59,17 12,13.41 " +

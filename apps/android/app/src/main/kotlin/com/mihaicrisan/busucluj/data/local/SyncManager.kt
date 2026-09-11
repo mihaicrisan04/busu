@@ -1,11 +1,15 @@
 package com.mihaicrisan.busucluj.data.local
 
+import android.content.SharedPreferences
 import android.util.Log
+import androidx.core.content.edit
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainShapePoint
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private const val TAG = "SyncManager"
 
@@ -16,9 +20,29 @@ private const val TAG = "SyncManager"
 class SyncManager(
     private val db: BusuDatabase,
     private val convex: ConvexService,
+    private val prefs: SharedPreferences,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private var routesSyncedAt: Long? = null
+
+    /**
+     * Bump to drop every cached schedule row on next launch — for when bad data
+     * was cached client-side (v2: pre-fix scraper merged adjacent CSV cells into
+     * entries like "14:5800").
+     */
+    private val scheduleCacheVersion = 2
+    private val scheduleCacheVersionKey = "scheduleCacheVersion"
+    private val purgeLock = Mutex()
+    private var checkedScheduleCacheVersion = false
+
+    /** Runs before any schedule-cache read; does work at most once per process. */
+    private suspend fun purgeStaleScheduleCache() = purgeLock.withLock {
+        if (checkedScheduleCacheVersion) return
+        checkedScheduleCacheVersion = true
+        if (prefs.getInt(scheduleCacheVersionKey, 0) >= scheduleCacheVersion) return
+        db.scheduleDao().deleteAll()
+        prefs.edit { putInt(scheduleCacheVersionKey, scheduleCacheVersion) }
+    }
 
     // routes
 
@@ -63,6 +87,7 @@ class SyncManager(
     // schedules
 
     suspend fun isScheduleFresh(routeShortName: String): Boolean {
+        purgeStaleScheduleCache()
         val newest = db.scheduleDao().newestCachedAt(routeShortName) ?: return false
         return CacheTtl.isFresh(newest, now(), CacheTtl.SCHEDULES_MS)
     }
@@ -72,6 +97,8 @@ class SyncManager(
         db.scheduleDao().replace(routeShortName, rows.map { it.toLocal(cachedAt) })
     }
 
-    suspend fun getCachedSchedule(routeShortName: String): List<PlainSchedule> =
-        db.scheduleDao().forRoute(routeShortName).map { it.toDto() }
+    suspend fun getCachedSchedule(routeShortName: String): List<PlainSchedule> {
+        purgeStaleScheduleCache()
+        return db.scheduleDao().forRoute(routeShortName).map { it.toDto() }
+    }
 }

@@ -53,6 +53,9 @@ interface ScheduleDao {
     @Query("DELETE FROM schedules WHERE routeShortName = :routeShortName")
     suspend fun deleteForRoute(routeShortName: String)
 
+    @Query("DELETE FROM schedules")
+    suspend fun deleteAll()
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(rows: List<LocalSchedule>)
 

@@ -2,11 +2,18 @@ package com.mihaicrisan.busucluj.feature.map.sheet
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,12 +25,16 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,15 +50,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
@@ -58,6 +75,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.convex.dto.nearestIndex
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.model.ServiceDay
+import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
@@ -69,9 +87,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * Where the route detail was opened from — it decides the section order. From the
- * map we lead with the stops (you tapped a moving bus and want to track it); from
- * the schedules tab we lead with the timetable (you came to read it).
+ * Where the route detail was opened from. Away from the map the floating group
+ * offers a "Map" shortcut back to the live view.
  */
 enum class RoutePresentation { Map, Schedules }
 
@@ -89,10 +106,12 @@ private typealias LazyListScopeBlock = LazyListScope.() -> Unit
 
 /**
  * The shared line detail — raised by a bus tap on the map and by a route tap in the
- * schedules tab. Shows one direction at a time; a route view (no live bus) gets a
- * direction menu on the title. Tapping a stop swaps the content for that stop's
- * arrivals in place rather than pushing a screen, and reports the stop through
- * [onFocusStop] so the host can centre the map and light up its pin.
+ * schedules tab. Shows one direction at a time; a route view (no live bus) flips
+ * directions via the title menu or the floating group. Tapping a stop swaps the
+ * content for that stop's arrivals in place rather than pushing a screen, and
+ * reports the stop through [onFocusStop] so the host can centre the map and light
+ * up its pin. [onShowMap] jumps to the live map with this line selected — offered
+ * only when the sheet isn't already on the map.
  */
 @Composable
 fun RouteSheet(
@@ -115,10 +134,13 @@ fun RouteSheet(
     onSelectArrival: (StopArrival) -> Unit,
     onDirectionChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    onShowMap: (() -> Unit)? = null,
 ) {
     var selectedStop by remember(selection.routeId) { mutableStateOf<PlainStopWithTime?>(null) }
     var currentDirection by remember(selection.routeId) { mutableIntStateOf(initialDirection) }
     var day by remember(selection.routeId) { mutableStateOf(ServiceDay.current()) }
+    var nextBusRequest by remember(selection.routeId) { mutableIntStateOf(0) }
+    val floatingLabels by rememberUserSettings().floatingButtonLabels.collectAsStateWithLifecycle(true)
 
     val mode = transitModeOf(selection.routeType)
     val color = Busu.colors.forMode(mode)
@@ -135,6 +157,13 @@ fun RouteSheet(
             ?: directionStops.keys.sorted()
     }
     val fallbackHeadsign = stringResource(mode.labelRes)
+    val selectDirection: (Int) -> Unit = {
+        currentDirection = it
+        onDirectionChange(it)
+    }
+    val swapDirection: (() -> Unit)? = directions.firstOrNull { it != currentDirection }
+        ?.takeIf { !isLiveBus }
+        ?.let { other -> { selectDirection(other) } }
 
     LaunchedEffect(selectedStop) { onFocusStop(selectedStop) }
     // Android back grammar: back pops the in-place stop detail before anything
@@ -158,55 +187,200 @@ fun RouteSheet(
             onBack = { selectedStop = null },
             onToggleFavorite = onToggleFavorite,
             onClose = onClose,
-            onSelectDirection = {
-                currentDirection = it
-                onDirectionChange(it)
-            },
+            onSelectDirection = selectDirection,
         )
-        Crossfade(
-            targetState = selectedStop to displayDirection,
-            modifier = Modifier.weight(1f),
-            animationSpec = DS.Motion.fade(),
-            label = "route sheet content",
-        ) { (stop, direction) ->
-            if (stop != null) {
-                StopArrivalsView(
-                    stopId = stop.stopId,
-                    arrivalsFor = arrivalsFor,
-                    onSelectArrival = { arrival ->
-                        // clearing matters when the bus is on this same line: the sheet
-                        // isn't re-presented, so it has to swap back to route content here
-                        selectedStop = null
-                        onSelectArrival(arrival)
-                    },
-                    contentPadding = sheetContentPadding(),
-                )
-            } else {
-                RouteContent(
-                    selection = selection,
-                    presentation = presentation,
-                    mode = mode,
-                    color = color,
-                    direction = direction,
-                    stops = directionStops[direction].orEmpty(),
-                    stopRoutes = stopRoutes,
-                    schedule = schedule,
-                    vehicle = vehicle,
-                    isLoading = isLoading,
-                    day = day,
-                    onDayChange = { day = it },
-                    onSelectConnectingRoute = onSelectConnectingRoute,
-                    onSelectStop = { selectedStop = it },
-                )
+        Box(modifier = Modifier.weight(1f)) {
+            Crossfade(
+                targetState = selectedStop to displayDirection,
+                modifier = Modifier.fillMaxSize(),
+                animationSpec = DS.Motion.fade(),
+                label = "route sheet content",
+            ) { (stop, direction) ->
+                if (stop != null) {
+                    StopArrivalsView(
+                        stopId = stop.stopId,
+                        arrivalsFor = arrivalsFor,
+                        onSelectArrival = { arrival ->
+                            // clearing matters when the bus is on this same line: the sheet
+                            // isn't re-presented, so it has to swap back to route content here
+                            selectedStop = null
+                            onSelectArrival(arrival)
+                        },
+                        contentPadding = sheetContentPadding(),
+                    )
+                } else {
+                    RouteContent(
+                        selection = selection,
+                        mode = mode,
+                        color = color,
+                        direction = direction,
+                        stops = directionStops[direction].orEmpty(),
+                        stopRoutes = stopRoutes,
+                        schedule = schedule,
+                        vehicle = vehicle,
+                        isLoading = isLoading,
+                        day = day,
+                        nextBusRequest = nextBusRequest,
+                        onDayChange = { day = it },
+                        onSwapDirection = swapDirection,
+                        onSelectConnectingRoute = onSelectConnectingRoute,
+                        onSelectStop = { selectedStop = it },
+                    )
+                }
+            }
+            val actions = floatingActions(
+                hasTimetable = schedule.isNotEmpty(),
+                onNextBus = {
+                    day = ServiceDay.current()
+                    nextBusRequest++
+                },
+                onSwapDirection = swapDirection,
+                onShowMap = onShowMap?.takeIf { presentation != RoutePresentation.Map },
+            )
+            // qualified: the enclosing Column's scoped overload would win otherwise
+            androidx.compose.animation.AnimatedVisibility(
+                visible = selectedStop == null && actions.isNotEmpty(),
+                enter = fadeIn(DS.Motion.fade()),
+                exit = fadeOut(DS.Motion.fade()),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(horizontal = DS.Space.l)
+                    .padding(bottom = DS.Space.l + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+            ) {
+                FloatingButtonGroup(actions = actions, color = color, showLabels = floatingLabels)
             }
         }
     }
 }
 
+private class FloatingAction(
+    val iconRes: Int,
+    val labelRes: Int,
+    val descriptionRes: Int,
+    val onClick: () -> Unit,
+)
+
+/** Next bus / Direction / Map — each only when it has something to do. */
+private fun floatingActions(
+    hasTimetable: Boolean,
+    onNextBus: () -> Unit,
+    onSwapDirection: (() -> Unit)?,
+    onShowMap: (() -> Unit)?,
+): List<FloatingAction> = buildList {
+    if (hasTimetable) {
+        add(FloatingAction(R.drawable.ic_sheet_clock, R.string.sheet_next_bus, R.string.sheet_scroll_to_next_departure, onNextBus))
+    }
+    if (onSwapDirection != null) {
+        add(FloatingAction(R.drawable.ic_sheet_swap_vertical, R.string.sheet_direction, R.string.sheet_swap_direction, onSwapDirection))
+    }
+    if (onShowMap != null) {
+        add(FloatingAction(R.drawable.ic_sheet_map, R.string.sheet_map, R.string.sheet_view_on_map, onShowMap))
+    }
+}
+
+/**
+ * Floating button group — a divider-separated vertical stack on one tonal surface,
+ * anchored bottom-trailing so every action is one tap away at any scroll depth.
+ * Icons sit on a fixed column so the stacked rows line up; labels are a user
+ * preference (Settings → Appearance).
+ */
+@Composable
+private fun FloatingButtonGroup(actions: List<FloatingAction>, color: Color, showLabels: Boolean) {
+    val shape = RoundedCornerShape(DS.Radii.card)
+    Column(
+        modifier = Modifier
+            .shadow(6.dp, shape)
+            .background(Busu.colors.cardInterior, shape)
+            .border(1.dp, Busu.colors.cardBorder, shape)
+            .clip(shape)
+            .width(IntrinsicSize.Max),
+    ) {
+        actions.forEachIndexed { index, action ->
+            if (index > 0) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = DS.Space.m),
+                    color = Busu.colors.cardBorder,
+                )
+            }
+            val description = stringResource(action.descriptionRes)
+            val interaction = remember { MutableInteractionSource() }
+            val pressed by interaction.collectIsPressedAsState()
+            val scale by animateFloatAsState(if (pressed) 0.97f else 1f, DS.Motion.snappy(), label = "press")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .scale(scale)
+                    .clickable(interactionSource = interaction, indication = null, onClick = action.onClick)
+                    .semantics { contentDescription = description }
+                    .padding(horizontal = if (showLabels) DS.Space.l else DS.Space.card),
+                horizontalArrangement = if (showLabels) Arrangement.Start else Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(action.iconRes),
+                        contentDescription = null,
+                        tint = color,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                if (showLabels) {
+                    Text(
+                        text = stringResource(action.labelRes),
+                        modifier = Modifier.padding(start = DS.Space.s),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A lazy scope that counts the items emitted through it and, while [inset] is on,
+ * gives each one the sheet's horizontal padding — so the timetable can bleed full
+ * width while every other section keeps the inset.
+ */
+private class SheetLazyListScope(private val scope: LazyListScope) : LazyListScope by scope {
+    var count = 0
+        private set
+    var inset = true
+
+    override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
+        count++
+        val inset = inset
+        scope.item(key, contentType) { SheetInset(inset) { content() } }
+    }
+
+    override fun items(
+        count: Int,
+        key: ((index: Int) -> Any)?,
+        contentType: (index: Int) -> Any?,
+        itemContent: @Composable LazyItemScope.(index: Int) -> Unit,
+    ) {
+        this.count += count
+        val inset = inset
+        scope.items(count, key, contentType) { index -> SheetInset(inset) { itemContent(index) } }
+    }
+
+    override fun stickyHeader(key: Any?, contentType: Any?, content: @Composable LazyItemScope.(Int) -> Unit) {
+        count++
+        val inset = inset
+        scope.stickyHeader(key, contentType) { index -> SheetInset(inset) { content(index) } }
+    }
+}
+
+@Composable
+private fun SheetInset(inset: Boolean, content: @Composable () -> Unit) {
+    if (inset) Box(Modifier.padding(horizontal = DS.Space.l)) { content() } else content()
+}
+
 @Composable
 private fun RouteContent(
     selection: RouteSheetSelection,
-    presentation: RoutePresentation,
     mode: TransitMode,
     color: Color,
     direction: Int,
@@ -216,10 +390,43 @@ private fun RouteContent(
     vehicle: Vehicle?,
     isLoading: Boolean,
     day: ServiceDay,
+    nextBusRequest: Int,
     onDayChange: (ServiceDay) -> Unit,
+    onSwapDirection: (() -> Unit)?,
     onSelectConnectingRoute: (Int) -> Unit,
     onSelectStop: (PlainStopWithTime) -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    val rowHalfHeight = with(LocalDensity.current) { 23.dp.roundToPx() }
+    // resolved while the list content is emitted, so sections ahead of the
+    // timetable can come and go without moving the scroll target
+    var timetableHeaderIndex by remember { mutableIntStateOf(0) }
+    // "Next bus": the host has already flipped the day tab to today; centre the
+    // hour row holding today's next departure, or land on the timetable title
+    // when today's service is done. Only a fresh tap scrolls — a crossfade
+    // re-creating this content must not replay the last request
+    var handledRequest by remember { mutableIntStateOf(nextBusRequest) }
+    LaunchedEffect(nextBusRequest) {
+        if (nextBusRequest == handledRequest) return@LaunchedEffect
+        handledRequest = nextBusRequest
+        val today = schedule.forDay(ServiceDay.current())?.departures(direction).orEmpty()
+        val now = minuteOfDayNow()
+        val hours = today.map { it.hour }.distinct().sorted()
+        val position = today.firstOrNull { it.minutesOfDay >= now }?.let { hours.indexOf(it.hour) }
+        if (position == null) {
+            listState.animateScrollToItem(timetableHeaderIndex)
+        } else {
+            val centre = listState.layoutInfo.viewportSize.height / 2 - rowHalfHeight
+            listState.animateScrollToItem(timetableHeaderIndex + TimetableHourRowsOffset + position, -centre)
+        }
+    }
+
+    val ticketsBlock: LazyListScopeBlock = {
+        buyTicketsSection(shortName = selection.shortName, mode = mode, color = color)
+    }
+    val directionBlock: LazyListScopeBlock? = directionEndpoints(direction, stops, schedule)?.let { endpoints ->
+        { directionSection(endpoints = endpoints, color = color, onSwap = onSwapDirection) }
+    }
     val stopsBlock: LazyListScopeBlock = {
         when {
             stops.isNotEmpty() -> stopsTimelineSection(
@@ -261,42 +468,31 @@ private fun RouteContent(
         }
     }
 
-    val departuresBlock: LazyListScopeBlock = {
-        nextDeparturesSection(
-            schedule = schedule,
-            directionId = direction,
-            originStopName = stops.firstOrNull()?.stopName,
-            color = color,
-        )
-    }
-
-    // section order follows the entry point; empty sections drop out entirely so
-    // they don't leave a gap behind
-    val hasStops = stops.isNotEmpty() || isLoading
-    val hasTimetable = schedule.isNotEmpty()
+    // tickets lead, then direction, the timetable, the stops rail last; empty
+    // sections drop out entirely so they don't leave a gap behind
     val blocks = buildList {
-        // a live bus has already departed, so its next departures are never shown
-        val today = schedule.forDay(ServiceDay.current())?.departures(direction).orEmpty()
-        if (vehicle == null && today.isNotEmpty()) add(departuresBlock)
-        if (presentation == RoutePresentation.Map) {
-            if (hasStops) add(stopsBlock)
-            if (hasTimetable) add(timetableBlock)
-        } else {
-            if (hasTimetable) add(timetableBlock)
-            if (hasStops) add(stopsBlock)
-        }
+        add(ticketsBlock)
+        directionBlock?.let(::add)
+        if (schedule.isNotEmpty()) add(timetableBlock)
+        if (stops.isNotEmpty() || isLoading) add(stopsBlock)
     }
 
+    val padding = sheetContentPadding()
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = sheetContentPadding(),
+        contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()),
     ) {
+        val sheet = SheetLazyListScope(this)
         blocks.forEachIndexed { index, block ->
-            block()
-            if (index != blocks.lastIndex) item(key = "gap-$index") { SectionGap() }
+            if (block === timetableBlock) timetableHeaderIndex = sheet.count
+            sheet.inset = block !== timetableBlock
+            sheet.block()
+            sheet.inset = true
+            if (index != blocks.lastIndex) sheet.item(key = "gap-$index") { SectionGap() }
         }
         vehicle?.timestamp?.let { timestamp ->
-            item(key = "last-updated") { LastUpdatedFooter(timestamp) }
+            sheet.item(key = "last-updated") { LastUpdatedFooter(timestamp) }
         }
     }
 }

@@ -78,8 +78,8 @@ fun rememberLineDetailState(
 
 /**
  * Full-screen line detail for the schedules tab — the same [RouteSheet] a bus tap
- * raises on the map, presented from [RoutePresentation.Schedules] so the
- * timetable leads. Opens on the direction the schedules row was showing. There is
+ * raises on the map, presented from [RoutePresentation.Schedules] so it can
+ * offer a way to the map. Opens on the direction the schedules row was showing. There is
  * no map here, so a tapped approaching bus drills into its own line instead of
  * moving the camera.
  */
@@ -93,6 +93,7 @@ fun LineDetailScreen(
     onSelectRoute: (Int) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onShowMap: (() -> Unit)? = null,
 ) {
     val state = rememberLineDetailState(route.routeId, route.shortName, repository)
     RouteSheet(
@@ -114,6 +115,7 @@ fun LineDetailScreen(
         onFocusStop = {},
         onSelectArrival = { onSelectRoute(it.routeId) },
         onDirectionChange = {},
+        onShowMap = onShowMap,
         // RouteSheet paints no background of its own (on the map it sits in a
         // sheet); presented full-screen it has to cover the list beneath it
         modifier = modifier.fillMaxSize().background(Busu.colors.screen),

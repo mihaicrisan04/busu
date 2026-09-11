@@ -2,6 +2,13 @@ package com.mihaicrisan.busucluj.feature.schedules
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.painterResource
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -52,13 +59,15 @@ private data class LineEntry(val route: LocalRoute, val direction: Int)
 /**
  * Schedules tab — a Transit-style list of every line with its next scheduled
  * departure per direction (swipe a row to flip direction). Favourites sit in
- * their own section on top, then all other lines. Tapping a line opens its full
- * detail + timetable over the list.
+ * their own section on top, then all other lines; lines with nothing left today
+ * fold behind a toggle. Tapping a line opens its full detail + timetable over the
+ * list, from where [onShowMap] jumps to the live map.
  */
 @Composable
 fun SchedulesScreen(
     repository: TransitDataRepository,
     favorites: FavoriteRouteDao,
+    onShowMap: (LocalRoute) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SchedulesViewModel = viewModel(factory = SchedulesViewModel.factory(repository, favorites)),
 ) {
@@ -66,6 +75,7 @@ fun SchedulesScreen(
     val nowMinutes by viewModel.nowMinutes.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
     var stack by remember { mutableStateOf(emptyList<LineEntry>()) }
+    var showNotRunning by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { viewModel.loadAll() }
     BackHandler(enabled = stack.isNotEmpty()) { stack = stack.dropLast(1) }
@@ -77,6 +87,11 @@ fun SchedulesScreen(
             SchedulesList(
                 state = state,
                 nowMinutes = nowMinutes,
+                showNotRunning = showNotRunning,
+                onToggleNotRunning = {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    showNotRunning = !showNotRunning
+                },
                 onRowAppear = viewModel::load,
                 onSelect = { route, direction ->
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
@@ -103,6 +118,7 @@ fun SchedulesScreen(
                         repository.route(routeId)?.let { stack = stack + LineEntry(it, 0) }
                     },
                     onClose = { stack = stack.dropLast(1) },
+                    onShowMap = { onShowMap(entry.route) },
                 )
             }
         }
@@ -113,6 +129,8 @@ fun SchedulesScreen(
 private fun SchedulesList(
     state: SchedulesUiState,
     nowMinutes: Int,
+    showNotRunning: Boolean,
+    onToggleNotRunning: () -> Unit,
     onRowAppear: (LocalRoute) -> Unit,
     onSelect: (LocalRoute, Int) -> Unit,
 ) {
@@ -129,7 +147,45 @@ private fun SchedulesList(
             scheduleRows(state.favorites, "fav", nowMinutes, onRowAppear, onSelect)
             sectionHeader("all", R.string.schedules_all_lines)
         }
-        scheduleRows(state.others, "all", nowMinutes, onRowAppear, onSelect)
+        scheduleRows(state.running, "all", nowMinutes, onRowAppear, onSelect)
+        if (state.notRunning.isNotEmpty()) {
+            item(key = "not-running-toggle") {
+                NotRunningToggle(
+                    count = state.notRunning.size,
+                    expanded = showNotRunning,
+                    onToggle = onToggleNotRunning,
+                    modifier = Modifier.animateItem(),
+                )
+            }
+            if (showNotRunning) {
+                scheduleRows(state.notRunning, "done", nowMinutes, onRowAppear, onSelect)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotRunningToggle(count: Int, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val rotation by animateFloatAsState(if (expanded) 180f else 0f, DS.Motion.snappy(), label = "chevron")
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle)
+            .padding(horizontal = DS.Space.l, vertical = DS.Space.l),
+        horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.schedules_not_running_today, count),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_sheet_chevron_down),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(14.dp).rotate(rotation),
+        )
     }
 }
 
@@ -163,14 +219,16 @@ private fun LazyListScope.scheduleRows(
     items(rows.size, key = { "$section-${rows[it].route.routeId}" }) { index ->
         val row = rows[index]
         LaunchedEffect(row.route.routeId) { onRowAppear(row.route) }
-        ScheduleRouteRow(
-            route = row.route,
-            summary = row.summary,
-            isLoaded = row.isLoaded,
-            nowMinutes = nowMinutes,
-            onSelect = { direction -> onSelect(row.route, direction) },
-        )
-        HorizontalDivider(color = Busu.colors.cardBorder)
+        Column(Modifier.animateItem()) {
+            ScheduleRouteRow(
+                route = row.route,
+                summary = row.summary,
+                isLoaded = row.isLoaded,
+                nowMinutes = nowMinutes,
+                onSelect = { direction -> onSelect(row.route, direction) },
+            )
+            HorizontalDivider(color = Busu.colors.cardBorder)
+        }
     }
 }
 
@@ -216,12 +274,14 @@ private fun SchedulesListPreview() {
                     isLoaded = true,
                 ),
             ),
-            others = listOf(
+            running = listOf(
                 ScheduleRow(
                     route(2, "101", 0),
                     RouteScheduleSummary(listOf(DirectionSchedule(0, "Piața Unirii", "Mănăștur", listOf(Departure(10, 5))))),
                     isLoaded = true,
                 ),
+            ),
+            notRunning = listOf(
                 ScheduleRow(route(3, "M31", 3), RouteScheduleSummary(emptyList()), isLoaded = true),
             ),
             isLoadingRoutes = false,
@@ -229,7 +289,14 @@ private fun SchedulesListPreview() {
     }
     BusuTheme {
         Box(Modifier.background(Busu.colors.screen)) {
-            SchedulesList(state, nowMinutes = 9 * 60, onRowAppear = {}, onSelect = { _, _ -> })
+            SchedulesList(
+                state = state,
+                nowMinutes = 9 * 60,
+                showNotRunning = true,
+                onToggleNotRunning = {},
+                onRowAppear = {},
+                onSelect = { _, _ -> },
+            )
         }
     }
 }

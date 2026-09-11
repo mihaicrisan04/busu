@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,22 +42,24 @@ import com.mihaicrisan.busucluj.AppGraph
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
-import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
+import com.mihaicrisan.busucluj.data.local.LocalRoute
+import com.mihaicrisan.busucluj.data.local.toFavorite
 import com.mihaicrisan.busucluj.feature.map.MapScreen
 import com.mihaicrisan.busucluj.feature.map.MapViewModel
 import com.mihaicrisan.busucluj.feature.map.RouteSelection
 import com.mihaicrisan.busucluj.feature.map.sheet.AnchoredSheet
+import com.mihaicrisan.busucluj.feature.map.sheet.AnchoredSheetState
 import com.mihaicrisan.busucluj.feature.map.sheet.RoutePresentation
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheetSelection
-import com.mihaicrisan.busucluj.feature.map.sheet.SheetAnchor
 import com.mihaicrisan.busucluj.feature.map.sheet.StationSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.rememberAnchoredSheetState
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
 import com.mihaicrisan.busucluj.feature.schedules.SchedulesScreen
 import com.mihaicrisan.busucluj.feature.search.SearchScreen
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 private enum class AppTab { Map, Schedules, Search }
@@ -76,6 +79,21 @@ fun AppTabHost(
         factory = viewModelFactory { initializer { MapViewModel(graph.repository) } },
     )
 
+    val showOnMap: (LocalRoute) -> Unit = { route ->
+        mapViewModel.selectLine(route)
+        tab = AppTab.Map
+    }
+
+    // the sheet outlives the map tab so leaving and coming back keeps its detent;
+    // it opens where each selection asks and its settled anchor re-frames the map
+    val routeSheetState = rememberAnchoredSheetState()
+    LaunchedEffect(mapViewModel) {
+        mapViewModel.sheetOpenRequests.collect(routeSheetState::moveTo)
+    }
+    LaunchedEffect(routeSheetState) {
+        snapshotFlow { routeSheetState.currentAnchor }.drop(1).collect(mapViewModel::sheetAnchorChanged)
+    }
+
     // canonical bottom-nav back behavior: secondary tabs funnel through the
     // start tab before the system takes over
     BackHandler(enabled = tab != AppTab.Map) { tab = AppTab.Map }
@@ -92,20 +110,23 @@ fun AppTabHost(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (tab) {
-                AppTab.Map -> MapTab(mapViewModel, graph, favorites, onOpenSettings)
+                AppTab.Map -> MapTab(
+                    viewModel = mapViewModel,
+                    graph = graph,
+                    favoritesDao = favorites,
+                    routeSheetState = routeSheetState,
+                    onOpenSettings = onOpenSettings,
+                )
                 AppTab.Schedules -> SchedulesScreen(
                     repository = graph.repository,
                     favorites = favorites,
+                    onShowMap = showOnMap,
                     modifier = Modifier.statusBarsPadding(),
                 )
                 AppTab.Search -> SearchScreen(
                     repository = graph.repository,
                     favorites = favorites,
-                    onSelectLine = { routeId ->
-                        mapViewModel.selectRoute(routeId)
-                        tab = AppTab.Map
-                    },
-                    modifier = Modifier.statusBarsPadding(),
+                    onShowMap = showOnMap,
                 )
             }
         }
@@ -117,6 +138,7 @@ private fun MapTab(
     viewModel: MapViewModel,
     graph: AppGraph,
     favoritesDao: FavoriteRouteDao,
+    routeSheetState: AnchoredSheetState,
     onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -129,7 +151,6 @@ private fun MapTab(
     var station by remember { mutableStateOf<PlainStop?>(null) }
     var pendingArrival by remember { mutableStateOf<StopArrival?>(null) }
     var showLocationAlert by remember { mutableStateOf(false) }
-    val routeSheetState = rememberAnchoredSheetState()
     val selection = state.selection
 
     // back closes the topmost sheet; the route sheet's own handler pops its
@@ -150,9 +171,6 @@ private fun MapTab(
         // like iOS; keep the last selection alive so the exit slide has content
         var lastSelection by remember { mutableStateOf<RouteSelection?>(null) }
         if (selection != null) lastSelection = selection
-        LaunchedEffect(selection?.routeId) {
-            if (selection != null) routeSheetState.moveTo(SheetAnchor.Half)
-        }
 
         AnimatedVisibility(
             visible = selection != null && station == null,
@@ -180,7 +198,7 @@ private fun MapTab(
                             if (favorites.any { it.routeId == sel.routeId }) {
                                 favoritesDao.remove(sel.routeId)
                             } else {
-                                favoritesDao.add(sel.toFavorite())
+                                selectedRoute?.let { favoritesDao.add(it.toFavorite()) }
                             }
                         }
                     },
@@ -253,15 +271,6 @@ private fun MapTab(
         }
     }
 }
-
-private fun RouteSelection.toFavorite() = FavoriteRoute(
-    routeId = routeId,
-    shortName = shortName,
-    routeColor = routeColorHex,
-    routeType = routeType,
-    shapeId = null,
-    addedAt = System.currentTimeMillis(),
-)
 
 @Composable
 private fun RowScope.TabItem(

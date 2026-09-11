@@ -31,17 +31,17 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.feature.schedules.transitMode
+import com.mihaicrisan.busucluj.map.CompassOrnamentClearance
+import com.mihaicrisan.busucluj.map.CompassOrnamentSize
 import com.mihaicrisan.busucluj.map.LocationTracking
 import com.mihaicrisan.busucluj.map.MapIcons
 import com.mihaicrisan.busucluj.map.MapboxTransitMap
 import com.mihaicrisan.busucluj.map.VehiclePinStyle
 import com.mihaicrisan.busucluj.map.next
-
-/** Vertical room the Mapbox compass ornament occupies at the top-left. */
-private val COMPASS_CLEARANCE = 64.dp
 
 private val LocationPermissions = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -57,8 +57,6 @@ private val LocationPermissions = arrayOf(
 fun MapScreen(
     viewModel: MapViewModel,
     modifier: Modifier = Modifier,
-    vehiclePinStyle: VehiclePinStyle = VehiclePinStyle.MINIMAL,
-    onShowRouteSheet: (RouteSelection) -> Unit = {},
     onShowStationSheet: (PlainStop) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onLocationDenied: () -> Unit = {},
@@ -69,6 +67,7 @@ fun MapScreen(
     val stations by viewModel.stations.collectAsStateWithLifecycle()
     val region by viewModel.region.collectAsStateWithLifecycle()
     val shouldCenter by viewModel.shouldCenter.collectAsStateWithLifecycle()
+    val detailedMarkers by rememberUserSettings().detailedBusMarkers.collectAsStateWithLifecycle(false)
 
     var tracking by remember { mutableStateOf(LocationTracking.NONE) }
     var granted by remember { mutableStateOf(context.hasLocationPermission()) }
@@ -90,27 +89,31 @@ fun MapScreen(
             routeStops = state.routeStops,
             selectionColor = selectionColor,
             selectionMode = selectionMode,
+            activeDirectionTripIds = state.activeDirectionTripIds,
             stations = stations,
             selectedStopId = state.focusedStopId,
             region = region,
             shouldCenter = shouldCenter,
             tracking = tracking,
-            vehiclePinStyle = vehiclePinStyle,
+            vehiclePinStyle = if (detailedMarkers) VehiclePinStyle.DETAILED else VehiclePinStyle.MINIMAL,
             onCenterHandled = viewModel::onCenterHandled,
-            onVehicleTap = { vehicle ->
-                viewModel.selectVehicle(vehicle)
-                // TODO(integration): the sheet itself is wired by the host once
-                // feature/map/sheet lands; this only announces the selection.
-                onShowRouteSheet(RouteSelection(vehicle))
-            },
+            onVehicleTap = viewModel::selectVehicle,
             onStopTap = viewModel::focusStop,
             onStationTap = onShowStationSheet,
             onRegionChange = viewModel::onRegionChange,
             onUserFix = viewModel::autoCenterOnUser,
         )
 
-        // top-left, below Mapbox's own compass ornament — the same stacking iOS
-        // uses for its compass + location pair
+        MapControl(
+            icon = MapIcons.Settings,
+            label = stringResource(R.string.map_open_settings),
+            tint = MaterialTheme.colorScheme.onSurface,
+            onClick = onOpenSettings,
+            modifier = Modifier.align(Alignment.TopStart).padding(DS.Space.l),
+        )
+
+        // top-right, centred under Mapbox's own compass ornament — the same
+        // stacking iOS uses for its compass + location pair
         MapControl(
             icon = if (tracking == LocationTracking.FOLLOW_WITH_BEARING) MapIcons.Heading else MapIcons.Locate,
             label = stringResource(R.string.map_locate_me),
@@ -121,16 +124,11 @@ fun MapScreen(
             },
             onClick = { if (granted) tracking = tracking.next() else request.launch(LocationPermissions) },
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = DS.Space.l, top = COMPASS_CLEARANCE),
-        )
-
-        MapControl(
-            icon = MapIcons.Settings,
-            label = stringResource(R.string.map_open_settings),
-            tint = MaterialTheme.colorScheme.onSurface,
-            onClick = onOpenSettings,
-            modifier = Modifier.align(Alignment.TopEnd).padding(DS.Space.l),
+                .align(Alignment.TopEnd)
+                .padding(
+                    end = DS.Space.l + (CompassOrnamentSize - MapControlSize) / 2,
+                    top = CompassOrnamentClearance,
+                ),
         )
     }
 }
@@ -147,7 +145,7 @@ private fun MapControl(
     IconButton(
         onClick = onClick,
         modifier = modifier
-            .size(44.dp)
+            .size(MapControlSize)
             .background(Busu.colors.cardInterior, CircleShape)
             .border(1.dp, Busu.colors.cardBorder, CircleShape),
     ) {
@@ -157,3 +155,5 @@ private fun MapControl(
 
 private fun android.content.Context.hasLocationPermission() =
     LocationPermissions.any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+
+private val MapControlSize = 44.dp
