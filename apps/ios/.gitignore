@@ -2,8 +2,7 @@
 *.xcodeproj/
 
 # build artifacts
-.build/
-.build-device/
+.build*/
 DerivedData/
 .swiftpm/
 

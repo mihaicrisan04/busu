@@ -47,9 +47,14 @@ android {
 
     buildTypes {
         debug {
+            // own applicationId + launcher label (src/debug/res), so the dev app
+            // installs alongside a Play or internal-test build
+            applicationIdSuffix = ".dev"
+            buildConfigField("String", "ENVIRONMENT", "\"development\"")
             buildConfigField("String", "CONVEX_URL", "\"https://api.dev.busu-cluj.app\"")
         }
         release {
+            buildConfigField("String", "ENVIRONMENT", "\"production\"")
             buildConfigField("String", "CONVEX_URL", "\"https://api.busu-cluj.app\"")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

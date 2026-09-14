@@ -53,7 +53,7 @@ xcodebuild -project Busu.xcodeproj -scheme Busu \
   -destination 'id=<device-udid>' -derivedDataPath .build-device \
   -allowProvisioningUpdates CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=QJLTVSB2G4 build
 xcrun devicectl device install app --device <device-udid> .build-device/Build/Products/Debug-iphoneos/Busu.app
-xcrun devicectl device process launch --device <device-udid> --terminate-existing com.mihaicrisan.busucluj
+xcrun devicectl device process launch --device <device-udid> --terminate-existing com.mihaicrisan.busucluj.dev
 ```
 
 Proof the app is really driving the self-hosted backend rather than just launching: with the app in the foreground, `cronManager:listAllCrons` showed `sync-vehicles` and `sync-trips` re-registered after their idle deregistration, and `queries:liveVehicles` returned 353 rows whose newest timestamp trailed wall clock by 38 seconds. Realtime crons only stay armed while a client heartbeats, so that closes the loop on websocket, heartbeat and the 20 s sync path end to end.

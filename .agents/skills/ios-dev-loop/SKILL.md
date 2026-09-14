@@ -22,8 +22,8 @@ Raw equivalents live in `mise.toml` if a different destination/config is needed.
 ```bash
 xcrun simctl io booted screenshot /tmp/busu.png        # then Read the png
 xcrun simctl spawn booted log stream --level debug \
-  --predicate 'subsystem == "com.mihaicrisan.busucluj"'
-xcrun simctl launch booted com.mihaicrisan.busucluj    # relaunch after reinstall
+  --predicate 'subsystem == "com.mihaicrisan.busucluj.dev"'
+xcrun simctl launch booted com.mihaicrisan.busucluj.dev   # relaunch after reinstall
 ```
 
 XcodeBuildMCP is configured in `.mcp.json` — it offers build/run/test, simulator control, and UI automation (tap/swipe/type, accessibility tree) as tools; prefer it for interaction-heavy verification, raw `simctl` for quick screenshots.
