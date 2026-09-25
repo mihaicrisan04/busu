@@ -1,0 +1,38 @@
+---
+import type { Locale } from "../i18n";
+import { t } from "../i18n";
+import Screen from "./Screen.astro";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const s = t(locale).showcase;
+---
+
+<section class="mx-auto grid max-w-7xl gap-4 px-3 sm:px-6 md:grid-cols-2">
+  <article class="showcase-card reveal">
+    <div class="feature-copy">
+      <h3 class="text-2xl font-extrabold tracking-tight sm:text-3xl">{s.favourites.title}</h3>
+      <p class="mt-2 max-w-md text-base font-medium leading-snug text-ink/60 sm:text-lg">{s.favourites.body}</p>
+    </div>
+    <Screen locale={locale} name="schedules" alt={s.favourites.title} class="showcase-screen" />
+  </article>
+  <article class="showcase-card reveal">
+    <div class="feature-copy">
+      <h3 class="text-2xl font-extrabold tracking-tight sm:text-3xl">{s.search.title}</h3>
+      <p class="mt-2 max-w-md text-base font-medium leading-snug text-ink/60 sm:text-lg">{s.search.body}</p>
+    </div>
+    <Screen locale={locale} name="search" alt={s.search.title} class="showcase-screen" />
+  </article>
+  <article class="showcase-card showcase-dark reveal md:col-span-2">
+    <div class="feature-copy">
+      <h3 class="text-2xl font-extrabold tracking-tight sm:text-3xl">{s.dark.title}</h3>
+      <p class="mt-2 max-w-md text-base font-medium leading-snug text-white/60 sm:text-lg">{s.dark.body}</p>
+    </div>
+    <div class="showcase-pair">
+      <Screen locale={locale} name="map-dark" alt={s.dark.title} class="showcase-screen" />
+      <Screen locale={locale} name="line-dark" alt={s.dark.title} class="showcase-screen" />
+    </div>
+  </article>
+</section>

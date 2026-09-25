@@ -1,17 +1,22 @@
 ---
 // hand + iPhone composite, joi.software-style. Layer geometry lives in
 // .phone-stage (global.css). Screen is overscanned 7px into the bezel to hide
-// the frame's red-key blend ring. To swap the screenshot, re-run the mask bake:
-//   magick phone-redscreen.png -channel R -separate +channel -morphology Dilate Disk:5 -crop 764x1640+29+13 +repage mask.png
-//   magick <shot.png> -resize 764x1640! mask.png -alpha off -compose CopyOpacity -composite out.png
+// the frame's red-key blend ring. Screens are baked per locale — see
+// assets/screenshots/README.md.
+import type { Locale } from "../i18n";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
 ---
 
 <section class="px-3 sm:px-6" aria-hidden="true">
   <div class="phone-section relative mx-auto flex max-w-7xl justify-center overflow-hidden rounded-[2.5rem] bg-mist">
     <div class="phone-stage">
       <picture class="screen">
-        <source srcset="/screen-map.avif" type="image/avif" />
-        <img src="/screen-map.webp" alt="" width="764" height="1640" class="w-full" />
+        <source srcset={`/screen-map-${locale}.avif`} type="image/avif" />
+        <img src={`/screen-map-${locale}.webp`} alt="" width="764" height="1640" class="w-full" />
       </picture>
       <picture class="frame">
         <source srcset="/phone-frame.avif" type="image/avif" />

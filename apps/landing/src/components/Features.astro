@@ -1,0 +1,28 @@
+---
+import type { Locale } from "../i18n";
+import { t } from "../i18n";
+import Screen from "./Screen.astro";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const s = t(locale);
+---
+
+<section class="mx-auto max-w-7xl px-3 sm:px-6">
+  <h2 class="display reveal px-2 pb-10 text-center text-[clamp(2rem,4.6vw,3.6rem)] sm:pb-14">{s.features.title}</h2>
+  <div class="feature-rail">
+    {
+      s.features.items.map((item) => (
+        <article class="feature-card reveal">
+          <div class="feature-copy">
+            <h3 class="text-2xl font-extrabold tracking-tight">{item.title}</h3>
+            <p class="mt-2 text-base font-medium leading-snug text-ink/60">{item.body}</p>
+          </div>
+          <Screen locale={locale} name={item.screen} alt={item.title} class="feature-screen" />
+        </article>
+      ))
+    }
+  </div>
+</section>

@@ -10,7 +10,10 @@ const s = t(locale);
 ---
 
 <nav class="nav-pill" id="nav" aria-label="Main">
-  <a href={locale === "ro" ? "/" : "/en/"} class="text-xl font-extrabold tracking-tight">Busu Cluj</a>
+  <a href={locale === "ro" ? "/" : "/en/"} class="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
+    <img src="/icon.png" alt="" width="28" height="28" class="app-icon size-7" />
+    Busu Cluj
+  </a>
   <div class="flex items-center gap-5">
     <button
       type="button"
