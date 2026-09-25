@@ -103,7 +103,9 @@ the **business keys** used for joins — not the Convex `_id`.
   active. `vehicleId?`, `label?` (fleet number), `latitude?`, `longitude?`,
   `timestamp?`, `speed?`, `routeId?`, `tripId?`, `vehicleType?`,
   `bikeAccessible?` / `wheelchairAccessible?` **(string enums)**. Indexes:
-  `by_label`, `by_route`, `by_trip`. ~431 raw rows; ~238 displayable.
+  `by_label`, `by_route`, `by_trip`. Mirrors the feed (one row per `label`;
+  unlabeled vehicles are dropped). ~415 raw rows; ~210 with a route + coords, of
+  which only those with a fix < 5 min old are displayed.
 
 ## Gotchas — read before building on this data
 
@@ -114,6 +116,12 @@ the **business keys** used for joins — not the Convex `_id`.
   don't exist in `routes`; ~22 have no coordinates. A displayable vehicle needs
   `routeId` present **and** resolvable in `routes` **and** coordinates present.
   `queries:liveVehicles` enforces all three so the client never sees junk.
+- **The feed keeps reporting dead trackers.** Parked buses stay in Tranzy's
+  vehicles response with their last fix, sometimes days old (on 2026-09-25 ~130
+  of ~210 routed vehicles were > 5 min stale). `liveVehicles` and
+  `stopArrivals` drop anything whose `timestamp` is older than 5 min
+  (`isFresh` in `convex/vehicles.ts`); in-service buses report well under a
+  minute apart.
 - **Accessibility fields differ by table.** `vehicles.wheelchairAccessible` /
   `bikeAccessible` are **string enums** from Tranzy realtime
   (`WHEELCHAIR_ACCESSIBLE` | `WHEELCHAIR_INACCESSIBLE` | `UNKNOWN` | `NO_VALUE`;
@@ -144,7 +152,16 @@ the **business keys** used for joins — not the Convex `_id`.
 ## Sync layer
 
 `convex/tranzy/*` holds one `fetch<Entity>` internal action per table (calls
-`tranzyFetch` → Tranzy API → `pick()` → an `update<Entity>` mutation). Crons are
+`tranzyFetch` → Tranzy API → `pick()` → an `update<Entity>` mutation).
+Every `update<Entity>` mutation **mirrors** the feed via `mirrorRows`
+(`convex/sync.ts`): inserts new business keys, patches only rows whose fields
+changed, and deletes rows whose key left the feed (plus duplicates). Unchanged
+rows are never written, so a sync tick where nothing moved doesn't re-run
+subscribers. An empty feed is treated as an upstream glitch and changes
+nothing. `stopTimes` is keyed by `(tripId, stopSequence)` across the full feed,
+so shortened trips lose their tail. `shapes` batches always carry whole shapes
+and are mirrored per `shapeId` by `shapePtSequence`; `pruneShapes` then deletes
+shapes missing from the feed. Crons are
 registered/disarmed in `cronManager.ts`. To seed a fresh deployment manually:
 `bunx convex run tranzy/stops:fetchStops` (likewise `fetchStopTimes`,
 `fetchAgencies`, `fetchRoutes`, `fetchTrips`, `fetchShapes`) — **data-mutating,

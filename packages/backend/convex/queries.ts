@@ -1,8 +1,11 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
+import { isFresh } from "./vehicles";
 
 // Map subscription: only displayable vehicles (in service, resolvable route,
-// has coordinates), enriched with route identity so the client never joins.
+// has coordinates, recent fix), enriched with route identity so the client
+// never joins. Freshness is judged whenever the query re-runs, i.e. on each
+// sync tick that changes any vehicle.
 export const liveVehicles = query({
   args: {},
   handler: async (ctx) => {
@@ -11,12 +14,14 @@ export const liveVehicles = query({
       ctx.db.query("routes").collect(),
     ]);
     const routesById = new Map(routes.map((r) => [r.routeId, r]));
+    const now = Date.now();
 
     return vehicles.flatMap((vehicle) => {
       if (
         vehicle.routeId === undefined ||
         vehicle.latitude === undefined ||
-        vehicle.longitude === undefined
+        vehicle.longitude === undefined ||
+        !isFresh(vehicle.timestamp, now)
       ) {
         return [];
       }
@@ -153,13 +158,15 @@ export const stopArrivals = query({
     if (targetSeq.size === 0) return [];
 
     // 2. Live vehicles on a serving trip, with route + coordinates.
+    const now = Date.now();
     const vehicles = (await ctx.db.query("vehicles").collect()).filter(
       (vh) =>
         vh.tripId !== undefined &&
         targetSeq.has(vh.tripId) &&
         vh.routeId !== undefined &&
         vh.latitude !== undefined &&
-        vh.longitude !== undefined,
+        vh.longitude !== undefined &&
+        isFresh(vh.timestamp, now),
     );
     if (vehicles.length === 0) return [];
 
