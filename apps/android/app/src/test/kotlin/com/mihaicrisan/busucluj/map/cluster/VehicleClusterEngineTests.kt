@@ -198,4 +198,23 @@ class VehicleClusterEngineTests {
         assertEquals(listOf("v-a"), nodes.map { it.id })
         assertTrue(nodes[0] is ClusterNode.Solo)
     }
+
+    @Test
+    fun streetLevelKeepsEveryItemSolo() {
+        val items = listOf(dot("a", 100.0, 100.0), dot("b", 100.0, 100.0), dot("s", 100.0, 100.0))
+        assertEquals(
+            listOf("v-a", "v-b", "v-s"),
+            engine.clusterItems(items, projection, viewport, selectedId = "s", metersPerUnit = 0.2)
+                .map { it.id },
+        )
+    }
+
+    @Test
+    fun aboveStreetLevelStillClusters() {
+        val items = listOf(dot("a", 100.0, 100.0), dot("b", 100.0, 100.0))
+        assertEquals(
+            listOf("c-a"),
+            engine.clusterItems(items, projection, viewport, metersPerUnit = 0.5).map { it.id },
+        )
+    }
 }

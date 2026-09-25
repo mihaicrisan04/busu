@@ -57,6 +57,9 @@ private const val HairlineAlpha = 0.2f
 /** Hour rows follow the timetable title and the sticky column legend. */
 internal const val TimetableHourRowsOffset = 2
 
+/** The pinned "Hour | Minutes" legend — it doubles as the header divider while stuck. */
+internal const val TimetableLegendKey = "timetable-columns"
+
 /**
  * The printed-timetable block: a day switcher (Mon–Fri / Sat / Sun) over a grid of
  * hour → that hour's departure minutes. The grid bleeds full width — route-tinted
@@ -105,7 +108,7 @@ internal fun LazyListScope.timetableSection(
     }
 
     val byHour = departures.groupBy { it.hour }.toSortedMap().toList()
-    stickyHeader(key = "timetable-columns") { TimetableColumnHeader(color) }
+    stickyHeader(key = TimetableLegendKey) { TimetableColumnHeader(color) }
     items(byHour, key = { (hour, _) -> "hour-$hour" }) { (hour, minutes) ->
         HourRow(
             hour = hour,

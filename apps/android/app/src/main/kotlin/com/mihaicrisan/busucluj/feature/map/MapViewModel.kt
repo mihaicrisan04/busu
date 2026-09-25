@@ -12,6 +12,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheetPeekHeight
 import com.mihaicrisan.busucluj.feature.map.sheet.SheetAnchor
 import com.mihaicrisan.busucluj.map.ClujRegion
 import com.mihaicrisan.busucluj.map.MapRegion
@@ -132,9 +133,19 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
      *  re-centre on it without a lookup. */
     private var focusedStop: PlainStopWithTime? = null
 
+    private var sheetAnchor = SheetAnchor.Half
+
+    /** Height of the map's viewport, in dp — 0 until it is first laid out. */
+    private var mapHeightDp = 0f
+
     /** Fraction of the viewport the route sheet covers at its current anchor —
      *  all centring math frames targets in the strip above it. */
-    private var sheetCoverage = SheetAnchor.Half.coverage
+    private val sheetCoverage: Double
+        get() = when {
+            sheetAnchor != SheetAnchor.Peek -> 0.5
+            mapHeightDp > 0f -> (RouteSheetPeekHeight.value / mapHeightDp).toDouble().coerceAtMost(0.5)
+            else -> FALLBACK_PEEK_COVERAGE
+        }
 
     /** The map shows only the selected route's vehicles while a selection is live. */
     val vehicles: StateFlow<List<Vehicle>> = combine(repository.vehicles, _state) { all, state ->
@@ -191,9 +202,13 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
     /** The sheet settled at another anchor — the visible map strip changed
      *  size, so re-frame whatever is in focus for it. */
     fun sheetAnchorChanged(anchor: SheetAnchor) {
-        if (anchor.coverage == sheetCoverage) return
-        sheetCoverage = anchor.coverage
-        if (_state.value.selection != null) reframeCurrentFocus()
+        val before = sheetCoverage
+        sheetAnchor = anchor
+        if (sheetCoverage != before && _state.value.selection != null) reframeCurrentFocus()
+    }
+
+    fun mapHeightChanged(heightDp: Float) {
+        mapHeightDp = heightDp
     }
 
     /** Centre/fit the current focus for the visible strip: the viewed stop,
@@ -260,7 +275,7 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
         loadJob?.cancel()
         fitToShapeOnLoad = false
         focusedStop = null
-        sheetCoverage = anchor.coverage
+        sheetAnchor = anchor
         _state.value = MapUiState(selection = selection, isLoadingDetails = true)
         _sheetOpenRequests.trySend(anchor)
         loadJob = viewModelScope.launch {
@@ -367,6 +382,5 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
 
 private const val SUBSCRIPTION_TIMEOUT_MS = 5_000L
 
-/** Fraction of the viewport hidden behind the route sheet at each anchor. */
-private val SheetAnchor.coverage: Double
-    get() = if (this == SheetAnchor.Peek) 0.25 else 0.5
+/** Peek coverage before the map has been measured — a typical phone's share. */
+private const val FALLBACK_PEEK_COVERAGE = 0.4

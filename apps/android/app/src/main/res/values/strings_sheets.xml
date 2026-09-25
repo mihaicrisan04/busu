@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sheet_close">Close</string>
-    <string name="sheet_back_to_line">Back to line</string>
+    <string name="sheet_back_to_line">Back to the line</string>
     <string name="sheet_add_favourite">Add favourite</string>
     <string name="sheet_remove_favourite">Remove favourite</string>
-    <string name="sheet_direction">Direction</string>
+    <string name="sheet_route_to">to</string>
     <string name="sheet_updated_at">Updated at %1$s</string>
 
     <string name="sheet_buy_ticket_for">Buy a ticket for</string>
@@ -12,16 +12,14 @@
     <string name="sheet_send_to_7479">Send %1$s to 7479</string>
     <string name="sheet_24pay" translatable="false">24pay</string>
     <string name="sheet_next_bus">Next bus</string>
-    <string name="sheet_map">Map</string>
-    <string name="sheet_scroll_to_next_departure">Scroll to the next departure</string>
     <string name="sheet_swap_direction">Swap direction</string>
     <string name="sheet_view_on_map">View on map</string>
 
     <string name="sheet_stops">Stops</string>
     <string name="sheet_stops_remaining">%1$d remaining</string>
     <string name="sheet_now">now</string>
-    <string name="sheet_min_unit">min</string>
-    <string name="sheet_min">%1$d min</string>
+    <string name="sheet_minutes_short">%1$dm</string>
+    <string name="sheet_hours_minutes_short">%1$dh %2$02dm</string>
     <string name="sheet_less">less</string>
     <string name="sheet_show_more_lines">Show more lines</string>
     <string name="sheet_show_fewer_lines">Show fewer lines</string>

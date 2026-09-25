@@ -24,7 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -81,7 +83,12 @@ fun MapScreen(
     val selectionMode = state.selection?.let { transitMode(it.routeType) }
     val selectionColor = selectionMode?.let { Busu.colors.forMode(it) }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    val density = LocalDensity.current
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .onSizeChanged { viewModel.mapHeightChanged(with(density) { it.height.toDp().value }) },
+    ) {
         MapboxTransitMap(
             vehicles = vehicles,
             selectedVehicleId = state.selection?.tappedVehicleId,

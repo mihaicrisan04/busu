@@ -16,7 +16,6 @@ private val Context.settingsStore by preferencesDataStore(name = "user_settings"
 private val ONBOARDED = booleanPreferencesKey("onboarded")
 private val APPEARANCE = stringPreferencesKey("appearance")
 private val VINEREA_VERDE = booleanPreferencesKey("vinereaVerde")
-private val FLOATING_BUTTON_LABELS = booleanPreferencesKey("floatingButtonLabels")
 private val DETAILED_BUS_MARKERS = booleanPreferencesKey("detailedBusMarkers")
 
 /** Theme choice. [SYSTEM] follows the device setting. */
@@ -35,7 +34,7 @@ enum class Appearance {
 
 /**
  * Device-local preferences: whether onboarding has been seen, the theme, the
- * Vinerea Verde reminder switch, the floating button labels and the bus marker style.
+ * Vinerea Verde reminder switch and the bus marker style.
  */
 class UserSettings(private val context: Context) {
     val onboarded: Flow<Boolean> = context.settingsStore.data.map { it[ONBOARDED] ?: false }
@@ -45,8 +44,6 @@ class UserSettings(private val context: Context) {
     }
 
     val vinereaVerdeEnabled: Flow<Boolean> = context.settingsStore.data.map { it[VINEREA_VERDE] ?: false }
-
-    val floatingButtonLabels: Flow<Boolean> = context.settingsStore.data.map { it[FLOATING_BUTTON_LABELS] ?: true }
 
     val detailedBusMarkers: Flow<Boolean> = context.settingsStore.data.map { it[DETAILED_BUS_MARKERS] ?: false }
 
@@ -60,10 +57,6 @@ class UserSettings(private val context: Context) {
 
     suspend fun setVinereaVerdeEnabled(value: Boolean) {
         context.settingsStore.edit { it[VINEREA_VERDE] = value }
-    }
-
-    suspend fun setFloatingButtonLabels(value: Boolean) {
-        context.settingsStore.edit { it[FLOATING_BUTTON_LABELS] = value }
     }
 
     suspend fun setDetailedBusMarkers(value: Boolean) {

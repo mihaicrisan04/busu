@@ -1,6 +1,11 @@
 package com.mihaicrisan.busucluj.ui
 
+import android.graphics.Color
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,6 +14,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,7 +47,16 @@ fun BusuApp(graph: AppGraph) {
 
     var showSettings by remember { mutableStateOf(false) }
 
-    BusuTheme(darkTheme = appearance.isDark(isSystemInDarkTheme())) {
+    val darkTheme = appearance.isDark(isSystemInDarkTheme())
+    // system bar icons follow the resolved theme, in-app override included —
+    // not just the device setting enableEdgeToEdge() reads on its own
+    val activity = LocalActivity.current as? ComponentActivity
+    LaunchedEffect(activity, darkTheme) {
+        val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme }
+        activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    }
+
+    BusuTheme(darkTheme = darkTheme) {
         AppTabHost(graph = graph, onOpenSettings = { showSettings = true })
 
         // settings is a pushed full-screen destination, not a sheet — back pops it

@@ -42,8 +42,14 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import kotlin.math.roundToInt
 
-/** The three resting heights, mirroring the iOS detents (220pt / medium / large). */
+/** The three resting heights, mirroring the iOS detents (peek / medium / large). */
 enum class SheetAnchor { Peek, Half, Full }
+
+/**
+ * The route sheet's peek: drag handle, a two-line title, the "Buy a ticket" row
+ * in full and the floating action bar under it — measured on a 411dp-wide phone.
+ */
+val RouteSheetPeekHeight = 300.dp
 
 @Stable
 class AnchoredSheetState internal constructor(initialAnchor: SheetAnchor) {

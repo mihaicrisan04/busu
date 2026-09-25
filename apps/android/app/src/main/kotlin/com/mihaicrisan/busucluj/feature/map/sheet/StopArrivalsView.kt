@@ -1,7 +1,6 @@
 package com.mihaicrisan.busucluj.feature.map.sheet
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,8 +13,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,7 +25,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -36,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mihaicrisan.busucluj.R
@@ -59,6 +59,7 @@ internal fun StopArrivalsView(
     onSelectArrival: (StopArrival) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(DS.Space.l),
+    onScrolledChange: (Boolean) -> Unit = {},
 ) {
     // keyed on the stop alone: a host lambda that is recreated on recomposition
     // must not tear down and re-open the subscription
@@ -66,10 +67,12 @@ internal fun StopArrivalsView(
     val arrivals by produceState<List<StopArrival>?>(null, stopId) {
         source(stopId).collect { value = it }
     }
+    val listState = rememberLazyListState()
+    ReportScrolled(listState, onScrolledChange)
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxWidth(),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(DS.Space.m),
     ) {
         val loaded = arrivals
         when {
@@ -84,11 +87,12 @@ internal fun StopArrivalsView(
             else -> {
                 items(loaded, key = { it.vehicleId }) { arrival ->
                     ArrivalRow(arrival) { onSelectArrival(arrival) }
+                    HorizontalDivider(thickness = Dp.Hairline, color = MaterialTheme.colorScheme.outline)
                 }
                 item(key = "arrivals-note") {
                     Text(
                         text = stringResource(R.string.sheet_estimates_note),
-                        modifier = Modifier.fillMaxWidth().padding(top = DS.Space.xs),
+                        modifier = Modifier.fillMaxWidth().padding(top = DS.Space.m),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         textAlign = TextAlign.Center,
@@ -139,16 +143,12 @@ private fun ArrivalRow(arrival: StopArrival, onClick: () -> Unit) {
         arrival.headsign,
         etaLabel,
     )
-    val shape = RoundedCornerShape(DS.Radii.card)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clearAndSetSemantics { contentDescription = label }
-            .clip(shape)
             .clickable(onClick = onClick)
-            .background(Busu.colors.cardInterior, shape)
-            .border(1.dp, Busu.colors.cardBorder, shape)
-            .padding(horizontal = DS.Space.card, vertical = DS.Space.m),
+            .padding(vertical = DS.Space.card),
         horizontalArrangement = Arrangement.spacedBy(DS.Space.card),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -175,7 +175,7 @@ private fun ArrivalRow(arrival: StopArrival, onClick: () -> Unit) {
                         arrival.stopsAway,
                     )
                 },
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -185,32 +185,13 @@ private fun ArrivalRow(arrival: StopArrival, onClick: () -> Unit) {
 
 @Composable
 private fun ArrivalEta(minutes: Int, color: Color) {
-    if (minutes <= 0) {
+    RollingText(shortMinutes(minutes)) {
         Text(
-            text = stringResource(R.string.sheet_now),
+            text = it,
             color = color,
             fontFamily = Nunito,
             fontWeight = FontWeight.ExtraBold,
-            fontSize = 17.sp,
-        )
-        return
-    }
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        RollingNumber(minutes) {
-            Text(
-                text = it.toString(),
-                color = color,
-                fontFamily = Nunito,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 22.sp,
-            )
-        }
-        Text(
-            text = stringResource(R.string.sheet_min_unit),
-            modifier = Modifier.padding(bottom = 2.dp),
-            color = color,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 20.sp,
         )
     }
 }
