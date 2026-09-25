@@ -83,31 +83,69 @@ export const strings = {
     footerCreditName: "Mihai Crișan",
     privacy: {
       title: "Politica de confidențialitate",
-      updated: "Actualizată: 9 iulie 2026",
+      updated: "Actualizată: 25 septembrie 2026",
+      intro:
+        "Pe scurt: Busu nu are conturi, reclame sau analytics. Locația ta rămâne pe telefon. Singurul lucru pe care îl păstrez despre tine e emailul, dacă intri pe waitlist.",
       sections: [
         {
-          h: "Ce colectez",
-          p: "Doar emailul pe care îl introduci în formularul de waitlist și limba paginii (română sau engleză).",
+          h: "Cine sunt",
+          p: "Busu Cluj e făcută de mine, Mihai Crișan, persoană fizică din Cluj‑Napoca. Eu sunt operatorul datelor descrise aici. Politica acoperă aplicațiile Busu pentru iPhone și Android și site-ul busu-cluj.app.",
         },
         {
-          h: "Cum îl folosesc",
-          p: "Îți trimit noutăți despre lansarea Busu. Atât. Fără marketing de la terți, fără spam.",
+          h: "Fără cont, reclame sau tracking",
+          p: "Aplicația nu are conturi, reclame, analytics sau trackere și nu te identifică. Nu vând și nu partajez date cu nimeni. Dacă ai acceptat în setările telefonului să trimiți date de diagnostic dezvoltatorilor, Apple sau Google îmi pot arăta rapoarte anonime de crash.",
         },
         {
-          h: "Unde e stocat",
-          p: "Emailul e stocat securizat în Convex, backend-ul aplicației.",
+          h: "Locația",
+          p: "Dacă îi dai voie, Busu îți folosește locația cât timp o folosești, ca să-ți arate unde ești pe hartă și ce stații și vehicule sunt în jur. Locația e procesată pe telefon și nu ajunge la mine. Poți retrage permisiunea oricând din setările telefonului — harta merge și fără ea.",
         },
         {
-          h: "Ce nu fac",
-          p: "Nu vând, nu închiriez și nu partajez emailul tău cu nimeni.",
+          h: "Reminder-ul Vinerea Verde și locația „Întotdeauna” (iPhone)",
+          p: "Pe iPhone, dacă pornești reminder-ul Vinerea Verde, poți da opțional acces la locație „Întotdeauna”. Atunci iOS îi spune aplicației locurile în care stai mai mult timp, iar Busu deduce, pe telefon, unde e acasă, ca reminder-ul să vină vinerea dimineața exact când pleci de acasă. Istoricul acestor locuri (ultimele 6 săptămâni) și locația estimată a casei stau doar pe telefon, nu sunt trimise nicăieri și dispar când ștergi aplicația. Fără „Întotdeauna”, reminder-ul vine vinerea la 7:30. Pe Android, reminder-ul vine doar la ora fixă și nu folosește locația în fundal.",
         },
         {
-          h: "Cookie-uri și tracking",
-          p: "Pagina nu folosește cookie-uri și nu are analytics.",
+          h: "Notificări",
+          p: "Reminder-ul e o notificare locală, programată pe telefon. Busu nu folosește notificări push și nu are un server care să-ți trimită mesaje. Îl poți opri oricând din setările aplicației.",
         },
         {
-          h: "Ștergere",
-          p: "Vrei să fii scos de pe listă? Scrie-mi la crisanmihai2004@gmail.com și șterg emailul imediat.",
+          h: "Ce rămâne pe telefon",
+          p: "Liniile favorite, setările aplicației și orarele descărcate sunt salvate local, pe dispozitiv. Nu le trimit nicăieri și se șterg odată cu aplicația.",
+        },
+        {
+          h: "Ce ajunge la serverul Busu",
+          p: "Ca să-ți arate datele live, aplicația se conectează la serverul Busu (api.busu-cluj.app), găzduit la Hetzner în Germania, în UE. Cererile conțin doar ce ai deschis — o linie, o stație, un orar — plus un semnal anonim „aplicația e deschisă”, care pornește actualizările live. Aplicația nu trimite locația ta, identificatori de dispozitiv sau alte date despre tine. Ca la orice conexiune la internet, serverul vede adresa IP. N-o salvez în baza de date; poate apărea doar în loguri tehnice temporare, folosite pentru funcționare și securitate.",
+        },
+        {
+          h: "Harta",
+          p: "Pe iPhone, harta e Apple Maps: telefonul descarcă harta direct de la Apple, conform politicii de confidențialitate Apple. Pe Android, harta e Mapbox: telefonul descarcă harta de la Mapbox, care vede adresa IP, date tehnice despre dispozitiv și zona de hartă încărcată. Telemetria Mapbox e dezactivată în aplicație, deci Busu nu trimite locația ta către Mapbox.",
+        },
+        {
+          h: "Waitlist-ul de pe site",
+          p: "Dacă intri pe waitlist, păstrez emailul, limba paginii (română sau engleză) și platforma aleasă (iPhone sau Android), pe serverul Busu din Germania. Le folosesc doar ca să te anunț când apare Busu — fără marketing de la terți, fără spam. Browserul tău reține local că te-ai înscris, ca să nu-ți mai arate formularul. Vrei să fii scos de pe listă? Scrie-mi și șterg emailul imediat.",
+        },
+        {
+          h: "Site-ul",
+          p: "busu-cluj.app e găzduit pe Vercel, care procesează adresa IP în loguri tehnice ca să livreze pagina. Site-ul nu folosește cookie-uri și nu are analytics.",
+        },
+        {
+          h: "Temeiul legal",
+          p: "Pentru waitlist și locație, consimțământul tău (art. 6 alin. 1 lit. a GDPR), pe care îl poți retrage oricând: te scoți de pe listă sau retragi permisiunea din setări. Pentru conexiunea la server, hărți și găzduirea site-ului, interesul meu legitim de a-ți livra aplicația și site-ul în siguranță (art. 6 alin. 1 lit. f).",
+        },
+        {
+          h: "Cu cine lucrez",
+          p: "Hetzner Online (serverul, Germania), Vercel (site-ul), Mapbox (harta pe Android) și Apple (harta pe iPhone). Vercel și Mapbox sunt companii din SUA; transferurile de date se fac cu garanțiile cerute de GDPR (EU‑US Data Privacy Framework sau clauze contractuale standard). Datele despre transport vin de la Tranzy și CTP Cluj‑Napoca, dar lor nu le trimit nimic despre tine.",
+        },
+        {
+          h: "Cât timp păstrez datele",
+          p: "Emailul de pe waitlist: până te scoți de pe listă sau până nu mai am nevoie de el pentru anunțurile de lansare. Logurile tehnice ale serverului și ale site-ului: doar pe termen scurt. Datele de pe telefon: până le ștergi tu sau ștergi aplicația.",
+        },
+        {
+          h: "Drepturile tale",
+          p: "Conform GDPR, poți afla ce date am despre tine, le poți corecta sau șterge, poți cere restricționarea prelucrării, te poți opune, le poți primi într-un format portabil și îți poți retrage consimțământul. Scrie-mi la crisanmihai2004@gmail.com și îți răspund în cel mult o lună. Poți depune și o plângere la Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal (ANSPDCP), pe dataprotection.ro.",
+        },
+        {
+          h: "Modificări",
+          p: "Dacă schimb ceva important, actualizez pagina asta și data de mai sus.",
         },
       ],
     },
@@ -163,11 +201,11 @@ export const strings = {
         },
         {
           h: "La ce folosește locația?",
-          p: "Doar ca să-ți arate stațiile și vehiculele din jurul tău pe hartă. O poți activa sau dezactiva oricând din Setări → Busu → Locația.",
+          p: "Ca să-ți arate unde ești pe hartă și ce stații și vehicule sunt în jur. Pe iPhone, dacă pornești reminder-ul Vinerea Verde, poți da opțional acces „Întotdeauna”, ca reminder-ul să vină exact când pleci de acasă vinerea dimineața. Locația e procesată doar pe telefon și nu ajunge la mine. O poți schimba oricând din setările telefonului.",
         },
         {
           h: "Ce e reminder-ul Vinerea Verde?",
-          p: "În fiecare vineri, transportul public din Cluj‑Napoca e gratuit prin programul Vinerea Verde. Busu îți poate aminti vinerea să lași mașina acasă — poți opri reminder-ul din setările aplicației.",
+          p: "În fiecare vineri, transportul public din Cluj‑Napoca e gratuit prin programul Vinerea Verde. Busu îți poate aminti vinerea dimineața să lași mașina acasă — la 7:30 sau, pe iPhone cu locația „Întotdeauna”, când pleci de acasă. Poți opri reminder-ul din setările aplicației.",
         },
         {
           h: "Contact",
@@ -259,31 +297,69 @@ export const strings = {
     footerCreditName: "Mihai Crișan",
     privacy: {
       title: "Privacy policy",
-      updated: "Last updated: July 9, 2026",
+      updated: "Last updated: September 25, 2026",
+      intro:
+        "The short version: Busu has no accounts, no ads and no analytics. Your location stays on your phone. The only thing I keep about you is your email, if you join the waitlist.",
       sections: [
         {
-          h: "What I collect",
-          p: "Only the email you type into the waitlist form and the page language (Romanian or English).",
+          h: "Who I am",
+          p: "Busu Cluj is made by me, Mihai Crișan, an individual based in Cluj‑Napoca, Romania. I'm the controller of the data described here. This policy covers the Busu apps for iPhone and Android and the busu-cluj.app website.",
         },
         {
-          h: "How I use it",
-          p: "I send you news about the Busu launch. That's it. No third-party marketing, no spam.",
+          h: "No accounts, ads or tracking",
+          p: "The app has no accounts, ads, analytics or trackers, and it doesn't identify you. I never sell or share data with anyone. If you've agreed in your phone's settings to share diagnostics with developers, Apple or Google may show me anonymous crash reports.",
         },
         {
-          h: "Where it lives",
-          p: "Your email is stored securely in Convex, the app's backend.",
+          h: "Location",
+          p: "If you allow it, Busu uses your location while you're using the app, to show where you are on the map and which stops and vehicles are around you. Location is processed on your phone and never reaches me. You can revoke the permission any time in your phone's settings — the map works without it.",
         },
         {
-          h: "What I don't do",
-          p: "I never sell, rent or share your email with anyone.",
+          h: "The Vinerea Verde reminder and “Always” location (iPhone)",
+          p: "On iPhone, if you turn on the Vinerea Verde reminder, you can optionally grant “Always” location access. iOS then tells the app about places where you spend time, and Busu works out, on your phone, where home is, so the reminder arrives on Friday morning right as you leave home. That history of places (the last 6 weeks) and the estimated home location stay only on your phone, are never sent anywhere, and are deleted when you delete the app. Without “Always”, the reminder arrives on Fridays at 7:30. On Android, the reminder only arrives at the fixed time and doesn't use background location.",
         },
         {
-          h: "Cookies and tracking",
-          p: "This page uses no cookies and no analytics.",
+          h: "Notifications",
+          p: "The reminder is a local notification, scheduled on your phone. Busu doesn't use push notifications and has no server that sends you messages. You can turn it off any time in the app's settings.",
         },
         {
-          h: "Deletion",
-          p: "Want off the list? Write to crisanmihai2004@gmail.com and I'll delete your email right away.",
+          h: "What stays on your phone",
+          p: "Favourite lines, app settings and downloaded schedules are stored locally, on your device. I never send them anywhere, and they're deleted along with the app.",
+        },
+        {
+          h: "What reaches the Busu server",
+          p: "To show live data, the app connects to the Busu server (api.busu-cluj.app), hosted by Hetzner in Germany, in the EU. Requests only contain what you opened — a line, a stop, a schedule — plus an anonymous “app is open” signal that starts the live updates. The app doesn't send your location, device identifiers or anything else about you. As with any internet connection, the server sees your IP address. I don't store it in the database; it may only show up in short-lived technical logs, used to keep things running and secure.",
+        },
+        {
+          h: "The map",
+          p: "On iPhone, the map is Apple Maps: your phone loads it straight from Apple, under Apple's privacy policy. On Android, the map is Mapbox: your phone loads it from Mapbox, which sees your IP address, technical device info and the map area being loaded. Mapbox telemetry is disabled in the app, so Busu doesn't send your location to Mapbox.",
+        },
+        {
+          h: "The website waitlist",
+          p: "If you join the waitlist, I keep your email, the page language (Romanian or English) and the platform you picked (iPhone or Android), on the Busu server in Germany. I only use them to tell you when Busu launches — no third-party marketing, no spam. Your browser remembers locally that you joined, so it doesn't show you the form again. Want off the list? Write to me and I'll delete your email right away.",
+        },
+        {
+          h: "The website",
+          p: "busu-cluj.app is hosted on Vercel, which processes your IP address in technical logs to serve the page. The site uses no cookies and no analytics.",
+        },
+        {
+          h: "Legal basis",
+          p: "For the waitlist and location, your consent (Art. 6(1)(a) GDPR), which you can withdraw any time: leave the list or revoke the permission in settings. For the server connection, the maps and hosting the website, my legitimate interest in delivering the app and site to you securely (Art. 6(1)(f)).",
+        },
+        {
+          h: "Who I work with",
+          p: "Hetzner Online (the server, Germany), Vercel (the website), Mapbox (the map on Android) and Apple (the map on iPhone). Vercel and Mapbox are US companies; data transfers rely on the safeguards GDPR requires (the EU‑US Data Privacy Framework or standard contractual clauses). Transit data comes from Tranzy and CTP Cluj‑Napoca, but I never send them anything about you.",
+        },
+        {
+          h: "How long I keep data",
+          p: "Waitlist email: until you leave the list or I no longer need it for launch news. Server and website technical logs: only short-term. Data on your phone: until you delete it or delete the app.",
+        },
+        {
+          h: "Your rights",
+          p: "Under GDPR, you can ask what data I have about you, have it corrected or deleted, restrict or object to its processing, get it in a portable format, and withdraw your consent. Write to crisanmihai2004@gmail.com and I'll reply within a month. You can also file a complaint with Romania's data protection authority, ANSPDCP (dataprotection.ro).",
+        },
+        {
+          h: "Changes",
+          p: "If I change anything important, I'll update this page and the date above.",
         },
       ],
     },
@@ -339,11 +415,11 @@ export const strings = {
         },
         {
           h: "What is location used for?",
-          p: "Only to show nearby stops and vehicles on the map. You can turn it on or off any time from Settings → Busu → Location.",
+          p: "To show where you are on the map and which stops and vehicles are around you. On iPhone, if you turn on the Vinerea Verde reminder, you can optionally grant “Always” access so the reminder arrives right as you leave home on Friday morning. Location is processed only on your phone and never reaches me. You can change it any time in your phone's settings.",
         },
         {
           h: "What's the Vinerea Verde reminder?",
-          p: "Every Friday, public transport in Cluj‑Napoca is free through the Vinerea Verde (Green Friday) program. Busu can remind you on Fridays to leave the car at home — you can turn the reminder off in the app's settings.",
+          p: "Every Friday, public transport in Cluj‑Napoca is free through the Vinerea Verde (Green Friday) program. Busu can remind you on Friday mornings to leave the car at home — at 7:30 or, on iPhone with “Always” location, as you leave home. You can turn the reminder off in the app's settings.",
         },
         {
           h: "Contact",
