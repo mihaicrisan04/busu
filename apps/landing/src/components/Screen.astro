@@ -1,0 +1,28 @@
+---
+// iPhone 17 Pro capture baked into the bezel (public/phone-frame.png) by the
+// bake in assets/screenshots/README.md; files live in public/screens/<locale>/
+import type { Locale } from "../i18n";
+
+interface Props {
+  locale: Locale;
+  name: string;
+  alt: string;
+  class?: string;
+  eager?: boolean;
+}
+const { locale, name, alt, class: className, eager } = Astro.props;
+---
+
+<figure class:list={["screen-frame", className]}>
+  <picture>
+    <source srcset={`/screens/${locale}/${name}.avif`} type="image/avif" />
+    <img
+      src={`/screens/${locale}/${name}.webp`}
+      alt={alt}
+      width="640"
+      height="1293"
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
+    />
+  </picture>
+</figure>

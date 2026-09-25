@@ -30,13 +30,14 @@ const pageTitle = title ?? s.title;
     <link rel="canonical" href={canonical} />
     <link rel="alternate" hreflang="ro" href={altRo} />
     <link rel="alternate" hreflang="en" href={altEn} />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#ffffff" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={s.description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={new URL("/og.jpg", site)} />
+    <meta property="og:image" content={new URL(`/og-${locale}.jpg`, site)} />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
