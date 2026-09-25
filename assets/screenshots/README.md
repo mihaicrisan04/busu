@@ -1,8 +1,9 @@
 # App screenshots
 
-Raw iPhone 17 Pro simulator captures (1206 × 2622), one folder per locale and
-date. Taken with a 9:41 status bar override, location set to Piața Unirii, and
-the `axe` CLI driving the simulator headlessly.
+Raw simulator/emulator captures, one folder per platform, locale and date:
+iPhone 17 Pro (1206 × 2622) driven headlessly with the `axe` CLI, and the Pixel
+8 emulator (1080 × 2400) driven with `adb`. Both use a 9:41 status bar override
+and the location set to Piața Unirii.
 
 Landing assets are derived from these:
 
@@ -20,3 +21,20 @@ magick -size 823x1663 xc:none \
 
 `mask.png` is `magick apps/landing/public/screen-map-ro.webp -alpha extract mask.png`.
 Convert the results to webp (q84) and avif (q60).
+
+Android screens go into the repo-owned thin frame
+(`assets/landing-mocks/android-phone-modern/thin-frame/thin-frame.png`, screen
+769 × 1709 at +28+26, corner radius 58):
+
+```bash
+magick -size 825x1760 xc:none \
+  \( <shot>.png -resize 769x1709! \
+     \( -size 769x1709 xc:black -fill white -draw "roundrectangle 0,0,768,1708,58,58" \) \
+     -alpha off -compose CopyOpacity -composite \) \
+  -compose Over -geometry +28+26 -composite \
+  assets/landing-mocks/android-phone-modern/thin-frame/thin-frame.png -geometry +0+0 -composite \
+  -resize 640x apps/landing/public/screens/android/<locale>/<name>.png
+```
+
+The same composite at full 825 px width is the `/android` hero phone
+(`screen-android-<locale>.webp`).

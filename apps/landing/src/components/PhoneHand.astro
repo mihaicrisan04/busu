@@ -5,23 +5,37 @@
 // assets/screenshots/README.md.
 import type { Locale } from "../i18n";
 
+export type Platform = "ios" | "android";
+
 interface Props {
   locale: Locale;
+  platform?: Platform;
 }
-const { locale } = Astro.props;
+const { locale, platform = "ios" } = Astro.props;
 ---
 
 <section class="px-3 sm:px-6" aria-hidden="true">
   <div class="phone-section relative mx-auto flex max-w-7xl justify-center overflow-hidden rounded-[2.5rem] bg-mist">
-    <div class="phone-stage">
-      <picture class="screen">
-        <source srcset={`/screen-map-${locale}.avif`} type="image/avif" />
-        <img src={`/screen-map-${locale}.webp`} alt="" width="764" height="1640" class="w-full" />
-      </picture>
-      <picture class="frame">
-        <source srcset="/phone-frame.avif" type="image/avif" />
-        <img src="/phone-frame.png" alt="" width="823" height="1663" class="w-full" />
-      </picture>
+    <div class:list={["phone-stage", platform === "android" && "phone-stage-android"]}>
+      {
+        platform === "android" ? (
+          <picture class="frame">
+            <source srcset={`/screen-android-${locale}.avif`} type="image/avif" />
+            <img src={`/screen-android-${locale}.webp`} alt="" width="825" height="1760" class="w-full" />
+          </picture>
+        ) : (
+          <>
+            <picture class="screen">
+              <source srcset={`/screen-map-${locale}.avif`} type="image/avif" />
+              <img src={`/screen-map-${locale}.webp`} alt="" width="764" height="1640" class="w-full" />
+            </picture>
+            <picture class="frame">
+              <source srcset="/phone-frame.avif" type="image/avif" />
+              <img src="/phone-frame.png" alt="" width="823" height="1663" class="w-full" />
+            </picture>
+          </>
+        )
+      }
       <img src="/hand.avif" alt="" width="1670" height="2835" class="hand" />
     </div>
     <div class="stage-fade"></div>

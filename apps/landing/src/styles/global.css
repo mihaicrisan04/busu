@@ -230,6 +230,22 @@ body {
   inset: 0;
   width: 100%;
 }
+/* the android frame (825x1760) is taller than the iPhone one the hand was cut
+   for — grow it a touch, anchor it to the bottom so the extra height goes up,
+   and add the shadow the iPhone frame has baked in */
+.phone-stage-android .frame {
+  top: auto;
+  bottom: var(--afr-y, -0.6%);
+  left: var(--afr-x, -1.5%);
+  width: var(--afr-w, 103%);
+  filter: drop-shadow(0 var(--afr-shadow-y, 10px) var(--afr-shadow-blur, 14px) rgb(0 0 0 / var(--afr-shadow-a, 0.35)));
+}
+.phone-section:has(.phone-stage-android) {
+  /* hand re-tuned for the android frame via the TunePanel, 2026-09-25 */
+  --hand-x: -32.2%;
+  --hand-y: -23.7%;
+  padding-top: calc(clamp(3rem, 8vw, 6.5rem) + var(--phone-w) * 0.18);
+}
 .phone-stage .hand {
   position: absolute;
   left: var(--hand-x);
@@ -312,9 +328,23 @@ body {
 }
 
 /* dev-only geometry tuning panel */
-.tune-panel {
+.tune-toggle {
   position: fixed;
   bottom: 1rem;
+  left: 1rem;
+  z-index: 101;
+  background: var(--color-ink);
+  color: #fff;
+  border-radius: 9999px;
+  padding: 0.5rem 0.9rem;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: ui-monospace, monospace;
+  cursor: pointer;
+}
+.tune-panel {
+  position: fixed;
+  bottom: 3.5rem;
   left: 1rem;
   z-index: 100;
   width: 300px;
