@@ -6,7 +6,7 @@ import SwiftUI
 /// fade continuously with the scroll so they're gone before sliding under the
 /// pinned number. Tapping anywhere in the row opens the line.
 struct ScheduleRouteRow: View {
-    let route: LocalRoute
+    let route: Route
     let summary: RouteScheduleSummary?
     let isLoaded: Bool
     /// Opens the line on the given directionId (the row's current page).

@@ -50,16 +50,18 @@ actor SyncManager {
     func syncRoutes() async {
         do {
             let routes: [PlainRoute] = try await convex.action("actions:getAllRoutes", with: [:])
+            guard !routes.isEmpty else { return }
             let context = ModelContext(container)
+            let existingById = try Dictionary(
+                uniqueKeysWithValues: context.fetch(FetchDescriptor<LocalRoute>()).map { ($0.routeId, $0) }
+            )
+            let feedIds = Set(routes.map(\.routeId))
+            for (routeId, stale) in existingById where !feedIds.contains(routeId) {
+                context.delete(stale)
+            }
 
             for route in routes {
-                let routeIdToFind = route.routeId
-                let descriptor = FetchDescriptor<LocalRoute>(
-                    predicate: #Predicate { $0.routeId == routeIdToFind }
-                )
-                let existing = try context.fetch(descriptor).first
-
-                if let existing {
+                if let existing = existingById[route.routeId] {
                     existing.agencyId = route.agencyId
                     existing.shortName = route.routeShortName
                     existing.longName = route.routeLongName
@@ -239,10 +241,10 @@ actor SyncManager {
 
     // MARK: - Local Routes Query
 
-    func getAllRoutes() async -> [LocalRoute] {
+    func getAllRoutes() async -> [Route] {
         let context = ModelContext(container)
         var descriptor = FetchDescriptor<LocalRoute>()
         descriptor.sortBy = [SortDescriptor(\.shortName)]
-        return (try? context.fetch(descriptor)) ?? []
+        return ((try? context.fetch(descriptor)) ?? []).map(Route.init(local:))
     }
 }

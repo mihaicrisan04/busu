@@ -49,7 +49,7 @@ struct LineChip: View {
 /// Premium tappable line card — coloured number + long name on a lit surface.
 /// The Transit-style replacement for the dense badge grid.
 struct LineCard: View {
-    let route: LocalRoute
+    let route: Route
     let action: () -> Void
 
     var body: some View {

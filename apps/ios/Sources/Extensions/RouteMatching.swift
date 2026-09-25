@@ -5,7 +5,7 @@ import Foundation
 enum RouteMatching {
     /// Routes whose short name contains every query character (any order),
     /// ranked by relevance then natural order. Empty query → input unchanged.
-    static func filter(_ routes: [LocalRoute], query: String) -> [LocalRoute] {
+    static func filter(_ routes: [Route], query: String) -> [Route] {
         let q = query.uppercased().trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return routes }
         return routes

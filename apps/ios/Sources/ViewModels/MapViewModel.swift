@@ -39,7 +39,7 @@ struct RouteSelection: Equatable, Identifiable {
         tripId = nil
     }
 
-    init(route: LocalRoute) {
+    init(route: Route) {
         routeId = route.routeId
         shortName = route.shortName
         routeColorHex = route.routeColor
@@ -136,7 +136,7 @@ final class MapViewModel: ObservableObject {
         return repository?.vehicles.first { $0.id == id }
     }
 
-    var selectedLocalRoute: LocalRoute? {
+    var selectedRoute: Route? {
         guard let selection else { return nil }
         return repository?.route(for: selection.routeId)
     }
@@ -158,7 +158,7 @@ final class MapViewModel: ObservableObject {
     /// "View on map" from a line detail: select the line with no bus chosen and
     /// fit the map to its whole polyline once the shape loads — never zoomed in
     /// on one vehicle or end of the route.
-    func selectLine(_ route: LocalRoute) {
+    func selectLine(_ route: Route) {
         select(RouteSelection(route: route))
         fitToShapeOnLoad = true
     }
