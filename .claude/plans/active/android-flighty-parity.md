@@ -305,7 +305,7 @@ Each step ends with `mise run android:build` and `mise run android:test`, plus a
 - **Expressive API opt-in:** `HorizontalFloatingToolbar` is `@ExperimentalMaterial3ExpressiveApi`. If it's missing in the resolved material3, use the `Surface` fallback (item 4).
 - **Hoisting `scrolled` out of `Crossfade`:** both the route content and the stop view must report it. Reset it to false on direction or stop switch.
 - **Peek height:** header + bar at 220dp (item 4). Adjust to 240 only if it clips.
-- **Feedback recipient:** iOS mails `crisanmihai2004@gmail.com` (`AppLinks.supportEmail`); Android uses `support@busu-cluj.app`. Keep Android's unless Mihai says otherwise.
+- **Feedback recipient:** `crisanmihai2004@gmail.com` on both platforms (decided 2026-09-25: `support@busu-cluj.app` bounces (no MX on the domain)).
 - **`metersPerDp` formula:** it assumes Mapbox's 512-tile logical-pixel zoom convention, the same one `MapRegion.cameraOptions` relies on. Sanity-check by logging it at a known zoom.
 
 ## Testing
@@ -350,7 +350,7 @@ Each step ends with `mise run android:build` and `mise run android:test`, plus a
   - The page is now `Scaffold` + `LargeTopAppBar` (exitUntilCollapsed) with plain `ListItem` rows, monochrome icons and Android-style section captions.
   - Theme is a `DropdownMenu` with a check mark.
   - Vinerea Verde has its own sub-page (`AnimatedContent` + `BackHandler`).
-  - Support has Help and Send feedback (`support@busu-cluj.app`, subject "Busu Cluj feedback").
+  - Support has Help and Send feedback (`crisanmihai2004@gmail.com`, subject "Busu Cluj feedback").
   - About ends with the source footnote, and a signature line closes the page.
   - A debug section shows the Backend host and has Replay onboarding.
   - The switches use the M3 default colours (primary = trolleybus purple).

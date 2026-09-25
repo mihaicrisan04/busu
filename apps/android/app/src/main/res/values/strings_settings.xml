@@ -21,9 +21,9 @@
     <string name="settings_vinerea_verde_body">Buses, trams and trolleybuses in Cluj are free on Fridays. Turn on the reminder and I\'ll nudge you before you head out.</string>
 
     <string name="settings_section_support">Support</string>
-    <string name="settings_feedback_email" translatable="false">support@busu-cluj.app</string>
+    <string name="settings_feedback_email" translatable="false">crisanmihai2004@gmail.com</string>
     <string name="settings_feedback_email_subject" translatable="false">Busu Cluj feedback</string>
-    <string name="settings_feedback_email_body">\n\nApp version: %1$s</string>
+    <string name="settings_feedback_email_body" translatable="false">\n\nApp version: %1$s</string>
     <string name="settings_help">Help</string>
     <string name="settings_send_feedback">Send feedback</string>
 
