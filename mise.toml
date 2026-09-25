@@ -40,6 +40,11 @@ $ANDROID_HOME/emulator/emulator -avd $AVD >/dev/null 2>&1 &
 echo "emulator booting"
 """
 
+[tasks."landing:deploy"]
+description = "Deploy the landing page to production on Vercel (manual deploy from this checkout)"
+dir = "{{config_root}}/apps/landing"
+run = "vercel deploy --prod"
+
 [tasks."ios:generate"]
 description = "Regenerate Busu.xcodeproj from project.yml"
 dir = "{{config_root}}/apps/ios"
