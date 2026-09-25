@@ -167,6 +167,28 @@
         }
       }
     },
+    "%lldh %@m" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldh %@m"
+          }
+        }
+      }
+    },
+    "%lldm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldm"
+          }
+        }
+      }
+    },
     "24pay" : {
       "shouldTranslate" : false
     },
@@ -247,6 +269,16 @@
         }
       }
     },
+    "Back to the line" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Înapoi la linie"
+          }
+        }
+      }
+    },
     "Bus" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -265,6 +297,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Autobuzele, tramvaiele și troleibuzele sunt gratuite azi în Cluj."
+          }
+        }
+      }
+    },
+    "Buses, trams and trolleybuses in Cluj are free on Fridays. Turn on the reminder and I'll nudge you before you head out." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autobuzele, tramvaiele și troleibuzele din Cluj sunt gratuite vinerea. Activează reminderul și te anunț eu înainte să pleci."
           }
         }
       }
@@ -484,24 +527,24 @@
         }
       }
     },
-    "Friday free-ride reminder" : {
+    "Free rides every Friday" : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notificare Vinerea Verde"
+            "value" : "Transport gratuit în fiecare vineri"
           }
         }
       }
     },
-    "Get help" : {
+    "Friday reminder" : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obține ajutor"
+            "value" : "Reminder de vineri"
           }
         }
       }
@@ -513,6 +556,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Începe"
+          }
+        }
+      }
+    },
+    "Help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajutor"
           }
         }
       }
@@ -610,6 +664,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Localizarea este oprită"
+          }
+        }
+      }
+    },
+    "Location stays on your phone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Localizarea rămâne pe telefonul tău"
           }
         }
       }
@@ -869,17 +934,6 @@
       "extractionState" : "manual",
       "shouldTranslate" : false
     },
-    "Report a bug" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Raportează o problemă"
-          }
-        }
-      }
-    },
     "Reset the first-run flow and show it again." : {
       "extractionState" : "manual",
       "shouldTranslate" : false
@@ -980,6 +1034,17 @@
         }
       }
     },
+    "See you at the stop." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne vedem în stație."
+          }
+        }
+      }
+    },
     "See yourself on the map and catch the closest ride. Only while you're using the app." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -997,6 +1062,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trimite %@ la 7479"
+          }
+        }
+      }
+    },
+    "Send feedback" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trimite feedback"
           }
         }
       }
@@ -1091,17 +1167,6 @@
         }
       }
     },
-    "Soon" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "În curând"
-          }
-        }
-      }
-    },
     "Stops" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1162,17 +1227,6 @@
         }
       }
     },
-    "Tell us what went wrong." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spune-ne ce nu a mers."
-          }
-        }
-      }
-    },
     "Terms of Service" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1195,13 +1249,13 @@
         }
       }
     },
-    "Theme is saved on this device." : {
+    "Theme" : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tema este salvată pe acest dispozitiv."
+            "value" : "Temă"
           }
         }
       }
@@ -1293,31 +1347,13 @@
         }
       }
     },
-    "Vinerea Verde 🌿" : {
+    "Vinerea Verde" : {
       "extractionState" : "manual",
       "shouldTranslate" : false
     },
-    "Vinerea Verde: public transport in Cluj is free on Fridays." : {
+    "Vinerea Verde 🌿" : {
       "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vinerea Verde: transportul public în Cluj este gratuit vinerea."
-          }
-        }
-      }
-    },
-    "Visit the support page." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vizitează pagina de asistență."
-          }
-        }
-      }
+      "shouldTranslate" : false
     },
     "Want it right when you leave home?" : {
       "extractionState" : "manual",
@@ -1348,6 +1384,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cu localizarea pe „Întotdeauna”, Busu învață singur unde e acasă și îți trimite notificarea vineri chiar când ieși pe ușă, nu la o oră fixă. Localizarea rămâne doar pe telefonul tău."
+          }
+        }
+      }
+    },
+    "With Always location access, Busu learns where home is from your visits, on this device only. Nothing is uploaded." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cu localizarea pe „Întotdeauna”, Busu învață unde e acasă din vizitele tale, doar pe acest telefon. Nu se trimite nimic nicăieri."
           }
         }
       }
@@ -1491,17 +1538,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "spre"
-          }
-        }
-      }
-    },
-    "© 2026 · Made in Cluj" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "© 2026 · Făcut în Cluj"
           }
         }
       }

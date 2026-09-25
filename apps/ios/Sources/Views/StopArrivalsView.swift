@@ -7,12 +7,17 @@ import SwiftUI
 struct StopArrivalsView: View {
     let stopId: Int
     let onSelect: (StopArrival) -> Void
+    /// Reports whether the list has scrolled under a pinned header (for its hairline).
+    var scrolled: Binding<Bool>?
 
     @StateObject private var model = StopArrivalsModel()
 
+    /// Bottom dissolve — shared with the line sheet so the two read the same.
+    static let bottomFade: CGFloat = 56
+
     var body: some View {
         ScrollView {
-            VStack(spacing: DS.Space.m) {
+            VStack(spacing: 0) {
                 if !model.hasLoaded {
                     loading
                 } else if model.arrivals.isEmpty {
@@ -25,10 +30,15 @@ struct StopArrivalsView: View {
                 }
             }
             .padding(.horizontal)
-            .padding(.top, DS.Space.s)
-            .padding(.bottom, DS.Space.xl)
+            .padding(.bottom, Self.bottomFade + DS.Space.s)
         }
         .scrollIndicators(.hidden)
+        .bottomFade(Self.bottomFade)
+        .onScrollGeometryChange(for: Bool.self) { geo in
+            geo.contentOffset.y + geo.contentInsets.top > 0
+        } action: { _, isScrolled in
+            scrolled?.wrappedValue = isScrolled
+        }
         .task(id: stopId) { await model.subscribe(stopId: stopId) }
         .animation(.snappy, value: model.arrivals)
     }
@@ -59,36 +69,32 @@ struct StopArrivalsView: View {
             .fontDesign(.default)
             .foregroundStyle(.tertiary)
             .frame(maxWidth: .infinity, alignment: .center)
-            .padding(.top, DS.Space.xs)
+            .padding(.top, DS.Space.l)
     }
 }
 
 /// Stop arrivals presented as its own sheet — from a map station tap. Wraps
-/// `StopArrivalsView` with the station name in the nav bar and a close button.
+/// `StopArrivalsView` under the same pinned header as the line sheet.
 struct StationArrivalsSheet: View {
     let station: PlainStop
     let onSelect: (StopArrival) -> Void
     let onClose: () -> Void
 
+    @State private var scrolled = false
+
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Color(.systemGroupedBackground).ignoresSafeArea()
-                StopArrivalsView(stopId: station.stopId, onSelect: onSelect)
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(station.stopName)
-                        .font(.headline)
-                        .lineLimit(1)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: onClose) {
-                        Image(systemName: "xmark")
-                    }
+        ZStack {
+            Color(.systemGroupedBackground).ignoresSafeArea()
+            StopArrivalsView(stopId: station.stopId, onSelect: onSelect, scrolled: $scrolled)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            SheetHeader(scrolled: scrolled) {
+                EmptyView()
+            } title: {
+                Text(station.stopName)
+            } trailing: {
+                HeaderGlassButton(systemImage: "xmark", action: onClose)
                     .accessibilityLabel("Close")
-                }
             }
         }
         .fontDesign(.rounded)
@@ -97,13 +103,17 @@ struct StationArrivalsSheet: View {
     }
 }
 
-/// One approaching bus — coloured line number, destination + stops-away, and the
-/// ETA in the line's colour. Full-width tappable, on a lit card surface.
+/// One approaching bus, board-style: the coloured line number, where it's
+/// headed and how far out it is, the ETA on the right in the line colour (the
+/// same voice as the schedules countdown). Plain rows split by full-width
+/// hairlines.
 private struct ArrivalRow: View {
     let arrival: StopArrival
     let action: () -> Void
 
     @State private var tapped = false
+
+    private let numberColumn: CGFloat = 52
 
     var body: some View {
         Button {
@@ -112,25 +122,23 @@ private struct ArrivalRow: View {
         } label: {
             HStack(spacing: DS.Space.card) {
                 LineNumber(shortName: arrival.routeShortName, color: arrival.color, size: 26)
-                    .frame(width: 52, alignment: .leading)
+                    .frame(width: numberColumn, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(arrival.headsign)
                         .font(.headline)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Text(stopsAwayLabel)
-                        .font(.caption)
-                        .fontDesign(.default)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: DS.Space.s)
                 eta
             }
-            .padding(.horizontal, DS.Space.card)
-            .padding(.vertical, DS.Space.m)
+            .padding(.vertical, DS.Space.card)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
-            .litCard(cornerRadius: DS.Radii.card)
+            .contentShape(.rect)
+            .overlay(alignment: .bottom) { Hairline() }
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: tapped)
@@ -143,24 +151,13 @@ private struct ArrivalRow: View {
             : String(localized: "\(arrival.stopsAway) stops away")
     }
 
-    @ViewBuilder
     private var eta: some View {
-        if arrival.etaMinutes <= 0 {
-            Text("now")
-                .font(.headline.weight(.heavy))
-                .foregroundStyle(arrival.color)
-        } else {
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text("\(arrival.etaMinutes)")
-                    .font(.title2.weight(.heavy))
-                    .monospacedDigit()
-                    .contentTransition(.numericText(value: Double(arrival.etaMinutes)))
-                Text("min")
-                    .font(.caption.weight(.semibold))
-            }
+        Text(arrival.etaMinutes.shortMinutes)
+            .font(.title3.weight(.heavy))
+            .monospacedDigit()
             .foregroundStyle(arrival.color)
+            .contentTransition(.numericText(value: Double(arrival.etaMinutes)))
             .animation(DS.Motion.snappy, value: arrival.etaMinutes)
-        }
     }
 
     private var etaAccessibility: String {

@@ -82,8 +82,7 @@ struct StopsTimeline: View {
         if isLiveBus, let nearest = nearestStopIndex,
            let base = minutesOfDay(stops[nearest].arrivalTime),
            let target = minutesOfDay(stops[index].arrivalTime) {
-            let eta = max(target - base, 0)
-            return eta == 0 ? String(localized: "now") : String(localized: "\(eta) min")
+            return max(target - base, 0).shortMinutes
         }
         return clock(stops[index].arrivalTime)
     }
