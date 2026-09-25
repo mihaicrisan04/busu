@@ -3,9 +3,13 @@ import type { Locale } from "../i18n";
 import { t } from "../i18n";
 import { headlineHtml } from "../icons";
 import Base from "../layouts/Base.astro";
+import Features from "./Features.astro";
+import FinalCta from "./FinalCta.astro";
 import Footer from "./Footer.astro";
 import Nav from "./Nav.astro";
 import PhoneHand from "./PhoneHand.astro";
+import Showcase from "./Showcase.astro";
+import TunePanel from "./TunePanel.astro";
 import WaitlistForm from "./WaitlistForm.astro";
 
 interface Props {
@@ -21,7 +25,10 @@ const altPath = locale === "ro" ? "/en/android/" : "/android/";
   <Nav locale={locale} />
   <main>
     <header class="flex min-h-[92svh] flex-col items-center justify-center gap-8 px-5 pb-16 pt-28 text-center">
-      <p class="enter text-xl font-bold">{s.label}</p>
+      <a href={locale === "ro" ? "/" : "/en/"} class="enter flex flex-col items-center gap-4" aria-label={s.label}>
+        <img src="/icon.png" alt="" width="88" height="88" class="app-icon size-[4.5rem] sm:size-22" />
+        <span class="text-xl font-bold">{s.label}</span>
+      </a>
       <h1
         class="display enter text-[clamp(2.375rem,8.2vw,7rem)]"
         set:html={headlineHtml(s.android.headline)}
@@ -33,8 +40,11 @@ const altPath = locale === "ro" ? "/en/android/" : "/android/";
         <WaitlistForm locale={locale} id="waitlist" platform="android" />
       </div>
     </header>
-    <!-- stand-in: iPhone frame + map shot until the Android screenshot lands (swap in PhoneHand.astro) -->
-    <PhoneHand locale={locale} />
+    <PhoneHand locale={locale} platform="android" />
+    <Features locale={locale} platform="android" class="pt-[14vh]" />
+    <Showcase locale={locale} platform="android" />
+    <FinalCta locale={locale} platform="android" />
   </main>
   <Footer locale={locale} />
+  {import.meta.env.DEV && <TunePanel android />}
 </Base>

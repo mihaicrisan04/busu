@@ -1,7 +1,21 @@
 ---
 // dev-only panel for tuning the hand+phone geometry live.
 // Play with the sliders, hit "copy values", paste them back to bake
-// the finals into .phone-section (global.css).
+// the finals into .phone-section / .phone-stage-android .frame (global.css).
+interface Props {
+  android?: boolean;
+}
+const { android } = Astro.props;
+
+const androidKnobs = [
+  { cssVar: "--afr-w", label: "frame w", min: 90, max: 115, step: 0.1, value: 103, unit: "%" },
+  { cssVar: "--afr-x", label: "frame x", min: -10, max: 10, step: 0.1, value: -1.5, unit: "%" },
+  { cssVar: "--afr-y", label: "frame bottom", min: -12, max: 12, step: 0.1, value: -0.6, unit: "%" },
+  { cssVar: "--afr-shadow-y", label: "shadow y", min: 0, max: 30, step: 1, value: 10, unit: "px" },
+  { cssVar: "--afr-shadow-blur", label: "shadow blur", min: 0, max: 40, step: 1, value: 14, unit: "px" },
+  { cssVar: "--afr-shadow-a", label: "shadow alpha", min: 0, max: 1, step: 0.01, value: 0.35, unit: "" },
+];
+
 const knobs = [
   { cssVar: "--phone-w", label: "phone width", min: 300, max: 720, step: 2, value: 410, unit: "px" },
   { cssVar: "--stage-dx", label: "stage ←/→", min: -160, max: 160, step: 1, value: 0, unit: "px" },
@@ -12,10 +26,13 @@ const knobs = [
   { cssVar: "--hand-x", label: "hand x", min: -48, max: -12, step: 0.1, value: -30.9, unit: "%" },
   { cssVar: "--hand-y", label: "hand y", min: -38, max: -6, step: 0.1, value: -23.8, unit: "%" },
   { cssVar: "--hand-w", label: "hand w", min: 165, max: 245, step: 0.2, value: 203, unit: "%" },
+  ...(android ? androidKnobs : []),
 ];
 ---
 
-<aside class="tune-panel" aria-label="Geometry tuning">
+<button type="button" class="tune-toggle" id="tune-toggle">tune</button>
+
+<aside class="tune-panel" aria-label="Geometry tuning" hidden>
   <p class="mb-1 font-bold">phone/hand tuner</p>
   {
     knobs.map((k) => (
@@ -38,6 +55,11 @@ const knobs = [
 </aside>
 
 <script>
+  const panel = document.querySelector<HTMLElement>(".tune-panel");
+  document.getElementById("tune-toggle")?.addEventListener("click", () => {
+    if (panel) panel.hidden = !panel.hidden;
+  });
+
   const section = document.querySelector<HTMLElement>(".phone-section");
   const inputs = document.querySelectorAll<HTMLInputElement>(".tune-panel input");
 

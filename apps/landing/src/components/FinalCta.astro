@@ -5,12 +5,13 @@ import WaitlistForm from "./WaitlistForm.astro";
 
 interface Props {
   locale: Locale;
+  platform?: "ios" | "android";
 }
-const { locale } = Astro.props;
+const { locale, platform } = Astro.props;
 const s = t(locale);
 ---
 
 <section class="flex flex-col items-center gap-8 px-5 pb-[20vh] pt-[22vh] text-center">
   <h2 class="display reveal text-[clamp(2.2rem,5vw,4.2rem)]">{s.finalTitle}</h2>
-  <WaitlistForm locale={locale} />
+  <WaitlistForm locale={locale} platform={platform} />
 </section>
