@@ -18,6 +18,7 @@ apps/admin          (future) Next.js admin over Convex
 bun install                  # all JS workspaces (bun, NEVER npm/pnpm/yarn)
 bun dev                      # turbo: landing + convex dev
 mise run check               # lint + typecheck — run before ending any JS/TS coding task
+mise run landing:deploy      # manual vercel prod deploy of apps/landing — only when asked
 mise run ios:generate        # project.yml -> xcodeproj (required after editing project.yml)
 mise run ios:build           # simulator build — run to verify any iOS change compiles
 mise run ios:run             # build + install + launch on simulator
