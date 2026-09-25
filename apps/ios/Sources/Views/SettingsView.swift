@@ -168,8 +168,25 @@ struct SettingsView: View {
                     )
                 }
                 .settingsRow()
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                } label: {
+                    rowAction(
+                        rowLabel(
+                            "location.slash.fill", "Reset location permission",
+                            "Set Location to Never, then Ask Next Time, or reinstall the app."
+                        ),
+                        accessory: "arrow.up.right"
+                    )
+                }
+                .settingsRow()
             } header: {
                 Text("Debug")
+            } footer: {
+                Text(verbatim: "Simulator: xcrun simctl privacy booted reset location \(Bundle.main.bundleIdentifier ?? "")")
+                    .font(.caption2.monospaced())
             }
         }
     #endif

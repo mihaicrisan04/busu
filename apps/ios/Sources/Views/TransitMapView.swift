@@ -38,7 +38,6 @@ struct TransitMapView: UIViewRepresentable {
         map.register(StationAnnotationView.self, forAnnotationViewWithReuseIdentifier: StationAnnotationView.reuseId)
         map.register(ClusterAnnotationView.self, forAnnotationViewWithReuseIdentifier: ClusterAnnotationView.id)
 
-        context.coordinator.requestLocationAuthorization()
         addControls(to: map, coordinator: context.coordinator)
         return map
     }
@@ -143,15 +142,6 @@ struct TransitMapView: UIViewRepresentable {
         }
 
         // MARK: - Location
-
-        /// Trigger the when-in-use prompt the first time; the map's
-        /// `showsUserLocation` then renders the blue dot once authorized, and the
-        /// location button can follow.
-        func requestLocationAuthorization() {
-            if locationManager.authorizationStatus == .notDetermined {
-                locationManager.requestWhenInUseAuthorization()
-            }
-        }
 
         /// How much city sits across the screen after a locate: street level,
         /// a few blocks around you, not the whole neighbourhood.

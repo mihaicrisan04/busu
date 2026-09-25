@@ -10,6 +10,7 @@ struct MapScreen: View {
     @EnvironmentObject private var settings: AppSettings
     @ObservedObject var mapVM: MapViewModel
 
+    @AppStorage("onboarded") private var onboarded = false
     @State private var showSettings = false
     @State private var location = LocationService()
     @State private var showLocationDeniedAlert = false
@@ -67,7 +68,18 @@ struct MapScreen: View {
         // dragging the sheet to another detent re-frames the focus for the
         // strip of map it leaves visible
         .onChange(of: mapVM.routeDetent) { _, _ in mapVM.detentChanged() }
-        .onAppear { location.start() }
+        // onboarding owns the first-run location prompt; the service (and its
+        // CLServiceSession) only starts once that flow is done
+        .onAppear {
+            if onboarded {
+                location.start()
+            }
+        }
+        .onChange(of: onboarded) { _, done in
+            if done {
+                location.start()
+            }
+        }
         .onDisappear { location.stop() }
         .onChange(of: location.latest) { _, fix in
             autoCenterIfAppropriate(on: fix)

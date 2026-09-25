@@ -42,7 +42,7 @@ struct OnboardingView: View {
         .sensoryFeedback(.selection, trigger: page)
         .sensoryFeedback(.impact, trigger: finishFeedback)
         .onAppear {
-            location.onResolved = { finish() }
+            location.onResolved = { finishAfterSystemAlert() }
         }
     }
 
@@ -123,6 +123,16 @@ struct OnboardingView: View {
 
     private func finish() {
         onFinish()
+    }
+
+    /// The permission alert is still animating out when authorization resolves;
+    /// wait for it so the overlay's fade is actually visible.
+    private func finishAfterSystemAlert() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            finishFeedback.toggle()
+            finish()
+        }
     }
 }
 
