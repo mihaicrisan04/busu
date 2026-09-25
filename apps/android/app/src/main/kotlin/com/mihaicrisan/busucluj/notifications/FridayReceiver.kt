@@ -12,9 +12,11 @@ class FridayReceiver : BroadcastReceiver() {
     }
 }
 
-/** Alarms don't survive reboot; re-arm from the mirrored enabled flag. */
-class BootReceiver : BroadcastReceiver() {
+/** Alarms are dropped on reboot and may be on app update; re-arm from the mirrored enabled flag. */
+class RearmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) NotificationService.resync(context)
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> NotificationService.resync(context)
+        }
     }
 }
