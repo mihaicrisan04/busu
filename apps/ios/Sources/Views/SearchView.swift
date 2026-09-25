@@ -156,6 +156,9 @@ struct SearchView: View {
             }
             .padding(.top, -statusBarFade)
         }
+        // unclipped rows keep being laid out under the query bar, the pad and
+        // the tab bar; the mask hides them but doesn't stop taps — this does
+        .contentShape(.rect)
     }
 
     /// Favourites also appear under "All lines", so a bare routeId would repeat
