@@ -116,7 +116,7 @@ private fun stopTrailingText(
     val target = minutesOfDay(stops[index].arrivalTime)
     if (base == null || target == null) return clockText(stops[index].arrivalTime)
     val eta = (target - base).coerceAtLeast(0)
-    return if (eta == 0) stringResource(R.string.sheet_now) else stringResource(R.string.sheet_min, eta)
+    return shortMinutes(eta)
 }
 
 /** Other lines at a stop — this one dropped, tram/trolley before bus, then by name. */

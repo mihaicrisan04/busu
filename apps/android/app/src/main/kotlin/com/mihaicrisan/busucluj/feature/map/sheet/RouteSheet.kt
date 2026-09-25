@@ -4,40 +4,34 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -50,21 +44,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
@@ -72,10 +74,8 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
-import com.mihaicrisan.busucluj.data.convex.dto.nearestIndex
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.model.ServiceDay
-import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
@@ -87,8 +87,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * Where the route detail was opened from. Away from the map the floating group
- * offers a "Map" shortcut back to the live view.
+ * Where the route detail was opened from. Away from the map the action bar
+ * offers a "View on map" shortcut back to the live view.
  */
 enum class RoutePresentation { Map, Schedules }
 
@@ -100,14 +100,12 @@ data class RouteSheetSelection(
     val routeType: Int,
 )
 
-private const val HeadsignLimit = 16
-
 private typealias LazyListScopeBlock = LazyListScope.() -> Unit
 
 /**
  * The shared line detail — raised by a bus tap on the map and by a route tap in the
  * schedules tab. Shows one direction at a time; a route view (no live bus) flips
- * directions via the title menu or the floating group. Tapping a stop swaps the
+ * directions via the title menu or the action bar's swap. Tapping a stop swaps the
  * content for that stop's arrivals in place rather than pushing a screen, and
  * reports the stop through [onFocusStop] so the host can centre the map and light
  * up its pin. [onShowMap] jumps to the live map with this line selected — offered
@@ -140,7 +138,7 @@ fun RouteSheet(
     var currentDirection by remember(selection.routeId) { mutableIntStateOf(initialDirection) }
     var day by remember(selection.routeId) { mutableStateOf(ServiceDay.current()) }
     var nextBusRequest by remember(selection.routeId) { mutableIntStateOf(0) }
-    val floatingLabels by rememberUserSettings().floatingButtonLabels.collectAsStateWithLifecycle(true)
+    var scrolled by remember(selection.routeId) { mutableStateOf(false) }
 
     val mode = transitModeOf(selection.routeType)
     val color = Busu.colors.forMode(mode)
@@ -157,6 +155,11 @@ fun RouteSheet(
             ?: directionStops.keys.sorted()
     }
     val fallbackHeadsign = stringResource(mode.labelRes)
+    val title: (Int) -> RouteTitle = { dir ->
+        directionEndpoints(dir, directionStops[dir].orEmpty(), schedule)
+            ?.let { RouteTitle.Endpoints(it) }
+            ?: RouteTitle.Headsign(headsign(dir, bundle, directionStops, route) ?: fallbackHeadsign)
+    }
     val selectDirection: (Int) -> Unit = {
         currentDirection = it
         onDirectionChange(it)
@@ -175,17 +178,12 @@ fun RouteSheet(
             shortName = selection.shortName,
             color = color,
             stopName = selectedStop?.stopName,
-            headsign = { dir ->
-                headsign(dir, bundle, directionStops, route) ?: fallbackHeadsign
-            },
+            title = title,
             directions = directions,
             displayDirection = displayDirection,
-            canSwitchDirection = selectedStop == null && !isLiveBus && directions.size > 1,
-            etaMinutes = etaToDestination(vehicle, directionStops[displayDirection]),
-            isFavorite = isFavorite,
-            showFavorite = selectedStop == null,
+            canSwitchDirection = !isLiveBus && directions.size > 1,
+            scrolled = scrolled,
             onBack = { selectedStop = null },
-            onToggleFavorite = onToggleFavorite,
             onClose = onClose,
             onSelectDirection = selectDirection,
         )
@@ -207,6 +205,7 @@ fun RouteSheet(
                             onSelectArrival(arrival)
                         },
                         contentPadding = sheetContentPadding(),
+                        onScrolledChange = { scrolled = it },
                     )
                 } else {
                     RouteContent(
@@ -222,120 +221,142 @@ fun RouteSheet(
                         day = day,
                         nextBusRequest = nextBusRequest,
                         onDayChange = { day = it },
-                        onSwapDirection = swapDirection,
                         onSelectConnectingRoute = onSelectConnectingRoute,
                         onSelectStop = { selectedStop = it },
+                        onScrolledChange = { scrolled = it },
                     )
                 }
             }
-            val actions = floatingActions(
-                hasTimetable = schedule.isNotEmpty(),
-                onNextBus = {
-                    day = ServiceDay.current()
-                    nextBusRequest++
-                },
-                onSwapDirection = swapDirection,
-                onShowMap = onShowMap?.takeIf { presentation != RoutePresentation.Map },
-            )
             // qualified: the enclosing Column's scoped overload would win otherwise
             androidx.compose.animation.AnimatedVisibility(
-                visible = selectedStop == null && actions.isNotEmpty(),
+                visible = selectedStop == null,
                 enter = fadeIn(DS.Motion.fade()),
                 exit = fadeOut(DS.Motion.fade()),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(horizontal = DS.Space.l)
-                    .padding(bottom = DS.Space.l + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+                modifier = Modifier.align(Alignment.BottomCenter),
             ) {
-                FloatingButtonGroup(actions = actions, color = color, showLabels = floatingLabels)
+                RouteActionBar(
+                    color = color,
+                    isFavorite = isFavorite,
+                    onToggleFavorite = onToggleFavorite,
+                    onSwapDirection = swapDirection,
+                    onShowMap = onShowMap?.takeIf { presentation != RoutePresentation.Map },
+                    onNextBus = if (schedule.isNotEmpty()) {
+                        {
+                            day = ServiceDay.current()
+                            nextBusRequest++
+                        }
+                    } else {
+                        null
+                    },
+                )
             }
         }
-    }
-}
-
-private class FloatingAction(
-    val iconRes: Int,
-    val labelRes: Int,
-    val descriptionRes: Int,
-    val onClick: () -> Unit,
-)
-
-/** Next bus / Direction / Map — each only when it has something to do. */
-private fun floatingActions(
-    hasTimetable: Boolean,
-    onNextBus: () -> Unit,
-    onSwapDirection: (() -> Unit)?,
-    onShowMap: (() -> Unit)?,
-): List<FloatingAction> = buildList {
-    if (hasTimetable) {
-        add(FloatingAction(R.drawable.ic_sheet_clock, R.string.sheet_next_bus, R.string.sheet_scroll_to_next_departure, onNextBus))
-    }
-    if (onSwapDirection != null) {
-        add(FloatingAction(R.drawable.ic_sheet_swap_vertical, R.string.sheet_direction, R.string.sheet_swap_direction, onSwapDirection))
-    }
-    if (onShowMap != null) {
-        add(FloatingAction(R.drawable.ic_sheet_map, R.string.sheet_map, R.string.sheet_view_on_map, onShowMap))
     }
 }
 
 /**
- * Floating button group — a divider-separated vertical stack on one tonal surface,
- * anchored bottom-trailing so every action is one tap away at any scroll depth.
- * Icons sit on a fixed column so the stacked rows line up; labels are a user
- * preference (Settings → Appearance).
+ * The sheet's actions, floating over the content: a toolbar of icon actions
+ * (swap, map, favourite — each only when it applies) and "Next bus" as the
+ * line-coloured primary action whenever there is a timetable to jump into.
  */
 @Composable
-private fun FloatingButtonGroup(actions: List<FloatingAction>, color: Color, showLabels: Boolean) {
-    val shape = RoundedCornerShape(DS.Radii.card)
-    Column(
+private fun RouteActionBar(
+    color: Color,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onSwapDirection: (() -> Unit)?,
+    onShowMap: (() -> Unit)?,
+    onNextBus: (() -> Unit)?,
+) {
+    val haptics = LocalHapticFeedback.current
+    val dark = Busu.colors.isDark
+    Row(
         modifier = Modifier
-            .shadow(6.dp, shape)
-            .background(Busu.colors.cardInterior, shape)
-            .border(1.dp, Busu.colors.cardBorder, shape)
-            .clip(shape)
-            .width(IntrinsicSize.Max),
+            .fillMaxWidth()
+            // content dissolves into a sheet-coloured strip, so nothing reads
+            // half-hidden behind the buttons
+            .background(
+                Brush.verticalGradient(
+                    0f to Busu.colors.screen.copy(alpha = 0f),
+                    ActionBarFade / ActionBarStripHeight to Busu.colors.screen,
+                ),
+            )
+            // like a bottom app bar, the strip owns its touches: rows faded
+            // beneath it can't be opened by accident
+            .pointerInput(Unit) {}
+            .padding(top = ActionBarFade)
+            .padding(horizontal = DS.Space.l)
+            .padding(bottom = DS.Space.l),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        actions.forEachIndexed { index, action ->
-            if (index > 0) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = DS.Space.m),
-                    color = Busu.colors.cardBorder,
-                )
-            }
-            val description = stringResource(action.descriptionRes)
-            val interaction = remember { MutableInteractionSource() }
-            val pressed by interaction.collectIsPressedAsState()
-            val scale by animateFloatAsState(if (pressed) 0.97f else 1f, DS.Motion.snappy(), label = "press")
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .scale(scale)
-                    .clickable(interactionSource = interaction, indication = null, onClick = action.onClick)
-                    .semantics { contentDescription = description }
-                    .padding(horizontal = if (showLabels) DS.Space.l else DS.Space.card),
-                horizontalArrangement = if (showLabels) Arrangement.Start else Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        painter = painterResource(action.iconRes),
-                        contentDescription = null,
-                        tint = color,
-                        modifier = Modifier.size(22.dp),
-                    )
+        Surface(
+            shape = CircleShape,
+            color = if (dark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            shadowElevation = 6.dp,
+            border = if (dark) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+        ) {
+            Row(modifier = Modifier.padding(horizontal = DS.Space.xs)) {
+                if (onSwapDirection != null) {
+                    ToolbarAction(R.drawable.ic_sheet_swap_vertical, R.string.sheet_swap_direction, onSwapDirection)
                 }
-                if (showLabels) {
-                    Text(
-                        text = stringResource(action.labelRes),
-                        modifier = Modifier.padding(start = DS.Space.s),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                if (onShowMap != null) {
+                    ToolbarAction(R.drawable.ic_sheet_map, R.string.sheet_view_on_map, onShowMap)
+                }
+                IconButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        onToggleFavorite()
+                    },
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (isFavorite) R.drawable.ic_sheet_star_filled else R.drawable.ic_sheet_star,
+                        ),
+                        contentDescription = stringResource(
+                            if (isFavorite) R.string.sheet_remove_favourite else R.string.sheet_add_favourite,
+                        ),
+                        tint = if (isFavorite) Busu.colors.favorite else LocalContentColor.current,
                     )
                 }
             }
         }
+        Spacer(Modifier.weight(1f))
+        if (onNextBus != null) {
+            ExtendedFloatingActionButton(
+                text = { Text(stringResource(R.string.sheet_next_bus)) },
+                icon = { Icon(painterResource(R.drawable.ic_sheet_clock), contentDescription = null) },
+                onClick = onNextBus,
+                modifier = Modifier.height(ActionBarHeight),
+                shape = CircleShape,
+                containerColor = color,
+                contentColor = readableOn(color),
+            )
+        }
+    }
+}
+
+private const val TitleChevron = "chevron"
+
+private val ActionBarHeight = 48.dp
+private val ActionBarFade = DS.Space.l
+private val ActionBarStripHeight = ActionBarFade + ActionBarHeight + DS.Space.l
+
+private val Ink = Color(0xFF1B1030)
+
+/** White or ink, whichever contrasts more — the line purples go light in dark mode. */
+private fun readableOn(background: Color): Color {
+    fun contrast(foreground: Color): Float {
+        val (light, dark) = listOf(foreground.luminance(), background.luminance()).sortedDescending()
+        return (light + 0.05f) / (dark + 0.05f)
+    }
+    return if (contrast(Color.White) >= contrast(Ink)) Color.White else Ink
+}
+
+@Composable
+private fun ToolbarAction(iconRes: Int, descriptionRes: Int, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(painter = painterResource(iconRes), contentDescription = stringResource(descriptionRes))
     }
 }
 
@@ -392,11 +413,12 @@ private fun RouteContent(
     day: ServiceDay,
     nextBusRequest: Int,
     onDayChange: (ServiceDay) -> Unit,
-    onSwapDirection: (() -> Unit)?,
     onSelectConnectingRoute: (Int) -> Unit,
     onSelectStop: (PlainStopWithTime) -> Unit,
+    onScrolledChange: (Boolean) -> Unit,
 ) {
     val listState = rememberLazyListState()
+    ReportScrolled(listState, onScrolledChange, dividerKey = TimetableLegendKey)
     val rowHalfHeight = with(LocalDensity.current) { 23.dp.roundToPx() }
     // resolved while the list content is emitted, so sections ahead of the
     // timetable can come and go without moving the scroll target
@@ -423,9 +445,6 @@ private fun RouteContent(
 
     val ticketsBlock: LazyListScopeBlock = {
         buyTicketsSection(shortName = selection.shortName, mode = mode, color = color)
-    }
-    val directionBlock: LazyListScopeBlock? = directionEndpoints(direction, stops, schedule)?.let { endpoints ->
-        { directionSection(endpoints = endpoints, color = color, onSwap = onSwapDirection) }
     }
     val stopsBlock: LazyListScopeBlock = {
         when {
@@ -468,16 +487,15 @@ private fun RouteContent(
         }
     }
 
-    // tickets lead, then direction, the timetable, the stops rail last; empty
+    // tickets lead, then the timetable, the stops rail last; empty
     // sections drop out entirely so they don't leave a gap behind
     val blocks = buildList {
         add(ticketsBlock)
-        directionBlock?.let(::add)
         if (schedule.isNotEmpty()) add(timetableBlock)
         if (stops.isNotEmpty() || isLoading) add(stopsBlock)
     }
 
-    val padding = sheetContentPadding()
+    val padding = sheetContentPadding(clearActionBar = true)
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -502,88 +520,76 @@ private fun SectionGap() {
     Spacer(Modifier.fillMaxWidth().height(DS.Space.l))
 }
 
+/** How the header names a direction: its endpoints, or a headsign before stops load. */
+private sealed interface RouteTitle {
+    data class Endpoints(val endpoints: DirectionEndpoints) : RouteTitle
+    data class Headsign(val text: String) : RouteTitle
+}
+
+@Composable
+private fun RouteTitle.text(): AnnotatedString = when (this) {
+    is RouteTitle.Headsign -> AnnotatedString(text)
+    is RouteTitle.Endpoints -> {
+        val to = stringResource(R.string.sheet_route_to)
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(endpoints.origin) }
+            withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(" $to ") }
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(endpoints.destination) }
+        }
+    }
+}
+
 /**
- * Line number (or a back chevron while a stop is open) · direction · favourite + close.
- * The direction doubles as the switcher: tapping it drops a menu of both headsigns,
- * exactly like the iOS nav-bar title menu.
+ * Line number · "Origin to Destination" · close; while a stop is open, back ·
+ * stop name · close. A route view with two directions makes the whole title the
+ * direction menu.
  */
 @Composable
 private fun RouteSheetHeader(
     shortName: String,
     color: Color,
     stopName: String?,
-    headsign: (Int) -> String,
+    title: (Int) -> RouteTitle,
     directions: List<Int>,
     displayDirection: Int,
     canSwitchDirection: Boolean,
-    etaMinutes: Int?,
-    isFavorite: Boolean,
-    showFavorite: Boolean,
+    scrolled: Boolean,
     onBack: () -> Unit,
-    onToggleFavorite: () -> Unit,
     onClose: () -> Unit,
     onSelectDirection: (Int) -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = DS.Space.m, vertical = DS.Space.s),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
+    SheetHeader(
+        scrolled = scrolled,
+        onClose = onClose,
+        leading = {
+            if (stopName != null) {
+                IconButton(onClick = onBack, modifier = Modifier.padding(start = DS.Space.xs)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_sheet_arrow_back),
+                        contentDescription = stringResource(R.string.sheet_back_to_line),
+                    )
+                }
+            } else {
+                LineNumber(
+                    shortName = shortName,
+                    color = color,
+                    size = 28.sp,
+                    modifier = Modifier.padding(start = DS.Space.l),
+                )
+            }
+        },
     ) {
         if (stopName != null) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_sheet_chevron_left),
-                    contentDescription = stringResource(R.string.sheet_back_to_line),
-                )
-            }
+            SheetTitle(stopName, Modifier.weight(1f))
         } else {
-            LineNumber(shortName = shortName, color = color, size = 28.sp)
-        }
-
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            if (stopName != null) {
-                Text(
-                    text = stopName,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            } else {
-                DirectionTitle(
-                    headsign = headsign,
-                    directions = directions,
-                    displayDirection = displayDirection,
-                    canSwitch = canSwitchDirection,
-                    etaMinutes = etaMinutes,
-                    color = color,
-                    onSelectDirection = onSelectDirection,
-                )
-            }
-        }
-
-        if (showFavorite) {
-            IconButton(onClick = onToggleFavorite) {
-                Icon(
-                    painter = painterResource(
-                        if (isFavorite) R.drawable.ic_sheet_star_filled else R.drawable.ic_sheet_star,
-                    ),
-                    contentDescription = stringResource(
-                        if (isFavorite) R.string.sheet_remove_favourite else R.string.sheet_add_favourite,
-                    ),
-                    tint = if (isFavorite) {
-                        Busu.colors.favorite
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-        }
-        IconButton(onClick = onClose) {
-            Icon(
-                painter = painterResource(R.drawable.ic_sheet_close),
-                contentDescription = stringResource(R.string.sheet_close),
+            DirectionTitle(
+                title = title,
+                directions = directions,
+                displayDirection = displayDirection,
+                canSwitch = canSwitchDirection,
+                color = color,
+                onSelectDirection = onSelectDirection,
+                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -591,64 +597,53 @@ private fun RouteSheetHeader(
 
 @Composable
 private fun DirectionTitle(
-    headsign: (Int) -> String,
+    title: (Int) -> RouteTitle,
     directions: List<Int>,
     displayDirection: Int,
     canSwitch: Boolean,
-    etaMinutes: Int?,
     color: Color,
     onSelectDirection: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
-        Row(
+    Box(modifier = modifier) {
+        val text = title(displayDirection).text()
+        SheetTitle(
+            // the chevron rides inline after the last word, so it reads as part
+            // of the tappable title however the name wraps
+            text = if (canSwitch) {
+                buildAnnotatedString {
+                    append(text)
+                    append(" ")
+                    appendInlineContent(TitleChevron, "▾")
+                }
+            } else {
+                text
+            },
             modifier = Modifier
                 .clip(RoundedCornerShape(DS.Radii.pill))
-                .clickable(enabled = canSwitch) { expanded = true }
-                .padding(horizontal = DS.Space.xs, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_sheet_arrow_forward),
-                contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(15.dp),
-            )
-            Text(
-                text = headsign(displayDirection).middleTruncated(HeadsignLimit),
-                color = color,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-            )
-            if (canSwitch) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_sheet_chevron_down),
-                    contentDescription = stringResource(R.string.sheet_direction),
-                    tint = color,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-            if (etaMinutes != null) {
-                RollingNumber(etaMinutes) {
-                    Text(
-                        text = stringResource(R.string.sheet_min, it),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                .clickable(enabled = canSwitch, role = Role.DropdownList) { expanded = true },
+            inlineContent = mapOf(
+                TitleChevron to InlineTextContent(
+                    Placeholder(20.sp, 20.sp, PlaceholderVerticalAlign.TextCenter),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_sheet_chevron_down),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxSize(),
                     )
-                }
-            }
-        }
+                },
+            ),
+        )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             directions.forEach { direction ->
                 val selected = direction == displayDirection
                 DropdownMenuItem(
                     text = {
                         Text(
-                            // menu rows have room for the full headsign
-                            text = headsign(direction),
+                            text = title(direction).text(),
                             color = if (selected) color else MaterialTheme.colorScheme.onSurface,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                         )
                     },
                     onClick = {
@@ -689,28 +684,16 @@ private fun headsign(
     ?: route?.longName
 
 /**
- * Live bus → minutes from its nearest stop to the last one, off the timetable
- * offsets. A plain route has no live position, so it has no ETA.
+ * The sheet's scrolling content padding — with [clearActionBar], enough room
+ * under the last row for it to scroll clear of the action bar. The sheet always
+ * sits above the tab bar, which already owns the navigation-bar inset.
  */
-private fun etaToDestination(vehicle: Vehicle?, stops: List<PlainStopWithTime>?): Int? {
-    if (vehicle == null || stops.isNullOrEmpty()) return null
-    val nearest = stops.nearestIndex(vehicle.coordinate) ?: return null
-    val base = minutesOfDay(stops[nearest].arrivalTime) ?: return null
-    val end = minutesOfDay(stops.last().arrivalTime) ?: return null
-    return (end - base).coerceAtLeast(0)
-}
-
-/** Room for the gesture bar under the sheet's scrolling content. */
-@Composable
-internal fun sheetContentPadding(): PaddingValues {
-    val navigationBars = WindowInsets.navigationBars.asPaddingValues()
-    return PaddingValues(
-        start = DS.Space.l,
-        end = DS.Space.l,
-        top = DS.Space.s,
-        bottom = DS.Space.xl + navigationBars.calculateBottomPadding(),
-    )
-}
+internal fun sheetContentPadding(clearActionBar: Boolean = false) = PaddingValues(
+    start = DS.Space.l,
+    end = DS.Space.l,
+    top = DS.Space.s,
+    bottom = if (clearActionBar) ActionBarStripHeight + DS.Space.s else DS.Space.xl,
+)
 
 @PreviewLightDark
 @Composable

@@ -52,6 +52,7 @@ import com.mihaicrisan.busucluj.feature.map.sheet.AnchoredSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.AnchoredSheetState
 import com.mihaicrisan.busucluj.feature.map.sheet.RoutePresentation
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheet
+import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheetPeekHeight
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheetSelection
 import com.mihaicrisan.busucluj.feature.map.sheet.StationSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.rememberAnchoredSheetState
@@ -179,7 +180,7 @@ private fun MapTab(
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             val sel = lastSelection ?: return@AnimatedVisibility
-            AnchoredSheet(state = routeSheetState) {
+            AnchoredSheet(state = routeSheetState, peekHeight = RouteSheetPeekHeight) {
                 RouteSheet(
                     selection = RouteSheetSelection(sel.routeId, sel.shortName, sel.routeType),
                     presentation = RoutePresentation.Map,

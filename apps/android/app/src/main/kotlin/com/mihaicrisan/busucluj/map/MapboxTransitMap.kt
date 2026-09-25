@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.mapbox.geojson.Point
 import com.mapbox.maps.CameraOptions
+import com.mapbox.maps.CameraState
 import com.mapbox.maps.EdgeInsets
 import com.mapbox.maps.MapView
 import com.mapbox.maps.MapboxDelicateApi
@@ -69,7 +70,11 @@ import com.mihaicrisan.busucluj.map.cluster.VehicleClusterEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.log2
+import kotlin.math.pow
 
 /** Below this latitude span the city-wide stop layer appears. */
 private const val STATION_ZOOM_THRESHOLD = 0.02
@@ -85,6 +90,16 @@ private const val MIN_RECOMPUTE_INTERVAL_MS = 1_000L
 private const val STATION_TAP_SLOP = 22.0
 
 private const val USABLE_ACCURACY_METERS = 100.0
+
+/** What the locate button frames across the screen width, matching iOS. */
+private const val LOCATE_SPAN_METERS = 500.0
+private const val DEFAULT_LOCATE_ZOOM = 15.4
+
+/** Ground metres per logical pixel at zoom 0 on the equator (512-px tiles). */
+private const val METERS_PER_DP_AT_ZOOM_0 = 78271.517
+
+private fun CameraState.metersPerDp() =
+    METERS_PER_DP_AT_ZOOM_0 * cos(Math.toRadians(center.latitude())) / 2.0.pow(zoom)
 
 /** Mapbox's compass rose is a fixed 48dp image; it sits top-right on the same
  *  inset as the floating controls, and [CompassOrnamentClearance] is where a
@@ -176,6 +191,7 @@ fun MapboxTransitMap(
                         bottom = size.height / density.toDouble(),
                     ),
                     selectedId = latestSelected,
+                    metersPerUnit = map.cameraState.metersPerDp(),
                 ),
             )
         }
@@ -216,9 +232,12 @@ fun MapboxTransitMap(
     LaunchedEffect(tracking, mapView) { camera.applyTracking(tracking) }
 
     // the only place the live region is pushed back out — a continuous feedback
-    // loop between camera and state would fight every gesture
+    // loop between camera and state would fight every gesture. Settling on camera
+    // changes as well as map idle: while following the puck the map keeps
+    // repainting and may never report idle, which left clusters from the zoom
+    // before the locate animation on screen
     LaunchedEffect(mapState) {
-        mapState.mapIdleEvents.collect {
+        merge(mapState.mapIdleEvents, mapState.cameraChangedEvents).collect {
             throttle.afterIdle(CAMERA_IDLE_DEBOUNCE_MS) {
                 camera.currentRegion()?.let(onRegionChange)
                 recluster()
@@ -495,10 +514,21 @@ private class CameraBridge {
             )
         }
     }
-}
 
-private fun followPuckOptions(bearing: FollowPuckViewportStateBearing) =
-    FollowPuckViewportStateOptions.Builder().bearing(bearing).pitch(0.0).build()
+    private fun followPuckOptions(bearing: FollowPuckViewportStateBearing) =
+        FollowPuckViewportStateOptions.Builder()
+            .bearing(bearing)
+            .pitch(0.0)
+            .zoom(locateZoom())
+            .build()
+
+    /** The zoom that fits [LOCATE_SPAN_METERS] across the screen. */
+    private fun locateZoom(): Double {
+        val latitude = map?.cameraState?.center?.latitude() ?: ClujCenter.latitude
+        val width = logicalWidth().takeIf { it > 0 } ?: return DEFAULT_LOCATE_ZOOM
+        return log2(METERS_PER_DP_AT_ZOOM_0 * cos(Math.toRadians(latitude)) * width / LOCATE_SPAN_METERS)
+    }
+}
 
 private fun MapRegion.cornerPoints() = listOf(
     Coordinate(center.latitude - latitudeSpan / 2, center.longitude - longitudeSpan / 2).toPoint(),

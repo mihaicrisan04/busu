@@ -34,7 +34,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,8 +53,11 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -170,6 +172,14 @@ private val DialMotion = tween<Float>(DS.Motion.QuickMillis, easing = EaseOut)
 /** How far below the top edge results dissolve — roughly the status-bar strip. */
 private val TopFade = 64.dp
 
+private val QueryBarHeight = 48.dp
+
+/** Results are fully gone from the query bar's vertical middle down... */
+private val BottomFadeTail = QueryBarHeight / 2 + DS.Space.s
+
+/** ...having dissolved over this much above it. */
+private val BottomFade = 72.dp
+
 /** A downward flick this fast tucks the dial regardless of distance. */
 private const val DialFlingDpPerSecond = 500f
 
@@ -221,12 +231,12 @@ private fun SearchContent(
         Box(Modifier.weight(1f).topFade(Busu.colors.screen, TopFade)) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().bottomFade(),
                 contentPadding = PaddingValues(
                     start = DS.Space.l,
                     end = DS.Space.l,
                     top = DS.Space.l + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
-                    bottom = DS.Space.l,
+                    bottom = BottomFadeTail + BottomFade + DS.Space.s,
                 ),
                 verticalArrangement = Arrangement.spacedBy(DS.Space.s),
             ) {
@@ -243,42 +253,42 @@ private fun SearchContent(
                     lineCards(matches, "results", onSelectLine)
                 }
             }
+            QueryBar(
+                query = query,
+                dialHidden = dialHidden,
+                onClear = { onQueryChange("") },
+                onTap = { dialHidden = false },
+                onDrag = { translation ->
+                    if (dialHidden) {
+                        if (translation < -with(density) { DialRaisePull.toPx() }) {
+                            dialHidden = false
+                            raisedByDrag = true
+                        }
+                    } else if (dialHeight > 0 && !raisedByDrag) {
+                        val drag = translation.coerceAtLeast(0f)
+                        val pastBreakpoint = drag > dialHeight / 2f
+                        if (pastBreakpoint != dragPastBreakpoint) {
+                            dragPastBreakpoint = pastBreakpoint
+                            haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                        }
+                        scope.launch { dialReveal.snapTo(1f - (drag / dialHeight).coerceAtMost(1f)) }
+                    }
+                },
+                onDragEnd = { velocity ->
+                    if (!dialHidden && !raisedByDrag) {
+                        val flungDown = velocity > with(density) { DialFlingDpPerSecond.dp.toPx() }
+                        if (dragPastBreakpoint || flungDown) {
+                            dialHidden = true
+                        } else {
+                            scope.launch { dialReveal.animateTo(1f, DialMotion) }
+                        }
+                    }
+                    dragPastBreakpoint = false
+                    raisedByDrag = false
+                },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
-        HorizontalDivider(color = Busu.colors.cardBorder)
-        QueryBar(
-            query = query,
-            dialHidden = dialHidden,
-            onClear = { onQueryChange("") },
-            onTap = { dialHidden = false },
-            onDrag = { translation ->
-                if (dialHidden) {
-                    if (translation < -with(density) { DialRaisePull.toPx() }) {
-                        dialHidden = false
-                        raisedByDrag = true
-                    }
-                } else if (dialHeight > 0 && !raisedByDrag) {
-                    val drag = translation.coerceAtLeast(0f)
-                    val pastBreakpoint = drag > dialHeight / 2f
-                    if (pastBreakpoint != dragPastBreakpoint) {
-                        dragPastBreakpoint = pastBreakpoint
-                        haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                    }
-                    scope.launch { dialReveal.snapTo(1f - (drag / dialHeight).coerceAtMost(1f)) }
-                }
-            },
-            onDragEnd = { velocity ->
-                if (!dialHidden && !raisedByDrag) {
-                    val flungDown = velocity > with(density) { DialFlingDpPerSecond.dp.toPx() }
-                    if (dragPastBreakpoint || flungDown) {
-                        dialHidden = true
-                    } else {
-                        scope.launch { dialReveal.animateTo(1f, DialMotion) }
-                    }
-                }
-                dragPastBreakpoint = false
-                raisedByDrag = false
-            },
-        )
         // the slot shrinks with the reveal while the pad stays anchored to its
         // top: keys track the finger 1:1, the overflow clips at the bottom edge,
         // and the freed height goes back to the results live
@@ -319,6 +329,27 @@ private fun Modifier.topFade(color: Color, height: Dp): Modifier = drawWithConte
 }
 
 /**
+ * Results dissolve into the query bar floating over their bottom edge. A real
+ * alpha mask rather than a colour wash, so it reads the same in both themes.
+ */
+private fun Modifier.bottomFade(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val tail = BottomFadeTail.toPx()
+        val fadeEnd = size.height - tail
+        val fadeStart = fadeEnd - BottomFade.toPx()
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to Color.Black,
+                1f to Color.Transparent,
+                startY = fadeStart,
+                endY = fadeEnd,
+            ),
+            blendMode = BlendMode.DstIn,
+        )
+    }
+
+/**
  * Tapping the bar raises a hidden dial; dragging it moves the dial like the
  * system keyboard. Translation is measured in root coordinates: the bar itself
  * moves with the shrinking layout, so a local-space delta would feed back into
@@ -332,10 +363,11 @@ private fun QueryBar(
     onTap: () -> Unit,
     onDrag: (translation: Float) -> Unit,
     onDragEnd: (velocity: Float) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var barTop by remember { mutableFloatStateOf(0f) }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -361,7 +393,10 @@ private fun QueryBar(
                     onDrag(rootY - startY)
                 }
             }
-            .padding(horizontal = DS.Space.l, vertical = DS.Space.m),
+            // the bottom inset stays inside the hit area: rows faded out beneath
+            // the bar must never catch a tap
+            .padding(start = DS.Space.l, end = DS.Space.l, bottom = DS.Space.s)
+            .height(QueryBarHeight),
         contentAlignment = Alignment.Center,
     ) {
         Text(

@@ -77,18 +77,24 @@ class VehicleClusterEngine(
     /** How far past the viewport we still render, as a fraction of it on each edge
      *  (0.5 → a viewport-and-a-half). Keeps clusters stable across small pans. */
     private val cullMargin: Double = 0.5,
+    /** Ground metres per screen unit below which nothing clusters (~100 m across
+     *  the screen): at street level every bus reads on its own. */
+    private val soloBelowMetersPerUnit: Double = 0.3,
 ) {
     /**
      * @param viewport the visible screen rect.
      * @param selectedId an item that must stay a solo dot — pulled out of clustering
      *   entirely, and kept even when it would otherwise cull, so the selected bus is
      *   never hidden inside a bubble.
+     * @param metersPerUnit ground metres per screen unit under the current camera;
+     *   below [soloBelowMetersPerUnit] every visible item comes back solo.
      */
     fun <T : ClusterItem> clusterItems(
         items: List<T>,
         projection: Projection,
         viewport: ScreenRect,
         selectedId: String? = null,
+        metersPerUnit: Double? = null,
     ): List<ClusterNode<T>> {
         if (clusterRadius <= 0 || viewport.width <= 0 || viewport.height <= 0) {
             return items.map { ClusterNode.Solo(it) }
@@ -107,6 +113,11 @@ class VehicleClusterEngine(
             .map { it to projection.toScreen(it.lat, it.lon) }
             .filter { (_, point) -> point in visible }
             .toList()
+
+        if (metersPerUnit != null && metersPerUnit < soloBelowMetersPerUnit) {
+            return points.map { ClusterNode.Solo(it.first) } +
+                listOfNotNull(selected?.let { ClusterNode.Solo(it) })
+        }
 
         val taken = BooleanArray(points.size)
         val nodes = mutableListOf<ClusterNode<T>>()

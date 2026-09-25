@@ -1,28 +1,18 @@
 package com.mihaicrisan.busucluj.feature.map.sheet
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
-import com.mihaicrisan.busucluj.design.DS
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -43,33 +33,17 @@ fun StationSheet(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var scrolled by remember(stopId) { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = DS.Space.l, end = DS.Space.m, top = DS.Space.s),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
-        ) {
-            Text(
-                text = stationName,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            IconButton(onClick = onClose) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_sheet_close),
-                    contentDescription = stringResource(R.string.sheet_close),
-                )
-            }
+        SheetHeader(scrolled = scrolled, onClose = onClose) {
+            SheetTitle(stationName, Modifier.weight(1f))
         }
         StopArrivalsView(
             stopId = stopId,
             arrivalsFor = arrivalsFor,
             onSelectArrival = onArrivalPicked,
             contentPadding = sheetContentPadding(),
+            onScrolledChange = { scrolled = it },
         )
     }
 }

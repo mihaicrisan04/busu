@@ -6,42 +6,53 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,16 +69,11 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import kotlinx.coroutines.launch
 
-private val Green = Color(0xFF34C759)
-private val Red = Color(0xFFFF3B30)
-private val Blue = Color(0xFF0A84FF)
-private val Gray = Color(0xFF8E8E93)
-private val Teal = Color(0xFF30B0C7)
-private val Purple = Color(0xFFAF52DE)
+private enum class SettingsPage { Root, VinereaVerde }
 
 /**
- * The settings surface — grouped, minimal, and presented by the host inside a
- * sheet, so it only asks to be closed. Preferences are device-local
+ * The settings destination — a plain list under a collapsing large title, with
+ * the Vinerea Verde reminder on its own sub-page. Preferences are device-local
  * ([UserSettings]); enabling the reminder asks for notifications first and stays
  * off if that is refused.
  */
@@ -82,7 +88,6 @@ fun SettingsScreen(
     val context = LocalContext.current
     val appearance by settings.appearance.collectAsStateWithLifecycle(Appearance.SYSTEM)
     val vinereaVerde by settings.vinereaVerdeEnabled.collectAsStateWithLifecycle(false)
-    val floatingLabels by settings.floatingButtonLabels.collectAsStateWithLifecycle(true)
     val detailedMarkers by settings.detailedBusMarkers.collectAsStateWithLifecycle(false)
 
     fun enable(on: Boolean) {
@@ -97,17 +102,19 @@ fun SettingsScreen(
     SettingsContent(
         appearance = appearance,
         vinereaVerdeEnabled = vinereaVerde,
-        floatingLabelsEnabled = floatingLabels,
         detailedMarkersEnabled = detailedMarkers,
         onAppearanceChange = { scope.launch { settings.setAppearance(it) } },
         onDetailedMarkersChange = { scope.launch { settings.setDetailedBusMarkers(it) } },
-        onFloatingLabelsChange = { scope.launch { settings.setFloatingButtonLabels(it) } },
         onVinereaVerdeChange = { on ->
             when {
                 !on -> enable(false)
                 context.canPostNotifications() -> enable(true)
                 else -> requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+        },
+        onReplayOnboarding = {
+            scope.launch { settings.setOnboarded(false) }
+            onClose()
         },
         onClose = onClose,
         modifier = modifier,
@@ -118,29 +125,80 @@ fun SettingsScreen(
 private fun SettingsContent(
     appearance: Appearance,
     vinereaVerdeEnabled: Boolean,
-    floatingLabelsEnabled: Boolean,
     detailedMarkersEnabled: Boolean,
     onAppearanceChange: (Appearance) -> Unit,
     onDetailedMarkersChange: (Boolean) -> Unit,
-    onFloatingLabelsChange: (Boolean) -> Unit,
     onVinereaVerdeChange: (Boolean) -> Unit,
+    onReplayOnboarding: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var page by rememberSaveable { mutableStateOf(SettingsPage.Root) }
+    BackHandler(enabled = page != SettingsPage.Root) { page = SettingsPage.Root }
+
+    AnimatedContent(
+        targetState = page,
+        modifier = modifier.background(Busu.colors.screen),
+        transitionSpec = {
+            val forward = targetState == SettingsPage.VinereaVerde
+            slideInHorizontally { if (forward) it else -it / 3 } togetherWith
+                slideOutHorizontally { if (forward) -it / 3 else it }
+        },
+        label = "settings page",
+    ) { current ->
+        when (current) {
+            SettingsPage.Root -> RootPage(
+                appearance = appearance,
+                detailedMarkersEnabled = detailedMarkersEnabled,
+                onAppearanceChange = onAppearanceChange,
+                onDetailedMarkersChange = onDetailedMarkersChange,
+                onOpenVinereaVerde = { page = SettingsPage.VinereaVerde },
+                onReplayOnboarding = onReplayOnboarding,
+                onClose = onClose,
+            )
+
+            SettingsPage.VinereaVerde -> VinereaVerdePage(
+                enabled = vinereaVerdeEnabled,
+                onEnabledChange = onVinereaVerdeChange,
+                onBack = { page = SettingsPage.Root },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RootPage(
+    appearance: Appearance,
+    detailedMarkersEnabled: Boolean,
+    onAppearanceChange: (Appearance) -> Unit,
+    onDetailedMarkersChange: (Boolean) -> Unit,
+    onOpenVinereaVerde: () -> Unit,
+    onReplayOnboarding: () -> Unit,
+    onClose: () -> Unit,
+) {
     val context = LocalContext.current
-    Column(modifier = modifier.fillMaxWidth().background(Busu.colors.screen).statusBarsPadding()) {
-        TitleBar(onClose = onClose)
-        Column(
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = DS.Space.l)
-                .padding(bottom = DS.Space.xl),
-            verticalArrangement = Arrangement.spacedBy(DS.Space.l),
-        ) {
-            SettingsSection(title = stringResource(R.string.settings_section_map)) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = Busu.colors.screen,
+        topBar = {
+            LargeTopAppBar(
+                title = { Text(stringResource(R.string.settings_title)) },
+                navigationIcon = { BackButton(onClose) },
+                // the collapsed bar lifts onto the card surface once rows scroll under it
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Busu.colors.screen,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                ),
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { padding ->
+        LazyColumn(contentPadding = padding) {
+            section(R.string.settings_section_map) {
                 SwitchRow(
                     icon = SettingsIcons.Bus,
-                    tint = Purple,
                     title = stringResource(R.string.settings_detailed_markers),
                     subtitle = stringResource(R.string.settings_detailed_markers_subtitle),
                     checked = detailedMarkersEnabled,
@@ -148,181 +206,244 @@ private fun SettingsContent(
                 )
             }
 
-            SettingsSection(
-                title = stringResource(R.string.settings_section_appearance),
-                footer = stringResource(R.string.settings_appearance_footer),
-            ) {
-                Column(
-                    modifier = Modifier.padding(DS.Space.card),
-                    verticalArrangement = Arrangement.spacedBy(DS.Space.m),
-                ) {
-                    RowLabel(
-                        icon = SettingsIcons.Contrast,
-                        tint = MaterialTheme.colorScheme.primary,
-                        title = stringResource(R.string.settings_appearance),
-                    )
-                    AppearancePicker(selected = appearance, onSelect = onAppearanceChange)
-                }
-                RowDivider()
-                SwitchRow(
-                    icon = SettingsIcons.Capsule,
-                    tint = Teal,
-                    title = stringResource(R.string.settings_floating_labels),
-                    subtitle = stringResource(R.string.settings_floating_labels_subtitle),
-                    checked = floatingLabelsEnabled,
-                    onCheckedChange = onFloatingLabelsChange,
-                )
+            section(R.string.settings_section_appearance) {
+                ThemeRow(selected = appearance, onSelect = onAppearanceChange)
             }
 
-            SettingsSection(
-                title = stringResource(R.string.settings_section_notifications),
-                footer = stringResource(R.string.settings_vinerea_verde_footer),
-            ) {
-                SwitchRow(
+            section(R.string.settings_section_notifications) {
+                SettingsRow(
                     icon = SettingsIcons.Leaf,
-                    tint = Green,
-                    title = stringResource(R.string.settings_vinerea_verde),
-                    subtitle = stringResource(R.string.settings_vinerea_verde_subtitle),
-                    checked = vinereaVerdeEnabled,
-                    onCheckedChange = onVinereaVerdeChange,
+                    title = stringResource(R.string.settings_vinerea_verde_row),
+                    trailing = SettingsIcons.ChevronRight,
+                    onClick = onOpenVinereaVerde,
                 )
             }
 
-            SettingsSection(title = stringResource(R.string.settings_section_support)) {
-                ActionRow(
-                    icon = SettingsIcons.Bug,
-                    tint = Red,
-                    title = stringResource(R.string.settings_report_bug),
-                    subtitle = stringResource(R.string.settings_report_bug_subtitle),
-                    accessory = SettingsIcons.ChevronRight,
-                    onClick = { context.reportBug() },
+            section(R.string.settings_section_support) {
+                SettingsRow(
+                    icon = SettingsIcons.Help,
+                    title = stringResource(R.string.settings_help),
+                    trailing = SettingsIcons.OpenInNew,
+                    onClick = { context.openUrl(AppLinks.HELP) },
                 )
                 RowDivider()
-                LinkRow(
-                    icon = SettingsIcons.Help,
-                    tint = Blue,
-                    title = stringResource(R.string.settings_get_help),
-                    subtitle = stringResource(R.string.settings_get_help_subtitle),
-                    url = AppLinks.HELP,
+                SettingsRow(
+                    icon = SettingsIcons.Feedback,
+                    title = stringResource(R.string.settings_send_feedback),
+                    trailing = SettingsIcons.OpenInNew,
+                    onClick = { context.sendFeedback() },
                 )
             }
 
-            SettingsSection(title = stringResource(R.string.settings_section_about)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(DS.Space.card),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RowLabel(SettingsIcons.Info, Blue, stringResource(R.string.settings_version), modifier = Modifier.weight(1f))
-                    Text(
-                        text = appVersion(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            section(R.string.settings_section_about) {
+                SettingsRow(
+                    icon = SettingsIcons.Info,
+                    title = stringResource(R.string.settings_version),
+                    value = appVersion(),
+                )
+                RowDivider()
+                SettingsRow(
+                    icon = SettingsIcons.Shield,
+                    title = stringResource(R.string.settings_privacy),
+                    trailing = SettingsIcons.OpenInNew,
+                    onClick = { context.openUrl(AppLinks.PRIVACY) },
+                )
+                RowDivider()
+                SettingsRow(
+                    icon = SettingsIcons.Document,
+                    title = stringResource(R.string.settings_terms),
+                    trailing = SettingsIcons.OpenInNew,
+                    onClick = { context.openUrl(AppLinks.TERMS) },
+                )
+                Footnote(
+                    text = stringResource(R.string.settings_footer_source),
+                    modifier = Modifier.padding(horizontal = DS.Space.l, vertical = DS.Space.s),
+                )
+            }
+
+            if (BuildConfig.DEBUG) {
+                section(R.string.settings_section_debug) {
+                    SettingsRow(
+                        icon = SettingsIcons.Cloud,
+                        title = stringResource(R.string.settings_debug_backend),
+                        value = Uri.parse(BuildConfig.CONVEX_URL).host.orEmpty(),
+                    )
+                    RowDivider()
+                    SettingsRow(
+                        icon = SettingsIcons.Replay,
+                        title = stringResource(R.string.settings_debug_replay_onboarding),
+                        onClick = onReplayOnboarding,
                     )
                 }
-                RowDivider()
-                LinkRow(SettingsIcons.Shield, Green, stringResource(R.string.settings_privacy), url = AppLinks.PRIVACY)
-                RowDivider()
-                LinkRow(SettingsIcons.Document, Gray, stringResource(R.string.settings_terms), url = AppLinks.TERMS)
             }
 
-            Footer()
+            item(key = "signature") {
+                Footnote(
+                    text = stringResource(R.string.settings_signature),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = DS.Space.l),
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TitleBar(onClose: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = DS.Space.s, end = DS.Space.l, top = DS.Space.m, bottom = DS.Space.m),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onClose) {
-            Icon(
-                imageVector = SettingsIcons.ArrowBack,
-                contentDescription = stringResource(R.string.settings_back),
-                tint = MaterialTheme.colorScheme.onBackground,
+private fun VinereaVerdePage(enabled: Boolean, onEnabledChange: (Boolean) -> Unit, onBack: () -> Unit) {
+    Scaffold(
+        containerColor = Busu.colors.screen,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.settings_vinerea_verde_row)) },
+                navigationIcon = { BackButton(onBack) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Busu.colors.screen),
             )
-        }
-        Text(
-            text = stringResource(R.string.settings_title),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-/** Header caption, a grouped card of rows, and an optional explanatory footer. */
-@Composable
-private fun SettingsSection(
-    title: String,
-    modifier: Modifier = Modifier,
-    footer: String? = null,
-    content: @Composable () -> Unit,
-) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(DS.Space.s)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = DS.Space.xs),
-        )
-        val shape = RoundedCornerShape(DS.Radii.card)
+        },
+    ) { padding ->
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(Busu.colors.cardInterior, shape),
+                .padding(padding)
+                .verticalScroll(rememberScrollState()),
         ) {
-            content()
-        }
-        if (footer != null) {
-            Text(
-                text = footer,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = DS.Space.xs),
+            Column(
+                modifier = Modifier.padding(horizontal = DS.Space.l, vertical = DS.Space.s),
+                verticalArrangement = Arrangement.spacedBy(DS.Space.m),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_vinerea_verde_headline),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.settings_vinerea_verde_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            SwitchRow(
+                icon = SettingsIcons.Leaf,
+                title = stringResource(R.string.settings_vinerea_verde),
+                subtitle = stringResource(R.string.settings_vinerea_verde_footer),
+                checked = enabled,
+                onCheckedChange = onEnabledChange,
+                modifier = Modifier.padding(top = DS.Space.s),
             )
         }
     }
 }
 
-/** Flat three-way segmented control — the selected segment is a solid fill. */
 @Composable
-private fun AppearancePicker(selected: Appearance, onSelect: (Appearance) -> Unit) {
-    val track = RoundedCornerShape(DS.Radii.pill)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, track)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Appearance.entries.forEach { option ->
-            val active = option == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(
-                        if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
-                        RoundedCornerShape(DS.Radii.pill - 2.dp),
-                    )
-                    .clickable { onSelect(option) }
-                    .padding(vertical = DS.Space.s),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(option.labelRes),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                    color = if (active) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
+private fun BackButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(imageVector = SettingsIcons.ArrowBack, contentDescription = stringResource(R.string.settings_back))
+    }
+}
+
+/** An Android Settings-style section: a primary-coloured caption over plain rows. */
+private fun LazyListScope.section(titleRes: Int, content: @Composable () -> Unit) {
+    item(key = titleRes) {
+        Column {
+            Text(
+                text = stringResource(titleRes),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = DS.Space.l, top = DS.Space.xl, bottom = DS.Space.s),
+            )
+            content()
         }
     }
+}
+
+/**
+ * One plain row: monochrome icon, title, and either a trailing [value], a
+ * [trailing] glyph, or a custom [trailingContent].
+ */
+@Composable
+private fun SettingsRow(
+    icon: ImageVector,
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    value: String? = null,
+    trailing: ImageVector? = null,
+    onClick: (() -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
+) {
+    ListItem(
+        headlineContent = { Text(title) },
+        modifier = modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        supportingContent = subtitle?.let { { Text(it) } },
+        leadingContent = { Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp)) },
+        trailingContent = trailingContent ?: when {
+            value != null -> {
+                { Text(value, style = MaterialTheme.typography.bodyMedium) }
+            }
+
+            trailing != null -> {
+                { Icon(trailing, contentDescription = null, modifier = Modifier.size(20.dp)) }
+            }
+
+            else -> null
+        },
+        colors = ListItemDefaults.colors(
+            containerColor = Color.Transparent,
+            leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            trailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    )
+}
+
+@Composable
+private fun SwitchRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SettingsRow(
+        icon = icon,
+        title = title,
+        modifier = modifier,
+        subtitle = subtitle,
+        onClick = { onCheckedChange(!checked) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = onCheckedChange) },
+    )
+}
+
+/** "Theme" with the current value trailing; the menu drops from that value. */
+@Composable
+private fun ThemeRow(selected: Appearance, onSelect: (Appearance) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    SettingsRow(
+        icon = SettingsIcons.Contrast,
+        title = stringResource(R.string.settings_theme),
+        onClick = { expanded = true },
+        trailingContent = {
+            Box {
+                Text(stringResource(selected.labelRes), style = MaterialTheme.typography.bodyMedium)
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    Appearance.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(option.labelRes)) },
+                            onClick = {
+                                expanded = false
+                                onSelect(option)
+                            },
+                            trailingIcon = if (option == selected) {
+                                { Icon(SettingsIcons.Check, contentDescription = null) }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
+            }
+        },
+    )
 }
 
 private val Appearance.labelRes: Int
@@ -332,143 +453,22 @@ private val Appearance.labelRes: Int
         Appearance.DARK -> R.string.settings_appearance_dark
     }
 
-/** Leading icon + title, with the small descriptive subtitle in the plain font. */
-@Composable
-private fun RowLabel(
-    icon: ImageVector,
-    tint: Color,
-    title: String,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(DS.Space.m),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SwitchRow(
-    icon: ImageVector,
-    tint: Color,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(DS.Space.card),
-        horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RowLabel(icon, tint, title, Modifier.weight(1f), subtitle)
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = tint),
-        )
-    }
-}
-
-@Composable
-private fun ActionRow(
-    icon: ImageVector,
-    tint: Color,
-    title: String,
-    accessory: ImageVector,
-    onClick: () -> Unit,
-    subtitle: String? = null,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(DS.Space.card),
-        horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RowLabel(icon, tint, title, Modifier.weight(1f), subtitle)
-        Icon(
-            imageVector = accessory,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.outline,
-            modifier = Modifier.size(16.dp),
-        )
-    }
-}
-
-@Composable
-private fun LinkRow(
-    icon: ImageVector,
-    tint: Color,
-    title: String,
-    url: String,
-    subtitle: String? = null,
-) {
-    val context = LocalContext.current
-    ActionRow(icon, tint, title, SettingsIcons.OpenInNew, { context.openUrl(url) }, subtitle)
-}
-
 @Composable
 private fun RowDivider() {
-    HorizontalDivider(modifier = Modifier.padding(start = 48.dp), color = Busu.colors.cardBorder)
+    HorizontalDivider(modifier = Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
-private fun Footer() {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = DS.Space.l),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(DS.Space.xs),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(54.dp)
-                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(DS.Radii.badge)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_mode_bus),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(26.dp),
-            )
-        }
-        Spacer(Modifier.height(DS.Space.xs))
-        Text(
-            text = stringResource(R.string.settings_footer_name),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            text = stringResource(R.string.settings_footer_source),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = stringResource(R.string.settings_footer_credit),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline,
-        )
-    }
+private fun Footnote(text: String, modifier: Modifier = Modifier, textAlign: TextAlign? = null) {
+    Text(
+        text = text,
+        modifier = modifier,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = textAlign,
+    )
 }
 
-@Composable
 private fun appVersion() = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
 
 private object AppLinks {
@@ -481,11 +481,10 @@ private fun Context.openUrl(url: String) {
     runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 }
 
-private fun Context.reportBug() {
-    val version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${getString(R.string.settings_report_bug_email)}"))
-        .putExtra(Intent.EXTRA_SUBJECT, getString(R.string.settings_report_bug_email_subject))
-        .putExtra(Intent.EXTRA_TEXT, getString(R.string.settings_report_bug_email_body, version))
+private fun Context.sendFeedback() {
+    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${getString(R.string.settings_feedback_email)}"))
+        .putExtra(Intent.EXTRA_SUBJECT, getString(R.string.settings_feedback_email_subject))
+        .putExtra(Intent.EXTRA_TEXT, getString(R.string.settings_feedback_email_body, appVersion()))
     runCatching { startActivity(intent) }
 }
 
@@ -500,17 +499,15 @@ private fun SettingsScreenPreview() {
     BusuTheme {
         var appearance by remember { mutableStateOf(Appearance.SYSTEM) }
         var reminder by remember { mutableStateOf(true) }
-        var labels by remember { mutableStateOf(true) }
         var detailed by remember { mutableStateOf(false) }
         SettingsContent(
             appearance = appearance,
             vinereaVerdeEnabled = reminder,
-            floatingLabelsEnabled = labels,
             detailedMarkersEnabled = detailed,
             onAppearanceChange = { appearance = it },
             onDetailedMarkersChange = { detailed = it },
-            onFloatingLabelsChange = { labels = it },
             onVinereaVerdeChange = { reminder = it },
+            onReplayOnboarding = {},
             onClose = {},
         )
     }
