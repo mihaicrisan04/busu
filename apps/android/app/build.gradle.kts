@@ -6,11 +6,22 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
-val localProps = Properties().apply {
-    val f = rootProject.file("local.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
+fun loadProperties(name: String): Properties? =
+    rootProject.file(name).takeIf { it.exists() }?.let { f ->
+        Properties().apply { f.inputStream().use { load(it) } }
+    }
+
+val localProps = loadProperties("local.properties") ?: Properties()
+val keystoreProps = loadProperties("keystore.properties")
+
+val mapboxToken: String = localProps.getProperty("MAPBOX_ACCESS_TOKEN")?.takeIf { it.isNotBlank() }
+    ?: providers.environmentVariable("MAPBOX_ACCESS_TOKEN").orNull
+    ?: ""
+if (mapboxToken.isBlank()) {
+    logger.warn("MAPBOX_ACCESS_TOKEN missing (local.properties or env): debug builds will show a blank map")
 }
 
 android {
@@ -22,13 +33,20 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
 
-        buildConfigField(
-            "String",
-            "MAPBOX_ACCESS_TOKEN",
-            "\"${localProps.getProperty("MAPBOX_ACCESS_TOKEN") ?: ""}\"",
-        )
+        buildConfigField("String", "MAPBOX_ACCESS_TOKEN", "\"$mapboxToken\"")
+    }
+
+    signingConfigs {
+        if (keystoreProps != null) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildFeatures {
@@ -57,10 +75,25 @@ android {
             buildConfigField("String", "ENVIRONMENT", "\"production\"")
             buildConfigField("String", "CONVEX_URL", "\"https://api.busu-cluj.app\"")
             isMinifyEnabled = true
+            // without keystore.properties the release artifacts come out unsigned
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }
+
+room {
+    schemaDirectory("$projectDir/schemas")
+}
+
+val checkReleaseMapboxToken by tasks.registering {
+    val tokenPresent = mapboxToken.isNotBlank()
+    doLast {
+        check(tokenPresent) { "MAPBOX_ACCESS_TOKEN is missing: a release build would ship a blank map" }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseMapboxToken) }
 
 dependencies {
     implementation(platform(libs.compose.bom))
@@ -85,6 +118,8 @@ dependencies {
     implementation("dev.convex:android-convexmobile:${libs.versions.convex.get()}@aar") {
         isTransitive = true
     }
+    // convex pulls JNA 5.14, whose x86_64 libjnidispatch.so isn't 16 KB page aligned
+    implementation("${libs.jna.get()}@aar")
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
