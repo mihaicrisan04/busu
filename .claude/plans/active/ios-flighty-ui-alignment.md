@@ -223,6 +223,34 @@ Adopt "semibold title / grey one-line subtitle / trailing …" for route sheet s
 - Check the peek detent 220 vs Flighty's ~200; make sure the header + banner fit the peek.
 - `presentationCornerRadius` is the iOS 26 default; leave it.
 
+### P9 — Search tab: dial pad + query bar (researched 2026-09-25)
+
+**Why it feels off** (`Views/DialPad.swift`, `Views/SearchView.swift`):
+
+- Keys have no surface: `DialKey` fills with `systemGroupedBackground`, the page colour, so the pad is bare digits in a grid. HIG Buttons: "Prefer buttons that have a discernible background shape and fill." Every Apple keypad (Phone, passcode, Calculator) is filled keys on the page.
+- Press state is only the `.plain` label dim; HIG: "Always include a press state for a custom button."
+- The pad is an opaque block under a hard `Divider()`; the results list stops dead instead of scrolling under the input surface.
+- The query bar is bare 24pt text ("Type a line"), not a field. Flighty's entry point is a grey rounded search field ("Search to add flights") and then the system keyboard.
+- The letter row (5 keys at a fixed 52pt) uses a different key width than the 3-column digit grid.
+- On iOS 26 the opaque pad sits directly on the floating glass tab bar: a heavy bottom slab.
+
+**Options**
+
+| | (a) Filled keys on the page | (b) Keyboard mimic: tray + white keys | (c) Liquid Glass keys over the list |
+|---|---|---|---|
+| HIG | Best fit ("discernible fill"; Phone/passcode idiom) | Allowed, but a second opaque slab above the glass tab bar reads iOS 18 | Weakest: ~17 glass shapes in the content layer, next to the glass tab bar ("use sparingly", "avoid glass on glass") |
+| Perf | none | none | untested at 16+ effects; Apple warns explicitly; needs Reduce Transparency fallback |
+| Feel | native once keys have fill + press state | native only with exact radius/shadow (no published numbers) | striking, but "chrome"; Apple's own iOS 26 numberPad has legibility bugs |
+
+**Direction (recommended): (a) + structure, no glass keys.**
+
+- Key fill `Color.cardInterior` (`secondarySystemGroupedBackground`), pressed `systemFill`; 46pt tall (>= 44 minimum), 8pt gaps, continuous radius 12–14 (or capsule). Glyphs stay SF Rounded 22 medium. Letter row: 5 equal columns spanning the grid width, same fill, secondary label colour so it reads as "prefixes".
+- Query bar becomes a Flighty-style search field: `tertiarySystemFill` rounded 12, magnifying glass, query in bold rounded, `xmark.circle.fill` clear. Field + keypad is the system idiom.
+- Pad pinned as a bottom bar (`safeAreaBar` on iOS 26, `safeAreaInset` on 18) so results scroll under it with the soft scroll-edge effect / `bottomFade`; delete the `Divider`. This gives the "translucent" transition Mihai asked for without glass keys. Pad background stays the page colour (opaque), standard material at most.
+- Glass stays in the navigation layer only (tab bar). `tabBarMinimizeBehavior(.onScrollDown)` optional to free height while scrolling results.
+
+**Sources:** HIG Materials / Buttons / Virtual keyboards; WWDC25 219 + 356; Adopting Liquid Glass; `GlassEffectContainer` docs ("too many effects … can degrade performance"); iOS 26.1 Phone keypad glass (MacRumors 2025-09-22); Flighty help "Using search" (system keyboard, no custom pad); GlassNumPad (12pt radius, 8pt gaps, 16pt side padding).
+
 ### Later / separate plans (not in this plan's scope)
 
 - **Live Activity + Dynamic Island for a tracked bus**, Flighty-style:
@@ -243,6 +271,8 @@ Adopt "semibold title / grey one-line subtitle / trailing …" for route sheet s
 - **P6 partly done.** Arrival rows are plain rows with full-width `Hairline` bottom borders (a `Divider` inside `.overlay` renders vertically — hence the `Hairline` view). ETA as `4m` (`Int.shortMinutes`, RO added) in the line colour, heavy — same voice as the schedules countdown. A timeline rail variant and a green `Color.live` ETA were tried and reverted: green in one place only read as inconsistent; status green should land everywhere live times appear at once, if at all.
 - **Settings redesigned** (subagent, Flighty root/sub-page structure): `.grouped` list with large title collapsing natively, monochrome glyph rows, caps section headers, `Button(role: .close)` X; new `Views/Settings/NotificationSettingsView.swift` (Vinerea Verde page in the "My Flight Alerts" card style). "Done" text button gone everywhere — the X is the one close idiom.
 - **Map:** clustering off below 0.3 m/pt (~100 m across) — committed.
+
+- **P9 done (first pass, on device).** Dial keys are `cardInterior` tiles with a `systemFill` press state, letter row spans the grid, query bar is a `tertiarySystemFill` search field, divider gone (results fade to clear at the field's top border), pad hides inside a clipped full-width slot so every dismissal slides under the tab bar edge. Mihai: "very workable". Next: list runs under the field and dissolves from its middle.
 
 Open for the next session: P1 (banner + hero block), P3 (stops rail — Mihai disliked a thin grey rail in the arrivals list; keep the Transit-style thick purple rail idea in mind), P4, P5, P7, P8; badge A/B verdict; commit the header work once Mihai signs off.
 
