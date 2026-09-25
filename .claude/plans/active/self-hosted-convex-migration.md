@@ -158,6 +158,8 @@ The previous draft said to run `tranzy/initShapes:default`. That export does not
 
 **Use `tranzy/shapes:fetchShapes` with `insertOnly: true` instead** (`convex/tranzy/shapes.ts:8`): 243 batches of 500 pure inserts, no reads. Set `ACTIONS_USER_TIMEOUT_SECS` generously on the backend service since one action holds the whole 121k-row response and drives all batches sequentially.
 
+> Superseded (2026-09-25, `mihai/backend-sync-diff-and-prune`): `insertOnly` and `initShapes` are gone. `fetchShapes` now mirrors whole shapes per batch (one index read per shape), so a plain run is already cheap on an empty table.
+
 ### Env vars needed on each instance
 
 From `convex/tranzy/lib.ts:21-55` and `convex/auth.config.ts`, the cloud dev deployment has exactly: `TRANZY_API_BASE_URL`, `TRANZY_API_KEY`, `TRANZY_AGENCY_ID`, `CLERK_JWT_ISSUER_DOMAIN` (dormant placeholder, auth parked). `convex env list` still works against the disabled deployment, so these can be piped from old to new without ever printing a value.
@@ -272,7 +274,7 @@ bunx convex run tranzy/routes:fetchRoutes
 bunx convex run tranzy/stops:fetchStops
 bunx convex run tranzy/trips:fetchTrips
 bunx convex run tranzy/stopTimes:fetchStopTimes
-bunx convex run tranzy/shapes:fetchShapes '{"insertOnly": true}'   # ~5 min, 243 batches
+bunx convex run tranzy/shapes:fetchShapes                         # per-shape mirror, ~60 batches
 bunx convex run ctp/schedules:fetchSchedules                        # scrape, needs routes
 ```
 
