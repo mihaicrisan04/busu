@@ -27,8 +27,9 @@ covers the SwiftUI/UIKit idioms and the component catalog. Token sources:
 - `Color.cardBorder` — a notch darker than the interior; shows through the
   bevel frame as a soft border.
 - System colours in use: `.systemGroupedBackground` (screen),
-  `.systemGray6` (pills/chips), `.systemGray4` (inactive dots), `.yellow`
-  (favourite star), `.white` (text on coloured badges).
+  `.systemGray6` (pills/chips), `.systemGray4` (inactive dots),
+  `.systemFill` (pressed dial key),
+  `.yellow` (favourite star), `.white` (text on coloured badges).
 - `litCard(cornerRadius:shadow:)` — the lit-edge rim (white top → clear →
   black bottom; dark 0.18/0.04, light 0.5/0.08; shadow radius 5, y 2,
   black 0.15). For cards/surfaces only — never on buttons.
@@ -51,7 +52,7 @@ covers the SwiftUI/UIKit idioms and the component catalog. Token sources:
 | `StopsSection` + timeline | `Views/Components/StopsSection.swift`, `Views/StopsView.swift` | Transit-style stops rail (thick coloured rail, white dots, connecting-route chips). |
 | `TimetableView` | `Views/TimetableView.swift` | Day-tabbed hour/minutes grid; full day, past dimmed, next highlighted. |
 | `LeadInSubtitle` | `Views/Components/LeadInSubtitle.swift` | "The next [chip] leaves at:" section lead-ins. |
-| `DialPad` / `DialKey` | `Views/DialPad.swift` | Phone-style line keypad. |
+| `DialPad` / `DialKey` | `Views/DialPad.swift` | Phone-style line keypad: bare 26pt glyphs on the page in 52pt cells, a `systemFill` tile only while pressed, function glyphs secondary. |
 | Empty states | everywhere | `ContentUnavailableView` — never an endless spinner. |
 
 (`LineBadge`, `InfoPill`, `StopRow`, `ScheduleSection` are gone — replaced by the

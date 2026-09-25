@@ -116,17 +116,69 @@ struct GlassCapsule: ViewModifier {
     }
 }
 
-/// Floating button group: a vertical stack of actions on one Liquid Glass
-/// rounded surface (iOS 26), material + soft shadow earlier — the native
-/// grouped-controls look (à la Maps).
-struct GlassGroup: ViewModifier {
-    func body(content: Content) -> some View {
+/// One-physical-pixel separator line. Unlike `Divider`, it's always horizontal
+/// and always full width, so it's safe as a row's bottom border in an overlay.
+struct Hairline: View {
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        Rectangle()
+            .fill(.separator)
+            .frame(maxWidth: .infinity)
+            .frame(height: 1 / displayScale)
+    }
+}
+
+/// Groups neighbouring glass surfaces so they sample consistently on iOS 26
+/// (glass can't sample other glass); a plain passthrough earlier.
+struct GlassRow<Content: View>: View {
+    var spacing: CGFloat = DS.Space.s
+    @ViewBuilder let content: Content
+
+    var body: some View {
         if #available(iOS 26, *) {
-            content.glassEffect(.regular.interactive(), in: .rect(cornerRadius: DS.Radii.cardFrame))
+            GlassEffectContainer(spacing: spacing) { content }
         } else {
             content
-                .background(.regularMaterial, in: .rect(cornerRadius: DS.Radii.cardFrame))
-                .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
+        }
+    }
+}
+
+extension View {
+    /// Dissolve the bottom of scroll content towards (never to) transparency:
+    /// the fade starts `height` points above the scroll view's edge and keeps
+    /// going through the bottom safe area, so rows are at their faintest right
+    /// where they leave the sheet — the search list's top fade, mirrored.
+    func bottomFade(_ height: CGFloat, floor: Double = 0.3) -> some View {
+        scrollClipDisabled()
+            .mask {
+                GeometryReader { geo in
+                    let overhang = geo.safeAreaInsets.bottom
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(
+                            colors: [.black, .black.opacity(floor)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: height + overhang)
+                    }
+                    .padding(.bottom, -overhang)
+                }
+            }
+    }
+
+    /// Circular glass button on iOS 26; material circle below it — the floating
+    /// control idiom for sheet-header actions and map controls. Monochrome glyph
+    /// (set `.tint`), no accent cast from the content beneath.
+    @ViewBuilder
+    func glassCircleButton() -> some View {
+        if #available(iOS 26, *) {
+            buttonStyle(.glass).buttonBorderShape(.circle)
+        } else {
+            background(.regularMaterial, in: .circle)
+                .overlay(Circle().strokeBorder(.primary.opacity(0.06)))
+                .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
         }
     }
 }

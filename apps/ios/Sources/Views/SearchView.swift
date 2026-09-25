@@ -36,35 +36,22 @@ struct SearchView: View {
     /// roughly the status-bar strip.
     private let statusBarFade: CGFloat = 64
 
+    private let queryBarHeight: CGFloat = 48
+    /// The query bar floats over the list's bottom edge, this far above the pad.
+    private let queryBarInset = DS.Space.s
+    /// Rows run under the query bar and dissolve over this distance, reaching
+    /// nothing at the bar's middle — the list slides under the query and is gone.
+    private let bottomFade: CGFloat = 72
+    /// Where the fade lands: the bar's lower half plus its inset stay fully clear.
+    private var fadeTail: CGFloat {
+        queryBarHeight / 2 + queryBarInset
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             results
-            Divider()
-            queryBar
-            if !dialHidden {
-                DialPad(
-                    letterKeys: letterKeys,
-                    onKey: { query.append($0) },
-                    onDelete: {
-                        if !query.isEmpty {
-                            query.removeLast()
-                        }
-                    },
-                    onDismiss: {
-                        withAnimation(dialAnimation) { dialHidden = true }
-                    }
-                )
-                .padding(.horizontal)
-                .padding(.bottom, DS.Space.s)
-                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { dialHeight = $0 }
-                // the slot shrinks with the drag while the pad stays anchored to
-                // its top: keys track the finger 1:1 (layout already moves the
-                // slot down), the overflow clips at the bottom edge, and the
-                // freed height goes back to the results live
-                .frame(height: dialHeight == 0 ? nil : max(dialHeight - dialDrag, 0), alignment: .top)
-                .clipped()
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+                .overlay(alignment: .bottom) { queryBar }
+            dialSlot
         }
         .background(Color(.systemGroupedBackground))
         .onChange(of: query) { _, newValue in
@@ -91,7 +78,41 @@ struct SearchView: View {
         .fontDesign(.rounded)
     }
 
-    // MARK: - Results (headerless — rows clip at the top safe-area edge)
+    // MARK: - Dial slot
+
+    /// The pad lives in a slot that clips at the tab bar edge. Hiding it — by
+    /// drag, chevron or scroll — shrinks the slot while the pad stays anchored
+    /// to its top, so the keys always slide under the edge instead of drifting
+    /// across the glass tab bar; the freed height goes back to the results live.
+    private var dialSlot: some View {
+        ZStack(alignment: .top) {
+            if !dialHidden {
+                DialPad(
+                    letterKeys: letterKeys,
+                    onKey: { query.append($0) },
+                    onDelete: {
+                        if !query.isEmpty {
+                            query.removeLast()
+                        }
+                    },
+                    onDismiss: {
+                        withAnimation(dialAnimation) { dialHidden = true }
+                    }
+                )
+                .padding(.horizontal)
+                .padding(.bottom, DS.Space.s)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { dialHeight = $0 }
+                .transition(.identity)
+            }
+        }
+        // full width even while empty — otherwise the slot widens from zero as
+        // the pad appears and every key stretches in sideways
+        .frame(maxWidth: .infinity)
+        .frame(height: dialHidden || dialHeight == 0 ? nil : max(dialHeight - dialDrag, 0), alignment: .top)
+        .clipped()
+    }
+
+    // MARK: - Results (headerless — rows fade out at both edges)
 
     private var results: some View {
         ScrollView {
@@ -109,7 +130,8 @@ struct SearchView: View {
                     cards(matches, section: "results")
                 }
             }
-            .padding()
+            .padding([.horizontal, .top])
+            .padding(.bottom, fadeTail + bottomFade + DS.Space.s)
         }
         .frame(maxHeight: .infinity)
         .onScrollPhaseChange { _, newPhase, context in
@@ -120,16 +142,23 @@ struct SearchView: View {
         }
         .scrollClipDisabled()
         // rows keep drawing above the top edge — under the status bar — and
-        // dissolve there instead of hard-clipping; the mask re-clips every
-        // other edge
+        // dissolve there instead of hard-clipping; at the bottom they fade out
+        // under the query bar and are gone by its middle
         .mask {
             VStack(spacing: 0) {
                 LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
                     .frame(height: statusBarFade)
                 Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: bottomFade)
+                Color.clear
+                    .frame(height: fadeTail)
             }
             .padding(.top, -statusBarFade)
         }
+        // unclipped rows keep being laid out under the query bar, the pad and
+        // the tab bar; the mask hides them but doesn't stop taps — this does
+        .contentShape(.rect)
     }
 
     /// Favourites also appear under "All lines", so a bare routeId would repeat
@@ -158,12 +187,15 @@ struct SearchView: View {
 
     // MARK: - Query bar
 
+    /// The query as free text on the page — no box — floating over the list's
+    /// bottom edge, where the rows have already dissolved beneath it.
     private var queryBar: some View {
         Text(query.isEmpty ? String(localized: "Type a line") : query)
             .font(.system(size: 24, weight: .semibold, design: .rounded))
             .foregroundStyle(query.isEmpty ? .secondary : .primary)
             .padding(.horizontal, 44)
             .frame(maxWidth: .infinity)
+            .frame(height: queryBarHeight)
             .overlay(alignment: .trailing) {
                 if !query.isEmpty {
                     Button { query = "" } label: {
@@ -175,7 +207,7 @@ struct SearchView: View {
                 }
             }
             .padding(.horizontal)
-            .padding(.vertical, 12)
+            .padding(.bottom, queryBarInset)
             .contentShape(.rect)
             .onTapGesture {
                 withAnimation(dialAnimation) { dialHidden = false }

@@ -153,8 +153,14 @@ struct TransitMapView: UIViewRepresentable {
             }
         }
 
+        /// How much city sits across the screen after a locate: street level,
+        /// a few blocks around you, not the whole neighbourhood.
+        private static let locateSpanMeters: CLLocationDistance = 500
+
         /// Circular glass button that cycles user tracking none → follow →
-        /// follow-with-heading, mirroring the system tracking button.
+        /// follow-with-heading, mirroring the system tracking button. Entering
+        /// a follow mode also zooms right in on the fix — follow alone keeps
+        /// whatever zoom the map had.
         func makeLocationButton(for map: MKMapView) -> UIButton {
             var config: UIButton.Configuration
             if #available(iOS 26, *) {
@@ -181,6 +187,14 @@ struct TransitMapView: UIViewRepresentable {
                 case .none: next = .follow
                 case .follow: next = .followWithHeading
                 default: next = .none
+                }
+                if next != .none, let fix = map.userLocation.location {
+                    let region = MKCoordinateRegion(
+                        center: fix.coordinate,
+                        latitudinalMeters: Self.locateSpanMeters,
+                        longitudinalMeters: Self.locateSpanMeters
+                    )
+                    map.setRegion(region, animated: true)
                 }
                 map.setUserTrackingMode(next, animated: true)
             }, for: .touchUpInside)

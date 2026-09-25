@@ -132,7 +132,7 @@ struct MapScreen: View {
         }
         .tint(.primary)
         .controlSize(.small)
-        .settingsGlass()
+        .glassCircleButton()
         .accessibilityLabel("Settings")
     }
 
@@ -185,21 +185,6 @@ struct MapScreen: View {
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             // dismiss only via the sheet's X button (drag still resizes between detents)
             .interactiveDismissDisabled()
-        }
-    }
-}
-
-private extension View {
-    /// Circular glass button on iOS 26; material circle below it. Monochrome
-    /// glyph (no accent tint, no translucent blue cast from the map).
-    @ViewBuilder
-    func settingsGlass() -> some View {
-        if #available(iOS 26, *) {
-            buttonStyle(.glass).buttonBorderShape(.circle)
-        } else {
-            background(.regularMaterial, in: .circle)
-                .overlay(Circle().strokeBorder(.primary.opacity(0.06)))
-                .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
         }
     }
 }

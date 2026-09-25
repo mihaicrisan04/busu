@@ -35,6 +35,11 @@ struct VehicleClusterEngine {
     /// markers that would visually touch collapse.
     var clusterRadius: Double = 76
 
+    /// Zoomed in past this (metres of ground per screen point) nothing clusters:
+    /// at street level riders want every bus as its own marker even when two
+    /// share a stop. 0.3 m/pt is roughly a hundred metres across the screen.
+    var soloBelowMetersPerPoint: Double = 0.3
+
     /// How far past the visible rect we still render, as a fraction of the rect
     /// on each edge (0.5 → render a viewport-and-a-half). Keeps clusters stable
     /// as the user pans a little without re-fetching off-screen vehicles.
@@ -77,8 +82,20 @@ struct VehicleClusterEngine {
             .sorted { $0.id < $1.id }
             .map { (vehicle: $0, point: MKMapPoint($0.coordinate)) }
 
-        var taken = [Bool](repeating: false, count: points.count)
         var items: [ClusterItem] = []
+
+        // close enough to read the streets → every bus on its own
+        let centerLatitude = MKMapPoint(x: mapRect.midX, y: mapRect.midY).coordinate.latitude
+        let metersPerPoint = 1 / (zoomScale * MKMapPointsPerMeterAtLatitude(centerLatitude))
+        if metersPerPoint < soloBelowMetersPerPoint {
+            items = points.map { .vehicle($0.vehicle) }
+            if let selected {
+                items.append(.vehicle(selected))
+            }
+            return items
+        }
+
+        var taken = [Bool](repeating: false, count: points.count)
 
         for i in points.indices where !taken[i] {
             taken[i] = true
