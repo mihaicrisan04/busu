@@ -36,35 +36,15 @@ struct SearchView: View {
     /// roughly the status-bar strip.
     private let statusBarFade: CGFloat = 64
 
+    /// Rows dissolve fully by the query field's top border, so the list reads
+    /// as running under the keyboard — no divider, no gap.
+    private let bottomFade: CGFloat = 72
+
     var body: some View {
         VStack(spacing: 0) {
             results
-            Divider()
             queryBar
-            if !dialHidden {
-                DialPad(
-                    letterKeys: letterKeys,
-                    onKey: { query.append($0) },
-                    onDelete: {
-                        if !query.isEmpty {
-                            query.removeLast()
-                        }
-                    },
-                    onDismiss: {
-                        withAnimation(dialAnimation) { dialHidden = true }
-                    }
-                )
-                .padding(.horizontal)
-                .padding(.bottom, DS.Space.s)
-                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { dialHeight = $0 }
-                // the slot shrinks with the drag while the pad stays anchored to
-                // its top: keys track the finger 1:1 (layout already moves the
-                // slot down), the overflow clips at the bottom edge, and the
-                // freed height goes back to the results live
-                .frame(height: dialHeight == 0 ? nil : max(dialHeight - dialDrag, 0), alignment: .top)
-                .clipped()
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+            dialSlot
         }
         .background(Color(.systemGroupedBackground))
         .onChange(of: query) { _, newValue in
@@ -91,7 +71,41 @@ struct SearchView: View {
         .fontDesign(.rounded)
     }
 
-    // MARK: - Results (headerless — rows clip at the top safe-area edge)
+    // MARK: - Dial slot
+
+    /// The pad lives in a slot that clips at the tab bar edge. Hiding it — by
+    /// drag, chevron or scroll — shrinks the slot while the pad stays anchored
+    /// to its top, so the keys always slide under the edge instead of drifting
+    /// across the glass tab bar; the freed height goes back to the results live.
+    private var dialSlot: some View {
+        ZStack(alignment: .top) {
+            if !dialHidden {
+                DialPad(
+                    letterKeys: letterKeys,
+                    onKey: { query.append($0) },
+                    onDelete: {
+                        if !query.isEmpty {
+                            query.removeLast()
+                        }
+                    },
+                    onDismiss: {
+                        withAnimation(dialAnimation) { dialHidden = true }
+                    }
+                )
+                .padding(.horizontal)
+                .padding(.bottom, DS.Space.s)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { dialHeight = $0 }
+                .transition(.identity)
+            }
+        }
+        // full width even while empty — otherwise the slot widens from zero as
+        // the pad appears and every key stretches in sideways
+        .frame(maxWidth: .infinity)
+        .frame(height: dialHidden || dialHeight == 0 ? nil : max(dialHeight - dialDrag, 0), alignment: .top)
+        .clipped()
+    }
+
+    // MARK: - Results (headerless — rows fade out at both edges)
 
     private var results: some View {
         ScrollView {
@@ -109,7 +123,8 @@ struct SearchView: View {
                     cards(matches, section: "results")
                 }
             }
-            .padding()
+            .padding([.horizontal, .top])
+            .padding(.bottom, bottomFade + DS.Space.s)
         }
         .frame(maxHeight: .infinity)
         .onScrollPhaseChange { _, newPhase, context in
@@ -120,13 +135,15 @@ struct SearchView: View {
         }
         .scrollClipDisabled()
         // rows keep drawing above the top edge — under the status bar — and
-        // dissolve there instead of hard-clipping; the mask re-clips every
-        // other edge
+        // dissolve there instead of hard-clipping; at the bottom they fade
+        // towards (never to) transparency where they meet the query field
         .mask {
             VStack(spacing: 0) {
                 LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
                     .frame(height: statusBarFade)
                 Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: bottomFade)
             }
             .padding(.top, -statusBarFade)
         }
@@ -158,31 +175,44 @@ struct SearchView: View {
 
     // MARK: - Query bar
 
+    /// The query as a search field — grey rounded fill, magnifier, the typed
+    /// line in bold — sitting on the pad like the field above a keyboard.
     private var queryBar: some View {
-        Text(query.isEmpty ? String(localized: "Type a line") : query)
-            .font(.system(size: 24, weight: .semibold, design: .rounded))
-            .foregroundStyle(query.isEmpty ? .secondary : .primary)
-            .padding(.horizontal, 44)
-            .frame(maxWidth: .infinity)
-            .overlay(alignment: .trailing) {
-                if !query.isEmpty {
-                    Button { query = "" } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.title3)
-                            .foregroundStyle(.secondary)
-                    }
-                    .accessibilityLabel("Clear")
+        HStack(spacing: DS.Space.s) {
+            Image(systemName: "magnifyingglass")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.secondary)
+            if query.isEmpty {
+                Text("Type a line")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(query)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.primary)
+            }
+            Spacer(minLength: 0)
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
                 }
+                .accessibilityLabel("Clear")
             }
-            .padding(.horizontal)
-            .padding(.vertical, 12)
-            .contentShape(.rect)
-            .onTapGesture {
-                withAnimation(dialAnimation) { dialHidden = false }
-            }
-            .gesture(dialDragGesture)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint("Shows the keypad")
+        }
+        .padding(.horizontal, DS.Space.m)
+        .frame(height: 48)
+        .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: DS.Radii.badge))
+        .padding(.horizontal)
+        .padding(.bottom, DS.Space.s)
+        .contentShape(.rect)
+        .onTapGesture {
+            withAnimation(dialAnimation) { dialHidden = false }
+        }
+        .gesture(dialDragGesture)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Shows the keypad")
     }
 
     /// Drag the query bar to move the dial like the system keyboard: down past

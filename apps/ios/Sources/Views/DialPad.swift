@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Phone-style keypad for dialing a line. Digits in a 3-wide grid; the non-digit
-/// prefixes Cluj uses (B, M, N, P, S) sit centered above. Big tap targets; the
-/// parent fires haptics off the query change.
+/// Phone-style keypad for dialing a line: filled keys straight on the page, the
+/// way the Phone and passcode pads do it. Digits in a 3-wide grid; the non-digit
+/// prefixes Cluj uses (B, M, N, P, S) as a full-width row above. The parent
+/// fires haptics off the query change.
 struct DialPad: View {
     let letterKeys: [String]
     let onKey: (String) -> Void
@@ -11,21 +12,20 @@ struct DialPad: View {
     /// occupying the otherwise empty bottom-left cell.
     let onDismiss: () -> Void
 
+    private let gap = DS.Space.s
+
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: gap) {
             if !letterKeys.isEmpty {
-                // centered row — VStack's default alignment centers it against the
-                // full-width digit grid below
-                HStack(spacing: 8) {
+                HStack(spacing: gap) {
                     ForEach(letterKeys, id: \.self) { key in
                         DialKey(label: key) { onKey(key) }
-                            .frame(width: 52)
                     }
                 }
             }
             // eager Grid, not LazyVGrid — the pad must animate in/out as one
             // unit; lazy cells pop in row by row mid-transition
-            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+            Grid(horizontalSpacing: gap, verticalSpacing: gap) {
                 GridRow { digit(1); digit(2); digit(3) }
                 GridRow { digit(4); digit(5); digit(6) }
                 GridRow { digit(7); digit(8); digit(9) }
@@ -45,6 +45,8 @@ struct DialPad: View {
     }
 }
 
+/// One key: a card-coloured tile that darkens under the finger, no glyph dim.
+/// Function keys (glyphs) take the secondary colour so the digits stay loudest.
 private struct DialKey: View {
     /// Compact key height — the dial stays one-thumb friendly while leaving the
     /// results list meaningfully more room.
@@ -65,19 +67,32 @@ private struct DialKey: View {
             Group {
                 if let systemImage {
                     Image(systemName: systemImage)
+                        .foregroundStyle(.secondary)
                 } else {
                     Text(label ?? "")
+                        .foregroundStyle(.primary)
                 }
             }
             .font(.system(size: 22, weight: .medium, design: .rounded))
-            .foregroundStyle(.primary)
             .frame(maxWidth: .infinity)
             .frame(height: Self.height)
-            // match the keypad's own background in every theme (they coincide in
-            // light; this keeps dark just as clean instead of standing out)
-            .background(Color(.systemGroupedBackground), in: .rect(cornerRadius: 14))
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DialKeyStyle())
+    }
+}
+
+private struct DialKeyStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background {
+                RoundedRectangle(cornerRadius: DS.Radii.badge)
+                    .fill(Color.cardInterior)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: DS.Radii.badge)
+                            .fill(Color(.systemFill))
+                            .opacity(configuration.isPressed ? 1 : 0)
+                    }
+            }
     }
 }
