@@ -156,7 +156,7 @@ struct MapScreen: View {
             RouteSheet(
                 selection: selection,
                 source: .map,
-                route: mapVM.selectedLocalRoute,
+                route: mapVM.selectedRoute,
                 bundle: mapVM.bundle,
                 vehicle: mapVM.selectedVehicle,
                 directionStops: mapVM.directionStops,

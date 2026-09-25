@@ -42,7 +42,7 @@ final class SchedulesViewModel: ObservableObject {
 
     /// Per-line fallback (cache-first) — only fires for rows the bulk load
     /// didn't cover, i.e. when it failed or a route has no matching row yet.
-    func load(route: LocalRoute) async {
+    func load(route: Route) async {
         let id = route.routeId
         guard !loaded.contains(id), !inFlight.contains(id), let repository else { return }
         inFlight.insert(id)

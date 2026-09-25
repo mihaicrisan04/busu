@@ -164,7 +164,7 @@ struct SearchView: View {
     /// Favourites also appear under "All lines", so a bare routeId would repeat
     /// inside the one LazyVStack — duplicate identities make lazy rows vanish
     /// while scrolling. The section prefix keeps every row id unique.
-    private func cards(_ routes: [LocalRoute], section: String) -> some View {
+    private func cards(_ routes: [Route], section: String) -> some View {
         ForEach(routes.map { CardEntry(id: "\(section)-\($0.routeId)", route: $0) }) { entry in
             LineCard(route: entry.route) { selected = RouteSelection(route: entry.route) }
         }
@@ -172,7 +172,7 @@ struct SearchView: View {
 
     private struct CardEntry: Identifiable {
         let id: String
-        let route: LocalRoute
+        let route: Route
     }
 
     private var noMatches: some View {
@@ -249,11 +249,11 @@ struct SearchView: View {
 
     // MARK: - Matching
 
-    private var favoriteRoutes: [LocalRoute] {
+    private var favoriteRoutes: [Route] {
         favorites.favorites.compactMap { repository.route(for: $0.routeId) }
     }
 
-    private var matches: [LocalRoute] {
+    private var matches: [Route] {
         let base = repository.routes.sorted {
             $0.shortName.localizedStandardCompare($1.shortName) == .orderedAscending
         }

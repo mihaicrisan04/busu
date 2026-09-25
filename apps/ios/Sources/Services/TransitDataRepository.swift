@@ -12,8 +12,8 @@ final class TransitDataRepository: ObservableObject {
 
     // MARK: - Local Data (SwiftData)
 
-    @Published var routes: [LocalRoute] = []
-    @Published var routeMap: [Int: LocalRoute] = [:]
+    @Published var routes: [Route] = []
+    @Published var routeMap: [Int: Route] = [:]
 
     /// All physical stops, fetched once per session — backs the map's station
     /// layer. Static reference data; an in-memory cache is enough.
@@ -74,7 +74,7 @@ final class TransitDataRepository: ObservableObject {
         routeMap = Dictionary(uniqueKeysWithValues: fetched.map { ($0.routeId, $0) })
     }
 
-    func route(for routeId: Int) -> LocalRoute? {
+    func route(for routeId: Int) -> Route? {
         routeMap[routeId]
     }
 

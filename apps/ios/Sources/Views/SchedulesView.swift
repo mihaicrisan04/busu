@@ -96,7 +96,7 @@ struct SchedulesView: View {
         .sensoryFeedback(.selection, trigger: showNotRunning)
     }
 
-    private func rows(_ routes: [LocalRoute]) -> some View {
+    private func rows(_ routes: [Route]) -> some View {
         ForEach(routes, id: \.routeId) { route in
             ScheduleRouteRow(
                 route: route,
@@ -118,11 +118,11 @@ struct SchedulesView: View {
             .padding(.bottom, DS.Space.s)
     }
 
-    private var favoriteRoutes: [LocalRoute] {
+    private var favoriteRoutes: [Route] {
         sortedBySoonest(repository.routes.filter { favorites.favoriteIds.contains($0.routeId) })
     }
 
-    private var otherRoutes: [LocalRoute] {
+    private var otherRoutes: [Route] {
         sortedBySoonest(repository.routes.filter { !favorites.favoriteIds.contains($0.routeId) })
     }
 
@@ -130,9 +130,9 @@ struct SchedulesView: View {
     /// ahead today stay on the board; the rest (no timetable, or finished for the
     /// day) collapse behind the "Not running today" toggle. Unloaded lines count
     /// as running so the board doesn't jump while summaries stream in.
-    private var partitionedOthers: (running: [LocalRoute], notRunning: [LocalRoute]) {
+    private var partitionedOthers: (running: [Route], notRunning: [Route]) {
         let now = Date().minutesOfDay
-        func isDone(_ route: LocalRoute) -> Bool {
+        func isDone(_ route: Route) -> Bool {
             guard vm.isLoaded(route.routeId) else { return false }
             let directions = vm.summaries[route.routeId]?.directions ?? []
             return !directions.contains { $0.next(after: now) != nil }
@@ -146,9 +146,9 @@ struct SchedulesView: View {
     /// Soonest next departure first; lines with nothing left today (or no
     /// service) sink to the bottom. Alphabetical within ties, so the order is
     /// stable before summaries load and among the sunk rows.
-    private func sortedBySoonest(_ routes: [LocalRoute]) -> [LocalRoute] {
+    private func sortedBySoonest(_ routes: [Route]) -> [Route] {
         let now = Date().minutesOfDay
-        func next(_ route: LocalRoute) -> Int? {
+        func next(_ route: Route) -> Int? {
             vm.summaries[route.routeId]?.directions
                 .compactMap { $0.next(after: now)?.minutesOfDay }
                 .min()

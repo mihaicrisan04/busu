@@ -27,7 +27,7 @@ struct RouteSheet: View {
     let selection: RouteSelection
     /// The entry point — decides whether stops or the timetable lead.
     let source: RoutePresentation
-    let route: LocalRoute?
+    let route: Route?
     let bundle: RouteBundle?
     let vehicle: Vehicle?
     /// Stops per directionId — one entry for a live bus, both for a route view.
@@ -68,7 +68,7 @@ struct RouteSheet: View {
     init(
         selection: RouteSelection,
         source: RoutePresentation,
-        route: LocalRoute?,
+        route: Route?,
         bundle: RouteBundle?,
         vehicle: Vehicle?,
         directionStops: [Int: [PlainStopWithTime]],
