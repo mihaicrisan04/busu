@@ -36,14 +36,21 @@ struct SearchView: View {
     /// roughly the status-bar strip.
     private let statusBarFade: CGFloat = 64
 
-    /// Rows dissolve fully by the query field's top border, so the list reads
-    /// as running under the keyboard — no divider, no gap.
+    private let queryBarHeight: CGFloat = 48
+    /// The query bar floats over the list's bottom edge, this far above the pad.
+    private let queryBarInset = DS.Space.s
+    /// Rows run under the query bar and dissolve over this distance, reaching
+    /// nothing at the bar's middle — the list slides under the query and is gone.
     private let bottomFade: CGFloat = 72
+    /// Where the fade lands: the bar's lower half plus its inset stay fully clear.
+    private var fadeTail: CGFloat {
+        queryBarHeight / 2 + queryBarInset
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             results
-            queryBar
+                .overlay(alignment: .bottom) { queryBar }
             dialSlot
         }
         .background(Color(.systemGroupedBackground))
@@ -124,7 +131,7 @@ struct SearchView: View {
                 }
             }
             .padding([.horizontal, .top])
-            .padding(.bottom, bottomFade + DS.Space.s)
+            .padding(.bottom, fadeTail + bottomFade + DS.Space.s)
         }
         .frame(maxHeight: .infinity)
         .onScrollPhaseChange { _, newPhase, context in
@@ -135,8 +142,8 @@ struct SearchView: View {
         }
         .scrollClipDisabled()
         // rows keep drawing above the top edge — under the status bar — and
-        // dissolve there instead of hard-clipping; at the bottom they fade
-        // towards (never to) transparency where they meet the query field
+        // dissolve there instead of hard-clipping; at the bottom they fade out
+        // under the query bar and are gone by its middle
         .mask {
             VStack(spacing: 0) {
                 LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
@@ -144,6 +151,8 @@ struct SearchView: View {
                 Color.black
                 LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: bottomFade)
+                Color.clear
+                    .frame(height: fadeTail)
             }
             .padding(.top, -statusBarFade)
         }
@@ -175,44 +184,34 @@ struct SearchView: View {
 
     // MARK: - Query bar
 
-    /// The query as a search field — grey rounded fill, magnifier, the typed
-    /// line in bold — sitting on the pad like the field above a keyboard.
+    /// The query as free text on the page — no box — floating over the list's
+    /// bottom edge, where the rows have already dissolved beneath it.
     private var queryBar: some View {
-        HStack(spacing: DS.Space.s) {
-            Image(systemName: "magnifyingglass")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.secondary)
-            if query.isEmpty {
-                Text("Type a line")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(query)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.primary)
-            }
-            Spacer(minLength: 0)
-            if !query.isEmpty {
-                Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
+        Text(query.isEmpty ? String(localized: "Type a line") : query)
+            .font(.system(size: 24, weight: .semibold, design: .rounded))
+            .foregroundStyle(query.isEmpty ? .secondary : .primary)
+            .padding(.horizontal, 44)
+            .frame(maxWidth: .infinity)
+            .frame(height: queryBarHeight)
+            .overlay(alignment: .trailing) {
+                if !query.isEmpty {
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityLabel("Clear")
                 }
-                .accessibilityLabel("Clear")
             }
-        }
-        .padding(.horizontal, DS.Space.m)
-        .frame(height: 48)
-        .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: DS.Radii.badge))
-        .padding(.horizontal)
-        .padding(.bottom, DS.Space.s)
-        .contentShape(.rect)
-        .onTapGesture {
-            withAnimation(dialAnimation) { dialHidden = false }
-        }
-        .gesture(dialDragGesture)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Shows the keypad")
+            .padding(.horizontal)
+            .padding(.bottom, queryBarInset)
+            .contentShape(.rect)
+            .onTapGesture {
+                withAnimation(dialAnimation) { dialHidden = false }
+            }
+            .gesture(dialDragGesture)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Shows the keypad")
     }
 
     /// Drag the query bar to move the dial like the system keyboard: down past

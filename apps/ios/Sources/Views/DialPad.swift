@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Phone-style keypad for dialing a line: filled keys straight on the page, the
-/// way the Phone and passcode pads do it. Digits in a 3-wide grid; the non-digit
-/// prefixes Cluj uses (B, M, N, P, S) as a full-width row above. The parent
-/// fires haptics off the query change.
+/// Phone-style keypad for dialing a line: bare glyphs straight on the page, a
+/// tile lighting up only under the finger. Digits in a 3-wide grid; the
+/// non-digit prefixes Cluj uses (B, M, N, P, S) as a full-width row above. The
+/// parent fires haptics off the query change.
 struct DialPad: View {
     let letterKeys: [String]
     let onKey: (String) -> Void
@@ -45,12 +45,12 @@ struct DialPad: View {
     }
 }
 
-/// One key: a card-coloured tile that darkens under the finger, no glyph dim.
-/// Function keys (glyphs) take the secondary colour so the digits stay loudest.
+/// One key: a bare glyph with a `systemFill` tile while pressed, no glyph dim.
+/// Function keys (symbols) take the secondary colour so the digits stay loudest.
 private struct DialKey: View {
-    /// Compact key height — the dial stays one-thumb friendly while leaving the
-    /// results list meaningfully more room.
-    static let height: CGFloat = 46
+    /// Key height — HIG's large control size, so the pad is easy to hit
+    /// one-thumbed while still leaving the results list room.
+    static let height: CGFloat = 52
 
     var label: String?
     var systemImage: String?
@@ -73,7 +73,7 @@ private struct DialKey: View {
                         .foregroundStyle(.primary)
                 }
             }
-            .font(.system(size: 22, weight: .medium, design: .rounded))
+            .font(.system(size: 26, weight: .medium, design: .rounded))
             .frame(maxWidth: .infinity)
             .frame(height: Self.height)
             .contentShape(.rect)
@@ -87,12 +87,8 @@ private struct DialKeyStyle: ButtonStyle {
         configuration.label
             .background {
                 RoundedRectangle(cornerRadius: DS.Radii.badge)
-                    .fill(Color.cardInterior)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: DS.Radii.badge)
-                            .fill(Color(.systemFill))
-                            .opacity(configuration.isPressed ? 1 : 0)
-                    }
+                    .fill(Color(.systemFill))
+                    .opacity(configuration.isPressed ? 1 : 0)
             }
     }
 }
