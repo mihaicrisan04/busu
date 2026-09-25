@@ -71,7 +71,7 @@ struct NotificationSettingsView: View {
                     Text("Friday reminder")
                         .fontWeight(.semibold)
                 }
-                Text("Delivered when you leave home on Friday mornings, or at 7:30 if location isn't allowed.")
+                Text("Delivered when you leave home on Friday mornings, or at 7:30 without Always location access.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

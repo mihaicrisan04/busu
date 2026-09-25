@@ -418,13 +418,13 @@
         }
       }
     },
-    "Delivered when you leave home on Friday mornings, or at 7:30 if location isn't allowed." : {
+    "Delivered when you leave home on Friday mornings, or at 7:30 without Always location access." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trimis când pleci de acasă vineri dimineața, sau la 7:30 dacă localizarea nu este permisă."
+            "value" : "Trimis când pleci de acasă vineri dimineața, sau la 7:30 fără localizarea pe „Întotdeauna”."
           }
         }
       }
