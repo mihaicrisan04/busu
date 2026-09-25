@@ -26,7 +26,7 @@ object NotificationService {
     private const val LAST_FIRED_KEY = "friday.lastFired"
 
     /** Re-evaluate the alarm; mirrors iOS `syncFallback`. The enabled flag is
-     *  mirrored into SharedPreferences so [BootReceiver] can read it synchronously. */
+     *  mirrored into SharedPreferences so [RearmReceiver] can read it synchronously. */
     fun sync(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(ENABLED_KEY, enabled).apply()
         resync(context)
@@ -35,12 +35,7 @@ object NotificationService {
     fun resync(context: Context) {
         val enabled = prefs(context).getBoolean(ENABLED_KEY, false)
         val allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
-        val lastFired = prefs(context).getString(LAST_FIRED_KEY, null)
-        if (FridayTrigger.shouldScheduleFallback(enabled, allowed, Instant.now(), lastFired)) {
-            schedule(context)
-        } else {
-            cancel(context)
-        }
+        if (enabled && allowed) schedule(context) else cancel(context)
     }
 
     fun fire(context: Context) {
@@ -60,9 +55,12 @@ object NotificationService {
         }
     }
 
+    /** Inexact but Doze-exempt: lands well inside the 05–12 fire window without
+     *  needing the exact-alarm permission. */
     private fun schedule(context: Context) {
-        val at = FridayTrigger.nextFallback(Instant.now()).toEpochMilli()
-        alarmManager(context).set(AlarmManager.RTC_WAKEUP, at, firePendingIntent(context))
+        val lastFired = prefs(context).getString(LAST_FIRED_KEY, null)
+        val at = FridayTrigger.nextTrigger(Instant.now(), lastFired).toEpochMilli()
+        alarmManager(context).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, firePendingIntent(context))
     }
 
     private fun cancel(context: Context) {

@@ -2,6 +2,7 @@ package com.mihaicrisan.busucluj
 
 import android.app.Application
 import com.mapbox.common.MapboxOptions
+import com.mihaicrisan.busucluj.notifications.NotificationService
 
 class BusuApplication : Application() {
     lateinit var graph: AppGraph
@@ -13,5 +14,6 @@ class BusuApplication : Application() {
             MapboxOptions.accessToken = BuildConfig.MAPBOX_ACCESS_TOKEN
         }
         graph = AppGraph(this)
+        NotificationService.resync(this)
     }
 }

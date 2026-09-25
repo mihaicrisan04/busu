@@ -42,15 +42,9 @@ object FridayTrigger {
         return ZonedDateTime.of(date, fallbackTime, zone).toInstant()
     }
 
-    /**
-     * Keeps the pending fallback in sync with the toggle and current permission.
-     * Re-arming on a Friday that already fired would bring back today's 07:30 delivery;
-     * the next check after midnight restores it.
-     */
-    fun shouldScheduleFallback(
-        enabled: Boolean,
-        notificationsAllowed: Boolean,
-        now: Instant,
-        lastFired: String?,
-    ): Boolean = enabled && notificationsAllowed && lastFired != dayStamp(now)
+    /** When to arm the alarm: the next fallback, skipping a Friday that already fired. */
+    fun nextTrigger(now: Instant, lastFired: String?): Instant {
+        val next = nextFallback(now)
+        return if (dayStamp(next) == lastFired) nextFallback(next) else next
+    }
 }

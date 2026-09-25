@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.notifications
 
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -91,11 +92,42 @@ class FridayTriggerTests {
     }
 
     @Test
-    fun fallbackScheduledOnlyWhenArmedAndUnfired() {
-        val now = date("2026-07-31 08:00")
-        assertTrue(FridayTrigger.shouldScheduleFallback(true, true, now, lastFired = "2026-07-24"))
-        assertFalse(FridayTrigger.shouldScheduleFallback(false, true, now, lastFired = null))
-        assertFalse(FridayTrigger.shouldScheduleFallback(true, false, now, lastFired = null))
-        assertFalse(FridayTrigger.shouldScheduleFallback(true, true, now, lastFired = "2026-07-31"))
+    fun rearmsNextWeekRightAfterFiring() {
+        val firedAt = date("2026-07-31 07:30")
+        val lastFired = FridayTrigger.dayStamp(firedAt)
+        assertEquals(date("2026-08-07 07:30"), FridayTrigger.nextTrigger(firedAt, lastFired))
+        assertEquals(date("2026-08-07 07:30"), FridayTrigger.nextTrigger(date("2026-07-31 09:15"), lastFired))
+    }
+
+    @Test
+    fun skipsTodayWhenAlreadyFiredBeforeFallbackTime() {
+        assertEquals(
+            date("2026-08-07 07:30"),
+            FridayTrigger.nextTrigger(date("2026-07-31 06:00"), lastFired = "2026-07-31"),
+        )
+    }
+
+    @Test
+    fun staleStampDoesNotBlockNextFriday() {
+        assertEquals(
+            date("2026-07-31 07:30"),
+            FridayTrigger.nextTrigger(date("2026-07-31 06:00"), lastFired = "2026-07-24"),
+        )
+        assertEquals(
+            date("2026-07-31 07:30"),
+            FridayTrigger.nextTrigger(date("2026-07-27 12:00"), lastFired = null),
+        )
+    }
+
+    @Test
+    fun weeklyFireLoopKeepsArming() {
+        var alarm = FridayTrigger.nextTrigger(date("2026-07-28 12:00"), lastFired = null)
+        var lastFired: String? = null
+        repeat(4) { week ->
+            assertEquals(date("2026-07-31 07:30").plus(Duration.ofDays(7L * week)), alarm)
+            assertTrue(FridayTrigger.shouldFire(alarm, lastFired))
+            lastFired = FridayTrigger.dayStamp(alarm)
+            alarm = FridayTrigger.nextTrigger(alarm, lastFired)
+        }
     }
 }
