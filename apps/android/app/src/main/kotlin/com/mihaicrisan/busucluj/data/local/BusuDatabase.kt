@@ -25,7 +25,7 @@ class StringListConverter {
         FavoriteRoute::class,
     ],
     version = 1,
-    exportSchema = false,
+    exportSchema = true,
 )
 @TypeConverters(StringListConverter::class)
 abstract class BusuDatabase : RoomDatabase() {
