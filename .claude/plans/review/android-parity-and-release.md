@@ -45,7 +45,7 @@ Bring `apps/android` to feature parity with `apps/ios` as of `ec0c774`, then shi
 21. **Detailed bus markers** setting: `VehiclePinStyle` exists but hardcoded `MINIMAL` at `MapScreen.kt:60`; add pref + row.
 22. **Floating button labels** setting (see 3).
 23. `AppLinks.LIVE = false` (`SettingsScreen.kt:436`) → true; pages are live on busu-cluj.app. Play requires a live privacy policy.
-24. Support email mismatch: iOS `crisanmihai2004@gmail.com`, Android `support@busu-cluj.app` — pick one (unresolved on iOS checklist too).
+24. ~~Support email mismatch~~ — resolved: `crisanmihai2004@gmail.com` on both apps + landing (decided 2026-09-25: `support@busu-cluj.app` bounces (no MX on the domain)). Android feedback mail now matches iOS exactly (subject "Busu Cluj feedback", English `App version:` body in every locale).
 25. Friday footer copy: Android promises fixed 07:30, iOS promises leave-home + fallback. Android has no home inference, so Android copy is actually correct; keep.
 26. Debug rows (replay onboarding) optional.
 
@@ -83,5 +83,5 @@ Port feature-by-feature in the order above (A → B → C → D), one PR per num
 ## Open questions
 
 - litCard on Android: match iOS or stay flat?
-- Support email: which address is canonical?
+- ~~Support email: which address is canonical?~~ — `crisanmihai2004@gmail.com` (see 24).
 - Mapbox token strategy for CI (public restricted token committed vs secret).

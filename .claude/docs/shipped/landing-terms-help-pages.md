@@ -13,9 +13,9 @@
 - `AppLinks.linksLive = true` flipped in `SettingsView.swift` 2026-08-04
   (rides with the in-flight iOS WIP commit); stale comments cleaned up.
 - Still open (tracked in `../../plans/review/app-store-release-checklist.md`):
-  Mihai's read-through of the drafted legal copy, and the support-email
-  decision — landing says `crisanmihai2004@gmail.com`, iOS `AppLinks` says
-  `support@busu-cluj.app`.
+  Mihai's read-through of the drafted legal copy. Support email resolved
+  2026-09-25: `crisanmihai2004@gmail.com` everywhere (`support@busu-cluj.app`
+  bounces, domain has no MX).
 
 ## Goal
 
