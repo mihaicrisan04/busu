@@ -1,6 +1,6 @@
 ---
-name: commits-and-prs
-description: How to write commits and PRs for this repo — message style, Linear-driven branch naming, what to stage together. Use whenever creating a commit, opening/updating a PR, or creating a branch.
+name: busu-cluj-conventions
+description: busu-cluj commit, branch and PR conventions (message style, Linear-driven branch naming, what to stage together). Load alongside the global `commit` skill whenever committing, branching, or opening/updating a PR in this repo.
 ---
 
 # Commits & PRs

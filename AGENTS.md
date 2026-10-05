@@ -35,7 +35,7 @@ cd packages/backend && bunx convex dev   # backend alone
 | Skill | When |
 |---|---|
 | `working-with-plans` | starting, saving, or resuming any non-trivial piece of work |
-| `commits-and-prs` | writing any commit or PR, creating branches |
+| `busu-cluj-conventions` | writing any commit or PR, creating branches |
 | `ios-dev-loop` | building/running/testing/debugging `apps/ios` — never open Xcode for routine work |
 | `convex` (official) | writing any Convex function, schema, or component code |
 | `clerk` (official) | Clerk auth integration work |
