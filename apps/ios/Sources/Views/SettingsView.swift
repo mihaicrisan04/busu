@@ -13,12 +13,14 @@ struct SettingsView: View {
     @AppStorage("appearance") private var appearance: AppAppearance = .system
     @AppStorage("onboarded") private var onboarded = false
     @AppStorage("headerBadgeTile") private var headerBadgeTile = false
+    @AppStorage("pref.showBuyTickets") private var showBuyTickets = true
     @State private var closeFeedback = false
 
     var body: some View {
         NavigationStack {
             List {
                 mapSection
+                linePageSection
                 appearanceSection
                 notificationsSection
                 supportSection
@@ -57,6 +59,21 @@ struct SettingsView: View {
             .settingsRow()
         } header: {
             Text("Map")
+        }
+    }
+
+    private var linePageSection: some View {
+        Section {
+            Toggle(isOn: $showBuyTickets) {
+                rowLabel(
+                    "ticket.fill", "Buy a ticket",
+                    "Show SMS and 24pay ticket shortcuts at the top of each line."
+                )
+            }
+            .tint(Color.forRouteType(11))
+            .settingsRow()
+        } header: {
+            Text("Line page")
         }
     }
 
