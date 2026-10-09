@@ -385,7 +385,7 @@ struct RouteSheet: View {
     private func routeTitle(_ dir: Int, interactive: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Space.xs) {
             routeText(dir)
-                .foregroundStyle(.primary)
+                .foregroundStyle(selection.color)
                 .multilineTextAlignment(.leading)
             if interactive {
                 Image(systemName: "chevron.down")
