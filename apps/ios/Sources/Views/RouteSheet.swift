@@ -55,6 +55,7 @@ struct RouteSheet: View {
 
     /// Header badge A/B (Settings → Debug): filled purple tile vs coloured number.
     @AppStorage("headerBadgeTile") private var headerBadgeTile = false
+    @AppStorage("pref.showBuyTickets") private var showBuyTickets = true
     @State private var closeFeedback = false
     @State private var scrolled = false
     @State private var stopScrolled = false
@@ -183,8 +184,10 @@ struct RouteSheet: View {
     @ViewBuilder
     private var sections: some View {
         let dir = displayDirection
-        buyTicketsSection
-            .padding(.horizontal)
+        if showBuyTickets {
+            buyTicketsSection
+                .padding(.horizontal)
+        }
         timetableSection(dir)
         stopsSection(dir)
             .padding(.horizontal)
@@ -385,7 +388,7 @@ struct RouteSheet: View {
     private func routeTitle(_ dir: Int, interactive: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Space.xs) {
             routeText(dir)
-                .foregroundStyle(.primary)
+                .foregroundStyle(selection.color)
                 .multilineTextAlignment(.leading)
             if interactive {
                 Image(systemName: "chevron.down")
