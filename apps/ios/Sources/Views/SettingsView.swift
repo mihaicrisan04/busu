@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Settings sheet, Flighty-style: a large title that collapses on scroll,
+/// Settings sheet, Flighty-style: an inline title over rows that dissolve under
+/// the bar (like Search and Schedules),
 /// monochrome glyph rows split by hairlines under small caps headers, and one
 /// sub-page per feature that needs explaining. "Detailed bus markers" is
 /// backed by `AppSettings`; appearance is device-local. No accounts by design —
@@ -31,8 +32,11 @@ struct SettingsView: View {
                 signature
             }
             .listStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .toolbarTopFade()
+            .background(Color(.systemGroupedBackground))
             .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     CloseButton {

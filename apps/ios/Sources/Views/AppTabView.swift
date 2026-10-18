@@ -20,9 +20,11 @@ struct AppTabView: View {
         TabView(selection: $selectedTab) {
             Tab("Map", systemImage: "map.fill", value: AppTab.map) {
                 MapScreen(mapVM: mapVM)
+                    .tint(.accentColor)
             }
             Tab("Schedules", systemImage: "clock.fill", value: AppTab.schedules) {
                 SchedulesView(onShowMap: showOnMap)
+                    .tint(.accentColor)
             }
             // News tab hidden until the feature is developed.
             // Tab("News", systemImage: "newspaper.fill", value: AppTab.news) {
@@ -30,8 +32,12 @@ struct AppTabView: View {
             // }
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 SearchView(onShowMap: showOnMap)
+                    .tint(.accentColor)
             }
         }
+        // brand purple for the selected tab only — each tab's content resets to
+        // the app accent so the tint doesn't leak into the screens
+        .tint(Color.forRouteType(11))
         .sensoryFeedback(.selection, trigger: selectedTab)
         .task {
             mapVM.bind(to: repository)

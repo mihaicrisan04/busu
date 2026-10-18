@@ -28,15 +28,12 @@ struct SchedulesView: View {
     @State private var showNotRunning = false
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if repository.routes.isEmpty {
-                    ContentUnavailableView("Loading lines…", systemImage: "clock")
-                } else {
-                    list
-                }
+        Group {
+            if repository.routes.isEmpty {
+                ContentUnavailableView("Loading lines…", systemImage: "clock")
+            } else {
+                list
             }
-            .navigationTitle("Schedules")
         }
         .fullScreenCover(item: $selected) { entry in
             LineDetailView(
@@ -59,6 +56,12 @@ struct SchedulesView: View {
         let (running, notRunning) = partitionedOthers
         return ScrollView {
             LazyVStack(spacing: 0) {
+                Text("Schedules")
+                    .font(.largeTitle.bold())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal)
+                    .padding(.top, DS.Space.s)
+                    .accessibilityAddTraits(.isHeader)
                 if !favoriteRoutes.isEmpty {
                     header("Favorites")
                     rows(favoriteRoutes)
@@ -73,6 +76,10 @@ struct SchedulesView: View {
                 }
             }
         }
+        // headerless like Search: rows dissolve under the status bar instead of
+        // collapsing the title into a navigation bar
+        .topFade()
+        .contentShape(.rect)
     }
 
     private func notRunningToggle(count: Int) -> some View {

@@ -145,6 +145,43 @@ struct GlassRow<Content: View>: View {
 }
 
 extension View {
+    /// Headerless scroll edge: rows keep drawing above the top edge — under the
+    /// status bar — and dissolve over `height` there instead of hard-clipping
+    /// or sliding under a navigation bar. The bottom stays untouched: the mask
+    /// runs on through the bottom safe area so rows still pass under the tab bar.
+    func topFade(_ height: CGFloat = 64) -> some View {
+        scrollClipDisabled()
+            .mask {
+                GeometryReader { geo in
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                            .frame(height: height)
+                        Color.black
+                    }
+                    .padding(.top, -height)
+                    .padding(.bottom, -geo.safeAreaInsets.bottom)
+                }
+            }
+    }
+
+    /// `topFade` for a scroll view under a navigation bar: the bar drops its
+    /// background (and iOS 26's edge blur) so rows dissolve beneath its buttons.
+    func toolbarTopFade() -> some View {
+        topFade()
+            .contentShape(.rect)
+            .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+            .topScrollEdgeEffectHidden()
+    }
+
+    @ViewBuilder
+    private func topScrollEdgeEffectHidden() -> some View {
+        if #available(iOS 26, *) {
+            scrollEdgeEffectHidden(true, for: .top)
+        } else {
+            self
+        }
+    }
+
     /// Dissolve the bottom of scroll content towards (never to) transparency:
     /// the fade starts `height` points above the scroll view's edge and keeps
     /// going through the bottom safe area, so rows are at their faintest right
