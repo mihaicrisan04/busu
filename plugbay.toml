@@ -1,0 +1,3 @@
+[servers]
+xcodebuild = true
+convex = true

@@ -20,6 +20,11 @@ batches remain preserved under `archive/2026-08-02-logo-exploration/`.
 
 - `brand-kit/` — F-based app icons, branded feature symbols, onboarding heroes,
   and landing artwork.
+- `landing-mocks/android-phone/` — exploratory Pixel-style frame and temporary
+  Android screenshot composites; not part of the shipping landing bundle.
+- `landing-mocks/android-phone-modern/` — modern thin-bezel Android mockups,
+  including Galaxy S26+ finished composites and a reusable generated frame;
+  also exploratory and not part of the shipping landing bundle.
 
 ## Archive
 
