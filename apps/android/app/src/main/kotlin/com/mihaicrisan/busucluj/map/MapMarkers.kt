@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -71,12 +70,10 @@ object DotStyle {
         @Composable @ReadOnlyComposable
         get() = if (isDark) Color(0xFF333333) else Color.White
 
-    /** Chip background washed with a little line colour — buses on the viewed
-     *  direction. Dark mode needs a stronger dose to read over the dark chip. */
-    @Composable
-    @ReadOnlyComposable
-    fun tintedBackground(color: Color): Color =
-        if (isDark) lerp(Color(0xFF333333), color, 0.3f) else lerp(Color.White, color, 0.18f)
+    /** Line number/glyph of a bus running the other direction than the one viewed. */
+    val offDirectionContent: Color
+        @Composable @ReadOnlyComposable
+        get() = if (isDark) Color(0xFF7A7A7A) else Color(0xFFB3B3B3)
 
     val countBackground: Color
         @Composable @ReadOnlyComposable
@@ -112,8 +109,8 @@ private val MARKER_BLEED = 5.dp
 
 /**
  * A live bus. Unselected it is a neutral chip carrying the line number in the
- * mode colour — washed with that colour when the bus runs the sheet's viewed
- * direction; selected it inverts into a solid mode-coloured chip with white
+ * mode colour — grayed out when the bus runs the other direction than the
+ * sheet's viewed one; selected it inverts into a solid mode-coloured chip with white
  * content and grows — both animated, so a selection change reads as motion.
  */
 @Composable
@@ -121,19 +118,23 @@ fun VehicleChip(
     vehicle: Vehicle,
     style: VehiclePinStyle,
     selected: Boolean,
-    onActiveDirection: Boolean,
+    offDirection: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val mode = transitMode(vehicle.routeType)
     val color = Busu.colors.forMode(mode)
-    val neutral = if (onActiveDirection) DotStyle.tintedBackground(color) else DotStyle.background
+    val neutral = DotStyle.background
     val scale by animateFloatAsState(
         targetValue = if (selected) SELECTED_SCALE else 1f,
         animationSpec = tween(DS.Motion.QuickMillis),
         label = "vehicleChipScale",
     )
     val content by animateColorAsState(
-        targetValue = if (selected) Color.White else color,
+        targetValue = when {
+            selected -> Color.White
+            offDirection -> DotStyle.offDirectionContent
+            else -> color
+        },
         animationSpec = tween(DS.Motion.QuickMillis),
         label = "vehicleChipContent",
     )
@@ -227,7 +228,7 @@ private fun Modifier.semanticLabel(label: String) =
 /**
  * A cluster of buses: their line numbers as overlapping bubbles. Two and three
  * members get hand-placed arrangements; beyond that a loose 2x2 grid whose last
- * slot becomes a "+N" badge. Tinted per bubble, so direction survives stacking
+ * slot becomes a "+N" badge. Grayed per bubble, so direction survives stacking
  * in a mixed cluster.
  */
 @Composable
@@ -284,15 +285,15 @@ private fun BoxScope.ClusterGrid(members: List<Vehicle>, activeTripIds: Set<Stri
 @Composable
 private fun Bubble(vehicle: Vehicle, activeTripIds: Set<String>, size: Dp, x: Dp, y: Dp) {
     val color = Busu.colors.forMode(transitMode(vehicle.routeType))
-    val fill = if (vehicle.tripId in activeTripIds) DotStyle.tintedBackground(color) else DotStyle.background
+    val content = if (vehicle.runsOtherDirection(activeTripIds)) DotStyle.offDirectionContent else color
     Box(
         modifier = Modifier
             .offset(x, y)
             .requiredSize(size)
-            .dotChip(CircleShape, fill),
+            .dotChip(CircleShape, DotStyle.background),
         contentAlignment = Alignment.Center,
     ) {
-        MarkerLabel(vehicle.routeShortName, color, 11.sp)
+        MarkerLabel(vehicle.routeShortName, content, 11.sp)
     }
 }
 
@@ -338,4 +339,12 @@ fun StopChip(
             )
         }
     }
+}
+
+/** Whether this bus runs the other direction than the one the route sheet is
+ *  showing. Never true while the direction is unknown (empty set) or the bus
+ *  reports no trip. */
+internal fun Vehicle.runsOtherDirection(activeTripIds: Set<String>): Boolean {
+    val trip = tripId ?: return false
+    return activeTripIds.isNotEmpty() && trip !in activeTripIds
 }

@@ -85,8 +85,8 @@ data class MapUiState(
      *  route view. */
     val activeDirection: Int get() = bundle?.activeTrip?.directionId ?: 0
 
-    /** Trips running the direction the sheet is showing — the map tints those
-     *  buses' chips with the line colour. Empty (no tinting) until the bundle
+    /** Trips running the direction the sheet is showing — the map grays out
+     *  every other bus on the line. Empty (nothing grayed) until the bundle
      *  arrives or when nothing is selected. */
     val activeDirectionTripIds: Set<String>
         get() {

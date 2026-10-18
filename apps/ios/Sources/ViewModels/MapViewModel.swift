@@ -118,9 +118,9 @@ final class MapViewModel: ObservableObject {
         return all.filter { $0.routeId == selection.routeId }
     }
 
-    /// Trip ids running the direction the sheet is showing — the map tints
-    /// those buses' chips with the line colour. Empty (no tinting) until the
-    /// bundle arrives or when nothing is selected.
+    /// Trip ids running the direction the sheet is showing — the map grays out
+    /// every other bus on the line. Empty (nothing grayed) until the bundle
+    /// arrives or when nothing is selected.
     var activeDirectionTripIds: Set<String> {
         guard selection != nil, let bundle else { return [] }
         let dir = routeShapes.first(where: \.isActive)?.directionId

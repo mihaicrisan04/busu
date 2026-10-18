@@ -299,7 +299,7 @@ fun MapboxTransitMap(
                             vehicle = solo,
                             style = vehiclePinStyle,
                             selected = solo.id == selectedVehicleId,
-                            onActiveDirection = solo.tripId in activeDirectionTripIds,
+                            offDirection = solo.runsOtherDirection(activeDirectionTripIds),
                             modifier = fade.noRippleClickable { onVehicleTap(solo) },
                         )
                     } else {
