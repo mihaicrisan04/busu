@@ -24,6 +24,7 @@ struct NotificationSettingsView: View {
             .padding(.horizontal, DS.Space.l)
             .padding(.top, DS.Space.s)
         }
+        .toolbarTopFade()
         .safeAreaInset(edge: .bottom) {
             privacyNote
                 .padding(.horizontal, DS.Space.l)
