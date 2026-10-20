@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        Telemetry.start()
         UNUserNotificationCenter.current().delegate = self
         if launchOptions?[.location] != nil
             || UserDefaults.standard.bool(forKey: NotificationService.enabledKey) {
@@ -24,5 +25,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         willPresent _: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .sound, .list]
+    }
+
+    func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if response.notification.request.identifier.hasPrefix(NotificationService.idPrefix) {
+            Telemetry.track(.fridayReminderOpened)
+        }
     }
 }

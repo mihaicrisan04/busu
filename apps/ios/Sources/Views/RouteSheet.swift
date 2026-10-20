@@ -139,7 +139,17 @@ struct RouteSheet: View {
         .animation(.easeInOut(duration: 0.25), value: displayDirection)
         .animation(DS.Motion.snappy, value: selectedStop)
         // map focus + active pin follow the viewed stop (and clear on back)
-        .onChange(of: selectedStop) { _, stop in onFocusStop(stop) }
+        .onChange(of: selectedStop) { _, stop in
+            onFocusStop(stop)
+            if stop != nil {
+                Telemetry.track(.stopViewed(from: .line))
+            }
+        }
+        .onAppear {
+            Telemetry.track(.lineViewed(
+                line: selection.shortName, from: source, liveBus: selection.tappedVehicleId != nil
+            ))
+        }
     }
 
     private var routeContent: some View {

@@ -48,7 +48,11 @@ final class TransitDataRepository: ObservableObject {
 
     // MARK: - Vehicle Subscription
 
+    /// Launch → first buses on the map: the wait every session starts with.
+    private var firstBusesTiming: Telemetry.Timing?
+
     private func startVehicleSubscription() {
+        firstBusesTiming = Telemetry.startTiming("first buses on map", operation: "ui.load")
         subscriptionTask = Task {
             while !Task.isCancelled {
                 do {
@@ -56,9 +60,13 @@ final class TransitDataRepository: ObservableObject {
                         .subscribe(to: "queries:liveVehicles", yielding: [Vehicle].self)
                         .values {
                         vehicles = update
+                        if !update.isEmpty {
+                            firstBusesTiming?.finish()
+                            firstBusesTiming = nil
+                        }
                     }
                 } catch {
-                    print("❌ Vehicle subscription failed: \(error)")
+                    Telemetry.report(error, "vehicles.subscribe")
                 }
                 guard !Task.isCancelled else { break }
                 try? await Task.sleep(for: .seconds(2))
@@ -85,7 +93,7 @@ final class TransitDataRepository: ObservableObject {
         do {
             allStops = try await convex.action("actions:getAllStops", with: [:])
         } catch {
-            print("❌ Failed to fetch all stops: \(error)")
+            Telemetry.report(error, "stops.fetchAll")
         }
     }
 
@@ -104,7 +112,7 @@ final class TransitDataRepository: ObservableObject {
             }
             return try await convex.action("actions:getRouteBundle", with: args)
         } catch {
-            print("❌ Failed to fetch route bundle: \(error)")
+            Telemetry.report(error, "route.bundle")
             return nil
         }
     }
@@ -129,7 +137,7 @@ final class TransitDataRepository: ObservableObject {
             await syncManager.cacheSchedule(routeShortName, rows: rows)
             return rows
         } catch {
-            print("❌ Failed to fetch schedule: \(error)")
+            Telemetry.report(error, "route.schedule")
             return await syncManager.getCachedSchedule(routeShortName)
         }
     }
@@ -144,7 +152,7 @@ final class TransitDataRepository: ObservableObject {
                 with: ["serviceDay": serviceDay]
             )
         } catch {
-            print("❌ Failed to fetch day schedules: \(error)")
+            Telemetry.report(error, "schedules.day")
             return []
         }
     }
@@ -168,7 +176,7 @@ final class TransitDataRepository: ObservableObject {
                     stopRoutesCache[row.stopId] = row.routes
                 }
             } catch {
-                print("❌ Failed to fetch stop routes: \(error)")
+                Telemetry.report(error, "stops.routes")
             }
         }
         return Dictionary(uniqueKeysWithValues: stopIds.compactMap { id in

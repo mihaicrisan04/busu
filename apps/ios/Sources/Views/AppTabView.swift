@@ -39,6 +39,7 @@ struct AppTabView: View {
         // the app accent so the tint doesn't leak into the screens
         .tint(Color.forRouteType(11))
         .sensoryFeedback(.selection, trigger: selectedTab)
+        .onChange(of: selectedTab) { _, tab in Telemetry.track(.tabViewed(tab)) }
         .task {
             mapVM.bind(to: repository)
             repository.start()

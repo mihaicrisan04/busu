@@ -122,6 +122,8 @@ struct OnboardingView: View {
     }
 
     private func finish() {
+        let granted = location.status == .authorizedWhenInUse || location.status == .authorizedAlways
+        Telemetry.track(.onboardingCompleted(locationGranted: granted))
         onFinish()
     }
 

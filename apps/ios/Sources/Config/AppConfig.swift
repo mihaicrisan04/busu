@@ -27,6 +27,9 @@ enum AppConfig {
         return url
     }()
 
+    static let postHogKey = requiredString("BusuPostHogKey")
+    static let sentryDSN = requiredString("BusuSentryDSN")
+
     private static func requiredString(_ key: String) -> String {
         guard
             let value = Bundle.main.object(forInfoDictionaryKey: key) as? String,

@@ -87,7 +87,7 @@ actor SyncManager {
             routesSyncedAt = Date()
             print("✅ Synced \(routes.count) routes to SwiftData")
         } catch {
-            print("❌ Routes sync failed: \(error)")
+            Telemetry.report(error, "sync.routes")
         }
     }
 
@@ -153,7 +153,7 @@ actor SyncManager {
             try context.save()
             print("✅ Cached \(points.count) shape points for \(shapeId)")
         } catch {
-            print("❌ Shape caching failed: \(error)")
+            Telemetry.report(error, "cache.shape")
         }
 
         return points
@@ -224,7 +224,7 @@ actor SyncManager {
             try context.save()
             print("✅ Cached \(rows.count) schedule rows for \(name)")
         } catch {
-            print("❌ Schedule caching failed: \(error)")
+            Telemetry.report(error, "cache.schedule")
         }
     }
 

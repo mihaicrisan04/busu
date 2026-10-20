@@ -59,6 +59,15 @@ struct SearchView: View {
                 withAnimation(dialAnimation) { dialHidden = false }
             }
         }
+        // a query that stays fruitless for a moment is a line people expect
+        // but can't find — not every keystroke on the way to a real one
+        .task(id: query) {
+            guard !query.isEmpty, !repository.routes.isEmpty, matches.isEmpty else { return }
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled {
+                Telemetry.track(.searchNoResults(query: query))
+            }
+        }
         .fullScreenCover(item: $selected) { selection in
             LineDetailView(
                 selection: selection,
@@ -166,7 +175,10 @@ struct SearchView: View {
     /// while scrolling. The section prefix keeps every row id unique.
     private func cards(_ routes: [Route], section: String) -> some View {
         ForEach(routes.map { CardEntry(id: "\(section)-\($0.routeId)", route: $0) }) { entry in
-            LineCard(route: entry.route) { selected = RouteSelection(route: entry.route) }
+            LineCard(route: entry.route) {
+                selected = RouteSelection(route: entry.route)
+                Telemetry.track(.searchLineSelected(query: query, line: entry.route.shortName))
+            }
         }
     }
 

@@ -10,6 +10,12 @@ packages:
   ConvexMobile:
     url: https://github.com/get-convex/convex-swift
     from: "0.8.1"
+  PostHog:
+    url: https://github.com/PostHog/posthog-ios
+    from: "3.92.0"
+  Sentry:
+    url: https://github.com/getsentry/sentry-cocoa
+    from: "9.30.2"
 
 targets:
   Busu:
@@ -20,6 +26,10 @@ targets:
     dependencies:
       - package: ConvexMobile
         product: ConvexMobile
+      - package: PostHog
+        product: PostHog
+      - package: Sentry
+        product: Sentry
     scheme:
       testTargets:
         - BusuTests
@@ -37,12 +47,18 @@ targets:
         # runtime environment, so this is the only way in
         BusuEnvironment: $(BUSU_ENVIRONMENT)
         BusuConvexURL: $(BUSU_CONVEX_URL)
+        BusuPostHogKey: $(BUSU_POSTHOG_KEY)
+        BusuSentryDSN: $(BUSU_SENTRY_DSN)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mihaicrisan.busucluj
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: 1.0.0
         CURRENT_PROJECT_VERSION: 1
+        # public, write-only client keys (safe to ship); both builds report,
+        # tagged with BUSU_ENVIRONMENT so dev traffic filters out
+        BUSU_POSTHOG_KEY: phc_BES44iWvKUuQfYLGKvstitJjQ7ortUL2JQVxic3d9xj8
+        BUSU_SENTRY_DSN: https://6c66dbbbce5309107ca104afb250d84e@o4512277746024448.ingest.de.sentry.io/4512288220053584
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: YES
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES

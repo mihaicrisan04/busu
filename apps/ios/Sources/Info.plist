@@ -4,6 +4,10 @@
 <dict>
 	<key>BusuConvexURL</key>
 	<string>$(BUSU_CONVEX_URL)</string>
+	<key>BusuPostHogKey</key>
+	<string>$(BUSU_POSTHOG_KEY)</string>
+	<key>BusuSentryDSN</key>
+	<string>$(BUSU_SENTRY_DSN)</string>
 	<key>BusuEnvironment</key>
 	<string>$(BUSU_ENVIRONMENT)</string>
 	<key>CFBundleDevelopmentRegion</key>

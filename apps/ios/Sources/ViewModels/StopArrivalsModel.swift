@@ -28,7 +28,7 @@ final class StopArrivalsModel: ObservableObject {
                     hasLoaded = true
                 }
             } catch {
-                print("❌ Stop arrivals subscription failed: \(error)")
+                Telemetry.report(error, "stop.arrivals")
             }
             if Task.isCancelled {
                 break

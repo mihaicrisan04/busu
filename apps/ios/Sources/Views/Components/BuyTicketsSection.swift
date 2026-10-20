@@ -50,6 +50,7 @@ struct BuyTicketsSection: View {
     /// CTP Cluj SMS ticketing: text the line number to 7479.
     private func openSMS() {
         guard let url = URL(string: "sms:7479&body=\(shortName)") else { return }
+        Telemetry.track(.buyTicketTapped(method: .sms, line: shortName))
         UIApplication.shared.open(url)
     }
 
@@ -59,6 +60,7 @@ struct BuyTicketsSection: View {
         guard let appURL = URL(string: "payby24pay://"),
               let storeURL = URL(string: "https://apps.apple.com/ro/app/24pay/id1282006921")
         else { return }
+        Telemetry.track(.buyTicketTapped(method: .pay24, line: shortName))
         if UIApplication.shared.canOpenURL(appURL) {
             UIApplication.shared.open(appURL)
         } else {

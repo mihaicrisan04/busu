@@ -16,6 +16,7 @@ struct SettingsView: View {
     @AppStorage("headerBadgeTile") private var headerBadgeTile = false
     @AppStorage("pref.showBuyTickets") private var showBuyTickets = true
     @State private var closeFeedback = false
+    @State private var shareUsageData = Telemetry.isEnabled
 
     var body: some View {
         NavigationStack {
@@ -24,6 +25,7 @@ struct SettingsView: View {
                 linePageSection
                 appearanceSection
                 notificationsSection
+                privacySection
                 supportSection
                 aboutSection
                 #if DEBUG
@@ -46,6 +48,20 @@ struct SettingsView: View {
                 }
             }
             .sensoryFeedback(.impact, trigger: closeFeedback)
+            .onChange(of: settings.detailedPins) { _, on in
+                Telemetry.track(.settingChanged(name: "detailed_bus_markers", value: String(on)))
+            }
+            .onChange(of: showBuyTickets) { _, on in
+                Telemetry.track(.settingChanged(name: "show_buy_tickets", value: String(on)))
+            }
+            .onChange(of: appearance) { _, theme in
+                Telemetry.track(.settingChanged(name: "theme", value: theme.rawValue))
+            }
+            // the opt-out itself is the last event sent before going quiet
+            .onChange(of: shareUsageData) { _, on in
+                Telemetry.track(.settingChanged(name: "share_usage_data", value: String(on)))
+                Telemetry.setEnabled(on)
+            }
         }
     }
 
@@ -108,10 +124,26 @@ struct SettingsView: View {
         }
     }
 
+    private var privacySection: some View {
+        Section {
+            Toggle(isOn: $shareUsageData) {
+                rowLabel(
+                    "chart.bar.fill", "Share anonymous usage data",
+                    "Crash reports and anonymous usage help me fix and improve Busu. Never your location or who you are."
+                )
+            }
+            .tint(Color.forRouteType(11))
+            .settingsRow()
+        } header: {
+            Text("Privacy")
+        }
+    }
+
     private var supportSection: some View {
         Section {
             linkRow("questionmark.circle.fill", "Help", url: AppLinks.help)
             Button {
+                Telemetry.track(.feedbackTapped)
                 open(AppLinks.feedback(version: appVersion))
             } label: {
                 rowAction(rowLabel("envelope.fill", "Send feedback"))

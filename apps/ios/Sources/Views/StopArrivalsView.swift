@@ -98,6 +98,7 @@ struct StationArrivalsSheet: View {
             }
         }
         .fontDesign(.rounded)
+        .onAppear { Telemetry.track(.stopViewed(from: .mapStation)) }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }

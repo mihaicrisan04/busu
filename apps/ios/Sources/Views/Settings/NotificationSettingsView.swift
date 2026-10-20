@@ -36,6 +36,7 @@ struct NotificationSettingsView: View {
         // sheet/onChange attach to the scroll view — on a nested view the
         // presentation collapses when the content re-renders
         .onChange(of: fridayReminder) { _, enabled in
+            Telemetry.track(.fridayReminderToggled(enabled: enabled))
             Task {
                 if enabled {
                     if await NotificationService.requestAuthorization() {
