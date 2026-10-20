@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum AppTab: Hashable {
+enum AppTab: String {
     case map
     case schedules
     /// case news // hidden until the news feature is built out

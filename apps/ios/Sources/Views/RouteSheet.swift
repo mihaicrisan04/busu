@@ -4,7 +4,7 @@ import SwiftUI
 /// Where the route detail is shown from — drives section order. From the map we
 /// lead with stops (you tapped a moving bus and want to track it); from the
 /// schedules tab we lead with the timetable (you came to read the schedule).
-enum RoutePresentation {
+enum RoutePresentation: String {
     case map
     case schedules
 }

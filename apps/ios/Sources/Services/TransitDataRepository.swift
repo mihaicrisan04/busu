@@ -48,7 +48,7 @@ final class TransitDataRepository: ObservableObject {
 
     // MARK: - Vehicle Subscription
 
-    /// Launch → first buses on the map: the wait every session starts with.
+    /// Vehicle subscription start → first buses on the map.
     private var firstBusesTiming: Telemetry.Timing?
 
     private func startVehicleSubscription() {

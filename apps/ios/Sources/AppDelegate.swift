@@ -11,7 +11,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        Telemetry.start()
         UNUserNotificationCenter.current().delegate = self
         if launchOptions?[.location] != nil
             || UserDefaults.standard.bool(forKey: NotificationService.enabledKey) {

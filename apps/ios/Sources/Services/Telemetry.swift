@@ -20,6 +20,7 @@ enum Telemetry {
         config.captureApplicationLifecycleEvents = true
         config.captureScreenViews = false
         config.sessionReplay = false
+        config.disableGeoIp = true
         config.optOut = !isEnabled
         PostHogSDK.shared.setup(config)
         PostHogSDK.shared.register(["environment": AppConfig.environment.rawValue])
@@ -29,8 +30,7 @@ enum Telemetry {
         }
     }
 
-    static func setEnabled(_ enabled: Bool) {
-        UserDefaults.standard.set(enabled, forKey: enabledKey)
+    static func apply(enabled: Bool) {
         if enabled {
             PostHogSDK.shared.optIn()
             startSentry()

@@ -50,9 +50,9 @@ enum AnalyticsEvent {
         case let .onboardingCompleted(locationGranted):
             ["location_granted": locationGranted]
         case let .tabViewed(tab):
-            ["tab": String(describing: tab)]
+            ["tab": tab.rawValue]
         case let .lineViewed(line, from, liveBus):
-            ["line": line, "from": String(describing: from), "live_bus": liveBus]
+            ["line": line, "from": from.rawValue, "live_bus": liveBus]
         case let .stopViewed(from):
             ["from": from.rawValue]
         case let .searchLineSelected(query, line):

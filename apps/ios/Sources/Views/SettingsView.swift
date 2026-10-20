@@ -16,7 +16,7 @@ struct SettingsView: View {
     @AppStorage("headerBadgeTile") private var headerBadgeTile = false
     @AppStorage("pref.showBuyTickets") private var showBuyTickets = true
     @State private var closeFeedback = false
-    @State private var shareUsageData = Telemetry.isEnabled
+    @AppStorage(Telemetry.enabledKey) private var shareUsageData = true
 
     var body: some View {
         NavigationStack {
@@ -57,10 +57,16 @@ struct SettingsView: View {
             .onChange(of: appearance) { _, theme in
                 Telemetry.track(.settingChanged(name: "theme", value: theme.rawValue))
             }
-            // the opt-out itself is the last event sent before going quiet
+            // sent while tracking is on: after opting in, before opting out
             .onChange(of: shareUsageData) { _, on in
-                Telemetry.track(.settingChanged(name: "share_usage_data", value: String(on)))
-                Telemetry.setEnabled(on)
+                let event = AnalyticsEvent.settingChanged(name: "share_usage_data", value: String(on))
+                if on {
+                    Telemetry.apply(enabled: true)
+                }
+                Telemetry.track(event)
+                if !on {
+                    Telemetry.apply(enabled: false)
+                }
             }
         }
     }
