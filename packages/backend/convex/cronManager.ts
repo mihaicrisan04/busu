@@ -6,6 +6,7 @@ import {
   internalQuery,
   type MutationCtx,
 } from "./_generated/server";
+import { STATIC_CRONSPECS } from "./syncSchedules";
 
 const crons = new Crons(components.crons);
 
@@ -38,39 +39,36 @@ export const REALTIME_CRONS: SyncCron[] = [
   },
 ];
 
-// Always-on, so they use fixed clock times rather than intervals: registering
-// six intervals in one mutation makes them all fire in the same second, and
-// Tranzy caps bursts at 5 requests/second. Distinct minutes keep them apart.
+// Always-on, on fixed clock times (see syncSchedules.ts).
 export const STATIC_CRONS: SyncCron[] = [
   {
     name: "sync-routes",
-    schedule: { kind: "cron", cronspec: "7 * * * *" },
+    schedule: { kind: "cron", cronspec: STATIC_CRONSPECS["sync-routes"] },
     fn: internal.tranzy.routes.fetchRoutes,
   },
   {
     name: "sync-stops",
-    schedule: { kind: "cron", cronspec: "17 * * * *" },
+    schedule: { kind: "cron", cronspec: STATIC_CRONSPECS["sync-stops"] },
     fn: internal.tranzy.stops.fetchStops,
   },
   {
     name: "sync-stop-times",
-    schedule: { kind: "cron", cronspec: "27 * * * *" },
+    schedule: { kind: "cron", cronspec: STATIC_CRONSPECS["sync-stop-times"] },
     fn: internal.tranzy.stopTimes.fetchStopTimes,
   },
   {
     name: "sync-shapes",
-    schedule: { kind: "cron", cronspec: "37 3 * * *" },
+    schedule: { kind: "cron", cronspec: STATIC_CRONSPECS["sync-shapes"] },
     fn: internal.tranzy.shapes.fetchShapes,
   },
   {
     name: "sync-agencies",
-    schedule: { kind: "cron", cronspec: "47 3 * * *" },
+    schedule: { kind: "cron", cronspec: STATIC_CRONSPECS["sync-agencies"] },
     fn: internal.tranzy.agencies.fetchAgencies,
   },
   {
-    // scraped from ctpcj.ro, not Tranzy; timetables change rarely (seasonal)
     name: "sync-schedules",
-    schedule: { kind: "cron", cronspec: "0 4 * * 1" },
+    schedule: { kind: "cron", cronspec: STATIC_CRONSPECS["sync-schedules"] },
     fn: internal.ctp.schedules.fetchSchedules,
   },
 ];

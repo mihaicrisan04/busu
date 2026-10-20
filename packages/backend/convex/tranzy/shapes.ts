@@ -1,5 +1,6 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
+import { syncJob } from "../sentry";
 import { pick, tranzyFetch } from "./lib";
 
 // Points per mutation; whole shapes only, so a batch can overshoot by one shape.
@@ -15,7 +16,7 @@ type ShapePoint = {
 
 export const fetchShapes = internalAction({
   args: {},
-  handler: async (ctx) => {
+  handler: syncJob("sync-shapes", async (ctx) => {
     const points = pick(
       await tranzyFetch<ShapePoint[]>({ endpoint: "shapes" }),
       [
@@ -65,5 +66,5 @@ export const fetchShapes = internalAction({
 
     console.log("Shapes sync:", totals);
     return { success: true, count: points.length, ...totals };
-  },
+  }),
 });

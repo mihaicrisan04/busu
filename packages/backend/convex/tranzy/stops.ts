@@ -1,10 +1,11 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
+import { syncJob } from "../sentry";
 import { pick, tranzyFetch } from "./lib";
 
 export const fetchStops = internalAction({
   args: {},
-  handler: async (ctx) => {
+  handler: syncJob("sync-stops", async (ctx) => {
     try {
       const stops = await tranzyFetch<
         Array<{
@@ -35,5 +36,5 @@ export const fetchStops = internalAction({
       console.error("Failed to fetch stops:", error);
       throw error;
     }
-  },
+  }),
 });
