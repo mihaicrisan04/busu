@@ -40,6 +40,7 @@ final class FavoritesManager: ObservableObject {
         context.insert(favorite)
         try? context.save()
         loadFavorites()
+        Telemetry.track(.favoriteAdded(line: shortName))
     }
 
     func addFavorite(from route: Route, shapeId: String? = nil) {
@@ -58,9 +59,11 @@ final class FavoritesManager: ObservableObject {
             predicate: #Predicate { $0.routeId == routeIdToFind }
         )
         if let favorite = try? context.fetch(descriptor).first {
+            let line = favorite.shortName
             context.delete(favorite)
             try? context.save()
             loadFavorites()
+            Telemetry.track(.favoriteRemoved(line: line))
         }
     }
 

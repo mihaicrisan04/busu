@@ -8,7 +8,8 @@ import UserNotifications
 /// Friday. Fully on-device — no push server involved.
 enum NotificationService {
     static let enabledKey = "fridayReminder"
-    static let fallbackId = "vinerea-verde-fallback"
+    static let idPrefix = "vinerea-verde"
+    static let fallbackId = "\(idPrefix)-fallback"
     static let lastFiredKey = "friday.lastFired"
 
     /// Provisional authorization delivers quietly to Notification Center with no
@@ -65,7 +66,7 @@ enum NotificationService {
     static func fireLeaveHomeNow() async {
         cancelFridayFallback()
         let request = UNNotificationRequest(
-            identifier: "vinerea-verde-\(dayStamp())",
+            identifier: "\(idPrefix)-\(dayStamp())",
             content: content(),
             trigger: nil
         )

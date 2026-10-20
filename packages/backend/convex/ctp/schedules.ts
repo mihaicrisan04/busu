@@ -1,5 +1,6 @@
 import { api, internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
+import { syncJob } from "../sentry";
 import { fetchSchedule, mapLimit, SERVICE_DAYS, type ServiceDay } from "./lib";
 
 type ScheduleTask = { code: string; day: ServiceDay };
@@ -25,7 +26,7 @@ const UPSERT_BATCH = 50;
 // CLAUDE.md as it writes data).
 export const fetchSchedules = internalAction({
   args: {},
-  handler: async (ctx): Promise<ScrapeResult> => {
+  handler: syncJob("sync-schedules", async (ctx): Promise<ScrapeResult> => {
     const routes = await ctx.runQuery(api.queries.routes);
     const codes = [
       ...new Set(routes.map((r) => r.routeShortName.trim()).filter(Boolean)),
@@ -75,5 +76,5 @@ export const fetchSchedules = internalAction({
       inserted,
       updated,
     };
-  },
+  }),
 });

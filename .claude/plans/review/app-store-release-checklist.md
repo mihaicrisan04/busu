@@ -6,7 +6,7 @@ Everything needed to ship Busu Cluj to the App Store without failing review, inc
 
 **Current app state (verified in repo 2026-08-04):** bundle id `com.mihaicrisan.busucluj`, iOS 18.0 target, iPhone-only (`TARGETED_DEVICE_FAMILY: 1`) portrait-only, `MARKETING_VERSION 1.0.0` / build `1`, generated Info.plist merged with `Sources/Info.plist` (encryption-exempt key). Support email everywhere: `crisanmihai2004@gmail.com` (decided 2026-08-04, reconfirmed 2026-09-25 — `support@busu-cluj.app` bounces, domain has no MX). Location: **when-in-use + Always keys shipped** (map position/nearby + Vinerea Verde leave-home reminder — visit monitoring, fully on-device, no background modes; see `docs/shipped/ios-friday-free-tickets-notification.md`). Local notifications only (provisional auth), no push entitlement. **No accounts in v1** (decided 2026-08-01; Clerk deferred — `plans/backlog/clerk-auth-deferred.md`), favourites are local SwiftData. RO+EN localization shipped. Convex backend live. Landing at busu-cluj.app: `/privacy`, `/terms`, `/help` all live (deployed 2026-08-04, RO+EN) and `AppLinks.linksLive = true` — Settings rows open real pages. Also live: unlinked `/android` waitlist page (`docs/shipped/landing-android-waitlist.md`).
 
-**Decisions locked 2026-08-01/02:** individual developer account · non-trader DSA (free v1, no IAP — `plans/backlog/monetization.md`) · no auth in v1 · location ships (when-in-use + opt-in Always) · **no analytics in v1** (PostHog deferred to the Pro/customization update — `plans/backlog/product-analytics.md`) · worldwide availability.
+**Decisions locked 2026-08-01/02:** individual developer account · non-trader DSA (free v1, no IAP — `plans/backlog/monetization.md`) · no auth in v1 · location ships (when-in-use + opt-in Always) · ~~no analytics in v1~~ → **PostHog + Sentry ship in v1** (reversed 2026-10-18 — `plans/active/product-analytics.md`) · worldwide availability.
 
 ---
 
@@ -30,7 +30,7 @@ Sources: [enrollment](https://developer.apple.com/help/account/membership/progra
   - [ ] Mihai reads/approves the drafted legal copy (Claude draft, flagged in PR #22).
   - [x] Support email: `crisanmihai2004@gmail.com` everywhere — landing, iOS `AppLinks.supportEmail`, Android feedback (decided 2026-09-25: `support@busu-cluj.app` bounces (no MX on the domain)). Use it for the App Store Connect support/contact fields too.
   - [ ] Verify all three Settings rows open on device once the flip commit lands.
-- [x] **No analytics in v1** (decided 2026-08-02) — v1 ships with zero analytics SDKs; launch signal comes from App Store Connect metrics + TestFlight. PostHog (anonymous, EU) lands with the Pro/customization update — `plans/backlog/product-analytics.md`. Payoff now: nutrition labels can be full "Data Not Collected" (if the location audit below holds) and one less SDK to manifest-audit.
+- [x] ~~**No analytics in v1** (decided 2026-08-02)~~ **Reversed 2026-10-18:** anonymous PostHog (EU) + Sentry ship in v1 with a Settings opt-out — `plans/active/product-analytics.md`. Old rationale kept below for history. — v1 ships with zero analytics SDKs; launch signal comes from App Store Connect metrics + TestFlight. PostHog (anonymous, EU) lands with the Pro/customization update. Payoff now: nutrition labels can be full "Data Not Collected" (if the location audit below holds) and one less SDK to manifest-audit.
 - [x] **No unused entitlements** — verified 2026-08-01: project.yml has no push capability and no background modes (visit-monitoring relaunches are exempt; local notifications need no entitlement). Keep it that way — re-verify before archiving.
 - [x] **Privacy policy link inside the app** — Settings → About row live: `/privacy` up and `linksLive = true` (2026-08-04).
 
@@ -70,7 +70,7 @@ Sources: [guidelines 2.1](https://developer.apple.com/app-store/review/guideline
 - [ ] **Primary language: decide before v1 — recommendation: Romanian**, plus an English (U.S.) localization. Changing primary later requires an already-approved localized version, so it's effectively locked. Cross-localization bonus: the RO storefront indexes both ro and en-US keywords.
 - [ ] **Name** (≤30): "Busu Cluj". **Subtitle** (≤30): e.g. RO "autobuze în timp real în Cluj" / EN "live bus tracker for Cluj". **Keywords** (100 chars/locale, comma-separated, don't repeat name/subtitle words): RO `autobuz,tramvai,troleibuz,statie,orar,transport,cluj napoca`; EN `bus,tram,tracker,transit,timetable,cluj`. **No "CTP" in name/subtitle/keywords** (trademark, 5.2.1/2.3.7). No pricing words, no "beta/test/demo", no Android/other-platform mentions anywhere (2.3.10).
 - [ ] **Description** (≤4000, not search-indexed) — must include the independence line, RO+EN: *"Aplicație independentă. Folosește date oficiale open-data prin platforma Tranzy. Nu este afiliată cu CTP Cluj-Napoca."* / *"Independent app. Uses official open data via the Tranzy platform. Not affiliated with CTP Cluj-Napoca."* This one line defuses 5.2.1 impersonation and 4.1. Be upfront that the app is for Cluj-Napoca — self-selects the right audience.
-- [ ] **Promotional text** (≤170, editable without review) · **Copyright** ("2026 Mihai Crisan") · **Support URL** (busu-cluj.app/help — live since 2026-08-04) · **Privacy policy URL** (busu-cluj.app/privacy — must name Convex + Tranzy and match the "not collected" claims; PostHog gets added only when analytics ships in the Pro update).
+- [ ] **Promotional text** (≤170, editable without review) · **Copyright** ("2026 Mihai Crisan") · **Support URL** (busu-cluj.app/help — live since 2026-08-04) · **Privacy policy URL** (busu-cluj.app/privacy — must name Convex + Tranzy, and since 2026-10-18 PostHog (EU) + Sentry with the in-app opt-out).
 - [ ] **Availability — decided 2026-08-01: worldwide.** Cluj-only usefulness is handled by the description, not availability — diaspora, tourists, and reviewers all benefit.
 - [ ] **Category**: primary Navigation (or Travel). **Age rating**: run the new 2025 questionnaire (tiers 4+/9+/13+/16+/18+) — a transit app with no UGC/chat/web browser lands at 4+; don't answer "unrestricted web access" or "user-to-user communication" yes.
 - [ ] **Content rights declaration**: yes, app displays third-party content, and you have rights (Tranzy terms — evidence pack from Phase 0).
@@ -78,7 +78,7 @@ Sources: [guidelines 2.1](https://developer.apple.com/app-store/review/guideline
 - [ ] **App privacy nutrition labels** (must match reality — mismatch found post-launch can mean removal). **Coordinate audit done 2026-08-04**:
   - **Location: "not collected" holds.** No Convex function accepts user coordinates — all coord args are GTFS vehicle/stop data; nearby departures takes client-computed `stopIds`; visit monitoring is on-device.
   - ~~Device identifier~~ **resolved 2026-08-04 (decided: local-only)**: the deviceId-keyed `userPreferences` Convex sync was removed from the app — `AppSettings` is pure `UserDefaults`, `DeviceIdentity` + `UserPreferencesDTO` deleted. Nothing identifying leaves the device; the backend `userPreferences` functions stay (uncalled) for the Clerk-era resync. Favorites are local SwiftData.
-  - **No Usage Data** (no analytics in v1), no Contact Info, no Identifiers. **No tracking** (no ad SDKs) → no ATT prompt. → **v1 declares "Data Not Collected"** — re-verify against the archive privacy report before filling the labels.
+  - ~~No Usage Data~~ → since 2026-10-18: **Usage Data → Product Interaction** + **Search History** (PostHog; line-number searches) and **Diagnostics → Crash, Performance, Other** (Sentry), all *not linked*, *not tracking*. No Contact Info. **No tracking** (no ad SDKs) → no ATT prompt. "Data Not Collected" no longer applies — re-verify against the archive privacy report before filling the labels.
 - [ ] **App Review Information**: contact details; **sign-in required: NO** (no accounts — no demo credentials needed); notes field — see the draft below.
 - [ ] **Ticket tiles (added 2026-08-10)** — the route sheet links out to the operator's ticketing channels (SMS 7479 + the 24pay app via `payby24pay://`). Compliance posture: external purchase of real-world transit service is the *required* mechanism (3.1.5(a) — no IAP), no data leaves the app (labels unaffected). Two follow-ups:
   - [ ] **24pay logo permission** — Mihai emails PTPOnline SRL for OK to show their wordmark (nominative referral use, low risk; note we recolour the white "pay" text for light mode). Park the reply in `docs/compliance/`.
@@ -102,7 +102,7 @@ Sources: [app info reference](https://developer.apple.com/help/app-store-connect
 - [ ] Per-build **"What to Test"** notes when adding builds to the group.
 - [ ] Ship **1–2 builds/week, same version 1.0.0, bumped build number** → instant distribution, no re-review. Only these changes re-trigger beta review: version bump, entitlements, encryption answers, beta description.
 - [ ] Click **"Notify Testers"** (or check the auto-notify box) when adding a build — forgetting it is the classic "testers never got the build".
-- [ ] Watch **TestFlight → Feedback → Crashes / Screenshots** in App Store Connect ~2×/week; feedback also hits the feedback email. Testers: screenshot → share → TestFlight annotates; crash → automatic feedback prompt. TestFlight's sessions/crashes stats are your only quantitative signal (no analytics in v1) — actually look at them.
+- [ ] Watch **TestFlight → Feedback → Crashes / Screenshots** in App Store Connect ~2×/week; feedback also hits the feedback email. Testers: screenshot → share → TestFlight annotates; crash → automatic feedback prompt. TestFlight's sessions/crashes stats complement PostHog + Sentry, which only see Release builds as production.
 - [ ] Run **2–4 weeks** of active external testing — long enough to cover real commute patterns and live-GTFS edge cases (vehicle outages, schedule changes) **and at least two real Fridays for the Vinerea Verde paths**. Builds expire **90 days after upload** (no extension) — upload fresh builds before expiry on a long beta.
 
 **Notes**
@@ -139,7 +139,7 @@ Sources: [release options](https://developer.apple.com/help/app-store-connect/ma
 2. **Backend down during review** (2.1) — keep Convex live the whole window.
 3. **Vague/unlocalized location purpose strings, unexplained Always** (5.1.1(ii)) — name the feature and benefit; review notes explain the Friday reminder.
 4. **"Soon" placeholder rows still visible** (2.1) — `linksLive` must be true with real pages behind it.
-5. **Nutrition labels not matching actual data flows** (5.1.1) — the "Data Not Collected" claim must survive the Convex coordinate audit.
+5. **Nutrition labels not matching actual data flows** (5.1.1) — the declared labels (usage, search history, diagnostics — not linked, not tracking) must match the archive privacy report.
 6. **Screenshots not showing the real app / metadata mentioning beta, pricing, Android** (2.3.x).
 7. **Third-party data authorization missing** (5.2.2) — Tranzy evidence pack ready.
 8. **CTP branding/name implying official app** (5.2.1/4.1) — independence disclaimer.
@@ -152,10 +152,10 @@ Sources: [release options](https://developer.apple.com/help/app-store-connect/ma
 - ~~Clerk auth in v1?~~ → **no accounts in v1** (2026-08-01); favourites stay local. Auth requirements return with the Clerk update.
 - ~~Location in v1?~~ → **yes, shipped**: when-in-use + opt-in Always (Vinerea Verde).
 - ~~Trader status~~ → **non-trader for v1**, trader at the Pro update.
-- ~~Analytics~~ → **none in v1** (2026-08-02); PostHog (anonymous, core usage + retention) ships with the Pro/customization update (`plans/backlog/product-analytics.md`).
+- ~~Analytics~~ → ~~none in v1 (2026-08-02)~~ → **PostHog + Sentry in v1** (2026-10-18, `plans/active/product-analytics.md`).
 - ~~Availability~~ → **worldwide**.
 
 ## Open questions
 
 - Exact Tranzy/CTP terms text — must be read + archived manually from apps.tranzy.ai (login-gated).
-- ~~Confirm no Convex query receives user coordinates~~ → **audited 2026-08-04: confirmed, location never leaves the device.** The deviceId `userPreferences` sync surfaced by the same audit was removed same day → v1 honestly declares "Data Not Collected".
+- ~~Confirm no Convex query receives user coordinates~~ → **audited 2026-08-04: confirmed, location never leaves the device.** The deviceId `userPreferences` sync surfaced by the same audit was removed same day → location stays out of every data flow (PostHog GeoIP disabled too); the labels now declare analytics + diagnostics instead of "Data Not Collected".

@@ -14,6 +14,7 @@ struct BusuApp: App {
     @AppStorage("onboarded") private var onboarded = false
 
     init() {
+        Telemetry.start()
         Self.configureNavigationBarFont()
 
         let schema = Schema([

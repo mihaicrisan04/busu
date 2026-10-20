@@ -19,9 +19,8 @@ enum VehiclePinStyle: String, CaseIterable, Identifiable {
     }
 }
 
-/// App-wide user settings, persisted in `UserDefaults` only — nothing leaves the
-/// device, which keeps the store's "Data Not Collected" claim true. Server sync
-/// (keyed by the Clerk user) returns when auth lands; see clerk-auth-deferred.md.
+/// App-wide user settings, persisted in `UserDefaults` only. Server sync (keyed
+/// by the Clerk user) returns when auth lands; see clerk-auth-deferred.md.
 @MainActor
 final class AppSettings: ObservableObject {
     /// Drives every bus marker on the map.
