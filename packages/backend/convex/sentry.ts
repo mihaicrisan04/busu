@@ -8,41 +8,33 @@ import { STATIC_CRONSPECS, type SyncJob } from "./syncSchedules";
 const REPORT_EVERY_MS = 30 * 60_000;
 const lastReportedAt = new Map<string, number>();
 
-type Envelope = { endpoint: string; publicKey: string; dsn: string };
-
-function envelopeTarget(): Envelope | null {
-  const dsn = process.env.SENTRY_DSN;
-  if (!dsn) return null;
-  const { protocol, host, username, pathname } = new URL(dsn);
-  return {
-    endpoint: `${protocol}//${host}/api${pathname}/envelope/`,
-    publicKey: username,
-    dsn,
-  };
-}
+const cronspecs: Partial<Record<SyncJob, string>> = STATIC_CRONSPECS;
 
 const environment = () => process.env.SENTRY_ENVIRONMENT ?? "production";
 const eventId = () => crypto.randomUUID().replaceAll("-", "");
 
 async function send(type: "event" | "check_in", payload: object) {
-  const target = envelopeTarget();
-  if (!target) return;
-  const body = [
-    { dsn: target.dsn, sent_at: new Date().toISOString() },
-    { type },
-    payload,
-  ]
-    .map((line) => JSON.stringify(line))
-    .join("\n");
+  const dsn = process.env.SENTRY_DSN;
+  if (!dsn) return;
   try {
-    await fetch(target.endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-sentry-envelope",
-        "X-Sentry-Auth": `Sentry sentry_version=7, sentry_key=${target.publicKey}, sentry_client=busu-convex/1.0`,
+    const { protocol, host, username, pathname } = new URL(dsn);
+    const body = [{ dsn, sent_at: new Date().toISOString() }, { type }, payload]
+      .map((line) => JSON.stringify(line))
+      .join("\n");
+    const response = await fetch(
+      `${protocol}//${host}/api${pathname}/envelope/`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-sentry-envelope",
+          "X-Sentry-Auth": `Sentry sentry_version=7, sentry_key=${username}, sentry_client=busu-convex/1.0`,
+        },
+        body,
       },
-      body,
-    });
+    );
+    if (!response.ok) {
+      console.error(`Sentry rejected ${type}:`, response.status);
+    }
   } catch (error) {
     console.error("Sentry send failed:", error);
   }
@@ -55,30 +47,30 @@ function throttled(key: string): boolean {
   return false;
 }
 
-export async function captureException(error: unknown, job: SyncJob) {
-  if (throttled(`exception:${job}`)) return;
-  const err = error instanceof Error ? error : new Error(String(error));
+async function captureEvent(throttleKey: string, job: SyncJob, event: object) {
+  if (throttled(throttleKey)) return;
   await send("event", {
     event_id: eventId(),
     timestamp: Date.now() / 1000,
     platform: "javascript",
-    level: "error",
     environment: environment(),
     tags: { job },
+    ...event,
+  });
+}
+
+function captureException(error: unknown, job: SyncJob) {
+  const err = error instanceof Error ? error : new Error(String(error));
+  return captureEvent(`exception:${job}`, job, {
+    level: "error",
     exception: { values: [{ type: err.name, value: err.message }] },
     extra: { stack: err.stack },
   });
 }
 
-export async function captureMessage(message: string, job: SyncJob) {
-  if (throttled(`message:${job}:${message}`)) return;
-  await send("event", {
-    event_id: eventId(),
-    timestamp: Date.now() / 1000,
-    platform: "javascript",
+export function captureMessage(message: string, job: SyncJob) {
+  return captureEvent(`message:${job}:${message}`, job, {
     level: "warning",
-    environment: environment(),
-    tags: { job },
     message: { formatted: message },
   });
 }
@@ -88,7 +80,7 @@ async function checkIn(
   status: "ok" | "error",
   startedAt: number,
 ) {
-  const cronspec = (STATIC_CRONSPECS as Record<string, string>)[job];
+  const cronspec = cronspecs[job];
   if (!cronspec) return;
   await send("check_in", {
     check_in_id: eventId(),
@@ -118,6 +110,7 @@ export function syncJob<Ctx, Result>(
       await checkIn(job, "ok", startedAt);
       return result;
     } catch (error) {
+      console.error(`${job} failed:`, error);
       await Promise.all([
         captureException(error, job),
         checkIn(job, "error", startedAt),

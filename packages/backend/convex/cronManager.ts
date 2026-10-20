@@ -6,12 +6,12 @@ import {
   internalQuery,
   type MutationCtx,
 } from "./_generated/server";
-import { STATIC_CRONSPECS } from "./syncSchedules";
+import { STATIC_CRONSPECS, type SyncJob } from "./syncSchedules";
 
 const crons = new Crons(components.crons);
 
 type SyncCron = {
-  name: string;
+  name: SyncJob;
   schedule:
     | { kind: "interval"; ms: number }
     | { kind: "cron"; cronspec: string };

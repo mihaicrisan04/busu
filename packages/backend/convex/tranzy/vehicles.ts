@@ -20,59 +20,52 @@ export const fetchVehicles = internalAction({
         await ctx.runMutation(internal.cronManager.deregisterRealtimeCrons, {});
         return { success: true, count: 0 };
       }
-      try {
-        const vehicles = await tranzyFetch<
-          Array<{
-            id: number | null;
-            label: string | null;
-            latitude: number | null;
-            longitude: number | null;
-            timestamp: string | null;
-            speed: number | null;
-            route_id: number | null;
-            trip_id: string | null;
-            vehicle_type: number | null;
-            bike_accessible: string | null;
-            wheelchair_accessible: string | null;
-          }>
-        >({ endpoint: "vehicles" });
+      const vehicles = await tranzyFetch<
+        Array<{
+          id: number | null;
+          label: string | null;
+          latitude: number | null;
+          longitude: number | null;
+          timestamp: string | null;
+          speed: number | null;
+          route_id: number | null;
+          trip_id: string | null;
+          vehicle_type: number | null;
+          bike_accessible: string | null;
+          wheelchair_accessible: string | null;
+        }>
+      >({ endpoint: "vehicles" });
 
-        await ctx.runMutation(internal.vehicles.updateVehicles, {
-          vehicles: pick(vehicles, [
-            "id",
-            "label",
-            "latitude",
-            "longitude",
-            "timestamp",
-            "speed",
-            "route_id",
-            "trip_id",
-            "vehicle_type",
-            "bike_accessible",
-            "wheelchair_accessible",
-          ]),
-        });
+      await ctx.runMutation(internal.vehicles.updateVehicles, {
+        vehicles: pick(vehicles, [
+          "id",
+          "label",
+          "latitude",
+          "longitude",
+          "timestamp",
+          "speed",
+          "route_id",
+          "trip_id",
+          "vehicle_type",
+          "bike_accessible",
+          "wheelchair_accessible",
+        ]),
+      });
 
-        // Tranzy can keep answering 200 with frozen positions: every bus then
-        // fails the freshness filter and the map empties without any error
-        const now = new Date();
-        if (
-          inServiceHours(now) &&
-          !vehicles.some((v) =>
-            isFresh(v.timestamp ?? undefined, now.getTime()),
-          )
-        ) {
-          await captureMessage(
-            "Tranzy vehicle feed has no fresh positions",
-            "sync-vehicles",
-          );
-        }
-
-        return { success: true, count: vehicles.length };
-      } catch (error) {
-        console.error("Failed to fetch vehicles:", error);
-        throw error;
+      // Tranzy can keep answering 200 with frozen positions: every bus then
+      // fails the freshness filter and the map empties without any error
+      const now = new Date();
+      if (
+        inServiceHours(now) &&
+        !vehicles.some((v) => isFresh(v.timestamp ?? undefined, now.getTime()))
+      ) {
+        await captureMessage(
+          "Tranzy vehicle feed has no fresh positions",
+          "sync-vehicles",
+        );
       }
+
+      return { success: true, count: vehicles.length };
     },
   ),
 });

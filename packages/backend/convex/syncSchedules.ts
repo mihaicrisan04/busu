@@ -13,5 +13,7 @@ export const STATIC_CRONSPECS = {
   "sync-schedules": "0 4 * * 1",
 } as const;
 
-export type StaticSyncJob = keyof typeof STATIC_CRONSPECS;
-export type SyncJob = StaticSyncJob | "sync-vehicles" | "sync-trips";
+export type SyncJob =
+  | keyof typeof STATIC_CRONSPECS
+  | "sync-vehicles"
+  | "sync-trips";
