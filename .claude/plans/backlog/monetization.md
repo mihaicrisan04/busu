@@ -42,10 +42,9 @@ supersedes the earlier open questions (all four resolved below).
    (banking/tax verification has days-to-weeks lead time — start early), build
    widgets + cosmetics, ship the one-time Pro at 29.99 RON. Entitlement check
    is on-device `Transaction.currentEntitlements` — no accounts, no backend.
-   Advertise Live Activities/alerts as "coming to Pro". **PostHog analytics
-   lands in this update too** (deferred from v1, 2026-08-02 —
-   `backlog/product-analytics.md`): the labels/privacy rework it needs rides
-   along with the IAP + trader changes.
+   Advertise Live Activities/alerts as "coming to Pro". ~~PostHog analytics
+   lands in this update too~~ — moved into v1 on 2026-10-18
+   (`active/product-analytics.md`), so the labels rework already happened.
 3. **After:** Live Activities + arrival push alerts land into Pro. This is the
    real work — needs APNs push infra driven from Convex.
 4. **Optional later:** supporter yearly, only if people ask to give more.

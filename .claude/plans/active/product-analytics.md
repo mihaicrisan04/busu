@@ -17,9 +17,11 @@ Sentry the third (crashes, failed data paths, a dead Tranzy sync).
 - **Full event set** (below), not the retention-only stub.
 - **One opt-out toggle covers both** — Settings → Privacy → "Share anonymous
   usage data", default on. Off = PostHog `optOut()` + `SentrySDK.close()`;
-  `setting_changed share_usage_data=false` is the last event sent.
+  `setting_changed share_usage_data` is sent while tracking is on (after
+  opting in, before opting out).
 - **Anonymous only.** PostHog `personProfiles: .never`, no identify, no session
-  replay, no screen autocapture. Sentry `sendDefaultPii = false`, no
+  replay, no screen autocapture, `disableGeoIp` (no IP-derived location; the
+  project also discards IPs). Sentry `sendDefaultPii = false`, no
   screenshots / view hierarchy. Location never leaves the device.
 - **Keys live in `project.yml`** (`BUSU_POSTHOG_KEY`, `BUSU_SENTRY_DSN`) next to
   `BUSU_CONVEX_URL` — both are public, write-only client keys. Debug and release
@@ -86,7 +88,7 @@ Sentry the third (crashes, failed data paths, a dead Tranzy sync).
    Sentry rejects an environment it hasn't seen yet.
 6. [ ] Privacy: update `busu-cluj.app/privacy` (RO+EN) — PostHog (EU) + Sentry,
    what's collected, the opt-out. App Store labels: Usage Data → Product
-   Interaction; Diagnostics → Crash, Performance, Other — all *not linked*, *not
+   Interaction; Search History (line-number search text); Diagnostics → Crash, Performance, Other — all *not linked*, *not
    tracking*. Re-check the archive privacy report (both SDKs ship manifests).
    Open question: declare **Device ID** (random install id)? Apple scopes it to
    device-level ids; app-scoped random UUIDs are commonly not declared.
