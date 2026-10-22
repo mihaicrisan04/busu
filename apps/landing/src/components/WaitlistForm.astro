@@ -1,0 +1,112 @@
+---
+import type { Locale } from "../i18n";
+import { t } from "../i18n";
+
+interface Props {
+  locale: Locale;
+  id?: string;
+  platform?: "ios" | "android";
+}
+const { locale, id, platform } = Astro.props;
+const s = t(locale);
+---
+
+<div class="waitlist-box flex flex-col items-center gap-3" id={id}>
+  <form
+    class="waitlist"
+    data-locale={locale}
+    data-platform={platform}
+    data-msg-joined={s.joined}
+    data-msg-already={s.already}
+    data-msg-invalid={s.invalid}
+    data-msg-error={s.error}
+  >
+    <input
+      type="text"
+      inputmode="email"
+      name="email"
+      required
+      placeholder={s.emailPlaceholder}
+      autocomplete="email"
+      autocapitalize="none"
+      autocorrect="off"
+      spellcheck="false"
+      aria-label="Email"
+    />
+    <button type="submit" class="pill-btn !py-3 !px-6 text-sm sm:text-base">{s.cta}</button>
+  </form>
+  <p class="waitlist-msg min-h-5 text-base font-semibold text-muted" role="status"></p>
+</div>
+
+<script>
+  // plain fetch against Convex's public HTTP API — no client imports, so the
+  // form keeps working even if bundling of the convex package ever breaks
+  const CONVEX_URL = import.meta.env.PUBLIC_CONVEX_URL as string | undefined;
+
+  const boxes = document.querySelectorAll<HTMLElement>(".waitlist-box");
+
+  // per-platform joined flag; the default (ios) key predates platforms
+  const platform = boxes[0]?.querySelector<HTMLFormElement>("form.waitlist")?.dataset.platform;
+  const JOINED_KEY = platform ? `busu-waitlist-joined-${platform}` : "busu-waitlist-joined";
+
+  function showJoined(text: string) {
+    try {
+      localStorage.setItem(JOINED_KEY, "1");
+    } catch {}
+    for (const box of boxes) {
+      const form = box.querySelector<HTMLFormElement>("form.waitlist");
+      const msg = box.querySelector<HTMLElement>(".waitlist-msg");
+      if (form) form.style.display = "none";
+      if (msg) msg.textContent = text;
+    }
+  }
+
+  async function join(form: HTMLFormElement): Promise<string> {
+    const email = new FormData(form).get("email");
+    const args: Record<string, unknown> = { email, locale: form.dataset.locale };
+    if (form.dataset.platform) args.platform = form.dataset.platform;
+    const res = await fetch(`${CONVEX_URL}/api/mutation`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        path: "waitlist:join",
+        args,
+        format: "json",
+      }),
+    });
+    const data = await res.json();
+    if (data.status !== "success") throw new Error(data.errorMessage);
+    return data.value.status;
+  }
+
+  for (const box of boxes) {
+    const form = box.querySelector<HTMLFormElement>("form.waitlist");
+    const msg = box.querySelector<HTMLElement>(".waitlist-msg");
+    const button = form?.querySelector<HTMLButtonElement>("button");
+    if (!form || !msg || !button) continue;
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!CONVEX_URL) return;
+      button.disabled = true;
+      try {
+        const status = await join(form);
+        if (status === "joined") showJoined(form.dataset.msgJoined ?? "");
+        else if (status === "already_joined") showJoined(form.dataset.msgAlready ?? "");
+        else msg.textContent = form.dataset.msgInvalid ?? "";
+      } catch {
+        msg.textContent = form.dataset.msgError ?? "";
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
+  // returning visitor who already joined: skip the form entirely
+  try {
+    if (localStorage.getItem(JOINED_KEY)) {
+      const joinedText = boxes[0]?.querySelector<HTMLFormElement>("form.waitlist")?.dataset.msgJoined;
+      showJoined(joinedText ?? "");
+    }
+  } catch {}
+</script>

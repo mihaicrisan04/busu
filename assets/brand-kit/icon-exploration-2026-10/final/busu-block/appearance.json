@@ -1,0 +1,32 @@
+{
+  "selection": "round-1/05-busu-block",
+  "canvas": {
+    "width": 1024,
+    "height": 1024
+  },
+  "backgrounds": {
+    "default": "#6D44B8",
+    "dark": "#131316",
+    "tinted": "#242424"
+  },
+  "layers": [
+    {
+      "file": "foreground-1.svg",
+      "name": "bu",
+      "fills": {
+        "default": "#FFFFFF",
+        "dark": "#BCA6F0",
+        "tinted": "#FFFFFF"
+      }
+    },
+    {
+      "file": "foreground-2.svg",
+      "name": "su",
+      "fills": {
+        "default": "#D0C2F7",
+        "dark": "#D0C2F7",
+        "tinted": "#B8B8B8"
+      }
+    }
+  ]
+}

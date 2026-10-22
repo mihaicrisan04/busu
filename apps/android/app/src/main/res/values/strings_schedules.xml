@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="schedules_title">Schedules</string>
+    <string name="schedules_loading">Loading lines…</string>
+    <string name="schedules_favorites">Favorites</string>
+    <string name="schedules_all_lines">All lines</string>
+    <string name="schedules_departs_from">departs from</string>
+    <string name="schedules_no_more_today">no more today</string>
+    <string name="schedules_no_timetable_today">No timetable\ntoday</string>
+    <string name="schedules_not_running_today">Not running today (%1$d)</string>
+</resources>

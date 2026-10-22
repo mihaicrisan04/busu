@@ -1,0 +1,608 @@
+package com.mihaicrisan.busucluj.map
+
+import android.os.SystemClock
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.UiComposable
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.mapbox.geojson.Point
+import com.mapbox.maps.CameraOptions
+import com.mapbox.maps.CameraState
+import com.mapbox.maps.EdgeInsets
+import com.mapbox.maps.MapView
+import com.mapbox.maps.MapboxDelicateApi
+import com.mapbox.maps.ScreenCoordinate
+import com.mapbox.maps.Style
+import com.mapbox.maps.ViewAnnotationAnchor
+import com.mapbox.maps.extension.compose.DisposableMapEffect
+import com.mapbox.maps.extension.compose.MapboxMap
+import com.mapbox.maps.extension.compose.MapboxMapComposable
+import com.mapbox.maps.extension.compose.MapboxMapScope
+import com.mapbox.maps.extension.compose.animation.viewport.MapViewportState
+import com.mapbox.maps.extension.compose.animation.viewport.rememberMapViewportState
+import com.mapbox.maps.extension.compose.annotation.ViewAnnotation
+import com.mapbox.maps.extension.compose.rememberMapState
+import com.mapbox.maps.extension.compose.style.MapStyle
+import com.mapbox.maps.extension.compose.style.MapboxStyleComposable
+import com.mapbox.maps.plugin.PuckBearing
+import com.mapbox.maps.plugin.attribution.attribution
+import com.mapbox.maps.plugin.gestures.OnMapClickListener
+import com.mapbox.maps.plugin.locationcomponent.OnIndicatorAccuracyRadiusChangedListener
+import com.mapbox.maps.plugin.locationcomponent.OnIndicatorPositionChangedListener
+import com.mapbox.maps.plugin.locationcomponent.createDefault2DPuck
+import com.mapbox.maps.plugin.locationcomponent.location
+import com.mapbox.maps.plugin.viewport.data.FollowPuckViewportStateBearing
+import com.mapbox.maps.plugin.viewport.data.FollowPuckViewportStateOptions
+import com.mapbox.maps.viewannotation.annotationAnchor
+import com.mapbox.maps.viewannotation.geometry
+import com.mapbox.maps.viewannotation.viewAnnotationOptions
+import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
+import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
+import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.TransitMode
+import com.mihaicrisan.busucluj.map.cluster.Projection
+import com.mihaicrisan.busucluj.map.cluster.ScreenPoint
+import com.mihaicrisan.busucluj.map.cluster.ScreenRect
+import com.mihaicrisan.busucluj.map.cluster.VehicleClusterEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.log2
+import kotlin.math.pow
+
+/** Below this latitude span the city-wide stop layer appears. */
+private const val STATION_ZOOM_THRESHOLD = 0.02
+
+/** Extra viewport kept in the station layer, as a fraction per edge, so a small
+ *  pan does not have to reload it. */
+private const val STATION_CULL_MARGIN = 0.2
+
+private const val CAMERA_IDLE_DEBOUNCE_MS = 180L
+private const val MIN_RECOMPUTE_INTERVAL_MS = 1_000L
+
+/** How close a tap has to land, in dp, to count as hitting a station dot. */
+private const val STATION_TAP_SLOP = 22.0
+
+private const val USABLE_ACCURACY_METERS = 100.0
+
+/** What the locate button frames across the screen width, matching iOS. */
+private const val LOCATE_SPAN_METERS = 500.0
+private const val DEFAULT_LOCATE_ZOOM = 15.4
+
+/** Ground metres per logical pixel at zoom 0 on the equator (512-px tiles). */
+private const val METERS_PER_DP_AT_ZOOM_0 = 78271.517
+
+private fun CameraState.metersPerDp() =
+    METERS_PER_DP_AT_ZOOM_0 * cos(Math.toRadians(center.latitude())) / 2.0.pow(zoom)
+
+/** Mapbox's compass rose is a fixed 48dp image; it sits top-right on the same
+ *  inset as the floating controls, and [CompassOrnamentClearance] is where a
+ *  control stacked under it starts. */
+val CompassOrnamentSize = 48.dp
+val CompassOrnamentClearance = DS.Space.l + CompassOrnamentSize + DS.Space.s
+
+/** Where the map tracks the user, cycled by the location button. */
+enum class LocationTracking { NONE, FOLLOW, FOLLOW_WITH_BEARING }
+
+fun LocationTracking.next(): LocationTracking = when (this) {
+    LocationTracking.NONE -> LocationTracking.FOLLOW
+    LocationTracking.FOLLOW -> LocationTracking.FOLLOW_WITH_BEARING
+    LocationTracking.FOLLOW_WITH_BEARING -> LocationTracking.NONE
+}
+
+/**
+ * The live transit map. Inputs mirror the iOS `TransitMapView`: the vehicles to
+ * draw, what is selected, the selected route's shapes and stops, and the
+ * city-wide stop layer. Everything the map owns — clustering cadence, marker
+ * animation, style layers, the camera — stays inside; the host only ever sees
+ * regions and taps.
+ */
+@Composable
+fun MapboxTransitMap(
+    vehicles: List<Vehicle>,
+    selectedVehicleId: String?,
+    routeShapes: List<RouteShape>,
+    routeStops: List<PlainStopWithTime>,
+    selectionColor: Color?,
+    selectionMode: TransitMode?,
+    /** Trips on the sheet's viewed direction — those buses' chips get the tint. */
+    activeDirectionTripIds: Set<String>,
+    stations: List<PlainStop>,
+    selectedStopId: Int?,
+    region: MapRegion,
+    shouldCenter: Boolean,
+    tracking: LocationTracking,
+    modifier: Modifier = Modifier,
+    vehiclePinStyle: VehiclePinStyle = VehiclePinStyle.MINIMAL,
+    onCenterHandled: () -> Unit = {},
+    onVehicleTap: (Vehicle) -> Unit = {},
+    onStopTap: (PlainStopWithTime) -> Unit = {},
+    onStationTap: (PlainStop) -> Unit = {},
+    onRegionChange: (MapRegion) -> Unit = {},
+    onCameraIdle: () -> Unit = {},
+    onUserFix: (Coordinate) -> Unit = {},
+) {
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current.density
+    val darkTheme = DotStyle.isDark
+
+    val mapViewportState = rememberMapViewportState()
+    val mapState = rememberMapState()
+    val host = remember(scope) { VehicleMarkerHost(scope) }
+    val engine = remember { VehicleClusterEngine() }
+    val camera = remember { CameraBridge() }
+
+    var mapView by remember { mutableStateOf<MapView?>(null) }
+    var viewport by remember { mutableStateOf(IntSize.Zero) }
+    var visibleStations by remember { mutableStateOf<List<PlainStop>>(emptyList()) }
+    var cameraPlaced by remember { mutableStateOf(false) }
+
+    // read from callbacks that outlive the composition that created them
+    val latestVehicles by rememberUpdatedState(vehicles)
+    val latestSelected by rememberUpdatedState(selectedVehicleId)
+    val latestStations by rememberUpdatedState(stations)
+    val latestRegion by rememberUpdatedState(region)
+    val stationsAllowed by rememberUpdatedState(selectionColor == null)
+
+    SideEffect { camera.bind(mapView, mapViewportState, viewport, density) }
+
+    val recluster = {
+        val map = mapView?.mapboxMap
+        val size = viewport
+        if (map != null && size.width > 0 && size.height > 0) {
+            val projection = Projection { lat, lon ->
+                val pixel = map.pixelForCoordinate(Point.fromLngLat(lon, lat))
+                ScreenPoint(pixel.x / density, pixel.y / density)
+            }
+            host.apply(
+                engine.clusterItems(
+                    items = latestVehicles.map(::VehicleItem),
+                    projection = projection,
+                    viewport = ScreenRect(
+                        left = 0.0,
+                        top = 0.0,
+                        right = size.width / density.toDouble(),
+                        bottom = size.height / density.toDouble(),
+                    ),
+                    selectedId = latestSelected,
+                    metersPerUnit = map.cameraState.metersPerDp(),
+                ),
+            )
+        }
+    }
+
+    val refreshStations = {
+        val current = camera.currentRegion()
+        visibleStations = when {
+            !stationsAllowed || latestStations.isEmpty() -> emptyList()
+            current == null || current.latitudeSpan >= STATION_ZOOM_THRESHOLD -> emptyList()
+            else -> latestStations.cullTo(current, STATION_CULL_MARGIN)
+        }
+    }
+
+    val throttle = remember(scope) { RecomputeThrottle(scope) }
+    DisposableEffect(throttle) { onDispose { throttle.cancel() } }
+
+    // a selection change re-clusters at once (snappy highlight, narrowed set);
+    // plain data ticks coalesce so a burst of updates cannot thrash the map
+    LaunchedEffect(vehicles) { throttle.schedule(MIN_RECOMPUTE_INTERVAL_MS, recluster) }
+    LaunchedEffect(selectedVehicleId, mapView, viewport) { throttle.now(recluster) }
+    LaunchedEffect(stations, selectionColor, mapView) { refreshStations() }
+
+    LaunchedEffect(viewport) {
+        if (!cameraPlaced && viewport.width > 0) {
+            camera.jumpTo(latestRegion)
+            cameraPlaced = true
+        }
+    }
+
+    LaunchedEffect(shouldCenter, viewport) {
+        if (shouldCenter && viewport.width > 0) {
+            camera.moveTo(latestRegion)
+            onCenterHandled()
+        }
+    }
+
+    LaunchedEffect(tracking, mapView) { camera.applyTracking(tracking) }
+
+    // the only place the live region is pushed back out — a continuous feedback
+    // loop between camera and state would fight every gesture. Settling on camera
+    // changes as well as map idle: while following the puck the map keeps
+    // repainting and may never report idle, which left clusters from the zoom
+    // before the locate animation on screen
+    LaunchedEffect(mapState) {
+        merge(mapState.mapIdleEvents, mapState.cameraChangedEvents).collect {
+            throttle.afterIdle(CAMERA_IDLE_DEBOUNCE_MS) {
+                camera.currentRegion()?.let(onRegionChange)
+                recluster()
+                refreshStations()
+                onCameraIdle()
+            }
+        }
+    }
+
+    val routeColor = selectionColor ?: MaterialTheme.colorScheme.primary
+    val routeMode = selectionMode ?: TransitMode.BUS
+    val stationFill = MaterialTheme.colorScheme.onSurfaceVariant
+    val onStationHit by rememberUpdatedState(onStationTap)
+    val stationClick = remember(camera, density) {
+        object : OnMapClickListener {
+            override fun onMapClick(point: Point): Boolean {
+                val hit = visibleStations.nearestTo(point.toCoordinate(), camera, density) ?: return false
+                onStationHit(hit)
+                return true
+            }
+        }
+    }
+
+    // spelled out rather than passed as trailing lambdas: the applier each one
+    // runs under only propagates from an explicitly typed value
+    val style: @Composable @MapboxStyleComposable () -> Unit = { TransitMapStyle(darkTheme) }
+    val content: @Composable @MapboxMapComposable MapboxMapScope.() -> Unit = {
+        RouteOverlay(
+            shapes = routeShapes,
+            color = routeColor,
+            splitIndex = splitIndexFor(routeShapes, vehicles, selectedVehicleId),
+        )
+        StationBadges(visibleStations, selectedStopId, stationFill, darkTheme)
+
+        routeStops.forEach { stop ->
+            key(stop.stopId) {
+                // a stop badge sits centred on its coordinate; only vehicles and
+                // clusters stand above theirs, exactly as on iOS
+                MarkerAnnotation({ stop.coordinate }, anchor = ViewAnnotationAnchor.CENTER) {
+                    StopChip(
+                        color = routeColor,
+                        mode = routeMode,
+                        active = stop.stopId == selectedStopId,
+                        name = stop.stopName,
+                        modifier = Modifier.noRippleClickable { onStopTap(stop) },
+                    )
+                }
+            }
+        }
+
+        host.markers.forEach { marker ->
+            key(marker.id) {
+                MarkerAnnotation({ marker.position }, priority = marker.drawPriority(selectedVehicleId)) {
+                    val solo = marker.vehicle
+                    val fade = Modifier.alpha(marker.opacity)
+                    if (solo != null) {
+                        VehicleChip(
+                            vehicle = solo,
+                            style = vehiclePinStyle,
+                            selected = solo.id == selectedVehicleId,
+                            offDirection = solo.runsOtherDirection(activeDirectionTripIds),
+                            modifier = fade.noRippleClickable { onVehicleTap(solo) },
+                        )
+                    } else {
+                        val members = marker.members
+                        ClusterBubbles(
+                            members = members,
+                            activeTripIds = activeDirectionTripIds,
+                            modifier = fade
+                                .scale(marker.bubbleScale)
+                                .noRippleClickable { camera.zoomToFit(members.map { it.coordinate }) },
+                        )
+                    }
+                }
+            }
+        }
+
+        DisposableMapEffect(Unit) { view ->
+            mapView = view
+            view.attribution.getMapAttributionDelegate().telemetry().setUserTelemetryRequestState(false)
+            view.attribution.setCustomAttributionDialogManager(TelemetryFreeAttributionDialog(view.context))
+            view.location.updateSettings {
+                enabled = true
+                locationPuck = createDefault2DPuck(true)
+                puckBearingEnabled = true
+                puckBearing = PuckBearing.HEADING
+            }
+            val fixes = UserFixListener(onUserFix)
+            view.location.addOnIndicatorPositionChangedListener(fixes)
+            view.location.addOnIndicatorAccuracyRadiusChangedListener(fixes)
+            onDispose {
+                view.location.removeOnIndicatorPositionChangedListener(fixes)
+                view.location.removeOnIndicatorAccuracyRadiusChangedListener(fixes)
+                mapView = null
+            }
+        }
+    }
+
+    MapboxMap(
+        modifier = modifier.fillMaxSize().onSizeChanged { viewport = it },
+        mapViewportState = mapViewportState,
+        mapState = mapState,
+        style = style,
+        onMapClickListener = stationClick,
+        compass = {
+            Compass(
+                contentPadding = PaddingValues(top = DS.Space.l, end = DS.Space.l),
+                alignment = Alignment.TopEnd,
+                fadeWhenFacingNorth = false,
+            )
+        },
+        content = content,
+    )
+}
+
+@Composable
+@MapboxStyleComposable
+private fun TransitMapStyle(dark: Boolean) {
+    MapStyle(if (dark) Style.DARK else Style.LIGHT)
+}
+
+/**
+ * A view annotation anchored so its bottom edge sits on the coordinate, matching
+ * the centre offset iOS gives its annotation views. The position arrives as a
+ * lambda so the per-frame read stays inside this scope — reading it in the
+ * caller would recompose every marker on every animation frame.
+ */
+@Composable
+@MapboxMapComposable
+private fun MarkerAnnotation(
+    coordinate: () -> Coordinate,
+    priority: Long = 0,
+    anchor: ViewAnnotationAnchor = ViewAnnotationAnchor.BOTTOM,
+    content: @Composable @UiComposable () -> Unit,
+) {
+    ViewAnnotation(
+        options = viewAnnotationOptions {
+            geometry(coordinate().toPoint())
+            allowOverlap(true)
+            allowOverlapWithPuck(true)
+            ignoreCameraPadding(true)
+            priority(priority)
+            annotationAnchor { anchor(anchor) }
+        },
+        content = content,
+    )
+}
+
+/** The selected bus draws above every other marker, as it does on iOS. */
+private fun VehicleMarker.drawPriority(selectedVehicleId: String?): Long =
+    if (selectedVehicleId != null && vehicle?.id == selectedVehicleId) 100 else 0
+
+@Composable
+private fun Modifier.noRippleClickable(onClick: () -> Unit): Modifier {
+    val interaction = remember { MutableInteractionSource() }
+    return clickable(interactionSource = interaction, indication = null, onClick = onClick)
+}
+
+/** Where the active direction is cut into travelled and upcoming: the vertex
+ *  nearest the selected bus. */
+private fun splitIndexFor(
+    shapes: List<RouteShape>,
+    vehicles: List<Vehicle>,
+    selectedVehicleId: String?,
+): Int? {
+    val active = shapes.firstOrNull { it.isActive && it.coordinates.isNotEmpty() } ?: return null
+    val vehicle = vehicles.firstOrNull { it.id == selectedVehicleId } ?: return null
+    return nearestIndex(active.coordinates, vehicle.coordinate)
+}
+
+private fun List<PlainStop>.cullTo(region: MapRegion, margin: Double): List<PlainStop> {
+    val latPad = region.latitudeSpan * (0.5 + margin)
+    val lonPad = region.longitudeSpan * (0.5 + margin)
+    val latitudes = (region.center.latitude - latPad)..(region.center.latitude + latPad)
+    val longitudes = (region.center.longitude - lonPad)..(region.center.longitude + lonPad)
+    return filter { it.stopLat in latitudes && it.stopLon in longitudes }
+}
+
+/** Hit-tests the station layer ourselves — the dots are style features, and the
+ *  projection the cluster engine runs against answers this for free. */
+private fun List<PlainStop>.nearestTo(tap: Coordinate, camera: CameraBridge, density: Float): PlainStop? {
+    val map = camera.map ?: return null
+    if (isEmpty()) return null
+    val origin = map.pixelForCoordinate(tap.toPoint())
+    var best: PlainStop? = null
+    var bestDistance = Double.MAX_VALUE
+    forEach { stop ->
+        val pixel = map.pixelForCoordinate(stop.coordinate.toPoint())
+        val dx = (pixel.x - origin.x) / density
+        val dy = (pixel.y - origin.y) / density
+        val distance = dx * dx + dy * dy
+        if (distance < bestDistance) {
+            bestDistance = distance
+            best = stop
+        }
+    }
+    return best.takeIf { bestDistance <= STATION_TAP_SLOP * STATION_TAP_SLOP }
+}
+
+/**
+ * Everything that needs the live map instance to answer a camera question:
+ * turning a region into a camera, reading one back, and fitting a cluster.
+ */
+private class CameraBridge {
+    var map: com.mapbox.maps.MapboxMap? = null
+        private set
+    private var viewportState: MapViewportState? = null
+    private var size = IntSize.Zero
+    private var density = 1f
+
+    fun bind(view: MapView?, state: MapViewportState, viewport: IntSize, displayDensity: Float) {
+        map = view?.mapboxMap
+        viewportState = state
+        size = viewport
+        density = displayDensity
+    }
+
+    // Mapbox zoom is defined against logical pixels; feeding device pixels
+    // over-zooms by exactly the display density
+    private fun logicalWidth() = size.width.toDouble() / density
+    private fun logicalHeight() = size.height.toDouble() / density
+
+    fun jumpTo(region: MapRegion) {
+        viewportState?.setCameraOptions(region.cameraOptions(logicalWidth(), logicalHeight()))
+    }
+
+    fun moveTo(region: MapRegion) {
+        val state = viewportState ?: return
+        if (size.width == 0) return
+        state.easeTo(region.cameraOptions(logicalWidth(), logicalHeight()))
+    }
+
+    /** The visible region, read off the map's own corners so it stays exact at
+     *  any zoom. */
+    fun currentRegion(): MapRegion? {
+        val current = map ?: return null
+        if (size.width == 0) return null
+        val topLeft = current.coordinateForPixel(ScreenCoordinate(0.0, 0.0))
+        val bottomRight = current.coordinateForPixel(
+            ScreenCoordinate(size.width.toDouble(), size.height.toDouble()),
+        )
+        return regionBetween(topLeft.toCoordinate(), bottomRight.toCoordinate())
+    }
+
+    /** Cluster tap: zoom to fit its members. A pile-up at one stop collapses to a
+     *  near-zero box and would zoom to the maximum, so floor the span first. */
+    @OptIn(MapboxDelicateApi::class)
+    fun zoomToFit(members: List<Coordinate>) {
+        val current = map ?: return
+        val state = viewportState ?: return
+        val region = fitRegion(members) ?: return
+        val floor = (currentRegion() ?: return).longitudeSpan * 0.3
+        val padded = region.copy(
+            latitudeSpan = maxOf(region.latitudeSpan, floor),
+            longitudeSpan = maxOf(region.longitudeSpan, floor),
+        )
+        val camera = current.cameraForCoordinates(
+            padded.cornerPoints(),
+            CameraOptions.Builder().build(),
+            EdgeInsets(90.0 * density, 70.0 * density, 90.0 * density, 70.0 * density),
+            null,
+            null,
+        )
+        state.easeTo(camera)
+    }
+
+    fun applyTracking(tracking: LocationTracking) {
+        val state = viewportState ?: return
+        when (tracking) {
+            LocationTracking.NONE -> state.idle()
+            LocationTracking.FOLLOW -> state.transitionToFollowPuckState(
+                followPuckOptions(FollowPuckViewportStateBearing.Constant(0.0)),
+            )
+            LocationTracking.FOLLOW_WITH_BEARING -> state.transitionToFollowPuckState(
+                followPuckOptions(FollowPuckViewportStateBearing.SyncWithLocationPuck),
+            )
+        }
+    }
+
+    private fun followPuckOptions(bearing: FollowPuckViewportStateBearing) =
+        FollowPuckViewportStateOptions.Builder()
+            .bearing(bearing)
+            .pitch(0.0)
+            .zoom(locateZoom())
+            .build()
+
+    /** The zoom that fits [LOCATE_SPAN_METERS] across the screen. */
+    private fun locateZoom(): Double {
+        val latitude = map?.cameraState?.center?.latitude() ?: ClujCenter.latitude
+        val width = logicalWidth().takeIf { it > 0 } ?: return DEFAULT_LOCATE_ZOOM
+        return log2(METERS_PER_DP_AT_ZOOM_0 * cos(Math.toRadians(latitude)) * width / LOCATE_SPAN_METERS)
+    }
+}
+
+private fun MapRegion.cornerPoints() = listOf(
+    Coordinate(center.latitude - latitudeSpan / 2, center.longitude - longitudeSpan / 2).toPoint(),
+    Coordinate(center.latitude + latitudeSpan / 2, center.longitude + longitudeSpan / 2).toPoint(),
+)
+
+/**
+ * Recompute cadence, owned here so nothing else can re-cluster under us: a data
+ * tick coalesces into at most one pass per interval, a selection change runs
+ * straight away, and a camera gesture recomputes once it settles.
+ */
+private class RecomputeThrottle(private val scope: CoroutineScope) {
+    private var lastRun = 0L
+    private var pending: Job? = null
+    private var idle: Job? = null
+
+    fun now(work: () -> Unit) {
+        pending?.cancel()
+        pending = null
+        run(work)
+    }
+
+    fun schedule(minIntervalMs: Long, work: () -> Unit) {
+        if (pending != null) return
+        val elapsed = SystemClock.uptimeMillis() - lastRun
+        if (elapsed >= minIntervalMs) {
+            run(work)
+        } else {
+            pending = scope.launch {
+                delay(minIntervalMs - elapsed)
+                pending = null
+                run(work)
+            }
+        }
+    }
+
+    fun afterIdle(debounceMs: Long, work: () -> Unit) {
+        idle?.cancel()
+        idle = scope.launch {
+            delay(debounceMs)
+            work()
+            lastRun = SystemClock.uptimeMillis()
+        }
+    }
+
+    fun cancel() {
+        pending?.cancel()
+        idle?.cancel()
+    }
+
+    private fun run(work: () -> Unit) {
+        lastRun = SystemClock.uptimeMillis()
+        work()
+    }
+}
+
+/**
+ * The puck's own stream, reused as the app's location source. Fixes coarser than
+ * 100 m are dropped — the quality gate iOS applies before auto-centering.
+ */
+private class UserFixListener(private val onFix: (Coordinate) -> Unit) :
+    OnIndicatorPositionChangedListener,
+    OnIndicatorAccuracyRadiusChangedListener {
+
+    private var accuracyMeters = Double.MAX_VALUE
+
+    override fun onIndicatorPositionChanged(point: Point) {
+        if (accuracyMeters < USABLE_ACCURACY_METERS) onFix(point.toCoordinate())
+    }
+
+    override fun onIndicatorAccuracyRadiusChanged(radius: Double) {
+        accuracyMeters = radius
+    }
+}

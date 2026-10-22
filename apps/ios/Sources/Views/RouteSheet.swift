@@ -1,208 +1,558 @@
+import CoreLocation
 import SwiftUI
 
+/// Where the route detail is shown from — drives section order. From the map we
+/// lead with stops (you tapped a moving bus and want to track it); from the
+/// schedules tab we lead with the timetable (you came to read the schedule).
+enum RoutePresentation: String {
+    case map
+    case schedules
+}
+
+/// Live scroll position of the route sheet, published per frame. A reference
+/// object on purpose: only the timetable's sticky header observes it, so
+/// scrolling never invalidates the rest of the sheet.
+final class ScrollMetrics: ObservableObject {
+    /// Visible top edge (below the nav bar) in scroll-content coordinates.
+    @Published var top: CGFloat = 0
+}
+
+/// Shared detail sheet for a line — presented from the map (bus tap) and from the
+/// schedules tab (route tap). Shows one direction at a time; a route view flips
+/// directions via the title menu or the timetable's swap button (both directions
+/// are preloaded, so it's instant).
+/// Tapping a stop replaces the sheet content with that stop's detail in place (and
+/// selects it on the map).
 struct RouteSheet: View {
     let selection: RouteSelection
-    let route: LocalRoute?
+    /// The entry point — decides whether stops or the timetable lead.
+    let source: RoutePresentation
+    let route: Route?
     let bundle: RouteBundle?
     let vehicle: Vehicle?
-    let stops: [PlainStopWithTime]
+    /// Stops per directionId — one entry for a live bus, both for a route view.
+    let directionStops: [Int: [PlainStopWithTime]]
+    let stopRoutes: [Int: [ConnectingRoute]]
+    let schedule: [PlainSchedule]
     let isLoading: Bool
     let isFavorite: Bool
     let onToggleFavorite: () -> Void
     let onClose: () -> Void
+    /// Jump to the live map with this line selected — offered only when the sheet
+    /// isn't already on the map (`source != .map`).
+    let onShowMap: (() -> Void)?
+    let onSelectRoute: (Int) -> Void
+    /// The viewed stop changed — a stop opened (centre + activate its map pin) or
+    /// the stop view closed (nil — clear the active pin).
+    let onFocusStop: (PlainStopWithTime?) -> Void
+    /// An approaching bus was tapped in a stop's arrivals — move to it (the host
+    /// resolves the live vehicle and selects it).
+    let onSelectArrival: (StopArrival) -> Void
+    /// The sheet flipped direction — let the host re-highlight the map.
+    let onDirectionChange: (Int) -> Void
+    /// Which direction to open on (the schedules row's current page).
+    let initialDirection: Int
+
+    /// Header badge A/B (Settings → Debug): filled purple tile vs coloured number.
+    @AppStorage("headerBadgeTile") private var headerBadgeTile = false
+    @AppStorage("pref.showBuyTickets") private var showBuyTickets = true
+    @State private var closeFeedback = false
+    @State private var scrolled = false
+    @State private var stopScrolled = false
+    @State private var selectedStop: PlainStopWithTime?
+    @State private var currentDirection: Int
+    @State private var timetableDay: ServiceDay = .current
+    /// Plain @State (not @StateObject) on purpose: only the sticky header
+    /// observes it, so per-frame scroll updates don't re-render the sheet.
+    @State private var scrollMetrics = ScrollMetrics()
+
+    init(
+        selection: RouteSelection,
+        source: RoutePresentation,
+        route: Route?,
+        bundle: RouteBundle?,
+        vehicle: Vehicle?,
+        directionStops: [Int: [PlainStopWithTime]],
+        stopRoutes: [Int: [ConnectingRoute]],
+        schedule: [PlainSchedule],
+        isLoading: Bool,
+        isFavorite: Bool,
+        onToggleFavorite: @escaping () -> Void,
+        onClose: @escaping () -> Void,
+        onShowMap: (() -> Void)? = nil,
+        onSelectRoute: @escaping (Int) -> Void,
+        onFocusStop: @escaping (PlainStopWithTime?) -> Void,
+        onSelectArrival: @escaping (StopArrival) -> Void,
+        onDirectionChange: @escaping (Int) -> Void,
+        initialDirection: Int
+    ) {
+        self.selection = selection
+        self.source = source
+        self.route = route
+        self.bundle = bundle
+        self.vehicle = vehicle
+        self.directionStops = directionStops
+        self.stopRoutes = stopRoutes
+        self.schedule = schedule
+        self.isLoading = isLoading
+        self.isFavorite = isFavorite
+        self.onToggleFavorite = onToggleFavorite
+        self.onClose = onClose
+        self.onShowMap = onShowMap
+        self.onSelectRoute = onSelectRoute
+        self.onFocusStop = onFocusStop
+        self.onSelectArrival = onSelectArrival
+        self.onDirectionChange = onDirectionChange
+        self.initialDirection = initialDirection
+        _currentDirection = State(initialValue: initialDirection)
+    }
+
+    private var isLiveBus: Bool {
+        vehicle != nil
+    }
+
+    /// The direction to render. A live bus follows its own direction (resolved once
+    /// the bundle loads, so it isn't stuck on the stale initial state); a route view
+    /// follows the toggle.
+    private var displayDirection: Int {
+        isLiveBus ? busDirection : currentDirection
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
-            handle
-            header
-            vehicleInfo
-            Divider()
-            if isLoading, stops.isEmpty {
-                loadingStops
-            } else if stops.isEmpty {
-                scheduleUnavailable
+        ZStack {
+            Color(.systemGroupedBackground).ignoresSafeArea()
+            if let selectedStop {
+                // a tapped stop takes over the sheet in place, under the same
+                // header (back chevron leading) — no nav bar to fight
+                StopArrivalsView(stopId: selectedStop.stopId, onSelect: selectArrival, scrolled: $stopScrolled)
+                    .id(selectedStop.stopId)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
             } else {
-                stopsList
+                routeContent
+                    .id(displayDirection) // crossfade the whole view on a direction change
+                    .transition(.opacity)
             }
+        }
+        // pinned opaque header in place of the nav bar — content scrolls under
+        // it, never through it
+        .safeAreaInset(edge: .top, spacing: 0) { header }
+        .animation(.easeInOut(duration: 0.25), value: displayDirection)
+        .animation(DS.Motion.snappy, value: selectedStop)
+        // map focus + active pin follow the viewed stop (and clear on back)
+        .onChange(of: selectedStop) { _, stop in
+            onFocusStop(stop)
+            if stop != nil {
+                Telemetry.track(.stopViewed(from: .line))
+            }
+        }
+        .onAppear {
+            Telemetry.track(.lineViewed(
+                line: selection.shortName, from: source, liveBus: selection.tappedVehicleId != nil
+            ))
         }
     }
 
-    private var longName: String? {
-        bundle?.route.routeLongName ?? route?.longName
+    private var routeContent: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: DS.Space.l) {
+                    sections
+                    lastUpdatedFooter
+                }
+                .padding(.top, DS.Space.s)
+                .padding(.bottom, Self.toolbarClearance)
+                .coordinateSpace(name: Self.contentSpace)
+            }
+            // live scroll position for the sticky timetable header: the visible
+            // top edge (below the nav bar) in content coordinates, straight from
+            // the scroll view — geometry-reader pin math went stale on rebuilds
+            .onScrollGeometryChange(for: CGFloat.self) { geo in
+                geo.contentOffset.y + geo.contentInsets.top
+            } action: { _, top in
+                scrollMetrics.top = top
+            }
+            // the header's hairline — a Bool so this only fires on the flip
+            .onScrollGeometryChange(for: Bool.self) { geo in
+                geo.contentOffset.y + geo.contentInsets.top > 0
+            } action: { _, isScrolled in
+                scrolled = isScrolled
+            }
+            // rows dissolve under the floating bar instead of running hard into it
+            .bottomFade(Self.toolbarFade)
+            .overlay(alignment: .bottom) { bottomToolbar(proxy) }
+        }
     }
 
-    private var handle: some View {
-        Capsule()
-            .fill(Color(.systemGray4))
-            .frame(width: 36, height: 5)
-            .padding(.top, 8)
+    /// Coordinate space of the scroll *content* — positions measured in it are
+    /// unaffected by scrolling, so they can't drift.
+    static let contentSpace = "routeContent"
+
+    /// Tickets lead, then the timetable; the stops rail always sits last — riders
+    /// reach for a ticket and a glance at the schedule, not the stop list.
+    /// The timetable bleeds full width (its hairlines run edge to edge); the
+    /// other sections keep the page's horizontal inset themselves.
+    @ViewBuilder
+    private var sections: some View {
+        let dir = displayDirection
+        if showBuyTickets {
+            buyTicketsSection
+                .padding(.horizontal)
+        }
+        timetableSection(dir)
+        stopsSection(dir)
+            .padding(.horizontal)
     }
 
-    private var header: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text(selection.shortName)
-                .font(.system(size: 20, weight: .bold))
-                .foregroundColor(.white)
-                .frame(width: 56, height: 56)
-                .background(selection.color)
-                .cornerRadius(12)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(longName ?? selection.typeLabel)
-                    .font(.headline)
-                    .lineLimit(2)
-                if longName != nil {
-                    Text(selection.typeLabel)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
+    // MARK: - Bottom toolbar (glass icon group · solid "Next bus")
+
+    private static let toolbarHeight: CGFloat = 44
+    /// Height of the bottom dissolve, measured from the sheet's bottom edge.
+    private static let toolbarFade = StopArrivalsView.bottomFade
+    /// Content padding so the last rows can scroll clear of the bar and its fade.
+    private static let toolbarClearance: CGFloat = toolbarFade + DS.Space.s
+
+    /// Floats above the content at every detent, Flighty-style: the secondary
+    /// actions as monochrome icons on one glass capsule, the one primary action
+    /// ("Next bus" — scrolls to the timetable, which highlights the next
+    /// departure) as a solid line-coloured capsule. The header stays identity-only.
+    private func bottomToolbar(_ proxy: ScrollViewProxy) -> some View {
+        GlassRow(spacing: DS.Space.m) {
+            HStack(spacing: DS.Space.m) {
+                iconGroup
+                Spacer(minLength: 0)
+                if !schedule.isEmpty {
+                    Button {
+                        scrollToNextDeparture(proxy)
+                    } label: {
+                        Label("Next bus", systemImage: "clock.fill")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, DS.Space.l)
+                            .frame(height: Self.toolbarHeight)
+                            .background(selection.color, in: .capsule)
+                    }
+                    .buttonStyle(PressScaleStyle())
+                    .accessibilityLabel("Scroll to the next departure")
                 }
             }
-            Spacer()
-            actions
         }
-        .padding()
+        .padding(.horizontal)
+        .padding(.bottom, DS.Space.l)
     }
 
-    private var actions: some View {
-        HStack(spacing: 12) {
-            Button(action: onToggleFavorite) {
-                Image(systemName: isFavorite ? "star.fill" : "star")
-                    .font(.title2)
-                    .foregroundColor(isFavorite ? .yellow : .gray)
+    /// Direction swap and map jump when they apply, favourite always.
+    private var iconGroup: some View {
+        HStack(spacing: 0) {
+            if let swapDirection {
+                toolbarIcon("arrow.up.arrow.down", "Swap direction", action: swapDirection)
             }
-            Button(action: onClose) {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.title2)
-                    .foregroundColor(.gray)
+            if source != .map, let onShowMap {
+                toolbarIcon("map.fill", "View on map", action: onShowMap)
+            }
+            toolbarIcon(
+                isFavorite ? "star.fill" : "star",
+                isFavorite ? "Remove favourite" : "Add favourite",
+                tint: isFavorite ? .yellow : .primary,
+                action: onToggleFavorite
+            )
+        }
+        .padding(.horizontal, DS.Space.xs)
+        .modifier(GlassCapsule())
+        .sensoryFeedback(.selection, trigger: isFavorite)
+    }
+
+    private func toolbarIcon(
+        _ systemImage: String,
+        _ label: LocalizedStringKey,
+        tint: Color = .primary,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(tint)
+                .frame(width: Self.toolbarHeight, height: Self.toolbarHeight)
+                .contentShape(.rect)
+        }
+        .buttonStyle(PressScaleStyle())
+        .accessibilityLabel(label)
+    }
+
+    // MARK: - Direction flip (tap the title → glass menu of the two directions)
+
+    /// The title doubles as a direction picker only for a route view (no live bus)
+    /// with a second direction.
+    private var showDirectionMenu: Bool {
+        !isLiveBus && otherDirection != nil
+    }
+
+    /// Drives the direction `Picker` in the title menu — flips the rendered
+    /// direction and re-highlights the map.
+    private var directionSelection: Binding<Int> {
+        Binding(
+            get: { currentDirection },
+            set: { newValue in
+                currentDirection = newValue
+                onDirectionChange(newValue)
+            }
+        )
+    }
+
+    /// The live bus's direction, resolved from the loaded bundle (falls back to the
+    /// initial direction before it arrives).
+    private var busDirection: Int {
+        bundle?.activeTrip?.directionId ?? initialDirection
+    }
+
+    private var allDirections: [Int] {
+        if let trips = bundle?.trips, !trips.isEmpty {
+            return Array(Set(trips.map(\.directionId))).sorted()
+        }
+        return directionStops.keys.sorted()
+    }
+
+    private var otherDirection: Int? {
+        let dirs = allDirections
+        guard dirs.count > 1 else { return nil }
+        return dirs.first { $0 != currentDirection }
+    }
+
+    // MARK: - Header (pinned: badge · "origin to destination" · close)
+
+    @ViewBuilder
+    private var header: some View {
+        if let selectedStop {
+            SheetHeader(scrolled: stopScrolled) {
+                HeaderGlassButton(systemImage: "chevron.left") { self.selectedStop = nil }
+                    .accessibilityLabel("Back to the line")
+            } title: {
+                Text(selectedStop.stopName)
+            } trailing: {
+                closeButton
+            }
+        } else {
+            SheetHeader(scrolled: scrolled) {
+                badge
+            } title: {
+                title
+            } trailing: {
+                closeButton
+            }
+        }
+    }
+
+    private var closeButton: some View {
+        HeaderGlassButton(systemImage: "xmark") {
+            closeFeedback.toggle()
+            onClose()
+        }
+        .sensoryFeedback(.impact, trigger: closeFeedback)
+        .accessibilityLabel("Close")
+    }
+
+    @ViewBuilder
+    private var badge: some View {
+        if headerBadgeTile {
+            Text(selection.shortName)
+                .font(.system(size: 18, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, DS.Space.s)
+                .frame(minWidth: 40)
+                .frame(height: 36)
+                .background(selection.color, in: .rect(cornerRadius: DS.Radii.badge))
+        } else {
+            LineNumber(shortName: selection.shortName, color: selection.color, size: 28)
+                .fixedSize()
+        }
+    }
+
+    /// The route title doubles as the direction picker for a route view with a
+    /// second direction; a live bus just states where it's headed.
+    @ViewBuilder
+    private var title: some View {
+        if showDirectionMenu {
+            Menu {
+                Picker("Direction", selection: directionSelection) {
+                    ForEach(allDirections, id: \.self) { dir in
+                        Text(headsign(dir)).tag(dir)
+                    }
+                }
+            } label: {
+                // rebuilt per direction so the label lays out at its new size
+                // instead of resizing in place
+                routeTitle(displayDirection, interactive: true)
+                    .id(displayDirection)
+            }
+            .tint(selection.color) // open state + picker tick in the line colour, not accent blue
+            .sensoryFeedback(.selection, trigger: currentDirection)
+        } else {
+            routeTitle(displayDirection, interactive: false)
+        }
+    }
+
+    /// Font, line limit and scaling come from `SheetHeader`; the title takes the
+    /// full width so long stop names wrap instead of truncating (and the whole
+    /// row is the menu's tap target).
+    private func routeTitle(_ dir: Int, interactive: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: DS.Space.xs) {
+            routeText(dir)
+                .foregroundStyle(selection.color)
+                .multilineTextAlignment(.leading)
+            if interactive {
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// "Origin to Destination" — the endpoints bold, the joining word light.
+    /// Falls back to the headsign alone before the stops load.
+    private func routeText(_ dir: Int) -> Text {
+        guard let endpoints = directionEndpoints(dir) else {
+            return Text(headsign(dir))
+        }
+        return Text(endpoints.origin)
+            + Text(" ")
+            + Text("to").fontWeight(.regular)
+            + Text(" ")
+            + Text(endpoints.destination)
+    }
+
+    private func headsign(_ dir: Int) -> String {
+        bundle?.trips.first { $0.directionId == dir }?.tripHeadsign
+            ?? directionStops[dir]?.last?.stopName
+            ?? bundle?.route.routeLongName
+            ?? route?.longName
+            ?? selection.typeLabel
+    }
+
+    // MARK: - Sections (composed from extracted component views)
+
+    /// Hero ticket shortcuts — buying a ticket is the top job on this screen.
+    private var buyTicketsSection: some View {
+        BuyTicketsSection(
+            shortName: selection.shortName,
+            color: selection.color,
+            routeType: selection.routeType
+        )
+    }
+
+    private func stopsSection(_ dir: Int) -> some View {
+        StopsSection(
+            stops: directionStops[dir] ?? [],
+            isLoading: isLoading,
+            color: selection.color,
+            routeId: selection.routeId,
+            vehicle: vehicle,
+            stopRoutes: stopRoutes,
+            onSelectRoute: onSelectRoute,
+            onSelectStop: selectStop
+        )
+    }
+
+    /// Show the stop's arrivals in place. The map focus (centre + active pin)
+    /// follows `selectedStop` via `onChange`.
+    private func selectStop(_ stop: PlainStopWithTime) {
+        selectedStop = stop
+    }
+
+    /// A bus in the stop's arrivals was tapped — back to the line and move to
+    /// that bus. Clearing `selectedStop` matters when the bus is on the same
+    /// line (the sheet isn't re-presented, so it must return to route content
+    /// here).
+    private func selectArrival(_ arrival: StopArrival) {
+        selectedStop = nil
+        onSelectArrival(arrival)
+    }
+
+    // MARK: - Timetable
+
+    /// Scroll anchor for the timetable section as a whole — the "Next bus"
+    /// fallback when today has no departures left.
+    private let timetableAnchor = "timetable"
+
+    /// "Next bus" tap: land the timetable on today's next departure — flip the
+    /// day tab back to today first, then centre the hour row holding it (the
+    /// row TimetableView highlights). Falls back to the section top when
+    /// today's service is done.
+    private func scrollToNextDeparture(_ proxy: ScrollViewProxy) {
+        timetableDay = .current
+        let hour = schedule
+            .first { $0.serviceDay == ServiceDay.current.rawValue }?
+            .departures(directionId: displayDirection)
+            .first { $0.minutesOfDay >= Date().minutesOfDay }?
+            .hour
+        Task { @MainActor in
+            withAnimation(DS.Motion.snappy) {
+                if let hour {
+                    proxy.scrollTo(TimetableView.hourAnchor(hour), anchor: .center)
+                } else {
+                    proxy.scrollTo(timetableAnchor, anchor: .top)
+                }
             }
         }
     }
 
     @ViewBuilder
-    private var vehicleInfo: some View {
-        if let vehicle {
-            HStack(spacing: 12) {
-                InfoPill(icon: "speedometer", value: speedText(vehicle), label: "Speed")
-                if let label = vehicle.label {
-                    InfoPill(icon: "number", value: label, label: "Vehicle")
-                }
-                if vehicle.isWheelchairAccessible {
-                    InfoPill(icon: "figure.roll", value: "Yes", label: "Accessible")
-                }
-                if vehicle.isBikeAccessible {
-                    InfoPill(icon: "bicycle", value: "Yes", label: "Bikes")
-                }
-                Spacer()
-            }
-            .padding(.horizontal)
-            .padding(.bottom, 12)
+    private func timetableSection(_ dir: Int) -> some View {
+        if !schedule.isEmpty {
+            TimetableView(
+                schedule: schedule,
+                directionId: dir,
+                shortName: selection.shortName,
+                routeType: selection.routeType,
+                color: selection.color,
+                day: $timetableDay,
+                scrollMetrics: scrollMetrics
+            )
+            .id(timetableAnchor)
         }
     }
 
-    private func speedText(_ vehicle: Vehicle) -> String {
-        if let speed = vehicle.speed {
-            return "\(Int(speed)) km/h"
+    /// Where this direction boards and terminates — the first/last stop of the
+    /// displayed direction, so the header always agrees with the stops rail. The
+    /// scraped timetable's terminal pair (direction 0 rides in→out, 1 out→in,
+    /// matching `RouteScheduleSummary`) covers the gap before stops load.
+    private func directionEndpoints(_ dir: Int) -> (origin: String, destination: String)? {
+        if let stops = directionStops[dir], stops.count > 1,
+           let first = stops.first?.stopName, let last = stops.last?.stopName {
+            return (first, last)
         }
-        return "—"
+        guard let row = schedule.first, !row.inStopName.isEmpty, !row.outStopName.isEmpty else { return nil }
+        return dir == 1
+            ? (row.outStopName, row.inStopName)
+            : (row.inStopName, row.outStopName)
     }
 
-    private var loadingStops: some View {
-        VStack(spacing: 16) {
-            ProgressView()
-            Text("Loading stops...")
-                .font(.caption)
-                .foregroundColor(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
+    /// The floating "Direction" button's action — same flip as the title menu;
+    /// nil (button hidden) for a live bus or a single-direction route.
+    private var swapDirection: (() -> Void)? {
+        guard !isLiveBus, let other = otherDirection else { return nil }
+        return { directionSelection.wrappedValue = other }
     }
 
-    private var scheduleUnavailable: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "clock.badge.questionmark")
-                .font(.system(size: 28))
-                .foregroundColor(.secondary)
-            Text("Schedule unavailable")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
+    // MARK: - Last updated footer
+
+    /// Freshness of the live data — the tapped vehicle's last GPS fix. Absent for
+    /// a plain route view (no live position to age).
+    private var lastUpdated: Date? {
+        guard let timestamp = vehicle?.timestamp else { return nil }
+        return Date.fromISO8601(timestamp)
     }
 
-    private var stopsList: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(stops.enumerated()), id: \.element.id) { idx, stop in
-                    StopRow(stop: stop, isLast: idx == stops.count - 1, color: selection.color)
-                }
-            }
-            .padding(.horizontal)
-        }
-    }
-}
-
-struct InfoPill: View {
-    let icon: String
-    let value: String
-    let label: String
-
-    var body: some View {
-        VStack(spacing: 2) {
-            HStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.caption)
-                Text(value)
-                    .font(.subheadline.bold())
-            }
-            Text(label)
+    @ViewBuilder
+    private var lastUpdatedFooter: some View {
+        if let lastUpdated {
+            Text("Updated at \(lastUpdated, format: .dateTime.hour().minute())")
                 .font(.caption2)
-                .foregroundColor(.secondary)
+                .fontDesign(.default)
+                .foregroundStyle(.tertiary)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.top, DS.Space.xs)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color(.systemGray6))
-        .cornerRadius(8)
-    }
-}
-
-struct StopRow: View {
-    let stop: PlainStopWithTime
-    let isLast: Bool
-    let color: Color
-
-    var body: some View {
-        HStack(spacing: 12) {
-            timeline
-            VStack(alignment: .leading, spacing: 2) {
-                Text(stop.stopName)
-                    .font(.subheadline)
-                if let time = stop.arrivalTime {
-                    Text(formatTime(time))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-            }
-            Spacer()
-        }
-        .padding(.vertical, 8)
-    }
-
-    private var timeline: some View {
-        VStack(spacing: 0) {
-            Circle()
-                .fill(color)
-                .frame(width: 10, height: 10)
-            if !isLast {
-                Rectangle()
-                    .fill(color.opacity(0.3))
-                    .frame(width: 2, height: 30)
-            }
-        }
-    }
-
-    private func formatTime(_ time: String) -> String {
-        let parts = time.components(separatedBy: ":")
-        guard parts.count >= 2 else { return time }
-        return "\(parts[0]):\(parts[1])"
     }
 }

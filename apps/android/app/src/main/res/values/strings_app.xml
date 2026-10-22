@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_map">Map</string>
+    <string name="tab_schedules">Schedules</string>
+    <string name="tab_search">Search</string>
+
+    <string name="friday_channel_name">Friday free-ride reminder</string>
+    <string name="friday_notification_title">Vinerea Verde 🌿</string>
+    <string name="friday_notification_body">Buses, trams and trolleybuses are free in Cluj today.</string>
+
+    <string name="location_denied_title">Location is off</string>
+    <string name="location_denied_body">Enable location access in Settings to see yourself on the map.</string>
+    <string name="location_denied_open_settings">Open Settings</string>
+    <string name="location_denied_cancel">Cancel</string>
+</resources>

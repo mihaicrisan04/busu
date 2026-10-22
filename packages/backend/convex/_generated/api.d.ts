@@ -12,14 +12,19 @@ import type * as actions from "../actions.js";
 import type * as activity from "../activity.js";
 import type * as agencies from "../agencies.js";
 import type * as cronManager from "../cronManager.js";
+import type * as ctp_lib from "../ctp/lib.js";
+import type * as ctp_schedules from "../ctp/schedules.js";
 import type * as favorites from "../favorites.js";
 import type * as queries from "../queries.js";
 import type * as routes from "../routes.js";
+import type * as schedules from "../schedules.js";
+import type * as sentry from "../sentry.js";
 import type * as shapes from "../shapes.js";
 import type * as stopTimes from "../stopTimes.js";
 import type * as stops from "../stops.js";
+import type * as sync from "../sync.js";
+import type * as syncSchedules from "../syncSchedules.js";
 import type * as tranzy_agencies from "../tranzy/agencies.js";
-import type * as tranzy_initShapes from "../tranzy/initShapes.js";
 import type * as tranzy_lib from "../tranzy/lib.js";
 import type * as tranzy_routes from "../tranzy/routes.js";
 import type * as tranzy_shapes from "../tranzy/shapes.js";
@@ -28,14 +33,17 @@ import type * as tranzy_stops from "../tranzy/stops.js";
 import type * as tranzy_trips from "../tranzy/trips.js";
 import type * as tranzy_vehicles from "../tranzy/vehicles.js";
 import type * as trips from "../trips.js";
+import type * as userPreferences from "../userPreferences.js";
 import type * as validators_agency from "../validators/agency.js";
 import type * as validators_route from "../validators/route.js";
+import type * as validators_schedule from "../validators/schedule.js";
 import type * as validators_shape from "../validators/shape.js";
 import type * as validators_stop from "../validators/stop.js";
 import type * as validators_stopTime from "../validators/stopTime.js";
 import type * as validators_trip from "../validators/trip.js";
 import type * as validators_vehicle from "../validators/vehicle.js";
 import type * as vehicles from "../vehicles.js";
+import type * as waitlist from "../waitlist.js";
 
 import type {
   ApiFromModules,
@@ -48,14 +56,19 @@ declare const fullApi: ApiFromModules<{
   activity: typeof activity;
   agencies: typeof agencies;
   cronManager: typeof cronManager;
+  "ctp/lib": typeof ctp_lib;
+  "ctp/schedules": typeof ctp_schedules;
   favorites: typeof favorites;
   queries: typeof queries;
   routes: typeof routes;
+  schedules: typeof schedules;
+  sentry: typeof sentry;
   shapes: typeof shapes;
   stopTimes: typeof stopTimes;
   stops: typeof stops;
+  sync: typeof sync;
+  syncSchedules: typeof syncSchedules;
   "tranzy/agencies": typeof tranzy_agencies;
-  "tranzy/initShapes": typeof tranzy_initShapes;
   "tranzy/lib": typeof tranzy_lib;
   "tranzy/routes": typeof tranzy_routes;
   "tranzy/shapes": typeof tranzy_shapes;
@@ -64,14 +77,17 @@ declare const fullApi: ApiFromModules<{
   "tranzy/trips": typeof tranzy_trips;
   "tranzy/vehicles": typeof tranzy_vehicles;
   trips: typeof trips;
+  userPreferences: typeof userPreferences;
   "validators/agency": typeof validators_agency;
   "validators/route": typeof validators_route;
+  "validators/schedule": typeof validators_schedule;
   "validators/shape": typeof validators_shape;
   "validators/stop": typeof validators_stop;
   "validators/stopTime": typeof validators_stopTime;
   "validators/trip": typeof validators_trip;
   "validators/vehicle": typeof validators_vehicle;
   vehicles: typeof vehicles;
+  waitlist: typeof waitlist;
 }>;
 
 /**

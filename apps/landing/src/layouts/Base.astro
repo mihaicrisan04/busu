@@ -1,0 +1,66 @@
+---
+import "../styles/global.css";
+import type { Locale } from "../i18n";
+import { t } from "../i18n";
+import iconVersions from "../icon-versions.json";
+
+interface Props {
+  locale: Locale;
+  title?: string;
+  path?: string; // route path for canonical/hreflang, e.g. "/privacy/"
+  altPath?: string; // counterpart route in the other locale
+}
+const { locale, title, path, altPath } = Astro.props;
+const s = t(locale);
+const site = Astro.site ?? new URL("https://busucluj.ro");
+const ownPath = path ?? (locale === "ro" ? "/" : "/en/");
+const otherPath = altPath ?? (locale === "ro" ? "/en/" : "/");
+const canonical = new URL(ownPath, site);
+const altRo = new URL(locale === "ro" ? ownPath : otherPath, site);
+const altEn = new URL(locale === "en" ? ownPath : otherPath, site);
+const pageTitle = title ?? s.title;
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={s.description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="alternate" hreflang="ro" href={altRo} />
+    <link rel="alternate" hreflang="en" href={altEn} />
+    <link rel="icon" href={`/favicon.ico?v=${iconVersions["favicon.ico"]}`} sizes="16x16 32x32 48x48 64x64" type="image/x-icon" />
+    <link rel="icon" href={`/favicon.png?v=${iconVersions["favicon.png"]}`} sizes="64x64" type="image/png" />
+    <link rel="icon" href={`/favicon.svg?v=${iconVersions["favicon.svg"]}`} sizes="any" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={`/apple-touch-icon.png?v=${iconVersions["apple-touch-icon.png"]}`} />
+    <meta name="theme-color" content="#ffffff" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={s.description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={new URL(`/og-${locale}.jpg`, site)} />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>
+
+<script>
+  // scroll reveals — .js gates the hidden state so no-JS still shows content
+  document.documentElement.classList.add("js");
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in");
+          io.unobserve(entry.target);
+        }
+      }
+    },
+    { threshold: 0.15, rootMargin: "0px 0px -8% 0px" },
+  );
+  for (const el of document.querySelectorAll(".reveal")) io.observe(el);
+</script>

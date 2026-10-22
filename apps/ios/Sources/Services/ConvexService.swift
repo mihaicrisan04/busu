@@ -8,7 +8,7 @@ final class ConvexService {
     private var heartbeatTask: Task<Void, Never>?
 
     private init() {
-        client = ConvexClient(deploymentUrl: Config.convexUrl)
+        client = ConvexClient(deploymentUrl: AppConfig.convexURL.absoluteString)
     }
 
     /// the backend's realtime sync crons are armed by activity:heartbeat and

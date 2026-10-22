@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_placeholder">Type a line</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_show_keypad">Shows the keypad</string>
+    <string name="search_no_line">No line “%1$s”</string>
+    <string name="search_no_line_description">No line matches those keys. Try different ones.</string>
+    <string name="line_card_content_description">Line %1$s, %2$s</string>
+    <string name="dial_pad_delete">Delete</string>
+    <string name="dial_pad_hide">Hide keypad</string>
+</resources>

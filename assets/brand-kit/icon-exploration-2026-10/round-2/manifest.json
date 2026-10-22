@@ -1,0 +1,317 @@
+[
+  {
+    "slug": "A1-bold-stack",
+    "name": "Bold stack",
+    "family": "bu / su",
+    "parent": "05-busu-block",
+    "pitch": "Black weight, one colour, a little more space between the rows.",
+    "difference": "Keeps the round-1 word block but opens the row gap to 34 px and makes both rows white. Two row groups preserve a simple Composer stack.",
+    "risk": "The full name still takes more reading at 32 px than the B or bus.",
+    "effort": "low",
+    "groups": 2,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "bu",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      },
+      {
+        "file": "foreground-2.svg",
+        "name": "su",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "A2-soft-stack",
+    "name": "Soft stack",
+    "family": "bu / su",
+    "parent": "05-busu-block",
+    "pitch": "Heavy weight, more open counters, and a gently offset second row.",
+    "difference": "Uses actual SF Pro Rounded Heavy rather than thinning the Black outlines. Four separately saved letters allow independent material control; the rows shift by only 12 px each.",
+    "risk": "Softer at large sizes; thinner strokes need the 32 px check.",
+    "effort": "low",
+    "groups": 4,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "letter-1-b",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      },
+      {
+        "file": "foreground-2.svg",
+        "name": "letter-2-u",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      },
+      {
+        "file": "foreground-3.svg",
+        "name": "letter-3-s",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      },
+      {
+        "file": "foreground-4.svg",
+        "name": "letter-4-u",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "A3-lavender-stack",
+    "name": "Lavender stack",
+    "family": "bu / su",
+    "parent": "05-busu-block",
+    "pitch": "The A1 shape, flipped to deep purple lettering on soft lavender.",
+    "difference": "Exact A1 geometry and layer split: this is a controlled colour comparison. Dark mode uses a tram-purple field with pale lettering. Mono keeps the reverse-field polarity.",
+    "risk": "A lighter home-screen presence; the default departs from the accent-purple field.",
+    "effort": "low",
+    "groups": 2,
+    "backgrounds": {
+      "default": "#D0C2F7",
+      "dark": "#4B2E83",
+      "tinted": "#E0E0E0"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "bu",
+        "fills": {
+          "default": "#4B2E83",
+          "dark": "#D0C2F7",
+          "tinted": "#303030"
+        }
+      },
+      {
+        "file": "foreground-2.svg",
+        "name": "su",
+        "fills": {
+          "default": "#4B2E83",
+          "dark": "#D0C2F7",
+          "tinted": "#303030"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "B1-upright-black",
+    "name": "Upright black",
+    "family": "Big B",
+    "parent": "01-big-b",
+    "pitch": "A taller, upright Black initial. The most direct version.",
+    "difference": "Removes round 1\u2019s lean and increases the letter height from 600 to 620 px. The authentic font counters remain true cutouts; one group.",
+    "risk": "Strong silhouette, limited transport meaning.",
+    "effort": "low",
+    "groups": 1,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "rounded-b",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "B2-soft-lean",
+    "name": "Soft lean",
+    "family": "Big B",
+    "parent": "01-big-b",
+    "pitch": "A softer Heavy B with a seven-degree bounce.",
+    "difference": "Actual SF Pro Rounded Heavy opens the counters. A slightly smaller footprint balances the stronger lean; all geometry is baked into one path group.",
+    "risk": "More personality, less solid weight at small sizes.",
+    "effort": "low",
+    "groups": 1,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "rounded-b",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "B3-two-tone-b",
+    "name": "Two-tone B",
+    "family": "Big B",
+    "parent": "01-big-b",
+    "pitch": "A bespoke, wider B with two pill-shaped counters and a lavender lower half.",
+    "difference": "A hand-drawn monogram in the rounded font\u2019s spirit, not another font weight. Two touching groups split at the waist; the upper/lower lobes have generous rounded-rectangle cutouts.",
+    "risk": "The horizontal material seam needs native Composer inspection.",
+    "effort": "low",
+    "groups": 2,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "upper-b",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      },
+      {
+        "file": "foreground-2.svg",
+        "name": "lower-b",
+        "fills": {
+          "default": "#D0C2F7",
+          "dark": "#D0C2F7",
+          "tinted": "#B8B8B8"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "C1-wide-local",
+    "name": "Wide local",
+    "family": "Little local",
+    "parent": "02-little-local",
+    "pitch": "A wider stance, larger window, and two broad lamps. No bumper.",
+    "difference": "Expands the round-1 body from 520 to 588 px, keeping nearly the same height. Removes the small bumper for a single clean group with real window/lamp cutouts.",
+    "risk": "Most familiar bus shape, with fewer ownable details.",
+    "effort": "low",
+    "groups": 1,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "wide-bus",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "C2-tall-local",
+    "name": "Tall local",
+    "family": "Little local",
+    "parent": "02-little-local",
+    "pitch": "A taller cabin with a deep windscreen and a small lavender bumper.",
+    "difference": "A vertical 500 \u00d7 612 silhouette instead of round 1\u2019s square body. Two groups separate the broad body from the flat bumper; the lamps stay circular.",
+    "risk": "Can feel more like a train; compare the taller windshield at 32 px.",
+    "effort": "low",
+    "groups": 2,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "tall-bus",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      },
+      {
+        "file": "foreground-2.svg",
+        "name": "bumper",
+        "fills": {
+          "default": "#D0C2F7",
+          "dark": "#D0C2F7",
+          "tinted": "#B8B8B8"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "C3-two-tone-local",
+    "name": "Two-tone local",
+    "family": "Little local",
+    "parent": "02-little-local",
+    "pitch": "A white cabin over a lavender lower deck, with just two lamps.",
+    "difference": "The 564 \u00d7 520 body is split into two non-overlapping colour groups. The window and lamps are transparent apertures, so dark/mono can change fills without painting fake holes.",
+    "risk": "More character through colour; the split needs checking with native glass.",
+    "effort": "low",
+    "groups": 2,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "lower-deck",
+        "fills": {
+          "default": "#D0C2F7",
+          "dark": "#D0C2F7",
+          "tinted": "#B8B8B8"
+        }
+      },
+      {
+        "file": "foreground-2.svg",
+        "name": "upper-cabin",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,212 @@
+import SwiftUI
+
+/// Transit-style line row: the line number is **pinned** (same on both
+/// directions) while the direction-specific content — → destination, boarding
+/// stop, and minutes-until-next — pages horizontally beneath it. The minutes
+/// fade continuously with the scroll so they're gone before sliding under the
+/// pinned number. Tapping anywhere in the row opens the line.
+struct ScheduleRouteRow: View {
+    let route: Route
+    let summary: RouteScheduleSummary?
+    let isLoaded: Bool
+    /// Opens the line on the given directionId (the row's current page).
+    let onSelect: (Int) -> Void
+
+    @State private var page: Int? = 0
+    /// Fractional page position (0 = first page centered, 1 = second), tracked
+    /// live so the minutes fade across the whole drag, not just at the edge.
+    @State private var scrollProgress: CGFloat = 0
+
+    private var directions: [DirectionSchedule] {
+        summary?.directions ?? []
+    }
+
+    /// The directionId behind the current page (directions may be filtered to the
+    /// ones running today, so the page index isn't the directionId).
+    private var currentDirectionId: Int {
+        let index = page ?? 0
+        return directions.indices.contains(index) ? directions[index].directionId : 0
+    }
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, DS.Space.l)
+            .background(route.color.opacity(0.08))
+            .overlay(alignment: .top) {
+                if directions.count > 1 {
+                    dots.padding(.top, 6)
+                }
+            }
+            // tap anywhere in the row opens detail; horizontal drags still page
+            .contentShape(.rect)
+            .onTapGesture { onSelect(currentDirectionId) }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel("Line \(route.shortName)")
+    }
+
+    /// Horizontal inset lives *inside* each page so adjacent pages keep a gutter
+    /// (the left page's minutes never touch the right page's title mid-swipe).
+    @ViewBuilder
+    private var content: some View {
+        if !isLoaded {
+            placeholder.padding(.horizontal)
+        } else if directions.isEmpty {
+            noSchedule.padding(.horizontal)
+        } else if directions.count == 1 {
+            page(directions[0]).padding(.horizontal)
+        } else {
+            pager
+        }
+    }
+
+    private var pager: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                ForEach(Array(directions.enumerated()), id: \.offset) { index, dir in
+                    page(dir, numberHidden: true, minutesOpacity: minutesOpacity(for: index))
+                        .padding(.horizontal)
+                        .containerRelativeFrame(.horizontal)
+                        // taps over the scroll area also open detail (drag pages)
+                        .contentShape(.rect)
+                        .onTapGesture { onSelect(currentDirectionId) }
+                        .id(index)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $page)
+        .scrollIndicators(.hidden)
+        .onScrollGeometryChange(for: CGFloat.self) { geo in
+            geo.containerSize.width > 0 ? geo.contentOffset.x / geo.containerSize.width : 0
+        } action: { _, value in
+            scrollProgress = value
+        }
+        // subtle tick when the row settles on the other direction
+        .sensoryFeedback(.selection, trigger: page)
+        // the pinned number sits above the paging content (which slides beneath)
+        .overlay(alignment: .topLeading) {
+            numberText
+                .padding(.horizontal)
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// Linear fade with scroll distance: full when this page is centered, gone by
+    /// the time it's one page away — so fading is underway from the first drag.
+    private func minutesOpacity(for index: Int) -> Double {
+        Double(1 - min(abs(scrollProgress - CGFloat(index)), 1))
+    }
+
+    private func page(_ dir: DirectionSchedule, numberHidden: Bool = false, minutesOpacity: Double = 1) -> some View {
+        HStack(alignment: .center, spacing: DS.Space.m) {
+            VStack(alignment: .leading, spacing: 3) {
+                // invisible placeholder reserves the number's space; the real one
+                // is pinned as an overlay so it stays put while pages slide.
+                numberText.opacity(numberHidden ? 0 : 1)
+                Text("departs from")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                // the boarding (first) stop — a stop pin, not the direction arrow
+                HStack(spacing: 5) {
+                    Image(systemName: "smallcircle.filled.circle.fill")
+                        .font(.subheadline)
+                    Text(dir.boardStop)
+                        .font(.title3.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                .foregroundStyle(route.color)
+            }
+            Spacer(minLength: DS.Space.s)
+            minutes(dir).opacity(minutesOpacity)
+        }
+    }
+
+    private var numberText: some View {
+        LineNumber(shortName: route.shortName, color: route.color)
+    }
+
+    private func minutes(_ dir: DirectionSchedule) -> some View {
+        TimelineView(.everyMinute) { context in
+            let nowMin = context.date.minutesOfDay
+            if let next = dir.next(after: nowMin) {
+                countdown(max(next.minutesOfDay - nowMin, 0))
+            } else {
+                noMore
+            }
+        }
+        .fixedSize()
+    }
+
+    private func countdown(_ m: Int) -> some View {
+        let parts = Countdown.parts(m)
+        return VStack(alignment: .trailing, spacing: -2) {
+            Text(parts.value)
+                .font(.system(size: 40, weight: .heavy, design: .rounded))
+                .foregroundStyle(route.color)
+                .contentTransition(.numericText(value: Double(m)))
+            if let unit = parts.unit {
+                Text(unit)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(route.color.opacity(0.7))
+            }
+        }
+        .monospacedDigit()
+        .animation(DS.Motion.snappy, value: m)
+    }
+
+    private var noMore: some View {
+        VStack(alignment: .trailing, spacing: -2) {
+            Text("—")
+                .font(.system(size: 40, weight: .heavy, design: .rounded))
+                .foregroundStyle(.secondary)
+            Text("no more today")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var dots: some View {
+        HStack(spacing: 5) {
+            ForEach(directions.indices, id: \.self) { i in
+                Circle()
+                    .fill((page ?? 0) == i ? route.color : route.color.opacity(0.3))
+                    .frame(width: 5, height: 5)
+            }
+        }
+    }
+
+    private var placeholder: some View {
+        HStack(alignment: .center, spacing: DS.Space.m) {
+            VStack(alignment: .leading, spacing: 3) {
+                numberText
+                Text(route.longName)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            ProgressView()
+        }
+    }
+
+    private var noSchedule: some View {
+        HStack(alignment: .center, spacing: DS.Space.m) {
+            VStack(alignment: .leading, spacing: 3) {
+                numberText
+                Text(route.longName)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Text("No timetable\ntoday")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+}

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_back">Back</string>
+    <string name="settings_title">Settings</string>
+
+    <string name="settings_section_map">Map</string>
+    <string name="settings_detailed_markers">Detailed bus markers</string>
+    <string name="settings_detailed_markers_subtitle">Show the vehicle type and line number on each bus, not just the number.</string>
+
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_appearance_system">System</string>
+    <string name="settings_appearance_light">Light</string>
+    <string name="settings_appearance_dark">Dark</string>
+
+    <string name="settings_section_notifications">Notifications</string>
+    <string name="settings_vinerea_verde">Friday reminder</string>
+    <string name="settings_vinerea_verde_footer">Delivered every Friday at 7:30 in the morning.</string>
+    <string name="settings_vinerea_verde_row" translatable="false">Vinerea Verde</string>
+    <string name="settings_vinerea_verde_headline">Free rides every Friday</string>
+    <string name="settings_vinerea_verde_body">Buses, trams and trolleybuses in Cluj are free on Fridays. Turn on the reminder and I\'ll nudge you before you head out.</string>
+
+    <string name="settings_section_support">Support</string>
+    <string name="settings_feedback_email" translatable="false">crisanmihai2004@gmail.com</string>
+    <string name="settings_feedback_email_subject" translatable="false">Busu Cluj feedback</string>
+    <string name="settings_feedback_email_body" translatable="false">\n\nApp version: %1$s</string>
+    <string name="settings_help">Help</string>
+    <string name="settings_send_feedback">Send feedback</string>
+
+    <string name="settings_section_about">About</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_privacy">Privacy Policy</string>
+    <string name="settings_terms">Terms of Service</string>
+
+    <string name="settings_footer_source">Live data from Tranzy · CTP Cluj-Napoca</string>
+    <string name="settings_signature">See you at the stop.</string>
+
+    <string name="settings_section_debug" translatable="false">Debug</string>
+    <string name="settings_debug_backend" translatable="false">Backend</string>
+    <string name="settings_debug_replay_onboarding" translatable="false">Replay onboarding</string>
+</resources>

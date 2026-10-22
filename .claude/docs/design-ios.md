@@ -1,0 +1,80 @@
+# Busu design — iOS
+
+iOS-specific half of the design contract. Read `docs/design.md` (repo root)
+first for the brand: palette, type voice, spacing/radii/motion rules. This doc
+covers the SwiftUI/UIKit idioms and the component catalog. Token sources:
+`apps/ios/Sources/Extensions/DesignSystem.swift` (`DS.Space` / `DS.Radii` /
+`DS.Motion`), `TransitPalette.swift`, `Views/Card.swift`.
+
+## App identity
+
+The selected icon is the original **bu / su** outlined wordmark. Native Icon
+Composer documents live in `Sources/Resources/AppIcons/`: Release selects
+`AppIcon` (purple), Debug selects `AppIconDev` (teal). XcodeGen discovers the
+packages as resources; keep the generated project out of source control.
+Legacy default/dark/tinted catalog images support the app's older iOS target.
+`BusuIcon.imageset` supplies production light/dark identity imagery in-app.
+
+Follow `assets/brand-kit/icon-exploration-2026-10/final/busu-block/ICON-COMPOSER.md`
+for editing and regeneration. Geometry stays in the separate outlined SVG
+rows; masks and native materials belong to Composer. Palette and Android/web
+identity rules are in the canonical `docs/design.md`.
+
+## Typography
+
+- `.fontDesign(.rounded)` is set app-wide in `BusuApp`; `.fontDesign(.default)`
+  is a deliberate, flagged exception.
+- Navigation-bar titles: UIKit draws them, so `BusuApp.configureNavigationBarFont()`
+  sets a global `UINavigationBarAppearance` with rounded large (34/bold) +
+  inline (17/semibold) titles.
+- Times use `.monospacedDigit()`. Recurring roles: section header `.headline`;
+  secondary `.subheadline`/`.caption` + `.foregroundStyle(.secondary)`;
+  line numbers `.system(size:_, weight: .bold, design: .rounded)`.
+
+## Colour & surfaces
+
+- Mode purples via `Color.forRouteType(_:)` / `UIColor.forRouteType(_:)` (the
+  latter for MapKit). Both are dynamic per trait — never branch on
+  `colorScheme` in view bodies for theme colours; use dynamic `UIColor`
+  closures (see `cardInterior`, `cardBorder`, `forRouteType`).
+- `Color.cardInterior` — content surface (`.secondarySystemGroupedBackground`).
+- `Color.cardBorder` — a notch darker than the interior; shows through the
+  bevel frame as a soft border.
+- System colours in use: `.systemGroupedBackground` (screen),
+  `.systemGray6` (pills/chips), `.systemGray4` (inactive dots),
+  `.systemFill` (pressed dial key),
+  `.yellow` (favourite star), `.white` (text on coloured badges).
+- `litCard(cornerRadius:shadow:)` — the lit-edge rim (white top → clear →
+  black bottom; dark 0.18/0.04, light 0.5/0.08; shadow radius 5, y 2,
+  black 0.15). For cards/surfaces only — never on buttons.
+
+## Motion & feedback
+
+- `DS.Motion.snappy` for transitions; live numbers get
+  `.contentTransition(.numericText(value:))` + `.animation(DS.Motion.snappy, value:)`.
+- Haptics: `.sensoryFeedback(.selection, …)` on taps / query changes;
+  `.sensoryFeedback(.impact, …)` on close / confirm.
+
+## Component catalog
+
+| Component | File | Use for |
+|---|---|---|
+| `LineNumber` / `LineChip` / `LineCard` | `Views/LineComponents.swift` | The line identity family: bold coloured number (nav bars, rows), small inline chip (subtitles, connections), tappable card (search grid). |
+| `Card` / `.card()` | `Views/Card.swift` | Bevel container for grouped content. **WIP — not finalised.** |
+| `litCard` surface | `Extensions/DesignSystem.swift` | Section surfaces in sheets (see Colour & surfaces above). |
+| `BuyTicketsSection` | `Views/Components/BuyTicketsSection.swift` | Hero ticket shortcuts atop the route sheet (SMS 7479 + 24pay tiles, brand-coloured borders). |
+| `StopsSection` + timeline | `Views/Components/StopsSection.swift`, `Views/StopsView.swift` | Transit-style stops rail (thick coloured rail, white dots, connecting-route chips). |
+| `TimetableView` | `Views/TimetableView.swift` | Day-tabbed hour/minutes grid; full day, past dimmed, next highlighted. |
+| `LeadInSubtitle` | `Views/Components/LeadInSubtitle.swift` | "The next [chip] leaves at:" section lead-ins. |
+| `DialPad` / `DialKey` | `Views/DialPad.swift` | Phone-style line keypad: bare 26pt glyphs on the page in 52pt cells, a `systemFill` tile only while pressed, function glyphs secondary. |
+| Empty states | everywhere | `ContentUnavailableView` — never an endless spinner. |
+
+(`LineBadge`, `InfoPill`, `StopRow`, `ScheduleSection` are gone — replaced by the
+rows above; don't resurrect them.)
+
+## Open / WIP
+
+- Bevel `Card` redesign (current treatment is provisional).
+- Dark-theme badge text contrast (see caveat in `docs/design.md`).
+- Token crumbs: `DialPad`/`SearchView` literals, `.dsTime`/`.dsSecondaryText`
+  modifiers (`plans/backlog/ds-token-crumbs.md`).

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <color name="ic_launcher_background">#6D44B8</color>
+    <color name="ic_launcher_bu">#FFFFFF</color>
+    <color name="ic_launcher_su">#D0C2F7</color>
+    <color name="busu_icon_background">#6D44B8</color>
+    <color name="busu_icon_bu">#FFFFFF</color>
+    <color name="busu_icon_su">#D0C2F7</color>
+</resources>

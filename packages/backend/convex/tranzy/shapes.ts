@@ -1,66 +1,70 @@
-import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
+import { syncJob } from "../sentry";
 import { pick, tranzyFetch } from "./lib";
 
-const BATCH_SIZE = 500;
+// Points per mutation; whole shapes only, so a batch can overshoot by one shape.
+const BATCH_SIZE = 2000;
+
+type ShapePoint = {
+  shape_id: string;
+  shape_pt_lat: number;
+  shape_pt_lon: number;
+  shape_pt_sequence: number;
+  shape_dist_traveled?: number | null;
+};
 
 export const fetchShapes = internalAction({
-  args: {
-    insertOnly: v.optional(v.boolean()),
-  },
-  handler: async (ctx, { insertOnly = false }) => {
-    try {
-      const shapes = await tranzyFetch<
-        Array<{
-          shape_id: string;
-          shape_pt_lat: number;
-          shape_pt_lon: number;
-          shape_pt_sequence: number;
-          shape_dist_traveled?: number | null;
-        }>
-      >({ endpoint: "shapes" });
-
-      console.log(
-        `Fetched ${shapes.length} shapes, processing in batches of ${BATCH_SIZE}`,
-      );
-
-      let totalInserted = 0;
-      let totalUpdated = 0;
-
-      // Process in batches
-      for (let i = 0; i < shapes.length; i += BATCH_SIZE) {
-        const batch = shapes.slice(i, i + BATCH_SIZE);
-        console.log(
-          `Processing batch ${Math.floor(i / BATCH_SIZE) + 1}/${Math.ceil(shapes.length / BATCH_SIZE)}: ${batch.length} shapes`,
-        );
-
-        const result = await ctx.runMutation(internal.shapes.updateShapes, {
-          shapes: pick(batch, [
-            "shape_id",
-            "shape_pt_lat",
-            "shape_pt_lon",
-            "shape_pt_sequence",
-            "shape_dist_traveled",
-          ]),
-          insertOnly,
-        });
-        totalInserted += result.inserted;
-        totalUpdated += result.updated;
-      }
-
-      console.log(
-        `Completed: ${totalInserted} inserted, ${totalUpdated} updated`,
-      );
-      return {
-        success: true,
-        count: shapes.length,
-        inserted: totalInserted,
-        updated: totalUpdated,
-      };
-    } catch (error) {
-      console.error("Failed to fetch shapes:", error);
-      throw error;
+  args: {},
+  handler: syncJob("sync-shapes", async (ctx) => {
+    const points = pick(
+      await tranzyFetch<ShapePoint[]>({ endpoint: "shapes" }),
+      [
+        "shape_id",
+        "shape_pt_lat",
+        "shape_pt_lon",
+        "shape_pt_sequence",
+        "shape_dist_traveled",
+      ],
+    );
+    if (points.length === 0) {
+      console.log("Shapes feed empty; skipping sync");
+      return { success: false, count: 0 };
     }
-  },
+
+    const byShape = new Map<string, ShapePoint[]>();
+    for (const point of points) {
+      const shapePoints = byShape.get(point.shape_id);
+      if (shapePoints) shapePoints.push(point);
+      else byShape.set(point.shape_id, [point]);
+    }
+
+    const totals = { inserted: 0, updated: 0, deleted: 0 };
+    let batch: ShapePoint[] = [];
+    const flush = async () => {
+      const result = await ctx.runMutation(internal.shapes.updateShapes, {
+        shapes: batch,
+      });
+      totals.inserted += result.inserted;
+      totals.updated += result.updated;
+      totals.deleted += result.deleted;
+      batch = [];
+    };
+    for (const shapePoints of byShape.values()) {
+      batch.push(...shapePoints);
+      if (batch.length >= BATCH_SIZE) await flush();
+    }
+    if (batch.length > 0) await flush();
+
+    for (let done = false; !done; ) {
+      const result = await ctx.runMutation(internal.shapes.pruneShapes, {
+        shapeIds: [...byShape.keys()],
+      });
+      totals.deleted += result.deleted;
+      done = result.done;
+    }
+
+    console.log("Shapes sync:", totals);
+    return { success: true, count: points.length, ...totals };
+  }),
 });

@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
+import { mirrorRows } from "./sync";
 import { stopApiValidator } from "./validators/stop";
 
 export const updateStops = internalMutation({
@@ -7,40 +8,22 @@ export const updateStops = internalMutation({
     stops: v.array(stopApiValidator),
   },
   handler: async (ctx, { stops }) => {
-    const existingStops = await ctx.db.query("stops").collect();
-
-    let updated = 0;
-    let inserted = 0;
-
-    for (const stopData of stops) {
-      const existing = existingStops.find((s) => s.stopId === stopData.stop_id);
-
-      if (existing) {
-        await ctx.db.patch(existing._id, {
-          stopName: stopData.stop_name,
-          stopDesc: stopData.stop_desc ?? undefined,
-          stopLat: stopData.stop_lat,
-          stopLon: stopData.stop_lon,
-          locationType: stopData.location_type ?? undefined,
-          stopCode: stopData.stop_code ?? undefined,
-        });
-        updated++;
-      } else {
-        await ctx.db.insert("stops", {
-          stopId: stopData.stop_id,
-          stopName: stopData.stop_name,
-          stopDesc: stopData.stop_desc ?? undefined,
-          stopLat: stopData.stop_lat,
-          stopLon: stopData.stop_lon,
-          locationType: stopData.location_type ?? undefined,
-          stopCode: stopData.stop_code ?? undefined,
-        });
-        inserted++;
-      }
-    }
-
-    console.log(`Stops sync: ${inserted} inserted, ${updated} updated`);
-
-    return { inserted, updated };
+    const counts = await mirrorRows(
+      ctx,
+      "stops",
+      await ctx.db.query("stops").collect(),
+      stops.map((stop) => ({
+        stopId: stop.stop_id,
+        stopName: stop.stop_name,
+        stopDesc: stop.stop_desc ?? undefined,
+        stopLat: stop.stop_lat,
+        stopLon: stop.stop_lon,
+        locationType: stop.location_type ?? undefined,
+        stopCode: stop.stop_code ?? undefined,
+      })),
+      (row) => row.stopId,
+    );
+    console.log("Stops sync:", counts);
+    return counts;
   },
 });

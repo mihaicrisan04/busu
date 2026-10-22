@@ -1,0 +1,448 @@
+export type Locale = "ro" | "en";
+
+export const CONTACT_EMAIL = "crisanmihai2004@gmail.com";
+
+// [bus] [tram] tokens are swapped for inline SVG glyphs at render time
+export const strings = {
+  ro: {
+    title: "Busu Cluj · autobuzele din Cluj, live pe hartă",
+    description:
+      "Vezi fiecare autobuz, tramvai și troleibuz din Cluj‑Napoca live pe hartă. Poziții reale, nu estimări.",
+    label: "Busu Cluj",
+    headline:
+      "Aplicația Tranzy [bus]\npe care ar fi trebuit\nsă o primim [tram]",
+    emailPlaceholder: "emailul tău",
+    cta: "Intră pe listă",
+    joined: "Ești pe listă! Te anunț când apare Busu.",
+    already: "Ești deja pe listă, mulțumesc!",
+    invalid: "Emailul nu pare valid.",
+    error: "Ceva n-a mers. Mai încearcă.",
+    laurels: [
+      { top: "Cu date", bottom: "GTFS live" },
+      { top: "Făcut pentru", bottom: "Cluj‑Napoca" },
+    ],
+    statements: [
+      "Datele Tranzy sunt bune. Aplicația nu. Busu ia aceleași date și le pune într-o formă pe care chiar o poți folosi.",
+      "Fiecare autobuz, tramvai și troleibuz din Cluj, live. Alegi linia, vezi stațiile și știi exact unde ți-e autobuzul.",
+      "Nativ pentru iPhone. Fără cont, fără reclame, fără fluff.",
+    ],
+    features: {
+      title: "Tot ce-ți trebuie, la un tap",
+      items: [
+        {
+          screen: "map",
+          title: "Harta live",
+          body: "Toate vehiculele din oraș, actualizate la câteva secunde. Atingi unul și vezi traseul.",
+        },
+        {
+          screen: "timetable",
+          title: "Orarul complet",
+          body: "Plecările pe zile, cu următoarea cursă evidențiată. Direct în foaia liniei.",
+        },
+        {
+          screen: "stops",
+          title: "Stațiile pe traseu",
+          body: "Toate opririle, cu liniile care trec prin fiecare. Atingi o stație și vezi ce urmează.",
+        },
+        {
+          screen: "stop",
+          title: "Sosiri în stație",
+          body: "Cine vine, în cât timp și la câte stații distanță e. Live, nu din orar.",
+        },
+      ],
+    },
+    showcase: {
+      favourites: {
+        title: "Liniile tale, primele",
+        body: "Salvezi o linie cu o stea și o ai mereu sus în Orare, cu următoarea plecare.",
+      },
+      search: {
+        title: "Cauți ca pe telefon",
+        body: "Tastezi numărul liniei și gata. Fără tastatură întreagă, fără scroll.",
+      },
+      dark: {
+        title: "Frumoasă și noaptea",
+        body: "Mod întunecat pentru tot: hartă, orare, foaia liniei.",
+      },
+    },
+    finalTitle: "Fii primul care o folosește",
+    androidBadge: "Ai Android? Vine și acolo",
+    navContact: "Contact",
+    contactCopied: "Email copiat!",
+    navToggle: "EN",
+    navToggleHref: "/en/",
+    footerContact: "Contact",
+    footerAppStore: "App Store în curând",
+    footerPrivacy: "Confidențialitate",
+    footerPrivacyHref: "/privacy/",
+    footerTerms: "Termeni",
+    footerTermsHref: "/terms/",
+    footerHelp: "Ajutor",
+    footerHelpHref: "/help/",
+    footerCreditPre: "Făcut în Cluj‑Napoca de",
+    footerCreditName: "Mihai Crișan",
+    privacy: {
+      title: "Politica de confidențialitate",
+      updated: "Actualizată: 22 octombrie 2026",
+      intro:
+        "Pe scurt: Busu nu are conturi, reclame sau tracking. Locația ta rămâne pe telefon. Pe iPhone, aplicația trimite statistici anonime de utilizare și rapoarte de crash, pe care le poți opri dintr-un buton. Singurul lucru care te identifică și pe care îl păstrez e emailul, dacă intri pe waitlist.",
+      sections: [
+        {
+          h: "Cine sunt",
+          p: "Busu Cluj e făcută de mine, Mihai Crișan, persoană fizică din Cluj‑Napoca. Eu sunt operatorul datelor descrise aici. Politica acoperă aplicațiile Busu pentru iPhone și Android și site-ul busu-cluj.app.",
+        },
+        {
+          h: "Fără cont, reclame sau tracking",
+          p: "Aplicația nu are conturi, reclame sau trackere și nu te identifică. Nu vând și nu partajez date cu nimeni în scop de marketing. Dacă ai acceptat în setările telefonului să trimiți date de diagnostic dezvoltatorilor, Apple sau Google îmi pot arăta rapoarte anonime de crash.",
+        },
+        {
+          h: "Statistici anonime și rapoarte de crash (iPhone)",
+          p: "Ca să știu ce funcții se folosesc și ce trebuie reparat, aplicația de iPhone trimite statistici anonime de utilizare prin PostHog (serverele din UE, Frankfurt) și rapoarte de crash și erori prin Sentry (serverele din UE, Germania). Statisticile spun ce ai deschis în aplicație — de exemplu ce linie sau ce tab, ce număr de linie ai căutat, ce setare ai schimbat — iar rapoartele de crash conțin detalii tehnice: modelul telefonului, versiunea iOS și a aplicației, ce s-a întâmplat înainte de eroare și cât de repede s-a încărcat. Toate poartă doar un identificator aleator al instalării, nu numele, emailul, locația sau adresa ta IP (localizarea după IP e dezactivată), și nu sunt legate de identitatea ta. Le poți opri oricând din Setări → Confidențialitate → „Trimite date anonime de utilizare”; de atunci aplicația nu mai trimite nimic. Aplicația de Android nu le folosește.",
+        },
+        {
+          h: "Locația",
+          p: "Dacă îi dai voie, Busu îți folosește locația cât timp o folosești, ca să-ți arate unde ești pe hartă și ce stații și vehicule sunt în jur. Locația e procesată pe telefon și nu ajunge la mine. Poți retrage permisiunea oricând din setările telefonului — harta merge și fără ea.",
+        },
+        {
+          h: "Reminder-ul Vinerea Verde și locația „Întotdeauna” (iPhone)",
+          p: "Pe iPhone, dacă pornești reminder-ul Vinerea Verde, poți da opțional acces la locație „Întotdeauna”. Atunci iOS îi spune aplicației locurile în care stai mai mult timp, iar Busu deduce, pe telefon, unde e acasă, ca reminder-ul să vină vinerea dimineața exact când pleci de acasă. Istoricul acestor locuri (ultimele 6 săptămâni) și locația estimată a casei stau doar pe telefon, nu sunt trimise nicăieri și dispar când ștergi aplicația. Fără „Întotdeauna”, reminder-ul vine vinerea la 7:30. Pe Android, reminder-ul vine doar la ora fixă și nu folosește locația în fundal.",
+        },
+        {
+          h: "Notificări",
+          p: "Reminder-ul e o notificare locală, programată pe telefon. Busu nu folosește notificări push și nu are un server care să-ți trimită mesaje. Îl poți opri oricând din setările aplicației.",
+        },
+        {
+          h: "Ce rămâne pe telefon",
+          p: "Liniile favorite, setările aplicației și orarele descărcate sunt salvate local, pe dispozitiv. Nu le trimit nicăieri și se șterg odată cu aplicația.",
+        },
+        {
+          h: "Ce ajunge la serverul Busu",
+          p: "Ca să-ți arate datele live, aplicația se conectează la serverul Busu (api.busu-cluj.app), găzduit la Hetzner în Germania, în UE. Cererile conțin doar ce ai deschis — o linie, o stație, un orar — plus un semnal anonim „aplicația e deschisă”, care pornește actualizările live. Aplicația nu trimite locația ta, identificatori de dispozitiv sau alte date despre tine. Ca la orice conexiune la internet, serverul vede adresa IP. N-o salvez în baza de date; poate apărea doar în loguri tehnice temporare, folosite pentru funcționare și securitate.",
+        },
+        {
+          h: "Harta",
+          p: "Pe iPhone, harta e Apple Maps: telefonul descarcă harta direct de la Apple, conform politicii de confidențialitate Apple. Pe Android, harta e Mapbox: telefonul descarcă harta de la Mapbox, care vede adresa IP, date tehnice despre dispozitiv și zona de hartă încărcată. Telemetria Mapbox e dezactivată în aplicație, deci Busu nu trimite locația ta către Mapbox.",
+        },
+        {
+          h: "Waitlist-ul de pe site",
+          p: "Dacă intri pe waitlist, păstrez emailul, limba paginii (română sau engleză) și platforma aleasă (iPhone sau Android), pe serverul Busu din Germania. Le folosesc doar ca să te anunț când apare Busu — fără marketing de la terți, fără spam. Browserul tău reține local că te-ai înscris, ca să nu-ți mai arate formularul. Vrei să fii scos de pe listă? Scrie-mi și șterg emailul imediat.",
+        },
+        {
+          h: "Site-ul",
+          p: "busu-cluj.app e găzduit pe Vercel, care procesează adresa IP în loguri tehnice ca să livreze pagina. Site-ul nu folosește cookie-uri și nu are analytics.",
+        },
+        {
+          h: "Temeiul legal",
+          p: "Pentru waitlist și locație, consimțământul tău (art. 6 alin. 1 lit. a GDPR), pe care îl poți retrage oricând: te scoți de pe listă sau retragi permisiunea din setări. Pentru conexiunea la server, hărți și găzduirea site-ului, interesul meu legitim de a-ți livra aplicația și site-ul în siguranță (art. 6 alin. 1 lit. f). Pentru statisticile anonime și rapoartele de crash, interesul meu legitim de a repara și îmbunătăți aplicația (art. 6 alin. 1 lit. f), la care te poți opune oricând din setările aplicației.",
+        },
+        {
+          h: "Cu cine lucrez",
+          p: "Hetzner Online (serverul, Germania), Vercel (site-ul), Mapbox (harta pe Android), Apple (harta pe iPhone), PostHog (statistici anonime, servere în UE) și Sentry (rapoarte de crash, servere în UE). Vercel, Mapbox, PostHog și Sentry sunt companii din SUA; transferurile de date se fac cu garanțiile cerute de GDPR (EU‑US Data Privacy Framework sau clauze contractuale standard). Datele despre transport vin de la Tranzy și CTP Cluj‑Napoca, dar lor nu le trimit nimic despre tine.",
+        },
+        {
+          h: "Cât timp păstrez datele",
+          p: "Emailul de pe waitlist: până te scoți de pe listă sau până nu mai am nevoie de el pentru anunțurile de lansare. Logurile tehnice ale serverului și ale site-ului: doar pe termen scurt. Statisticile anonime: cel mult 12 luni. Rapoartele de crash: cel mult 90 de zile. Datele de pe telefon: până le ștergi tu sau ștergi aplicația.",
+        },
+        {
+          h: "Drepturile tale",
+          p: "Conform GDPR, poți afla ce date am despre tine, le poți corecta sau șterge, poți cere restricționarea prelucrării, te poți opune, le poți primi într-un format portabil și îți poți retrage consimțământul. Scrie-mi la crisanmihai2004@gmail.com și îți răspund în cel mult o lună. Poți depune și o plângere la Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal (ANSPDCP), pe dataprotection.ro.",
+        },
+        {
+          h: "Modificări",
+          p: "Dacă schimb ceva important, actualizez pagina asta și data de mai sus.",
+        },
+      ],
+    },
+    terms: {
+      title: "Termeni și condiții",
+      updated: "În vigoare din: 4 august 2026",
+      sections: [
+        {
+          h: "Despre Busu",
+          p: "Busu e o aplicație independentă, făcută de o singură persoană în Cluj‑Napoca. Nu sunt afiliat cu CTP Cluj‑Napoca, cu Primăria Cluj‑Napoca sau cu Tranzy.",
+        },
+        {
+          h: "De unde vin datele",
+          p: "Pozițiile vehiculelor vin din platforma oficială de date deschise Tranzy, iar orarele din datele publicate de CTP Cluj‑Napoca. Nu produc datele — aplicația doar le afișează.",
+        },
+        {
+          h: "Doar cu titlu informativ",
+          p: "Datele în timp real și orarele pot fi întârziate, incomplete sau greșite. Nu garantez acuratețea lor — pentru informații oficiale, verifică sursele CTP Cluj‑Napoca.",
+        },
+        {
+          h: "Gratuită, fără conturi, ca atare",
+          p: "Busu e gratuită și nu are conturi de utilizator. Aplicația e oferită „ca atare”, fără garanții de niciun fel, și poate fi modificată sau întreruptă oricând.",
+        },
+        {
+          h: "Limitarea răspunderii",
+          p: "Nu răspund pentru pierderi sau daune rezultate din folosirea aplicației — de exemplu un autobuz pierdut din cauza unor date inexacte. Folosești aplicația pe propria răspundere.",
+        },
+        {
+          h: "Modificări",
+          p: "Pot actualiza acești termeni oricând. Versiunea curentă e mereu pe această pagină, cu data intrării în vigoare mai sus.",
+        },
+        {
+          h: "Contact",
+          p: "Întrebări despre acești termeni? Scrie-mi la crisanmihai2004@gmail.com.",
+        },
+      ],
+    },
+    help: {
+      title: "Ajutor",
+      intro: "Răspunsuri rapide la cele mai frecvente întrebări despre Busu.",
+      sections: [
+        {
+          h: "De unde vin datele live?",
+          p: "Pozițiile autobuzelor, tramvaielor și troleibuzelor vin din platforma oficială de date deschise Tranzy și se actualizează automat, la câteva secunde. Poziții reale, nu estimări.",
+        },
+        {
+          h: "De unde vin orarele?",
+          p: "Orarele sunt cele oficiale publicate de CTP Cluj‑Napoca. Dacă un orar pare greșit, poți verifica și ctpcj.ro — sursa e aceeași.",
+        },
+        {
+          h: "Unde sunt salvate favoritele?",
+          p: "Doar pe telefonul tău. Nu ai nevoie de cont și nimic nu pleacă de pe dispozitiv.",
+        },
+        {
+          h: "La ce folosește locația?",
+          p: "Ca să-ți arate unde ești pe hartă și ce stații și vehicule sunt în jur. Pe iPhone, dacă pornești reminder-ul Vinerea Verde, poți da opțional acces „Întotdeauna”, ca reminder-ul să vină exact când pleci de acasă vinerea dimineața. Locația e procesată doar pe telefon și nu ajunge la mine. O poți schimba oricând din setările telefonului.",
+        },
+        {
+          h: "Ce e reminder-ul Vinerea Verde?",
+          p: "În fiecare vineri, transportul public din Cluj‑Napoca e gratuit prin programul Vinerea Verde. Busu îți poate aminti vinerea dimineața să lași mașina acasă — la 7:30 sau, pe iPhone cu locația „Întotdeauna”, când pleci de acasă. Poți opri reminder-ul din setările aplicației.",
+        },
+        {
+          h: "Contact",
+          p: "N-ai găsit răspunsul? Scrie-mi la crisanmihai2004@gmail.com și revin cât de repede pot.",
+        },
+      ],
+    },
+    android: {
+      title: "Busu Cluj · în curând pe Android",
+      headline: "Busu vine [bus]\nși pe Android [tram]",
+      sub: "Aceeași hartă live, cu fiecare autobuz, tramvai și troleibuz din Cluj. Lasă-ți emailul și te anunț când apare pe Play Store.",
+    },
+  },
+  en: {
+    title: "Busu Cluj · every bus in Cluj, live on your map",
+    description:
+      "See every bus, tram and trolleybus in Cluj‑Napoca live on the map. Real positions, not guesses.",
+    label: "Busu Cluj",
+    headline: "The Tranzy [bus]\napp we should\nhave got [tram]",
+    emailPlaceholder: "your email",
+    cta: "Join the waitlist",
+    joined: "You're on the list! I'll let you know when it drops.",
+    already: "You're already on the list, thanks!",
+    invalid: "That email doesn't look right.",
+    error: "Something went wrong. Try again.",
+    laurels: [
+      { top: "Powered by", bottom: "Live GTFS data" },
+      { top: "Built for", bottom: "Cluj‑Napoca" },
+    ],
+    statements: [
+      "Tranzy's data is great. The app isn't. Busu takes the same data and puts it in a form you can actually use.",
+      "Every bus, tram and trolleybus in Cluj, live. Pick your line, see the stops, and know exactly where your bus is.",
+      "Native for iPhone. No account, no ads, no fluff.",
+    ],
+    features: {
+      title: "Everything you need, one tap away",
+      items: [
+        {
+          screen: "map",
+          title: "Live map",
+          body: "Every vehicle in the city, refreshed every few seconds. Tap one to see its route.",
+        },
+        {
+          screen: "timetable",
+          title: "Full timetable",
+          body: "Departures by day, with the next one highlighted. Right inside the line sheet.",
+        },
+        {
+          screen: "stops",
+          title: "Stops along the route",
+          body: "Every stop, with the lines that pass through it. Tap one to see what's coming.",
+        },
+        {
+          screen: "stop",
+          title: "Stop arrivals",
+          body: "What's coming, in how long, and how many stops away. Live, not from the schedule.",
+        },
+      ],
+    },
+    showcase: {
+      favourites: {
+        title: "Your lines, first",
+        body: "Star a line and it stays at the top of Schedules, next departure included.",
+      },
+      search: {
+        title: "Dial your line",
+        body: "Type the line number and you're there. No full keyboard, no scrolling.",
+      },
+      dark: {
+        title: "Looks good at night too",
+        body: "Dark mode for everything: map, schedules, line sheet.",
+      },
+    },
+    finalTitle: "Be the first to ride with it",
+    androidBadge: "On Android? It's coming too",
+    navContact: "Contact",
+    contactCopied: "Email copied!",
+    navToggle: "RO",
+    navToggleHref: "/",
+    footerContact: "Contact",
+    footerAppStore: "App Store coming soon",
+    footerPrivacy: "Privacy policy",
+    footerPrivacyHref: "/en/privacy/",
+    footerTerms: "Terms",
+    footerTermsHref: "/en/terms/",
+    footerHelp: "Help",
+    footerHelpHref: "/en/help/",
+    footerCreditPre: "Crafted in Cluj‑Napoca by",
+    footerCreditName: "Mihai Crișan",
+    privacy: {
+      title: "Privacy policy",
+      updated: "Last updated: October 22, 2026",
+      intro:
+        "The short version: Busu has no accounts, no ads and no tracking. Your location stays on your phone. On iPhone, the app sends anonymous usage stats and crash reports, which you can turn off with one switch. The only thing I keep that identifies you is your email, if you join the waitlist.",
+      sections: [
+        {
+          h: "Who I am",
+          p: "Busu Cluj is made by me, Mihai Crișan, an individual based in Cluj‑Napoca, Romania. I'm the controller of the data described here. This policy covers the Busu apps for iPhone and Android and the busu-cluj.app website.",
+        },
+        {
+          h: "No accounts, ads or tracking",
+          p: "The app has no accounts, ads or trackers, and it doesn't identify you. I never sell data or share it with anyone for marketing. If you've agreed in your phone's settings to share diagnostics with developers, Apple or Google may show me anonymous crash reports.",
+        },
+        {
+          h: "Anonymous usage stats and crash reports (iPhone)",
+          p: "To learn which features get used and what needs fixing, the iPhone app sends anonymous usage stats through PostHog (EU servers, Frankfurt) and crash and error reports through Sentry (EU servers, Germany). Usage stats say what you opened in the app — for example which line or tab, which line number you searched for, which setting you changed — and crash reports carry technical details: phone model, iOS and app version, what happened right before the error and how fast things loaded. They only carry a random install identifier, never your name, email, location or IP address (IP geolocation is turned off), and they aren't linked to who you are. Turn them off any time in Settings → Privacy → “Share anonymous usage data”; from then on the app sends nothing. The Android app doesn't use them.",
+        },
+        {
+          h: "Location",
+          p: "If you allow it, Busu uses your location while you're using the app, to show where you are on the map and which stops and vehicles are around you. Location is processed on your phone and never reaches me. You can revoke the permission any time in your phone's settings — the map works without it.",
+        },
+        {
+          h: "The Vinerea Verde reminder and “Always” location (iPhone)",
+          p: "On iPhone, if you turn on the Vinerea Verde reminder, you can optionally grant “Always” location access. iOS then tells the app about places where you spend time, and Busu works out, on your phone, where home is, so the reminder arrives on Friday morning right as you leave home. That history of places (the last 6 weeks) and the estimated home location stay only on your phone, are never sent anywhere, and are deleted when you delete the app. Without “Always”, the reminder arrives on Fridays at 7:30. On Android, the reminder only arrives at the fixed time and doesn't use background location.",
+        },
+        {
+          h: "Notifications",
+          p: "The reminder is a local notification, scheduled on your phone. Busu doesn't use push notifications and has no server that sends you messages. You can turn it off any time in the app's settings.",
+        },
+        {
+          h: "What stays on your phone",
+          p: "Favourite lines, app settings and downloaded schedules are stored locally, on your device. I never send them anywhere, and they're deleted along with the app.",
+        },
+        {
+          h: "What reaches the Busu server",
+          p: "To show live data, the app connects to the Busu server (api.busu-cluj.app), hosted by Hetzner in Germany, in the EU. Requests only contain what you opened — a line, a stop, a schedule — plus an anonymous “app is open” signal that starts the live updates. The app doesn't send your location, device identifiers or anything else about you. As with any internet connection, the server sees your IP address. I don't store it in the database; it may only show up in short-lived technical logs, used to keep things running and secure.",
+        },
+        {
+          h: "The map",
+          p: "On iPhone, the map is Apple Maps: your phone loads it straight from Apple, under Apple's privacy policy. On Android, the map is Mapbox: your phone loads it from Mapbox, which sees your IP address, technical device info and the map area being loaded. Mapbox telemetry is disabled in the app, so Busu doesn't send your location to Mapbox.",
+        },
+        {
+          h: "The website waitlist",
+          p: "If you join the waitlist, I keep your email, the page language (Romanian or English) and the platform you picked (iPhone or Android), on the Busu server in Germany. I only use them to tell you when Busu launches — no third-party marketing, no spam. Your browser remembers locally that you joined, so it doesn't show you the form again. Want off the list? Write to me and I'll delete your email right away.",
+        },
+        {
+          h: "The website",
+          p: "busu-cluj.app is hosted on Vercel, which processes your IP address in technical logs to serve the page. The site uses no cookies and no analytics.",
+        },
+        {
+          h: "Legal basis",
+          p: "For the waitlist and location, your consent (Art. 6(1)(a) GDPR), which you can withdraw any time: leave the list or revoke the permission in settings. For the server connection, the maps and hosting the website, my legitimate interest in delivering the app and site to you securely (Art. 6(1)(f)). For anonymous usage stats and crash reports, my legitimate interest in fixing and improving the app (Art. 6(1)(f)), which you can object to any time in the app's settings.",
+        },
+        {
+          h: "Who I work with",
+          p: "Hetzner Online (the server, Germany), Vercel (the website), Mapbox (the map on Android), Apple (the map on iPhone), PostHog (anonymous usage stats, EU servers) and Sentry (crash reports, EU servers). Vercel, Mapbox, PostHog and Sentry are US companies; data transfers rely on the safeguards GDPR requires (the EU‑US Data Privacy Framework or standard contractual clauses). Transit data comes from Tranzy and CTP Cluj‑Napoca, but I never send them anything about you.",
+        },
+        {
+          h: "How long I keep data",
+          p: "Waitlist email: until you leave the list or I no longer need it for launch news. Server and website technical logs: only short-term. Anonymous usage stats: at most 12 months. Crash reports: at most 90 days. Data on your phone: until you delete it or delete the app.",
+        },
+        {
+          h: "Your rights",
+          p: "Under GDPR, you can ask what data I have about you, have it corrected or deleted, restrict or object to its processing, get it in a portable format, and withdraw your consent. Write to crisanmihai2004@gmail.com and I'll reply within a month. You can also file a complaint with Romania's data protection authority, ANSPDCP (dataprotection.ro).",
+        },
+        {
+          h: "Changes",
+          p: "If I change anything important, I'll update this page and the date above.",
+        },
+      ],
+    },
+    terms: {
+      title: "Terms of service",
+      updated: "Effective: August 4, 2026",
+      sections: [
+        {
+          h: "About Busu",
+          p: "Busu is an independent app, made by one person in Cluj‑Napoca. I'm not affiliated with CTP Cluj‑Napoca, the Cluj‑Napoca City Hall or Tranzy.",
+        },
+        {
+          h: "Where the data comes from",
+          p: "Vehicle positions come from the official Tranzy open-data platform, and schedules from the data published by CTP Cluj‑Napoca. I don't produce the data — the app just displays it.",
+        },
+        {
+          h: "For information only",
+          p: "Real-time data and schedules can be delayed, incomplete or wrong. I can't guarantee their accuracy — for official information, check CTP Cluj‑Napoca's sources.",
+        },
+        {
+          h: "Free, no accounts, as-is",
+          p: "Busu is free and has no user accounts. The app is provided “as is”, without warranties of any kind, and may change or be discontinued at any time.",
+        },
+        {
+          h: "Limitation of liability",
+          p: "I'm not liable for losses or damages that come from using the app — a missed bus because of inaccurate data, for example. You use the app at your own risk.",
+        },
+        {
+          h: "Changes",
+          p: "I may update these terms at any time. The current version always lives on this page, with the effective date above.",
+        },
+        {
+          h: "Contact",
+          p: "Questions about these terms? Write to crisanmihai2004@gmail.com.",
+        },
+      ],
+    },
+    help: {
+      title: "Help",
+      intro: "Quick answers to the most common questions about Busu.",
+      sections: [
+        {
+          h: "Where does the live data come from?",
+          p: "Bus, tram and trolleybus positions come from the official Tranzy open-data platform and refresh automatically, every few seconds. Real positions, not guesses.",
+        },
+        {
+          h: "Where do the schedules come from?",
+          p: "Schedules are the official ones published by CTP Cluj‑Napoca. If a schedule looks off, you can double-check ctpcj.ro — the source is the same.",
+        },
+        {
+          h: "Where are my favourites stored?",
+          p: "Only on your phone. There's no account, and nothing leaves your device.",
+        },
+        {
+          h: "What is location used for?",
+          p: "To show where you are on the map and which stops and vehicles are around you. On iPhone, if you turn on the Vinerea Verde reminder, you can optionally grant “Always” access so the reminder arrives right as you leave home on Friday morning. Location is processed only on your phone and never reaches me. You can change it any time in your phone's settings.",
+        },
+        {
+          h: "What's the Vinerea Verde reminder?",
+          p: "Every Friday, public transport in Cluj‑Napoca is free through the Vinerea Verde (Green Friday) program. Busu can remind you on Friday mornings to leave the car at home — at 7:30 or, on iPhone with “Always” location, as you leave home. You can turn the reminder off in the app's settings.",
+        },
+        {
+          h: "Contact",
+          p: "Didn't find your answer? Write to crisanmihai2004@gmail.com and I'll get back to you as soon as I can.",
+        },
+      ],
+    },
+    android: {
+      title: "Busu Cluj · coming soon to Android",
+      headline: "Busu is coming [bus]\nto Android [tram]",
+      sub: "The same live map, with every bus, tram and trolleybus in Cluj. Leave your email and I'll let you know when it lands on the Play Store.",
+    },
+  },
+} as const;
+
+export function t(locale: Locale) {
+  return strings[locale];
+}

@@ -5,32 +5,79 @@ import SwiftUI
 struct TransitMapView: UIViewRepresentable {
     let vehicles: [Vehicle]
     let selectedVehicleId: String?
-    let routeShape: [CLLocationCoordinate2D]
+    let routeShapes: [RouteShape]
+    let routeStops: [PlainStopWithTime]
     let selectionColor: Color?
+    /// Trips on the sheet's viewed direction — those buses' chips get the tint.
+    let activeDirectionTripIds: Set<String>
+    /// Every physical stop — drawn as a faint station layer when zoomed in and no
+    /// route is selected (viewport-culled). Empty hides the layer.
+    let stations: [PlainStop]
+    /// The focused stop (from a sheet stop tap or a station tap) — its pin shows
+    /// the active state.
+    let selectedStopId: Int?
+    /// How buses are drawn (circle+number vs icon+number rounded rect).
+    let vehiclePinStyle: VehiclePinStyle
     @Binding var region: MKCoordinateRegion
     @Binding var shouldCenter: Bool
     let onVehicleTap: (Vehicle) -> Void
+    let onStationTap: (PlainStop) -> Void
+    /// Location button tapped while access is denied/restricted — the host
+    /// shows the recovery path (Settings deep link) instead of a silent no-op.
+    let onLocationDenied: () -> Void
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
         map.delegate = context.coordinator
         map.showsUserLocation = true
+        map.showsCompass = false // replaced by our own MKCompassButton (placement control)
         map.setRegion(region, animated: false)
 
         map.register(VehicleAnnotationView.self, forAnnotationViewWithReuseIdentifier: VehicleAnnotationView.id)
-        map.register(ClusterAnnotationView.self, forAnnotationViewWithReuseIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier)
+        map.register(StopAnnotationView.self, forAnnotationViewWithReuseIdentifier: StopAnnotationView.id)
+        map.register(StationAnnotationView.self, forAnnotationViewWithReuseIdentifier: StationAnnotationView.reuseId)
+        map.register(ClusterAnnotationView.self, forAnnotationViewWithReuseIdentifier: ClusterAnnotationView.id)
 
+        addControls(to: map, coordinator: context.coordinator)
         return map
     }
 
+    /// Native compass rose + a circular glass location button, stacked top-right
+    /// (top inset matches the settings button so they line up).
+    private func addControls(to map: MKMapView, coordinator: Coordinator) {
+        let compass = MKCompassButton(mapView: map)
+        compass.compassVisibility = .visible
+
+        let location = coordinator.makeLocationButton(for: map)
+
+        let stack = UIStackView(arrangedSubviews: [compass, location])
+        stack.axis = .vertical
+        stack.spacing = 10
+        stack.alignment = .center
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        map.addSubview(stack)
+
+        NSLayoutConstraint.activate([
+            stack.trailingAnchor.constraint(equalTo: map.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            stack.topAnchor.constraint(equalTo: map.safeAreaLayoutGuide.topAnchor, constant: 8)
+        ])
+    }
+
     func updateUIView(_ map: MKMapView, context: Context) {
-        context.coordinator.updateAnnotations(
+        context.coordinator.updateData(
             on: map,
             vehicles: vehicles,
             selectedId: selectedVehicleId,
-            selectionColor: selectionColor
+            selectionColor: selectionColor,
+            activeTripIds: activeDirectionTripIds,
+            pinStyle: vehiclePinStyle
         )
-        context.coordinator.updateOverlay(on: map, shape: routeShape, color: selectionColor ?? .blue)
+        let vehicleLocation = vehicles.first { $0.id == selectedVehicleId }?.coordinate
+        context.coordinator.updateOverlays(on: map, shapes: routeShapes, color: selectionColor ?? .blue, vehicle: vehicleLocation)
+        context.coordinator.updateStops(on: map, stops: routeStops, color: selectionColor ?? .blue)
+        // stations are secondary context — only with no active route selection
+        context.coordinator.updateStations(on: map, stations: stations, allowed: selectionColor == nil)
+        context.coordinator.updateStopSelection(on: map, selectedStopId: selectedStopId)
 
         if shouldCenter {
             DispatchQueue.main.async {
@@ -46,101 +93,544 @@ struct TransitMapView: UIViewRepresentable {
 
     class Coordinator: NSObject, MKMapViewDelegate {
         let parent: TransitMapView
-        private var currentAnnotations: [String: VehicleAnnotation] = [:]
-        private var currentPolyline: MKPolyline?
+        private let engine = VehicleClusterEngine()
+
+        // what's currently on the map, keyed for stable diffing: solo dots by
+        // vehicle id, clusters by their grid-cell id
+        private var vehicleAnnotations: [String: VehicleAnnotation] = [:]
+        private var clusterAnnotations: [String: VehicleClusterAnnotation] = [:]
+
+        // annotations born this pass that viewFor should animate in (fade for a
+        // dot, scale-pop for a cluster)
+        private var appearingVehicleIds: Set<String> = []
+        private var appearingClusterIds: Set<String> = []
+
+        // latest inputs the engine runs against
+        private var latestVehicles: [Vehicle] = []
+        private var selectedId: String?
+        private var selectionColor: Color?
+        private var activeTripIds: Set<String> = []
+
+        // recompute cadence — we own it, so MapKit never re-clusters under us
+        private var lastRecompute = Date.distantPast
+        private var pendingRecompute: DispatchWorkItem?
+        private var cameraIdleWork: DispatchWorkItem?
+
+        private var currentPolylines: [MKPolyline] = []
+        private var currentStops: [StopAnnotation] = []
+        private var stopColor: UIColor = .systemBlue
+        private var overlaySignature: String?
+
+        // global station layer — shown zoomed in with no selection, keyed by stopId
+        private var latestStations: [PlainStop] = []
+        private var stationsAllowed = false
+        private var currentStations: [Int: StationAnnotation] = [:]
+        /// region span (latitudeDelta) below which the station layer appears
+        private let stationZoomThreshold = 0.02
+
+        /// the stop pin drawn in the active state (route-stop or station)
+        private var selectedStopId: Int?
+
+        /// how solo bus pins are drawn (user setting)
+        private var vehiclePinStyle: VehiclePinStyle = .minimal
+
+        private let locationManager = CLLocationManager()
+        private weak var locationButton: UIButton?
 
         init(parent: TransitMapView) {
             self.parent = parent
         }
 
-        func updateAnnotations(
-            on map: MKMapView,
-            vehicles: [Vehicle],
-            selectedId: String?,
-            selectionColor: Color?
-        ) {
-            let newIds = Set(vehicles.map { $0.id })
-            let existingIds = Set(currentAnnotations.keys)
+        // MARK: - Location
 
-            // phase 1: removes + adds — these trigger MapKit's cluster recompute
-            let removed = existingIds.subtracting(newIds).compactMap {
-                currentAnnotations.removeValue(forKey: $0)
+        /// How much city sits across the screen after a locate: street level,
+        /// a few blocks around you, not the whole neighbourhood.
+        private static let locateSpanMeters: CLLocationDistance = 500
+
+        /// Circular glass button that cycles user tracking none → follow →
+        /// follow-with-heading, mirroring the system tracking button. Entering
+        /// a follow mode also zooms right in on the fix — follow alone keeps
+        /// whatever zoom the map had.
+        func makeLocationButton(for map: MKMapView) -> UIButton {
+            var config: UIButton.Configuration
+            if #available(iOS 26, *) {
+                config = .glass()
+            } else {
+                config = .filled()
+                config.baseBackgroundColor = .secondarySystemBackground
+                config.baseForegroundColor = .label
             }
-            if !removed.isEmpty {
-                map.removeAnnotations(removed)
+            config.cornerStyle = .capsule
+            config.image = UIImage(systemName: "location")
+
+            let button = UIButton(configuration: config)
+            button.translatesAutoresizingMaskIntoConstraints = false
+            button.addAction(UIAction { [weak self, weak map] _ in
+                guard let self, let map else { return }
+                let status = locationManager.authorizationStatus
+                if status == .denied || status == .restricted {
+                    parent.onLocationDenied()
+                    return
+                }
+                let next: MKUserTrackingMode
+                switch map.userTrackingMode {
+                case .none: next = .follow
+                case .follow: next = .followWithHeading
+                default: next = .none
+                }
+                if next != .none, let fix = map.userLocation.location {
+                    let region = MKCoordinateRegion(
+                        center: fix.coordinate,
+                        latitudinalMeters: Self.locateSpanMeters,
+                        longitudinalMeters: Self.locateSpanMeters
+                    )
+                    map.setRegion(region, animated: true)
+                }
+                map.setUserTrackingMode(next, animated: true)
+            }, for: .touchUpInside)
+            NSLayoutConstraint.activate([
+                button.widthAnchor.constraint(equalToConstant: 44),
+                button.heightAnchor.constraint(equalToConstant: 44)
+            ])
+            locationButton = button
+            return button
+        }
+
+        /// Fade the glyph when the tracking state changes.
+        func mapView(_: MKMapView, didChange mode: MKUserTrackingMode, animated _: Bool) {
+            let symbol: String
+            switch mode {
+            case .none: symbol = "location"
+            case .follow: symbol = "location.fill"
+            case .followWithHeading: symbol = "location.north.line.fill"
+            @unknown default: symbol = "location"
             }
-
-            var added: [VehicleAnnotation] = []
-            for vehicle in vehicles where !existingIds.contains(vehicle.id) {
-                let annotation = VehicleAnnotation(vehicle: vehicle)
-                currentAnnotations[vehicle.id] = annotation
-                added.append(annotation)
+            guard let button = locationButton else { return }
+            UIView.transition(with: button, duration: 0.2, options: .transitionCrossDissolve) {
+                button.configuration?.image = UIImage(systemName: symbol)
             }
-            if !added.isEmpty {
-                map.addAnnotations(added)
+        }
+
+        // MARK: - Clustering
+
+        /// Store the latest snapshot and re-cluster. A selection change clusters
+        /// immediately (snappy highlight + narrowed set); plain data ticks are
+        /// throttled so a burst of subscription updates can't thrash the map.
+        func updateData(on map: MKMapView, vehicles: [Vehicle], selectedId: String?, selectionColor: Color?, activeTripIds: Set<String>, pinStyle: VehiclePinStyle) {
+            let selectionChanged = selectedId != self.selectedId
+                || selectionColor != self.selectionColor
+                || activeTripIds != self.activeTripIds
+            let styleChanged = pinStyle != vehiclePinStyle
+            latestVehicles = vehicles
+            self.selectedId = selectedId
+            self.selectionColor = selectionColor
+            self.activeTripIds = activeTripIds
+            vehiclePinStyle = pinStyle
+            if styleChanged {
+                restyleVehicles(on: map)
             }
+            scheduleRecompute(on: map, immediate: selectionChanged)
+        }
 
-            let updates = vehicles.filter { existingIds.contains($0.id) }
+        /// Reconfigure on-screen solo pins after a live style toggle (pins added
+        /// later pick the style up straight from `viewFor`).
+        private func restyleVehicles(on map: MKMapView) {
+            for (id, annotation) in vehicleAnnotations {
+                guard let view = map.view(for: annotation) as? VehicleAnnotationView else { continue }
+                view.configure(vehicle: annotation.vehicle, style: vehiclePinStyle, offDirection: annotation.vehicle.runsOtherDirection(than: activeTripIds))
+                view.setSelected(id == selectedId, routeColor: selectionColor)
+            }
+        }
 
-            // phase 2: coordinate mutations deferred one runloop turn so their KVO
-            // cascade never overlaps the cluster recompute from phase 1 — MapKit
-            // crashes with a mutated-while-enumerating NSConcreteHashTable otherwise
-            DispatchQueue.main.async { [self] in
-                for vehicle in updates {
-                    guard let annotation = currentAnnotations[vehicle.id] else { continue }
-                    annotation.vehicle = vehicle
+        private func scheduleRecompute(on map: MKMapView, immediate: Bool) {
+            if immediate {
+                pendingRecompute?.cancel()
+                pendingRecompute = nil
+                recompute(on: map)
+                return
+            }
+            guard pendingRecompute == nil else { return } // already coalescing
 
-                    let coordinate = vehicle.coordinate
-                    if annotation.coordinate.latitude != coordinate.latitude
-                        || annotation.coordinate.longitude != coordinate.longitude {
-                        UIView.animate(withDuration: 0.3) {
-                            annotation.coordinate = coordinate
-                        }
+            let minInterval = 1.0
+            let elapsed = Date().timeIntervalSince(lastRecompute)
+            if elapsed >= minInterval {
+                recompute(on: map)
+            } else {
+                let work = DispatchWorkItem { [weak self, weak map] in
+                    guard let self, let map else { return }
+                    pendingRecompute = nil
+                    recompute(on: map)
+                }
+                pendingRecompute = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + (minInterval - elapsed), execute: work)
+            }
+        }
+
+        private func recompute(on map: MKMapView) {
+            lastRecompute = Date()
+            let rect = map.visibleMapRect
+            let width = Double(map.bounds.width)
+            guard width > 0, rect.size.width > 0 else { return }
+
+            let zoomScale = width / rect.size.width
+            let items = engine.clusterItems(for: latestVehicles, in: rect, zoomScale: zoomScale, selectedId: selectedId)
+            apply(items, on: map)
+        }
+
+        /// Diff the engine's output against what's on the map and animate the
+        /// transition: existing markers slide to their new spot, a dot that
+        /// joins a cluster slides into that cluster's centroid and fades out, a
+        /// dot that breaks off a cluster fades in where it lands, and cluster
+        /// bubbles scale in / out. Everything runs one runloop turn later inside
+        /// `UIView.animate` — a coordinate or view change made
+        /// synchronously inside `updateUIView`'s view-update pass applies
+        /// instantly (no animation), so the deferral is what makes the motion
+        /// happen, on every data tick, independent of any pan/zoom. (Safe now:
+        /// with no `clusteringIdentifier` there's no MapKit cluster table to
+        /// race.)
+        private func apply(_ items: [ClusterItem], on map: MKMapView) {
+            // new state + the centroid each vanishing solo should slide into
+            var newSolo: [String: Vehicle] = [:]
+            var newClusters: [(id: String, coord: CLLocationCoordinate2D, members: [Vehicle])] = []
+            var newCentroid: [String: CLLocationCoordinate2D] = [:]
+            for item in items {
+                switch item {
+                case let .vehicle(vehicle):
+                    newSolo[vehicle.id] = vehicle
+                    newCentroid[vehicle.id] = vehicle.coordinate
+                case let .cluster(id, coordinate, members):
+                    newClusters.append((id, coordinate, members))
+                    for member in members {
+                        newCentroid[member.id] = coordinate
                     }
+                }
+            }
 
-                    // refresh visible badges in place — they otherwise update only on dequeue
-                    if let view = map.view(for: annotation) as? VehicleAnnotationView {
-                        view.configure(vehicle: vehicle)
+            var newAnnotations: [MKAnnotation] = []
+            var vehicleMoves: [(VehicleAnnotation, Vehicle)] = []
+            var clusterMoves: [(VehicleClusterAnnotation, CLLocationCoordinate2D, [Vehicle])] = []
+            var mergingOut: [(VehicleAnnotation, CLLocationCoordinate2D)] = []
+            var dissolving: [VehicleClusterAnnotation] = []
+
+            // solos: keep & move, or spawn a fresh dot (fades in where it lands —
+            // no slide, so a zoom-in split never flings it across the screen)
+            var seenSolo = Set<String>()
+            for (id, vehicle) in newSolo {
+                seenSolo.insert(id)
+                if let existing = vehicleAnnotations[id] {
+                    vehicleMoves.append((existing, vehicle))
+                } else {
+                    let annotation = VehicleAnnotation(vehicle: vehicle)
+                    vehicleAnnotations[id] = annotation
+                    appearingVehicleIds.insert(id)
+                    newAnnotations.append(annotation)
+                }
+            }
+            // solos that vanished: slide into the cluster they merged into, then go
+            // (snapshot keys — we mutate the dict in the loop)
+            for id in Array(vehicleAnnotations.keys) where !seenSolo.contains(id) {
+                guard let annotation = vehicleAnnotations.removeValue(forKey: id) else { continue }
+                mergingOut.append((annotation, newCentroid[id] ?? annotation.coordinate))
+            }
+
+            // clusters: keep & move, or spawn
+            var seenCluster = Set<String>()
+            for cluster in newClusters {
+                seenCluster.insert(cluster.id)
+                if let existing = clusterAnnotations[cluster.id] {
+                    clusterMoves.append((existing, cluster.coord, cluster.members))
+                } else {
+                    let annotation = VehicleClusterAnnotation(id: cluster.id, coordinate: cluster.coord, members: cluster.members)
+                    clusterAnnotations[cluster.id] = annotation
+                    appearingClusterIds.insert(cluster.id)
+                    newAnnotations.append(annotation)
+                }
+            }
+            for id in Array(clusterAnnotations.keys) where !seenCluster.contains(id) {
+                guard let annotation = clusterAnnotations.removeValue(forKey: id) else { continue }
+                dissolving.append(annotation)
+            }
+
+            let departing: [MKAnnotation] = mergingOut.map(\.0) + dissolving
+
+            // everything off the view-update pass: adding here is also what lets
+            // viewFor's appear animations actually animate
+            DispatchQueue.main.async { [weak self, weak map] in
+                guard let self, let map else { return }
+                if !newAnnotations.isEmpty {
+                    map.addAnnotations(newAnnotations)
+                }
+
+                UIView.animate(withDuration: 0.3) {
+                    for (annotation, vehicle) in vehicleMoves {
+                        annotation.vehicle = vehicle
+                        annotation.coordinate = vehicle.coordinate
+                    }
+                    for (annotation, coordinate, members) in clusterMoves {
+                        annotation.members = members
+                        annotation.coordinate = coordinate
+                    }
+                    for (annotation, destination) in mergingOut {
+                        annotation.coordinate = destination
                     }
                 }
 
-                for (_, annotation) in currentAnnotations {
-                    if let view = map.view(for: annotation) as? VehicleAnnotationView {
-                        view.setSelected(annotation.vehicle.id == selectedId, routeColor: selectionColor)
+                // refresh contents + selection on the markers that stayed
+                for (annotation, vehicle) in vehicleMoves {
+                    (map.view(for: annotation) as? VehicleAnnotationView)?
+                        .configure(vehicle: vehicle, style: vehiclePinStyle, offDirection: vehicle.runsOtherDirection(than: activeTripIds))
+                }
+                for (annotation, _, members) in clusterMoves {
+                    (map.view(for: annotation) as? ClusterAnnotationView)?.configure(members: members, activeTripIds: activeTripIds)
+                }
+                for (key, annotation) in vehicleAnnotations {
+                    (map.view(for: annotation) as? VehicleAnnotationView)?
+                        .setSelected(key == selectedId, routeColor: selectionColor)
+                }
+
+                // fade merging dots out as they slide in; shrink dissolving clusters
+                for (annotation, _) in mergingOut {
+                    if let view = map.view(for: annotation) {
+                        UIView.animate(withDuration: 0.3) { view.alpha = 0 }
+                    }
+                }
+                for annotation in dissolving {
+                    (map.view(for: annotation) as? ClusterAnnotationView)?.playDisappear()
+                }
+
+                if !departing.isEmpty {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        map.removeAnnotations(departing)
                     }
                 }
             }
         }
 
-        func updateOverlay(on map: MKMapView, shape: [CLLocationCoordinate2D], color: Color) {
-            if let old = currentPolyline {
-                map.removeOverlay(old)
-                currentPolyline = nil
+        /// Cluster tap → zoom to fit its members (de-cluster), the way every
+        /// major map app behaves. A pile-up at one stop would collapse to a
+        /// near-zero rect and zoom to the max, so floor the span.
+        private func zoomToFit(_ members: [Vehicle], on map: MKMapView) {
+            guard !members.isEmpty else { return }
+            var rect = MKMapRect.null
+            for member in members {
+                let point = MKMapPoint(member.coordinate)
+                rect = rect.union(MKMapRect(x: point.x, y: point.y, width: 0, height: 0))
+            }
+            let minSpan = map.visibleMapRect.size.width * 0.3
+            if rect.size.width < minSpan || rect.size.height < minSpan {
+                let center = MKMapPoint(x: rect.midX, y: rect.midY)
+                rect = MKMapRect(x: center.x - minSpan / 2, y: center.y - minSpan / 2, width: minSpan, height: minSpan)
+            }
+            map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 90, left: 70, bottom: 90, right: 70), animated: true)
+        }
+
+        // MARK: - Overlays
+
+        func updateOverlays(on map: MKMapView, shapes: [RouteShape], color: Color, vehicle: CLLocationCoordinate2D?) {
+            // Split the active line at the bus's nearest point: behind it is
+            // "traveled" (dimmed, plain), ahead is "upcoming" (full + arrows).
+            let active = shapes.first { $0.isActive && !$0.coordinates.isEmpty }
+            let split = vehicle.flatMap { v in active.map { nearestIndex(in: $0.coordinates, to: v) } }
+
+            // rebuild only when the route or the split point actually changes
+            let signature = Self.overlaySignature(for: shapes) + "|\(split ?? -1)"
+            guard signature != overlaySignature else { return }
+            overlaySignature = signature
+
+            // Build the polylines now (pure data), but defer the map mutation to its
+            // own runloop turn — mutating overlays synchronously here can land while
+            // MapKit is mid-enumeration (vehicle animation) and crash with "mutated
+            // while being enumerated".
+            var lines: [ColoredPolyline] = []
+            if !shapes.isEmpty {
+                let base = UIColor(color)
+                // inactive direction(s) first, underneath
+                for shape in shapes where !shape.isActive && !shape.coordinates.isEmpty {
+                    lines.append(coloredLine(shape.coordinates, color: base, style: .inactive))
+                }
+                if let active {
+                    if let split, split > 0, split < active.coordinates.count - 1 {
+                        lines.append(coloredLine(Array(active.coordinates[0 ... split]), color: base, style: .traveled))
+                        lines.append(coloredLine(Array(active.coordinates[split...]), color: base, style: .upcoming))
+                    } else {
+                        lines.append(coloredLine(active.coordinates, color: base, style: .upcoming))
+                    }
+                }
             }
 
-            guard !shape.isEmpty else { return }
-
-            var coords = shape
-            let polyline = ColoredPolyline(coordinates: &coords, count: coords.count)
-            polyline.color = UIColor(color)
-            currentPolyline = polyline
-            map.addOverlay(polyline, level: .aboveRoads)
+            let old = currentPolylines
+            currentPolylines = lines
+            DispatchQueue.main.async {
+                map.removeOverlays(old)
+                for line in lines {
+                    map.addOverlay(line, level: .aboveRoads)
+                }
+            }
         }
+
+        private func coloredLine(_ coords: [CLLocationCoordinate2D], color: UIColor, style: RouteLineStyle) -> ColoredPolyline {
+            var c = coords
+            let line = ColoredPolyline(coordinates: &c, count: c.count)
+            line.color = color
+            line.style = style
+            return line
+        }
+
+        private func nearestIndex(in coords: [CLLocationCoordinate2D], to target: CLLocationCoordinate2D) -> Int {
+            let t = MKMapPoint(target)
+            var best = 0
+            var bestDistance = Double.greatestFiniteMagnitude
+            for (i, c) in coords.enumerated() {
+                let d = MKMapPoint(c).distance(to: t)
+                if d < bestDistance {
+                    bestDistance = d
+                    best = i
+                }
+            }
+            return best
+        }
+
+        private static func overlaySignature(for shapes: [RouteShape]) -> String {
+            shapes.map { s in
+                let first = s.coordinates.first
+                return "\(s.isActive):\(s.coordinates.count):\(first?.latitude ?? 0):\(first?.longitude ?? 0)"
+            }.joined(separator: ";")
+        }
+
+        // MARK: - Stops
+
+        /// The active trip's stops as small markers. They only change on selection
+        /// change, so diff by stopId and skip the no-op rebuilds on vehicle ticks.
+        func updateStops(on map: MKMapView, stops: [PlainStopWithTime], color: Color) {
+            let newIds = Set(stops.map(\.stopId))
+            let existingIds = Set(currentStops.map(\.stopId))
+            guard newIds != existingIds else { return }
+
+            map.removeAnnotations(currentStops)
+            stopColor = UIColor(color)
+            currentStops = stops.map { StopAnnotation(stop: $0) }
+            map.addAnnotations(currentStops)
+        }
+
+        // MARK: - Stations (global layer)
+
+        /// Store the latest station set + gate, then reconcile. `allowed` is false
+        /// while a route is selected (the route draws its own coloured stops).
+        func updateStations(on map: MKMapView, stations: [PlainStop], allowed: Bool) {
+            latestStations = stations
+            stationsAllowed = allowed
+            refreshStations(on: map)
+        }
+
+        /// Show the station layer only when allowed and zoomed in past the
+        /// threshold; cull to the (padded) visible rect and diff by stopId so a
+        /// pan/zoom only touches the dots that actually entered or left.
+        private func refreshStations(on map: MKMapView) {
+            let show = stationsAllowed
+                && !latestStations.isEmpty
+                && map.region.span.latitudeDelta < stationZoomThreshold
+            guard show else {
+                if !currentStations.isEmpty {
+                    map.removeAnnotations(Array(currentStations.values))
+                    currentStations.removeAll()
+                }
+                return
+            }
+
+            let rect = map.visibleMapRect.insetBy(
+                dx: -map.visibleMapRect.size.width * 0.2,
+                dy: -map.visibleMapRect.size.height * 0.2
+            )
+            var wanted: [Int: PlainStop] = [:]
+            for stop in latestStations where rect.contains(MKMapPoint(stop.coordinate)) {
+                wanted[stop.stopId] = stop
+            }
+
+            var toRemove: [StationAnnotation] = []
+            for (id, annotation) in currentStations where wanted[id] == nil {
+                toRemove.append(annotation)
+                currentStations.removeValue(forKey: id)
+            }
+            var toAdd: [StationAnnotation] = []
+            for (id, stop) in wanted where currentStations[id] == nil {
+                let annotation = StationAnnotation(stop: stop)
+                currentStations[id] = annotation
+                toAdd.append(annotation)
+            }
+            if !toRemove.isEmpty {
+                map.removeAnnotations(toRemove)
+            }
+            if !toAdd.isEmpty {
+                map.addAnnotations(toAdd)
+            }
+        }
+
+        /// Toggle the active state on the focused pin (route-stop or station). New
+        /// pins read `selectedStopId` straight from `viewFor`; this only retints
+        /// the ones already on screen when the focus changes.
+        func updateStopSelection(on map: MKMapView, selectedStopId: Int?) {
+            guard selectedStopId != self.selectedStopId else { return }
+            self.selectedStopId = selectedStopId
+            for annotation in currentStops {
+                (map.view(for: annotation) as? StopAnnotationView)?
+                    .setActive(annotation.stopId == selectedStopId)
+            }
+            for annotation in currentStations.values {
+                (map.view(for: annotation) as? StopAnnotationView)?
+                    .setActive(annotation.stop.stopId == selectedStopId)
+            }
+        }
+
+        // MARK: - MKMapViewDelegate
 
         func mapView(_ map: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
-            if annotation is MKUserLocation { return nil }
+            if annotation is MKUserLocation {
+                return nil
+            }
 
-            if let cluster = annotation as? MKClusterAnnotation {
-                let view = map.dequeueReusableAnnotationView(withIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier, for: annotation) as? ClusterAnnotationView
-                    ?? ClusterAnnotationView(annotation: cluster, reuseIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier)
-                view.configure(cluster: cluster)
+            if let station = annotation as? StationAnnotation {
+                let view = map.dequeueReusableAnnotationView(withIdentifier: StationAnnotationView.reuseId, for: station) as? StationAnnotationView
+                    ?? StationAnnotationView(annotation: station, reuseIdentifier: StationAnnotationView.reuseId)
+                view.configure(color: .secondaryLabel)
+                view.setActive(station.stop.stopId == selectedStopId, animated: false)
                 return view
             }
 
-            if let vehicle = annotation as? VehicleAnnotation {
+            if let stop = annotation as? StopAnnotation {
+                let view = map.dequeueReusableAnnotationView(withIdentifier: StopAnnotationView.id, for: stop) as? StopAnnotationView
+                    ?? StopAnnotationView(annotation: stop, reuseIdentifier: StopAnnotationView.id)
+                view.configure(color: stopColor)
+                view.setActive(stop.stopId == selectedStopId, animated: false)
+                return view
+            }
+
+            if let cluster = annotation as? VehicleClusterAnnotation {
+                let view = map.dequeueReusableAnnotationView(withIdentifier: ClusterAnnotationView.id, for: annotation) as? ClusterAnnotationView
+                    ?? ClusterAnnotationView(annotation: cluster, reuseIdentifier: ClusterAnnotationView.id)
+                view.alpha = 1 // reset a recycled view left faded by a dissolve
+                view.configure(members: cluster.members, activeTripIds: activeTripIds)
+                if appearingClusterIds.remove(cluster.clusterId) != nil {
+                    view.playAppear()
+                }
+                return view
+            }
+
+            if let vehicleAnnotation = annotation as? VehicleAnnotation {
                 let view = map.dequeueReusableAnnotationView(withIdentifier: VehicleAnnotationView.id, for: annotation) as? VehicleAnnotationView
-                    ?? VehicleAnnotationView(annotation: vehicle, reuseIdentifier: VehicleAnnotationView.id)
-                view.configure(vehicle: vehicle.vehicle)
+                    ?? VehicleAnnotationView(annotation: vehicleAnnotation, reuseIdentifier: VehicleAnnotationView.id)
+                view.alpha = 1 // reset a recycled view left faded by a merge
+                view.configure(vehicle: vehicleAnnotation.vehicle, style: vehiclePinStyle, offDirection: vehicleAnnotation.vehicle.runsOtherDirection(than: activeTripIds))
+                view.setSelected(vehicleAnnotation.vehicle.id == selectedId, routeColor: selectionColor)
+                if appearingVehicleIds.remove(vehicleAnnotation.vehicle.id) != nil {
+                    // a dot breaking off a cluster: spawn at the cluster centroid
+                    // (its current coordinate) and slide out to its real spot
+                    view.alpha = 0
+                    let destination = vehicleAnnotation.vehicle.coordinate
+                    UIView.animate(withDuration: 0.3) {
+                        view.alpha = 1
+                        vehicleAnnotation.coordinate = destination
+                    }
+                }
                 return view
             }
 
@@ -148,30 +638,61 @@ struct TransitMapView: UIViewRepresentable {
         }
 
         func mapView(_ map: MKMapView, didSelect view: MKAnnotationView) {
+            // let a route stop keep its selection so its name callout stays up
+            if view.annotation is StopAnnotation {
+                return
+            }
             map.deselectAnnotation(view.annotation, animated: false)
 
-            if let cluster = view.annotation as? MKClusterAnnotation {
-                if let first = cluster.memberAnnotations.first as? VehicleAnnotation {
-                    parent.onVehicleTap(first.vehicle)
-                }
+            if let cluster = view.annotation as? VehicleClusterAnnotation {
+                zoomToFit(cluster.members, on: map)
             } else if let annotation = view.annotation as? VehicleAnnotation {
                 parent.onVehicleTap(annotation.vehicle)
+            } else if let station = view.annotation as? StationAnnotation {
+                parent.onStationTap(station.stop)
             }
         }
 
         func mapView(_: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let polyline = overlay as? ColoredPolyline {
-                let renderer = MKPolylineRenderer(polyline: polyline)
-                renderer.strokeColor = polyline.color
-                renderer.lineWidth = 5
+                let base = polyline.color
+                let renderer: MKPolylineRenderer
+                switch polyline.style {
+                case .upcoming:
+                    renderer = UpcomingLineRenderer(polyline: polyline) // line + direction arrows
+                    renderer.strokeColor = base
+                    renderer.lineWidth = 7.5
+                case .traveled:
+                    // the route already covered — same width as the upcoming line,
+                    // just a touch dimmer, and clearly above the inactive lane
+                    renderer = MKPolylineRenderer(polyline: polyline)
+                    renderer.strokeColor = base.withAlphaComponent(0.8)
+                    renderer.lineWidth = 7.5
+                case .inactive:
+                    renderer = MKPolylineRenderer(polyline: polyline)
+                    renderer.strokeColor = base.withAlphaComponent(0.4)
+                    renderer.lineWidth = 4
+                }
                 renderer.lineCap = .round
+                renderer.lineJoin = .round
                 return renderer
             }
             return MKOverlayRenderer(overlay: overlay)
         }
 
+        /// Re-cluster when the camera settles. Debounced so a continuous
+        /// pan/zoom gesture recomputes once on idle, not every frame — this is
+        /// also the only place we push the live region back to the binding.
         func mapView(_ map: MKMapView, regionDidChangeAnimated _: Bool) {
-            parent.region = map.region
+            cameraIdleWork?.cancel()
+            let work = DispatchWorkItem { [weak self, weak map] in
+                guard let self, let map else { return }
+                parent.region = map.region
+                recompute(on: map)
+                refreshStations(on: map)
+            }
+            cameraIdleWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work)
         }
     }
 }
@@ -186,37 +707,75 @@ class VehicleAnnotation: MKPointAnnotation {
     }
 }
 
-class VehicleAnnotationView: MKAnnotationView {
-    static let id = "Vehicle"
+/// Our own cluster annotation — not `MKClusterAnnotation`. We mint and place it
+/// from the engine's output, so MapKit never recomputes or mutates it.
+class VehicleClusterAnnotation: MKPointAnnotation {
+    let clusterId: String
+    var members: [Vehicle]
 
-    private let circleView = UIView()
-    private let labelView = UILabel()
+    init(id: String, coordinate: CLLocationCoordinate2D, members: [Vehicle]) {
+        clusterId = id
+        self.members = members
+        super.init()
+        self.coordinate = coordinate
+    }
+}
+
+class StopAnnotation: MKPointAnnotation {
+    let stopId: Int
+
+    init(stop: PlainStopWithTime) {
+        stopId = stop.stopId
+        super.init()
+        coordinate = CLLocationCoordinate2D(latitude: stop.stopLat, longitude: stop.stopLon)
+        title = stop.stopName
+        subtitle = stop.arrivalTime
+    }
+}
+
+class StopAnnotationView: MKAnnotationView {
+    static let id = "Stop"
+
+    private let pin = UIView()
+    private let icon = UIImageView()
+    private let size: CGFloat = 14
+    private let cornerRadius: CGFloat = 4
     private var isSelectedState = false
 
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        clusteringIdentifier = "vehicle-cluster"
+        // yield to vehicle pins and to each other when crowded so MapKit thins
+        // them out as you zoom out
         collisionMode = .circle
+        displayPriority = .defaultLow
+        canShowCallout = true
 
-        frame = CGRect(x: 0, y: 0, width: 36, height: 36)
-        centerOffset = CGPoint(x: 0, y: -18)
+        // a small rounded-rect chip with the same "lit" card edge (bright top,
+        // faint dark bottom) instead of a flat circle
+        frame = CGRect(x: 0, y: 0, width: size, height: size)
+        pin.frame = bounds
+        pin.layer.cornerRadius = cornerRadius
+        pin.layer.cornerCurve = .continuous
+        pin.layer.shadowColor = UIColor.black.cgColor
+        pin.layer.shadowOffset = CGSize(width: 0, height: 1)
+        pin.layer.shadowRadius = 1.5
+        pin.layer.shadowOpacity = 0.2
+        addSubview(pin)
 
-        circleView.frame = bounds
-        circleView.backgroundColor = .white
-        circleView.layer.cornerRadius = 18
-        circleView.layer.shadowColor = UIColor.black.cgColor
-        circleView.layer.shadowOffset = CGSize(width: 0, height: 2)
-        circleView.layer.shadowRadius = 4
-        circleView.layer.shadowOpacity = 0.15
-        addSubview(circleView)
+        // tiny transit glyph centered in the chip
+        icon.frame = pin.bounds.insetBy(dx: 2.5, dy: 2.5)
+        icon.contentMode = .scaleAspectFit
+        icon.tintColor = .white
+        icon.image = UIImage(
+            systemName: "door.garage.open",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 7, weight: .bold)
+        )
+        pin.addSubview(icon)
 
-        labelView.frame = CGRect(x: 0, y: 0, width: 36, height: 36)
-        labelView.textAlignment = .center
-        labelView.font = .systemFont(ofSize: 12, weight: .bold)
-        labelView.textColor = .label
-        labelView.adjustsFontSizeToFitWidth = true
-        labelView.minimumScaleFactor = 0.6
-        circleView.addSubview(labelView)
+        applyRim()
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: StopAnnotationView, _: UITraitCollection) in
+            view.applyRim()
+        }
     }
 
     @available(*, unavailable)
@@ -224,44 +783,222 @@ class VehicleAnnotationView: MKAnnotationView {
         fatalError()
     }
 
-    func configure(vehicle: Vehicle) {
-        clusteringIdentifier = "vehicle-cluster"
-        labelView.text = vehicle.routeShortName
-        if !isSelectedState {
-            labelView.textColor = routeColor(for: vehicle)
+    private func applyRim() {
+        DotStyle.applyLitRim(to: pin, dark: traitCollection.userInterfaceStyle == .dark, cornerRadius: cornerRadius)
+    }
+
+    func configure(color: UIColor) {
+        pin.backgroundColor = color
+    }
+
+    /// Active pin: scales up and rises above the others. Idempotent so a recycled
+    /// view can be reset without animation in `viewFor`.
+    func setActive(_ selected: Bool, animated: Bool = true) {
+        zPriority = selected ? .max : .defaultUnselected
+        isSelectedState = selected
+        let apply = {
+            self.transform = selected ? CGAffineTransform(scaleX: 1.6, y: 1.6) : .identity
+            self.pin.layer.shadowOpacity = selected ? 0.35 : 0.2
+        }
+        if animated {
+            UIView.animate(withDuration: 0.2, animations: apply)
+        } else {
+            apply()
+        }
+    }
+}
+
+/// A stop in the global station layer — distinct from `StopAnnotation` (the
+/// selected route's stops) so the two never collide and taps can be told apart.
+class StationAnnotation: MKPointAnnotation {
+    let stop: PlainStop
+
+    init(stop: PlainStop) {
+        self.stop = stop
+        super.init()
+        coordinate = stop.coordinate
+        title = stop.stopName
+    }
+}
+
+/// Reuses the route-stop dot styling (neutral colour) but opens its arrivals on
+/// tap instead of a name callout.
+class StationAnnotationView: StopAnnotationView {
+    static let reuseId = "Station"
+
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        canShowCallout = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError()
+    }
+}
+
+class VehicleAnnotationView: MKAnnotationView {
+    static let id = "Vehicle"
+
+    // shared chip; the minimal style is a circle, the detailed style a rounded
+    // rect with a mode glyph beside the number. innerFill gives the minimal
+    // selected "container in container" look; the icon is detailed-only.
+    private let chip = UIView()
+    private let innerFill = UIView()
+    private let iconView = UIImageView()
+    private let label = UILabel()
+
+    private var style: VehiclePinStyle = .minimal
+    private var isSelectedState = false
+    private var routeType = 3
+    private var offDirection = false
+    // skip the (costly) re-layout + rim rebuild on steady data ticks
+    private var laidOutStyle: VehiclePinStyle?
+    private var laidOutText: String?
+
+    private let minimalSize: CGFloat = 36
+    private let detailedHeight: CGFloat = 30
+    private let detailedRadius: CGFloat = 8
+
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        // we own density via the cluster engine — never let MapKit collision-hide
+        // a dot the engine chose to show
+        collisionMode = .circle
+        displayPriority = .required
+        isAccessibilityElement = true
+
+        chip.layer.shadowColor = UIColor.black.cgColor
+        chip.layer.shadowOffset = CGSize(width: 0, height: 2)
+        chip.layer.shadowRadius = 4
+        chip.layer.shadowOpacity = 0.15
+        addSubview(chip)
+
+        innerFill.backgroundColor = DotStyle.background
+        chip.addSubview(innerFill)
+
+        iconView.contentMode = .scaleAspectFit
+        iconView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 12, weight: .bold)
+        chip.addSubview(iconView)
+
+        label.textAlignment = .center
+        label.font = DotStyle.roundedFont(size: 13, weight: .heavy)
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.6
+        chip.addSubview(label)
+
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: VehicleAnnotationView, _: UITraitCollection) in
+            view.applyRim()
         }
     }
 
-    private func routeColor(for vehicle: Vehicle) -> UIColor {
-        switch vehicle.routeType {
-        case 0: return .systemPurple
-        case 3: return .systemBlue
-        case 11: return .systemGreen
-        default: return .systemBlue
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError()
+    }
+
+    func configure(vehicle: Vehicle, style: VehiclePinStyle, offDirection: Bool) {
+        routeType = vehicle.routeType
+        self.style = style
+        self.offDirection = offDirection
+        label.text = vehicle.routeShortName
+        accessibilityLabel = "\(Self.typeLabel(vehicle.routeType)) \(vehicle.routeShortName)"
+
+        if laidOutStyle != style || laidOutText != vehicle.routeShortName {
+            layoutChip()
+            laidOutStyle = style
+            laidOutText = vehicle.routeShortName
+        }
+        applyColors()
+    }
+
+    /// Resize/reshape the chip for the current style (via bounds, not frame — the
+    /// view may carry the selected scale transform) and rebuild the lit rim.
+    private func layoutChip() {
+        switch style {
+        case .minimal:
+            innerFill.isHidden = false
+            iconView.isHidden = true
+            setSize(width: minimalSize, height: minimalSize)
+            chip.layer.cornerRadius = minimalSize / 2
+            chip.layer.cornerCurve = .circular
+            innerFill.frame = chip.bounds.insetBy(dx: 3, dy: 3)
+            innerFill.layer.cornerRadius = innerFill.bounds.width / 2
+            label.frame = chip.bounds
+        case .detailed:
+            innerFill.isHidden = true
+            iconView.isHidden = false
+            iconView.image = UIImage.forRouteType(routeType)
+            label.sizeToFit()
+            let iconSize: CGFloat = 16
+            let hPad: CGFloat = 8
+            let gap: CGFloat = 4
+            let textW = min(max(label.bounds.width, 12), 48)
+            setSize(width: hPad + iconSize + gap + textW + hPad, height: detailedHeight)
+            chip.layer.cornerRadius = detailedRadius
+            chip.layer.cornerCurve = .continuous
+            iconView.frame = CGRect(x: hPad, y: (detailedHeight - iconSize) / 2, width: iconSize, height: iconSize)
+            label.frame = CGRect(x: hPad + iconSize + gap, y: 0, width: textW, height: detailedHeight)
+        }
+        applyRim()
+    }
+
+    private func setSize(width: CGFloat, height: CGFloat) {
+        bounds = CGRect(x: 0, y: 0, width: width, height: height)
+        chip.frame = bounds
+        centerOffset = CGPoint(x: 0, y: -height / 2)
+    }
+
+    private func applyRim() {
+        DotStyle.applyLitRim(
+            to: chip,
+            dark: traitCollection.userInterfaceStyle == .dark,
+            cornerRadius: style == .minimal ? nil : detailedRadius
+        )
+    }
+
+    /// Fill/text colours for the current selected state: selected = route-colour
+    /// chip with white content; unselected = neutral chip with route-colour content,
+    /// grayed out when the bus runs the other direction than the one being viewed.
+    private func applyColors() {
+        let color = UIColor.forRouteType(routeType)
+        if isSelectedState {
+            chip.backgroundColor = style == .minimal ? color.darkened(by: 0.14) : color
+            innerFill.backgroundColor = color
+            label.textColor = .white
+            iconView.tintColor = .white
+        } else {
+            let content = offDirection ? DotStyle.offDirectionContent : color
+            chip.backgroundColor = DotStyle.background
+            innerFill.backgroundColor = DotStyle.background
+            label.textColor = content
+            iconView.tintColor = content
         }
     }
 
-    func setSelected(_ selected: Bool, routeColor: Color?) {
+    func setSelected(_ selected: Bool, routeColor _: Color?) {
+        // draw the selected marker above clusters and every other marker
+        zPriority = selected ? .max : .defaultUnselected
         guard selected != isSelectedState else { return }
         isSelectedState = selected
-
         UIView.animate(withDuration: 0.2) {
-            if selected {
-                self.circleView.backgroundColor = UIColor(routeColor ?? .blue)
-                self.labelView.textColor = .white
-                self.transform = CGAffineTransform(scaleX: 1.2, y: 1.2)
-            } else {
-                self.circleView.backgroundColor = .white
-                if let annotation = self.annotation as? VehicleAnnotation {
-                    self.labelView.textColor = self.routeColor(for: annotation.vehicle)
-                }
-                self.transform = .identity
-            }
+            self.applyColors()
+            self.transform = selected ? CGAffineTransform(scaleX: 1.2, y: 1.2) : .identity
+        }
+    }
+
+    private static func typeLabel(_ type: Int) -> String {
+        switch type {
+        case 0: String(localized: "Tram")
+        case 11: String(localized: "Trolleybus")
+        default: String(localized: "Bus")
         }
     }
 }
 
 class ClusterAnnotationView: MKAnnotationView {
+    static let id = "Cluster"
+
     private var bubbleViews: [UIView] = []
     private let countLabel = UILabel()
     private let containerView = UIView()
@@ -269,14 +1006,16 @@ class ClusterAnnotationView: MKAnnotationView {
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
         collisionMode = .circle
+        displayPriority = .required
+        isAccessibilityElement = true
 
         containerView.backgroundColor = .clear
         addSubview(containerView)
 
-        countLabel.font = .systemFont(ofSize: 10, weight: .bold)
+        countLabel.font = DotStyle.roundedFont(size: 10, weight: .heavy)
         countLabel.textColor = .white
         countLabel.textAlignment = .center
-        countLabel.backgroundColor = UIColor.systemGray
+        countLabel.backgroundColor = DotStyle.countBackground
         countLabel.layer.cornerRadius = 10
         countLabel.layer.masksToBounds = true
     }
@@ -286,24 +1025,46 @@ class ClusterAnnotationView: MKAnnotationView {
         fatalError()
     }
 
-    func configure(cluster: MKClusterAnnotation) {
+    /// Grayed per bubble, so direction survives stacking in a mixed cluster.
+    private var activeTripIds: Set<String> = []
+
+    func configure(members: [Vehicle], activeTripIds: Set<String>) {
+        self.activeTripIds = activeTripIds
+        containerView.transform = .identity // clear any leftover appear/disappear scale before laying out
         bubbleViews.forEach { $0.removeFromSuperview() }
         bubbleViews.removeAll()
         countLabel.removeFromSuperview()
 
-        let annotations = cluster.memberAnnotations.compactMap { $0 as? VehicleAnnotation }
-        let count = annotations.count
+        let count = members.count
+        accessibilityLabel = String(localized: "\(count) vehicles")
 
-        if count == 2 {
-            configureTwoVehicles(annotations)
-        } else if count == 3 {
-            configureThreeVehicles(annotations)
-        } else {
-            configureGrid(annotations, total: count)
+        switch count {
+        case 2: configureTwoVehicles(members)
+        case 3: configureThreeVehicles(members)
+        default: configureGrid(members, total: count)
         }
     }
 
-    private func configureTwoVehicles(_ annotations: [VehicleAnnotation]) {
+    /// Pop in, scaling the *content* (not the whole annotation view, whose
+    /// `centerOffset` would make it grow from an off-center point) so it reads
+    /// as a clean centered pop as the member dots slide together.
+    func playAppear() {
+        alpha = 0
+        containerView.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
+        UIView.animate(withDuration: 0.26, delay: 0, options: [.curveEaseOut]) {
+            self.alpha = 1
+            self.containerView.transform = .identity
+        }
+    }
+
+    func playDisappear() {
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseIn]) {
+            self.alpha = 0
+            self.containerView.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
+        }
+    }
+
+    private func configureTwoVehicles(_ members: [Vehicle]) {
         let size: CGFloat = 28
         frame = CGRect(x: 0, y: 0, width: 52, height: 36)
         centerOffset = CGPoint(x: 0, y: -18)
@@ -311,15 +1072,15 @@ class ClusterAnnotationView: MKAnnotationView {
 
         let offsets: [(CGFloat, CGFloat)] = [(-2, 2), (24, -2)]
 
-        for (i, annotation) in annotations.prefix(2).enumerated() {
-            let bubble = createBubble(for: annotation, size: size)
+        for (i, member) in members.prefix(2).enumerated() {
+            let bubble = createBubble(for: member, size: size)
             bubble.frame.origin = CGPoint(x: offsets[i].0, y: offsets[i].1)
             containerView.addSubview(bubble)
             bubbleViews.append(bubble)
         }
     }
 
-    private func configureThreeVehicles(_ annotations: [VehicleAnnotation]) {
+    private func configureThreeVehicles(_ members: [Vehicle]) {
         let size: CGFloat = 26
         frame = CGRect(x: 0, y: 0, width: 56, height: 48)
         centerOffset = CGPoint(x: 0, y: -24)
@@ -327,15 +1088,15 @@ class ClusterAnnotationView: MKAnnotationView {
 
         let offsets: [(CGFloat, CGFloat)] = [(15, 0), (0, 20), (30, 18)]
 
-        for (i, annotation) in annotations.prefix(3).enumerated() {
-            let bubble = createBubble(for: annotation, size: size)
+        for (i, member) in members.prefix(3).enumerated() {
+            let bubble = createBubble(for: member, size: size)
             bubble.frame.origin = CGPoint(x: offsets[i].0, y: offsets[i].1)
             containerView.addSubview(bubble)
             bubbleViews.append(bubble)
         }
     }
 
-    private func configureGrid(_ annotations: [VehicleAnnotation], total: Int) {
+    private func configureGrid(_ members: [Vehicle], total: Int) {
         let size: CGFloat = 26
         let gap: CGFloat = -4 // negative gap for tighter, overlapping layout
         let gridSize = size * 2 + gap
@@ -353,19 +1114,21 @@ class ClusterAnnotationView: MKAnnotationView {
             (baseX + size + gap, baseY + size + gap, 0, 0)
         ]
 
-        for (i, annotation) in annotations.prefix(3).enumerated() {
+        // show every member up to a full 2×2; with 5+ the last slot is the "+N"
+        let dotsToShow = total <= 4 ? total : 3
+        for (i, member) in members.prefix(dotsToShow).enumerated() {
             let offset = offsets[i]
-            let bubble = createBubble(for: annotation, size: size)
+            let bubble = createBubble(for: member, size: size)
             bubble.frame.origin = CGPoint(x: offset.0 + offset.2, y: offset.1 + offset.3)
             containerView.addSubview(bubble)
             bubbleViews.append(bubble)
         }
 
-        if total > 3 {
+        if total > 4 {
             let offset = offsets[3]
             let remaining = total - 3
             countLabel.text = "+\(remaining)"
-            countLabel.font = remaining >= 100 ? .systemFont(ofSize: 8, weight: .bold) : .systemFont(ofSize: 10, weight: .bold)
+            countLabel.font = DotStyle.roundedFont(size: remaining >= 100 ? 8 : 10, weight: .heavy)
             countLabel.adjustsFontSizeToFitWidth = true
             countLabel.minimumScaleFactor = 0.7
             countLabel.frame = CGRect(x: offset.0, y: offset.1, width: size, height: size)
@@ -374,35 +1137,167 @@ class ClusterAnnotationView: MKAnnotationView {
         }
     }
 
-    private func createBubble(for annotation: VehicleAnnotation, size: CGFloat) -> UIView {
+    private func createBubble(for vehicle: Vehicle, size: CGFloat) -> UIView {
         let bubble = UIView(frame: CGRect(x: 0, y: 0, width: size, height: size))
-        bubble.backgroundColor = .white
+        bubble.backgroundColor = DotStyle.background
         bubble.layer.cornerRadius = size / 2
         bubble.layer.shadowColor = UIColor.black.cgColor
         bubble.layer.shadowOffset = CGSize(width: 0, height: 1)
         bubble.layer.shadowRadius = 2
         bubble.layer.shadowOpacity = 0.15
+        DotStyle.applyLitRim(to: bubble, dark: traitCollection.userInterfaceStyle == .dark)
 
         let label = UILabel(frame: bubble.bounds)
         label.textAlignment = .center
-        label.font = .systemFont(ofSize: size * 0.4, weight: .bold)
-        label.textColor = routeColor(for: annotation.vehicle)
-        label.text = annotation.vehicle.routeShortName
+        label.font = DotStyle.roundedFont(size: size * 0.42, weight: .heavy)
+        label.textColor = vehicle.runsOtherDirection(than: activeTripIds)
+            ? DotStyle.offDirectionContent
+            : routeColor(for: vehicle)
+        label.text = vehicle.routeShortName
         bubble.addSubview(label)
 
         return bubble
     }
 
     private func routeColor(for vehicle: Vehicle) -> UIColor {
-        switch vehicle.routeType {
-        case 0: return .systemPurple
-        case 3: return .systemBlue
-        case 11: return .systemGreen
-        default: return .systemBlue
-        }
+        UIColor.forRouteType(vehicle.routeType)
     }
+}
+
+enum RouteLineStyle {
+    case upcoming // ahead of the bus — full width + direction arrows
+    case traveled // behind the bus — plain, dimmed
+    case inactive // opposite direction — thinner, dimmer
 }
 
 class ColoredPolyline: MKPolyline {
     var color: UIColor = .systemBlue
+    var style: RouteLineStyle = .upcoming
+}
+
+/// The upcoming segment: the colored line plus filled white arrowheads stamped
+/// along it (sized/spaced in screen points ÷ zoomScale so they stay constant as
+/// you zoom), each pointing in the travel direction.
+class UpcomingLineRenderer: MKPolylineRenderer {
+    override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
+        super.draw(mapRect, zoomScale: zoomScale, in: context) // the colored line
+
+        let count = polyline.pointCount
+        guard count > 1 else { return }
+        let mapPoints = polyline.points()
+
+        var pts = [CGPoint]()
+        pts.reserveCapacity(count)
+        for i in 0 ..< count {
+            pts.append(point(for: mapPoints[i]))
+        }
+
+        let spacing = 62 / zoomScale
+        let length = 11 / zoomScale
+        let halfWidth = 5.5 / zoomScale
+        context.setFillColor(UIColor.white.withAlphaComponent(0.9).cgColor)
+
+        var sinceLast = spacing * 0.5
+        for i in 1 ..< count {
+            let a = pts[i - 1], b = pts[i]
+            let dx = b.x - a.x, dy = b.y - a.y
+            let segment = hypot(dx, dy)
+            guard segment > 0 else { continue }
+            let ux = dx / segment, uy = dy / segment
+            var traveled: CGFloat = 0
+            while sinceLast + (segment - traveled) >= spacing {
+                traveled += spacing - sinceLast
+                sinceLast = 0
+                fillArrow(at: CGPoint(x: a.x + ux * traveled, y: a.y + uy * traveled),
+                          ux: ux, uy: uy, length: length, halfWidth: halfWidth, in: context)
+            }
+            sinceLast += segment - traveled
+        }
+    }
+
+    private func fillArrow(at c: CGPoint, ux: CGFloat, uy: CGFloat, length: CGFloat, halfWidth: CGFloat, in context: CGContext) {
+        let px = -uy, py = ux // perpendicular to the heading
+        let tip = CGPoint(x: c.x + ux * length * 0.6, y: c.y + uy * length * 0.6)
+        let backX = c.x - ux * length * 0.4, backY = c.y - uy * length * 0.4
+        context.move(to: CGPoint(x: backX + px * halfWidth, y: backY + py * halfWidth))
+        context.addLine(to: tip)
+        context.addLine(to: CGPoint(x: backX - px * halfWidth, y: backY - py * halfWidth))
+        context.closePath()
+        context.fillPath()
+    }
+}
+
+/// Shared dot styling: theme-aware backgrounds + Apple's rounded label font.
+private enum DotStyle {
+    /// white in light mode, Apple-Maps-style dark gray in dark mode
+    static let background = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(white: 0.20, alpha: 1) : .white
+    }
+
+    /// the cluster "+N" badge — a dimmer gray in light, a darker gray in dark
+    static let countBackground = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(white: 0.32, alpha: 1) : UIColor(white: 0.56, alpha: 1)
+    }
+
+    /// line number/glyph of a bus running the other direction than the one viewed
+    static let offDirectionContent = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(white: 0.48, alpha: 1) : UIColor(white: 0.70, alpha: 1)
+    }
+
+    static func roundedFont(size: CGFloat, weight: UIFont.Weight) -> UIFont {
+        let base = UIFont.systemFont(ofSize: size, weight: weight)
+        guard let descriptor = base.fontDescriptor.withDesign(.rounded) else { return base }
+        return UIFont(descriptor: descriptor, size: size)
+    }
+
+    /// The same "lit" edge as the SwiftUI cards: a thin rim gradient — highlighted
+    /// at the top (light from above), faint dark rim at the bottom. Theme-aware;
+    /// re-apply on trait changes (CGColors aren't dynamic). `cornerRadius` nil
+    /// means a circle (radius = half the width); pass a value for a rounded rect.
+    static func applyLitRim(to view: UIView, dark: Bool, cornerRadius: CGFloat? = nil) {
+        let top = dark ? 0.18 : 0.5
+        let bottom = dark ? 0.04 : 0.10
+        let name = "litRim"
+        view.layer.sublayers?.removeAll { $0.name == name }
+
+        let gradient = CAGradientLayer()
+        gradient.name = name
+        gradient.frame = view.bounds
+        gradient.colors = [
+            UIColor.white.withAlphaComponent(top).cgColor,
+            UIColor.white.withAlphaComponent(0).cgColor,
+            UIColor.black.withAlphaComponent(bottom).cgColor
+        ]
+        gradient.startPoint = CGPoint(x: 0.5, y: 0)
+        gradient.endPoint = CGPoint(x: 0.5, y: 1)
+
+        let rect = view.bounds.insetBy(dx: 0.5, dy: 0.5)
+        let ring = CAShapeLayer()
+        ring.path = UIBezierPath(roundedRect: rect, cornerRadius: cornerRadius ?? rect.width / 2).cgPath
+        ring.fillColor = UIColor.clear.cgColor
+        ring.strokeColor = UIColor.black.cgColor
+        ring.lineWidth = 1
+        gradient.mask = ring
+        view.layer.addSublayer(gradient)
+    }
+}
+
+private extension UIColor {
+    /// Blend toward black by `amount` (0–1) — the dimmed outer-ring shade of the
+    /// selected vehicle dot.
+    func darkened(by amount: CGFloat) -> UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard getRed(&r, green: &g, blue: &b, alpha: &a) else { return self }
+        return UIColor(red: r * (1 - amount), green: g * (1 - amount), blue: b * (1 - amount), alpha: a)
+    }
+}
+
+private extension Vehicle {
+    /// Whether this bus runs the other direction than the one the route sheet is
+    /// showing. Never true while the direction is unknown (empty set) or the bus
+    /// reports no trip.
+    func runsOtherDirection(than activeTripIds: Set<String>) -> Bool {
+        guard let tripId, !activeTripIds.isEmpty else { return false }
+        return !activeTripIds.contains(tripId)
+    }
 }

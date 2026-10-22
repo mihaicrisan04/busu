@@ -6,17 +6,16 @@ import SwiftData
 final class FavoritesManager: ObservableObject {
     @Published var favorites: [FavoriteRoute] = []
 
-    private let container: ModelContainer
+    private let context: ModelContext
 
     init(container: ModelContainer) {
-        self.container = container
+        context = container.mainContext
         loadFavorites()
     }
 
     // MARK: - CRUD Operations
 
     func loadFavorites() {
-        let context = ModelContext(container)
         var descriptor = FetchDescriptor<FavoriteRoute>()
         descriptor.sortBy = [SortDescriptor(\.addedAt, order: .reverse)]
         favorites = (try? context.fetch(descriptor)) ?? []
@@ -31,7 +30,6 @@ final class FavoritesManager: ObservableObject {
     ) {
         guard !isFavorite(routeId: routeId) else { return }
 
-        let context = ModelContext(container)
         let favorite = FavoriteRoute(
             routeId: routeId,
             shortName: shortName,
@@ -42,9 +40,10 @@ final class FavoritesManager: ObservableObject {
         context.insert(favorite)
         try? context.save()
         loadFavorites()
+        Telemetry.track(.favoriteAdded(line: shortName))
     }
 
-    func addFavorite(from route: LocalRoute, shapeId: String? = nil) {
+    func addFavorite(from route: Route, shapeId: String? = nil) {
         addFavorite(
             routeId: route.routeId,
             shortName: route.shortName,
@@ -55,15 +54,16 @@ final class FavoritesManager: ObservableObject {
     }
 
     func removeFavorite(routeId: Int) {
-        let context = ModelContext(container)
         let routeIdToFind = routeId
         let descriptor = FetchDescriptor<FavoriteRoute>(
             predicate: #Predicate { $0.routeId == routeIdToFind }
         )
         if let favorite = try? context.fetch(descriptor).first {
+            let line = favorite.shortName
             context.delete(favorite)
             try? context.save()
             loadFavorites()
+            Telemetry.track(.favoriteRemoved(line: line))
         }
     }
 
@@ -87,12 +87,17 @@ final class FavoritesManager: ObservableObject {
         }
     }
 
-    func toggleFavorite(from route: LocalRoute, shapeId: String? = nil) {
+    func toggleFavorite(from route: Route, shapeId: String? = nil) {
         if isFavorite(routeId: route.routeId) {
             removeFavorite(routeId: route.routeId)
         } else {
             addFavorite(from: route, shapeId: shapeId)
         }
+    }
+
+    /// Favourite route ids as a set — for favourites-first list splits.
+    var favoriteIds: Set<Int> {
+        Set(favorites.map(\.routeId))
     }
 
     func isFavorite(routeId: Int) -> Bool {

@@ -87,6 +87,26 @@ export default defineSchema({
     .index("by_stop", ["stopId"])
     .index("by_trip_sequence", ["tripId", "stopSequence"]),
 
+  // Per-line departure timetables scraped from ctpcj.ro CSVs (Tranzy has no
+  // schedule data). One row per (line, service day); departures are two
+  // independent per-terminal lists. Joined to `routes` by routeShortName.
+  // See convex/ctp/ and .claude/plans/review/ios-route-sheet-redesign.md (Track B).
+  schedules: defineTable({
+    routeShortName: v.string(), // join key to routes (== CTP line code)
+    serviceDay: v.string(), // "lv" | "s" | "d"
+    routeLongName: v.string(),
+    serviceName: v.string(), // "Luni-Vineri" | "Sambata" | "Duminica"
+    serviceStart: v.string(), // valid-from, "DD.MM.YYYY"
+    inStopName: v.string(), // terminal A
+    outStopName: v.string(), // terminal B
+    inDepartures: v.array(v.string()), // "HH:MM" from terminal A
+    outDepartures: v.array(v.string()), // "HH:MM" from terminal B
+    syncedAt: v.number(),
+  })
+    .index("by_short_name", ["routeShortName"])
+    .index("by_short_name_service", ["routeShortName", "serviceDay"])
+    .index("by_service_day", ["serviceDay"]),
+
   agencies: defineTable({
     agencyId: v.union(v.number(), v.string()),
     agencyName: v.string(),
@@ -101,6 +121,13 @@ export default defineSchema({
     lastSeenAt: v.number(),
   }),
 
+  // landing page email waitlist (apps/landing); missing platform = "ios"
+  waitlist: defineTable({
+    email: v.string(),
+    locale: v.string(), // "ro" | "en"
+    platform: v.optional(v.union(v.literal("ios"), v.literal("android"))),
+  }).index("by_email", ["email"]),
+
   // deviceId-based for now; moves to Clerk user IDs once auth lands
   // (see .claude/plans/backlog/clerk-auth.md)
   favorites: defineTable({
@@ -109,4 +136,18 @@ export default defineSchema({
   })
     .index("by_device", ["deviceId"])
     .index("by_device_route", ["deviceId", "routeId"]),
+
+  // Per-user app settings — one document per user. Keyed by `deviceId` today
+  // (anonymous, same model as `favorites`); `clerkUserId` is reserved for when
+  // Clerk auth lands and becomes the primary key (deviceId → userId migration,
+  // see .claude/plans/backlog/clerk-auth.md). Add a field per new synced
+  // setting; the server normalises missing docs to defaults (userPreferences.ts).
+  userPreferences: defineTable({
+    deviceId: v.string(),
+    clerkUserId: v.optional(v.string()),
+    detailedBusMarkers: v.boolean(), // map: show vehicle type + line on each bus
+    updatedAt: v.number(),
+  })
+    .index("by_device", ["deviceId"])
+    .index("by_clerk_user", ["clerkUserId"]),
 });

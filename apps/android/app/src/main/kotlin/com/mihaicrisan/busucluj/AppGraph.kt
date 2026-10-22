@@ -1,0 +1,19 @@
+package com.mihaicrisan.busucluj
+
+import android.content.Context
+import com.mihaicrisan.busucluj.data.TransitDataRepository
+import com.mihaicrisan.busucluj.data.convex.ConvexService
+import com.mihaicrisan.busucluj.data.local.BusuDatabase
+import com.mihaicrisan.busucluj.data.local.SyncManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+/** App-wide singletons, created once in [BusuApplication]. */
+class AppGraph(context: Context) {
+    val convex = ConvexService()
+    val database = BusuDatabase.create(context)
+    val syncManager = SyncManager(database, convex, context.getSharedPreferences("sync", Context.MODE_PRIVATE))
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val repository = TransitDataRepository(convex, syncManager, scope)
+}

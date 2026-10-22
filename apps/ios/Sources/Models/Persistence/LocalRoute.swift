@@ -1,6 +1,5 @@
 import Foundation
 import SwiftData
-import SwiftUI
 
 @Model
 final class LocalRoute {
@@ -31,28 +30,5 @@ final class LocalRoute {
         self.routeColor = routeColor
         self.routeDesc = routeDesc
         self.lastSyncedAt = lastSyncedAt
-    }
-
-    var color: Color {
-        guard let hex = routeColor else { return .blue }
-        return Color(hex: hex)
-    }
-
-    var typeLabel: String {
-        switch routeType {
-        case 0: return "Tram"
-        case 3: return "Bus"
-        case 11: return "Trolleybus"
-        default: return "Bus"
-        }
-    }
-
-    var typeIcon: String {
-        switch routeType {
-        case 0: return "tram.fill"
-        case 3: return "bus.fill"
-        case 11: return "bus.fill"
-        default: return "bus.fill"
-        }
     }
 }

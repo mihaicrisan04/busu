@@ -8,8 +8,17 @@ struct RouteBundle: Decodable {
     let route: PlainRoute
     let trips: [PlainTrip]
     let activeTrip: PlainTrip?
-    let shape: [PlainShapePoint]?
+    let shapes: [TripShape]
     let stops: [PlainStopWithTime]
+}
+
+// One direction's polyline. `points` is empty when the client requested
+// includeShapes: false (it already has this shape cached).
+struct TripShape: Decodable {
+    let tripId: String
+    let directionId: Int
+    let shapeId: String
+    let points: [PlainShapePoint]
 }
 
 struct PlainRoute: Decodable {
@@ -52,7 +61,7 @@ struct PlainShapePoint: Decodable {
     }
 }
 
-struct PlainStopWithTime: Decodable, Identifiable {
+struct PlainStopWithTime: Decodable, Identifiable, Hashable {
     let _id: String
     let stopId: Int
     let stopName: String
@@ -66,5 +75,25 @@ struct PlainStopWithTime: Decodable, Identifiable {
 
     var id: String {
         _id
+    }
+}
+
+extension [PlainStopWithTime] {
+    /// Index of the stop nearest a coordinate (squared lat/lon distance — fine for
+    /// the city scale). Used to anchor a live bus on its timeline.
+    func nearestIndex(to coordinate: CLLocationCoordinate2D) -> Int? {
+        guard !isEmpty else { return nil }
+        var best = 0
+        var bestDistance = Double.greatestFiniteMagnitude
+        for (i, stop) in enumerated() {
+            let dLat = stop.stopLat - coordinate.latitude
+            let dLon = stop.stopLon - coordinate.longitude
+            let d = dLat * dLat + dLon * dLon
+            if d < bestDistance {
+                bestDistance = d
+                best = i
+            }
+        }
+        return best
     }
 }

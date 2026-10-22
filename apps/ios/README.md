@@ -20,8 +20,48 @@ Useful raw commands:
 ```bash
 xcrun simctl list devices available            # what simulators exist
 xcrun simctl io booted screenshot /tmp/s.png   # screenshot the running app
-xcrun simctl spawn booted log stream --predicate 'subsystem == "com.mihaicrisan.busucluj"'
+xcrun simctl spawn booted log stream --predicate 'subsystem == "com.mihaicrisan.busucluj.dev"'
 ```
+
+## Build configurations
+
+iOS has no runtime environment to read, so everything environment-specific is
+decided at build time. Two configurations, each installing as its own app:
+
+| | Debug | Release |
+|---|---|---|
+| Bundle id | `com.mihaicrisan.busucluj.dev` | `com.mihaicrisan.busucluj` |
+| Home screen | Busu Dev | Busu |
+| App icon | `AppIconDev` (teal) | `AppIcon` (purple) |
+| Backend | `api.dev.busu-cluj.app` | `api.busu-cluj.app` |
+| Debug settings section | shown | compiled out |
+
+Distinct bundle ids are what let the dev app sit **alongside** a TestFlight or
+App Store install rather than replacing it, each with its own `UserDefaults`,
+SwiftData store and keychain.
+
+Two mechanisms, for two different jobs:
+
+- **Values** (backend URL today, analytics keys later) are declared per
+  configuration under `settings.configs` in `project.yml`, substituted into
+  Info.plist, and read back through `AppConfig`. Adding a configuration needs no
+  Swift changes.
+- **Code that must not ship** (the Settings debug section) is wrapped in
+  `#if DEBUG`, so it is absent from the release binary. A runtime flag would
+  still ship the code and leave it reachable.
+
+The icon is picked by `ASSETCATALOG_COMPILER_APPICON_NAME` per configuration, so
+the dev icon never reaches a release bundle. `AppIconDev.appiconset` currently
+holds a **placeholder** derived from the production mark on a flat teal — drop
+real art over `ios-default.png` / `ios-dark.png` / `ios-tinted.png` at 1024×1024
+and nothing else needs touching.
+
+TestFlight uploads are Release builds, so `DEBUG` is off there too. To get the
+debug tools on TestFlight, add a third configuration with its own
+`SWIFT_ACTIVE_COMPILATION_CONDITIONS` and test for `#if DEBUG || BETA`.
+
+The Release bundle id locks once the first build reaches App Store Connect — see
+`.claude/plans/review/app-store-release-checklist.md`.
 
 ## Editor setup
 

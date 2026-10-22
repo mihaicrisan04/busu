@@ -1,0 +1,324 @@
+[
+  {
+    "slug": "01-big-b",
+    "name": "Big B",
+    "pitch": "A big, soft initial. Almost all weight; no fussy route detail.",
+    "difference": "SF Pro Rounded Black, with deep open counters and a slight forward lean. Unlike the archive, this embraces lettering rather than disguising it as a route.",
+    "risk": "Strong ownership of the name, weaker public-transport cue.",
+    "effort": "low",
+    "groups": 1,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "rounded-b",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "02-little-local",
+    "name": "Little local",
+    "pitch": "A squat city bus with a big windscreen and just two lamps.",
+    "difference": "A broad, almost toy-block silhouette; no mirrors, destination text, road ribbon, yellow lamps, or illustrated mouth from the old bus study.",
+    "risk": "Immediately readable, but the most familiar category symbol.",
+    "effort": "low",
+    "groups": 2,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "bus-body",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      },
+      {
+        "file": "foreground-2.svg",
+        "name": "bumper",
+        "fills": {
+          "default": "#D0C2F7",
+          "dark": "#D0C2F7",
+          "tinted": "#B8B8B8"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "03-one-bend",
+    "name": "One bend",
+    "pitch": "One fat route. One oversized stop. A simpler kind of transit mark.",
+    "difference": "A single open bend replaces the archive\u2019s two thin closed loops; the dot is the destination, not a monogram junction.",
+    "risk": "Can read as an L or a pipe; the stop counter carries the meaning.",
+    "effort": "low",
+    "groups": 2,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "route",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      },
+      {
+        "file": "foreground-2.svg",
+        "name": "stop",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "04-here-bus",
+    "name": "Here, bus",
+    "pitch": "A bus-shaped map marker, with a soft offset pointer.",
+    "difference": "A wide vehicle marker rather than the archive\u2019s symmetrical teardrop pin. No map texture or separate floating dot.",
+    "risk": "May read as a speech bubble; the windscreen and lamps need to lead.",
+    "effort": "medium",
+    "groups": 1,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "vehicle-marker",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "05-busu-block",
+    "name": "bu / su",
+    "pitch": "The whole name, packed into a chunky two-line word block.",
+    "difference": "An editorial name crop rather than a route symbol. SF Pro Rounded Black, outlined; the word stays inside the safe inset instead of bleeding under the mask.",
+    "risk": "Most distinctive at large sizes; the four letters become texture at 32 px.",
+    "effort": "medium",
+    "groups": 2,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "bu",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      },
+      {
+        "file": "foreground-2.svg",
+        "name": "su",
+        "fills": {
+          "default": "#D0C2F7",
+          "dark": "#D0C2F7",
+          "tinted": "#B8B8B8"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "06-trolley-crown",
+    "name": "Trolley crown",
+    "pitch": "Two thick collector poles give a tiny trolleybus a big signature.",
+    "difference": "A trolley-specific silhouette, with a low panoramic cabin and no wheels or lamps. The poles do the identity work.",
+    "risk": "Most Cluj-specific gesture, but can suggest a tram or an antenna.",
+    "effort": "medium",
+    "groups": 2,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "collector-poles",
+        "fills": {
+          "default": "#D0C2F7",
+          "dark": "#D0C2F7",
+          "tinted": "#B8B8B8"
+        }
+      },
+      {
+        "file": "foreground-2.svg",
+        "name": "trolley-cabin",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "07-busu-seal",
+    "name": "Busu seal",
+    "pitch": "A soft, scalloped stamp with a bouncing lowercase b.",
+    "difference": "A flat badge silhouette with no peeling corner, outline, shadow, or glass. The large lowercase letter is the only internal detail.",
+    "risk": "Playful and memorable, but can feel like a lifestyle or sticker brand.",
+    "effort": "medium",
+    "groups": 2,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "seal",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      },
+      {
+        "file": "foreground-2.svg",
+        "name": "lowercase-b",
+        "fills": {
+          "default": "#4B2E83",
+          "dark": "#131316",
+          "tinted": "#242424"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "08-sidekick",
+    "name": "Sidekick",
+    "pitch": "A low, wide bus that looks ready to leave the stop.",
+    "difference": "Side profile, two oversized windows and two wheels, gently pitched forward. A different silhouette from every front-facing archive bus.",
+    "risk": "Reads as a bus quickly, but less compact than a monogram at 32 px.",
+    "effort": "low",
+    "groups": 2,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "wheels",
+        "fills": {
+          "default": "#D0C2F7",
+          "dark": "#D0C2F7",
+          "tinted": "#B8B8B8"
+        }
+      },
+      {
+        "file": "foreground-2.svg",
+        "name": "bus-profile",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "09-three-together",
+    "name": "Three together",
+    "pitch": "A tiny top-down fleet: three modes sharing one map.",
+    "difference": "Three solid capsule vehicles replace the archive\u2019s abstract three-arm network. The center vehicle is longer, like a tram, while flanking vehicles fan out.",
+    "risk": "More layers and weaker separation between the vehicles at tiny sizes.",
+    "effort": "medium",
+    "groups": 3,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "left-vehicle",
+        "fills": {
+          "default": "#D0C2F7",
+          "dark": "#D0C2F7",
+          "tinted": "#B8B8B8"
+        }
+      },
+      {
+        "file": "foreground-2.svg",
+        "name": "right-vehicle",
+        "fills": {
+          "default": "#D0C2F7",
+          "dark": "#D0C2F7",
+          "tinted": "#B8B8B8"
+        }
+      },
+      {
+        "file": "foreground-3.svg",
+        "name": "center-vehicle",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "10-go-stop",
+    "name": "Go stop",
+    "pitch": "A round-ended movement marker with a stop punched through it.",
+    "difference": "One bold bearing arrow, no speed lines, live pulse, or double-loop monogram. The circular aperture keeps a route-stop clue inside the silhouette.",
+    "risk": "Can read as navigation, media, or a fish; transit ownership needs testing.",
+    "effort": "medium",
+    "groups": 1,
+    "backgrounds": {
+      "default": "#6D44B8",
+      "dark": "#131316",
+      "tinted": "#242424"
+    },
+    "layers": [
+      {
+        "file": "foreground-1.svg",
+        "name": "bearing-marker",
+        "fills": {
+          "default": "#FFFFFF",
+          "dark": "#BCA6F0",
+          "tinted": "#FFFFFF"
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,90 @@
+import Foundation
+import os
+import PostHog
+import Sentry
+
+/// Anonymous product analytics (PostHog, EU cloud) and crash + error reporting
+/// (Sentry), behind the single Settings → "Share anonymous usage data" switch.
+/// No identify calls, person profiles, screenshots or session replay: events
+/// carry a random install id and nothing that links them to a person.
+enum Telemetry {
+    static let enabledKey = "pref.shareUsageData"
+
+    static var isEnabled: Bool {
+        UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true
+    }
+
+    static func start() {
+        let config = PostHogConfig(apiKey: AppConfig.postHogKey, host: "https://eu.i.posthog.com")
+        config.personProfiles = .never
+        config.captureApplicationLifecycleEvents = true
+        config.captureScreenViews = false
+        config.sessionReplay = false
+        config.disableGeoIp = true
+        config.optOut = !isEnabled
+        PostHogSDK.shared.setup(config)
+        PostHogSDK.shared.register(["environment": AppConfig.environment.rawValue])
+
+        if isEnabled {
+            startSentry()
+        }
+    }
+
+    static func apply(enabled: Bool) {
+        if enabled {
+            PostHogSDK.shared.optIn()
+            startSentry()
+        } else {
+            PostHogSDK.shared.optOut()
+            SentrySDK.close()
+        }
+    }
+
+    private static func startSentry() {
+        SentrySDK.start { options in
+            options.dsn = AppConfig.sentryDSN
+            options.environment = AppConfig.environment.rawValue
+            options.sendDefaultPii = false
+            options.attachScreenshot = false
+            options.attachViewHierarchy = false
+            options.tracesSampleRate = 1.0
+        }
+    }
+
+    // MARK: - Product analytics
+
+    static func track(_ event: AnalyticsEvent) {
+        PostHogSDK.shared.capture(event.name, properties: event.properties)
+    }
+
+    // MARK: - Errors
+
+    private static let reportedContexts = OSAllocatedUnfairLock(initialState: Set<String>())
+
+    /// A failure the user would notice (missing buses, stops, timetable).
+    /// Each context reports once per launch, so a retry loop that keeps failing
+    /// offline can't burn the error quota.
+    static func report(_ error: Error, _ context: String) {
+        guard !(error is CancellationError) else { return }
+        let isFirst = reportedContexts.withLock { $0.insert(context).inserted }
+        guard isFirst else { return }
+        SentrySDK.capture(error: error) { scope in
+            scope.setTag(value: context, key: "context")
+        }
+    }
+
+    // MARK: - Performance
+
+    /// A timed operation shown in Sentry's performance view.
+    struct Timing {
+        fileprivate let span: Span
+
+        func finish() {
+            span.finish()
+        }
+    }
+
+    static func startTiming(_ name: String, operation: String) -> Timing {
+        Timing(span: SentrySDK.startTransaction(name: name, operation: operation))
+    }
+}

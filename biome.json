@@ -6,7 +6,21 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/_generated", "!**/.next"]
+    "includes": [
+      "**",
+      "!**/_generated",
+      "!**/.next",
+      "!**/.astro",
+      "!**/*.astro",
+      "!apps/landing/public",
+      "!apps/landing/src/styles",
+      "!apps/ios",
+      "!apps/android",
+      "!assets",
+      "!docs",
+      "!.claude",
+      "!.agents"
+    ]
   },
   "formatter": {
     "enabled": true,

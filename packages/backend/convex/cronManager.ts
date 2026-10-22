@@ -6,56 +6,70 @@ import {
   internalQuery,
   type MutationCtx,
 } from "./_generated/server";
+import { STATIC_CRONSPECS, type SyncJob } from "./syncSchedules";
 
 const crons = new Crons(components.crons);
 
 type SyncCron = {
-  name: string;
-  intervalMs: number;
+  name: SyncJob;
+  schedule:
+    | { kind: "interval"; ms: number }
+    | { kind: "cron"; cronspec: string };
   fn: SchedulableFunctionReference;
 };
+
+// Intervals are bounded by the Tranzy quota of 5000 requests/day per key, not
+// by what the UI could use: vehicles at 20s alone is 4320/day.
 
 // only run while a client is active — armed by activity.heartbeat,
 // disarmed by the fetch actions themselves once clients go idle
 export const REALTIME_CRONS: SyncCron[] = [
   {
     name: "sync-vehicles",
-    intervalMs: 20_000,
+    schedule: { kind: "interval", ms: 20_000 },
     fn: internal.tranzy.vehicles.fetchVehicles,
   },
   {
+    // trips only supply a headsign label; stopTimes is what actually gates a
+    // vehicle appearing in arrivals, so matching vehicle cadence here bought
+    // nothing and cost half the realtime quota
     name: "sync-trips",
-    intervalMs: 20_000,
+    schedule: { kind: "interval", ms: 300_000 },
     fn: internal.tranzy.trips.fetchTrips,
   },
 ];
 
-// always-on; cheap enough to keep static data fresh for cold app-opens
+// Always-on, on fixed clock times (see syncSchedules.ts).
 export const STATIC_CRONS: SyncCron[] = [
   {
     name: "sync-routes",
-    intervalMs: 120_000,
+    schedule: { kind: "cron", cronspec: STATIC_CRONSPECS["sync-routes"] },
     fn: internal.tranzy.routes.fetchRoutes,
   },
   {
     name: "sync-stops",
-    intervalMs: 3_600_000,
+    schedule: { kind: "cron", cronspec: STATIC_CRONSPECS["sync-stops"] },
     fn: internal.tranzy.stops.fetchStops,
   },
   {
     name: "sync-stop-times",
-    intervalMs: 3_600_000,
+    schedule: { kind: "cron", cronspec: STATIC_CRONSPECS["sync-stop-times"] },
     fn: internal.tranzy.stopTimes.fetchStopTimes,
   },
   {
     name: "sync-shapes",
-    intervalMs: 86_400_000,
+    schedule: { kind: "cron", cronspec: STATIC_CRONSPECS["sync-shapes"] },
     fn: internal.tranzy.shapes.fetchShapes,
   },
   {
     name: "sync-agencies",
-    intervalMs: 86_400_000,
+    schedule: { kind: "cron", cronspec: STATIC_CRONSPECS["sync-agencies"] },
     fn: internal.tranzy.agencies.fetchAgencies,
+  },
+  {
+    name: "sync-schedules",
+    schedule: { kind: "cron", cronspec: STATIC_CRONSPECS["sync-schedules"] },
+    fn: internal.ctp.schedules.fetchSchedules,
   },
 ];
 
@@ -64,15 +78,9 @@ export async function registerCrons(
   list: SyncCron[],
 ): Promise<{ registered: string[] }> {
   const registered: string[] = [];
-  for (const { name, intervalMs, fn } of list) {
+  for (const { name, schedule, fn } of list) {
     if ((await crons.get(ctx, { name })) === null) {
-      await crons.register(
-        ctx,
-        { kind: "interval", ms: intervalMs },
-        fn,
-        {},
-        name,
-      );
+      await crons.register(ctx, schedule, fn, {}, name);
       registered.push(name);
     }
   }

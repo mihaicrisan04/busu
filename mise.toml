@@ -4,6 +4,56 @@ xcodegen = "latest"
 xcbeautify = "latest"
 swiftformat = "latest"
 swiftlint = "latest"
+java = "temurin-21"
+
+[env]
+ANDROID_HOME = "{{env.HOME}}/Library/Android/sdk"
+
+[tasks."android:build"]
+description = "Build the Android app (debug APK, no Android Studio needed)"
+dir = "{{config_root}}/apps/android"
+run = "./gradlew --console=plain :app:assembleDebug"
+
+[tasks."android:test"]
+description = "Run Android unit tests"
+dir = "{{config_root}}/apps/android"
+run = "./gradlew --console=plain :app:testDebugUnitTest"
+
+[tasks."android:run"]
+description = "Build, install and launch on the running emulator/device"
+dir = "{{config_root}}/apps/android"
+run = """
+set -e
+./gradlew --console=plain :app:installDebug
+$ANDROID_HOME/platform-tools/adb shell am start -n com.mihaicrisan.busucluj.dev/com.mihaicrisan.busucluj.MainActivity
+"""
+
+[tasks."android:emulator"]
+description = "Create (first run) and boot the Busu AVD"
+run = """
+set -e
+AVD=busu
+$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager list avd | grep -q "Name: $AVD" || \
+  $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n $AVD \
+    -k "system-images;android-36;google_apis;arm64-v8a" -d pixel_8
+$ANDROID_HOME/emulator/emulator -avd $AVD >/dev/null 2>&1 &
+echo "emulator booting"
+"""
+
+[tasks."landing:deploy"]
+description = "Deploy the landing page to production on Vercel (manual deploy from this checkout)"
+dir = "{{config_root}}/apps/landing"
+run = "vercel deploy --prod"
+
+[tasks."store:render"]
+description = "Compose the App Store screenshots from apps/store-shots/src/slides.ts"
+dir = "{{config_root}}/apps/store-shots"
+run = ["bunx playwright install webkit", "bun run render"]
+
+[tasks."store:preview"]
+description = "Live preview of every store slide at http://localhost:4329 (reload after edits)"
+dir = "{{config_root}}/apps/store-shots"
+run = "bun run preview"
 
 [tasks."ios:generate"]
 description = "Regenerate Busu.xcodeproj from project.yml"
@@ -33,7 +83,43 @@ xcodebuild -project Busu.xcodeproj -scheme Busu \
   -destination "id=$UDID" \
   -derivedDataPath .build build | xcbeautify --quieter
 xcrun simctl install "$UDID" .build/Build/Products/Debug-iphonesimulator/Busu.app
-xcrun simctl launch "$UDID" com.mihaicrisan.busucluj
+xcrun simctl launch "$UDID" com.mihaicrisan.busucluj.dev
+"""
+
+[tasks."ios:device"]
+description = "Build, install and launch on the paired iPhone (override with DEVICE=<udid>)"
+dir = "{{config_root}}/apps/ios"
+run = """
+set -eo pipefail
+xcodegen generate --quiet
+if [ -z "$DEVICE" ]; then
+  xcrun devicectl list devices -q -j /tmp/busu-devices.json
+  DEVICE=$(python3 -c "import json; print(next(d['hardwareProperties']['udid'] for d in json.load(open('/tmp/busu-devices.json'))['result']['devices'] if d['hardwareProperties'].get('platform') == 'iOS' and d['hardwareProperties'].get('reality') == 'physical' and d['hardwareProperties'].get('deviceType') == 'iPhone'))")
+fi
+echo "building for $DEVICE"
+xcodebuild -project Busu.xcodeproj -scheme Busu -configuration Debug \
+  -destination "id=$DEVICE" -derivedDataPath .build-device \
+  -allowProvisioningUpdates build | xcbeautify --quieter
+xcrun devicectl device install app --device "$DEVICE" .build-device/Build/Products/Debug-iphoneos/Busu.app
+xcrun devicectl device process launch --device "$DEVICE" com.mihaicrisan.busucluj.dev || \
+  echo "launch denied: re-trust the developer in Settings → General → VPN & Device Management, then open the app"
+"""
+
+[tasks."ios:archive"]
+description = "Archive a Release build and upload it to App Store Connect (build number = commit count)"
+dir = "{{config_root}}/apps/ios"
+run = """
+set -eo pipefail
+xcodegen generate --quiet
+BUILD=$(git rev-list --count HEAD)
+ARCHIVE="$HOME/Library/Developer/Xcode/Archives/$(date +%Y-%m-%d)/Busu $BUILD.xcarchive"
+echo "archiving build $BUILD"
+xcodebuild -project Busu.xcodeproj -scheme Busu -configuration Release \
+  -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
+  CURRENT_PROJECT_VERSION="$BUILD" -allowProvisioningUpdates archive | xcbeautify --quieter
+xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist ExportOptions.plist \
+  -exportPath .build-export -allowProvisioningUpdates | xcbeautify --quieter
+echo "uploaded build $BUILD, archive kept in Organizer: $ARCHIVE"
 """
 
 [tasks."ios:lsp"]
@@ -45,3 +131,22 @@ run = "xcode-build-server config -project Busu.xcodeproj -scheme Busu"
 description = "Format and lint Swift sources"
 dir = "{{config_root}}/apps/ios"
 run = ["swiftformat Sources", "swiftlint --fix Sources"]
+
+[tasks."worktree:setup"]
+description = "Make a fresh git worktree productive: deps, xcodeproj, env files"
+run = """
+set -e
+bun install
+mise run ios:generate
+MAIN=$(git worktree list --porcelain | head -1 | cut -d' ' -f2)
+if [ "$MAIN" != "$PWD" ]; then
+  for f in $(cd "$MAIN" && git ls-files --others --ignored --exclude-standard | grep -E '(^|/)\\.env[^/]*$'); do
+    mkdir -p "$(dirname "$f")"
+    cp -n "$MAIN/$f" "$f" && echo "copied $f"
+  done
+fi
+"""
+
+[tasks.check]
+description = "Lint + typecheck all JS workspaces"
+run = ["bun run lint", "bun run typecheck"]

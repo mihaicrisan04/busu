@@ -1,0 +1,382 @@
+import SwiftUI
+
+/// Settings sheet, Flighty-style: an inline title over rows that dissolve under
+/// the bar (like Search and Schedules),
+/// monochrome glyph rows split by hairlines under small caps headers, and one
+/// sub-page per feature that needs explaining. "Detailed bus markers" is
+/// backed by `AppSettings`; appearance is device-local. No accounts by design —
+/// the app is anonymous, keyed by device (see
+/// .claude/plans/backlog/clerk-auth-deferred.md).
+struct SettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @EnvironmentObject private var settings: AppSettings
+    @AppStorage("appearance") private var appearance: AppAppearance = .system
+    @AppStorage("onboarded") private var onboarded = false
+    @AppStorage("headerBadgeTile") private var headerBadgeTile = false
+    @AppStorage("pref.showBuyTickets") private var showBuyTickets = true
+    @State private var closeFeedback = false
+    @AppStorage(Telemetry.enabledKey) private var shareUsageData = true
+
+    var body: some View {
+        NavigationStack {
+            List {
+                mapSection
+                linePageSection
+                appearanceSection
+                notificationsSection
+                privacySection
+                supportSection
+                aboutSection
+                #if DEBUG
+                    debugSection
+                #endif
+                signature
+            }
+            .listStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .toolbarTopFade()
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    CloseButton {
+                        closeFeedback.toggle()
+                        dismiss()
+                    }
+                }
+            }
+            .sensoryFeedback(.impact, trigger: closeFeedback)
+            .onChange(of: settings.detailedPins) { _, on in
+                Telemetry.track(.settingChanged(name: "detailed_bus_markers", value: String(on)))
+            }
+            .onChange(of: showBuyTickets) { _, on in
+                Telemetry.track(.settingChanged(name: "show_buy_tickets", value: String(on)))
+            }
+            .onChange(of: appearance) { _, theme in
+                Telemetry.track(.settingChanged(name: "theme", value: theme.rawValue))
+            }
+            // sent while tracking is on: after opting in, before opting out
+            .onChange(of: shareUsageData) { _, on in
+                let event = AnalyticsEvent.settingChanged(name: "share_usage_data", value: String(on))
+                if on {
+                    Telemetry.apply(enabled: true)
+                }
+                Telemetry.track(event)
+                if !on {
+                    Telemetry.apply(enabled: false)
+                }
+            }
+        }
+    }
+
+    // MARK: - Sections
+
+    private var mapSection: some View {
+        Section {
+            Toggle(isOn: $settings.detailedPins) {
+                rowLabel(
+                    "bus.fill", "Detailed bus markers",
+                    "Show the vehicle type and line number on each bus, not just the number."
+                )
+            }
+            .tint(Color.forRouteType(11))
+            .settingsRow()
+        } header: {
+            Text("Map")
+        }
+    }
+
+    private var linePageSection: some View {
+        Section {
+            Toggle(isOn: $showBuyTickets) {
+                rowLabel(
+                    "ticket.fill", "Buy a ticket",
+                    "Show SMS and 24pay ticket shortcuts at the top of each line."
+                )
+            }
+            .tint(Color.forRouteType(11))
+            .settingsRow()
+        } header: {
+            Text("Line page")
+        }
+    }
+
+    private var appearanceSection: some View {
+        Section {
+            Picker(selection: $appearance) {
+                ForEach(AppAppearance.allCases) { Text($0.label).tag($0) }
+            } label: {
+                rowLabel("circle.lefthalf.filled", "Theme")
+            }
+            .pickerStyle(.menu)
+            .settingsRow()
+        } header: {
+            Text("Appearance")
+        }
+    }
+
+    private var notificationsSection: some View {
+        Section {
+            NavigationLink {
+                NotificationSettingsView()
+            } label: {
+                rowLabel("leaf.fill", "Vinerea Verde")
+            }
+            .settingsRow()
+        } header: {
+            Text("Notifications")
+        }
+    }
+
+    private var privacySection: some View {
+        Section {
+            Toggle(isOn: $shareUsageData) {
+                rowLabel(
+                    "chart.bar.fill", "Share anonymous usage data",
+                    "Crash reports and anonymous usage help me fix and improve Busu. Never your location or who you are."
+                )
+            }
+            .tint(Color.forRouteType(11))
+            .settingsRow()
+        } header: {
+            Text("Privacy")
+        }
+    }
+
+    private var supportSection: some View {
+        Section {
+            linkRow("questionmark.circle.fill", "Help", url: AppLinks.help)
+            Button {
+                Telemetry.track(.feedbackTapped)
+                open(AppLinks.feedback(version: appVersion))
+            } label: {
+                rowAction(rowLabel("envelope.fill", "Send feedback"))
+            }
+            .accessibilityHint("Opens Mail")
+            .settingsRow()
+        } header: {
+            Text("Support")
+        }
+    }
+
+    private var aboutSection: some View {
+        Section {
+            LabeledContent {
+                Text(appVersion)
+            } label: {
+                rowLabel("info.circle.fill", "Version")
+            }
+            .settingsRow()
+            linkRow("hand.raised.fill", "Privacy Policy", url: AppLinks.privacy)
+            linkRow("doc.text.fill", "Terms of Service", url: AppLinks.terms)
+        } header: {
+            Text("About")
+        } footer: {
+            Text("Live data from Tranzy · CTP Cluj-Napoca")
+        }
+    }
+
+    #if DEBUG
+
+        /// Dev-only (Debug builds never ship). "Replay onboarding" resets the
+        /// first-run flag; it dismisses first so the sheet is out of the way
+        /// before the overlay fades in.
+        private var debugSection: some View {
+            Section {
+                LabeledContent {
+                    Text(AppConfig.convexURL.host() ?? "unknown")
+                } label: {
+                    rowLabel("server.rack", "Backend")
+                }
+                .settingsRow()
+                Toggle(isOn: $headerBadgeTile) {
+                    rowLabel(
+                        "number.square.fill", "Filled line badge",
+                        "Line page header shows the number on a purple tile."
+                    )
+                }
+                .tint(Color.forRouteType(11))
+                .settingsRow()
+                Button {
+                    HomeInferenceService.shared.simulateFridayDeparture()
+                } label: {
+                    rowAction(
+                        rowLabel(
+                            "figure.walk.departure", "Simulate Friday departure",
+                            "Run the leave-home path with a synthetic visit."
+                        ),
+                        accessory: "chevron.right"
+                    )
+                }
+                .settingsRow()
+                Button {
+                    dismiss()
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        withAnimation(.smooth(duration: 0.5)) { onboarded = false }
+                    }
+                } label: {
+                    rowAction(
+                        rowLabel(
+                            "arrow.counterclockwise.circle.fill", "Replay onboarding",
+                            "Reset the first-run flow and show it again."
+                        ),
+                        accessory: "chevron.right"
+                    )
+                }
+                .settingsRow()
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                } label: {
+                    rowAction(
+                        rowLabel(
+                            "location.slash.fill", "Reset location permission",
+                            "Set Location to Never, then Ask Next Time, or reinstall the app."
+                        ),
+                        accessory: "arrow.up.right"
+                    )
+                }
+                .settingsRow()
+            } header: {
+                Text("Debug")
+            } footer: {
+                Text(verbatim: "Simulator: xcrun simctl privacy booted reset location \(Bundle.main.bundleIdentifier ?? "")")
+                    .font(.caption2.monospaced())
+            }
+        }
+    #endif
+
+    /// One quiet line to sign off the page — Flighty ends its settings the
+    /// same way.
+    private var signature: some View {
+        Section {
+            Text("See you at the stop.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, DS.Space.l)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+        }
+        .listSectionSeparator(.hidden)
+    }
+
+    // MARK: - Row building blocks
+
+    /// Monochrome glyph + title (+ optional footnote). `.primary` is set on the
+    /// whole label so Button rows don't pick up the accent tint.
+    private func rowLabel(
+        _ icon: String, _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey? = nil
+    ) -> some View {
+        HStack(spacing: DS.Space.m) {
+            Image(systemName: icon)
+                .font(.title3.weight(.medium))
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .foregroundStyle(.primary)
+        .padding(.vertical, DS.Space.xs)
+    }
+
+    /// Wrap a `rowLabel` as a tappable action row: pushes a trailing accessory
+    /// to the edge and makes the whole row hit-test. The accessory is
+    /// decorative — hidden from VoiceOver, which reads the title (+ the
+    /// Button's hint). Defaults to the "leaves the app" arrow.
+    private func rowAction(_ label: some View, accessory: String = "arrow.up.right") -> some View {
+        HStack(spacing: DS.Space.s) {
+            label
+            Spacer(minLength: DS.Space.s)
+            Image(systemName: accessory)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .contentShape(.rect)
+    }
+
+    private func linkRow(_ icon: String, _ title: LocalizedStringKey, url: String) -> some View {
+        Button {
+            open(url)
+        } label: {
+            rowAction(rowLabel(icon, title))
+        }
+        .accessibilityHint("Opens in browser")
+        .settingsRow()
+    }
+
+    // MARK: - Helpers
+
+    private func open(_ string: String) {
+        guard let url = URL(string: string) else { return }
+        openURL(url)
+    }
+
+    private var appVersion: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+        return build.map { "\(version) (\($0))" } ?? version
+    }
+}
+
+private extension View {
+    /// Flighty row treatment on a grouped list: no card fill (the row sits
+    /// straight on the sheet) and the hairline runs from the glyph's leading
+    /// edge, not from the title.
+    func settingsRow() -> some View {
+        listRowBackground(Color.clear)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+    }
+}
+
+/// The sheet's close X — the native glass circle on iOS 26, a plain `xmark`
+/// before it. Monochrome either way, like every other floating control.
+private struct CloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Group {
+            if #available(iOS 26, *) {
+                Button(role: .close, action: action)
+            } else {
+                Button(action: action) {
+                    Image(systemName: "xmark")
+                }
+                .accessibilityLabel("Close")
+            }
+        }
+        .tint(.primary)
+    }
+}
+
+/// Outbound links, in one place. All pages are live on busu-cluj.app.
+private enum AppLinks {
+    static let help = "https://busu-cluj.app/help"
+    static let privacy = "https://busu-cluj.app/privacy"
+    static let terms = "https://busu-cluj.app/terms"
+    static let supportEmail = "crisanmihai2004@gmail.com"
+
+    /// `mailto:` prefilled with a subject and the app version, so feedback
+    /// arrives with the build already attached.
+    static func feedback(version: String) -> String {
+        let subject = "Busu Cluj feedback"
+        let body = "\n\nApp version: \(version)"
+        let query = [("subject", subject), ("body", body)]
+            .compactMap { key, value in
+                value.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
+                    .map { "\(key)=\($0)" }
+            }
+            .joined(separator: "&")
+        return "mailto:\(supportEmail)?\(query)"
+    }
+}

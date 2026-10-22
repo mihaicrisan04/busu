@@ -15,13 +15,12 @@ Research-backed choices made when scaffolding the repo. Revisit if the ecosystem
 - Web (landing/admin): `ConvexProviderWithClerk` from `convex/react-clerk`.
 - Refs: https://clerk.com/docs/ios/reference/native-mobile/integrations/convex · https://docs.convex.dev/auth/clerk
 
-## Monetization: leaning Polar, decision pending
+## Monetization: native StoreKit 2 (rail decided 2026-07-31, strategy 2026-08-01)
 
-- Both have official Convex components now: `@convex-dev/polar` and the Stripe component (https://www.convex.dev/components).
-- **Polar**: merchant of record — handles EU VAT/global tax compliance (relevant: RO-based seller), subscription state synced into Convex tables, customer portal. Best for indie/single-product subscriptions.
-- **Stripe**: more control (checkout, dunning, trials, per-seat), but you own tax compliance.
-- **iOS caveat**: digital subscriptions consumed in-app still generally require StoreKit 2 (or RevenueCat) under App Store rules; external-purchase links are allowed in the US post-Epic ruling and in the EU under DMA terms, but UX/compliance varies. Likely end state: Polar for web checkout + StoreKit 2 for in-app, entitlements unified in a Convex `subscriptions`/`entitlements` table.
-- Full discussion: `.claude/plans/backlog/monetization.md`.
+- **StoreKit 2 one-time "Pro" unlock (29.99 RON), no Polar/Stripe.** No user accounts needed — entitlements ride the Apple ID via on-device `Transaction.currentEntitlements`, restore is automatic, zero backend.
+- Sequencing: v1 ships **fully free** (non-trader DSA, unlimited favourites); Pro arrives in a later update with additive features only (widgets, cosmetics, then Live Activities + arrival alerts). Optional supporter yearly later if demand shows.
+- Polar/Stripe rejected for v1: external payments would force user accounts + web checkout for a purely in-app product. Revisit only if web checkout ever matters — the Convex components (`@convex-dev/polar`, Stripe) still exist.
+- Full decision + roadmap: `.claude/plans/backlog/monetization.md`.
 
 ## iOS without Xcode
 

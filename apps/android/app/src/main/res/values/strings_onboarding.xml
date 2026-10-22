@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_get_started">Get started</string>
+    <string name="onboarding_enable_location">Enable location</string>
+    <string name="onboarding_maybe_later">Maybe later</string>
+    <string name="onboarding_page_indicator">Page %1$d of %2$d</string>
+
+    <string name="onboarding_welcome_title">Busu Cluj</string>
+    <string name="onboarding_welcome_subtitle">Cluj-Napoca\'s public transport,\nlive on your map.</string>
+
+    <string name="onboarding_live_title">Every bus, live</string>
+    <string name="onboarding_live_subtitle">Watch trams, trolleybuses and buses across the city move in real time.</string>
+
+    <string name="onboarding_schedules_title">Schedules &amp; favourites</string>
+    <string name="onboarding_schedules_subtitle">Day-by-day timetables, next departures, and your lines one tap away.</string>
+    <string name="onboarding_minutes_short">min</string>
+
+    <string name="onboarding_location_title">Find buses near you</string>
+    <string name="onboarding_location_subtitle">See yourself on the map and catch the closest ride. Only while you\'re using the app.</string>
+</resources>
