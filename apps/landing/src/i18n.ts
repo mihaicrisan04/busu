@@ -83,9 +83,9 @@ export const strings = {
     footerCreditName: "Mihai Crișan",
     privacy: {
       title: "Politica de confidențialitate",
-      updated: "Actualizată: 25 septembrie 2026",
+      updated: "Actualizată: 22 octombrie 2026",
       intro:
-        "Pe scurt: Busu nu are conturi, reclame sau analytics. Locația ta rămâne pe telefon. Singurul lucru pe care îl păstrez despre tine e emailul, dacă intri pe waitlist.",
+        "Pe scurt: Busu nu are conturi, reclame sau tracking. Locația ta rămâne pe telefon. Pe iPhone, aplicația trimite statistici anonime de utilizare și rapoarte de crash, pe care le poți opri dintr-un buton. Singurul lucru care te identifică și pe care îl păstrez e emailul, dacă intri pe waitlist.",
       sections: [
         {
           h: "Cine sunt",
@@ -93,7 +93,11 @@ export const strings = {
         },
         {
           h: "Fără cont, reclame sau tracking",
-          p: "Aplicația nu are conturi, reclame, analytics sau trackere și nu te identifică. Nu vând și nu partajez date cu nimeni. Dacă ai acceptat în setările telefonului să trimiți date de diagnostic dezvoltatorilor, Apple sau Google îmi pot arăta rapoarte anonime de crash.",
+          p: "Aplicația nu are conturi, reclame sau trackere și nu te identifică. Nu vând și nu partajez date cu nimeni în scop de marketing. Dacă ai acceptat în setările telefonului să trimiți date de diagnostic dezvoltatorilor, Apple sau Google îmi pot arăta rapoarte anonime de crash.",
+        },
+        {
+          h: "Statistici anonime și rapoarte de crash (iPhone)",
+          p: "Ca să știu ce funcții se folosesc și ce trebuie reparat, aplicația de iPhone trimite statistici anonime de utilizare prin PostHog (serverele din UE, Frankfurt) și rapoarte de crash și erori prin Sentry (serverele din UE, Germania). Statisticile spun ce ai deschis în aplicație — de exemplu ce linie sau ce tab, ce număr de linie ai căutat, ce setare ai schimbat — iar rapoartele de crash conțin detalii tehnice: modelul telefonului, versiunea iOS și a aplicației, ce s-a întâmplat înainte de eroare și cât de repede s-a încărcat. Toate poartă doar un identificator aleator al instalării, nu numele, emailul, locația sau adresa ta IP (localizarea după IP e dezactivată), și nu sunt legate de identitatea ta. Le poți opri oricând din Setări → Confidențialitate → „Trimite date anonime de utilizare”; de atunci aplicația nu mai trimite nimic. Aplicația de Android nu le folosește.",
         },
         {
           h: "Locația",
@@ -129,15 +133,15 @@ export const strings = {
         },
         {
           h: "Temeiul legal",
-          p: "Pentru waitlist și locație, consimțământul tău (art. 6 alin. 1 lit. a GDPR), pe care îl poți retrage oricând: te scoți de pe listă sau retragi permisiunea din setări. Pentru conexiunea la server, hărți și găzduirea site-ului, interesul meu legitim de a-ți livra aplicația și site-ul în siguranță (art. 6 alin. 1 lit. f).",
+          p: "Pentru waitlist și locație, consimțământul tău (art. 6 alin. 1 lit. a GDPR), pe care îl poți retrage oricând: te scoți de pe listă sau retragi permisiunea din setări. Pentru conexiunea la server, hărți și găzduirea site-ului, interesul meu legitim de a-ți livra aplicația și site-ul în siguranță (art. 6 alin. 1 lit. f). Pentru statisticile anonime și rapoartele de crash, interesul meu legitim de a repara și îmbunătăți aplicația (art. 6 alin. 1 lit. f), la care te poți opune oricând din setările aplicației.",
         },
         {
           h: "Cu cine lucrez",
-          p: "Hetzner Online (serverul, Germania), Vercel (site-ul), Mapbox (harta pe Android) și Apple (harta pe iPhone). Vercel și Mapbox sunt companii din SUA; transferurile de date se fac cu garanțiile cerute de GDPR (EU‑US Data Privacy Framework sau clauze contractuale standard). Datele despre transport vin de la Tranzy și CTP Cluj‑Napoca, dar lor nu le trimit nimic despre tine.",
+          p: "Hetzner Online (serverul, Germania), Vercel (site-ul), Mapbox (harta pe Android), Apple (harta pe iPhone), PostHog (statistici anonime, servere în UE) și Sentry (rapoarte de crash, servere în UE). Vercel, Mapbox, PostHog și Sentry sunt companii din SUA; transferurile de date se fac cu garanțiile cerute de GDPR (EU‑US Data Privacy Framework sau clauze contractuale standard). Datele despre transport vin de la Tranzy și CTP Cluj‑Napoca, dar lor nu le trimit nimic despre tine.",
         },
         {
           h: "Cât timp păstrez datele",
-          p: "Emailul de pe waitlist: până te scoți de pe listă sau până nu mai am nevoie de el pentru anunțurile de lansare. Logurile tehnice ale serverului și ale site-ului: doar pe termen scurt. Datele de pe telefon: până le ștergi tu sau ștergi aplicația.",
+          p: "Emailul de pe waitlist: până te scoți de pe listă sau până nu mai am nevoie de el pentru anunțurile de lansare. Logurile tehnice ale serverului și ale site-ului: doar pe termen scurt. Statisticile anonime: cel mult 12 luni. Rapoartele de crash: cel mult 90 de zile. Datele de pe telefon: până le ștergi tu sau ștergi aplicația.",
         },
         {
           h: "Drepturile tale",
@@ -297,9 +301,9 @@ export const strings = {
     footerCreditName: "Mihai Crișan",
     privacy: {
       title: "Privacy policy",
-      updated: "Last updated: September 25, 2026",
+      updated: "Last updated: October 22, 2026",
       intro:
-        "The short version: Busu has no accounts, no ads and no analytics. Your location stays on your phone. The only thing I keep about you is your email, if you join the waitlist.",
+        "The short version: Busu has no accounts, no ads and no tracking. Your location stays on your phone. On iPhone, the app sends anonymous usage stats and crash reports, which you can turn off with one switch. The only thing I keep that identifies you is your email, if you join the waitlist.",
       sections: [
         {
           h: "Who I am",
@@ -307,7 +311,11 @@ export const strings = {
         },
         {
           h: "No accounts, ads or tracking",
-          p: "The app has no accounts, ads, analytics or trackers, and it doesn't identify you. I never sell or share data with anyone. If you've agreed in your phone's settings to share diagnostics with developers, Apple or Google may show me anonymous crash reports.",
+          p: "The app has no accounts, ads or trackers, and it doesn't identify you. I never sell data or share it with anyone for marketing. If you've agreed in your phone's settings to share diagnostics with developers, Apple or Google may show me anonymous crash reports.",
+        },
+        {
+          h: "Anonymous usage stats and crash reports (iPhone)",
+          p: "To learn which features get used and what needs fixing, the iPhone app sends anonymous usage stats through PostHog (EU servers, Frankfurt) and crash and error reports through Sentry (EU servers, Germany). Usage stats say what you opened in the app — for example which line or tab, which line number you searched for, which setting you changed — and crash reports carry technical details: phone model, iOS and app version, what happened right before the error and how fast things loaded. They only carry a random install identifier, never your name, email, location or IP address (IP geolocation is turned off), and they aren't linked to who you are. Turn them off any time in Settings → Privacy → “Share anonymous usage data”; from then on the app sends nothing. The Android app doesn't use them.",
         },
         {
           h: "Location",
@@ -343,15 +351,15 @@ export const strings = {
         },
         {
           h: "Legal basis",
-          p: "For the waitlist and location, your consent (Art. 6(1)(a) GDPR), which you can withdraw any time: leave the list or revoke the permission in settings. For the server connection, the maps and hosting the website, my legitimate interest in delivering the app and site to you securely (Art. 6(1)(f)).",
+          p: "For the waitlist and location, your consent (Art. 6(1)(a) GDPR), which you can withdraw any time: leave the list or revoke the permission in settings. For the server connection, the maps and hosting the website, my legitimate interest in delivering the app and site to you securely (Art. 6(1)(f)). For anonymous usage stats and crash reports, my legitimate interest in fixing and improving the app (Art. 6(1)(f)), which you can object to any time in the app's settings.",
         },
         {
           h: "Who I work with",
-          p: "Hetzner Online (the server, Germany), Vercel (the website), Mapbox (the map on Android) and Apple (the map on iPhone). Vercel and Mapbox are US companies; data transfers rely on the safeguards GDPR requires (the EU‑US Data Privacy Framework or standard contractual clauses). Transit data comes from Tranzy and CTP Cluj‑Napoca, but I never send them anything about you.",
+          p: "Hetzner Online (the server, Germany), Vercel (the website), Mapbox (the map on Android), Apple (the map on iPhone), PostHog (anonymous usage stats, EU servers) and Sentry (crash reports, EU servers). Vercel, Mapbox, PostHog and Sentry are US companies; data transfers rely on the safeguards GDPR requires (the EU‑US Data Privacy Framework or standard contractual clauses). Transit data comes from Tranzy and CTP Cluj‑Napoca, but I never send them anything about you.",
         },
         {
           h: "How long I keep data",
-          p: "Waitlist email: until you leave the list or I no longer need it for launch news. Server and website technical logs: only short-term. Data on your phone: until you delete it or delete the app.",
+          p: "Waitlist email: until you leave the list or I no longer need it for launch news. Server and website technical logs: only short-term. Anonymous usage stats: at most 12 months. Crash reports: at most 90 days. Data on your phone: until you delete it or delete the app.",
         },
         {
           h: "Your rights",

@@ -22,6 +22,8 @@ mise run landing:deploy      # manual vercel prod deploy of apps/landing — onl
 mise run ios:generate        # project.yml -> xcodeproj (required after editing project.yml)
 mise run ios:build           # simulator build — run to verify any iOS change compiles
 mise run ios:run             # build + install + launch on simulator
+mise run ios:device          # build + install + launch on the paired iPhone (DEVICE=<udid> to override)
+mise run ios:archive         # release archive + upload to App Store Connect (build number = commit count)
 mise run ios:format          # swiftformat + swiftlint --fix
 mise run android:build       # debug APK — run to verify any Android change compiles
 mise run android:test        # Android unit tests
