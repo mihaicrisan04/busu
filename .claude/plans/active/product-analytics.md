@@ -86,7 +86,7 @@ Sentry the third (crashes, failed data paths, a dead Tranzy sync).
    (covers new errors and cron failures/misses). [ ] After the first production
    event (prod backend deploy), scope both rules to `environment = production`;
    Sentry rejects an environment it hasn't seen yet.
-6. [ ] Privacy: update `busu-cluj.app/privacy` (RO+EN) — PostHog (EU) + Sentry,
+6. [x] Privacy: update `busu-cluj.app/privacy` (RO+EN, copy done 2026-10-22 on `mihai/release-prep`, needs `landing:deploy`) — PostHog (EU) + Sentry,
    what's collected, the opt-out. App Store labels: Usage Data → Product
    Interaction; Search History (line-number search text); Diagnostics → Crash, Performance, Other — all *not linked*, *not
    tracking*. Re-check the archive privacy report (both SDKs ship manifests).
