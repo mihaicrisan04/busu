@@ -45,7 +45,7 @@ object NotificationService {
         val manager = NotificationManagerCompat.from(context)
         if (manager.areNotificationsEnabled()) {
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setSmallIcon(R.drawable.ic_busu_monochrome)
                 .setContentTitle(context.getString(R.string.friday_notification_title))
                 .setContentText(context.getString(R.string.friday_notification_body))
                 .setAutoCancel(true)

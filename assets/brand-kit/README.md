@@ -1,8 +1,10 @@
-# Busu F brand kit
+# Busu brand kit
 
-> **Status:** generated concept pack, ready for visual review · **Updated:** 2026-08-02
+> **Status:** bu / su app icon integrated; historical F supporting pack retained · **Updated:** 2026-10-22
 
-The selected F route mark is the anchor for every asset in this kit: two rounded
+The current app icon is the selected **bu / su** wordmark. Its [production/dev documents and integration notes](icon-exploration-2026-10/final/NATIVE-INTEGRATION.md) cover iOS, [Android](icon-exploration-2026-10/final/android/README.md), and the deployed [website](https://busu-cluj.app), including the teal dev appearance. The palette and platform rules are recorded in the canonical [design contract](../../docs/design.md).
+
+The following F assets are the historical supporting kit; they are retained for comparison and any later supporting-artwork rollout. The original F route mark has: two rounded
 loops, a left interchange station, a lower station, and a small rightward
 movement notch. The pack stays inside Busu's canonical purple palette and uses
 flat, calm, rounded geometry.
@@ -58,14 +60,15 @@ social artwork intentionally contains no baked-in copy.
 
 ## Source and archive policy
 
-- `reference/f-selected.png` is the locked selected direction.
+- `reference/f-selected.png` is the historical F direction; the current selected
+  outlined master is in `icon-exploration-2026-10/final/busu-block/`.
 - `sources/` preserves the original generated exports.
 - normalized, review-ready files live in their usage folders.
 - prior batches are preserved at `../archive/2026-08-02-logo-exploration/`.
 
-## Before shipping
+## Remaining supporting-artwork work
 
-Generated brand imagery still needs final visual approval. After approval,
-rebuild the chosen logo geometry as an exact vector master, wire the app-icon
-set and onboarding images into `apps/ios`, optimize landing PNGs to AVIF/WebP,
-and verify both appearance modes on device and in browser.
+The selected app identity is integrated across iOS, Android and the live
+landing page. The historical F feature illustrations above remain available
+for a separately scoped supporting-artwork rollout. App Store screenshots and
+release review remain tracked in `.claude/plans/active/app-assets.md`.

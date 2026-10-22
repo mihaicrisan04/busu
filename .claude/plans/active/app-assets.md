@@ -9,7 +9,7 @@ and landing artwork, and App Store screenshots, prepared and integrated for rele
 
 ## Icon selection — 2026-10-22
 
-Mihai chose the **original round-1 bu / su** app icon after comparing two rounds. The [final vector handoff](../../../assets/brand-kit/icon-exploration-2026-10/final/busu-block/README.md) includes exact copies of the selected SVGs and previews, plus Icon Composer assembly instructions. Native Composer material review, the `.icon` document, and app integration remain pending. Existing F-based onboarding, landing, and supporting glyphs remain as they are; a wider brand rollout is a separate decision.
+Mihai chose the **original round-1 bu / su** app icon after comparing two rounds. The [final vector handoff](../../../assets/brand-kit/icon-exploration-2026-10/final/busu-block/README.md) includes exact copies of the selected SVGs and previews, plus Icon Composer assembly instructions. Production and teal dev `.icon` documents are integrated into iOS; Android has matching flat adaptive/themed icons and welcome imagery. The new icon, favicons, social cards and canonical design contract are deployed to [busu-cluj.app](https://busu-cluj.app) as of 2026-10-22. The iOS development build is installed and running on Mihai's iPhone 13. See the [integration verification](../../../assets/brand-kit/icon-exploration-2026-10/final/NATIVE-INTEGRATION.md). Historical F supporting illustrations remain available; a wider illustration rollout is a separate decision.
 
 ## Scope
 
@@ -20,7 +20,9 @@ Mihai chose the **original round-1 bu / su** app icon after comparing two rounds
 - branded in-app feature symbols; keep SF Symbols for standard controls
 - four onboarding assets: welcome, live map, schedules/favourites, location
 - landing hero and supporting feature artwork based on the same route language
-- onboarding welcome mark (replace `AppMark` with the approved real asset)
+- onboarding welcome identity: bu / su imagery is integrated in `BusuIcon.imageset`
+- Android launcher/splash/welcome identity: flat bu / su vectors, purple/teal
+  environment palettes and monochrome themed/notification marks
 - App Store screenshots: 6.9" portrait (1290×2796), 1–10 per locale, RO-UI set
   for the RO locale + EN set; real app in use, first 3 are the search-visible
   ones (specs in `review/app-store-release-checklist.md` Phase 4)

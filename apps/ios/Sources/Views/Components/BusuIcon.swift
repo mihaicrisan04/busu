@@ -1,8 +1,6 @@
 import SwiftUI
 
-/// The selected F brand icon for in-app identity placements. The asset catalog
-/// supplies light and dark artwork; iOS applies its own mask to the app icon,
-/// while these in-app placements use the matching design-system radius.
+/// The selected bu/su icon, with native light and dark Composer renders.
 struct BusuIcon: View {
     let size: CGFloat
     var cornerRadius: CGFloat = DS.Radii.cardFrame

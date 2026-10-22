@@ -22,11 +22,11 @@ const altPath = locale === "ro" ? "/en/android/" : "/android/";
 ---
 
 <Base locale={locale} title={s.android.title} path={path} altPath={altPath}>
-  <Nav locale={locale} />
+  <Nav locale={locale} platform="android" />
   <main>
     <header class="flex min-h-[92svh] flex-col items-center justify-center gap-8 px-5 pb-16 pt-28 text-center">
       <a href={locale === "ro" ? "/" : "/en/"} class="enter flex flex-col items-center gap-4" aria-label={s.label}>
-        <img src="/icon.png" alt="" width="88" height="88" class="app-icon size-[4.5rem] sm:size-22" />
+        <img src="/icon-android.png" alt="" width="88" height="88" class="app-icon size-[4.5rem] sm:size-22" />
         <span class="text-xl font-bold">{s.label}</span>
       </a>
       <h1
@@ -45,6 +45,6 @@ const altPath = locale === "ro" ? "/en/android/" : "/android/";
     <Showcase locale={locale} platform="android" />
     <FinalCta locale={locale} platform="android" />
   </main>
-  <Footer locale={locale} />
+  <Footer locale={locale} platform="android" />
   {import.meta.env.DEV && <TunePanel android />}
 </Base>
