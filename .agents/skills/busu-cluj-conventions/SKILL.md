@@ -1,6 +1,6 @@
 ---
 name: busu-cluj-conventions
-description: busu-cluj commit, branch and PR conventions (message style, Linear-driven branch naming, what to stage together). Load alongside the global `commit` skill whenever committing, branching, or opening/updating a PR in this repo.
+description: busu-cluj commit, branch and PR conventions (message style, branch naming, release flow, what to stage together). Load alongside the global `commit` skill whenever committing, branching, or opening/updating a PR in this repo.
 ---
 
 # Commits & PRs
@@ -13,13 +13,16 @@ description: busu-cluj commit, branch and PR conventions (message style, Linear-
 - No fluff, no unnecessary formality.
 - **Never** add `Co-Authored-By` or any mention that the text was AI-generated.
 
-## Branching — Linear-driven
+## Branching
 
-- `main` is the default branch. Never commit directly to it; all work goes through PRs.
-- Tasks live in Linear (team key `BUS`). Branch names use Linear's generated format:
-  `mihai/bus-123-short-kebab-description`
-- Mention the ticket in the PR body with a magic word so Linear auto-links and auto-transitions: `Fixes BUS-123`.
-- One ticket per branch/PR where possible; small PRs over big ones.
+- `develop` is the integration branch; feature PRs target it. `main` is protected and only moves through a release PR from `develop`.
+- Branch names: `mihai/short-kebab-slug`. Linear (team `BUS`) isn't in use yet — once it is, use its generated `mihai/bus-123-slug` names and `Fixes BUS-123` in the PR body.
+- Small PRs over big ones.
+
+## Releases
+
+- Release PR `develop` → `main` titled `release x.y.z`; after merging, tag the merge commit `vx.y.z` so every store build maps to exact source.
+- iOS builds: `mise run ios:archive` (build number = commit count, so uploads always go up). Keep `MARKETING_VERSION` fixed through a TestFlight beta; bump it only for the next store version.
 
 ## Staging rules
 
@@ -31,5 +34,5 @@ description: busu-cluj commit, branch and PR conventions (message style, Linear-
 ## PRs
 
 - Use the `gh` CLI for PR operations.
-- Open PRs against `main`.
+- Open feature PRs against `develop`.
 - Keep the body to concise bullets per the style above.
