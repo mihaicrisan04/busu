@@ -1,12 +1,35 @@
 # App Store release checklist — Busu Cluj iOS
 
-> **Status:** in-review · **Updated:** 2026-08-01
+> **Status:** in-review · **Updated:** 2026-10-22
 
 Everything needed to ship Busu Cluj to the App Store without failing review, including a TestFlight beta phase before the public release. Researched 2026-07-10 from Apple docs + current (2025/2026) developer writeups. Mark items `[x]` as they're verified done. Sources at the bottom of each section.
 
 **Current app state (verified in repo 2026-08-04):** bundle id `com.mihaicrisan.busucluj`, iOS 18.0 target, iPhone-only (`TARGETED_DEVICE_FAMILY: 1`) portrait-only, `MARKETING_VERSION 1.0.0` / build `1`, generated Info.plist merged with `Sources/Info.plist` (encryption-exempt key). Support email everywhere: `crisanmihai2004@gmail.com` (decided 2026-08-04, reconfirmed 2026-09-25 — `support@busu-cluj.app` bounces, domain has no MX). Location: **when-in-use + Always keys shipped** (map position/nearby + Vinerea Verde leave-home reminder — visit monitoring, fully on-device, no background modes; see `docs/shipped/ios-friday-free-tickets-notification.md`). Local notifications only (provisional auth), no push entitlement. **No accounts in v1** (decided 2026-08-01; Clerk deferred — `plans/backlog/clerk-auth-deferred.md`), favourites are local SwiftData. RO+EN localization shipped. Convex backend live. Landing at busu-cluj.app: `/privacy`, `/terms`, `/help` all live (deployed 2026-08-04, RO+EN) and `AppLinks.linksLive = true` — Settings rows open real pages. Also live: unlinked `/android` waitlist page (`docs/shipped/landing-android-waitlist.md`).
 
 **Decisions locked 2026-08-01/02:** individual developer account · non-trader DSA (free v1, no IAP — `plans/backlog/monetization.md`) · no auth in v1 · location ships (when-in-use + opt-in Always) · ~~no analytics in v1~~ → **PostHog + Sentry ship in v1** (reversed 2026-10-18 — `plans/active/product-analytics.md`) · worldwide availability.
+
+---
+
+## Enrollment-day audit (2026-10-22)
+
+**Verified today:** Release build + signed archive succeed on Xcode 27.1 (iOS 27 SDK; Apple has required the iOS 26 SDK since 2026-04-28 and will require iOS 27 from April 2027). Release Info.plist points at `api.busu-cluj.app`, `environment=production`, encryption key present, no background modes, `UIRequiredDeviceCapabilities` stays `arm64`. All landing pages return 200 (RO+EN privacy/terms/help) and both backends answer. PostHog project discards IPs (`anonymize_ips`) and the SDK sends `disableGeoIp`.
+
+**Fixed today (`mihai/release-prep`):**
+- privacy policy said "no analytics" — now covers PostHog + Sentry, the opt-out, legal basis, processors and retention (RO+EN). **Needs `mise run landing:deploy` after merge**; the live page still has the old copy.
+- privacy manifest: added File Timestamp `C617.1` + System Boot Time `35F9.1`. The statically linked ConvexMobile Rust lib calls `stat`/`fstat`/`lstat` + `mach_absolute_time` and ships no manifest, so ITMS-91053 was likely on the first upload.
+- `mise run ios:archive`: archive + upload to App Store Connect, build number = commit count, archive kept in Organizer (dSYMs). `DEVELOPMENT_TEAM` + automatic signing now in project.yml; `mise run ios:device` merged.
+- `assets/app-store/README.md`: upload order + specs; `en/03` is 853×1844 and will bounce; the whole set predates the Sep–Oct UI work → recapture before App Store submission (not needed for TestFlight).
+
+**New from the 2026-10-22 research pass:**
+- **Age rating questionnaire** (the new 13+/16+/18+ one, incl. the social-media questions required since Sep 2026) must be answered before submitting; all "no" → 4+.
+- **Guideline 2.5.19 (2026-10-16)**: no hidden or dormant features. Don't remote-flag anything that wasn't in the reviewed build, so Pro has to ship in a reviewed build.
+- **5.1.1(ii)** says usage data needs consent "even if anonymous". Telemetry is currently on by default with a Settings opt-out. Rarely enforced, but a one-line disclosure + toggle on the last onboarding page removes the risk (also the cleaner EU ePrivacy story). **Decision for Mihai.**
+- **Team ID after enrollment:** project.yml carries `QJLTVSB2G4` (the free personal team). Check Membership details after enrolling and swap it in project.yml if the paid team ID differs.
+- **Sentry dSYMs:** connect App Store Connect under Sentry → Settings → Debug Files once ASC exists. Otherwise TestFlight crashes arrive unsymbolicated (`product-analytics.md` step 3).
+- **Prod backend is behind develop** (function-spec diff: prod lacks `shapes:pruneShapes`, still has `tranzy/initShapes`). Deploy before the first TestFlight build so reviewers + testers hit current code and backend Sentry goes live. **Needs Mihai's go-ahead** (`./selfhost/env.sh prod bunx convex deploy`).
+- Review times (runway, 2026-10-21): ~13h wait + ~1.5h in review; first external TestFlight build ~18h, sometimes days. Submit the App Store version as soon as the beta build looks good, in parallel rather than after a long beta.
+- Enrolling through the Apple Developer iPhone app (charged to the Apple Account) avoids the common card-payment failures. If nothing is confirmed 24h after paying, contact support.
+- iPhone Duo (foldable, ships 2026-10-23): apps not built against the iOS 27.1 SDK may be letterboxed on the inner display. We already build with it. Duo screenshots become required in April 2027.
 
 ---
 
@@ -42,8 +65,8 @@ Sources: [4.8 login services](https://developer.apple.com/app-store/review/guide
 - [x] **`PrivacyInfo.xcprivacy` privacy manifest** — done 2026-08-04: `Sources/Resources/PrivacyInfo.xcprivacy` in the Resources phase; declares UserDefaults `CA92.1` (only required-reason API in use — audited: no file-timestamp/uptime/disk/keyboard APIs), no tracking, no collected data types. ConvexMobile bundles **no** manifest (checked the SPM checkout). Still do at archive time: Organizer → **Generate Privacy Report** to confirm nothing surfaces from Convex's Rust FFI.
 - [x] **Versioning discipline** — `MARKETING_VERSION` → `1.0.0` (2026-08-04). Reminder for uploads: build number strictly increases every upload; keep 1.0.0 through the whole beta, bump build only.
 - [x] **App icon wired** — appiconset (default/dark/tinted) in the asset catalog, registered via `ASSETCATALOG_COMPILER_APPICON_NAME`; verified 1024×1024, sRGB, **no alpha** (2026-08-04). Remaining in `plans/active/app-assets.md`: Mihai's final visual approval of the F mark + screenshots.
-- [ ] **Don't touch `UIRequiredDeviceCapabilities`** — leave at default `arm64`. Adding `gps`/`location-services` permanently narrows installable devices and can never be loosened in updates (ITMS-90109).
-- [ ] **Signing**: Xcode "Automatically manage signing" handles distribution cert + App ID + provisioning (cloud signing) — no manual certificate work needed for a solo setup. XcodeGen note: set the development team in project.yml settings.
+- [x] **Don't touch `UIRequiredDeviceCapabilities`** (verified in the Release Info.plist 2026-10-22) — leave at default `arm64`. Adding `gps`/`location-services` permanently narrows installable devices and can never be loosened in updates (ITMS-90109).
+- [x] **Signing**: automatic signing + `DEVELOPMENT_TEAM` in project.yml (2026-10-22); `mise run ios:archive` uses cloud signing via `-allowProvisioningUpdates`. Xcode → Settings → Accounts must be signed in with the enrolled Apple ID for the upload step. Swap the team ID if the paid team differs.
 - [ ] Staying **iPhone-only (`TARGETED_DEVICE_FAMILY: 1`)** is the right call — it removes the iPad screenshot requirement entirely. But reviewers still run iPhone apps on iPad in compatibility mode: verify it doesn't crash there.
 
 Sources: [ITSAppUsesNonExemptEncryption](https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption) · [privacy manifests](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files) · [app icon](https://developer.apple.com/documentation/xcode/configuring-your-app-icon) · [UIRequiredDeviceCapabilities](https://developer.apple.com/documentation/bundleresources/information-property-list/uirequireddevicecapabilities)
@@ -92,7 +115,7 @@ Sources: [app info reference](https://developer.apple.com/help/app-store-connect
 ## Phase 5 — TestFlight beta
 
 **Setup**
-- [ ] Archive + upload build 1.0.0 (1) via Xcode Organizer (processing: 5–30 min; "Missing Compliance" can't happen if the Info.plist key from Phase 2 is in).
+- [ ] Archive + upload build 1.0.0 via `mise run ios:archive` (or Xcode Organizer) (processing: 5–30 min; "Missing Compliance" can't happen if the Info.plist key from Phase 2 is in).
 - [ ] Fill **Test Information** (required before external testing): beta app description, feedback email, privacy policy URL, beta review contact; **sign-in info: not required** (no accounts).
 - [ ] **Internal group** (you + any App Store Connect users, up to 100): no review needed, builds available minutes after processing. Smoke test same day. Enable automatic distribution so every upload lands in the group.
 - [ ] **External group** for Cluj testers + submit the first build to **Beta App Review** immediately (runs while you keep internal-testing). Turnaround: usually <24–48h, budget 2–3 days; max 6 beta submissions per 24h.
