@@ -8,6 +8,7 @@ Busu Cluj — real-time public transport tracking for Cluj-Napoca (live GTFS dat
 apps/ios            SwiftUI app — XcodeGen (project.yml), .xcodeproj is generated+gitignored
 apps/android        Kotlin + Compose + Mapbox — pure Gradle (no package.json), versions in gradle/libs.versions.toml
 apps/landing        Astro + Tailwind 4 (live: busu-cluj.app)
+apps/store-shots    App Store screenshot composer (Playwright WebKit), manifest in src/slides.ts
 packages/backend    Convex (schema, auth.config for Clerk; sync layer being ported)
 apps/admin          (future) Next.js admin over Convex
 ```
@@ -19,6 +20,7 @@ bun install                  # all JS workspaces (bun, NEVER npm/pnpm/yarn)
 bun dev                      # turbo: landing + convex dev
 mise run check               # lint + typecheck — run before ending any JS/TS coding task
 mise run landing:deploy      # manual vercel prod deploy of apps/landing — only when asked
+mise run store:render        # compose App Store screenshots into assets/app-store/{ro,en} (store:preview to iterate)
 mise run ios:generate        # project.yml -> xcodeproj (required after editing project.yml)
 mise run ios:build           # simulator build — run to verify any iOS change compiles
 mise run ios:run             # build + install + launch on simulator

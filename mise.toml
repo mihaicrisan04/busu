@@ -45,6 +45,16 @@ description = "Deploy the landing page to production on Vercel (manual deploy fr
 dir = "{{config_root}}/apps/landing"
 run = "vercel deploy --prod"
 
+[tasks."store:render"]
+description = "Compose the App Store screenshots from apps/store-shots/src/slides.ts"
+dir = "{{config_root}}/apps/store-shots"
+run = ["bunx playwright install webkit", "bun run render"]
+
+[tasks."store:preview"]
+description = "Live preview of every store slide at http://localhost:4329 (reload after edits)"
+dir = "{{config_root}}/apps/store-shots"
+run = "bun run preview"
+
 [tasks."ios:generate"]
 description = "Regenerate Busu.xcodeproj from project.yml"
 dir = "{{config_root}}/apps/ios"
