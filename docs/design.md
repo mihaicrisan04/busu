@@ -50,6 +50,42 @@ Each platform uses its native neutral ramp (iOS system greys, web ink/paper
 tokens). Screen backgrounds are soft neutrals, content sits on white/near-black
 surfaces. Favourite star is system yellow.
 
+## App identity
+
+The app icon is the selected **bu / su** wordmark: two rows of heavy rounded,
+outlined lettering, with the original proportions and 24 px row gap on a
+1024 px canvas. Keep the rows as separate vector layers; do not retype them.
+
+| Environment | Background | bu | su |
+|---|---|---|---|
+| Production | `#6D44B8` | `#FFFFFF` | `#D0C2F7` |
+| Development | `#0E7490` | `#FFFFFF` | `#CFFAFE` |
+| Production dark | `#131316` | `#BCA6F0` | `#D0C2F7` |
+| Development dark (iOS) | `#083344` | `#CFFAFE` | `#A5F3FC` |
+
+- iOS: editable `AppIcon.icon` and `AppIconDev.icon` under
+  `apps/ios/Sources/Resources/AppIcons/`. Icon Composer supplies the native
+  mask, Liquid Glass and appearance variants. SVG source layers have flat
+  fills without baked lighting, gradients, shadows or corners.
+- Android: flat adaptive foreground/background and a monochrome themed layer;
+  Android supplies the mask and wallpaper tint. Keep the logo within the
+  central 66 dp safe circle of the 108 dp layer. Launcher backgrounds stay
+  purple/teal in light and dark; welcome imagery uses production light/dark
+  with a circular clip.
+- Web: use flat exports from the outlined master, without Composer lighting,
+  edge highlights, borders or CSS icon shadows. Main pages use the rounded
+  square; Android pages use the circular icon in hero, navigation and footer.
+  Supply SVG/PNG/ICO favicons, an opaque touch icon and flat RO/EN social-card
+  icon placements. Favicon URLs include content hashes to refresh cached art.
+  The teal dev identity belongs to installed development apps.
+- The dev display name is **Busu Dev**, without a DEV badge. Tinted/themed
+  icons share the silhouette, so the label identifies the environment.
+
+Canonical outlined sources and regeneration scripts live under
+`assets/brand-kit/icon-exploration-2026-10/final/`; see `NATIVE-INTEGRATION.md`
+and `busu-block/ICON-COMPOSER.md`. The older F route-mark kit is historical
+supporting artwork, not the current app icon.
+
 ## Typography
 
 - Rounded-first: SF Pro Rounded / `ui-rounded` stack, **bold rounded is

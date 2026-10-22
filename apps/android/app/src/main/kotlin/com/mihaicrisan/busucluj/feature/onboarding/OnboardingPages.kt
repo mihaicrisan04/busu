@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.feature.onboarding
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,8 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -47,7 +48,6 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.design.Nunito
 import com.mihaicrisan.busucluj.design.TransitMode
-import com.mihaicrisan.busucluj.design.TransitPalette
 import com.mihaicrisan.busucluj.design.iconRes
 
 /** Page 1 — the identity: app mark, name, one-line promise. */
@@ -188,67 +188,15 @@ private fun latchOn(active: Boolean): Boolean {
     return shown
 }
 
-/**
- * Our own mark — a friendly front-facing bus drawn in code on the identity
- * gradient, fixed like an app icon so it reads the same in both themes.
- */
 @Composable
 private fun AppMark(modifier: Modifier = Modifier) {
-    val deep = TransitPalette.TramLight
-    val mid = TransitPalette.TrolleybusLight
-    Box(
+    Image(
+        painter = painterResource(R.drawable.busu_icon),
+        contentDescription = null,
         modifier = modifier
             .size(118.dp)
-            .background(
-                Brush.linearGradient(listOf(mid, deep)),
-                RoundedCornerShape(DS.Radii.cardFrame),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy((-7).dp),
-        ) {
-            Column(
-                modifier = Modifier
-                    .width(76.dp)
-                    .background(Color.White, RoundedCornerShape(20.dp))
-                    .padding(vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(Modifier.size(width = 30.dp, height = 6.dp).background(deep.copy(alpha = 0.35f), CircleShape))
-                Box(
-                    Modifier
-                        .size(width = 58.dp, height = 26.dp)
-                        .background(deep.copy(alpha = 0.22f), RoundedCornerShape(8.dp)),
-                )
-                Row(Modifier.width(58.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Headlight()
-                    Headlight()
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                Wheel()
-                Wheel()
-            }
-        }
-    }
-}
-
-@Composable
-private fun Headlight() {
-    Box(Modifier.size(10.dp).background(Color(0xFFFFD666), CircleShape))
-}
-
-@Composable
-private fun Wheel() {
-    Box(
-        modifier = Modifier.size(16.dp).background(Color(0xFF292929), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(6.dp).background(Color.White.copy(alpha = 0.85f), CircleShape))
-    }
+            .clip(CircleShape),
+    )
 }
 
 /**

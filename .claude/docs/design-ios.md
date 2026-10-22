@@ -6,6 +6,20 @@ covers the SwiftUI/UIKit idioms and the component catalog. Token sources:
 `apps/ios/Sources/Extensions/DesignSystem.swift` (`DS.Space` / `DS.Radii` /
 `DS.Motion`), `TransitPalette.swift`, `Views/Card.swift`.
 
+## App identity
+
+The selected icon is the original **bu / su** outlined wordmark. Native Icon
+Composer documents live in `Sources/Resources/AppIcons/`: Release selects
+`AppIcon` (purple), Debug selects `AppIconDev` (teal). XcodeGen discovers the
+packages as resources; keep the generated project out of source control.
+Legacy default/dark/tinted catalog images support the app's older iOS target.
+`BusuIcon.imageset` supplies production light/dark identity imagery in-app.
+
+Follow `assets/brand-kit/icon-exploration-2026-10/final/busu-block/ICON-COMPOSER.md`
+for editing and regeneration. Geometry stays in the separate outlined SVG
+rows; masks and native materials belong to Composer. Palette and Android/web
+identity rules are in the canonical `docs/design.md`.
+
 ## Typography
 
 - `.fontDesign(.rounded)` is set app-wide in `BusuApp`; `.fontDesign(.default)`

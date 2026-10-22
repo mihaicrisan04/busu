@@ -379,10 +379,9 @@ body {
   cursor: pointer;
 }
 
-/* app icon — iOS squircle is baked into icon.png, only soft edge here */
+/* Flat exports include their platform shape. */
 .app-icon {
-  border-radius: 22.5%;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 0.5px rgb(0 0 0 / 0.06);
+  display: block;
 }
 
 /* phone screenshot pre-baked into the iPhone bezel (transparent png → webp) */
