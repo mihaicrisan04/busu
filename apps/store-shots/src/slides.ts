@@ -22,8 +22,8 @@ export type Slide = SlideBase &
   );
 
 // Copy can force a line break with "\n" where text-wrap: balance splits badly.
-// Draws a Dynamic Island on the frame. Off while the raw captures have it baked in.
-export const drawIsland = false;
+// Draws a Dynamic Island on the frame: simctl captures mostly come without one.
+export const drawIsland = true;
 
 const raw = (ro: string, en: string): Localized => ({
   ro: `raw/ro/light/${ro}`,
@@ -31,20 +31,14 @@ const raw = (ro: string, en: string): Localized => ({
 });
 
 const screens = {
-  map: raw(
-    "01-harta-live-markere-detaliate.png",
-    "01-live-map-detailed-markers.png",
-  ),
-  line: raw("02-detalii-linie-live.png", "02-live-line-details.png"),
-  timetable: raw("03-orar-complet.png", "03-full-timetable.png"),
-  schedules: raw("04-orare.png", "04-schedules.png"),
-  search: raw("05-cautare-linia-25.png", "05-line-search.png"),
-  stops: raw("06-statii-si-favorita.png", "06-route-stops-favourite.png"),
-  favourites: raw("07-favorite.png", "07-favourites.png"),
-  route: raw(
-    "08-traseu-complet-foaie-minima.png",
-    "08-full-route-lowest-detent.png",
-  ),
+  liveMap: raw("14-live-35-low.png", "13-live-35-low.png"),
+  arrivals: raw("17-central-arrivals.png", "16-central-arrivals.png"),
+  line: raw("21-line-25-tickets.png", "20-line-25-tickets.png"),
+  schedules: raw("28-schedules-favourites.png", "30-schedules-favourites.png"),
+  searchFavourites: raw("31-search-favourites.png", "31-search-favourites.png"),
+  search: raw("20-search-25.png", "19-search-25.png"),
+  stops: raw("25-line-25-stops-lower.png", "24-line-25-stops-lower.png"),
+  vinereaVerde: raw("08-vinerea-verde.png", "06-vinerea-verde.png"),
 };
 
 export const slides: Slide[] = [
@@ -52,7 +46,7 @@ export const slides: Slide[] = [
     slug: "live-map",
     layout: "phone-low",
     background: "trolleybus",
-    screen: screens.map,
+    screen: screens.liveMap,
     headline: {
       ro: "Toate autobuzele, live pe hartă",
       en: "Every bus, live on the map",
@@ -63,42 +57,39 @@ export const slides: Slide[] = [
     },
   },
   {
-    slug: "live-line",
+    slug: "arrivals",
     layout: "phone-low",
-    background: "mist",
-    screen: screens.line,
-    headline: {
-      ro: "Linia ta,\nde la cap la cap",
-      en: "Your line, end to end",
-    },
+    background: "lilac",
+    screen: screens.arrivals,
+    headline: { ro: "Știi când vine", en: "Know when it's coming" },
     subline: {
-      ro: "Traseul, direcția și vehiculele de pe linie, într-un singur loc.",
-      en: "Route, direction and live vehicles, all in one place.",
+      ro: "Sosirile live din fiecare stație, în minute.",
+      en: "Live arrivals at every stop, in minutes.",
     },
   },
   {
-    slug: "timetable",
+    slug: "line",
     layout: "phone-high",
     background: "mist",
-    screen: screens.timetable,
+    screen: screens.line,
     headline: {
       ro: "Orarul complet, la un tap",
       en: "Full timetable, one tap away",
     },
     subline: {
-      ro: "Luni–vineri, sâmbătă și duminică, cu următoarea cursă marcată.",
-      en: "Weekdays, Saturday and Sunday, with the next departure marked.",
+      ro: "Luni–vineri, sâmbătă și duminică, plus biletul prin SMS sau 24pay.",
+      en: "Weekdays, Saturday and Sunday, plus a ticket by SMS or 24pay.",
     },
   },
   {
-    slug: "departures",
-    layout: "phone-low",
-    background: "lilac",
-    screen: screens.schedules,
-    headline: { ro: "Știi când pleacă", en: "Know when it leaves" },
+    slug: "favourites",
+    layout: "two-phones",
+    background: "trolleybus",
+    screens: [screens.searchFavourites, screens.schedules],
+    headline: { ro: "Liniile tale, primele", en: "Your lines, up top" },
     subline: {
-      ro: "Minutele până la următoarea plecare, pentru fiecare linie.",
-      en: "Minutes to the next departure, for every line.",
+      ro: "Favoritele stau sus, cu minutele până la următoarea plecare.",
+      en: "Favorites stay first, with minutes to the next departure.",
     },
   },
   {
@@ -122,26 +113,15 @@ export const slides: Slide[] = [
       en: "Every stop on the route",
     },
     subline: {
-      ro: "Vezi liniile din fiecare stație și salvezi linia cu o stea.",
-      en: "See the lines at each stop, and save yours with a star.",
-    },
-  },
-  {
-    slug: "favourites",
-    layout: "two-phones",
-    background: "trolleybus",
-    screens: [screens.stops, screens.favourites],
-    headline: { ro: "Liniile tale, primele", en: "Your lines, up top" },
-    subline: {
-      ro: "Favoritele stau sus, cu următoarea plecare.",
-      en: "Favorites stay first, with the next departure.",
+      ro: "Și liniile cu care faci legătura în fiecare stație.",
+      en: "Plus the lines you can connect to at each stop.",
     },
   },
   {
     slug: "vinerea-verde",
     layout: "phone-high",
     background: "tram",
-    screen: screens.route,
+    screen: screens.vinereaVerde,
     headline: { ro: "Vinerea mergi gratis", en: "Ride free on Fridays" },
     subline: {
       ro: "E Vinerea Verde. Îți trimit eu un reminder dimineața să lași mașina acasă.",

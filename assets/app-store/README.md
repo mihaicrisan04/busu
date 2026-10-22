@@ -26,7 +26,7 @@ doesn't need them; the App Store submission does.
    fails if the rounded font or a screen is missing, and warns about screens
    narrower than 1320px.
 4. Look at `ro/contact-sheet.png` and `en/contact-sheet.png`.
-5. Upload `01`–`08` in numeric order per locale. **The first three show in
+5. Upload `01`–`07` in numeric order per locale. **The first three show in
    search results**, so the order matters.
 
 | Locale | Directory | App Store Connect localization |
@@ -55,31 +55,23 @@ or trademarks, prices, "beta/test/demo", other platforms, or "best/#1" claims.
 
 ## Capturing raw screens
 
-Captures go in `raw/<locale>/light/`, 1320×2868, from an iPhone 6.9"
-simulator with the status bar overridden:
+The current library (90 captures, RO + EN, light + dark, 2026-10-22, live prod
+data) is indexed in `raw/INDEX.md` with hero picks and known UI glitches. To
+recapture: Release build on the iPhone 17 Pro Max simulator (`ONLY_ACTIVE_ARCH=YES
+ARCHS=arm64`, since ConvexMobile ships arm64 only), analytics off before the first
+launch, status bar overridden, every shot via `xcrun simctl io <udid> screenshot`:
 
 ```bash
-xcrun simctl status_bar booted override --time 09:41 --cellularBars 4 \
-  --batteryState charging --batteryLevel 100
+xcrun simctl spawn <udid> defaults write com.mihaicrisan.busucluj pref.shareUsageData -bool false
+xcrun simctl status_bar <udid> override --time 9:41 --dataNetwork wifi --wifiMode active \
+  --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+xcrun simctl location <udid> set 46.7712,23.6236
+xcrun simctl launch <udid> com.mihaicrisan.busucluj -AppleLanguages "(ro)" -AppleLocale ro_RO
 ```
 
-Set `drawIsland` in `slides.ts` to `true` if the captures don't include the
-Dynamic Island.
-
-## Outstanding
-
-The raw screens are placeholders copied from the 2026-08-14 set, which
-predates the Sep–Oct UI work (Flighty-style sheet header, purple selected tab,
-faded top edges, grayed-out opposite-direction buses). Recapture before
-submitting, then repoint `slides.ts` if the names change.
-
-- `raw/en/light/03-full-timetable.png` is 853×1844, so `en/03` is upscaled
-  and soft. Scene to reproduce: line 25 toward Snagov Nord, ticket tiles and
-  direction card visible, full weekday timetable, floating menu open
-  (Next bus / Direction / Map).
-- No screen shows the Vinerea Verde reminder yet; `08-vinerea-verde` uses
-  the full-route map as a stand-in.
-- `07-favourites` reuses the stops screen as its back phone.
+`simctl` captures mostly come without the Dynamic Island, so `drawIsland` in
+`slides.ts` is on and draws it over every frame. Capture during Cluj service
+hours (~05:00–23:00), or the map is empty.
 
 ## Changing them after release
 
