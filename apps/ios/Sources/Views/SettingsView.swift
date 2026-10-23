@@ -174,7 +174,11 @@ struct SettingsView: View {
         } header: {
             Text("About")
         } footer: {
-            Text("Live data from Tranzy · CTP Cluj-Napoca")
+            VStack(alignment: .leading, spacing: DS.Space.xs) {
+                Text("Live data from Tranzy · CTP Cluj-Napoca")
+                // exact wording required by the CTP Cluj open-data terms (docs/compliance/tranzy)
+                Text(verbatim: "Copyright © Romania, 2023, Tranzy AI SRL & Compania de Transport Public Cluj-Napoca SA. All rights reserved.")
+            }
         }
     }
 

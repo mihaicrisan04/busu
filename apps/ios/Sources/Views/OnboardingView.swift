@@ -13,6 +13,7 @@ struct OnboardingView: View {
 
     @State private var page = 0
     @State private var finishFeedback = false
+    @State private var shareUsageData = true
     @StateObject private var location = LocationPrompter()
 
     private let pageCount = 4
@@ -27,7 +28,7 @@ struct OnboardingView: View {
                 WelcomePage(active: page == 0).tag(0)
                 LivePage(active: page == 1).tag(1)
                 SchedulesPage(active: page == 2).tag(2)
-                LocationPage(active: page == 3).tag(3)
+                LocationPage(active: page == 3, shareUsageData: $shareUsageData).tag(3)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
 
@@ -49,7 +50,8 @@ struct OnboardingView: View {
     private var skipBar: some View {
         HStack {
             Spacer()
-            Button("Skip") { finish() }
+            // lands on the last page, which carries the usage-data choice
+            Button("Skip") { withAnimation(DS.Motion.snappy) { page = pageCount - 1 } }
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(.secondary)
                 .opacity(isLocationPage ? 0 : 1)
@@ -122,6 +124,8 @@ struct OnboardingView: View {
     }
 
     private func finish() {
+        UserDefaults.standard.set(shareUsageData, forKey: Telemetry.enabledKey)
+        Telemetry.apply(enabled: shareUsageData)
         let granted = location.status == .authorizedWhenInUse || location.status == .authorizedAlways
         Telemetry.track(.onboardingCompleted(locationGranted: granted))
         onFinish()
@@ -355,9 +359,11 @@ private struct SchedulesPage: View {
 }
 
 /// Page 4 — the location primer: pulsing beacon, the value, the honest scope.
-/// The CTA below fires the real when-in-use prompt.
+/// The CTA below fires the real when-in-use prompt. Also asks for usage data,
+/// since every path out of onboarding passes through this page.
 private struct LocationPage: View {
     let active: Bool
+    @Binding var shareUsageData: Bool
     @State private var shown = false
 
     var body: some View {
@@ -370,11 +376,31 @@ private struct LocationPage: View {
                 .frame(height: 200)
                 .reveal(shown, delay: 0.1)
         }
+        .safeAreaInset(edge: .bottom) {
+            usageDataToggle
+                .padding(.horizontal, DS.Space.xl)
+                .reveal(shown, delay: 0.5)
+        }
         .onChange(of: active, initial: true) { _, isActive in
             if isActive {
                 shown = true
             }
         }
+    }
+
+    private var usageDataToggle: some View {
+        Toggle(isOn: $shareUsageData) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Share anonymous usage data")
+                    .font(.subheadline.weight(.bold))
+                Text("Crash reports and anonymous usage help me fix and improve Busu. Never your location or who you are.")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .tint(Color.forRouteType(11))
+        .padding(DS.Space.card)
+        .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
     }
 }
 
