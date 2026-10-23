@@ -36,6 +36,9 @@ android {
         versionName = "1.0.0"
 
         buildConfigField("String", "MAPBOX_ACCESS_TOKEN", "\"$mapboxToken\"")
+        // public, write-only client keys, shared by debug and release (tagged by ENVIRONMENT)
+        buildConfigField("String", "POSTHOG_KEY", "\"phc_BES44iWvKUuQfYLGKvstitJjQ7ortUL2JQVxic3d9xj8\"")
+        buildConfigField("String", "SENTRY_DSN", "\"https://ec23ecb5979684b0fe2e3d9aa65a7ea3@o4512277746024448.ingest.de.sentry.io/4512306020941904\"")
     }
 
     signingConfigs {
@@ -115,11 +118,18 @@ dependencies {
 
     implementation(libs.mapbox.maps)
     implementation(libs.mapbox.compose)
+    // already shipped by mapbox-maps; declared to switch Mapbox's own telemetry off
+    implementation(libs.mapbox.telemetry)
     implementation("dev.convex:android-convexmobile:${libs.versions.convex.get()}@aar") {
         isTransitive = true
     }
     // convex pulls JNA 5.14, whose x86_64 libjnidispatch.so isn't 16 KB page aligned
     implementation("${libs.jna.get()}@aar")
+
+    implementation(libs.posthog.android)
+    // core + native crashes; the umbrella artifact would also pull session replay
+    implementation(libs.sentry.android.core)
+    implementation(libs.sentry.android.ndk)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

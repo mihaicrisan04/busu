@@ -6,6 +6,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
+import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -15,6 +17,16 @@ interface RouteDao {
 
     @Upsert
     suspend fun upsert(routes: List<LocalRoute>)
+
+    @Query("DELETE FROM routes WHERE routeId NOT IN (:routeIds)")
+    suspend fun deleteAllExcept(routeIds: List<Int>)
+
+    /** Mirror the feed: lines it no longer lists are dropped. */
+    @Transaction
+    suspend fun replaceAll(routes: List<LocalRoute>) {
+        deleteAllExcept(routes.map { it.routeId })
+        upsert(routes)
+    }
 }
 
 @Dao
@@ -68,10 +80,10 @@ interface ScheduleDao {
 
 @Dao
 interface FavoriteRouteDao {
-    @Query("SELECT * FROM favorite_routes ORDER BY addedAt")
+    @Query("SELECT * FROM favorite_routes ORDER BY addedAt DESC")
     fun observeAll(): Flow<List<FavoriteRoute>>
 
-    @Query("SELECT * FROM favorite_routes ORDER BY addedAt")
+    @Query("SELECT * FROM favorite_routes ORDER BY addedAt DESC")
     suspend fun all(): List<FavoriteRoute>
 
     @Upsert
@@ -79,4 +91,15 @@ interface FavoriteRouteDao {
 
     @Query("DELETE FROM favorite_routes WHERE routeId = :routeId")
     suspend fun remove(routeId: Int)
+
+    /** Star or unstar [route]: the one write path for favourites. */
+    suspend fun toggle(route: FavoriteRoute, isFavorite: Boolean) {
+        if (isFavorite) {
+            remove(route.routeId)
+            Telemetry.track(AnalyticsEvent.FavoriteRemoved(route.shortName))
+        } else {
+            add(route)
+            Telemetry.track(AnalyticsEvent.FavoriteAdded(route.shortName))
+        }
+    }
 }

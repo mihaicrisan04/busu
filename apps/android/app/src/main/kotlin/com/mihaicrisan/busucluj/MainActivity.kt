@@ -1,10 +1,14 @@
 package com.mihaicrisan.busucluj
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.mihaicrisan.busucluj.notifications.NotificationService
+import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
+import com.mihaicrisan.busucluj.telemetry.Telemetry
 import com.mihaicrisan.busucluj.ui.BusuApp
 
 class MainActivity : ComponentActivity() {
@@ -16,6 +20,18 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             BusuApp(graph = graph)
+        }
+        if (savedInstanceState == null) trackReminderOpen(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        trackReminderOpen(intent)
+    }
+
+    private fun trackReminderOpen(intent: Intent) {
+        if (intent.getBooleanExtra(NotificationService.EXTRA_FROM_FRIDAY_REMINDER, false)) {
+            Telemetry.track(AnalyticsEvent.FridayReminderOpened)
         }
     }
 

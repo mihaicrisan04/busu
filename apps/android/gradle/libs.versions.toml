@@ -14,6 +14,8 @@ coroutines = "1.10.2"
 mapbox = "11.23.1"
 convex = "0.8.0"
 jna = "5.19.1"
+posthog = "3.72.8"
+sentry = "8.61.1"
 junit = "4.13.2"
 
 [libraries]
@@ -35,7 +37,11 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 mapbox-maps = { group = "com.mapbox.maps", name = "android-ndk27", version.ref = "mapbox" }
 mapbox-compose = { group = "com.mapbox.extension", name = "maps-compose-ndk27", version.ref = "mapbox" }
+mapbox-telemetry = { group = "com.mapbox.module", name = "maps-telemetry-ndk27", version.ref = "mapbox" }
 jna = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
+posthog-android = { group = "com.posthog", name = "posthog-android", version.ref = "posthog" }
+sentry-android-core = { group = "io.sentry", name = "sentry-android-core", version.ref = "sentry" }
+sentry-android-ndk = { group = "io.sentry", name = "sentry-android-ndk", version.ref = "sentry" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.mihaicrisan.busucluj.MainActivity
 import com.mihaicrisan.busucluj.R
 import java.time.Instant
 
@@ -24,6 +25,7 @@ object NotificationService {
     private const val PREFS = "busu.notifications"
     private const val ENABLED_KEY = "friday.enabled"
     private const val LAST_FIRED_KEY = "friday.lastFired"
+    const val EXTRA_FROM_FRIDAY_REMINDER = "fromFridayReminder"
 
     /** Re-evaluate the alarm; mirrors iOS `syncFallback`. The enabled flag is
      *  mirrored into SharedPreferences so [RearmReceiver] can read it synchronously. */
@@ -48,6 +50,7 @@ object NotificationService {
                 .setSmallIcon(R.drawable.ic_busu_monochrome)
                 .setContentTitle(context.getString(R.string.friday_notification_title))
                 .setContentText(context.getString(R.string.friday_notification_body))
+                .setContentIntent(openAppIntent(context))
                 .setAutoCancel(true)
                 .build()
             manager.notify(NOTIFICATION_ID, notification)
@@ -72,6 +75,17 @@ object NotificationService {
             context,
             0,
             Intent(context, FridayReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    /** Brings the running app forward (or starts it) and tells it the reminder was opened. */
+    private fun openAppIntent(context: Context): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_FROM_FRIDAY_REMINDER, true)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
