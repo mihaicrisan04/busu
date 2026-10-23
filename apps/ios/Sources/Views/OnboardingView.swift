@@ -476,6 +476,8 @@ private struct OnboardingPage<Visual: View>: View {
                     .multilineTextAlignment(.center)
                     .reveal(active, delay: 0.4)
             }
+            // never compressed: when it doesn't fit, the page grows and scrolls
+            .fixedSize(horizontal: false, vertical: true)
             Spacer()
             Spacer()
         }
