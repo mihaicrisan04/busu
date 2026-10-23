@@ -379,6 +379,7 @@ private struct LocationPage: View {
         .safeAreaInset(edge: .bottom) {
             usageDataToggle
                 .padding(.horizontal, DS.Space.xl)
+                .padding(.bottom, DS.Space.s)
                 .reveal(shown, delay: 0.5)
         }
         .onChange(of: active, initial: true) { _, isActive in
@@ -457,6 +458,7 @@ private struct OnboardingPage<Visual: View>: View {
                 content.frame(minHeight: proxy.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicatorsFlash(onAppear: true)
         }
     }
 
