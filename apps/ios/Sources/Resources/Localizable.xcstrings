@@ -1282,6 +1282,17 @@
         }
       }
     },
+    "Tap the star on a line to keep it here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apasă steaua de pe o linie ca s-o ai mereu aici."
+          }
+        }
+      }
+    },
     "Terms of Service" : {
       "extractionState" : "manual",
       "localizations" : {
