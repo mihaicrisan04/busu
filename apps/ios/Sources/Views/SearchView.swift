@@ -24,6 +24,9 @@ struct SearchView: View {
     @State private var dialHeight: CGFloat = 0
     /// Crossing the commit threshold mid-drag ticks once each way.
     @State private var dragPastBreakpoint = false
+    /// Every keystroke reshapes the list, so it starts again from the top —
+    /// otherwise a few matches can sit above a list scrolled further down.
+    @State private var resultsPosition = ScrollPosition(edge: .top)
 
     /// The only non-digit prefixes Cluj line short names actually use.
     private let letterKeys = ["B", "M", "N", "P", "S"]
@@ -55,6 +58,7 @@ struct SearchView: View {
         }
         .background(Color(.systemGroupedBackground))
         .onChange(of: query) { _, newValue in
+            resultsPosition.scrollTo(edge: .top)
             if newValue.isEmpty {
                 withAnimation(dialAnimation) { dialHidden = false }
             }
@@ -143,6 +147,7 @@ struct SearchView: View {
             .padding(.bottom, fadeTail + bottomFade + DS.Space.s)
         }
         .frame(maxHeight: .infinity)
+        .scrollPosition($resultsPosition)
         .onScrollPhaseChange { _, newPhase, context in
             let scrollable = context.geometry.contentSize.height > context.geometry.containerSize.height
             if newPhase == .interacting, scrollable {

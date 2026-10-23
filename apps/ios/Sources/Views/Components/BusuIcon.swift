@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The selected bu/su icon, with native light and dark Composer renders.
+/// The bu/su icon as the store shows it: always the default render, whatever
+/// the system appearance.
 struct BusuIcon: View {
     let size: CGFloat
     var cornerRadius: CGFloat = DS.Radii.cardFrame

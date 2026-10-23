@@ -264,17 +264,21 @@ struct SettingsView: View {
         }
     #endif
 
-    /// One quiet line to sign off the page — Flighty ends its settings the
-    /// same way.
+    /// One quiet line and a small app icon to sign off the page — Flighty ends
+    /// its settings the same way.
     private var signature: some View {
         Section {
-            Text("See you at the stop.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, DS.Space.l)
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+            VStack(spacing: DS.Space.m) {
+                Text("See you at the stop.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                BusuIcon(size: 32, cornerRadius: 7)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, DS.Space.l)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
         .listSectionSeparator(.hidden)
     }
