@@ -68,6 +68,17 @@ export const slides: Slide[] = [
     },
   },
   {
+    slug: "favourites",
+    layout: "two-phones",
+    background: "trolleybus",
+    screens: [screens.searchFavourites, screens.schedules],
+    headline: { ro: "Liniile tale, primele", en: "Your lines, up top" },
+    subline: {
+      ro: "Favoritele stau sus, cu minutele până la următoarea plecare.",
+      en: "Favorites stay first, with minutes to the next departure.",
+    },
+  },
+  {
     slug: "line",
     layout: "phone-high",
     background: "mist",
@@ -79,17 +90,6 @@ export const slides: Slide[] = [
     subline: {
       ro: "Luni–vineri, sâmbătă și duminică, plus biletul prin SMS sau 24pay.",
       en: "Weekdays, Saturday and Sunday, plus a ticket by SMS or 24pay.",
-    },
-  },
-  {
-    slug: "favourites",
-    layout: "two-phones",
-    background: "trolleybus",
-    screens: [screens.searchFavourites, screens.schedules],
-    headline: { ro: "Liniile tale, primele", en: "Your lines, up top" },
-    subline: {
-      ro: "Favoritele stau sus, cu minutele până la următoarea plecare.",
-      en: "Favorites stay first, with minutes to the next departure.",
     },
   },
   {
