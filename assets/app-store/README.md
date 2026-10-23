@@ -90,3 +90,70 @@ Screenshots are not locked in at launch. Two routes:
   metadata-only submission still goes through review.
 
 So treat these as v1 assets, not permanent ones. Re-render whenever the UI moves.
+
+## Promo art
+
+The same composer renders the art around the screenshots. Entries live in
+`apps/store-shots/src/promo.ts` (listing subtitle, event copy and each image's
+size and scene), scenes in `src/promo-template.ts`. `mise run store:render`
+writes them to `promo/<kind>/[<locale>/]<slug>.png` after the slides, and
+`mise run store:preview` shows them at http://localhost:4329/promos. Textless
+art renders once and serves every locale. Every PNG is flattened (no alpha).
+
+| Path | Size | What | Upload |
+|---|---|---|---|
+| `promo/search/<locale>/search-result.png` | 1206×2622 | App Store search on iPhone 17 Pro: icon, name, subtitle, Get, slides 01–03 | **never**, review aid |
+| `promo/search/<locale>/search-result-event.png` | 1206×2622 | the same search while the event is live | **never**, review aid |
+| `promo/event/vinerea-verde-card.png` | 3840×2160 | In-App Event card, textless | ASC → In-App Events, same file for RO and EN |
+| `promo/event/vinerea-verde-details.png` | 2160×3840 | In-App Event details page, textless | same |
+| `promo/featuring/universal-5244x2950.png` | 5244×2950 | featuring art: no copy, logo or device | only when Apple asks, placed in their PSD template |
+| `promo/featuring/banner-4320x1080.png` | 4320×1080 | Apps tab / product page banner, same rules | same |
+| `promo/featuring/header-3840x1646.png` | 3840×1646 | App Store Connect header image slot (also takes 5244×2950) | ASC promotional artwork → header |
+| `promo/featuring/search-3840x2560.png` | 3840×2560 | App Store Connect search results image slot (also takes 5244×2950 or 1920×1280) | ASC promotional artwork → search results |
+| `promo/header/<locale>/header-16x9.png` | 3840×2160 | icon, tagline and two phones, for landing, social and press | not a store asset |
+| `promo/header/<locale>/header-3x1.png` | 3000×1000 | wide version of the same | not a store asset |
+| `promo/play/<locale>/feature-graphic.png` | 1024×500 | Google Play feature graphic, no device frames | Play Console, at the Android launch |
+
+### Specs they meet
+
+- **Search results.** The search card shows the icon, name, subtitle and the
+  first three screenshots. People who already have the app see a live event's
+  card there instead
+  ([overview of In-App Events](https://developer.apple.com/help/app-store-connect/offer-in-app-events/overview-of-in-app-events)).
+  So the trio sells the app to new users, and the event card speaks to people
+  who already have it.
+- **In-App Event media.** The card is 16:9, between 1920×1080 and 3840×2160.
+  The details page is 9:16, between 1080×1920 and 2160×3840. Both take JPG or
+  PNG
+  ([media specs](https://developer.apple.com/help/app-store-connect/reference/in-app-events/in-app-event-media-and-audio-specifications)).
+  Apple asks you to avoid text and logos, especially the event or app name, and
+  not to add borders or gradients, because it applies its own crop and gradient
+  ([In-App Events](https://developer.apple.com/app-store/in-app-events/)).
+  Apple publishes no safe-area numbers. Third-party guides put the card's side
+  crop at about 75 px of 1920 and say the bottom ~510 px of the details page is
+  blurred ([aso.dev](https://aso.dev/metadata/editor-in-app-events/)). That's
+  why the focus sits in the top half. Check the result in ASC's preview before
+  submitting.
+- **In-App Event metadata.** Name up to 30 characters, short description up to
+  50, long description up to 120. An event lasts up to 31 days and can be
+  promoted up to 14 days ahead. Apple lists "repetitive activities such as daily
+  tasks" as poor candidates, so present Vinerea Verde as one dated moment, not
+  as a weekly loop ([In-App Events](https://developer.apple.com/app-store/in-app-events/)).
+- **Featuring.** Nominations take no artwork. If Apple shortlists the app, it
+  emails Admin, App Manager and Marketing users asking for assets, and they
+  upload under *Promotional Artwork* in ASC. Every asset goes in Apple's
+  Photoshop template, with each element as an embedded Smart Object, as a PSD or
+  ZIP. The iOS sizes are Universal 5244×2950 and Apps and Games tabs / product
+  page 4320×1080. The art can't include logos, copy of any kind, app icons, or
+  any device, Apple's or anyone else's
+  ([Getting featured](https://developer.apple.com/app-store/getting-featured/),
+  [promotional artwork guidelines](https://help.apple.com/asc/appspromoart/)).
+  The PNGs here are the source art for those templates.
+- **Google Play feature graphic.** 1024×500, JPEG or 24-bit PNG with no alpha.
+  Keep the focal point central. Leave out device imagery and branding that
+  copies the icon, and avoid words like "free", "best" or "#1"
+  ([Play preview assets](https://support.google.com/googleplay/android-developer/answer/9866151)).
+
+The app icon in the mock and headers is built from the flat `AppIcon.icon`
+layers, without Icon Composer lighting. The bus and tram glyphs are the
+landing's (`apps/landing/public/glyph-*.png`).

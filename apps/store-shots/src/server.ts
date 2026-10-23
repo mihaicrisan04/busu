@@ -1,4 +1,6 @@
 import { join, normalize } from "node:path";
+import { promos } from "./promo";
+import { promoHtml, promoSheetHtml } from "./promo-template";
 import { type Locale, locales, slides } from "./slides";
 import { sheetHtml, slideHtml } from "./template";
 
@@ -7,6 +9,20 @@ export const ASSETS_DIR = normalize(
 );
 // the font ui-rounded resolves to in Safari; Playwright's WebKit doesn't map ui-rounded itself
 const ROUNDED_FONT = "/System/Library/Fonts/SFNSRounded.ttf";
+
+const repo = (path: string) =>
+  normalize(join(import.meta.dir, "../../..", path));
+// brand files the promo art draws from, served at /brand/<name>
+const BRAND_FILES: Record<string, string> = {
+  "glyph-bus.png": repo("apps/landing/public/glyph-bus.png"),
+  "glyph-tram.png": repo("apps/landing/public/glyph-tram.png"),
+  "icon-bu.svg": repo(
+    "apps/ios/Sources/Resources/AppIcons/AppIcon.icon/Assets/foreground-1.svg",
+  ),
+  "icon-su.svg": repo(
+    "apps/ios/Sources/Resources/AppIcons/AppIcon.icon/Assets/foreground-2.svg",
+  ),
+};
 
 const html = (body: string) =>
   new Response(body, {
@@ -31,12 +47,23 @@ export function serve(port = 0) {
       const [, route, ...rest] = pathname.split("/").map(decodeURIComponent);
 
       if (route === "") return html(sheetHtml(locales, "live"));
+      if (route === "promos") return html(promoSheetHtml(locales));
       if (route === "font") return file(ROUNDED_FONT);
+      if (route === "brand") {
+        const path = BRAND_FILES[rest[0] ?? ""];
+        return path ? file(path) : new Response("not found", { status: 404 });
+      }
       if (route === "assets") {
         const path = normalize(join(ASSETS_DIR, ...rest));
         return path.startsWith(ASSETS_DIR)
           ? file(path)
           : new Response("forbidden", { status: 403 });
+      }
+      if (route === "promo") {
+        const [slug, locale] = rest;
+        const promo = promos.find((p) => p.slug === slug);
+        if (promo && locale && isLocale(locale))
+          return html(promoHtml(promo, locale));
       }
       const [locale, slug] = rest;
       if (locale && isLocale(locale)) {

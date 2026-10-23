@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Schedules tab — a Transit-style list of every line with its next scheduled
 /// departure per direction (swipe a row to flip direction). Favourites sit in
-/// their own section on top, then all other lines; lines with nothing left today
+/// their own section on top (a hint while empty), then all other lines; lines with nothing left today
 /// collapse behind a "Not running today" toggle. Tapping a line opens its full
 /// detail + timetable in a full-screen cover, reusing the map's `RouteSheet`.
 /// A tapped line + the direction the row was showing, so the detail opens on the
@@ -62,11 +62,13 @@ struct SchedulesView: View {
                     .padding(.horizontal)
                     .padding(.top, DS.Space.s)
                     .accessibilityAddTraits(.isHeader)
-                if !favoriteRoutes.isEmpty {
-                    header("Favorites")
+                header("Favorites")
+                if favoriteRoutes.isEmpty {
+                    favoritesHint
+                } else {
                     rows(favoriteRoutes)
-                    header("All lines")
                 }
+                header("All lines")
                 rows(running)
                 if !notRunning.isEmpty {
                     notRunningToggle(count: notRunning.count)
@@ -116,6 +118,15 @@ struct SchedulesView: View {
             .task { await vm.load(route: route) }
             Divider()
         }
+    }
+
+    private var favoritesHint: some View {
+        Label("Tap the star on a line to keep it here.", systemImage: "star")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal)
+            .padding(.vertical, DS.Space.s)
     }
 
     private func header(_ title: LocalizedStringKey) -> some View {
