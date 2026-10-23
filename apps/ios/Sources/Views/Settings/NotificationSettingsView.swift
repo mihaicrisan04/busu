@@ -74,6 +74,8 @@ struct NotificationSettingsView: View {
                 HomeInferenceService.shared.start()
             }
             .presentationDetents([.medium])
+            // the explainer always leads to the system prompt (App Review 5.1.1(iv))
+            .interactiveDismissDisabled()
         }
     }
 
@@ -151,7 +153,7 @@ private struct LeaveHomeUpgradeSheet: View {
                 .font(.system(size: 40, weight: .semibold))
                 .foregroundStyle(.green)
                 .padding(.top, DS.Space.xl)
-            Text("Want it right when you leave home?")
+            Text("Right when you leave home")
                 .font(.title3.weight(.bold))
                 .multilineTextAlignment(.center)
             Text(
@@ -166,7 +168,7 @@ private struct LeaveHomeUpgradeSheet: View {
                 onEnable()
                 dismiss()
             } label: {
-                Text("Allow location access")
+                Text("Continue")
                     .font(.title3.weight(.bold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
@@ -174,10 +176,7 @@ private struct LeaveHomeUpgradeSheet: View {
                     .background(Color.forRouteType(0), in: .rect(cornerRadius: DS.Radii.card))
             }
             .buttonStyle(PressScaleStyle())
-            Button("Not now") { dismiss() }
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(.secondary)
-                .padding(.bottom, DS.Space.m)
+            .padding(.bottom, DS.Space.m)
         }
         .padding(.horizontal, DS.Space.xl)
         .fontDesign(.rounded)

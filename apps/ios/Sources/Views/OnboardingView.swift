@@ -74,8 +74,9 @@ struct OnboardingView: View {
         .accessibilityLabel("Page \(page + 1) of \(pageCount)")
     }
 
-    /// Primary CTA + a reserved slot under it for "Maybe later", so the layout
-    /// doesn't jump when the location page adds the secondary action.
+    /// One CTA on every page. On the location page it always goes on to the
+    /// system prompt; there's deliberately no way to skip it (App Review 5.1.1(iv):
+    /// a custom message before a permission request must lead to the request).
     private var actions: some View {
         VStack(spacing: DS.Space.xs) {
             Button(action: advance) {
@@ -92,24 +93,14 @@ struct OnboardingView: View {
                 .background(Color.forRouteType(0), in: .rect(cornerRadius: DS.Radii.card))
             }
             .buttonStyle(PressScaleStyle())
-
-            Button("Maybe later") { finish() }
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(.secondary)
-                .frame(height: 36)
-                .opacity(showsMaybeLater ? 1 : 0)
-                .disabled(!showsMaybeLater)
         }
         .animation(DS.Motion.snappy, value: page)
     }
 
-    private var showsMaybeLater: Bool {
-        isLocationPage && !location.isDetermined
-    }
-
+    /// Neutral "Continue" up to and including the location prompt, so the
+    /// button never reads as the system alert's Allow.
     private var primaryLabel: LocalizedStringKey {
-        guard isLocationPage else { return "Continue" }
-        return location.isDetermined ? "Get started" : "Enable location"
+        isLocationPage && location.isDetermined ? "Get started" : "Continue"
     }
 
     private func advance() {
