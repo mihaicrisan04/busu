@@ -4,17 +4,6 @@
       "filename": "busu-icon-light.png",
       "idiom": "universal",
       "scale": "1x"
-    },
-    {
-      "appearances": [
-        {
-          "appearance": "luminosity",
-          "value": "dark"
-        }
-      ],
-      "filename": "busu-icon-dark.png",
-      "idiom": "universal",
-      "scale": "1x"
     }
   ],
   "info": {

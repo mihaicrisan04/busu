@@ -11,11 +11,20 @@ struct ScheduleRouteRow: View {
     let isLoaded: Bool
     /// Opens the line on the given directionId (the row's current page).
     let onSelect: (Int) -> Void
+    /// Set on the first row of the board; each new value nudges the pager so
+    /// the second direction peeks in, hinting that the row swipes.
+    var peekTrigger: Int?
 
     @State private var page: Int? = 0
     /// Fractional page position (0 = first page centered, 1 = second), tracked
     /// live so the minutes fade across the whole drag, not just at the edge.
     @State private var scrollProgress: CGFloat = 0
+    @State private var pagerWidth: CGFloat = 0
+    @State private var peekOffset: CGFloat = 0
+    /// The trigger already played, so scrolling the row back into view doesn't
+    /// nudge it again within the same visit.
+    @State private var peekedTrigger: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var directions: [DirectionSchedule] {
         summary?.directions ?? []
@@ -75,6 +84,7 @@ struct ScheduleRouteRow: View {
                 }
             }
             .scrollTargetLayout()
+            .offset(x: -peekOffset)
         }
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $page)
@@ -84,6 +94,9 @@ struct ScheduleRouteRow: View {
         } action: { _, value in
             scrollProgress = value
         }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { pagerWidth = $0 }
+        // waits for the summary too: the pager only exists once both directions load
+        .task(id: "\(peekTrigger ?? -1)-\(directions.count)") { await peek() }
         // subtle tick when the row settles on the other direction
         .sensoryFeedback(.selection, trigger: page)
         // the pinned number sits above the paging content (which slides beneath)
@@ -92,6 +105,17 @@ struct ScheduleRouteRow: View {
                 .padding(.horizontal)
                 .allowsHitTesting(false)
         }
+    }
+
+    /// A one-off nudge, about an eighth of a page and back with a spring.
+    private func peek() async {
+        guard let peekTrigger, peekTrigger != peekedTrigger, page == 0, !reduceMotion else { return }
+        try? await Task.sleep(for: .milliseconds(600))
+        guard !Task.isCancelled else { return }
+        peekedTrigger = peekTrigger
+        withAnimation(.smooth(duration: 0.25)) { peekOffset = pagerWidth * 0.12 }
+        try? await Task.sleep(for: .milliseconds(250))
+        withAnimation(.spring(duration: 0.55, bounce: 0.45)) { peekOffset = 0 }
     }
 
     /// Linear fade with scroll distance: full when this page is centered, gone by

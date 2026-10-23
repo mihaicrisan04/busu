@@ -26,6 +26,8 @@ struct SchedulesView: View {
 
     @State private var selected: LineEntry?
     @State private var showNotRunning = false
+    /// Bumped each time the tab appears; the board's first row peeks its carousel.
+    @State private var peekTrigger = 0
 
     var body: some View {
         Group {
@@ -50,10 +52,12 @@ struct SchedulesView: View {
             await vm.loadAll()
         }
         .sensoryFeedback(.selection, trigger: selected?.id)
+        .onAppear { peekTrigger += 1 }
     }
 
     private var list: some View {
         let (running, notRunning) = partitionedOthers
+        let firstRouteId = (favoriteRoutes.first ?? running.first)?.routeId
         return ScrollView {
             LazyVStack(spacing: 0) {
                 Text("Schedules")
@@ -65,10 +69,10 @@ struct SchedulesView: View {
                     .accessibilityAddTraits(.isHeader)
                 if !favoriteRoutes.isEmpty {
                     header("Favorites")
-                    rows(favoriteRoutes)
+                    rows(favoriteRoutes, peeking: firstRouteId)
                 }
                 header("All lines")
-                rows(running)
+                rows(running, peeking: firstRouteId)
                 if !notRunning.isEmpty {
                     notRunningToggle(count: notRunning.count)
                     if showNotRunning {
@@ -104,7 +108,7 @@ struct SchedulesView: View {
         .sensoryFeedback(.selection, trigger: showNotRunning)
     }
 
-    private func rows(_ routes: [Route]) -> some View {
+    private func rows(_ routes: [Route], peeking peekRouteId: Int? = nil) -> some View {
         ForEach(routes, id: \.routeId) { route in
             ScheduleRouteRow(
                 route: route,
@@ -112,7 +116,8 @@ struct SchedulesView: View {
                 isLoaded: vm.isLoaded(route.routeId),
                 onSelect: { direction in
                     selected = LineEntry(selection: RouteSelection(route: route), direction: direction)
-                }
+                },
+                peekTrigger: route.routeId == peekRouteId ? peekTrigger : nil
             )
             .task { await vm.load(route: route) }
             Divider()
