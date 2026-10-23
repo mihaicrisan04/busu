@@ -2,6 +2,7 @@
 <resources>
     <string name="schedules_title">Schedules</string>
     <string name="schedules_loading">Loading lines…</string>
+    <string name="schedules_debug_replay_hint" translatable="false">Replay hint</string>
     <string name="schedules_favorites">Favorites</string>
     <string name="schedules_all_lines">All lines</string>
     <string name="schedules_departs_from">departs from</string>

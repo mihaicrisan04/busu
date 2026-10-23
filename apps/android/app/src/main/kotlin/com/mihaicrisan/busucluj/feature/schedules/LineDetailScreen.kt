@@ -2,6 +2,7 @@ package com.mihaicrisan.busucluj.feature.schedules
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,16 +10,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.local.LocalRoute
+import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.feature.map.sheet.RoutePresentation
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheetSelection
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -45,8 +47,10 @@ fun rememberLineDetailState(
     val state by flow.collectAsStateWithLifecycle()
 
     LaunchedEffect(routeId) {
-        val schedule = repository.fetchRouteSchedule(shortName)
+        // timetable and stops load side by side
+        val pendingSchedule = async { repository.fetchRouteSchedule(shortName) }
         val bundle = repository.fetchRouteBundle(routeId, includeShapes = false)
+        val schedule = pendingSchedule.await()
         val activeDirection = bundle?.activeTrip?.directionId
         flow.update {
             it.copy(
@@ -118,6 +122,6 @@ fun LineDetailScreen(
         onShowMap = onShowMap,
         // RouteSheet paints no background of its own (on the map it sits in a
         // sheet); presented full-screen it has to cover the list beneath it
-        modifier = modifier.fillMaxSize().background(Busu.colors.screen),
+        modifier = modifier.fillMaxSize().background(Busu.colors.screen).statusBarsPadding(),
     )
 }

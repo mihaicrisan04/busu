@@ -49,7 +49,7 @@ fun LineNumber(
 }
 
 /**
- * Compact inline line identity — mode glyph + line number on a tinted pill. Used
+ * Compact inline line identity — mode glyph + line number on a tinted, lit pill. Used
  * in lead-in subtitles and connection lists. Trolleybus shares the bus glyph;
  * the purple shade is what distinguishes it.
  */
@@ -65,6 +65,7 @@ fun LineChip(
         modifier = modifier
             .clearAndSetSemantics { contentDescription = label }
             .background(color.copy(alpha = 0.14f), RoundedCornerShape(DS.Radii.pill))
+            .litCard(DS.Radii.pill)
             .padding(horizontal = DS.Space.s, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(DS.Space.xs),
         verticalAlignment = Alignment.CenterVertically,
