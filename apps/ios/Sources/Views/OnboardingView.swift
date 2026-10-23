@@ -373,7 +373,7 @@ private struct LocationPage: View {
             subtitle: "See yourself on the map and catch the closest ride. Only while you're using the app."
         ) {
             LocationBeacon()
-                .frame(maxHeight: 200)
+                .containerRelativeFrame(.vertical) { length, _ in min(200, length * 0.4) }
                 .reveal(shown, delay: 0.1)
         }
         .safeAreaInset(edge: .bottom) {
@@ -406,8 +406,7 @@ private struct LocationPage: View {
 }
 
 /// The user-location dot, oversized, ringed by two static halos — the "you are
-/// here" read without any looping motion. Sized to the space it's given, so it
-/// shrinks on small phones instead of squeezing the text.
+/// here" read without any looping motion. Draws at whatever size it's given.
 private struct LocationBeacon: View {
     var body: some View {
         GeometryReader { geo in
@@ -450,12 +449,22 @@ private struct OnboardingPage<Visual: View>: View {
     let subtitle: LocalizedStringKey
     @ViewBuilder let visual: Visual
 
+    /// Scrolls only when the content outgrows the page (small phones at large
+    /// text sizes); otherwise the spacers center it like a static page.
     var body: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                content.frame(minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: DS.Space.l) {
             Spacer()
             visual
                 .accessibilityHidden(true)
-                .layoutPriority(1)
             VStack(spacing: DS.Space.s) {
                 Text(title)
                     .font(.largeTitle.weight(.heavy))
@@ -467,8 +476,6 @@ private struct OnboardingPage<Visual: View>: View {
                     .multilineTextAlignment(.center)
                     .reveal(active, delay: 0.4)
             }
-            // text keeps its full height; the visual gives way on small phones
-            .fixedSize(horizontal: false, vertical: true)
             Spacer()
             Spacer()
         }
