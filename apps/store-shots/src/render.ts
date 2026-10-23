@@ -1,4 +1,4 @@
-import { readdir, rm } from "node:fs/promises";
+import { mkdir, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { type Page, webkit } from "playwright";
 import { PNG } from "pngjs";
@@ -43,6 +43,23 @@ async function assertReady(page: Page, label: string) {
   }
 }
 
+// App Store Connect requires the Dynamic Island (medium display) size; CANVAS is
+// the large one. Same aspect ratio within 0.1%, so a resample is enough.
+const MEDIUM = { width: 1206, height: 2622, dir: "medium" };
+
+async function writeMedium(source: string, target: string) {
+  const sips = Bun.spawnSync([
+    "sips",
+    "-z",
+    String(MEDIUM.height),
+    String(MEDIUM.width),
+    source,
+    "--out",
+    target,
+  ]);
+  if (!sips.success) throw new Error(`sips failed for ${target}`);
+}
+
 const server = serve();
 const browser = await webkit.launch();
 const page = await browser.newPage({ viewport: CANVAS, deviceScaleFactor: 1 });
@@ -50,9 +67,12 @@ const page = await browser.newPage({ viewport: CANVAS, deviceScaleFactor: 1 });
 try {
   for (const locale of locales) {
     const outDir = join(ASSETS_DIR, locale);
+    const mediumDir = join(outDir, MEDIUM.dir);
     for (const name of await readdir(outDir)) {
       if (name.endsWith(".png")) await rm(join(outDir, name));
     }
+    await rm(mediumDir, { recursive: true, force: true });
+    await mkdir(mediumDir);
 
     for (const [i, slide] of slides.entries()) {
       const name = fileName(i, slide);
@@ -64,7 +84,8 @@ try {
       );
       await assertReady(page, `${locale}/${name}`);
       await Bun.write(join(outDir, name), flattenPng(await page.screenshot()));
-      console.log(`  ${locale}/${name}`);
+      await writeMedium(join(outDir, name), join(mediumDir, name));
+      console.log(`  ${locale}/${name} + ${MEDIUM.dir}`);
     }
 
     await page.setViewportSize({ width: SHEET_WIDTH, height: 1000 });
