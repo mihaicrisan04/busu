@@ -1,6 +1,6 @@
 # App Store release checklist — Busu Cluj iOS
 
-> **Status:** in-review · **Updated:** 2026-10-22
+> **Status:** in-review · **Updated:** 2026-10-23
 
 Everything needed to ship Busu Cluj to the App Store without failing review, including a TestFlight beta phase before the public release. Researched 2026-07-10 from Apple docs + current (2025/2026) developer writeups. Mark items `[x]` as they're verified done. Sources at the bottom of each section.
 
@@ -9,6 +9,18 @@ Everything needed to ship Busu Cluj to the App Store without failing review, inc
 **Decisions locked 2026-08-01/02:** individual developer account · non-trader DSA (free v1, no IAP — `plans/backlog/monetization.md`) · no auth in v1 · location ships (when-in-use + opt-in Always) · ~~no analytics in v1~~ → **PostHog + Sentry ship in v1** (reversed 2026-10-18 — `plans/active/product-analytics.md`) · worldwide availability.
 
 ---
+
+## Upload day (2026-10-23)
+
+**Done:** #51/#53/#54 merged, landing + prod convex deployed from develop, `v1.0.0` tagged (merge `c928780`), membership active (team ID stayed `QJLTVSB2G4`, `project.yml` unchanged), app record created, **build 1.0.0 (322) uploaded**. Pre-launch prod snapshot in `~/Backups/busu-cluj/`. Listing copy, privacy labels and review notes are final in `assets/app-store/listing.md` (`bun assets/app-store/check-listing.ts` checks the limits).
+
+**Learned:**
+- Xcode cloud signing breaks on the "Ş" in the team name: export NFD-decomposes the cert CN in the designated requirement → "Invalid Signature" on upload. Uploads need the **local Apple Distribution cert** (created 2026-10-23 on the MacBook; on a new Mac: Xcode → Settings → Accounts → Manage Certificates → + Apple Distribution).
+- Prod's first nightly `sync-shapes` failed in `pruneShapes` ("too many system operations", BUSU-BACKEND-2/3), deleting 6 orphaned shapes left by the old `initShapes`. No user impact; fix in PR #55 needs a prod deploy.
+- Prod host (Hetzner 4 GB, 2 vCPU, 8 GB swap): healthy, 66% disk, ~950 MB RAM free; two OOM kills back in April. **No automated backups** of the prod Convex volume.
+- Backend is IPv4-only (no AAAA). Fine for review's NAT64 network since the app only uses hostnames.
+
+**Still open before submitting:** Tranzy evidence pack (Codex collecting), Sentry dSYMs for build 322, TestFlight smoke test on the iPhone, reviewer-simulation QA (running), consent toggle decision, 24pay logo email, legal copy read-through.
 
 ## Enrollment-day audit (2026-10-22)
 
@@ -35,10 +47,10 @@ Everything needed to ship Busu Cluj to the App Store without failing review, inc
 
 ## Phase 0 — Accounts & paperwork (start now, has lead time)
 
-- [ ] **Apple Developer Program enrollment — decided 2026-08-01: individual** (personal legal name as "Seller" accepted). $99/yr, same day–2 days, ID verification via the Apple Developer iPhone app. Enroll now — everything in Phase 4+ is blocked on it.
+- [x] **Apple Developer Program enrollment — decided 2026-08-01: individual** (personal legal name as "Seller" accepted). $99/yr, same day–2 days, ID verification via the Apple Developer iPhone app. Enroll now — everything in Phase 4+ is blocked on it.
 - [ ] **EU DSA trader declaration** (App Store Connect → Business → Compliance) — mandatory before any submission; without it apps can't ship to EU storefronts (Romania included). **Decided 2026-08-01: declare non-trader for v1** — v1 ships fully free with no IAP (see `plans/backlog/monetization.md`). The flip to **trader** happens with the Pro-update submission; trader status publishes your **address + phone + email** on the EU product page — solo devs commonly use a P.O. box / virtual address + dedicated number (sort this before the Pro update, not now).
 - [ ] **Free app = no banking/tax paperwork.** The free-apps schedule of the license agreement is active by default. When the Pro update approaches: sign the Paid Applications Agreement early — banking/tax verification takes days-to-weeks.
-- [ ] **Reserve the app name early**: create the App Store Connect app record ("Busu Cluj", ≤30 chars, unique store-wide) as soon as enrollment clears. SKU is permanent; bundle ID locks after the first build upload — confirm `com.mihaicrisan.busucluj` is final before uploading anything.
+- [x] **Reserve the app name early**: create the App Store Connect app record ("Busu Cluj", ≤30 chars, unique store-wide) as soon as enrollment clears. SKU is permanent; bundle ID locks after the first build upload — confirm `com.mihaicrisan.busucluj` is final before uploading anything.
 - [ ] **Tranzy 5.2.2 evidence pack** — App Review can demand proof you're allowed to use third-party data ("Authorization must be provided upon request"). Log into apps.tranzy.ai and save PDFs/screenshots of: the general portal T&C, the **CTP Cluj per-agency terms** accepted at API-key creation, and the account page showing your issued key (crop/blur the key value). Check whether the terms require in-app attribution ("data provided by …") — add an about-screen credit either way. **Drop the files into `docs/compliance/tranzy/`** (scaffolded 2026-08-04, see its README). *(Login-gated SPA — manual action, Mihai.)*
 
 Sources: [enrollment](https://developer.apple.com/help/account/membership/program-enrollment/) · [DSA trader](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/) · [agreements](https://developer.apple.com/help/app-store-connect/manage-agreements/sign-and-update-agreements/) · [guidelines 5.2.2](https://developer.apple.com/app-store/review/guidelines/)
@@ -115,7 +127,7 @@ Sources: [app info reference](https://developer.apple.com/help/app-store-connect
 ## Phase 5 — TestFlight beta
 
 **Setup**
-- [ ] Archive + upload build 1.0.0 via `mise run ios:archive` (or Xcode Organizer) (processing: 5–30 min; "Missing Compliance" can't happen if the Info.plist key from Phase 2 is in).
+- [x] Archive + upload build 1.0.0 via `mise run ios:archive` (or Xcode Organizer) (processing: 5–30 min; "Missing Compliance" can't happen if the Info.plist key from Phase 2 is in).
 - [ ] Fill **Test Information** (required before external testing): beta app description, feedback email, privacy policy URL, beta review contact; **sign-in info: not required** (no accounts).
 - [ ] **Internal group** (you + any App Store Connect users, up to 100): no review needed, builds available minutes after processing. Smoke test same day. Enable automatic distribution so every upload lands in the group.
 - [ ] **External group** for Cluj testers + submit the first build to **Beta App Review** immediately (runs while you keep internal-testing). Turnaround: usually <24–48h, budget 2–3 days; max 6 beta submissions per 24h.
