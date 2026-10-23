@@ -57,7 +57,6 @@ for environment,name in [('production','AppIcon'),('dev','AppIconDev')]:
 
 images=RESOURCES/'Assets.xcassets/BusuIcon.imageset'
 shutil.copyfile(NATIVE/'production/default-1024.png',images/'busu-icon-light.png')
-shutil.copyfile(NATIVE/'production/dark-1024.png',images/'busu-icon-dark.png')
 run(sys.executable,BASE/'export-android.py')
 run(sys.executable,BASE/'export-web.py')
 print('Exported native icon families/previews, iOS fallbacks/onboarding, Android vectors, and flat web assets.')

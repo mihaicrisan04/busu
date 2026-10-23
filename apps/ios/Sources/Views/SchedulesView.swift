@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Schedules tab — a Transit-style list of every line with its next scheduled
 /// departure per direction (swipe a row to flip direction). Favourites sit in
-/// their own section on top (a hint while empty), then all other lines; lines with nothing left today
+/// their own section on top, then all other lines; lines with nothing left today
 /// collapse behind a "Not running today" toggle. Tapping a line opens its full
 /// detail + timetable in a full-screen cover, reusing the map's `RouteSheet`.
 /// A tapped line + the direction the row was showing, so the detail opens on the
@@ -26,6 +26,10 @@ struct SchedulesView: View {
 
     @State private var selected: LineEntry?
     @State private var showNotRunning = false
+    /// Bumped when the board's first row should peek its carousel.
+    @State private var peekTrigger = 0
+    @AppStorage("schedules.visits") private var visits = 0
+    @AppStorage("schedules.carouselDiscovered") private var carouselDiscovered = false
 
     var body: some View {
         Group {
@@ -50,26 +54,34 @@ struct SchedulesView: View {
             await vm.loadAll()
         }
         .sensoryFeedback(.selection, trigger: selected?.id)
+        .onAppear(perform: countVisit)
     }
 
     private var list: some View {
         let (running, notRunning) = partitionedOthers
+        let firstRouteId = (favoriteRoutes.first ?? running.first)?.routeId
         return ScrollView {
             LazyVStack(spacing: 0) {
                 Text("Schedules")
                     .font(.largeTitle.bold())
                     .frame(maxWidth: .infinity, alignment: .leading)
+                #if DEBUG
+                    .overlay(alignment: .trailing) {
+                        // dev-only: replay the first row's carousel hint
+                        Button("Replay hint", systemImage: "arrow.counterclockwise") { peekTrigger += 1 }
+                            .font(.subheadline.weight(.semibold))
+                    }
+                #endif
                     .padding(.horizontal)
                     .padding(.top, DS.Space.s)
+                    .padding(.bottom, DS.Space.s)
                     .accessibilityAddTraits(.isHeader)
-                header("Favorites")
-                if favoriteRoutes.isEmpty {
-                    favoritesHint
-                } else {
-                    rows(favoriteRoutes)
+                if !favoriteRoutes.isEmpty {
+                    header("Favorites")
+                    rows(favoriteRoutes, peeking: firstRouteId)
                 }
                 header("All lines")
-                rows(running)
+                rows(running, peeking: firstRouteId)
                 if !notRunning.isEmpty {
                     notRunningToggle(count: notRunning.count)
                     if showNotRunning {
@@ -82,6 +94,15 @@ struct SchedulesView: View {
         // collapsing the title into a navigation bar
         .topFade()
         .contentShape(.rect)
+    }
+
+    /// Hints on the first visit and every third one after, until a row has
+    /// been swiped — a reminder, not a nag.
+    private func countVisit() {
+        visits += 1
+        if !carouselDiscovered, visits % 3 == 1 {
+            peekTrigger += 1
+        }
     }
 
     private func notRunningToggle(count: Int) -> some View {
@@ -105,7 +126,7 @@ struct SchedulesView: View {
         .sensoryFeedback(.selection, trigger: showNotRunning)
     }
 
-    private func rows(_ routes: [Route]) -> some View {
+    private func rows(_ routes: [Route], peeking peekRouteId: Int? = nil) -> some View {
         ForEach(routes, id: \.routeId) { route in
             ScheduleRouteRow(
                 route: route,
@@ -113,20 +134,12 @@ struct SchedulesView: View {
                 isLoaded: vm.isLoaded(route.routeId),
                 onSelect: { direction in
                     selected = LineEntry(selection: RouteSelection(route: route), direction: direction)
-                }
+                },
+                peekTrigger: route.routeId == peekRouteId ? peekTrigger : nil
             )
             .task { await vm.load(route: route) }
             Divider()
         }
-    }
-
-    private var favoritesHint: some View {
-        Label("Tap the star on a line to keep it here.", systemImage: "star")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal)
-            .padding(.vertical, DS.Space.s)
     }
 
     private func header(_ title: LocalizedStringKey) -> some View {
