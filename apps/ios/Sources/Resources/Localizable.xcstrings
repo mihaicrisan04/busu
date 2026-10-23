@@ -225,17 +225,6 @@
         }
       }
     },
-    "Allow location access" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permite accesul la localizare"
-          }
-        }
-      }
-    },
     "Appearance" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -495,17 +484,6 @@
         }
       }
     },
-    "Enable location" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activează localizarea"
-          }
-        }
-      }
-    },
     "Every bus, live" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -708,17 +686,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hartă"
-          }
-        }
-      }
-    },
-    "Maybe later" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Poate mai târziu"
           }
         }
       }
@@ -981,6 +948,17 @@
     "Reset the first-run flow and show it again." : {
       "extractionState" : "manual",
       "shouldTranslate" : false
+    },
+    "Right when you leave home" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiar când pleci de acasă"
+          }
+        }
+      }
     },
     "Route changes and service updates will show up here." : {
       "extractionState" : "manual",
@@ -1409,17 +1387,6 @@
     "Vinerea Verde 🌿" : {
       "extractionState" : "manual",
       "shouldTranslate" : false
-    },
-    "Want it right when you leave home?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vrei notificarea fix când pleci de acasă?"
-          }
-        }
-      }
     },
     "Watch trams, trolleybuses and buses across the city move in real time." : {
       "extractionState" : "manual",
