@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +54,8 @@ import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
+import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.launch
 
 private const val PAGE_COUNT = 4
@@ -65,8 +68,9 @@ private val LocationPermissions = arrayOf(
 /**
  * First run: the app identity, the live map, schedules and favourites, then a
  * location primer that explains the value before firing the real system prompt.
- * Whatever the user answers — grant, deny or skip — the flow ends in [onDone];
- * the host is what flips the onboarded flag.
+ * The last page also asks for usage data, so Skip lands there instead of
+ * leaving: nothing is sent before that choice. Whatever the user answers, the
+ * flow ends in [onDone]; the host is what flips the onboarded flag.
  */
 @Composable
 fun OnboardingScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
@@ -74,11 +78,19 @@ fun OnboardingScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { PAGE_COUNT })
     var granted by remember { mutableStateOf(context.hasLocationPermission()) }
+    var shareUsageData by rememberSaveable { mutableStateOf(true) }
+
+    fun finish() {
+        Telemetry.setEnabled(shareUsageData)
+        Telemetry.track(AnalyticsEvent.OnboardingCompleted(locationGranted = granted))
+        onDone()
+    }
+
     val requestLocation = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
         granted = result.values.any { it }
-        onDone()
+        finish()
     }
 
     val page = pagerState.currentPage
@@ -91,14 +103,21 @@ fun OnboardingScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
             .systemBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        SkipBar(visible = !onLocationPage, onSkip = onDone)
+        SkipBar(
+            visible = !onLocationPage,
+            onSkip = { scope.launch { pagerState.animateScrollToPage(PAGE_COUNT - 1) } },
+        )
 
         HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { index ->
             when (index) {
                 0 -> WelcomePage(active = page == 0)
                 1 -> LivePage(active = page == 1)
                 2 -> SchedulesPage(active = page == 2)
-                else -> LocationPage(active = page == 3)
+                else -> LocationPage(
+                    active = page == 3,
+                    shareUsageData = shareUsageData,
+                    onShareUsageDataChange = { shareUsageData = it },
+                )
             }
         }
 
@@ -114,7 +133,7 @@ fun OnboardingScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
                 onClick = {
                     when {
                         !onLocationPage -> scope.launch { pagerState.animateScrollToPage(page + 1) }
-                        granted -> onDone()
+                        granted -> finish()
                         else -> requestLocation.launch(LocationPermissions)
                     }
                 },
@@ -122,7 +141,7 @@ fun OnboardingScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
             SecondaryAction(
                 label = stringResource(R.string.onboarding_maybe_later),
                 visible = onLocationPage && !granted,
-                onClick = onDone,
+                onClick = ::finish,
             )
         }
     }

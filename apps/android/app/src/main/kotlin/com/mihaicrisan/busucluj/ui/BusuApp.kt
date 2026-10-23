@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -30,6 +31,7 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.feature.onboarding.OnboardingScreen
 import com.mihaicrisan.busucluj.feature.settings.SettingsScreen
 import com.mihaicrisan.busucluj.notifications.NotificationService
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -68,14 +70,24 @@ fun BusuApp(graph: AppGraph) {
             BackHandler { showSettings = false }
             SettingsScreen(
                 onClose = { showSettings = false },
+                // settings slides away first, then onboarding fades in over the app
+                onReplayOnboarding = {
+                    showSettings = false
+                    scope.launch {
+                        delay(REPLAY_ONBOARDING_DELAY_MS)
+                        settings.setOnboarded(false)
+                    }
+                },
                 onNotificationToggle = { enabled -> NotificationService.sync(context, enabled) },
                 settings = settings,
                 modifier = Modifier.fillMaxSize(),
             )
         }
 
-        if (onboarded == false) {
+        AnimatedVisibility(visible = onboarded == false, enter = fadeIn(tween(500)), exit = fadeOut(tween(350))) {
             OnboardingScreen(onDone = { scope.launch { settings.setOnboarded(true) } })
         }
     }
 }
+
+private const val REPLAY_ONBOARDING_DELAY_MS = 400L
