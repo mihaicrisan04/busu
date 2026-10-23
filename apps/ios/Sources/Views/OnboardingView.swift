@@ -373,7 +373,7 @@ private struct LocationPage: View {
             subtitle: "See yourself on the map and catch the closest ride. Only while you're using the app."
         ) {
             LocationBeacon()
-                .frame(height: 200)
+                .frame(maxHeight: 200)
                 .reveal(shown, delay: 0.1)
         }
         .safeAreaInset(edge: .bottom) {
@@ -397,6 +397,7 @@ private struct LocationPage: View {
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.secondary)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .tint(Color.forRouteType(11))
         .padding(DS.Space.card)
@@ -405,27 +406,32 @@ private struct LocationPage: View {
 }
 
 /// The user-location dot, oversized, ringed by two static halos — the "you are
-/// here" read without any looping motion.
+/// here" read without any looping motion. Sized to the space it's given, so it
+/// shrinks on small phones instead of squeezing the text.
 private struct LocationBeacon: View {
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(Color.forRouteType(0).opacity(0.08))
-                .frame(width: 190, height: 190)
-            Circle()
-                .fill(Color.forRouteType(0).opacity(0.12))
-                .frame(width: 140, height: 140)
-            dot
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            ZStack {
+                Circle()
+                    .fill(Color.forRouteType(0).opacity(0.08))
+                    .frame(width: side * 0.95, height: side * 0.95)
+                Circle()
+                    .fill(Color.forRouteType(0).opacity(0.12))
+                    .frame(width: side * 0.7, height: side * 0.7)
+                dot(side * 0.48)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
     /// Inner circle goes Liquid Glass on iOS 26 (purple-tinted), plain purple
     /// fill before that.
-    @ViewBuilder private var dot: some View {
+    @ViewBuilder private func dot(_ diameter: CGFloat) -> some View {
         let icon = Image(systemName: "location.fill")
-            .font(.system(size: 40, weight: .semibold))
+            .font(.system(size: diameter * 0.42, weight: .semibold))
             .foregroundStyle(.white)
-            .frame(width: 96, height: 96)
+            .frame(width: diameter, height: diameter)
         if #available(iOS 26.0, *) {
             icon.glassEffect(.regular.tint(Color.forRouteType(0).opacity(0.85)), in: .circle)
         } else {
@@ -449,6 +455,7 @@ private struct OnboardingPage<Visual: View>: View {
             Spacer()
             visual
                 .accessibilityHidden(true)
+                .layoutPriority(1)
             VStack(spacing: DS.Space.s) {
                 Text(title)
                     .font(.largeTitle.weight(.heavy))
@@ -460,6 +467,8 @@ private struct OnboardingPage<Visual: View>: View {
                     .multilineTextAlignment(.center)
                     .reveal(active, delay: 0.4)
             }
+            // text keeps its full height; the visual gives way on small phones
+            .fixedSize(horizontal: false, vertical: true)
             Spacer()
             Spacer()
         }
