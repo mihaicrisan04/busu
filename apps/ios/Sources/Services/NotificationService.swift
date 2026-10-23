@@ -20,6 +20,10 @@ enum NotificationService {
         return await center.notificationSettings().authorizationStatus != .denied
     }
 
+    static func isDenied() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+    }
+
     // MARK: - Friday 07:30 fallback
 
     static func scheduleFridayFallback() async {
