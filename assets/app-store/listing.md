@@ -150,7 +150,7 @@ Location: when-in-use only shows the user's position and nearby stops. The optio
 
 Tickets: the buttons on a line's page open the operator's official ticketing channels (SMS shortcode 7479 and the 24pay app). No payment happens in the app.
 
-Analytics: anonymous usage stats (PostHog, EU) and crash reports (Sentry), not linked to identity, no tracking; users can turn them off in Settings → Privacy.
+Analytics: anonymous usage stats (PostHog, EU) and crash reports (Sentry), not linked to identity, no tracking. Nothing is sent until the user makes a choice with the toggle on the last onboarding page; it can be changed anytime in Settings → Privacy.
 ```
 
 ## TestFlight test information
