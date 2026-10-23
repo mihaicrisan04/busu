@@ -6,6 +6,9 @@ import SwiftUI
 struct NotificationSettingsView: View {
     @AppStorage(NotificationService.enabledKey) private var fridayReminder = false
     @State private var showLeaveHomeUpgrade = false
+    @State private var notificationsDenied = false
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         ScrollView {
@@ -20,6 +23,9 @@ struct NotificationSettingsView: View {
                     .foregroundStyle(.secondary)
                 }
                 reminderCard
+                if notificationsDenied {
+                    deniedNote
+                }
             }
             .padding(.horizontal, DS.Space.l)
             .padding(.top, DS.Space.s)
@@ -48,11 +54,18 @@ struct NotificationSettingsView: View {
                         }
                     } else {
                         fridayReminder = false
+                        notificationsDenied = true
                     }
                 } else {
                     NotificationService.cancelFridayFallback()
                     HomeInferenceService.shared.stop()
                 }
+            }
+        }
+        // permission can change in iOS Settings while this page is open
+        .task(id: scenePhase) {
+            if scenePhase == .active {
+                notificationsDenied = await NotificationService.isDenied()
             }
         }
         .sheet(isPresented: $showLeaveHomeUpgrade) {
@@ -80,6 +93,27 @@ struct NotificationSettingsView: View {
         }
         .tint(Color.forRouteType(11))
         .padding(DS.Space.card)
+        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: DS.Radii.card))
+    }
+
+    private var deniedNote: some View {
+        HStack(alignment: .top, spacing: DS.Space.m) {
+            Image(systemName: "bell.slash.fill")
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: DS.Space.s) {
+                Text("Notifications are off for Busu. Turn them on in Settings to get the reminder.")
+                    .foregroundStyle(.secondary)
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                        openURL(url)
+                    }
+                }
+                .fontWeight(.semibold)
+            }
+        }
+        .font(.footnote)
+        .padding(DS.Space.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: DS.Radii.card))
     }
 
