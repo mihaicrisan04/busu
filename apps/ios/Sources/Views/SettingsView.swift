@@ -16,6 +16,7 @@ struct SettingsView: View {
     @AppStorage("headerBadgeTile") private var headerBadgeTile = false
     @AppStorage("pref.showBuyTickets") private var showBuyTickets = true
     @State private var closeFeedback = false
+    @State private var showSupportEmail = false
     @AppStorage(Telemetry.enabledKey) private var shareUsageData = true
 
     var body: some View {
@@ -150,12 +151,21 @@ struct SettingsView: View {
             linkRow("questionmark.circle.fill", "Help", url: AppLinks.help)
             Button {
                 Telemetry.track(.feedbackTapped)
-                open(AppLinks.feedback(version: appVersion))
+                sendFeedback()
             } label: {
                 rowAction(rowLabel("envelope.fill", "Send feedback"))
             }
             .accessibilityHint("Opens Mail")
             .settingsRow()
+            // no mail app to take the mailto: link
+            .alert("Send feedback", isPresented: $showSupportEmail) {
+                Button("Copy email address") {
+                    UIPasteboard.general.string = AppLinks.supportEmail
+                }
+                Button("Done", role: .cancel) {}
+            } message: {
+                Text(verbatim: AppLinks.supportEmail)
+            }
         } header: {
             Text("Support")
         }
@@ -174,7 +184,11 @@ struct SettingsView: View {
         } header: {
             Text("About")
         } footer: {
-            Text("Live data from Tranzy · CTP Cluj-Napoca")
+            VStack(alignment: .leading, spacing: DS.Space.xs) {
+                Text("Live data from Tranzy · CTP Cluj-Napoca")
+                // exact wording required by the CTP Cluj open-data terms (docs/compliance/tranzy)
+                Text(verbatim: "Copyright © Romania, 2023, Tranzy AI SRL & Compania de Transport Public Cluj-Napoca SA. All rights reserved.")
+            }
         }
     }
 
@@ -322,6 +336,15 @@ struct SettingsView: View {
         openURL(url)
     }
 
+    private func sendFeedback() {
+        guard let url = URL(string: AppLinks.feedback(version: appVersion)) else { return }
+        openURL(url) { accepted in
+            if !accepted {
+                showSupportEmail = true
+            }
+        }
+    }
+
     private var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
@@ -359,11 +382,15 @@ private struct CloseButton: View {
     }
 }
 
-/// Outbound links, in one place. All pages are live on busu-cluj.app.
+/// Outbound links, in one place. All pages are live on busu-cluj.app, in the
+/// language the app runs in (Romanian at the root, English under /en).
 private enum AppLinks {
-    static let help = "https://busu-cluj.app/help"
-    static let privacy = "https://busu-cluj.app/privacy"
-    static let terms = "https://busu-cluj.app/terms"
+    private static let site = Bundle.main.preferredLocalizations.first == "ro"
+        ? "https://busu-cluj.app"
+        : "https://busu-cluj.app/en"
+    static let help = "\(site)/help"
+    static let privacy = "\(site)/privacy"
+    static let terms = "\(site)/terms"
     static let supportEmail = "crisanmihai2004@gmail.com"
 
     /// `mailto:` prefilled with a subject and the app version, so feedback

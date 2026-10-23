@@ -13,6 +13,7 @@ struct OnboardingView: View {
 
     @State private var page = 0
     @State private var finishFeedback = false
+    @State private var shareUsageData = true
     @StateObject private var location = LocationPrompter()
 
     private let pageCount = 4
@@ -27,7 +28,7 @@ struct OnboardingView: View {
                 WelcomePage(active: page == 0).tag(0)
                 LivePage(active: page == 1).tag(1)
                 SchedulesPage(active: page == 2).tag(2)
-                LocationPage(active: page == 3).tag(3)
+                LocationPage(active: page == 3, shareUsageData: $shareUsageData).tag(3)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
 
@@ -49,7 +50,8 @@ struct OnboardingView: View {
     private var skipBar: some View {
         HStack {
             Spacer()
-            Button("Skip") { finish() }
+            // lands on the last page, which carries the usage-data choice
+            Button("Skip") { withAnimation(DS.Motion.snappy) { page = pageCount - 1 } }
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(.secondary)
                 .opacity(isLocationPage ? 0 : 1)
@@ -122,6 +124,8 @@ struct OnboardingView: View {
     }
 
     private func finish() {
+        UserDefaults.standard.set(shareUsageData, forKey: Telemetry.enabledKey)
+        Telemetry.apply(enabled: shareUsageData)
         let granted = location.status == .authorizedWhenInUse || location.status == .authorizedAlways
         Telemetry.track(.onboardingCompleted(locationGranted: granted))
         onFinish()
@@ -355,9 +359,11 @@ private struct SchedulesPage: View {
 }
 
 /// Page 4 — the location primer: pulsing beacon, the value, the honest scope.
-/// The CTA below fires the real when-in-use prompt.
+/// The CTA below fires the real when-in-use prompt. Also asks for usage data,
+/// since every path out of onboarding passes through this page.
 private struct LocationPage: View {
     let active: Bool
+    @Binding var shareUsageData: Bool
     @State private var shown = false
 
     var body: some View {
@@ -367,8 +373,14 @@ private struct LocationPage: View {
             subtitle: "See yourself on the map and catch the closest ride. Only while you're using the app."
         ) {
             LocationBeacon()
-                .frame(height: 200)
+                .containerRelativeFrame(.vertical) { length, _ in min(200, length * 0.4) }
                 .reveal(shown, delay: 0.1)
+        }
+        .safeAreaInset(edge: .bottom) {
+            usageDataToggle
+                .padding(.horizontal, DS.Space.xl)
+                .padding(.bottom, DS.Space.s)
+                .reveal(shown, delay: 0.5)
         }
         .onChange(of: active, initial: true) { _, isActive in
             if isActive {
@@ -376,30 +388,50 @@ private struct LocationPage: View {
             }
         }
     }
+
+    private var usageDataToggle: some View {
+        Toggle(isOn: $shareUsageData) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Share anonymous usage data")
+                    .font(.subheadline.weight(.bold))
+                Text("Crash reports and anonymous usage help me fix and improve Busu. Never your location or who you are.")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .tint(Color.forRouteType(11))
+        .padding(DS.Space.card)
+        .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
+    }
 }
 
 /// The user-location dot, oversized, ringed by two static halos — the "you are
-/// here" read without any looping motion.
+/// here" read without any looping motion. Draws at whatever size it's given.
 private struct LocationBeacon: View {
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(Color.forRouteType(0).opacity(0.08))
-                .frame(width: 190, height: 190)
-            Circle()
-                .fill(Color.forRouteType(0).opacity(0.12))
-                .frame(width: 140, height: 140)
-            dot
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            ZStack {
+                Circle()
+                    .fill(Color.forRouteType(0).opacity(0.08))
+                    .frame(width: side * 0.95, height: side * 0.95)
+                Circle()
+                    .fill(Color.forRouteType(0).opacity(0.12))
+                    .frame(width: side * 0.7, height: side * 0.7)
+                dot(side * 0.48)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
     /// Inner circle goes Liquid Glass on iOS 26 (purple-tinted), plain purple
     /// fill before that.
-    @ViewBuilder private var dot: some View {
+    @ViewBuilder private func dot(_ diameter: CGFloat) -> some View {
         let icon = Image(systemName: "location.fill")
-            .font(.system(size: 40, weight: .semibold))
+            .font(.system(size: diameter * 0.42, weight: .semibold))
             .foregroundStyle(.white)
-            .frame(width: 96, height: 96)
+            .frame(width: diameter, height: diameter)
         if #available(iOS 26.0, *) {
             icon.glassEffect(.regular.tint(Color.forRouteType(0).opacity(0.85)), in: .circle)
         } else {
@@ -418,7 +450,19 @@ private struct OnboardingPage<Visual: View>: View {
     let subtitle: LocalizedStringKey
     @ViewBuilder let visual: Visual
 
+    /// Scrolls only when the content outgrows the page (small phones at large
+    /// text sizes); otherwise the spacers center it like a static page.
     var body: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                content.frame(minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicatorsFlash(onAppear: true)
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: DS.Space.l) {
             Spacer()
             visual
@@ -434,6 +478,8 @@ private struct OnboardingPage<Visual: View>: View {
                     .multilineTextAlignment(.center)
                     .reveal(active, delay: 0.4)
             }
+            // never compressed: when it doesn't fit, the page grows and scrolls
+            .fixedSize(horizontal: false, vertical: true)
             Spacer()
             Spacer()
         }

@@ -120,6 +120,8 @@ xcodebuild -project Busu.xcodeproj -scheme Busu -configuration Release \
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist ExportOptions.plist \
   -exportPath .build-export -allowProvisioningUpdates | xcbeautify --quieter
 echo "uploaded build $BUILD, archive kept in Organizer: $ARCHIVE"
+# crash symbolication in Sentry; the token lives in ~/.sentryclirc (`bunx @sentry/cli login`)
+bunx @sentry/cli debug-files upload --org mihais-org-c0 --project busu-ios "$ARCHIVE/dSYMs"
 """
 
 [tasks."ios:lsp"]

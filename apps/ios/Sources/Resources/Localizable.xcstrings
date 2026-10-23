@@ -381,6 +381,17 @@
         }
       }
     },
+    "Copy email address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiază adresa de email"
+          }
+        }
+      }
+    },
     "Crash reports and anonymous usage help me fix and improve Busu. Never your location or who you are." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -871,6 +882,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notificări"
+          }
+        }
+      }
+    },
+    "Notifications are off for Busu. Turn them on in Settings to get the reminder." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificările pentru Busu sunt oprite. Pornește-le din Setări ca să primești reminderul."
           }
         }
       }
