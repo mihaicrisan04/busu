@@ -1,7 +1,8 @@
 # App Store screenshots
 
 Composed from code by `apps/store-shots`: each image is a raw app screen in a
-flat device frame with a headline, rendered at the 6.9" spec. TestFlight
+flat device frame with a headline, rendered at both iPhone sizes App Store
+Connect asks for. TestFlight
 doesn't need them; the App Store submission does.
 
 ## Layout
@@ -9,7 +10,8 @@ doesn't need them; the App Store submission does.
 | Path | What |
 |---|---|
 | `raw/<locale>/<appearance>/NN-slug.png` | raw simulator captures, the composer's input |
-| `ro/`, `en/` | composed store images, the composer's output (overwritten on every render) |
+| `ro/`, `en/` | composed store images at 1320×2868, Dynamic Island (large display) |
+| `ro/medium/`, `en/medium/` | the same images at 1206×2622, Dynamic Island (medium display), **required** |
 | `<locale>/contact-sheet.png` | review aid, **never upload** |
 
 ## Workflow
@@ -21,8 +23,8 @@ doesn't need them; the App Store submission does.
    `lilac`, `trolleybus`, `tram`, all from the landing's brand tokens).
 2. Iterate on copy with `mise run store:preview` (http://localhost:4329 shows
    every slide in both locales; reload after saving).
-3. `mise run store:render` writes `ro/NN-slug.png` and `en/NN-slug.png`,
-   deletes stale PNGs from those folders, and writes both contact sheets. It
+3. `mise run store:render` writes `ro/NN-slug.png` and `en/NN-slug.png` plus
+   their `medium/` copies, deletes stale PNGs from those folders, and writes both contact sheets. It
    fails if the rounded font or a screen is missing, and warns about screens
    narrower than 1320px.
 4. Look at `ro/contact-sheet.png` and `en/contact-sheet.png`.
@@ -34,8 +36,11 @@ doesn't need them; the App Store submission does.
 | Romanian | `ro/` | Romanian (primary) |
 | English | `en/` | English (U.S.) |
 
-Only the 6.9" display slot is required, which is what these are. Staying
-iPhone-only (`TARGETED_DEVICE_FAMILY: 1`) means no iPad screenshots are needed.
+Since 2026 the required slot is **iPhone with Dynamic Island (medium
+display)**: upload `medium/` there, or ASC rejects the files with "File
+Dimensions Invalid". Upload the large set in the Dynamic Island (large display)
+slot (Media Manager → View All Sizes) so Pro Max phones get full resolution.
+Staying iPhone-only (`TARGETED_DEVICE_FAMILY: 1`) means no iPad screenshots are needed.
 
 Rendering uses Playwright's WebKit with the system SF Pro Rounded
 (`/System/Library/Fonts/SFNSRounded.ttf`), so it runs on macOS only.
@@ -43,7 +48,9 @@ Playwright's WebKit doesn't resolve `ui-rounded` on its own.
 
 ## Spec they meet
 
-- 1320×2868 portrait, the valid 6.9" size alongside 1290×2796
+- 1206×2622 (medium) and 1320×2868 (large) portrait; the medium set is a
+  `sips` resample of the large one, same aspect ratio within 0.1%
+  ([specs](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/))
 - sRGB PNG, no alpha channel (flattened after capture)
 - the real app in use, 09:41 status bar, no splash or login frames
 
