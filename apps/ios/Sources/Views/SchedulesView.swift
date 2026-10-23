@@ -63,6 +63,13 @@ struct SchedulesView: View {
                 Text("Schedules")
                     .font(.largeTitle.bold())
                     .frame(maxWidth: .infinity, alignment: .leading)
+                #if DEBUG
+                    .overlay(alignment: .trailing) {
+                        // dev-only: replay the first row's carousel hint
+                        Button("Replay hint", systemImage: "arrow.counterclockwise") { peekTrigger += 1 }
+                            .font(.subheadline.weight(.semibold))
+                    }
+                #endif
                     .padding(.horizontal)
                     .padding(.top, DS.Space.s)
                     .padding(.bottom, DS.Space.s)
