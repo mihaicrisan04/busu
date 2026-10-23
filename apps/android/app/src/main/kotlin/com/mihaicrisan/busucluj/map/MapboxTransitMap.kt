@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -46,8 +47,8 @@ import com.mapbox.maps.extension.compose.annotation.ViewAnnotation
 import com.mapbox.maps.extension.compose.rememberMapState
 import com.mapbox.maps.extension.compose.style.MapStyle
 import com.mapbox.maps.extension.compose.style.MapboxStyleComposable
+import com.mapbox.maps.module.telemetry.MapTelemetryImpl
 import com.mapbox.maps.plugin.PuckBearing
-import com.mapbox.maps.plugin.attribution.attribution
 import com.mapbox.maps.plugin.gestures.OnMapClickListener
 import com.mapbox.maps.plugin.locationcomponent.OnIndicatorAccuracyRadiusChangedListener
 import com.mapbox.maps.plugin.locationcomponent.OnIndicatorPositionChangedListener
@@ -64,6 +65,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.TransitMode
+import com.mihaicrisan.busucluj.feature.map.sheet.clockText
 import com.mihaicrisan.busucluj.map.cluster.Projection
 import com.mihaicrisan.busucluj.map.cluster.ScreenPoint
 import com.mihaicrisan.busucluj.map.cluster.ScreenRect
@@ -76,6 +78,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.log2
 import kotlin.math.pow
+import com.mapbox.maps.plugin.attribution.Attribution as MapboxAttribution
 
 /** Below this latitude span the city-wide stop layer appears. */
 private const val STATION_ZOOM_THRESHOLD = 0.02
@@ -101,6 +104,8 @@ private const val METERS_PER_DP_AT_ZOOM_0 = 78271.517
 
 private fun CameraState.metersPerDp() =
     METERS_PER_DP_AT_ZOOM_0 * cos(Math.toRadians(center.latitude())) / 2.0.pow(zoom)
+
+private val MapboxOptInUrls = setOf(MapboxAttribution.ABOUT_TELEMETRY_URL, MapboxAttribution.GEOFENCING_URL_MARKER)
 
 /** Mapbox's compass rose is a fixed 48dp image; it sits top-right on the same
  *  inset as the floating controls, and [CompassOrnamentClearance] is where a
@@ -143,7 +148,6 @@ fun MapboxTransitMap(
     vehiclePinStyle: VehiclePinStyle = VehiclePinStyle.MINIMAL,
     onCenterHandled: () -> Unit = {},
     onVehicleTap: (Vehicle) -> Unit = {},
-    onStopTap: (PlainStopWithTime) -> Unit = {},
     onStationTap: (PlainStop) -> Unit = {},
     onRegionChange: (MapRegion) -> Unit = {},
     onCameraIdle: () -> Unit = {},
@@ -252,9 +256,13 @@ fun MapboxTransitMap(
     val routeMode = selectionMode ?: TransitMode.BUS
     val stationFill = MaterialTheme.colorScheme.onSurfaceVariant
     val onStationHit by rememberUpdatedState(onStationTap)
+    // a tapped stop on the selected line names itself in a callout; the map
+    // doesn't move and the sheet is left alone, like iOS
+    var calloutStop by remember(routeStops) { mutableStateOf<PlainStopWithTime?>(null) }
     val stationClick = remember(camera, density) {
         object : OnMapClickListener {
             override fun onMapClick(point: Point): Boolean {
+                calloutStop = null
                 val hit = visibleStations.nearestTo(point.toCoordinate(), camera, density) ?: return false
                 onStationHit(hit)
                 return true
@@ -283,7 +291,24 @@ fun MapboxTransitMap(
                         mode = routeMode,
                         active = stop.stopId == selectedStopId,
                         name = stop.stopName,
-                        modifier = Modifier.noRippleClickable { onStopTap(stop) },
+                        modifier = Modifier.noRippleClickable {
+                            calloutStop = stop.takeIf { it.stopId != calloutStop?.stopId }
+                        },
+                    )
+                }
+            }
+        }
+        calloutStop?.let { stop ->
+            key("callout-${stop.stopId}") {
+                MarkerAnnotation(
+                    coordinate = { stop.coordinate },
+                    priority = CALLOUT_PRIORITY,
+                    offsetY = StopCalloutClearance.value * density.toDouble(),
+                ) {
+                    StopCallout(
+                        name = stop.stopName,
+                        time = clockText(stop.arrivalTime),
+                        modifier = Modifier.noRippleClickable { calloutStop = null },
                     )
                 }
             }
@@ -318,8 +343,7 @@ fun MapboxTransitMap(
 
         DisposableMapEffect(Unit) { view ->
             mapView = view
-            view.attribution.getMapAttributionDelegate().telemetry().setUserTelemetryRequestState(false)
-            view.attribution.setCustomAttributionDialogManager(TelemetryFreeAttributionDialog(view.context))
+            MapTelemetryImpl(view.context).setUserTelemetryRequestState(false)
             view.location.updateSettings {
                 enabled = true
                 locationPuck = createDefault2DPuck(true)
@@ -343,8 +367,18 @@ fun MapboxTransitMap(
         mapState = mapState,
         style = style,
         onMapClickListener = stationClick,
+        attribution = {
+            Attribution(
+                // Mapbox's stock dialog minus its telemetry and geofencing opt-ins: both stay off
+                attributionDialog = { attributions, onDismiss, onClick ->
+                    AttributionDialog(attributions.filterNot { it.url in MapboxOptInUrls }, onDismiss, onClick)
+                },
+            )
+        },
+        scaleBar = {},
         compass = {
             Compass(
+                modifier = Modifier.statusBarsPadding(),
                 contentPadding = PaddingValues(top = DS.Space.l, end = DS.Space.l),
                 alignment = Alignment.TopEnd,
                 fadeWhenFacingNorth = false,
@@ -372,6 +406,7 @@ private fun MarkerAnnotation(
     coordinate: () -> Coordinate,
     priority: Long = 0,
     anchor: ViewAnnotationAnchor = ViewAnnotationAnchor.BOTTOM,
+    offsetY: Double = 0.0,
     content: @Composable @UiComposable () -> Unit,
 ) {
     ViewAnnotation(
@@ -381,11 +416,17 @@ private fun MarkerAnnotation(
             allowOverlapWithPuck(true)
             ignoreCameraPadding(true)
             priority(priority)
-            annotationAnchor { anchor(anchor) }
+            annotationAnchor {
+                anchor(anchor)
+                offsetY(offsetY)
+            }
         },
         content = content,
     )
 }
+
+/** A stop callout floats above every marker, the selected bus included. */
+private const val CALLOUT_PRIORITY = 200L
 
 /** The selected bus draws above every other marker, as it does on iOS. */
 private fun VehicleMarker.drawPriority(selectedVehicleId: String?): Long =

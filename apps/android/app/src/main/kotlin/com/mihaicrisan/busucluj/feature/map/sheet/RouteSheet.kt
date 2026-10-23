@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,21 +45,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +62,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
@@ -76,11 +72,15 @@ import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.model.ServiceDay
+import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.design.TransitMode
+import com.mihaicrisan.busucluj.design.labelRes
+import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
+import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.time.ZoneId
@@ -168,7 +168,13 @@ fun RouteSheet(
         ?.takeIf { !isLiveBus }
         ?.let { other -> { selectDirection(other) } }
 
-    LaunchedEffect(selectedStop) { onFocusStop(selectedStop) }
+    LaunchedEffect(selection.routeId) {
+        Telemetry.track(AnalyticsEvent.LineViewed(selection.shortName, presentation.name.lowercase(), liveBus = isLiveBus))
+    }
+    LaunchedEffect(selectedStop) {
+        onFocusStop(selectedStop)
+        if (selectedStop != null) Telemetry.track(AnalyticsEvent.StopViewed(AnalyticsEvent.StopViewOrigin.Line))
+    }
     // Android back grammar: back pops the in-place stop detail before anything
     // closes the sheet (the host owns that layer)
     BackHandler(enabled = selectedStop != null) { selectedStop = null }
@@ -270,21 +276,11 @@ private fun RouteActionBar(
 ) {
     val haptics = LocalHapticFeedback.current
     val dark = Busu.colors.isDark
+    // floats over the content like FABs; the list's bottom padding lets its
+    // last rows scroll clear of the buttons
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            // content dissolves into a sheet-coloured strip, so nothing reads
-            // half-hidden behind the buttons
-            .background(
-                Brush.verticalGradient(
-                    0f to Busu.colors.screen.copy(alpha = 0f),
-                    ActionBarFade / ActionBarStripHeight to Busu.colors.screen,
-                ),
-            )
-            // like a bottom app bar, the strip owns its touches: rows faded
-            // beneath it can't be opened by accident
-            .pointerInput(Unit) {}
-            .padding(top = ActionBarFade)
             .padding(horizontal = DS.Space.l)
             .padding(bottom = DS.Space.l),
         verticalAlignment = Alignment.CenterVertically,
@@ -336,11 +332,8 @@ private fun RouteActionBar(
     }
 }
 
-private const val TitleChevron = "chevron"
-
 private val ActionBarHeight = 48.dp
-private val ActionBarFade = DS.Space.l
-private val ActionBarStripHeight = ActionBarFade + ActionBarHeight + DS.Space.l
+private val ActionBarClearance = ActionBarHeight + DS.Space.l
 
 private val Ink = Color(0xFF1B1030)
 
@@ -418,6 +411,7 @@ private fun RouteContent(
     onScrolledChange: (Boolean) -> Unit,
 ) {
     val listState = rememberLazyListState()
+    val showBuyTickets by rememberUserSettings().showBuyTickets.collectAsStateWithLifecycle(true)
     ReportScrolled(listState, onScrolledChange, dividerKey = TimetableLegendKey)
     val rowHalfHeight = with(LocalDensity.current) { 23.dp.roundToPx() }
     // resolved while the list content is emitted, so sections ahead of the
@@ -490,7 +484,7 @@ private fun RouteContent(
     // tickets lead, then the timetable, the stops rail last; empty
     // sections drop out entirely so they don't leave a gap behind
     val blocks = buildList {
-        add(ticketsBlock)
+        if (showBuyTickets) add(ticketsBlock)
         if (schedule.isNotEmpty()) add(timetableBlock)
         if (stops.isNotEmpty() || isLoading) add(stopsBlock)
     }
@@ -563,7 +557,7 @@ private fun RouteSheetHeader(
         onClose = onClose,
         leading = {
             if (stopName != null) {
-                IconButton(onClick = onBack, modifier = Modifier.padding(start = DS.Space.xs)) {
+                IconButton(onClick = onBack, modifier = Modifier.padding(start = DS.Space.s)) {
                     Icon(
                         painter = painterResource(R.drawable.ic_sheet_arrow_back),
                         contentDescription = stringResource(R.string.sheet_back_to_line),
@@ -607,35 +601,31 @@ private fun DirectionTitle(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
-        val text = title(displayDirection).text()
-        SheetTitle(
-            // the chevron rides inline after the last word, so it reads as part
-            // of the tappable title however the name wraps
-            text = if (canSwitch) {
-                buildAnnotatedString {
-                    append(text)
-                    append(" ")
-                    appendInlineContent(TitleChevron, "▾")
-                }
-            } else {
-                text
-            },
+        // the title wraps over two lines on its own; the chevron keeps a slot at
+        // the end, centred on the title like the line number and the close button
+        Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(DS.Radii.pill))
                 .clickable(enabled = canSwitch, role = Role.DropdownList) { expanded = true },
-            inlineContent = mapOf(
-                TitleChevron to InlineTextContent(
-                    Placeholder(20.sp, 20.sp, PlaceholderVerticalAlign.TextCenter),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_sheet_chevron_down),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                },
-            ),
-        )
+            horizontalArrangement = Arrangement.spacedBy(DS.Space.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val titleLayout = remember { TextLayoutHolder() }
+            SheetTitle(
+                text = title(displayDirection).text(),
+                modifier = Modifier.weight(1f, fill = false).hugLines(titleLayout),
+                color = color,
+                onTextLayout = { titleLayout.result = it },
+            )
+            if (canSwitch) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_sheet_chevron_down),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             directions.forEach { direction ->
                 val selected = direction == displayDirection
@@ -692,7 +682,7 @@ internal fun sheetContentPadding(clearActionBar: Boolean = false) = PaddingValue
     start = DS.Space.l,
     end = DS.Space.l,
     top = DS.Space.s,
-    bottom = if (clearActionBar) ActionBarStripHeight + DS.Space.s else DS.Space.xl,
+    bottom = if (clearActionBar) ActionBarClearance + DS.Space.l else DS.Space.xl,
 )
 
 @PreviewLightDark
@@ -750,10 +740,3 @@ private fun RouteSheetSchedulesPreview() {
         )
     }
 }
-
-private val TransitMode.labelRes: Int
-    get() = when (this) {
-        TransitMode.TRAM -> R.string.mode_tram
-        TransitMode.TROLLEYBUS -> R.string.mode_trolleybus
-        TransitMode.BUS -> R.string.mode_bus
-    }

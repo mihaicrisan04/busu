@@ -4,18 +4,21 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,11 +29,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -42,9 +44,9 @@ import com.mihaicrisan.busucluj.AppGraph
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
+import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
-import com.mihaicrisan.busucluj.data.local.toFavorite
 import com.mihaicrisan.busucluj.feature.map.MapScreen
 import com.mihaicrisan.busucluj.feature.map.MapViewModel
 import com.mihaicrisan.busucluj.feature.map.RouteSelection
@@ -59,6 +61,8 @@ import com.mihaicrisan.busucluj.feature.map.sheet.rememberAnchoredSheetState
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
 import com.mihaicrisan.busucluj.feature.schedules.SchedulesScreen
 import com.mihaicrisan.busucluj.feature.search.SearchScreen
+import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
+import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -98,9 +102,15 @@ fun AppTabHost(
     // canonical bottom-nav back behavior: secondary tabs funnel through the
     // start tab before the system takes over
     BackHandler(enabled = tab != AppTab.Map) { tab = AppTab.Map }
+    LaunchedEffect(Unit) {
+        snapshotFlow { tab }.drop(1).collect { Telemetry.track(AnalyticsEvent.TabViewed(it.name.lowercase())) }
+    }
 
+    // tabs draw under the status bar (the map goes edge to edge); each screen
+    // insets its own top content
     Scaffold(
         modifier = modifier,
+        contentWindowInsets = WindowInsets(0),
         bottomBar = {
             NavigationBar {
                 TabItem(AppTab.Map, AppIcons.Map, R.string.tab_map, tab) { tab = it }
@@ -122,7 +132,6 @@ fun AppTabHost(
                     repository = graph.repository,
                     favorites = favorites,
                     onShowMap = showOnMap,
-                    modifier = Modifier.statusBarsPadding(),
                 )
                 AppTab.Search -> SearchScreen(
                     repository = graph.repository,
@@ -195,13 +204,15 @@ private fun MapTab(
                     initialDirection = state.activeDirection,
                     arrivalsFor = graph.repository::stopArrivals,
                     onToggleFavorite = {
-                        scope.launch {
-                            if (favorites.any { it.routeId == sel.routeId }) {
-                                favoritesDao.remove(sel.routeId)
-                            } else {
-                                selectedRoute?.let { favoritesDao.add(it.toFavorite()) }
-                            }
-                        }
+                        val favorite = FavoriteRoute(
+                            routeId = sel.routeId,
+                            shortName = sel.shortName,
+                            routeColor = sel.routeColorHex,
+                            routeType = sel.routeType,
+                            shapeId = state.bundle?.activeTrip?.shapeId,
+                            addedAt = System.currentTimeMillis(),
+                        )
+                        scope.launch { favoritesDao.toggle(favorite, isFavorite = favorites.any { it.routeId == sel.routeId }) }
                     },
                     onClose = viewModel::clearSelection,
                     onSelectConnectingRoute = viewModel::selectRoute,
@@ -286,5 +297,11 @@ private fun RowScope.TabItem(
         onClick = { onSelect(tab) },
         icon = { Icon(icon, contentDescription = null) },
         label = { Text(stringResource(label)) },
+        // the selected tab in the brand purple, not Material's stock lavender
+        colors = NavigationBarItemDefaults.colors(
+            selectedIconColor = MaterialTheme.colorScheme.primary,
+            selectedTextColor = MaterialTheme.colorScheme.primary,
+            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+        ),
     )
 }

@@ -2,12 +2,12 @@ package com.mihaicrisan.busucluj.feature.map.sheet
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,11 +35,17 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
@@ -47,6 +55,7 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.TransitMode
 import kotlinx.coroutines.delay
 import java.time.LocalTime
+import kotlin.math.ceil
 
 /** Feed route types: 0 tram, 11 trolleybus, everything else a bus. */
 internal fun transitModeOf(routeType: Int): TransitMode = when (routeType) {
@@ -161,14 +170,17 @@ internal fun directionEndpoints(
 internal fun SheetTitle(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurface,
     inlineContent: Map<String, InlineTextContent> = emptyMap(),
+    onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     Text(
         text = text,
         modifier = modifier,
         inlineContent = inlineContent,
+        onTextLayout = onTextLayout,
         style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onSurface,
+        color = color,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
@@ -177,6 +189,28 @@ internal fun SheetTitle(
 @Composable
 internal fun SheetTitle(text: String, modifier: Modifier = Modifier) =
     SheetTitle(AnnotatedString(text), modifier)
+
+/**
+ * A Text's latest layout, kept as a plain field rather than state: the Text's
+ * `onTextLayout` writes it and [hugLines] reads it within the same measure pass.
+ */
+internal class TextLayoutHolder {
+    var result: TextLayoutResult? = null
+}
+
+/**
+ * Shrinks a wrapped Text to its widest line. Compose sizes wrapped text to the
+ * full width it was offered, which strands anything placed after it (the
+ * direction chevron) at the far edge; hugging the lines keeps it beside the words.
+ */
+internal fun Modifier.hugLines(holder: TextLayoutHolder): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val widest = holder.result?.let { text ->
+        (0 until text.lineCount).maxOf { ceil(text.getLineRight(it)).toInt() }
+    }
+    val width = widest?.coerceIn(constraints.minWidth, placeable.width) ?: placeable.width
+    layout(width, placeable.height) { placeable.place(0, 0) }
+}
 
 /**
  * Reports whether [state] has content scrolled under the header, for its
@@ -200,9 +234,21 @@ internal fun ReportScrolled(
     }
 }
 
+/** The sheets' top corner radius — Material 3 Expressive's extra-large-increased. */
+internal val SheetCornerRadius = 32.dp
+
 /**
- * The sheets' pinned header: optional [leading] · [title] · close. A hairline
- * fades in underneath once the content has scrolled under it.
+ * Header inset from the sheet's top and trailing edges. The close button's 48dp
+ * touch box sits this far in, which puts the centre of its 40dp circle
+ * [SheetCornerRadius] from both edges: concentric with the sheet's corner.
+ */
+private val HeaderInset = SheetCornerRadius - 24.dp
+
+/**
+ * The sheets' pinned header: optional [leading] · [title] · close. On a one-line
+ * title all three share one centre line; when the title wraps the close button
+ * stays in the corner. A hairline fades in underneath once the content has
+ * scrolled under it.
  */
 @Composable
 internal fun SheetHeader(
@@ -212,20 +258,32 @@ internal fun SheetHeader(
     title: @Composable RowScope.() -> Unit,
 ) {
     val hairline by animateFloatAsState(if (scrolled) 1f else 0f, tween(150), label = "hairline")
+    val haptics = LocalHapticFeedback.current
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(end = DS.Space.s, top = DS.Space.m, bottom = DS.Space.card),
+                .padding(end = HeaderInset, top = HeaderInset, bottom = DS.Space.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(DS.Space.m),
         ) {
             if (leading != null) leading() else Spacer(Modifier.width(DS.Space.xs))
             title()
-            IconButton(onClick = onClose) {
+            FilledTonalIconButton(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onClose()
+                },
+                modifier = Modifier.align(Alignment.Top),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_sheet_close),
                     contentDescription = stringResource(R.string.sheet_close),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }

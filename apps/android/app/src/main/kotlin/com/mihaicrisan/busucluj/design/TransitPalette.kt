@@ -1,6 +1,7 @@
 package com.mihaicrisan.busucluj.design
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import com.mihaicrisan.busucluj.R
@@ -44,6 +45,15 @@ object TransitPalette {
 @get:DrawableRes
 val TransitMode.iconRes: Int
     get() = if (this == TransitMode.TRAM) R.drawable.ic_mode_tram else R.drawable.ic_mode_bus
+
+/** "Bus", "Trolleybus" or "Tram". */
+@get:StringRes
+val TransitMode.labelRes: Int
+    get() = when (this) {
+        TransitMode.TRAM -> R.string.mode_tram
+        TransitMode.TROLLEYBUS -> R.string.mode_trolleybus
+        TransitMode.BUS -> R.string.mode_bus
+    }
 
 /**
  * The Busu colours that Material 3's scheme has no slot for: the three mode

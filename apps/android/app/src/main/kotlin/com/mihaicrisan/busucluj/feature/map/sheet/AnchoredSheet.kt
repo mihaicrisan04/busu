@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -27,19 +28,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
-import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
-import com.mihaicrisan.busucluj.design.DS
 import kotlin.math.roundToInt
 
 /** The three resting heights, mirroring the iOS detents (peek / medium / large). */
@@ -100,7 +100,7 @@ fun AnchoredSheet(
         SideEffect { state.draggable.updateAnchors(anchors, state.draggable.targetValue) }
 
         val nestedScroll = remember(state) { sheetNestedScroll(state.draggable) }
-        Column(
+        Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -129,25 +129,24 @@ fun AnchoredSheet(
                     flingBehavior = AnchoredDraggableDefaults.flingBehavior(state.draggable),
                 ),
         ) {
-            DragHandle()
-            content()
+            Column(Modifier.fillMaxSize(), content = content)
+            // overlaid rather than stacked, so the header sits as close to the
+            // corner as the close button's concentric inset asks
+            DragHandle(Modifier.align(Alignment.TopCenter))
         }
     }
 }
 
+/** Material 3's drag handle: 32 × 4dp in onSurfaceVariant at 40%. */
 @Composable
-private fun DragHandle() {
+private fun DragHandle(modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier.fillMaxWidth().padding(vertical = DS.Space.s),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(width = 36.dp, height = 4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)),
-        )
-    }
+        modifier
+            .padding(top = 5.dp)
+            .size(width = 32.dp, height = 4.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
+    )
 }
 
 /**
@@ -206,7 +205,7 @@ private suspend fun AnchoredDraggableState<SheetAnchor>.flingSettle(velocity: Fl
 
 private const val SETTLE_VELOCITY_PX = 300f
 
-private val SheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+private val SheetShape = RoundedCornerShape(topStart = SheetCornerRadius, topEnd = SheetCornerRadius)
 private val SheetElevation = 12.dp
 
 @PreviewLightDark
