@@ -22,6 +22,10 @@ Everything needed to ship Busu Cluj to the App Store without failing review, inc
 
 **Still open before submitting:** Tranzy evidence pack (Codex collecting), Sentry dSYMs for build 322, TestFlight smoke test on the iPhone, reviewer-simulation QA (running), consent toggle decision, 24pay logo email, legal copy read-through.
 
+**Deferred until after release (Mihai, 2026-10-23):**
+- Nightly prod Convex backups (cron on the VPS, `convex export`, keep 14 days). Until then the only copy is the pre-launch snapshot in `~/Backups/busu-cluj/`.
+- Tranzy email (licensor logos + Romania/Moldova licence territory): not sent, since the data is published as open data. Availability stays worldwide; the draft is in this session's history if it's ever needed.
+
 ## Enrollment-day audit (2026-10-22)
 
 **Verified today:** Release build + signed archive succeed on Xcode 27.1 (iOS 27 SDK; Apple has required the iOS 26 SDK since 2026-04-28 and will require iOS 27 from April 2027). Release Info.plist points at `api.busu-cluj.app`, `environment=production`, encryption key present, no background modes, `UIRequiredDeviceCapabilities` stays `arm64`. All landing pages return 200 (RO+EN privacy/terms/help) and both backends answer. PostHog project discards IPs (`anonymize_ips`) and the SDK sends `disableGeoIp`.
