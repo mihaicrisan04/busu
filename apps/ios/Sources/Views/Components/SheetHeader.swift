@@ -19,10 +19,11 @@ struct SheetHeader<Leading: View, Title: View, Trailing: View>: View {
                 .lineLimit(2)
                 .minimumScaleFactor(0.85)
             Spacer(minLength: DS.Space.m)
-            GlassRow {
-                HStack(spacing: DS.Space.s) { trailing }
-            }
+            actions.hidden() // holds the width; the visible copy is pinned below
         }
+        // pinned to the top corner, so a two-line title doesn't push the
+        // buttons down: they stay concentric with the sheet's corner
+        .overlay(alignment: .topTrailing) { actions }
         .padding(.horizontal, DS.Space.l)
         .padding(.top, DS.Space.l)
         .padding(.bottom, DS.Space.card)
@@ -31,6 +32,12 @@ struct SheetHeader<Leading: View, Title: View, Trailing: View>: View {
             Hairline()
                 .opacity(scrolled ? 1 : 0)
                 .animation(.easeOut(duration: 0.15), value: scrolled)
+        }
+    }
+
+    private var actions: some View {
+        GlassRow {
+            HStack(spacing: DS.Space.s) { trailing }
         }
     }
 }
