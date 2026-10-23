@@ -105,6 +105,24 @@ export const promos: Promo[] = [
     localized: false,
     scene: { type: "art", art: art("network", { numbers: false, zoom: 0.55 }) },
   },
+  // App Store Connect's header slot also takes 3840 × 1646 (and 5244 × 2950)
+  {
+    kind: "featuring",
+    slug: "header-3840x1646",
+    size: { width: 3840, height: 1646 },
+    scale: 2,
+    localized: false,
+    scene: { type: "art", art: art("network", { numbers: false, zoom: 0.7 }) },
+  },
+  // App Store Connect's search-results slot: 3840 × 2560 or 1920 × 1280 (3:2)
+  {
+    kind: "featuring",
+    slug: "search-3840x2560",
+    size: { width: 3840, height: 2560 },
+    scale: 2,
+    localized: false,
+    scene: { type: "art", art: art("network", { numbers: false, zoom: 0.9 }) },
+  },
   {
     kind: "header",
     slug: "header-16x9",

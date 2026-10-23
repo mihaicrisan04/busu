@@ -108,6 +108,8 @@ art renders once and serves every locale. Every PNG is flattened (no alpha).
 | `promo/event/vinerea-verde-details.png` | 2160×3840 | In-App Event details page, textless | same |
 | `promo/featuring/universal-5244x2950.png` | 5244×2950 | featuring art: no copy, logo or device | only when Apple asks, placed in their PSD template |
 | `promo/featuring/banner-4320x1080.png` | 4320×1080 | Apps tab / product page banner, same rules | same |
+| `promo/featuring/header-3840x1646.png` | 3840×1646 | App Store Connect header image slot (also takes 5244×2950) | ASC promotional artwork → header |
+| `promo/featuring/search-3840x2560.png` | 3840×2560 | App Store Connect search results image slot (also takes 5244×2950 or 1920×1280) | ASC promotional artwork → search results |
 | `promo/header/<locale>/header-16x9.png` | 3840×2160 | icon, tagline and two phones, for landing, social and press | not a store asset |
 | `promo/header/<locale>/header-3x1.png` | 3000×1000 | wide version of the same | not a store asset |
 | `promo/play/<locale>/feature-graphic.png` | 1024×500 | Google Play feature graphic, no device frames | Play Console, at the Android launch |
