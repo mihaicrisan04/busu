@@ -24,7 +24,7 @@ const palettes: Record<Background, { bg: string; fg: string }> = {
   tram: { bg: "var(--color-tram)", fg: "var(--color-paper)" },
 };
 
-const styles = /* css */ `
+export const styles = /* css */ `
   :root {${brandTokens}}
   @font-face {
     font-family: "${FONT_FAMILY}";
@@ -111,15 +111,15 @@ const styles = /* css */ `
 `;
 
 // "\n" in copy forces a line break
-const toHtml = (text: string) =>
+export const toHtml = (text: string) =>
   text
     .replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
     .replaceAll("\n", "<br>");
 
-const phone = (src: string, className = "") =>
+export const phone = (src: string, className = "") =>
   `<div class="phone ${className}"><img src="/assets/${src}" alt="" decoding="sync">${drawIsland ? '<div class="island"></div>' : ""}</div>`;
 
-const page = (title: string, body: string, extraCss = "") =>
+export const page = (title: string, body: string, extraCss = "") =>
   `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>${styles}${extraCss}</style></head><body>${body}</body></html>`;
 
 export function slideHtml(slide: Slide, locale: Locale) {

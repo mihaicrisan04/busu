@@ -2,6 +2,8 @@ import { mkdir, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { type Page, webkit } from "playwright";
 import { PNG } from "pngjs";
+import { promoPath, promos } from "./promo";
+import { viewport } from "./promo-template";
 import { ASSETS_DIR, serve } from "./server";
 import { fileName, locales, slides } from "./slides";
 import { CANVAS, FONT_FAMILY, SHEET_WIDTH } from "./template";
@@ -38,7 +40,7 @@ async function assertReady(page: Page, label: string) {
   );
   for (const { src, width } of images) {
     if (width === 0) throw new Error(`${label}: missing screen ${src}`);
-    if (width < CANVAS.width)
+    if (src?.includes("/raw/") && width < CANVAS.width)
       console.warn(`  ! ${label}: ${src} is only ${width}px wide`);
   }
 }
@@ -97,6 +99,29 @@ try {
     await Bun.write(join(outDir, "contact-sheet.png"), flattenPng(sheet));
     await page.setViewportSize(CANVAS);
     console.log(`  ${locale}/contact-sheet.png`);
+  }
+
+  const promoDir = join(ASSETS_DIR, "promo");
+  await rm(promoDir, { recursive: true, force: true });
+  for (const promo of promos) {
+    const promoPage = await browser.newPage({
+      viewport: viewport(promo),
+      deviceScaleFactor: promo.scale,
+    });
+    for (const locale of promo.localized ? locales : locales.slice(0, 1)) {
+      const name = promoPath(promo, locale);
+      await promoPage.goto(
+        new URL(`/promo/${promo.slug}/${locale}`, server.url).href,
+        { waitUntil: "load" },
+      );
+      await assertReady(promoPage, `promo/${name}`);
+      await Bun.write(
+        join(promoDir, name),
+        flattenPng(await promoPage.screenshot()),
+      );
+      console.log(`  promo/${name}`);
+    }
+    await promoPage.close();
   }
 } finally {
   await browser.close();
