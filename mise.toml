@@ -46,7 +46,7 @@ dir = "{{config_root}}/apps/landing"
 run = "vercel deploy --prod"
 
 [tasks."store:render"]
-description = "Compose the App Store screenshots from apps/store-shots/src/slides.ts"
+description = "Compose the App Store screenshots and promo art (apps/store-shots/src/slides.ts, promo.ts)"
 dir = "{{config_root}}/apps/store-shots"
 run = ["bunx playwright install webkit", "bun run render"]
 
