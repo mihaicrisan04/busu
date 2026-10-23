@@ -1,7 +1,7 @@
 ---
 import "../styles/global.css";
 import type { Locale } from "../i18n";
-import { t } from "../i18n";
+import { APP_STORE_ID, t } from "../i18n";
 import iconVersions from "../icon-versions.json";
 
 interface Props {
@@ -36,6 +36,7 @@ const pageTitle = title ?? s.title;
     <link rel="icon" href={`/favicon.svg?v=${iconVersions["favicon.svg"]}`} sizes="any" type="image/svg+xml" />
     <link rel="apple-touch-icon" href={`/apple-touch-icon.png?v=${iconVersions["apple-touch-icon.png"]}`} />
     <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-itunes-app" content={`app-id=${APP_STORE_ID}`} />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={s.description} />
