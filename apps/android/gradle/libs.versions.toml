@@ -16,6 +16,7 @@ convex = "0.8.0"
 jna = "5.19.1"
 posthog = "3.72.8"
 sentry = "8.61.1"
+sentryGradle = "6.24.0"
 junit = "4.13.2"
 
 [libraries]
@@ -51,3 +52,4 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "room" }
+sentry = { id = "io.sentry.android.gradle", version.ref = "sentryGradle" }

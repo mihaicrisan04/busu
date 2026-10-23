@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    alias(libs.plugins.sentry)
 }
 
 fun loadProperties(name: String): Properties? =
@@ -20,6 +21,11 @@ val keystoreProps = loadProperties("keystore.properties")
 val mapboxToken: String = localProps.getProperty("MAPBOX_ACCESS_TOKEN")?.takeIf { it.isNotBlank() }
     ?: providers.environmentVariable("MAPBOX_ACCESS_TOKEN").orNull
     ?: ""
+// every upload needs a higher versionCode; the commit count only grows, and
+// matches the iOS build number scheme (mise run ios:archive)
+val commitCount: Int = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
+    .standardOutput.asText.get().trim().toInt()
+
 if (mapboxToken.isBlank()) {
     logger.warn("MAPBOX_ACCESS_TOKEN missing (local.properties or env): debug builds will show a blank map")
 }
@@ -32,7 +38,7 @@ android {
         applicationId = "com.mihaicrisan.busucluj"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = commitCount
         versionName = "1.0.0"
 
         buildConfigField("String", "MAPBOX_ACCESS_TOKEN", "\"$mapboxToken\"")
@@ -87,6 +93,21 @@ android {
 
 room {
     schemaDirectory("$projectDir/schemas")
+}
+
+// release builds upload their R8 mapping so Sentry shows readable stack traces;
+// auth comes from sentry-cli's own config (~/.sentryclirc), like ios:archive.
+// Only the mapping: the SDK is declared above and nothing gets auto-instrumented.
+sentry {
+    org.set("mihais-org-c0")
+    projectName.set("busu-android")
+    includeProguardMapping.set(true)
+    autoUploadProguardMapping.set(true)
+    ignoredBuildTypes.set(setOf("debug"))
+    autoInstallation { enabled.set(false) }
+    tracingInstrumentation { enabled.set(false) }
+    includeDependenciesReport.set(false)
+    telemetry.set(false)
 }
 
 val checkReleaseMapboxToken by tasks.registering {

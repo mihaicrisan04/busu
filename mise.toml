@@ -28,6 +28,16 @@ set -e
 $ANDROID_HOME/platform-tools/adb shell am start -n com.mihaicrisan.busucluj.dev/com.mihaicrisan.busucluj.MainActivity
 """
 
+[tasks."android:bundle"]
+description = "Signed release AAB for Google Play (versionCode = commit count); uploads the R8 mapping to Sentry"
+dir = "{{config_root}}/apps/android"
+run = """
+set -eo pipefail
+[ -f keystore.properties ] || { echo "keystore.properties missing: Play only takes AABs signed with the upload key"; exit 1; }
+./gradlew --console=plain :app:bundleRelease
+echo "versionCode $(git rev-list --count HEAD): $(pwd)/app/build/outputs/bundle/release/app-release.aab"
+"""
+
 [tasks."android:emulator"]
 description = "Create (first run) and boot the Busu AVD"
 run = """
