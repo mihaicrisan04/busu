@@ -4,7 +4,9 @@ import { internalMutation } from "./_generated/server";
 import { mirrorRows } from "./sync";
 import { shapeApiValidator } from "./validators/shape";
 
-const PRUNE_BATCH = 4000;
+// Self-hosted prod timed out ("too many system operations") deleting ~2k points
+// in one mutation, so keep each call small.
+const PRUNE_BATCH = 500;
 
 // Each shape in `shapes` must be complete: its stored points are mirrored to
 // exactly these, so a shortened shape loses its old tail.
