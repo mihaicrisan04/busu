@@ -26,8 +26,10 @@ struct SchedulesView: View {
 
     @State private var selected: LineEntry?
     @State private var showNotRunning = false
-    /// Bumped each time the tab appears; the board's first row peeks its carousel.
+    /// Bumped when the board's first row should peek its carousel.
     @State private var peekTrigger = 0
+    @AppStorage("schedules.visits") private var visits = 0
+    @AppStorage("schedules.carouselDiscovered") private var carouselDiscovered = false
 
     var body: some View {
         Group {
@@ -52,7 +54,7 @@ struct SchedulesView: View {
             await vm.loadAll()
         }
         .sensoryFeedback(.selection, trigger: selected?.id)
-        .onAppear { peekTrigger += 1 }
+        .onAppear(perform: countVisit)
     }
 
     private var list: some View {
@@ -92,6 +94,15 @@ struct SchedulesView: View {
         // collapsing the title into a navigation bar
         .topFade()
         .contentShape(.rect)
+    }
+
+    /// Hints on the first visit and every third one after, until a row has
+    /// been swiped — a reminder, not a nag.
+    private func countVisit() {
+        visits += 1
+        if !carouselDiscovered, visits % 3 == 1 {
+            peekTrigger += 1
+        }
     }
 
     private func notRunningToggle(count: Int) -> some View {

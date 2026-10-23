@@ -11,22 +11,23 @@ struct ScheduleRouteRow: View {
     let isLoaded: Bool
     /// Opens the line on the given directionId (the row's current page).
     let onSelect: (Int) -> Void
-    /// Set on the first row of the board; each new value nudges the pager so
-    /// the second direction peeks in, hinting that the row swipes.
+    /// Set on the first row of the board when it should hint; each new value
+    /// nudges the pager so the second direction peeks in, hinting that the row
+    /// swipes.
     var peekTrigger: Int?
 
-    /// The page the pager last settled on (from the scroll offset, not an id,
-    /// so the hint can scroll part of a page without moving it).
-    @State private var page = 0
-    @State private var position = ScrollPosition()
+    @State private var page: Int? = 0
     /// Fractional page position (0 = first page centered, 1 = second), tracked
     /// live so the minutes fade across the whole drag, not just at the edge.
     @State private var scrollProgress: CGFloat = 0
     @State private var pagerWidth: CGFloat = 0
+    @State private var peekOffset: CGFloat = 0
     /// The trigger already played, so scrolling the row back into view doesn't
     /// nudge it again within the same visit.
     @State private var peekedTrigger: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Set by the first swipe on any row; the board stops hinting after that.
+    @AppStorage("schedules.carouselDiscovered") private var carouselDiscovered = false
 
     private var directions: [DirectionSchedule] {
         summary?.directions ?? []
@@ -35,7 +36,7 @@ struct ScheduleRouteRow: View {
     /// The directionId behind the current page (directions may be filtered to the
     /// ones running today, so the page index isn't the directionId).
     private var currentDirectionId: Int {
-        let index = page
+        let index = page ?? 0
         return directions.indices.contains(index) ? directions[index].directionId : 0
     }
 
@@ -88,18 +89,22 @@ struct ScheduleRouteRow: View {
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.paging)
-        .scrollPosition($position)
-        .onScrollPhaseChange { _, phase in
-            if phase == .idle {
-                page = Int(scrollProgress.rounded())
-            }
-        }
+        .scrollPosition(id: $page)
         .scrollIndicators(.hidden)
         .onScrollGeometryChange(for: CGFloat.self) { geo in
             geo.containerSize.width > 0 ? geo.contentOffset.x / geo.containerSize.width : 0
         } action: { _, value in
             scrollProgress = value
         }
+        .onScrollPhaseChange { _, phase in
+            if phase == .interacting {
+                carouselDiscovered = true
+            }
+        }
+        // the hint moves the pager as one piece; unclipped, the next page's
+        // start shows as it slides in (it otherwise sits past the screen edge)
+        .scrollClipDisabled()
+        .offset(x: -peekOffset)
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { pagerWidth = $0 }
         // waits for the summary too: the pager only exists once both directions load
         .task(id: "\(peekTrigger ?? -1)-\(directions.count)") { await peek() }
@@ -113,16 +118,15 @@ struct ScheduleRouteRow: View {
         }
     }
 
-    /// A one-off nudge, about an eighth of a page and back with a spring. It
-    /// scrolls the pager itself, so the whole row moves like a real swipe.
+    /// A one-off nudge, about an eighth of a page and back with a spring.
     private func peek() async {
         guard let peekTrigger, peekTrigger != peekedTrigger, page == 0, !reduceMotion else { return }
         try? await Task.sleep(for: .milliseconds(600))
         guard !Task.isCancelled else { return }
         peekedTrigger = peekTrigger
-        withAnimation(.smooth(duration: 0.25)) { position.scrollTo(x: pagerWidth * 0.12) }
+        withAnimation(.smooth(duration: 0.25)) { peekOffset = pagerWidth * 0.12 }
         try? await Task.sleep(for: .milliseconds(250))
-        withAnimation(.spring(duration: 0.55, bounce: 0.45)) { position.scrollTo(x: 0) }
+        withAnimation(.spring(duration: 0.55, bounce: 0.45)) { peekOffset = 0 }
     }
 
     /// Linear fade with scroll distance: full when this page is centered, gone by
@@ -204,7 +208,7 @@ struct ScheduleRouteRow: View {
         HStack(spacing: 5) {
             ForEach(directions.indices, id: \.self) { i in
                 Circle()
-                    .fill(page == i ? route.color : route.color.opacity(0.3))
+                    .fill((page ?? 0) == i ? route.color : route.color.opacity(0.3))
                     .frame(width: 5, height: 5)
             }
         }
