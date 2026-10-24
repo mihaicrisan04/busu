@@ -54,7 +54,11 @@ fun BusuApp(graph: AppGraph) {
     // not just the device setting enableEdgeToEdge() reads on its own
     val activity = LocalActivity.current as? ComponentActivity
     LaunchedEffect(activity, darkTheme) {
-        val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme }
+        val style = if (darkTheme) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
         activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
