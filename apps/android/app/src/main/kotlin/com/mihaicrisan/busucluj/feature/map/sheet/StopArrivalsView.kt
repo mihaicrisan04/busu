@@ -26,6 +26,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -68,6 +70,7 @@ internal fun StopArrivalsView(
         source(stopId).collect { value = it }
     }
     val listState = rememberLazyListState()
+    val haptics = LocalHapticFeedback.current
     ReportScrolled(listState, onScrolledChange)
     LazyColumn(
         state = listState,
@@ -86,8 +89,14 @@ internal fun StopArrivalsView(
 
             else -> {
                 items(loaded, key = { it.vehicleId }) { arrival ->
-                    ArrivalRow(arrival) { onSelectArrival(arrival) }
-                    HorizontalDivider(thickness = Dp.Hairline, color = MaterialTheme.colorScheme.outline)
+                    // rows slide as buses overtake each other and fade as they come and go
+                    Column(Modifier.animateItem()) {
+                        ArrivalRow(arrival) {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            onSelectArrival(arrival)
+                        }
+                        HorizontalDivider(thickness = Dp.Hairline, color = MaterialTheme.colorScheme.outline)
+                    }
                 }
                 item(key = "arrivals-note") {
                     Text(

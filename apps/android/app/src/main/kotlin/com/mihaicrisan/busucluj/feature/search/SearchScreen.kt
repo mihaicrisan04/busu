@@ -52,7 +52,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -75,7 +74,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,15 +86,21 @@ import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
+import com.mihaicrisan.busucluj.design.ListSectionHeader
+import com.mihaicrisan.busucluj.design.labelRes
+import com.mihaicrisan.busucluj.design.litCard
+import com.mihaicrisan.busucluj.design.topFade
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
 import com.mihaicrisan.busucluj.feature.schedules.LineDetailScreen
 import com.mihaicrisan.busucluj.feature.schedules.color
-import com.mihaicrisan.busucluj.feature.schedules.labelRes
 import com.mihaicrisan.busucluj.feature.schedules.mode
-import kotlin.math.roundToInt
+import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
+import com.mihaicrisan.busucluj.telemetry.Telemetry
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** The only non-digit prefixes Cluj line short names actually use. */
 private val LetterKeys = listOf("B", "M", "N", "P", "S")
@@ -135,9 +139,25 @@ fun SearchScreen(
     val favoriteRoutes = remember(favoriteRows, routes) {
         favoriteRows.mapNotNull { fav -> routes.firstOrNull { it.routeId == fav.routeId } }
     }
+    // a query that stays fruitless for a moment is a line people expect but
+    // can't find — not every keystroke on the way to a real one
+    LaunchedEffect(query, routes.isEmpty(), matches.isEmpty()) {
+        if (query.isEmpty() || routes.isEmpty() || matches.isNotEmpty()) return@LaunchedEffect
+        delay(NO_RESULTS_DELAY_MS)
+        Telemetry.track(AnalyticsEvent.SearchNoResults(query))
+    }
 
     Box(modifier.fillMaxSize().background(Busu.colors.screen)) {
-        SearchContent(query, favoriteRoutes, matches, onSelectLine) { query = it }
+        SearchContent(
+            query = query,
+            favoriteRoutes = favoriteRoutes,
+            matches = matches,
+            onSelectLine = { routeId ->
+                repository.route(routeId)?.let { Telemetry.track(AnalyticsEvent.SearchLineSelected(query, it.shortName)) }
+                onSelectLine(routeId)
+            },
+            onQueryChange = { query = it },
+        )
         AnimatedContent(
             targetState = stack.lastOrNull(),
             transitionSpec = {
@@ -154,7 +174,7 @@ fun SearchScreen(
                     isFavorite = route.routeId in favoriteIds,
                     onToggleFavorite = { shapeId ->
                         scope.launch {
-                            if (route.routeId in favoriteIds) favorites.remove(route.routeId) else favorites.add(route.toFavorite(shapeId))
+                            favorites.toggle(route.toFavorite(shapeId), isFavorite = route.routeId in favoriteIds)
                         }
                     },
                     onSelectRoute = onSelectLine,
@@ -170,7 +190,6 @@ fun SearchScreen(
 private val DialMotion = tween<Float>(DS.Motion.QuickMillis, easing = EaseOut)
 
 /** How far below the top edge results dissolve — roughly the status-bar strip. */
-private val TopFade = 64.dp
 
 private val QueryBarHeight = 48.dp
 
@@ -228,7 +247,7 @@ private fun SearchContent(
     }
 
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).topFade(Busu.colors.screen, TopFade)) {
+        Box(Modifier.weight(1f).topFade(Busu.colors.screen)) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().bottomFade(),
@@ -314,18 +333,6 @@ private fun SearchContent(
             )
         }
     }
-}
-
-/**
- * Rows keep drawing up to the top edge — under the status bar — and dissolve
- * there instead of hard-clipping.
- */
-private fun Modifier.topFade(color: Color, height: Dp): Modifier = drawWithContent {
-    drawContent()
-    drawRect(
-        brush = Brush.verticalGradient(0f to color, 1f to Color.Transparent, endY = height.toPx()),
-        size = Size(size.width, height.toPx()),
-    )
 }
 
 /**
@@ -428,13 +435,7 @@ private fun QueryBar(
 }
 
 private fun LazyListScope.sectionHeader(key: String, titleRes: Int) {
-    item(key = "header-$key") {
-        Text(
-            text = stringResource(titleRes),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    item(key = "header-$key") { ListSectionHeader(stringResource(titleRes)) }
 }
 
 /**
@@ -447,7 +448,7 @@ private fun LazyListScope.lineCards(routes: List<LocalRoute>, section: String, o
     }
 }
 
-/** Tappable line card — coloured number + long name on a flat card surface. */
+/** Tappable line card — coloured number + long name on a lit card surface. */
 @Composable
 private fun LineCard(route: LocalRoute, onClick: () -> Unit) {
     val label = stringResource(R.string.line_card_content_description, route.shortName, route.longName)
@@ -456,6 +457,7 @@ private fun LineCard(route: LocalRoute, onClick: () -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(DS.Radii.card))
             .background(Busu.colors.cardInterior)
+            .litCard()
             .clickable(onClick = onClick)
             .clearAndSetSemantics { contentDescription = label }
             .padding(horizontal = DS.Space.card, vertical = DS.Space.m),
@@ -540,3 +542,5 @@ private fun SearchContentPreview() {
         }
     }
 }
+
+private const val NO_RESULTS_DELAY_MS = 2_000L

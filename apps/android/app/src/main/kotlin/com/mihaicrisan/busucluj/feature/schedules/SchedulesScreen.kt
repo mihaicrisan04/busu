@@ -3,54 +3,67 @@ package com.mihaicrisan.busucluj.feature.schedules
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.res.painterResource
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mihaicrisan.busucluj.BuildConfig
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.model.Departure
+import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.ListSectionHeader
+import com.mihaicrisan.busucluj.design.topFade
+import kotlinx.coroutines.launch
 
 /** A tapped line + the direction its row was showing, so the detail opens on the matching page. */
 @Immutable
@@ -76,8 +89,16 @@ fun SchedulesScreen(
     val haptics = LocalHapticFeedback.current
     var stack by remember { mutableStateOf(emptyList<LineEntry>()) }
     var showNotRunning by rememberSaveable { mutableStateOf(false) }
+    val settings = rememberUserSettings()
+    val scope = rememberCoroutineScope()
+    // bumped when the board's first row should nudge its pager; played once each
+    var peekRequest by remember { mutableIntStateOf(0) }
+    var playedPeek by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(Unit) { viewModel.loadAll() }
+    LaunchedEffect(Unit) {
+        if (settings.countSchedulesVisit()) peekRequest++
+        viewModel.loadAll()
+    }
     BackHandler(enabled = stack.isNotEmpty()) { stack = stack.dropLast(1) }
 
     Box(modifier.fillMaxSize().background(Busu.colors.screen)) {
@@ -93,6 +114,10 @@ fun SchedulesScreen(
                     showNotRunning = !showNotRunning
                 },
                 onRowAppear = viewModel::load,
+                peekRequest = peekRequest.takeIf { it != playedPeek },
+                onPeekPlayed = { playedPeek = peekRequest },
+                onReplayPeek = { peekRequest++ },
+                onCarouselDiscovered = { scope.launch { settings.setCarouselDiscovered() } },
                 onSelect = { route, direction ->
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     stack = stack + LineEntry(route, direction)
@@ -133,21 +158,43 @@ private fun SchedulesList(
     onToggleNotRunning: () -> Unit,
     onRowAppear: (LocalRoute) -> Unit,
     onSelect: (LocalRoute, Int) -> Unit,
+    peekRequest: Int? = null,
+    onPeekPlayed: () -> Unit = {},
+    onReplayPeek: () -> Unit = {},
+    onCarouselDiscovered: () -> Unit = {},
 ) {
-    LazyColumn(contentPadding = PaddingValues(bottom = DS.Space.xl)) {
+    val peekRouteId = (state.favorites.firstOrNull() ?: state.running.firstOrNull())?.route?.routeId
+    val peek = PeekHint(peekRouteId, peekRequest, onPeekPlayed, onCarouselDiscovered)
+    // headerless like Search: rows dissolve under the status bar instead of
+    // collapsing the title into a top app bar
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().topFade(Busu.colors.screen),
+        contentPadding = PaddingValues(
+            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+            bottom = DS.Space.xl,
+        ),
+    ) {
         item(key = "title") {
-            Text(
-                text = stringResource(R.string.schedules_title),
-                style = MaterialTheme.typography.displaySmall,
-                modifier = Modifier.padding(horizontal = DS.Space.l, vertical = DS.Space.m),
-            )
+            Row(
+                modifier = Modifier.padding(start = DS.Space.l, end = DS.Space.s, top = DS.Space.s, bottom = DS.Space.s),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.schedules_title),
+                    style = MaterialTheme.typography.displaySmall,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                if (BuildConfig.DEBUG) {
+                    TextButton(onClick = onReplayPeek) { Text(stringResource(R.string.schedules_debug_replay_hint)) }
+                }
+            }
         }
         if (state.favorites.isNotEmpty()) {
             sectionHeader("favorites", R.string.schedules_favorites)
-            scheduleRows(state.favorites, "fav", nowMinutes, onRowAppear, onSelect)
-            sectionHeader("all", R.string.schedules_all_lines)
+            scheduleRows(state.favorites, "fav", nowMinutes, onRowAppear, onSelect, peek)
         }
-        scheduleRows(state.running, "all", nowMinutes, onRowAppear, onSelect)
+        sectionHeader("all", R.string.schedules_all_lines)
+        scheduleRows(state.running, "all", nowMinutes, onRowAppear, onSelect, peek)
         if (state.notRunning.isNotEmpty()) {
             item(key = "not-running-toggle") {
                 NotRunningToggle(
@@ -158,7 +205,7 @@ private fun SchedulesList(
                 )
             }
             if (showNotRunning) {
-                scheduleRows(state.notRunning, "done", nowMinutes, onRowAppear, onSelect)
+                scheduleRows(state.notRunning, "done", nowMinutes, onRowAppear, onSelect, peek)
             }
         }
     }
@@ -191,19 +238,20 @@ private fun NotRunningToggle(count: Int, expanded: Boolean, onToggle: () -> Unit
 
 private fun LazyListScope.sectionHeader(key: String, titleRes: Int) {
     item(key = "header-$key") {
-        Text(
+        ListSectionHeader(
             text = stringResource(titleRes),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(
-                start = DS.Space.l,
-                end = DS.Space.l,
-                top = DS.Space.l,
-                bottom = DS.Space.s,
-            ),
+            modifier = Modifier.padding(start = DS.Space.l, end = DS.Space.l, top = DS.Space.l, bottom = DS.Space.s),
         )
     }
 }
+
+/** The swipe hint: which row plays it, the pending request, and the callbacks. */
+private class PeekHint(
+    val routeId: Int?,
+    val request: Int?,
+    val onPlayed: () -> Unit,
+    val onDiscovered: () -> Unit,
+)
 
 /**
  * Favourites also appear under "All lines", so a bare routeId would repeat inside
@@ -215,6 +263,7 @@ private fun LazyListScope.scheduleRows(
     nowMinutes: Int,
     onRowAppear: (LocalRoute) -> Unit,
     onSelect: (LocalRoute, Int) -> Unit,
+    peek: PeekHint,
 ) {
     items(rows.size, key = { "$section-${rows[it].route.routeId}" }) { index ->
         val row = rows[index]
@@ -226,6 +275,9 @@ private fun LazyListScope.scheduleRows(
                 isLoaded = row.isLoaded,
                 nowMinutes = nowMinutes,
                 onSelect = { direction -> onSelect(row.route, direction) },
+                peekRequest = peek.request.takeIf { row.route.routeId == peek.routeId },
+                onPeekPlayed = peek.onPlayed,
+                onSwiped = peek.onDiscovered,
             )
             HorizontalDivider(color = Busu.colors.cardBorder)
         }

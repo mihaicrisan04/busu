@@ -31,6 +31,9 @@
             </intent-filter>
         </activity>
 
+        <!-- Telemetry starts Sentry itself, and only after the user opts in -->
+        <meta-data android:name="io.sentry.auto-init" android:value="false" />
+
         <receiver android:name=".notifications.FridayReceiver" android:exported="false" />
         <receiver android:name=".notifications.RearmReceiver" android:exported="false">
             <intent-filter>

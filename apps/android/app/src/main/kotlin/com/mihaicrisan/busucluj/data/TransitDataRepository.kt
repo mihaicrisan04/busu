@@ -1,6 +1,5 @@
 package com.mihaicrisan.busucluj.data
 
-import android.util.Log
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
@@ -12,6 +11,8 @@ import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.local.SyncManager
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.telemetry.Telemetry
+import io.sentry.ITransaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -28,7 +29,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-private const val TAG = "TransitDataRepository"
 private const val RETRY_DELAY_MS = 2_000L
 
 /**
@@ -55,9 +55,11 @@ class TransitDataRepository(
     val allStops: StateFlow<List<PlainStop>> = _allStops.asStateFlow()
 
     private var vehicleJob: Job? = null
+    private var firstBusesTiming: ITransaction? = null
 
     fun start() {
         if (vehicleJob?.isActive != true) {
+            firstBusesTiming = Telemetry.startTiming("first buses on map", operation = "ui.load")
             vehicleJob = scope.launch { collectVehicles() }
         }
         scope.launch {
@@ -77,13 +79,19 @@ class TransitDataRepository(
             try {
                 convex.liveVehicles().collect { result ->
                     result
-                        .onSuccess { _vehicles.value = it }
-                        .onFailure { Log.e(TAG, "live vehicles update failed", it) }
+                        .onSuccess { vehicles ->
+                            _vehicles.value = vehicles
+                            if (vehicles.isNotEmpty()) {
+                                firstBusesTiming?.finish()
+                                firstBusesTiming = null
+                            }
+                        }
+                        .onFailure { Telemetry.report(it, "vehicles.subscribe") }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "live vehicles subscription failed", e)
+                Telemetry.report(e, "vehicles.subscribe")
             }
             delay(RETRY_DELAY_MS)
         }
@@ -94,11 +102,11 @@ class TransitDataRepository(
     fun stopArrivals(stopId: Int): Flow<List<StopArrival>> =
         convex.stopArrivals(stopId)
             .mapNotNull { result ->
-                result.exceptionOrNull()?.let { Log.e(TAG, "stop arrivals update failed", it) }
+                result.exceptionOrNull()?.let { Telemetry.report(it, "stop.arrivals") }
                 result.getOrNull()
             }
             .retryWhen { cause, _ ->
-                Log.e(TAG, "stop arrivals subscription failed", cause)
+                Telemetry.report(cause, "stop.arrivals")
                 delay(RETRY_DELAY_MS)
                 true
             }
@@ -120,7 +128,7 @@ class TransitDataRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "failed to fetch all stops", e)
+            Telemetry.report(e, "stops.fetchAll")
         }
     }
 
@@ -133,7 +141,7 @@ class TransitDataRepository(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Log.e(TAG, "failed to fetch route bundle", e)
+        Telemetry.report(e, "route.bundle")
         null
     }
 
@@ -151,7 +159,7 @@ class TransitDataRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "failed to fetch schedule", e)
+            Telemetry.report(e, "route.schedule")
             return sync.getCachedSchedule(routeShortName)
         }
         if (rows.isEmpty()) return sync.getCachedSchedule(routeShortName)
@@ -169,7 +177,7 @@ class TransitDataRepository(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Log.e(TAG, "failed to fetch day schedules", e)
+        Telemetry.report(e, "schedules.day")
         emptyList()
     }
 
@@ -192,7 +200,7 @@ class TransitDataRepository(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.e(TAG, "failed to fetch stop routes", e)
+                    Telemetry.report(e, "stops.routes")
                 }
             }
             stopIds.mapNotNull { id -> stopRoutesCache[id]?.let { id to it } }.toMap()

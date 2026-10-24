@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    alias(libs.plugins.sentry)
 }
 
 fun loadProperties(name: String): Properties? =
@@ -20,6 +21,11 @@ val keystoreProps = loadProperties("keystore.properties")
 val mapboxToken: String = localProps.getProperty("MAPBOX_ACCESS_TOKEN")?.takeIf { it.isNotBlank() }
     ?: providers.environmentVariable("MAPBOX_ACCESS_TOKEN").orNull
     ?: ""
+// every upload needs a higher versionCode; the commit count only grows, and
+// matches the iOS build number scheme (mise run ios:archive)
+val commitCount: Int = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
+    .standardOutput.asText.get().trim().toInt()
+
 if (mapboxToken.isBlank()) {
     logger.warn("MAPBOX_ACCESS_TOKEN missing (local.properties or env): debug builds will show a blank map")
 }
@@ -32,10 +38,13 @@ android {
         applicationId = "com.mihaicrisan.busucluj"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = commitCount
         versionName = "1.0.0"
 
         buildConfigField("String", "MAPBOX_ACCESS_TOKEN", "\"$mapboxToken\"")
+        // public, write-only client keys, shared by debug and release (tagged by ENVIRONMENT)
+        buildConfigField("String", "POSTHOG_KEY", "\"phc_BES44iWvKUuQfYLGKvstitJjQ7ortUL2JQVxic3d9xj8\"")
+        buildConfigField("String", "SENTRY_DSN", "\"https://ec23ecb5979684b0fe2e3d9aa65a7ea3@o4512277746024448.ingest.de.sentry.io/4512306020941904\"")
     }
 
     signingConfigs {
@@ -86,6 +95,21 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+// release builds upload their R8 mapping so Sentry shows readable stack traces;
+// auth comes from sentry-cli's own config (~/.sentryclirc), like ios:archive.
+// Only the mapping: the SDK is declared above and nothing gets auto-instrumented.
+sentry {
+    org.set("mihais-org-c0")
+    projectName.set("busu-android")
+    includeProguardMapping.set(true)
+    autoUploadProguardMapping.set(true)
+    ignoredBuildTypes.set(setOf("debug"))
+    autoInstallation { enabled.set(false) }
+    tracingInstrumentation { enabled.set(false) }
+    includeDependenciesReport.set(false)
+    telemetry.set(false)
+}
+
 val checkReleaseMapboxToken by tasks.registering {
     val tokenPresent = mapboxToken.isNotBlank()
     doLast {
@@ -115,11 +139,18 @@ dependencies {
 
     implementation(libs.mapbox.maps)
     implementation(libs.mapbox.compose)
+    // already shipped by mapbox-maps; declared to switch Mapbox's own telemetry off
+    implementation(libs.mapbox.telemetry)
     implementation("dev.convex:android-convexmobile:${libs.versions.convex.get()}@aar") {
         isTransitive = true
     }
     // convex pulls JNA 5.14, whose x86_64 libjnidispatch.so isn't 16 KB page aligned
     implementation("${libs.jna.get()}@aar")
+
+    implementation(libs.posthog.android)
+    // core + native crashes; the umbrella artifact would also pull session replay
+    implementation(libs.sentry.android.core)
+    implementation(libs.sentry.android.ndk)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
