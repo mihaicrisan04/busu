@@ -34,6 +34,13 @@ const HEADER_KEYS = [
 
 const TIME_RE = /^\d{1,2}:\d{2}/;
 
+// some files CSV-quote header values ("Disp. Clabucet"), others don't
+function unquote(value: string): string {
+  return /^".*"$/.test(value)
+    ? value.slice(1, -1).replaceAll('""', '"')
+    : value;
+}
+
 // The CSV is 5 `key,value` header lines then one `timeA,timeB` row per
 // departure. Columns are two INDEPENDENT per-terminal departure lists (paired
 // by row only incidentally), so we collect each column separately. Splits on
@@ -50,7 +57,9 @@ export function parseScheduleCsv(csv: string): ParsedSchedule | null {
   for (let i = 0; i < HEADER_KEYS.length; i++) {
     const comma = lines[i].indexOf(",");
     if (comma === -1) return null;
-    header[lines[i].slice(0, comma).trim()] = lines[i].slice(comma + 1).trim();
+    header[lines[i].slice(0, comma).trim()] = unquote(
+      lines[i].slice(comma + 1).trim(),
+    );
   }
   if (!HEADER_KEYS.every((k) => k in header)) return null;
 
