@@ -1,17 +1,18 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { syncJob } from "../sentry";
+import { type SyncResult, syncArgs, syncJob } from "../sentry";
 import { pick, tranzyFetch } from "./lib";
 
 export const fetchTrips = internalAction({
-  args: {},
+  args: syncArgs,
   handler: syncJob(
     "sync-trips",
-    async (ctx): Promise<{ success: boolean; count: number }> => {
-      if (!(await ctx.runQuery(internal.activity.isClientActive, {}))) {
-        console.log("no active clients; disarming realtime crons");
-        await ctx.runMutation(internal.cronManager.deregisterRealtimeCrons, {});
-        return { success: true, count: 0 };
+    async (ctx, scheduled): Promise<SyncResult> => {
+      if (
+        scheduled &&
+        !(await ctx.runQuery(internal.activity.isClientActive, {}))
+      ) {
+        return { outcome: "idle" };
       }
       const trips = await tranzyFetch<
         Array<{
@@ -26,6 +27,10 @@ export const fetchTrips = internalAction({
         }>
       >({ endpoint: "trips" });
 
+      if (trips.length === 0) {
+        return { outcome: "degraded", reason: "empty feed" };
+      }
+
       await ctx.runMutation(internal.trips.updateTrips, {
         trips: pick(trips, [
           "route_id",
@@ -39,7 +44,7 @@ export const fetchTrips = internalAction({
         ]),
       });
 
-      return { success: true, count: trips.length };
+      return { outcome: "accepted", count: trips.length };
     },
   ),
 });

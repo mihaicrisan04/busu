@@ -1,11 +1,11 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { syncJob } from "../sentry";
+import { type SyncResult, syncArgs, syncJob } from "../sentry";
 import { pick, tranzyFetch } from "./lib";
 
 export const fetchStops = internalAction({
-  args: {},
-  handler: syncJob("sync-stops", async (ctx) => {
+  args: syncArgs,
+  handler: syncJob("sync-stops", async (ctx): Promise<SyncResult> => {
     const stops = await tranzyFetch<
       Array<{
         stop_id: number;
@@ -17,6 +17,10 @@ export const fetchStops = internalAction({
         stop_code: string | null;
       }>
     >({ endpoint: "stops" });
+
+    if (stops.length === 0) {
+      return { outcome: "degraded", reason: "empty feed" };
+    }
 
     await ctx.runMutation(internal.stops.updateStops, {
       stops: pick(stops, [
@@ -30,6 +34,6 @@ export const fetchStops = internalAction({
       ]),
     });
 
-    return { success: true, count: stops.length };
+    return { outcome: "accepted", count: stops.length };
   }),
 });

@@ -83,18 +83,33 @@ export function parseScheduleCsv(csv: string): ParsedSchedule | null {
   };
 }
 
-// Fetch + parse one (line, day) CSV. Returns null on 404 (line has no file for
-// that service day — common for weekend files) or any parse/network failure.
+export type ScheduleFetch =
+  | { kind: "ok"; schedule: ParsedSchedule }
+  | { kind: "notFound" }
+  | { kind: "failed"; reason: string };
+
+// covers headers and body: the signal also aborts res.text()
+const FETCH_TIMEOUT_MS = 15_000;
+
+// Fetch + parse one (line, day) CSV. A 404 means the line has no file for that
+// service day (common for weekend files); anything else that isn't a parsable
+// timetable is a failure the caller has to weigh.
 export async function fetchSchedule(
   code: string,
   day: ServiceDay,
-): Promise<ParsedSchedule | null> {
+): Promise<ScheduleFetch> {
   try {
-    const res = await fetch(scheduleCsvUrl(code, day));
-    if (!res.ok) return null;
-    return parseScheduleCsv(await res.text());
-  } catch {
-    return null;
+    const res = await fetch(scheduleCsvUrl(code, day), {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    if (res.status === 404) return { kind: "notFound" };
+    if (!res.ok) return { kind: "failed", reason: `HTTP ${res.status}` };
+    const schedule = parseScheduleCsv(await res.text());
+    return schedule
+      ? { kind: "ok", schedule }
+      : { kind: "failed", reason: "unparsable CSV" };
+  } catch (error) {
+    return { kind: "failed", reason: String(error) };
   }
 }
 

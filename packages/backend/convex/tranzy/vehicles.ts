@@ -1,6 +1,6 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { captureMessage, syncJob } from "../sentry";
+import { type SyncResult, syncArgs, syncJob } from "../sentry";
 import { isFresh } from "../vehicles";
 import { pick, tranzyFetch } from "./lib";
 
@@ -11,14 +11,15 @@ function inServiceHours(now: Date) {
 }
 
 export const fetchVehicles = internalAction({
-  args: {},
+  args: syncArgs,
   handler: syncJob(
     "sync-vehicles",
-    async (ctx): Promise<{ success: boolean; count: number }> => {
-      if (!(await ctx.runQuery(internal.activity.isClientActive, {}))) {
-        console.log("no active clients; disarming realtime crons");
-        await ctx.runMutation(internal.cronManager.deregisterRealtimeCrons, {});
-        return { success: true, count: 0 };
+    async (ctx, scheduled): Promise<SyncResult> => {
+      if (
+        scheduled &&
+        !(await ctx.runQuery(internal.activity.isClientActive, {}))
+      ) {
+        return { outcome: "idle" };
       }
       const vehicles = await tranzyFetch<
         Array<{
@@ -35,6 +36,13 @@ export const fetchVehicles = internalAction({
           wheelchair_accessible: string | null;
         }>
       >({ endpoint: "vehicles" });
+
+      const now = new Date();
+      if (vehicles.length === 0) {
+        return inServiceHours(now)
+          ? { outcome: "degraded", reason: "empty feed" }
+          : { outcome: "accepted", count: 0 };
+      }
 
       await ctx.runMutation(internal.vehicles.updateVehicles, {
         vehicles: pick(vehicles, [
@@ -54,18 +62,14 @@ export const fetchVehicles = internalAction({
 
       // Tranzy can keep answering 200 with frozen positions: every bus then
       // fails the freshness filter and the map empties without any error
-      const now = new Date();
       if (
         inServiceHours(now) &&
         !vehicles.some((v) => isFresh(v.timestamp ?? undefined, now.getTime()))
       ) {
-        await captureMessage(
-          "Tranzy vehicle feed has no fresh positions",
-          "sync-vehicles",
-        );
+        return { outcome: "degraded", reason: "no fresh positions" };
       }
 
-      return { success: true, count: vehicles.length };
+      return { outcome: "accepted", count: vehicles.length };
     },
   ),
 });

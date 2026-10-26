@@ -1,6 +1,6 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { syncJob } from "../sentry";
+import { type SyncResult, syncArgs, syncJob } from "../sentry";
 import { pick, tranzyFetch } from "./lib";
 
 // Points per mutation; whole shapes only, so a batch can overshoot by one shape.
@@ -15,8 +15,8 @@ type ShapePoint = {
 };
 
 export const fetchShapes = internalAction({
-  args: {},
-  handler: syncJob("sync-shapes", async (ctx) => {
+  args: syncArgs,
+  handler: syncJob("sync-shapes", async (ctx): Promise<SyncResult> => {
     const points = pick(
       await tranzyFetch<ShapePoint[]>({ endpoint: "shapes" }),
       [
@@ -28,8 +28,7 @@ export const fetchShapes = internalAction({
       ],
     );
     if (points.length === 0) {
-      console.log("Shapes feed empty; skipping sync");
-      return { success: false, count: 0 };
+      return { outcome: "degraded", reason: "empty feed" };
     }
 
     const byShape = new Map<string, ShapePoint[]>();
@@ -65,6 +64,6 @@ export const fetchShapes = internalAction({
     }
 
     console.log("Shapes sync:", totals);
-    return { success: true, count: points.length, ...totals };
+    return { outcome: "accepted", count: points.length };
   }),
 });
