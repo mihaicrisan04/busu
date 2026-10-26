@@ -61,3 +61,41 @@ Non-blocking edits applied:
 - `realtime-health` suppression bounded to recent failures;
 - string tag value plus a notification check;
 - monitor config added to approvals.
+
+## Round 4: code review of the stack (Codex Sol, xhigh): NOT READY → fixed
+
+80 tests passed. A dev census found no stored contract incompatibility.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | Rollback schemas reject PR 4 fields (`appliedSnapshotAt`, incident fields) | Both rollback schemas declare every table and field the stack writes |
+| 2 | Pending confirmations survive a run in between (truncated → empty → truncated applies) | Confirmable only if the proposal is newer than `syncHealth.lastAttemptStartedAt` (shapes and tables) |
+| 3 | `syncShape` had no stale-run fence; `runStartedAt` was taken after the fetch | `syncShape` skips when `catalog.syncedAt > runStartedAt`; the timestamp is taken before the fetch |
+| 4 | Alternating failure fingerprints re-open incidents every tick | While open: one incident per job, re-notify after 6 h only |
+| 5 | "Displayable" ignored labels and unknown routes | `updateVehicles` counts `onMap` with the `liveVehicles` rules |
+| 6 | One held shape still reported accepted | Any hold → degraded; a mass change is flagged in the reason |
+
+Regression tests were added for each; 85 tests pass, and every stack commit typechecks and tests green on its own.
+
+## Round 5: re-check of the round-4 fixes (Codex Sol, high): NOT READY → fixed
+
+- **Closed:** 1 (rollback schemas), 4 (one incident per job) and 6 (held shapes).
+- **Remaining, all the same root cause.** Runs had no durable order:
+  - a failed health write hid a run in between;
+  - a slow manual run proposed with a timestamp newer than a run that had already finished;
+  - deleting a catalog row removed the shape fence, so an older run could recreate the shape;
+  - duplicate vehicle labels inflated `onMap`.
+- **Fix (3ff17e0):**
+  - `syncHealth.begin` marks every non-idle run's start, and it is mandatory;
+  - every sync write runs `currentRun` and aborts (`superseded`) unless it belongs to the newest run;
+  - a pending change is confirmed only when `observedAt === previousAttemptStartedAt`;
+  - legacy cleanup moves to `removeLegacyShape`;
+  - `updateVehicles` dedupes labels once.
+- **Verification:** 90 tests pass, and both rollback schemas match the final schema.
+
+## Round 6: re-check of run ordering (Codex Sol, high): all four round-5 gaps closed, two should-fixes → fixed
+
+- **Liveness and safety:** probes passed: legacy rows without `previousAttemptStartedAt`, same-millisecond starts, idle trips ticks, and action/mutation clock skew. No way to apply a destructive change out of order was found.
+- **Fixed, P2:** `begin` made an old failure look recent to `realtime-health`. Added `lastOutcomeAt`, set by `record`, and `realtime-health` now uses it.
+- **Fixed, P2:** a superseded scheduled run checked in ok even when the manual run that replaced it failed. It now checks in as error.
+- **Verification:** 90 tests pass, and both rollback schemas match the final schema.

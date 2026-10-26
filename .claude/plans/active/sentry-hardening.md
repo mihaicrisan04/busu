@@ -1,6 +1,6 @@
 # Sentry hardening: sync jobs, alerting, client resilience
 
-> **Status:** in-progress: approved 2026-10-26, preparing PR 1–5 for dev · **Updated:** 2026-10-26
+> **Status:** in-progress: on dev since 2026-10-26 20:16 UTC, watching; prod and PRs pending · **Updated:** 2026-10-26
 
 ## Goal
 
@@ -128,7 +128,7 @@ The component exists so idle realtime crons don't burn function calls, which mat
 
 - The first run creates catalog rows for every feed shape.
 - Legacy points-only shapes without a catalog row are invisible to prune and harmless.
-- **One-off cleanup** (approval), after two full runs: enumerate stored IDs with the investigator's read-only 4-ID sliced walk, then call `removeShape` explicitly for each stored ID with no catalog row. On prod that should be at most the 6 known IDs.
+- **One-off cleanup** (approval), after two full runs: enumerate stored IDs with the investigator's read-only 4-ID sliced walk, then call `removeLegacyShape` for each stored ID with no catalog row. On prod that should be at most the 6 known IDs.
 
 ### Rollout and rollback
 
@@ -255,6 +255,89 @@ Same Rust core (`convex` 0.8.0), with its own `telemetry/Telemetry.kt` and `data
   - Simulator matrix (Mihai runs it): offline launch → restore without relaunch → stops, routes and the open line detail recover.
   - Device (iPhone 13, iOS 27): Low Power Mode, Wi-Fi ↔ cellular, long background, MetricKit delivery.
 - `mise run check` before ending any backend PR.
+
+## Implementation status (2026-10-26)
+
+Worktree `/Users/mihai/.t3/worktrees/busu-cluj/mihai-sentry-hardening`. The stack is local only, not pushed:
+
+| Branch | Commit | Content |
+|---|---|---|
+| `mihai/sync-native-crons` | 95d429c | PR 1 deploy A: outcomes, `syncHealth`, `deleteAllComponentCrons` |
+| | 31f3842 | PR 1 deploy B: `crons.ts`, component unmounted |
+| `mihai/shapes-catalog` | 6a86514 | PR 2 |
+| `mihai/tranzy-contract` | 421031a | PR 3 |
+| `mihai/sync-incidents` | a37ef60 | PR 4 |
+| | 3ff17e0 | PR 4: run ordering (`syncHealth.begin`, superseded writes, back-to-back confirmation) |
+| `mihai/sync-native-crons-rollback` | bf17856 | deploy A + `registerAllSyncCrons({ scheduled: true })` |
+| `mihai/shapes-catalog-rollback` | 4f7a726 | PR 1 minus the prune call |
+| `mihai/ios-convex-resilience` | 1c071f6 | PR 5 (worktree `t3-e432e659`) |
+
+Both rollback schemas declare every table and field the full stack writes, so a rollback deploys over existing rows.
+
+Deviations from the plan text, decided while implementing:
+
+- **Idle runs aren't recorded at all.** Writing `syncHealth` every 20 s while idle bought nothing.
+- **Manual runs skip the activity gate.** `scheduled: false` means a person asked for the run, so a manual `fetchTrips` works on a fresh deployment.
+- **Legacy cleanup is its own mutation.** `removeLegacyShape({ shapeId })` deletes a shape stored before the catalog existed and refuses any shape the catalog tracks.
+- **Runs are ordered by a start marker.** Every non-idle run first calls `syncHealth.begin`, which is mandatory: it sets `lastAttemptStartedAt` and keeps the one before as `previousAttemptStartedAt`.
+  - Every sync write calls `currentRun` and aborts (`superseded`) if a newer run of its job has started; the run then ends idle.
+  - A pending change (shape or table) is confirmed only if `pending.observedAt === previousAttemptStartedAt`, i.e. the run right before proposed it. Empty, failed and crashed runs all break the sequence.
+  - This replaces the vehicles-only snapshot fence and the shape `syncedAt` fences.
+  - Idle realtime ticks don't begin, so they don't count as runs.
+  - `lastOutcomeAt` is the start of the run `lastOutcome` belongs to. `realtime-health` uses it to judge "recently failing", because `begin` moves `lastAttemptStartedAt` ahead before a run has an outcome.
+  - A superseded scheduled run checks in as error: the manual run that replaced it never checks in, so the slot can't claim a success it didn't see.
+- **One incident per realtime job.** While it's open, a failure with different details doesn't open a new incident; it re-notifies only after 6 h, under the original fingerprint.
+- **Vehicles are judged by what the map shows.** The fresh-position check uses `isLive` plus a known route (the same rules as `liveVehicles`), counted by `updateVehicles`.
+- **Contract errors are failures, not degraded runs.** A shape with a fractional sequence now fails the run as a contract error.
+- **Two separate fingerprints:**
+  - the shape fingerprint is SHA-256 over the canonical points;
+  - the table snapshot fingerprint is cyrb53, computed synchronously inside the mutation.
+- **Monitor config ships with the deploy.** The `in_progress` check-in carries `monitor_config`, so the first scheduled run after a deploy updates the Sentry monitor settings. **Dev and prod share them**, so the dev deploy changes prod's thresholds and `max_runtime` too.
+
+### Dev rollout: done 2026-10-26 (approved as "go dev")
+
+- **Deploy A (95d429c):** the component had no crons and nothing pending (realtime had idle-deregistered). `deleteAllComponentCrons` returned `[]`, and the drain check found nothing pending or in progress.
+- **Top of stack (`mihai/sync-incidents`):** deployed at 20:16 UTC; the component was unmounted. The native crons started right away: the realtime jobs went idle, `realtime-health` ran, and `sync-stops` fired at 20:17 (2 inserted, 1 updated, 2 deleted, accepted). Its Sentry `development` check-in arrived ok, and the monitor now shows `max_runtime` 5.
+- **Manual `fetchShapes`, the full-churn load test:** accepted in 38 s. It covered 320 shapes and 120,184 points (4,472 inserted, 34,485 updated, 377 deleted, 0 held). All 320 `syncShape` mutations stayed under 423 ms (average 81 ms), against the < 5 s acceptance bar.
+- **Surprise:** the local `convex codegen` runs had staged a `shapeCatalog.by_shape_id` index on dev. Deploy A removed it and the final deploy re-added it. Codegen against a self-hosted deployment pushes the schema for analysis, so don't point it at prod.
+- **Still to watch on dev:**
+  - two hourly check-ins each for routes, stops and stop-times;
+  - `sync-shapes` at 03:37 UTC;
+  - `realtime-health` and the vehicles/trips `syncHealth` rows while the dev app is open;
+  - BUSU-BACKEND-1 going quiet.
+
+### Dev rollout steps (as run)
+
+All commands run from `packages/backend`.
+
+1. Deploy A, from a checkout at 95d429c:
+   ```sh
+   ./selfhost/env.sh dev bunx convex deploy
+   ```
+2. Clear the component's crons:
+   ```sh
+   ./selfhost/env.sh dev bunx convex run cronManager:deleteAllComponentCrons
+   ```
+3. Verify the drain:
+   ```sh
+   ./selfhost/env.sh dev bunx convex data --component crons crons
+   ./selfhost/env.sh dev bunx convex data --component crons _scheduled_functions --format json
+   ```
+   Expect no crons, and no `pending` or `inProgress` jobs.
+4. Deploy the top of the stack (`mihai/sync-incidents`), which covers deploy B and PR 2–4 at once on dev:
+   ```sh
+   ./selfhost/env.sh dev bunx convex deploy
+   ```
+5. Optionally exercise shapes now instead of waiting for 03:37 UTC (data-mutating on dev):
+   ```sh
+   ./selfhost/env.sh dev bunx convex run tranzy/shapes:fetchShapes
+   ```
+6. Watch:
+   - `./selfhost/env.sh dev bunx convex logs`;
+   - `bunx convex data syncHealth` and `bunx convex data shapeCatalog --limit 5`;
+   - the Sentry dev monitors.
+
+   Acceptance is the "Dev verification" list under Testing.
 
 ## Approvals this plan will need (plan approved 2026-10-26; each action below still needs its own go-ahead)
 
