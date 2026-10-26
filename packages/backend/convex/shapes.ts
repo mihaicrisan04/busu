@@ -1,79 +1,149 @@
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+} from "./_generated/server";
 import { mirrorRows } from "./sync";
-import { shapeApiValidator } from "./validators/shape";
+import { shapePointValidator } from "./validators/shape";
 
-// Self-hosted prod timed out ("too many system operations") deleting ~2k points
-// in one mutation, so keep each call small.
-const PRUNE_BATCH = 500;
+// One shape per mutation, read and written whole: 5k existing + 5k incoming
+// stays far inside the per-transaction limits. The largest shape is ~1.3k.
+export const MAX_SHAPE_POINTS = 5000;
 
-// Each shape in `shapes` must be complete: its stored points are mirrored to
-// exactly these, so a shortened shape loses its old tail.
-export const updateShapes = internalMutation({
+// Destructive changes need two consecutive runs proposing the identical
+// change: a shape absent twice is removed, a shape shrinking below this ratio
+// of its stored points is replaced only when the same geometry comes back.
+const SHRINK_RATIO = 0.7;
+
+type Pending = NonNullable<Doc<"shapeCatalog">["pending"]>;
+
+// A pending change is confirmable only by the very next run: if any run
+// started after the one that proposed it (an empty or failed feed included),
+// syncHealth's last attempt is newer than the proposal and it starts over.
+async function proposedByLastRun(ctx: MutationCtx, pending: Pending) {
+  const health = await ctx.db
+    .query("syncHealth")
+    .withIndex("by_job", (q) => q.eq("job", "sync-shapes"))
+    .unique();
+  return pending.observedAt >= (health?.lastAttemptStartedAt ?? 0);
+}
+
+// Every shape the sync has stored, with any destructive change awaiting
+// confirmation. Prune reads this instead of scanning `shapes`, which costs the
+// whole table on the self-hosted backend.
+export const catalog = internalQuery({
+  args: {},
+  handler: async (ctx): Promise<Doc<"shapeCatalog">[]> =>
+    ctx.db.query("shapeCatalog").collect(),
+});
+
+export const tripShapeIds = internalQuery({
+  args: {},
+  handler: async (ctx): Promise<string[]> => [
+    ...new Set((await ctx.db.query("trips").collect()).map((t) => t.shapeId)),
+  ],
+});
+
+const catalogRow = (ctx: MutationCtx, shapeId: string) =>
+  ctx.db
+    .query("shapeCatalog")
+    .withIndex("by_shape_id", (q) => q.eq("shapeId", shapeId))
+    .unique();
+
+const storedPoints = (ctx: MutationCtx, shapeId: string) =>
+  ctx.db
+    .query("shapes")
+    .withIndex("by_shape_sequence", (q) => q.eq("shapeId", shapeId))
+    .collect();
+
+async function upsertCatalog(
+  ctx: MutationCtx,
+  existing: Doc<"shapeCatalog"> | null,
+  fields: Omit<Doc<"shapeCatalog">, "_id" | "_creationTime">,
+) {
+  if (existing) await ctx.db.patch(existing._id, fields);
+  else await ctx.db.insert("shapeCatalog", fields);
+}
+
+// Mirrors one complete shape from the feed. `fingerprint` hashes its canonical
+// geometry, so a held shrink is applied only if the next run brings the same.
+// A run older than the shape's last sync (an overlapping manual run) writes
+// nothing.
+export const syncShape = internalMutation({
   args: {
-    shapes: v.array(shapeApiValidator),
+    shapeId: v.string(),
+    points: v.array(shapePointValidator),
+    fingerprint: v.string(),
+    runStartedAt: v.number(),
   },
-  handler: async (ctx, { shapes }) => {
-    const counts = { inserted: 0, updated: 0, deleted: 0 };
-    for (const shapeId of new Set(shapes.map((p) => p.shape_id))) {
-      const existing = await ctx.db
-        .query("shapes")
-        .withIndex("by_shape_sequence", (q) => q.eq("shapeId", shapeId))
-        .collect();
-      const result = await mirrorRows(
-        ctx,
-        "shapes",
-        existing,
-        shapes
-          .filter((p) => p.shape_id === shapeId)
-          .map((p) => ({
-            shapeId,
-            shapePtLat: p.shape_pt_lat,
-            shapePtLon: p.shape_pt_lon,
-            shapePtSequence: p.shape_pt_sequence,
-            shapeDistTraveled: p.shape_dist_traveled ?? undefined,
-          })),
-        (row) => row.shapePtSequence,
-      );
-      counts.inserted += result.inserted;
-      counts.updated += result.updated;
-      counts.deleted += result.deleted;
+  handler: async (ctx, { shapeId, points, fingerprint, runStartedAt }) => {
+    const entry = await catalogRow(ctx, shapeId);
+    if (entry && entry.syncedAt > runStartedAt) {
+      return { inserted: 0, updated: 0, deleted: 0, held: false };
     }
-    return counts;
+    const existing = await storedPoints(ctx, shapeId);
+
+    const shrinks = points.length < existing.length * SHRINK_RATIO;
+    const confirmed =
+      entry?.pending?.kind === "shrink" &&
+      entry.pending.fingerprint === fingerprint &&
+      (await proposedByLastRun(ctx, entry.pending));
+    if (shrinks && !confirmed) {
+      await upsertCatalog(ctx, entry, {
+        shapeId,
+        syncedAt: runStartedAt,
+        pending: { kind: "shrink", fingerprint, observedAt: runStartedAt },
+      });
+      return { inserted: 0, updated: 0, deleted: 0, held: true };
+    }
+
+    const counts = await mirrorRows(
+      ctx,
+      "shapes",
+      existing,
+      points.map((point) => ({ shapeId, ...point })),
+      (row) => row.shapePtSequence,
+    );
+    await upsertCatalog(ctx, entry, {
+      shapeId,
+      syncedAt: runStartedAt,
+      pending: undefined,
+    });
+    return { ...counts, held: false };
   },
 });
 
-// Deletes points of shapes missing from the feed. Walks distinct shapeIds via
-// the index (one read per shape, not per point); call until `done`.
-export const pruneShapes = internalMutation({
-  args: {
-    shapeIds: v.array(v.string()),
-  },
-  handler: async (ctx, { shapeIds }) => {
-    const keep = new Set(shapeIds);
-    let deleted = 0;
-    let lastShapeId: string | null = null;
-
-    while (deleted < PRUNE_BATCH) {
-      const after: string | null = lastShapeId;
-      const next: Doc<"shapes"> | null = await ctx.db
-        .query("shapes")
-        .withIndex("by_shape_sequence", (q) =>
-          after === null ? q : q.gt("shapeId", after),
-        )
-        .first();
-      if (!next) return { deleted, done: true };
-      lastShapeId = next.shapeId;
-      if (keep.has(next.shapeId)) continue;
-
-      const points = await ctx.db
-        .query("shapes")
-        .withIndex("by_shape_sequence", (q) => q.eq("shapeId", next.shapeId))
-        .take(PRUNE_BATCH - deleted);
-      for (const point of points) await ctx.db.delete(point._id);
-      deleted += points.length;
+// A catalog shape missing from the feed is marked on its first absence and
+// deleted, points and catalog row together, on the very next. A run older than the
+// shape's last sync is fenced off. Shapes without a catalog row (stored before
+// the catalog existed) are deleted outright: only the one-off cleanup calls
+// this for them.
+export const removeShape = internalMutation({
+  args: { shapeId: v.string(), runStartedAt: v.number() },
+  handler: async (ctx, { shapeId, runStartedAt }) => {
+    const entry = await catalogRow(ctx, shapeId);
+    if (entry) {
+      if (entry.syncedAt >= runStartedAt) return { deleted: 0, held: false };
+      const confirmed =
+        entry.pending?.kind === "remove" &&
+        (await proposedByLastRun(ctx, entry.pending));
+      if (!confirmed) {
+        await ctx.db.patch(entry._id, {
+          pending: {
+            kind: "remove",
+            fingerprint: "absent",
+            observedAt: runStartedAt,
+          },
+        });
+        return { deleted: 0, held: true };
+      }
     }
-    return { deleted, done: false };
+
+    const points = await storedPoints(ctx, shapeId);
+    for (const point of points) await ctx.db.delete(point._id);
+    if (entry) await ctx.db.delete(entry._id);
+    return { deleted: points.length, held: false };
   },
 });

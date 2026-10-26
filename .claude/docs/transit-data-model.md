@@ -160,12 +160,13 @@ changed, and deletes rows whose key left the feed (plus duplicates). Unchanged
 rows are never written, so a sync tick where nothing moved doesn't re-run
 subscribers. An empty feed is treated as an upstream glitch and changes
 nothing. `stopTimes` is keyed by `(tripId, stopSequence)` across the full feed,
-so shortened trips lose their tail. `shapes` batches always carry whole shapes
-and are mirrored per `shapeId` by `shapePtSequence`; `pruneShapes` then deletes
-shapes missing from the feed. Every job is a native cron in `crons.ts`
-(scheduled runs pass `scheduled: true`, which gates the realtime jobs and Sentry
-check-ins), and each run records its outcome in `syncHealth`. To seed a fresh
-deployment manually:
-`bunx convex run tranzy/stops:fetchStops` (likewise `fetchStopTimes`,
+so shortened trips lose their tail. `shapes` syncs one whole shape per
+mutation (`syncShape`) and lists stored shapes in `shapeCatalog`, so nothing
+scans the ~120k-point table. A shape absent from the feed, or shrinking below
+70% of its stored points, changes only when two consecutive runs agree.
+Every job is a native cron in `crons.ts` (scheduled runs pass
+`scheduled: true`, which gates the realtime jobs and Sentry check-ins), and
+each run records its outcome in `syncHealth`. To seed a fresh deployment
+manually: `bunx convex run tranzy/stops:fetchStops` (likewise `fetchStopTimes`,
 `fetchAgencies`, `fetchRoutes`, `fetchTrips`, `fetchShapes`) — **data-mutating,
 needs explicit user approval per CLAUDE.md.**

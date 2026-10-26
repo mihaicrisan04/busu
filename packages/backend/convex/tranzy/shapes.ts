@@ -1,10 +1,8 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
 import { type SyncResult, syncArgs, syncJob } from "../sentry";
+import { MAX_SHAPE_POINTS } from "../shapes";
 import { pick, tranzyFetch } from "./lib";
-
-// Points per mutation; whole shapes only, so a batch can overshoot by one shape.
-const BATCH_SIZE = 2000;
 
 type ShapePoint = {
   shape_id: string;
@@ -14,9 +12,60 @@ type ShapePoint = {
   shape_dist_traveled?: number | null;
 };
 
+// More than this share of stored shapes changing destructively in one run is
+// flagged as a mass change, though each one still needs a second identical run.
+const MASS_CHANGE_RATIO = 0.25;
+
+// Returns why the feed can't be trusted, or null. Nothing is written for a
+// rejected feed.
+function feedProblem(byShape: Map<string, ShapePoint[]>): string | null {
+  for (const [shapeId, points] of byShape) {
+    if (!shapeId) return "a point without shape_id";
+    if (points.length > MAX_SHAPE_POINTS) {
+      return `${shapeId} has ${points.length} points`;
+    }
+    const sequences = new Set<number>();
+    for (const p of points) {
+      if (!Number.isInteger(p.shape_pt_sequence)) {
+        return `${shapeId} has a non-integer sequence`;
+      }
+      if (sequences.has(p.shape_pt_sequence)) {
+        return `${shapeId} repeats sequence ${p.shape_pt_sequence}`;
+      }
+      sequences.add(p.shape_pt_sequence);
+      if (
+        !(Math.abs(p.shape_pt_lat) <= 90) ||
+        !(Math.abs(p.shape_pt_lon) <= 180)
+      ) {
+        return `${shapeId} has an invalid coordinate`;
+      }
+    }
+  }
+  return null;
+}
+
+// SHA-256 over the points sorted by sequence, one `sequence|lat|lon|dist`
+// line each, so the same geometry always hashes the same.
+async function fingerprint(points: ShapePoint[]): Promise<string> {
+  const canonical = points
+    .map(
+      (p) =>
+        `${p.shape_pt_sequence}|${p.shape_pt_lat}|${p.shape_pt_lon}|${p.shape_dist_traveled ?? ""}`,
+    )
+    .join("\n");
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(canonical),
+  );
+  return [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 export const fetchShapes = internalAction({
   args: syncArgs,
   handler: syncJob("sync-shapes", async (ctx): Promise<SyncResult> => {
+    const runStartedAt = Date.now();
     const points = pick(
       await tranzyFetch<ShapePoint[]>({ endpoint: "shapes" }),
       [
@@ -37,33 +86,58 @@ export const fetchShapes = internalAction({
       if (shapePoints) shapePoints.push(point);
       else byShape.set(point.shape_id, [point]);
     }
+    const problem = feedProblem(byShape);
+    if (problem) return { outcome: "degraded", reason: problem };
 
-    const totals = { inserted: 0, updated: 0, deleted: 0 };
-    let batch: ShapePoint[] = [];
-    const flush = async () => {
-      const result = await ctx.runMutation(internal.shapes.updateShapes, {
-        shapes: batch,
+    const catalog = await ctx.runQuery(internal.shapes.catalog, {});
+    const totals = { inserted: 0, updated: 0, deleted: 0, held: 0 };
+
+    for (const [shapeId, shapePoints] of byShape) {
+      shapePoints.sort((a, b) => a.shape_pt_sequence - b.shape_pt_sequence);
+      const result = await ctx.runMutation(internal.shapes.syncShape, {
+        shapeId,
+        points: shapePoints.map((p) => ({
+          shapePtSequence: p.shape_pt_sequence,
+          shapePtLat: p.shape_pt_lat,
+          shapePtLon: p.shape_pt_lon,
+          shapeDistTraveled: p.shape_dist_traveled ?? undefined,
+        })),
+        fingerprint: await fingerprint(shapePoints),
+        runStartedAt,
       });
       totals.inserted += result.inserted;
       totals.updated += result.updated;
       totals.deleted += result.deleted;
-      batch = [];
-    };
-    for (const shapePoints of byShape.values()) {
-      batch.push(...shapePoints);
-      if (batch.length >= BATCH_SIZE) await flush();
+      if (result.held) totals.held++;
     }
-    if (batch.length > 0) await flush();
 
-    for (let done = false; !done; ) {
-      const result = await ctx.runMutation(internal.shapes.pruneShapes, {
-        shapeIds: [...byShape.keys()],
+    for (const { shapeId } of catalog) {
+      if (byShape.has(shapeId)) continue;
+      const result = await ctx.runMutation(internal.shapes.removeShape, {
+        shapeId,
+        runStartedAt,
       });
       totals.deleted += result.deleted;
-      done = result.done;
+      if (result.held) totals.held++;
     }
 
-    console.log("Shapes sync:", totals);
+    const tripShapes = await ctx.runQuery(internal.shapes.tripShapeIds, {});
+    const uncovered = tripShapes.filter((id) => !byShape.has(id));
+    if (uncovered.length > 0) {
+      console.warn(
+        `${uncovered.length} trip shapes missing from the feed: ${uncovered.slice(0, 10).join(", ")}`,
+      );
+    }
+    console.log("Shapes sync:", { shapes: byShape.size, ...totals });
+
+    if (totals.held > 0) {
+      const mass = totals.held > catalog.length * MASS_CHANGE_RATIO;
+      return {
+        outcome: "degraded",
+        reason: `${totals.held} of ${catalog.length} shapes held until the next run confirms${mass ? " (mass change)" : ""}`,
+        count: points.length,
+      };
+    }
     return { outcome: "accepted", count: points.length };
   }),
 });

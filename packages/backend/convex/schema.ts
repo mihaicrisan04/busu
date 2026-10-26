@@ -60,6 +60,20 @@ export default defineSchema({
     .index("by_shape_id", ["shapeId"])
     .index("by_shape_sequence", ["shapeId", "shapePtSequence"]),
 
+  // one row per shape the sync stores (see shapes.ts); `pending` is a
+  // destructive change waiting for a second identical observation
+  shapeCatalog: defineTable({
+    shapeId: v.string(),
+    syncedAt: v.number(),
+    pending: v.optional(
+      v.object({
+        kind: v.union(v.literal("remove"), v.literal("shrink")),
+        fingerprint: v.string(),
+        observedAt: v.number(),
+      }),
+    ),
+  }).index("by_shape_id", ["shapeId"]),
+
   stops: defineTable({
     stopId: v.number(),
     stopName: v.string(),

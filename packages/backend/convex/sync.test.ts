@@ -20,13 +20,6 @@ const vehicle = (label: string | null, latitude: number) => ({
   wheelchair_accessible: null,
 });
 
-const point = (shapeId: string, seq: number, lat = 46.77) => ({
-  shape_id: shapeId,
-  shape_pt_lat: lat,
-  shape_pt_lon: 23.6,
-  shape_pt_sequence: seq,
-});
-
 describe("updateVehicles", () => {
   test("skips unchanged rows, patches moved ones, deletes departed ones", async () => {
     const t = convexTest(schema, modules);
@@ -93,29 +86,5 @@ describe("liveVehicles", () => {
     });
     const live = await t.query(api.queries.liveVehicles, {});
     expect(live.map((v) => v.label)).toEqual(["fresh"]);
-  });
-});
-
-describe("shapes sync", () => {
-  test("mirrors each shape's points and prunes shapes gone from the feed", async () => {
-    const t = convexTest(schema, modules);
-    await t.mutation(internal.shapes.updateShapes, {
-      shapes: [point("a", 1), point("a", 2), point("a", 3), point("b", 1)],
-    });
-
-    expect(
-      await t.mutation(internal.shapes.updateShapes, {
-        shapes: [point("a", 1), point("a", 2, 46.8)],
-      }),
-    ).toEqual({ inserted: 0, updated: 1, deleted: 1 });
-    expect(
-      await t.mutation(internal.shapes.pruneShapes, { shapeIds: ["a"] }),
-    ).toEqual({ deleted: 1, done: true });
-
-    const rows = await t.run((ctx) => ctx.db.query("shapes").collect());
-    expect(rows.map((r) => [r.shapeId, r.shapePtSequence])).toEqual([
-      ["a", 1],
-      ["a", 2],
-    ]);
   });
 });
