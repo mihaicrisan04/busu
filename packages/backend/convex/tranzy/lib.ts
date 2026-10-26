@@ -119,74 +119,146 @@ export function mapFeed<T>(
   return rows;
 }
 
-type TranzyFetchOptions = {
-  endpoint: string;
-  requiresAgency?: boolean;
-};
+// Tranzy answered, but not usefully: 5xx, 429 (quota or burst), a network
+// error or a timeout. Worth retrying, and worth an alert only if it persists.
+export class TranzyUpstreamError extends Error {
+  readonly quota: boolean;
+  readonly retryable: boolean;
+  readonly retryAfterMs: number | null;
 
-// Tranzy caps bursts at 5 requests/second. Without a retry a throttled tick is
-// lost outright, since the fetch actions let the error propagate and the cron
-// simply doesn't run again until its next slot.
-const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
-const BACKOFF_MS = [500, 1500];
-
-async function fetchWithBackoff(
-  url: string,
-  headers: Record<string, string>,
-): Promise<Response> {
-  for (let attempt = 0; ; attempt++) {
-    const response = await fetch(url, { headers });
-
-    const outOfRetries = attempt >= BACKOFF_MS.length;
-    if (
-      response.ok ||
-      outOfRetries ||
-      !RETRYABLE_STATUSES.has(response.status)
-    ) {
-      return response;
-    }
-
-    const retryAfterSecs = Number(response.headers.get("retry-after"));
-    const waitMs =
-      retryAfterSecs > 0 ? retryAfterSecs * 1000 : BACKOFF_MS[attempt];
-    await new Promise((resolve) => setTimeout(resolve, waitMs));
+  constructor(
+    readonly endpoint: string,
+    detail: string,
+    {
+      quota = false,
+      retryable = true,
+      retryAfterMs = null as number | null,
+    } = {},
+  ) {
+    super(`Tranzy ${endpoint}: ${detail}`);
+    this.name = "TranzyUpstreamError";
+    this.quota = quota;
+    this.retryable = retryable;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
-export async function tranzyFetch(
-  options: TranzyFetchOptions,
+// Our side is wrong: missing env, a rejected key (401/403) or a bad endpoint
+// (404). Retrying can't help.
+export class TranzyConfigError extends Error {
+  constructor(
+    readonly endpoint: string,
+    detail: string,
+  ) {
+    super(`Tranzy ${endpoint}: ${detail}`);
+    this.name = "TranzyConfigError";
+  }
+}
+
+type TranzyFetchOptions = {
+  endpoint: string;
+  requiresAgency?: boolean;
+  // total budget across attempts, body reads included
+  deadlineMs: number;
+  retries: number;
+};
+
+// Realtime jobs fit in their 20s slot; static jobs can afford patience
+export const VEHICLES_FETCH = { deadlineMs: 12_000, retries: 1 };
+export const TRIPS_FETCH = { deadlineMs: 60_000, retries: 2 };
+export const STATIC_FETCH = { deadlineMs: 120_000, retries: 2 };
+
+const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+const CONFIG_STATUSES = new Set([401, 403, 404]);
+const BACKOFF_MS = [500, 1500];
+
+// Retry-After is either seconds or an HTTP date
+function retryAfterMs(response: Response): number | null {
+  const header = response.headers.get("retry-after");
+  if (!header) return null;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(header);
+  return Number.isNaN(date) ? null : Math.max(0, date - Date.now());
+}
+
+function env(name: string, endpoint: string): string {
+  const value = process.env[name];
+  if (!value) throw new TranzyConfigError(endpoint, `${name} is not set`);
+  return value;
+}
+
+async function request(
+  endpoint: string,
+  url: string,
+  headers: Record<string, string>,
+  deadline: number,
 ): Promise<unknown> {
-  const tranzyBaseUrl = process.env.TRANZY_API_BASE_URL;
-  const apiKey = process.env.TRANZY_API_KEY;
-  const agencyId = process.env.TRANZY_AGENCY_ID;
-
-  if (!apiKey) {
-    throw new Error("TRANZY_API_KEY environment variable not set");
-  }
-  if (!tranzyBaseUrl) {
-    throw new Error("TRANZY_API_BASE_URL environment variable not set");
-  }
-  if (options.requiresAgency !== false && !agencyId) {
-    throw new Error("TRANZY_AGENCY_ID environment variable not set");
+  // one signal for headers and body: a stalled body can't outlive the deadline
+  const signal = AbortSignal.timeout(Math.max(1, deadline - Date.now()));
+  let response: Response;
+  try {
+    response = await fetch(url, { headers, signal });
+  } catch (cause) {
+    throw new TranzyUpstreamError(endpoint, `request failed: ${cause}`);
   }
 
-  const url = `${tranzyBaseUrl}/${options.endpoint}`;
+  const { status } = response;
+  if (CONFIG_STATUSES.has(status)) {
+    throw new TranzyConfigError(endpoint, `HTTP ${status}`);
+  }
+  if (!response.ok) {
+    throw new TranzyUpstreamError(endpoint, `HTTP ${status}`, {
+      quota: status === 429,
+      retryable: RETRYABLE_STATUSES.has(status),
+      retryAfterMs: retryAfterMs(response),
+    });
+  }
+
+  let text: string;
+  try {
+    text = await response.text();
+  } catch (cause) {
+    throw new TranzyUpstreamError(endpoint, `body read failed: ${cause}`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new TranzyContractError(endpoint, "response", "is not JSON");
+  }
+}
+
+export async function tranzyFetch({
+  endpoint,
+  requiresAgency = true,
+  deadlineMs,
+  retries,
+}: TranzyFetchOptions): Promise<unknown> {
+  const url = `${env("TRANZY_API_BASE_URL", endpoint)}/${endpoint}`;
   const headers: Record<string, string> = {
-    "X-API-KEY": apiKey,
+    "X-API-KEY": env("TRANZY_API_KEY", endpoint),
     Accept: "application/json",
   };
-
-  if (options.requiresAgency !== false && agencyId) {
-    headers["X-Agency-Id"] = agencyId;
+  if (requiresAgency) {
+    headers["X-Agency-Id"] = env("TRANZY_AGENCY_ID", endpoint);
   }
 
-  const response = await fetchWithBackoff(url, headers);
-
-  if (!response.ok) {
-    throw new Error(
-      `Tranzy API error (${options.endpoint}): ${response.status} ${response.statusText}`,
-    );
+  const deadline = Date.now() + deadlineMs;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await request(endpoint, url, headers, deadline);
+    } catch (error) {
+      if (
+        !(error instanceof TranzyUpstreamError) ||
+        !error.retryable ||
+        attempt >= retries
+      ) {
+        throw error;
+      }
+      const backoff = BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)];
+      const waitMs = error.retryAfterMs ?? backoff * (0.5 + Math.random());
+      if (Date.now() + waitMs >= deadline) throw error;
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
   }
-
-  return response.json();
 }

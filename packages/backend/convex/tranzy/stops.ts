@@ -1,12 +1,13 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { type SyncResult, syncArgs, syncJob } from "../sentry";
+import { type SyncResult, syncArgs, syncJob } from "../syncJob";
 import {
   int,
   mapFeed,
   num,
   oneOf,
   orNull,
+  STATIC_FETCH,
   str,
   strOrNull,
   tranzyFetch,
@@ -22,7 +23,7 @@ export const fetchStops = internalAction({
   handler: syncJob("sync-stops", async (ctx): Promise<SyncResult> => {
     const stops = mapFeed(
       "stops",
-      await tranzyFetch({ endpoint: "stops" }),
+      await tranzyFetch({ endpoint: "stops", ...STATIC_FETCH }),
       (s) => ({
         stop_id: int(s.stop_id, "stop_id"),
         stop_name: str(s.stop_name, "stop_name"),

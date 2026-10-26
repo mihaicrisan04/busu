@@ -1,6 +1,7 @@
 import type { WithoutSystemFields } from "convex/server";
 import type { Doc, Id, TableNames } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
+import { healthRow, patchHealth } from "./syncHealth";
 import type { SyncJob } from "./syncSchedules";
 
 type Row<T extends TableNames> = WithoutSystemFields<Doc<T>>;
@@ -68,10 +69,7 @@ export async function mirrorSnapshot<T extends TableNames>(
 ) {
   const incoming = new Set(rows.map(key));
   const deleted = existing.map(key).filter((k) => !incoming.has(k));
-  const health = await ctx.db
-    .query("syncHealth")
-    .withIndex("by_job", (q) => q.eq("job", job))
-    .unique();
+  const health = await healthRow(ctx, job);
 
   if (deleted.length > existing.length * MAX_UNCONFIRMED_DELETE_RATIO) {
     const fingerprint = hash(
@@ -84,17 +82,9 @@ export async function mirrorSnapshot<T extends TableNames>(
       pending?.fingerprint === fingerprint &&
       pending.observedAt >= (health?.lastAttemptStartedAt ?? 0);
     if (!confirmed) {
-      const pendingDestructive = { fingerprint, observedAt: Date.now() };
-      if (health) await ctx.db.patch(health._id, { pendingDestructive });
-      else {
-        await ctx.db.insert("syncHealth", {
-          job,
-          lastAttemptStartedAt: 0,
-          lastOutcome: "degraded",
-          consecutiveFailures: 0,
-          pendingDestructive,
-        });
-      }
+      await patchHealth(ctx, job, {
+        pendingDestructive: { fingerprint, observedAt: Date.now() },
+      });
       return {
         inserted: 0,
         updated: 0,

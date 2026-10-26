@@ -1,14 +1,18 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { type SyncResult, syncArgs, syncJob } from "../sentry";
-import { int, mapFeed, str, strOrNull, tranzyFetch } from "./lib";
+import { type SyncResult, syncArgs, syncJob } from "../syncJob";
+import { int, mapFeed, STATIC_FETCH, str, strOrNull, tranzyFetch } from "./lib";
 
 export const fetchAgencies = internalAction({
   args: syncArgs,
   handler: syncJob("sync-agencies", async (ctx): Promise<SyncResult> => {
     const agencies = mapFeed(
       "agency",
-      await tranzyFetch({ endpoint: "agency", requiresAgency: false }),
+      await tranzyFetch({
+        endpoint: "agency",
+        requiresAgency: false,
+        ...STATIC_FETCH,
+      }),
       (a) => ({
         agency_id: int(a.agency_id, "agency_id"),
         agency_name: str(a.agency_name, "agency_name"),

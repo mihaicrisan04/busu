@@ -1,7 +1,7 @@
 import { internalQuery, mutation } from "./_generated/server";
 
 // how long after the last heartbeat the realtime sync jobs keep fetching
-const IDLE_MS = 5 * 60_000;
+export const CLIENT_IDLE_MS = 5 * 60_000;
 
 // clients call this on app-foreground and every ~60s while active
 export const heartbeat = mutation({
@@ -16,7 +16,7 @@ export const heartbeat = mutation({
       });
       return null;
     }
-    const wasIdle = now - existing.lastSeenAt >= IDLE_MS;
+    const wasIdle = now - existing.lastSeenAt >= CLIENT_IDLE_MS;
     await ctx.db.patch(existing._id, {
       lastSeenAt: now,
       activatedAt: wasIdle
@@ -31,6 +31,8 @@ export const isClientActive = internalQuery({
   args: {},
   handler: async (ctx): Promise<boolean> => {
     const activity = await ctx.db.query("clientActivity").first();
-    return activity !== null && Date.now() - activity.lastSeenAt < IDLE_MS;
+    return (
+      activity !== null && Date.now() - activity.lastSeenAt < CLIENT_IDLE_MS
+    );
   },
 });

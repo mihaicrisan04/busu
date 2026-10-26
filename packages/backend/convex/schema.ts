@@ -149,6 +149,14 @@ export default defineSchema({
     pendingDestructive: v.optional(
       v.object({ fingerprint: v.string(), observedAt: v.number() }),
     ),
+    // realtime jobs only: an open incident notifies on open, every 6h and on
+    // recovery; everything in between is a diagnostic
+    incidentOpen: v.optional(v.boolean()),
+    incidentClass: v.optional(v.string()),
+    incidentFingerprint: v.optional(v.array(v.string())),
+    lastNotifiedAt: v.optional(v.number()),
+    // sync-vehicles only: fetch start of the snapshot last written
+    appliedSnapshotAt: v.optional(v.number()),
   }).index("by_job", ["job"]),
 
   // landing page email waitlist (apps/landing); missing platform = "ios"

@@ -1,6 +1,6 @@
 import { cronJobs } from "convex/server";
 import { internal } from "./_generated/api";
-import { STATIC_CRONSPECS } from "./syncSchedules";
+import { STATIC_JOBS } from "./syncSchedules";
 
 // Intervals are bounded by the Tranzy quota of 5000 requests/day per key, not
 // by what the UI could use: vehicles at 20s alone is 4320/day. The realtime
@@ -25,38 +25,46 @@ crons.interval(
 
 crons.cron(
   "sync-routes",
-  STATIC_CRONSPECS["sync-routes"],
+  STATIC_JOBS["sync-routes"].cronspec,
   internal.tranzy.routes.fetchRoutes,
   scheduled,
 );
 crons.cron(
   "sync-stops",
-  STATIC_CRONSPECS["sync-stops"],
+  STATIC_JOBS["sync-stops"].cronspec,
   internal.tranzy.stops.fetchStops,
   scheduled,
 );
 crons.cron(
   "sync-stop-times",
-  STATIC_CRONSPECS["sync-stop-times"],
+  STATIC_JOBS["sync-stop-times"].cronspec,
   internal.tranzy.stopTimes.fetchStopTimes,
   scheduled,
 );
 crons.cron(
   "sync-shapes",
-  STATIC_CRONSPECS["sync-shapes"],
+  STATIC_JOBS["sync-shapes"].cronspec,
   internal.tranzy.shapes.fetchShapes,
   scheduled,
 );
 crons.cron(
   "sync-agencies",
-  STATIC_CRONSPECS["sync-agencies"],
+  STATIC_JOBS["sync-agencies"].cronspec,
   internal.tranzy.agencies.fetchAgencies,
   scheduled,
 );
 crons.cron(
   "sync-schedules",
-  STATIC_CRONSPECS["sync-schedules"],
+  STATIC_JOBS["sync-schedules"].cronspec,
   internal.ctp.schedules.fetchSchedules,
+  scheduled,
+);
+
+// owns "realtime jobs not running" (see realtimeHealth.ts)
+crons.interval(
+  "realtime-health",
+  { minutes: 5 },
+  internal.realtimeHealth.check,
   scheduled,
 );
 

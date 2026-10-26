@@ -1,7 +1,7 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { type SyncResult, syncArgs, syncJob } from "../sentry";
-import { int, mapFeed, oneOf, str, tranzyFetch } from "./lib";
+import { type SyncResult, syncArgs, syncJob } from "../syncJob";
+import { int, mapFeed, oneOf, STATIC_FETCH, str, tranzyFetch } from "./lib";
 
 // GTFS basic route types; Cluj runs 0 (tram), 3 (bus) and 11 (trolleybus)
 const ROUTE_TYPES = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12] as const;
@@ -11,7 +11,7 @@ export const fetchRoutes = internalAction({
   handler: syncJob("sync-routes", async (ctx): Promise<SyncResult> => {
     const routes = mapFeed(
       "routes",
-      await tranzyFetch({ endpoint: "routes" }),
+      await tranzyFetch({ endpoint: "routes", ...STATIC_FETCH }),
       (r) => ({
         route_id: int(r.route_id, "route_id"),
         agency_id: int(r.agency_id, "agency_id"),

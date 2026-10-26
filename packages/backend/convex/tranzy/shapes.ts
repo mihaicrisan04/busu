@@ -1,8 +1,16 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { type SyncResult, syncArgs, syncJob } from "../sentry";
 import { MAX_SHAPE_POINTS } from "../shapes";
-import { int, mapFeed, num, numOrNull, str, tranzyFetch } from "./lib";
+import { type SyncResult, syncArgs, syncJob } from "../syncJob";
+import {
+  int,
+  mapFeed,
+  num,
+  numOrNull,
+  STATIC_FETCH,
+  str,
+  tranzyFetch,
+} from "./lib";
 
 type ShapePoint = {
   shape_id: string;
@@ -65,7 +73,7 @@ export const fetchShapes = internalAction({
     const runStartedAt = Date.now();
     const points = mapFeed(
       "shapes",
-      await tranzyFetch({ endpoint: "shapes" }),
+      await tranzyFetch({ endpoint: "shapes", ...STATIC_FETCH }),
       (p) => ({
         shape_id: str(p.shape_id, "shape_id"),
         shape_pt_lat: num(p.shape_pt_lat, "shape_pt_lat"),

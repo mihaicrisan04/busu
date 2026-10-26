@@ -1,6 +1,6 @@
 import { api, internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { type SyncResult, syncArgs, syncJob } from "../sentry";
+import { type SyncResult, syncArgs, syncJob } from "../syncJob";
 import {
   fetchSchedule,
   mapLimit,

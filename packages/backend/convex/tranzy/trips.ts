@@ -1,7 +1,15 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { type SyncResult, syncArgs, syncJob } from "../sentry";
-import { int, intOrNull, mapFeed, oneOf, str, tranzyFetch } from "./lib";
+import { type SyncResult, syncArgs, syncJob } from "../syncJob";
+import {
+  int,
+  intOrNull,
+  mapFeed,
+  oneOf,
+  str,
+  TRIPS_FETCH,
+  tranzyFetch,
+} from "./lib";
 
 export const fetchTrips = internalAction({
   args: syncArgs,
@@ -16,7 +24,7 @@ export const fetchTrips = internalAction({
       }
       const trips = mapFeed(
         "trips",
-        await tranzyFetch({ endpoint: "trips" }),
+        await tranzyFetch({ endpoint: "trips", ...TRIPS_FETCH }),
         (t) => ({
           route_id: int(t.route_id, "route_id"),
           trip_id: str(t.trip_id, "trip_id"),

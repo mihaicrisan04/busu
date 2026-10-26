@@ -1,8 +1,14 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { type SyncResult, syncArgs, syncJob } from "../sentry";
-import { isFresh } from "../vehicles";
-import { intOrNull, mapFeed, numOrNull, strOrNull, tranzyFetch } from "./lib";
+import { type SyncResult, syncArgs, syncJob } from "../syncJob";
+import {
+  intOrNull,
+  mapFeed,
+  numOrNull,
+  strOrNull,
+  tranzyFetch,
+  VEHICLES_FETCH,
+} from "./lib";
 
 // 03:00–20:00 UTC sits inside Cluj service hours in both summer and winter time.
 function inServiceHours(now: Date) {
@@ -21,9 +27,10 @@ export const fetchVehicles = internalAction({
       ) {
         return { outcome: "idle" };
       }
+      const fetchStartedAt = Date.now();
       const vehicles = mapFeed(
         "vehicles",
-        await tranzyFetch({ endpoint: "vehicles" }),
+        await tranzyFetch({ endpoint: "vehicles", ...VEHICLES_FETCH }),
         (v) => ({
           id: intOrNull(v.id, "id"),
           label: strOrNull(v.label, "label"),
@@ -49,15 +56,17 @@ export const fetchVehicles = internalAction({
           : { outcome: "accepted", count: 0 };
       }
 
-      await ctx.runMutation(internal.vehicles.updateVehicles, { vehicles });
+      const written = await ctx.runMutation(internal.vehicles.updateVehicles, {
+        vehicles,
+        fetchStartedAt,
+      });
+      if (written === null)
+        return { outcome: "idle", reason: "stale snapshot" };
 
-      // Tranzy can keep answering 200 with frozen positions: every bus then
-      // fails the freshness filter and the map empties without any error
-      if (
-        inServiceHours(now) &&
-        !vehicles.some((v) => isFresh(v.timestamp ?? undefined, now.getTime()))
-      ) {
-        return { outcome: "degraded", reason: "no fresh positions" };
+      // Tranzy can keep answering 200 with frozen, unlabeled or unrouted
+      // positions: nothing reaches the map, yet no request failed
+      if (inServiceHours(now) && written.onMap === 0) {
+        return { outcome: "degraded", reason: "no vehicle on the map" };
       }
 
       return { outcome: "accepted", count: vehicles.length };

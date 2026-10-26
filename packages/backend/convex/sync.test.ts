@@ -24,19 +24,26 @@ describe("updateVehicles", () => {
   test("skips unchanged rows, patches moved ones, deletes departed ones", async () => {
     const t = convexTest(schema, modules);
     const update = (vehicles: ReturnType<typeof vehicle>[]) =>
-      t.mutation(internal.vehicles.updateVehicles, { vehicles });
+      t.mutation(internal.vehicles.updateVehicles, {
+        vehicles,
+        fetchStartedAt: Date.now(),
+      });
 
-    expect(await update([vehicle("1", 46.7), vehicle("2", 46.7)])).toEqual({
+    expect(
+      await update([vehicle("1", 46.7), vehicle("2", 46.7)]),
+    ).toMatchObject({
       inserted: 2,
       updated: 0,
       deleted: 0,
     });
-    expect(await update([vehicle("1", 46.7), vehicle("2", 46.7)])).toEqual({
+    expect(
+      await update([vehicle("1", 46.7), vehicle("2", 46.7)]),
+    ).toMatchObject({
       inserted: 0,
       updated: 0,
       deleted: 0,
     });
-    expect(await update([vehicle("1", 46.8)])).toEqual({
+    expect(await update([vehicle("1", 46.8)])).toMatchObject({
       inserted: 0,
       updated: 1,
       deleted: 1,
@@ -47,13 +54,14 @@ describe("updateVehicles", () => {
 
   test("ignores unlabeled vehicles and empty feeds", async () => {
     const t = convexTest(schema, modules);
-    await t.mutation(internal.vehicles.updateVehicles, {
-      vehicles: [vehicle("1", 46.7), vehicle(null, 46.7)],
-    });
-    await t.mutation(internal.vehicles.updateVehicles, {
-      vehicles: [vehicle(null, 46.7)],
-    });
-    await t.mutation(internal.vehicles.updateVehicles, { vehicles: [] });
+    const update = (vehicles: ReturnType<typeof vehicle>[]) =>
+      t.mutation(internal.vehicles.updateVehicles, {
+        vehicles,
+        fetchStartedAt: Date.now(),
+      });
+    await update([vehicle("1", 46.7), vehicle(null, 46.7)]);
+    await update([vehicle(null, 46.7)]);
+    await update([]);
     const rows = await t.run((ctx) => ctx.db.query("vehicles").collect());
     expect(rows.map((r) => r.label)).toEqual(["1"]);
   });

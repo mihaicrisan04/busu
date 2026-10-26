@@ -90,9 +90,22 @@ describe("syncJob", () => {
     });
 
     expect(result).toEqual({ outcome: "accepted", count: 1 });
-    expect(sentry.checkIns().map((c) => c.payload)).toMatchObject([
-      { monitor_slug: "sync-routes", status: "ok", environment: "test" },
-    ]);
+    const [inProgress, ok] = sentry.checkIns().map((c) => c.payload);
+    expect(inProgress).toMatchObject({
+      monitor_slug: "sync-routes",
+      status: "in_progress",
+      environment: "test",
+      monitor_config: {
+        schedule: { type: "crontab", value: "7 * * * *" },
+        failure_issue_threshold: 2,
+        recovery_threshold: 1,
+      },
+    });
+    expect(ok).toMatchObject({
+      check_in_id: inProgress.check_in_id,
+      status: "ok",
+    });
+    expect(ok.monitor_config).toBeUndefined();
     expect(sentry.events()).toEqual([]);
     expect(await health(t, "sync-routes")).toMatchObject({
       lastOutcome: "accepted",
@@ -120,11 +133,16 @@ describe("syncJob", () => {
     ).toEqual({ outcome: "degraded", reason: "empty feed" });
 
     expect(sentry.checkIns().map((c) => c.payload.status)).toEqual([
+      "in_progress",
       "ok",
+      "in_progress",
       "error",
     ]);
     expect(sentry.events().map((e) => e.payload)).toMatchObject([
-      { level: "warning", tags: { job: "sync-routes", notify: "false" } },
+      {
+        level: "warning",
+        tags: { job: "sync-routes", problem: "degraded", notify: "false" },
+      },
     ]);
     expect(await health(t, "sync-routes")).toMatchObject({
       lastOutcome: "degraded",
@@ -150,9 +168,12 @@ describe("syncJob", () => {
       consecutiveFailures: 1,
       failureSince: Date.now(),
     });
-    expect(sentry.checkIns().map((c) => c.payload.status)).toEqual(["error"]);
+    expect(sentry.checkIns().map((c) => c.payload.status)).toEqual([
+      "in_progress",
+      "error",
+    ]);
     expect(sentry.events().map((e) => e.payload.tags)).toEqual([
-      { job: "sync-routes", notify: "false" },
+      { job: "sync-routes", problem: "config", notify: "false" },
     ]);
   });
 
@@ -182,10 +203,276 @@ describe("syncJob", () => {
     expect(
       await t.action(internal.tranzy.routes.fetchRoutes, { scheduled: true }),
     ).toMatchObject({ outcome: "accepted" });
-    expect(performance.now() - started).toBeLessThan(4_500);
+    // in_progress and the terminal check-in each give up after 3s
+    expect(performance.now() - started).toBeLessThan(7_000);
     expect(await health(t, "sync-routes")).toMatchObject({
       lastOutcome: "accepted",
     });
+  }, 10_000);
+});
+
+describe("realtime incidents", () => {
+  const vehicle = {
+    id: 1,
+    label: "100",
+    latitude: 46.77,
+    longitude: 23.6,
+    timestamp: new Date().toISOString(),
+    speed: 0,
+    route_id: 1,
+    trip_id: "1_0",
+    vehicle_type: 3,
+    bike_accessible: null,
+    wheelchair_accessible: null,
+  };
+  const notifying = (sentry: ReturnType<typeof stubFetch>) =>
+    sentry
+      .events()
+      .filter(
+        (e) => (e.payload.tags as Record<string, string>).notify !== "false",
+      )
+      .map((e) => e.payload);
+
+  const withRoute = async (t: TestConvex) =>
+    t.run((ctx) =>
+      ctx.db.insert("routes", {
+        routeId: 1,
+        agencyId: 2,
+        routeShortName: "M43",
+        routeLongName: "",
+        routeType: 3,
+      }),
+    );
+
+  // one scheduled vehicles tick at `at`, with a client active
+  async function tick(t: TestConvex, at: number) {
+    vi.setSystemTime(at);
+    await t.mutation(api.activity.heartbeat, {});
+    try {
+      return await t.action(internal.tranzy.vehicles.fetchVehicles, {
+        scheduled: true,
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  test("upstream failures notify once the streak passes 3 runs and 60s", async () => {
+    const t = newTest();
+    const sentry = stubFetch(() => new Response("", { status: 400 }));
+    const start = Date.now();
+
+    for (const s of [0, 20, 40]) await tick(t, start + s * 1000);
+    expect(notifying(sentry)).toEqual([]);
+
+    await tick(t, start + 60_000);
+    expect(notifying(sentry)).toMatchObject([
+      { level: "warning", fingerprint: ["sync-upstream", "sync-vehicles"] },
+    ]);
+
+    // the next failures stay diagnostic until 6h have passed
+    await tick(t, start + 80_000);
+    await tick(t, start + 3 * 3_600_000);
+    expect(notifying(sentry)).toHaveLength(1);
+    await tick(t, start + 7 * 3_600_000);
+    expect(notifying(sentry)).toHaveLength(2);
+  });
+
+  test("a contract error notifies at once and recovery notifies once", async () => {
+    const t = newTest();
+    await withRoute(t);
+    let feed: unknown = [{ ...vehicle, id: "x" }];
+    const sentry = stubFetch(() => json(feed));
+    const start = Date.now();
+
+    await tick(t, start);
+    expect(notifying(sentry)).toMatchObject([
+      { level: "error", fingerprint: ["sync-contract", "vehicles", "id"] },
+    ]);
+
+    feed = [{ ...vehicle, timestamp: new Date(start + 20_000).toISOString() }];
+    await tick(t, start + 20_000);
+    await tick(t, start + 40_000);
+    expect(notifying(sentry)).toMatchObject([
+      { level: "error" },
+      {
+        level: "info",
+        message: { formatted: "sync-vehicles recovered" },
+        fingerprint: ["sync-contract", "vehicles", "id"],
+      },
+    ]);
+    expect(await health(t, "sync-vehicles")).toMatchObject({
+      incidentOpen: false,
+      lastOutcome: "accepted",
+    });
+  });
+
+  test("a failure whose details keep changing stays one incident", async () => {
+    const t = newTest();
+    let feed: unknown = [];
+    const sentry = stubFetch(() => json(feed));
+    const start = Date.now();
+    for (let i = 0; i < 6; i++) {
+      feed = [i % 2 ? { ...vehicle, route_id: "x" } : { ...vehicle, id: "x" }];
+      await tick(t, start + i * 20_000);
+    }
+    expect(notifying(sentry)).toMatchObject([
+      { fingerprint: ["sync-contract", "vehicles", "id"] },
+    ]);
+    expect(sentry.events().length).toBeGreaterThan(1);
+  });
+
+  test("a static job never opens an incident: its monitor owns the alert", async () => {
+    const t = newTest();
+    const sentry = stubFetch(() => json([{ ...route, route_type: 99 }]));
+    await expect(
+      t.action(internal.tranzy.routes.fetchRoutes, { scheduled: true }),
+    ).rejects.toThrow("route_type");
+    expect(notifying(sentry)).toEqual([]);
+    expect(sentry.events().map((e) => e.payload)).toMatchObject([
+      { fingerprint: ["sync-contract", "routes", "route_type"] },
+    ]);
+  });
+
+  test("vehicles that wouldn't reach the map are degraded", async () => {
+    const t = newTest();
+    await withRoute(t);
+    const noon = Date.UTC(2026, 9, 27, 10);
+    const fresh = new Date(noon).toISOString();
+    const stale = new Date(noon - 3_600_000).toISOString();
+    let feed: unknown = [{ ...vehicle, timestamp: fresh, route_id: null }];
+    stubFetch(() => json(feed));
+    expect(await tick(t, noon)).toEqual({
+      outcome: "degraded",
+      reason: "no vehicle on the map",
+    });
+    feed = [{ ...vehicle, timestamp: stale }];
+    expect(await tick(t, noon + 20_000)).toMatchObject({
+      outcome: "degraded",
+    });
+    feed = [{ ...vehicle, timestamp: fresh, label: null }];
+    expect(await tick(t, noon + 25_000)).toMatchObject({
+      outcome: "degraded",
+    });
+    feed = [{ ...vehicle, timestamp: fresh, route_id: 999 }];
+    expect(await tick(t, noon + 30_000)).toMatchObject({
+      outcome: "degraded",
+    });
+    feed = [{ ...vehicle, timestamp: fresh }];
+    expect(await tick(t, noon + 40_000)).toMatchObject({
+      outcome: "accepted",
+    });
+  });
+
+  test("an older vehicles snapshot never overwrites a newer one", async () => {
+    const t = newTest();
+    const write = (latitude: number, fetchStartedAt: number) =>
+      t.mutation(internal.vehicles.updateVehicles, {
+        vehicles: [{ ...vehicle, latitude }],
+        fetchStartedAt,
+      });
+    await write(46.7, 2_000);
+    expect(await write(46.8, 1_000)).toBeNull();
+    expect(
+      await t.run(
+        async (ctx) => (await ctx.db.query("vehicles").first())?.latitude,
+      ),
+    ).toBe(46.7);
+  });
+});
+
+describe("realtime-health", () => {
+  const check = (t: TestConvex) =>
+    t.action(internal.realtimeHealth.check, { scheduled: true });
+
+  test("checks in ok while no client is active", async () => {
+    const t = newTest();
+    const sentry = stubFetch(() => json([]));
+    expect(await check(t)).toEqual([]);
+    expect(sentry.checkIns().map((c) => c.payload)).toMatchObject([
+      {
+        monitor_slug: "realtime-health",
+        status: "ok",
+        monitor_config: { schedule: { type: "interval", value: 5 } },
+      },
+    ]);
+  });
+
+  test("errors when clients are active but a job stopped producing", async () => {
+    const t = newTest();
+    const sentry = stubFetch(() => json([]));
+    const start = Date.now();
+    await t.mutation(api.activity.heartbeat, {});
+    await t.mutation(internal.syncHealth.record, {
+      job: "sync-vehicles",
+      startedAt: start,
+      outcome: "accepted",
+    });
+    await t.mutation(internal.syncHealth.record, {
+      job: "sync-trips",
+      startedAt: start,
+      outcome: "accepted",
+    });
+
+    vi.setSystemTime(start + 2 * 60_000);
+    expect(await check(t)).toEqual([]);
+
+    vi.setSystemTime(start + 4 * 60_000);
+    await t.mutation(api.activity.heartbeat, {});
+    expect(await check(t)).toEqual(["sync-vehicles"]);
+    expect(sentry.checkIns().map((c) => c.payload.status)).toEqual([
+      "ok",
+      "error",
+    ]);
+  });
+
+  test("counts from when clients came back, not from the last idle run", async () => {
+    const t = newTest();
+    stubFetch(() => json([]));
+    await t.mutation(internal.syncHealth.record, {
+      job: "sync-vehicles",
+      startedAt: Date.now() - 3_600_000,
+      outcome: "accepted",
+    });
+    await t.mutation(api.activity.heartbeat, {});
+    expect(await check(t)).toEqual([]);
+  });
+
+  test("stays quiet while the job's own incident is failing", async () => {
+    const t = newTest();
+    stubFetch(() => json([]));
+    const start = Date.now();
+    await t.mutation(api.activity.heartbeat, {});
+    await t.mutation(internal.syncHealth.record, {
+      job: "sync-trips",
+      startedAt: start,
+      outcome: "accepted",
+    });
+    for (const minutes of [5, 10]) {
+      await t.mutation(internal.syncHealth.record, {
+        job: "sync-vehicles",
+        startedAt: start + minutes * 60_000,
+        outcome: "failed",
+        problem: {
+          kind: "config",
+          fingerprint: ["sync-config", "sync-vehicles"],
+        },
+      });
+    }
+    // a client stays active throughout
+    let minute = 0;
+    const at = async (target: number) => {
+      for (; minute <= target; minute += 2) {
+        vi.setSystemTime(start + minute * 60_000);
+        await t.mutation(api.activity.heartbeat, {});
+      }
+    };
+    await at(12);
+    expect(await check(t)).toEqual([]);
+
+    // its producer stopped: an old incident no longer keeps the check green
+    await at(25);
+    expect(await check(t)).toEqual(["sync-vehicles", "sync-trips"]);
   });
 });
 
