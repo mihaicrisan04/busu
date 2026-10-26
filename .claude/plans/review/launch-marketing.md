@@ -9,7 +9,8 @@ Turn the 2026-10-26 App Store release (1.0.0 build 361, ID `6826124052`) into re
 ## Context
 
 - **Live:** App Store listing (RO + EN), busu-cluj.app with the App Store button + smart banner, `/android` waitlist page (200, RO + EN).
-- **Waitlist (prod, read 2026-10-26):** 5 rows, all `ios`: 4 `ro`, 1 `en`. Android waitlist: **0**. No email provider in the stack, so with 5 people the emails go out by hand from `crisanmihai2004@gmail.com`.
+- **Waitlist (prod, read 2026-10-26):** 5 rows, all `ios`: 4 `ro`, 1 `en`. Android waitlist: **0**.
+- **Email (live 2026-10-26, `review/email-resend.md`):** everything goes out from the Resend inbox `mihai@busu-cluj.app` as "Mihai from Busu Cluj". Replies land in that inbox as threads. Flow: the agent creates **drafts**, Mihai approves text + recipients, then they're sent. Plain text, no open/click tracking. Free plan caps at 100/day, which is fine for one-by-one sends.
 - **Audience** (`backlog/landing-v2-showcase.md`, 2026-08-04): primary target is students (~70–100k in Cluj), and students skew Android. The university-start window (late Sep–Oct) is nearly over.
 - **Hook already in the product:** Vinerea Verde (public transport in Cluj is free on Fridays) plus the app's Friday reminder. The next Friday is **2026-10-30**.
 - **Measurement:** no analytics on the landing page. App PostHog + Sentry are behind the consent screen. App Store Connect App Analytics counts only users who opted in to share data with developers, but it attributes installs by campaign token (`ct=`).
@@ -31,7 +32,7 @@ Waves ordered by trust. Each wave feeds the next: friends give ratings and catch
 
 ### Wave 1 — warm circle (Tue 27 – Wed 28 Oct) · effort S · risk low
 
-- Email the 5 waitlist people **one by one** (no BCC), in their locale (drafts below).
+- Email the 5 waitlist people **one by one** (no BCC), in their locale: template A, created as inbox drafts.
 - Friends, family, and Cluj colleagues at Wolfpack (Slack, if Mihai wants; the text goes through `write-as-me` and needs his OK).
 - Personal Instagram story with the recording.
 - The ask in every message: try it on your commute, reply with anything broken, and leave an honest rating if you like it. Never incentivized, never "5 stars please" (App Review 5.6.3).
@@ -44,16 +45,28 @@ The frame: *"Friday the bus is free. Here's where it is right now."* It's timely
 - **r/cluj** (Thursday evening): maker post in first person, with the recording. Check the subreddit rules and flair first. Reply to every comment for the first few hours.
 - **Facebook groups** (Friday morning): the big Cluj-Napoca groups, expat groups in EN (the app is fully EN), and the UBB / UTCN / UMF / USAMV student groups. Post as Mihai, not a page.
 - **LinkedIn** (Friday): the builder story (SwiftUI + Convex, solo, open GTFS data).
+- **Student and international-student orgs** (emails go out Wednesday so they can share on Friday): OSUBB, LSAC Cluj, OSUT and the UMF / USAMV student leagues get template C in RO. **ESN Cluj** (Erasmus) gets template C in EN. The fully English UI is a real edge for international students, and it's a niche nobody else serves.
 - **Every post ends with:** "Android is in testing, sign up at busu-cluj.app/android". That turns the obvious objection (most students use Android) into Play testers.
 
 ### Wave 3 — press + short video (week of 2–6 Nov) · effort M · risk low
 
-- Pitch local media (Ziua de Cluj, Monitorul de Cluj, ClujToday, Actual de Cluj, Transilvania Reporter) and RO tech sites (Mobilissimo, Playtech, Start-Up.ro). Include one paragraph, 2–3 promo images, the store link, and the first-week numbers if they're good. "Free live-transport app built by one person from Cluj" is a story they run.
+- Pitch local media (Ziua de Cluj, Monitorul de Cluj, ClujToday, Actual de Cluj, Transilvania Reporter) and RO tech sites (Mobilissimo, Playtech, Start-Up.ro) with template B: 2–3 promo images attached, the `ct=press` link, first-week numbers only if they're good. "Free live-transport app built by one person from Cluj" is a story they run. One email per outlet, to a named editor where possible.
 - Reels/TikTok: the map recording plus one line of text ("where's the 25 right now"). Optional, but the cheapest reach to students.
 
 ### Wave 4 — Android launch = second launch (≈ mid/late Nov, after the 14-day closed test)
 
 - Email the Android waitlist (Play listing link), update `/android`, and post again in the same groups ("now on Android too"). It's legitimately new news, so it doesn't read as spam.
+
+### Recurring — own Vinerea Verde (every Friday, from 30 Oct) · effort XS · risk low
+
+- Every Friday morning, an Instagram story / FB post: "Azi transportul e gratuit", with a screenshot or clip of the live map. This makes Busu *the* Vinerea Verde app and gives a weekly reason to show up without spamming launch posts. Stop if it stops getting reach.
+
+### Bold bets (pick or park) · labelled payoff / risk
+
+- **Tranzy showcase** (high / low): they run the open-data platform and benefit from apps built on it. Ask to be listed as a showcase app. Combine it with the pending licence/logo question from the release checklist. Template D.
+- **24pay** (medium / low): Busu deep-links into 24pay from every line sheet, and `buy_ticket_tapped` measures it. After 2–3 weeks of data, pitch a cross-promotion. Template D.
+- **City Hall / the mayor's social accounts** (very high / medium): Cluj loves smart-city stories and the mayor shares local tech. Risk: it reads like an official app, and the app is deliberately independent. Only after traction, and framed as "built on the city's open data".
+- **Short video series** (medium / low effort per clip): "Unde e 25 acum?" clips filmed at real stops. Reels/TikTok reach students better than any group post.
 
 ### Rejected / parked
 
@@ -63,40 +76,129 @@ The frame: *"Friday the bus is free. Here's where it is right now."* It's timely
 - **Product Hunt / Show HN:** global audience, almost no Cluj users. Portfolio value only, later.
 - **In-app review prompt before Friday:** needs a new build and review cycle. Next update.
 
-## Waitlist emails (send from Gmail, one per person)
+## Email templates
 
-**RO — subiect:** Busu e în App Store
+All of them come from `mihai@busu-cluj.app` as plain text, one recipient per email, created as inbox drafts. `{link}` is that channel's campaign link (plain `https://apps.apple.com/app/id6826124052` until the campaign links exist). Voice: first person singular, "reminder", "Busu e gratuită", no em dashes.
+
+### A. Waitlist launch (Wave 1, Tuesday)
+
+**RO, subject:** `Busu e în App Store`
 
 ```
 Salut!
 
-Te-ai înscris pe busu-cluj.app să afli când apare Busu. E gata, o găsești în App Store: <link ct=waitlist>
+Te-ai înscris pe busu-cluj.app ca să afli când apare Busu. A apărut: {link}
 
-Vezi live unde sunt autobuzele, tramvaiele și troleibuzele din Cluj, ce vine în fiecare stație și orarele complete. Busu e gratuită, fără cont și fără reclame.
+Vezi live unde sunt autobuzele, tramvaiele și troleibuzele din Cluj, ce vine în fiecare stație și orarele complete. Și vinerea, când transportul e gratuit, îți pot trimite un reminder dimineața. Busu e gratuită, fără cont și fără reclame.
 
-Ești printre primii care o folosesc, așa că părerea ta contează mult. Dacă ceva nu merge sau îți lipsește ceva, răspunde-mi direct la mailul ăsta. Și dacă îți place, un rating în App Store m-ar ajuta să ajung la mai mulți oameni.
+Ești printre primii care o folosesc, așa că părerea ta contează mult. Dacă ceva nu merge sau îți lipsește ceva, răspunde-mi direct la mailul ăsta, ajunge la mine. Și dacă îți place, un rating în App Store m-ar ajuta să ajung la mai mulți oameni.
 
 Mersi că ai așteptat!
 Mihai
 
-P.S. Știi pe cineva cu Android? Versiunea de Android e în testare, se poate înscrie pe busu-cluj.app/android.
+P.S. Știi pe cineva cu Android? Versiunea de Android e în testare și se poate înscrie pe busu-cluj.app/android.
 ```
 
-**EN — subject:** Busu is on the App Store
+**EN, subject:** `Busu is on the App Store`
 
 ```
 Hi!
 
-You signed up on busu-cluj.app to hear when Busu is out. It's ready, you can get it on the App Store: <link ct=waitlist>
+You signed up on busu-cluj.app to hear when Busu is out. It's here: {link}
 
-It shows every bus, tram and trolleybus in Cluj live on the map, what's coming at each stop, and the full timetables. It's free, no account, no ads.
+It shows every bus, tram and trolleybus in Cluj live on the map, what's coming at each stop, and the full timetables. And on Fridays, when public transport is free, I can send you a reminder in the morning. It's free, no account, no ads.
 
-You're one of the first people using it, so your feedback means a lot. If something's off or missing, just reply to this email. And if you like it, a rating on the App Store would help me reach more people.
+You're one of the first people using it, so your feedback means a lot. If something's off or missing, just reply to this email, it comes straight to me. And if you like it, a rating on the App Store would help me reach more people.
 
 Thanks for waiting!
 Mihai
 
 P.S. Know someone on Android? The Android version is in testing, they can sign up at busu-cluj.app/android.
+```
+
+### B. Press pitch (Wave 3)
+
+**RO, subject:** `Busu: aplicație gratuită care arată live autobuzele din Cluj, făcută de un clujean`
+
+```
+Bună ziua,
+
+Sunt Mihai Crișan, programator din Cluj-Napoca. Am lansat Busu Cluj, o aplicație gratuită pentru iPhone care arată live, pe hartă, toate autobuzele, tramvaiele și troleibuzele din oraș.
+
+Ce o face diferită:
+• poziții reale ale vehiculelor, actualizate la câteva secunde, din datele open-data publicate prin Tranzy
+• în câte minute vine fiecare linie în stație, plus orarele complete
+• vinerea, când transportul e gratuit, trimite dimineața un reminder ca oamenii să lase mașina acasă
+• gratuită, fără cont și fără reclame, în română și engleză
+• făcută de un singur om, din Cluj
+{opțional: În prima săptămână au instalat-o {N} oameni.}
+
+Versiunea de Android e în testare și urmează în {lună}.
+
+Link: {link}
+Site: https://busu-cluj.app
+
+Atașez câteva imagini. Dacă vă ajută, vă trimit și un video scurt sau putem vorbi la telefon.
+
+Busu e o aplicație independentă și nu e afiliată cu CTP Cluj-Napoca.
+
+Mulțumesc,
+Mihai Crișan
+mihai@busu-cluj.app · {telefon}
+```
+
+### C. Student organizations (Wave 2, sent Wednesday)
+
+**RO (OSUBB, LSAC, OSUT, leagues), subject:** `O aplicație gratuită pentru transportul din Cluj, pentru studenți`
+
+```
+Salut!
+
+Sunt Mihai și am făcut Busu Cluj, o aplicație gratuită care arată live unde sunt autobuzele, tramvaiele și troleibuzele din Cluj, plus sosirile în stații și orarele. Fără cont, fără reclame.
+
+Cred că le-ar prinde bine multor studenți care merg zilnic cu autobuzul la facultate. Ați putea s-o dați mai departe pe grupurile sau în newsletterul vostru? Vă trimit eu textul și imaginile, ca să nu aveți nimic de pregătit.
+
+Deocamdată e pe iPhone: {link}
+Pentru Android caut testeri chiar acum. Cine vrea s-o încerce înaintea tuturor se poate înscrie pe busu-cluj.app/android.
+
+Mersi mult!
+Mihai
+mihai@busu-cluj.app
+```
+
+**EN (ESN Cluj), subject:** `A free live transit app for Cluj, fully in English`
+
+```
+Hi!
+
+I'm Mihai, and I built Busu Cluj, a free app that shows every bus, tram and trolleybus in Cluj live on the map, with arrivals at each stop and the full timetables. It's fully in English, no account, no ads.
+
+I think it could help a lot of international students getting around the city. Would you be up for sharing it in your groups or newsletter? I can send you the text and images so there's nothing to prepare.
+
+It's on iPhone for now: {link}
+The Android version is in testing, and anyone who wants early access can sign up at busu-cluj.app/android.
+
+Thanks a lot!
+Mihai
+mihai@busu-cluj.app
+```
+
+### D. Partner note (Tranzy / 24pay, bold bets)
+
+**RO, subject:** `Busu Cluj, construită pe {datele Tranzy | integrarea 24pay}`
+
+```
+Bună ziua,
+
+Sunt Mihai Crișan, am lansat Busu Cluj, o aplicație gratuită pentru iPhone care arată live transportul public din Cluj-Napoca. {Tranzy: Folosește datele open-data publicate prin platforma Tranzy, cu atribuirea cerută. | 24pay: Din fiecare linie, aplicația deschide direct 24pay ca oamenii să-și cumpere bilet; în primele {N} săptămâni au fost {N} astfel de deschideri.}
+
+Ar fi o idee să {Tranzy: apară Busu printre aplicațiile construite pe datele voastre | 24pay: ne promovăm reciproc}? Sunt deschis la orice format și vă pot trimite imagini, cifre sau o scurtă demonstrație.
+
+Link: {link}
+
+Mulțumesc,
+Mihai Crișan
+mihai@busu-cluj.app
 ```
 
 ## Edge cases, risks, open questions
