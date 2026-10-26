@@ -1,39 +1,36 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
 import { type SyncResult, syncArgs, syncJob } from "../sentry";
-import { pick, tranzyFetch } from "./lib";
+import { int, mapFeed, oneOf, str, tranzyFetch } from "./lib";
+
+// GTFS basic route types; Cluj runs 0 (tram), 3 (bus) and 11 (trolleybus)
+const ROUTE_TYPES = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12] as const;
 
 export const fetchRoutes = internalAction({
   args: syncArgs,
   handler: syncJob("sync-routes", async (ctx): Promise<SyncResult> => {
-    const routes = await tranzyFetch<
-      Array<{
-        route_id: number;
-        agency_id: number;
-        route_short_name: string;
-        route_long_name: string;
-        route_color: string;
-        route_type: number;
-        route_desc: string;
-      }>
-    >({ endpoint: "routes" });
-
+    const routes = mapFeed(
+      "routes",
+      await tranzyFetch({ endpoint: "routes" }),
+      (r) => ({
+        route_id: int(r.route_id, "route_id"),
+        agency_id: int(r.agency_id, "agency_id"),
+        route_short_name: str(r.route_short_name, "route_short_name"),
+        route_long_name: str(r.route_long_name, "route_long_name"),
+        route_color: str(r.route_color, "route_color"),
+        route_type: oneOf(r.route_type, "route_type", ROUTE_TYPES),
+        route_desc: str(r.route_desc, "route_desc"),
+      }),
+      (r) => r.route_id,
+    );
     if (routes.length === 0) {
       return { outcome: "degraded", reason: "empty feed" };
     }
 
-    await ctx.runMutation(internal.routes.updateRoutes, {
-      routes: pick(routes, [
-        "route_id",
-        "agency_id",
-        "route_short_name",
-        "route_long_name",
-        "route_color",
-        "route_type",
-        "route_desc",
-      ]),
+    const { held } = await ctx.runMutation(internal.routes.updateRoutes, {
+      routes,
     });
-
+    if (held) return { outcome: "degraded", reason: held };
     return { outcome: "accepted", count: routes.length };
   }),
 });

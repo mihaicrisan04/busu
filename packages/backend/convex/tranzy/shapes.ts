@@ -2,14 +2,14 @@ import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
 import { type SyncResult, syncArgs, syncJob } from "../sentry";
 import { MAX_SHAPE_POINTS } from "../shapes";
-import { pick, tranzyFetch } from "./lib";
+import { int, mapFeed, num, numOrNull, str, tranzyFetch } from "./lib";
 
 type ShapePoint = {
   shape_id: string;
   shape_pt_lat: number;
   shape_pt_lon: number;
   shape_pt_sequence: number;
-  shape_dist_traveled?: number | null;
+  shape_dist_traveled: number | null;
 };
 
 // More than this share of stored shapes changing destructively in one run is
@@ -17,7 +17,7 @@ type ShapePoint = {
 const MASS_CHANGE_RATIO = 0.25;
 
 // Returns why the feed can't be trusted, or null. Nothing is written for a
-// rejected feed.
+// rejected feed. Field types are already checked by mapFeed.
 function feedProblem(byShape: Map<string, ShapePoint[]>): string | null {
   for (const [shapeId, points] of byShape) {
     if (!shapeId) return "a point without shape_id";
@@ -26,9 +26,6 @@ function feedProblem(byShape: Map<string, ShapePoint[]>): string | null {
     }
     const sequences = new Set<number>();
     for (const p of points) {
-      if (!Number.isInteger(p.shape_pt_sequence)) {
-        return `${shapeId} has a non-integer sequence`;
-      }
       if (sequences.has(p.shape_pt_sequence)) {
         return `${shapeId} repeats sequence ${p.shape_pt_sequence}`;
       }
@@ -66,15 +63,19 @@ export const fetchShapes = internalAction({
   args: syncArgs,
   handler: syncJob("sync-shapes", async (ctx): Promise<SyncResult> => {
     const runStartedAt = Date.now();
-    const points = pick(
-      await tranzyFetch<ShapePoint[]>({ endpoint: "shapes" }),
-      [
-        "shape_id",
-        "shape_pt_lat",
-        "shape_pt_lon",
-        "shape_pt_sequence",
-        "shape_dist_traveled",
-      ],
+    const points = mapFeed(
+      "shapes",
+      await tranzyFetch({ endpoint: "shapes" }),
+      (p) => ({
+        shape_id: str(p.shape_id, "shape_id"),
+        shape_pt_lat: num(p.shape_pt_lat, "shape_pt_lat"),
+        shape_pt_lon: num(p.shape_pt_lon, "shape_pt_lon"),
+        shape_pt_sequence: int(p.shape_pt_sequence, "shape_pt_sequence"),
+        shape_dist_traveled: numOrNull(
+          p.shape_dist_traveled,
+          "shape_dist_traveled",
+        ),
+      }),
     );
     if (points.length === 0) {
       return { outcome: "degraded", reason: "empty feed" };

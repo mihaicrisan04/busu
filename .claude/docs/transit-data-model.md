@@ -133,10 +133,12 @@ the **business keys** used for joins — not the Convex `_id`.
   shape payload; always confirm against the bundle's `activeTrip.shapeId`.
 - **`trip_id` is optional in Tranzy** — many vehicles have no `tripId`. Fall back
   to `directionId == 0` when resolving a route's "active" trip.
-- **Tranzy adds response fields over time** (e.g. `agency_fare_url`,
-  `agency_phone`). Mutation arg validators reject unknown fields, so fetchers
-  strip responses to declared keys via `pick()` in `convex/tranzy/lib.ts`
-  before passing to mutations. Add new fields there if you want to persist them.
+- **Tranzy's payloads drift**: new fields appear (`agency_fare_url`) and IDs
+  flip between numbers and numeric strings (`agency_id: "2"`). Every fetcher
+  maps rows through `mapFeed` and the field readers in `convex/tranzy/lib.ts`
+  (`int`, `num`, `str`, `oneOf`, `…OrNull`), which keep only declared keys,
+  coerce what's safe and fail the run with a `TranzyContractError` naming the
+  field otherwise. Add new fields there if you want to persist them.
 - **Realtime sync is heartbeat-gated.** `vehicles` (20s) and `trips` (5 min)
   crons only fetch while a client is active (`clientActivity.lastSeenAt`, set by
   `activity:heartbeat`); ~5 min after the last heartbeat their runs return
@@ -153,10 +155,13 @@ the **business keys** used for joins — not the Convex `_id`.
 ## Sync layer
 
 `convex/tranzy/*` holds one `fetch<Entity>` internal action per table (calls
-`tranzyFetch` → Tranzy API → `pick()` → an `update<Entity>` mutation).
+`tranzyFetch` → Tranzy API → `mapFeed` → an `update<Entity>` mutation).
 Every `update<Entity>` mutation **mirrors** the feed via `mirrorRows`
 (`convex/sync.ts`): inserts new business keys, patches only rows whose fields
-changed, and deletes rows whose key left the feed (plus duplicates). Unchanged
+changed, and deletes rows whose key left the feed (plus duplicates). Static
+tables and trips go through `mirrorSnapshot`, which holds the whole table when
+a run would delete more than 20% of its rows, until the next run proposes the
+identical change. Unchanged
 rows are never written, so a sync tick where nothing moved doesn't re-run
 subscribers. An empty feed is treated as an upstream glitch and changes
 nothing. `stopTimes` is keyed by `(tripId, stopSequence)` across the full feed,

@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
-import { mirrorRows } from "./sync";
+import { mirrorSnapshot } from "./sync";
 import { tripApiValidator } from "./validators/trip";
 
 export const updateTrips = internalMutation({
@@ -8,8 +8,9 @@ export const updateTrips = internalMutation({
     trips: v.array(tripApiValidator),
   },
   handler: async (ctx, { trips }) => {
-    const counts = await mirrorRows(
+    const counts = await mirrorSnapshot(
       ctx,
+      "sync-trips",
       "trips",
       await ctx.db.query("trips").collect(),
       trips.map((trip) => ({

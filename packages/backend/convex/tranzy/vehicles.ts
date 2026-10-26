@@ -2,7 +2,7 @@ import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
 import { type SyncResult, syncArgs, syncJob } from "../sentry";
 import { isFresh } from "../vehicles";
-import { pick, tranzyFetch } from "./lib";
+import { intOrNull, mapFeed, numOrNull, strOrNull, tranzyFetch } from "./lib";
 
 // 03:00–20:00 UTC sits inside Cluj service hours in both summer and winter time.
 function inServiceHours(now: Date) {
@@ -21,21 +21,26 @@ export const fetchVehicles = internalAction({
       ) {
         return { outcome: "idle" };
       }
-      const vehicles = await tranzyFetch<
-        Array<{
-          id: number | null;
-          label: string | null;
-          latitude: number | null;
-          longitude: number | null;
-          timestamp: string | null;
-          speed: number | null;
-          route_id: number | null;
-          trip_id: string | null;
-          vehicle_type: number | null;
-          bike_accessible: string | null;
-          wheelchair_accessible: string | null;
-        }>
-      >({ endpoint: "vehicles" });
+      const vehicles = mapFeed(
+        "vehicles",
+        await tranzyFetch({ endpoint: "vehicles" }),
+        (v) => ({
+          id: intOrNull(v.id, "id"),
+          label: strOrNull(v.label, "label"),
+          latitude: numOrNull(v.latitude, "latitude"),
+          longitude: numOrNull(v.longitude, "longitude"),
+          timestamp: strOrNull(v.timestamp, "timestamp"),
+          speed: numOrNull(v.speed, "speed"),
+          route_id: intOrNull(v.route_id, "route_id"),
+          trip_id: strOrNull(v.trip_id, "trip_id"),
+          vehicle_type: intOrNull(v.vehicle_type, "vehicle_type"),
+          bike_accessible: strOrNull(v.bike_accessible, "bike_accessible"),
+          wheelchair_accessible: strOrNull(
+            v.wheelchair_accessible,
+            "wheelchair_accessible",
+          ),
+        }),
+      );
 
       const now = new Date();
       if (vehicles.length === 0) {
@@ -44,21 +49,7 @@ export const fetchVehicles = internalAction({
           : { outcome: "accepted", count: 0 };
       }
 
-      await ctx.runMutation(internal.vehicles.updateVehicles, {
-        vehicles: pick(vehicles, [
-          "id",
-          "label",
-          "latitude",
-          "longitude",
-          "timestamp",
-          "speed",
-          "route_id",
-          "trip_id",
-          "vehicle_type",
-          "bike_accessible",
-          "wheelchair_accessible",
-        ]),
-      });
+      await ctx.runMutation(internal.vehicles.updateVehicles, { vehicles });
 
       // Tranzy can keep answering 200 with frozen positions: every bus then
       // fails the freshness filter and the map empties without any error
