@@ -1,28 +1,56 @@
 ---
 name: busu-cluj-conventions
-description: busu-cluj commit, branch and PR conventions (message style, branch naming, release flow, what to stage together). Load alongside the global `commit` skill whenever committing, branching, or opening/updating a PR in this repo.
+description: busu-cluj commit, branch and PR conventions (conventional titles, message style, branch naming, release flow, what to stage together). Load alongside the global `commit` skill whenever committing, branching, or opening/updating a PR in this repo.
 ---
 
 # Commits & PRs
 
-## Message style (commits and PR descriptions)
+## Titles (PRs and commits)
 
-- Very concise, **bullet lists**.
-- **No titles/headers** unless the PR is genuinely large/complex and needs them.
-- Casual language, **very little uppercase** — only capitalize specific technical words (API, type/variable names, GTFS, etc.).
+Conventional commit format, plain language: `type(scope): what changes, told as the outcome`.
+
+- **types**: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `revert`
+- **scopes**: `ios`, `android`, `mobile` (ios + android together), `backend`, `landing`, `store-shots`, `admin`, `plans`, `ci`, `dev` (tooling, mise, agent setup). Omit the scope only when a change truly spans everything.
+- Describe the behavior a user or dev now sees, not the edit: `fix(ios): favourites no longer jump when a bus arrives`, not `fix(ios): update FavouritesView sort`.
+- Lowercase after the colon except proper nouns and technical names (GTFS, API, App Store, PostHog); no trailing period.
+- Commits inside a PR follow the same format.
+
+```text
+feat(android): schedules and search catch up with ios
+fix(backend): scraped stop names drop their CSV quotes
+fix(ios): permission explainers always lead to the system prompt
+docs(plans): v2 features backlog
+chore(dev): worktrees run setup on create
+```
+
+## PR body
+
+- Lead with the problem in a sentence or two, then what changed and why, as short bullets.
+- End with a **verification** line: what you actually ran or checked (build, test, device) and the result. Say what you couldn't check. "builds" alone isn't enough for behavior changes.
+- UI changes need before/after screenshots (simulator/emulator), a short recording when motion matters. Upload them to the PR; never commit PR-only assets.
+- No headers unless the PR is large enough to need structure; then use `problem` / `change` / `verification`.
+- End with the model and harness that did the work, t3code style: `Made with Claude Opus 5.5 in Claude Code (T3 Code).` This repo opts in to that line; it overrides the global no-AI-mention rule for PR bodies only.
+
+## Message style
+
+- Very concise, casual, **very little uppercase** — only capitalize specific technical words (API, type/variable names, GTFS, etc.).
 - No fluff, no unnecessary formality.
-- **Never** add `Co-Authored-By` or any mention that the text was AI-generated.
+- Commits: **never** add `Co-Authored-By` or any AI mention. The model/harness line belongs only at the end of PR bodies.
 
 ## Branching
 
-- `develop` is the integration branch; feature PRs target it. `main` is protected and only moves through a release PR from `develop`.
+Trunk-based, like t3code: `main` is the only long-lived work branch.
+
+- Every PR targets `main` and is squash-merged, so the PR title becomes the one commit on `main`. Merging is Mihai's call.
 - Branch names: `mihai/short-kebab-slug`. Linear (team `BUS`) isn't in use yet — once it is, use its generated `mihai/bus-123-slug` names and `Fixes BUS-123` in the PR body.
-- Small PRs over big ones.
+- One request is one PR. Small PRs over big ones.
 
 ## Releases
 
-- Release PR `develop` → `main` titled `release x.y.z`; after merging, tag the merge commit `vx.y.z` so every store build maps to exact source.
-- iOS builds: `mise run ios:archive` (build number = commit count, so uploads always go up). Keep `MARKETING_VERSION` fixed through a TestFlight beta; bump it only for the next store version.
+- One version for both apps. `chore(release): x.y.0` PR on `main` bumps `MARKETING_VERSION` (`apps/ios/project.yml`) and `versionName` (`apps/android/app/build.gradle.kts`) together.
+- After it merges, cut `release/x.y` from that commit and tag it `vx.y.0`. Store builds come only from tags, so every build maps to exact source.
+- Hotfix: fix it on `main` first (normal PR), then `git cherry-pick -x` onto `release/x.y`, bump the patch there in a `chore(release): x.y.z` commit and tag `vx.y.z`. Release branches never merge back.
+- iOS builds: `mise run ios:archive` from a checkout of the tag (build number = commit count, so uploads always go up). Keep `MARKETING_VERSION` fixed through a TestFlight beta; bump it only for the next store version.
 
 ## Staging rules
 
@@ -34,5 +62,4 @@ description: busu-cluj commit, branch and PR conventions (message style, branch 
 ## PRs
 
 - Use the `gh` CLI for PR operations.
-- Open feature PRs against `develop`.
-- Keep the body to concise bullets per the style above.
+- Open PRs against `main`; squash-merge with `gh pr merge --squash` once Mihai says so.
