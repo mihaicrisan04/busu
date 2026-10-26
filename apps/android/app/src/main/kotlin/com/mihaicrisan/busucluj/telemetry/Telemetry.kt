@@ -54,6 +54,7 @@ object Telemetry {
         }
         PostHogAndroid.setup(app, config)
         PostHog.register("environment", BuildConfig.ENVIRONMENT)
+        PostHog.register("\$geoip_disable", true)
 
         if (_enabled.value) startSentry()
     }

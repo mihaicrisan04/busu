@@ -31,7 +31,7 @@
     <string name="settings_usage_data_subtitle">Crash reports and anonymous usage help me fix and improve Busu. Never your location or who you are.</string>
 
     <string name="settings_section_support">Support</string>
-    <string name="settings_feedback_email" translatable="false">crisanmihai2004@gmail.com</string>
+    <string name="settings_feedback_email" translatable="false">mihai@busu-cluj.app</string>
     <string name="settings_feedback_email_subject" translatable="false">Busu Cluj feedback</string>
     <string name="settings_feedback_email_body" translatable="false">\n\nApp version: %1$s</string>
     <string name="settings_help">Help</string>

@@ -1,6 +1,6 @@
 export type Locale = "ro" | "en";
 
-export const CONTACT_EMAIL = "crisanmihai2004@gmail.com";
+export const CONTACT_EMAIL = "mihai@busu-cluj.app";
 
 // placeholder until App Store Connect shows the real Apple ID
 export const APP_STORE_ID = "6826124052";
@@ -116,7 +116,7 @@ export const strings = {
       "Date live de la Tranzy și CTP Cluj‑Napoca. Busu nu e afiliată cu Tranzy sau CTP.",
     privacy: {
       title: "Politica de confidențialitate",
-      updated: "Actualizată: 22 octombrie 2026",
+      updated: "Actualizată: 26 octombrie 2026",
       intro:
         "Pe scurt: Busu nu are conturi, reclame sau tracking. Locația ta rămâne pe telefon. Pe iPhone, aplicația trimite statistici anonime de utilizare și rapoarte de crash, pe care le poți opri dintr-un buton. Singurul lucru care te identifică și pe care îl păstrez e emailul, dacă intri pe waitlist.",
       sections: [
@@ -158,7 +158,7 @@ export const strings = {
         },
         {
           h: "Waitlist-ul de pe site",
-          p: "Dacă intri pe waitlist, păstrez emailul, limba paginii (română sau engleză) și platforma aleasă (iPhone sau Android), pe serverul Busu din Germania. Le folosesc doar ca să te anunț când apare Busu — fără marketing de la terți, fără spam. Browserul tău reține local că te-ai înscris, ca să nu-ți mai arate formularul. Vrei să fii scos de pe listă? Scrie-mi și șterg emailul imediat.",
+          p: "Dacă intri pe waitlist, păstrez emailul, limba paginii (română sau engleză) și platforma aleasă (iPhone sau Android), pe serverul Busu din Germania. Le folosesc doar ca să te anunț când apare Busu — fără marketing de la terți, fără spam. Emailul de anunț îl trimit prin Resend. Browserul tău reține local că te-ai înscris, ca să nu-ți mai arate formularul. Vrei să fii scos de pe listă? Scrie-mi și șterg emailul imediat.",
         },
         {
           h: "Site-ul",
@@ -170,7 +170,7 @@ export const strings = {
         },
         {
           h: "Cu cine lucrez",
-          p: "Hetzner Online (serverul, Germania), Vercel (site-ul), Mapbox (harta pe Android), Apple (harta pe iPhone), PostHog (statistici anonime, servere în UE) și Sentry (rapoarte de crash, servere în UE). Vercel, Mapbox, PostHog și Sentry sunt companii din SUA; transferurile de date se fac cu garanțiile cerute de GDPR (EU‑US Data Privacy Framework sau clauze contractuale standard). Datele despre transport vin de la Tranzy și CTP Cluj‑Napoca, dar lor nu le trimit nimic despre tine.",
+          p: "Hetzner Online (serverul, Germania), Vercel (site-ul), Mapbox (harta pe Android), Apple (harta pe iPhone), PostHog (statistici anonime, servere în UE), Sentry (rapoarte de crash, servere în UE) și Resend (emailurile pe care ți le trimit și cele pe care mi le scrii la mihai@busu-cluj.app). Vercel, Mapbox, PostHog, Sentry și Resend sunt companii din SUA; transferurile de date se fac cu garanțiile cerute de GDPR (EU‑US Data Privacy Framework sau clauze contractuale standard). Datele despre transport vin de la Tranzy și CTP Cluj‑Napoca, dar lor nu le trimit nimic despre tine.",
         },
         {
           h: "Cât timp păstrez datele",
@@ -178,7 +178,7 @@ export const strings = {
         },
         {
           h: "Drepturile tale",
-          p: "Conform GDPR, poți afla ce date am despre tine, le poți corecta sau șterge, poți cere restricționarea prelucrării, te poți opune, le poți primi într-un format portabil și îți poți retrage consimțământul. Scrie-mi la crisanmihai2004@gmail.com și îți răspund în cel mult o lună. Poți depune și o plângere la Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal (ANSPDCP), pe dataprotection.ro.",
+          p: "Conform GDPR, poți afla ce date am despre tine, le poți corecta sau șterge, poți cere restricționarea prelucrării, te poți opune, le poți primi într-un format portabil și îți poți retrage consimțământul. Scrie-mi la mihai@busu-cluj.app și îți răspund în cel mult o lună. Poți depune și o plângere la Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal (ANSPDCP), pe dataprotection.ro.",
         },
         {
           h: "Modificări",
@@ -221,7 +221,7 @@ export const strings = {
         },
         {
           h: "Contact",
-          p: "Întrebări despre acești termeni? Scrie-mi la crisanmihai2004@gmail.com.",
+          p: "Întrebări despre acești termeni? Scrie-mi la mihai@busu-cluj.app.",
         },
       ],
     },
@@ -251,7 +251,7 @@ export const strings = {
         },
         {
           h: "Contact",
-          p: "N-ai găsit răspunsul? Scrie-mi la crisanmihai2004@gmail.com și revin cât de repede pot.",
+          p: "N-ai găsit răspunsul? Scrie-mi la mihai@busu-cluj.app și revin cât de repede pot.",
         },
       ],
     },
@@ -366,7 +366,7 @@ export const strings = {
       "Live data from Tranzy and CTP Cluj‑Napoca. Busu isn't affiliated with Tranzy or CTP.",
     privacy: {
       title: "Privacy policy",
-      updated: "Last updated: October 22, 2026",
+      updated: "Last updated: October 26, 2026",
       intro:
         "The short version: Busu has no accounts, no ads and no tracking. Your location stays on your phone. On iPhone, the app sends anonymous usage stats and crash reports, which you can turn off with one switch. The only thing I keep that identifies you is your email, if you join the waitlist.",
       sections: [
@@ -408,7 +408,7 @@ export const strings = {
         },
         {
           h: "The website waitlist",
-          p: "If you join the waitlist, I keep your email, the page language (Romanian or English) and the platform you picked (iPhone or Android), on the Busu server in Germany. I only use them to tell you when Busu launches — no third-party marketing, no spam. Your browser remembers locally that you joined, so it doesn't show you the form again. Want off the list? Write to me and I'll delete your email right away.",
+          p: "If you join the waitlist, I keep your email, the page language (Romanian or English) and the platform you picked (iPhone or Android), on the Busu server in Germany. I only use them to tell you when Busu launches — no third-party marketing, no spam. The announcement email goes out through Resend. Your browser remembers locally that you joined, so it doesn't show you the form again. Want off the list? Write to me and I'll delete your email right away.",
         },
         {
           h: "The website",
@@ -420,7 +420,7 @@ export const strings = {
         },
         {
           h: "Who I work with",
-          p: "Hetzner Online (the server, Germany), Vercel (the website), Mapbox (the map on Android), Apple (the map on iPhone), PostHog (anonymous usage stats, EU servers) and Sentry (crash reports, EU servers). Vercel, Mapbox, PostHog and Sentry are US companies; data transfers rely on the safeguards GDPR requires (the EU‑US Data Privacy Framework or standard contractual clauses). Transit data comes from Tranzy and CTP Cluj‑Napoca, but I never send them anything about you.",
+          p: "Hetzner Online (the server, Germany), Vercel (the website), Mapbox (the map on Android), Apple (the map on iPhone), PostHog (anonymous usage stats, EU servers), Sentry (crash reports, EU servers) and Resend (the emails I send you and the ones you write to mihai@busu-cluj.app). Vercel, Mapbox, PostHog, Sentry and Resend are US companies; data transfers rely on the safeguards GDPR requires (the EU‑US Data Privacy Framework or standard contractual clauses). Transit data comes from Tranzy and CTP Cluj‑Napoca, but I never send them anything about you.",
         },
         {
           h: "How long I keep data",
@@ -428,7 +428,7 @@ export const strings = {
         },
         {
           h: "Your rights",
-          p: "Under GDPR, you can ask what data I have about you, have it corrected or deleted, restrict or object to its processing, get it in a portable format, and withdraw your consent. Write to crisanmihai2004@gmail.com and I'll reply within a month. You can also file a complaint with Romania's data protection authority, ANSPDCP (dataprotection.ro).",
+          p: "Under GDPR, you can ask what data I have about you, have it corrected or deleted, restrict or object to its processing, get it in a portable format, and withdraw your consent. Write to mihai@busu-cluj.app and I'll reply within a month. You can also file a complaint with Romania's data protection authority, ANSPDCP (dataprotection.ro).",
         },
         {
           h: "Changes",
@@ -471,7 +471,7 @@ export const strings = {
         },
         {
           h: "Contact",
-          p: "Questions about these terms? Write to crisanmihai2004@gmail.com.",
+          p: "Questions about these terms? Write to mihai@busu-cluj.app.",
         },
       ],
     },
@@ -501,7 +501,7 @@ export const strings = {
         },
         {
           h: "Contact",
-          p: "Didn't find your answer? Write to crisanmihai2004@gmail.com and I'll get back to you as soon as I can.",
+          p: "Didn't find your answer? Write to mihai@busu-cluj.app and I'll get back to you as soon as I can.",
         },
       ],
     },
