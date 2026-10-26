@@ -1,3 +1,4 @@
+import ConvexMobile
 import Foundation
 import os
 import PostHog
@@ -71,17 +72,34 @@ enum Telemetry {
 
     // MARK: - Errors
 
-    private static let reportedContexts = OSAllocatedUnfairLock(initialState: Set<String>())
+    enum Category: String {
+        case transport, decode, server, storage
+    }
 
-    /// A failure the user would notice (missing buses, stops, timetable).
-    /// Each context reports once per launch, so a retry loop that keeps failing
-    /// offline can't burn the error quota.
+    static func category(of error: Error) -> Category {
+        switch error {
+        case is DecodingError, is EncodingError: .decode
+        case ClientError.InternalError: .transport
+        case is ClientError: .server
+        case is URLError: .transport
+        default: .storage
+        }
+    }
+
+    private static let reportedSlots = OSAllocatedUnfairLock(initialState: Set<String>())
+
+    /// A failure the user would notice (missing buses, stops, timetable), after
+    /// any retries ran out. Each context reports once per launch and category,
+    /// so a load that keeps failing offline can't burn the error quota, and a
+    /// transport outage can't hide a later decode or storage bug.
     static func report(_ error: Error, _ context: String) {
-        guard !(error is CancellationError) else { return }
-        let isFirst = reportedContexts.withLock { $0.insert(context).inserted }
+        guard !(error is CancellationError), !Task.isCancelled, SentrySDK.isEnabled else { return }
+        let category = category(of: error)
+        let isFirst = reportedSlots.withLock { $0.insert("\(context)/\(category)").inserted }
         guard isFirst else { return }
         SentrySDK.capture(error: error) { scope in
             scope.setTag(value: context, key: "context")
+            scope.setTag(value: category.rawValue, key: "category")
         }
     }
 
