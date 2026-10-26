@@ -395,7 +395,7 @@ private enum AppLinks {
     static let help = "\(site)/help"
     static let privacy = "\(site)/privacy"
     static let terms = "\(site)/terms"
-    static let supportEmail = "crisanmihai2004@gmail.com"
+    static let supportEmail = "mihai@busu-cluj.app"
 
     /// `mailto:` prefilled with a subject and the app version, so feedback
     /// arrives with the build already attached.

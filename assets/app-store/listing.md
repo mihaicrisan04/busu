@@ -137,7 +137,7 @@ Everything else **not collected**: location (stays on device, GeoIP disabled, Po
 ## App Review information
 
 - Sign-in required: **No**
-- Contact: Mihai Crișan · crisanmihai2004@gmail.com · phone (fill in)
+- Contact: Mihai Crișan · mihai@busu-cluj.app · phone (fill in)
 
 Notes:
 
@@ -156,7 +156,7 @@ Analytics: anonymous usage stats (PostHog, EU) and crash reports (Sentry), not l
 ## TestFlight test information
 
 - Beta app description: same as the promotional text, per language
-- Feedback email: crisanmihai2004@gmail.com
+- Feedback email: mihai@busu-cluj.app
 - Privacy policy URL: https://busu-cluj.app/privacy
 - Sign-in required: No
 
