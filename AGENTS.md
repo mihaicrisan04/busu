@@ -50,12 +50,23 @@ Reference docs in `.claude/docs/`: `stack-decisions.md` (why Clerk/Polar/XcodeGe
 ## Facts and conventions
 
 - **Plans-first**: research → plan md in `.claude/plans/` → implement later, possibly in another session (see `working-with-plans`).
-- **Branches/PRs**: branches `mihai/short-kebab-slug`; PRs target `develop`; `main` is protected. Linear (team `BUS`) is not in use yet — skip ticket refs until it is.
+- **Branches/PRs**: trunk-based — branches `mihai/short-kebab-slug`, PRs target `main` and are squash-merged; releases live on `release/x.y` branches and `vx.y.z` tags. PR and commit titles are conventional, plain language: `fix(ios): favourites no longer jump when a bus arrives`. PR bodies end with the model and harness that did the work (this repo opts in); commits never mention AI. Linear (team `BUS`) is not in use yet — skip ticket refs until it is.
 - **bun everywhere** for JS. Stage `package.json` + `bun.lock` together.
 - `convex/_generated` is committed; refresh via `bunx convex dev`/`codegen`.
 - Lint is biome (`bun run lint`); typecheck via turbo (`bun run typecheck`).
 - Code style: clean and concise, minimal comments, no unnecessary abstractions, no backward-compat remnants.
 - Verify with evidence: paste test/build output, don't assert success.
+
+## Hit every surface
+
+The most common gap here is a change that works where it was tested and is missing everywhere else. Before calling user-facing work done, walk this list and say which entries applied:
+
+- **Both apps.** iOS and Android ship the same product. A feature or fix on one needs the other, or an explicit "android follows in <plan>".
+- **Both languages.** Every string ships in RO and EN, in the app strings and on the landing page.
+- **Entry points.** A behavior reachable from the map is usually also reachable from search, favourites, the schedules sheet and Settings. Fixing one is not fixing the feature.
+- **Backend contract.** A Convex schema or function change reaches both apps and the landing page; `_generated` is committed with it.
+- **Reverse states.** A way in needs a way out and a way to see it: favourite/unfavourite, enable/disable, permission granted/denied.
+- **Public copy.** New data collection, permissions or contact changes also touch the privacy policy, help page, store listing (`assets/app-store/listing.md`) and the release's What's New.
 
 ## Safety — NEVER without explicit user approval
 
