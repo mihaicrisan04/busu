@@ -50,6 +50,16 @@ enum Telemetry {
             options.attachScreenshot = false
             options.attachViewHierarchy = false
             options.tracesSampleRate = 1.0
+            // the frame-delay hang detector misfired on force-quits and memory
+            // pressure (BUSU-IOS-2/-3); MetricKit hang diagnostics replace it
+            options.enableAppHangTracking = false
+            options.enableMetricKit = true
+            options.initialScope = { scope in
+                if let sha = AppConfig.gitSHA {
+                    scope.setTag(value: sha, key: "git_sha")
+                }
+                return scope
+            }
         }
     }
 

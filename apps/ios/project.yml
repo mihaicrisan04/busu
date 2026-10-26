@@ -49,6 +49,7 @@ targets:
         BusuConvexURL: $(BUSU_CONVEX_URL)
         BusuPostHogKey: $(BUSU_POSTHOG_KEY)
         BusuSentryDSN: $(BUSU_SENTRY_DSN)
+        BusuGitSHA: $(BUSU_GIT_SHA)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mihaicrisan.busucluj
@@ -61,6 +62,8 @@ targets:
         # tagged with BUSU_ENVIRONMENT so dev traffic filters out
         BUSU_POSTHOG_KEY: phc_BES44iWvKUuQfYLGKvstitJjQ7ortUL2JQVxic3d9xj8
         BUSU_SENTRY_DSN: https://6c66dbbbce5309107ca104afb250d84e@o4512277746024448.ingest.de.sentry.io/4512288220053584
+        # Sentry's git_sha tag; the mise ios tasks pass the commit on the command line
+        BUSU_GIT_SHA: ""
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: YES
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
