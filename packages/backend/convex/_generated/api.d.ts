@@ -11,7 +11,7 @@
 import type * as actions from "../actions.js";
 import type * as activity from "../activity.js";
 import type * as agencies from "../agencies.js";
-import type * as cronManager from "../cronManager.js";
+import type * as crons from "../crons.js";
 import type * as ctp_lib from "../ctp/lib.js";
 import type * as ctp_schedules from "../ctp/schedules.js";
 import type * as favorites from "../favorites.js";
@@ -57,7 +57,7 @@ declare const fullApi: ApiFromModules<{
   actions: typeof actions;
   activity: typeof activity;
   agencies: typeof agencies;
-  cronManager: typeof cronManager;
+  crons: typeof crons;
   "ctp/lib": typeof ctp_lib;
   "ctp/schedules": typeof ctp_schedules;
   favorites: typeof favorites;
@@ -120,6 +120,4 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {
-  crons: import("@convex-dev/crons/_generated/component.js").ComponentApi<"crons">;
-};
+export declare const components: {};

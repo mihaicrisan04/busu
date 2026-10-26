@@ -1,8 +1,8 @@
-// UTC cronspecs for the always-on sync jobs — shared by the cron registry and
-// the Sentry cron monitors, so a run that fails or never happens gets noticed.
-// Fixed clock times rather than intervals: registering six intervals in one
-// mutation makes them all fire in the same second, and Tranzy caps bursts at
-// 5 requests/second. Distinct minutes keep them apart.
+// UTC cronspecs for the always-on sync jobs — shared by crons.ts and the
+// Sentry cron monitors, so a run that fails or never happens gets noticed.
+// Fixed clock times rather than intervals: intervals deployed together fire in
+// the same second, and Tranzy caps bursts at 5 requests/second. Distinct
+// minutes keep them apart.
 export const STATIC_CRONSPECS = {
   "sync-routes": "7 * * * *",
   "sync-stops": "17 * * * *",

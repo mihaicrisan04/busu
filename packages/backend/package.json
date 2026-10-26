@@ -9,7 +9,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@convex-dev/crons": "^0.1.9",
     "convex": "^1.28.0"
   },
   "devDependencies": {
