@@ -3,7 +3,7 @@ export type Locale = "ro" | "en";
 export const CONTACT_EMAIL = "crisanmihai2004@gmail.com";
 
 // placeholder until App Store Connect shows the real Apple ID
-export const APP_STORE_ID = "0000000000";
+export const APP_STORE_ID = "6826124052";
 export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
 
 // verbatim notice required by the CTP Cluj open-data terms (docs/compliance/tranzy)
