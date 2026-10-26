@@ -1,0 +1,44 @@
+package com.mihaicrisan.busucluj.telemetry
+
+/**
+ * Every product event the app sends, named and shaped exactly like iOS so both
+ * platforms land in the same PostHog funnels. Lifecycle events (installed,
+ * opened, backgrounded) come from PostHog's autocapture and aren't listed here.
+ */
+sealed class AnalyticsEvent(val name: String, val properties: Map<String, Any> = emptyMap()) {
+    class OnboardingCompleted(locationGranted: Boolean) :
+        AnalyticsEvent("onboarding_completed", mapOf("location_granted" to locationGranted))
+
+    class TabViewed(tab: String) : AnalyticsEvent("tab_viewed", mapOf("tab" to tab))
+
+    class LineViewed(line: String, from: String, liveBus: Boolean) :
+        AnalyticsEvent("line_viewed", mapOf("line" to line, "from" to from, "live_bus" to liveBus))
+
+    class StopViewed(from: StopViewOrigin) : AnalyticsEvent("stop_viewed", mapOf("from" to from.value))
+
+    class SearchLineSelected(query: String, line: String) :
+        AnalyticsEvent("search_line_selected", mapOf("query" to query, "line" to line))
+
+    class SearchNoResults(query: String) : AnalyticsEvent("search_no_results", mapOf("query" to query))
+
+    class FavoriteAdded(line: String) : AnalyticsEvent("favorite_added", mapOf("line" to line))
+
+    class FavoriteRemoved(line: String) : AnalyticsEvent("favorite_removed", mapOf("line" to line))
+
+    class BuyTicketTapped(method: TicketMethod, line: String) :
+        AnalyticsEvent("buy_ticket_tapped", mapOf("method" to method.value, "line" to line))
+
+    class FridayReminderToggled(enabled: Boolean) :
+        AnalyticsEvent("friday_reminder_toggled", mapOf("enabled" to enabled))
+
+    data object FridayReminderOpened : AnalyticsEvent("friday_reminder_opened")
+
+    class SettingChanged(setting: String, value: String) :
+        AnalyticsEvent("setting_changed", mapOf("setting" to setting, "value" to value))
+
+    data object FeedbackTapped : AnalyticsEvent("feedback_tapped")
+
+    enum class StopViewOrigin(val value: String) { Line("line"), MapStation("map_station") }
+
+    enum class TicketMethod(val value: String) { Sms("sms"), Pay24("24pay") }
+}

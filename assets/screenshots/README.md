@@ -5,7 +5,8 @@ iPhone 17 Pro (1206 × 2622) driven headlessly with the `axe` CLI, and the Pixel
 8 emulator (1080 × 2400) driven with `adb`. Both use a 9:41 status bar override
 and the location set to Piața Unirii.
 
-Landing assets are derived from these:
+iOS landing screens are baked from the newer release-build library in
+`assets/app-store/raw/` (see its `INDEX.md`); Android ones from these:
 
 ```bash
 # hero (hand + phone): screen layer only, alpha copied from the previous bake

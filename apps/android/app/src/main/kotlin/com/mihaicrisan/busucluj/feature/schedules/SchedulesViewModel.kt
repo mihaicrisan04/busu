@@ -123,11 +123,7 @@ class SchedulesViewModel(
 
     fun toggleFavorite(route: LocalRoute, shapeId: String? = null) {
         viewModelScope.launch {
-            if (route.routeId in uiState.value.favoriteIds) {
-                favorites.remove(route.routeId)
-            } else {
-                favorites.add(route.toFavorite(shapeId))
-            }
+            favorites.toggle(route.toFavorite(shapeId), isFavorite = route.routeId in uiState.value.favoriteIds)
         }
     }
 

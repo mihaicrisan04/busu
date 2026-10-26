@@ -8,6 +8,7 @@ import Hero from "./Hero.astro";
 import Nav from "./Nav.astro";
 import PhoneHand from "./PhoneHand.astro";
 import Showcase from "./Showcase.astro";
+import Speed from "./Speed.astro";
 import Statements from "./Statements.astro";
 
 interface Props {
@@ -22,7 +23,8 @@ const { locale } = Astro.props;
     <Hero locale={locale} />
     <PhoneHand locale={locale} />
     <Statements locale={locale} />
-    <Features locale={locale} />
+    <Speed locale={locale} />
+    <Features locale={locale} class="pt-[20vh]" />
     <Showcase locale={locale} />
     <FinalCta locale={locale} />
   </main>

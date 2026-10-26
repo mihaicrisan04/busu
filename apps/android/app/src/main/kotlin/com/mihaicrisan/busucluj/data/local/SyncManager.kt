@@ -1,17 +1,15 @@
 package com.mihaicrisan.busucluj.data.local
 
 import android.content.SharedPreferences
-import android.util.Log
 import androidx.core.content.edit
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainShapePoint
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-
-private const val TAG = "SyncManager"
 
 /**
  * Cache-first access to the local Room mirror. Every fetch falls back to
@@ -58,11 +56,12 @@ class SyncManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "routes sync failed", e)
+            Telemetry.report(e, "sync.routes")
             return
         }
+        if (remote.isEmpty()) return
         val syncedAt = now()
-        db.routeDao().upsert(remote.map { it.toLocal(syncedAt) })
+        db.routeDao().replaceAll(remote.map { it.toLocal(syncedAt) })
         routesSyncedAt = syncedAt
     }
 

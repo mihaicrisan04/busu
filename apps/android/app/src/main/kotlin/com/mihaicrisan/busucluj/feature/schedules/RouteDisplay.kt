@@ -1,10 +1,8 @@
 package com.mihaicrisan.busucluj.feature.schedules
 
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
-import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.design.Busu
@@ -20,14 +18,6 @@ fun transitMode(routeType: Int): TransitMode = when (routeType) {
 val LocalRoute.mode: TransitMode get() = transitMode(routeType)
 
 val ConnectingRoute.mode: TransitMode get() = transitMode(routeType)
-
-@get:StringRes
-val TransitMode.labelRes: Int
-    get() = when (this) {
-        TransitMode.TRAM -> R.string.mode_tram
-        TransitMode.TROLLEYBUS -> R.string.mode_trolleybus
-        TransitMode.BUS -> R.string.mode_bus
-    }
 
 @Composable
 @ReadOnlyComposable

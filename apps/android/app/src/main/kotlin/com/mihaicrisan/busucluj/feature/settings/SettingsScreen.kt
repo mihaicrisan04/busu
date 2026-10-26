@@ -3,13 +3,14 @@ package com.mihaicrisan.busucluj.feature.settings
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -25,11 +26,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -39,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -48,16 +51,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.BuildConfig
 import com.mihaicrisan.busucluj.R
@@ -65,8 +74,12 @@ import com.mihaicrisan.busucluj.data.prefs.Appearance
 import com.mihaicrisan.busucluj.data.prefs.UserSettings
 import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
+import com.mihaicrisan.busucluj.design.BusuIcon
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
+import com.mihaicrisan.busucluj.telemetry.Telemetry
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private enum class SettingsPage { Root, VinereaVerde }
@@ -74,12 +87,14 @@ private enum class SettingsPage { Root, VinereaVerde }
 /**
  * The settings destination — a plain list under a collapsing large title, with
  * the Vinerea Verde reminder on its own sub-page. Preferences are device-local
- * ([UserSettings]); enabling the reminder asks for notifications first and stays
- * off if that is refused.
+ * ([UserSettings]); enabling the reminder asks for notifications first. When
+ * notifications are refused or later turned off in system settings, the
+ * reminder flips off and the sub-page says where to turn them back on.
  */
 @Composable
 fun SettingsScreen(
     onClose: () -> Unit,
+    onReplayOnboarding: () -> Unit,
     modifier: Modifier = Modifier,
     onNotificationToggle: (Boolean) -> Unit = {},
     settings: UserSettings = rememberUserSettings(),
@@ -89,33 +104,70 @@ fun SettingsScreen(
     val appearance by settings.appearance.collectAsStateWithLifecycle(Appearance.SYSTEM)
     val vinereaVerde by settings.vinereaVerdeEnabled.collectAsStateWithLifecycle(false)
     val detailedMarkers by settings.detailedBusMarkers.collectAsStateWithLifecycle(false)
+    val showBuyTickets by settings.showBuyTickets.collectAsStateWithLifecycle(true)
+    val shareUsageData by Telemetry.enabled.collectAsStateWithLifecycle()
+    var notificationsDenied by remember { mutableStateOf(false) }
 
     fun enable(on: Boolean) {
         scope.launch { settings.setVinereaVerdeEnabled(on) }
         onNotificationToggle(on)
+        Telemetry.track(AnalyticsEvent.FridayReminderToggled(on))
     }
 
     val requestNotifications = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { granted -> if (granted) enable(true) }
+    ) { granted ->
+        notificationsDenied = !granted
+        if (granted) enable(true)
+    }
+
+    // rechecked on every return to the app: notifications may have been turned
+    // on or off in system settings meanwhile
+    LifecycleResumeEffect(Unit) {
+        val allowed = context.canPostNotifications()
+        if (allowed) {
+            notificationsDenied = false
+        } else {
+            scope.launch {
+                if (settings.vinereaVerdeEnabled.first()) {
+                    notificationsDenied = true
+                    enable(false)
+                }
+            }
+        }
+        onPauseOrDispose {}
+    }
 
     SettingsContent(
         appearance = appearance,
         vinereaVerdeEnabled = vinereaVerde,
+        notificationsDenied = notificationsDenied,
         detailedMarkersEnabled = detailedMarkers,
-        onAppearanceChange = { scope.launch { settings.setAppearance(it) } },
-        onDetailedMarkersChange = { scope.launch { settings.setDetailedBusMarkers(it) } },
+        showBuyTickets = showBuyTickets,
+        shareUsageData = shareUsageData,
+        onAppearanceChange = {
+            scope.launch { settings.setAppearance(it) }
+            Telemetry.track(AnalyticsEvent.SettingChanged("theme", it.name.lowercase()))
+        },
+        onDetailedMarkersChange = {
+            scope.launch { settings.setDetailedBusMarkers(it) }
+            Telemetry.track(AnalyticsEvent.SettingChanged("detailed_bus_markers", it.toString()))
+        },
+        onShowBuyTicketsChange = {
+            scope.launch { settings.setShowBuyTickets(it) }
+            Telemetry.track(AnalyticsEvent.SettingChanged("show_buy_tickets", it.toString()))
+        },
+        onShareUsageDataChange = Telemetry::changeFromSettings,
         onVinereaVerdeChange = { on ->
             when {
                 !on -> enable(false)
                 context.canPostNotifications() -> enable(true)
-                else -> requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationsDenied ->
+                    requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else -> notificationsDenied = true
             }
         },
-        onReplayOnboarding = {
-            scope.launch { settings.setOnboarded(false) }
-            onClose()
-        },
+        onReplayOnboarding = onReplayOnboarding,
         onClose = onClose,
         modifier = modifier,
     )
@@ -125,9 +177,14 @@ fun SettingsScreen(
 private fun SettingsContent(
     appearance: Appearance,
     vinereaVerdeEnabled: Boolean,
+    notificationsDenied: Boolean,
     detailedMarkersEnabled: Boolean,
+    showBuyTickets: Boolean,
+    shareUsageData: Boolean,
     onAppearanceChange: (Appearance) -> Unit,
     onDetailedMarkersChange: (Boolean) -> Unit,
+    onShowBuyTicketsChange: (Boolean) -> Unit,
+    onShareUsageDataChange: (Boolean) -> Unit,
     onVinereaVerdeChange: (Boolean) -> Unit,
     onReplayOnboarding: () -> Unit,
     onClose: () -> Unit,
@@ -150,8 +207,12 @@ private fun SettingsContent(
             SettingsPage.Root -> RootPage(
                 appearance = appearance,
                 detailedMarkersEnabled = detailedMarkersEnabled,
+                showBuyTickets = showBuyTickets,
+                shareUsageData = shareUsageData,
                 onAppearanceChange = onAppearanceChange,
                 onDetailedMarkersChange = onDetailedMarkersChange,
+                onShowBuyTicketsChange = onShowBuyTicketsChange,
+                onShareUsageDataChange = onShareUsageDataChange,
                 onOpenVinereaVerde = { page = SettingsPage.VinereaVerde },
                 onReplayOnboarding = onReplayOnboarding,
                 onClose = onClose,
@@ -159,6 +220,7 @@ private fun SettingsContent(
 
             SettingsPage.VinereaVerde -> VinereaVerdePage(
                 enabled = vinereaVerdeEnabled,
+                notificationsDenied = notificationsDenied,
                 onEnabledChange = onVinereaVerdeChange,
                 onBack = { page = SettingsPage.Root },
             )
@@ -171,13 +233,19 @@ private fun SettingsContent(
 private fun RootPage(
     appearance: Appearance,
     detailedMarkersEnabled: Boolean,
+    showBuyTickets: Boolean,
+    shareUsageData: Boolean,
     onAppearanceChange: (Appearance) -> Unit,
     onDetailedMarkersChange: (Boolean) -> Unit,
+    onShowBuyTicketsChange: (Boolean) -> Unit,
+    onShareUsageDataChange: (Boolean) -> Unit,
     onOpenVinereaVerde: () -> Unit,
     onReplayOnboarding: () -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    val site = stringResource(R.string.settings_site_url)
+    var showSupportEmail by remember { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -197,100 +265,188 @@ private fun RootPage(
     ) { padding ->
         LazyColumn(contentPadding = padding) {
             section(R.string.settings_section_map) {
-                SwitchRow(
-                    icon = SettingsIcons.Bus,
-                    title = stringResource(R.string.settings_detailed_markers),
-                    subtitle = stringResource(R.string.settings_detailed_markers_subtitle),
-                    checked = detailedMarkersEnabled,
-                    onCheckedChange = onDetailedMarkersChange,
-                )
-            }
-
-            section(R.string.settings_section_appearance) {
-                ThemeRow(selected = appearance, onSelect = onAppearanceChange)
-            }
-
-            section(R.string.settings_section_notifications) {
-                SettingsRow(
-                    icon = SettingsIcons.Leaf,
-                    title = stringResource(R.string.settings_vinerea_verde_row),
-                    trailing = SettingsIcons.ChevronRight,
-                    onClick = onOpenVinereaVerde,
-                )
-            }
-
-            section(R.string.settings_section_support) {
-                SettingsRow(
-                    icon = SettingsIcons.Help,
-                    title = stringResource(R.string.settings_help),
-                    trailing = SettingsIcons.OpenInNew,
-                    onClick = { context.openUrl(AppLinks.HELP) },
-                )
-                RowDivider()
-                SettingsRow(
-                    icon = SettingsIcons.Feedback,
-                    title = stringResource(R.string.settings_send_feedback),
-                    trailing = SettingsIcons.OpenInNew,
-                    onClick = { context.sendFeedback() },
-                )
-            }
-
-            section(R.string.settings_section_about) {
-                SettingsRow(
-                    icon = SettingsIcons.Info,
-                    title = stringResource(R.string.settings_version),
-                    value = appVersion(),
-                )
-                RowDivider()
-                SettingsRow(
-                    icon = SettingsIcons.Shield,
-                    title = stringResource(R.string.settings_privacy),
-                    trailing = SettingsIcons.OpenInNew,
-                    onClick = { context.openUrl(AppLinks.PRIVACY) },
-                )
-                RowDivider()
-                SettingsRow(
-                    icon = SettingsIcons.Document,
-                    title = stringResource(R.string.settings_terms),
-                    trailing = SettingsIcons.OpenInNew,
-                    onClick = { context.openUrl(AppLinks.TERMS) },
-                )
-                Footnote(
-                    text = stringResource(R.string.settings_footer_source),
-                    modifier = Modifier.padding(horizontal = DS.Space.l, vertical = DS.Space.s),
-                )
-            }
-
-            if (BuildConfig.DEBUG) {
-                section(R.string.settings_section_debug) {
-                    SettingsRow(
-                        icon = SettingsIcons.Cloud,
-                        title = stringResource(R.string.settings_debug_backend),
-                        value = Uri.parse(BuildConfig.CONVEX_URL).host.orEmpty(),
-                    )
-                    RowDivider()
-                    SettingsRow(
-                        icon = SettingsIcons.Replay,
-                        title = stringResource(R.string.settings_debug_replay_onboarding),
-                        onClick = onReplayOnboarding,
+                row {
+                    SwitchRow(
+                        icon = SettingsIcons.Bus,
+                        title = stringResource(R.string.settings_detailed_markers),
+                        subtitle = stringResource(R.string.settings_detailed_markers_subtitle),
+                        checked = detailedMarkersEnabled,
+                        onCheckedChange = onDetailedMarkersChange,
                     )
                 }
             }
 
+            section(R.string.settings_section_line_page) {
+                row {
+                    SwitchRow(
+                        icon = SettingsIcons.Ticket,
+                        title = stringResource(R.string.settings_buy_tickets),
+                        subtitle = stringResource(R.string.settings_buy_tickets_subtitle),
+                        checked = showBuyTickets,
+                        onCheckedChange = onShowBuyTicketsChange,
+                    )
+                }
+            }
+
+            section(R.string.settings_section_appearance) {
+                row { ThemeRow(selected = appearance, onSelect = onAppearanceChange) }
+            }
+
+            section(R.string.settings_section_notifications) {
+                row {
+                    SettingsRow(
+                        icon = SettingsIcons.Leaf,
+                        title = stringResource(R.string.settings_vinerea_verde_row),
+                        trailing = SettingsIcons.ChevronRight,
+                        onClick = onOpenVinereaVerde,
+                    )
+                }
+            }
+
+            section(R.string.settings_section_privacy) {
+                row {
+                    SwitchRow(
+                        icon = SettingsIcons.Chart,
+                        title = stringResource(R.string.settings_usage_data),
+                        subtitle = stringResource(R.string.settings_usage_data_subtitle),
+                        checked = shareUsageData,
+                        onCheckedChange = onShareUsageDataChange,
+                    )
+                }
+            }
+
+            section(R.string.settings_section_support) {
+                row {
+                    SettingsRow(
+                        icon = SettingsIcons.Help,
+                        title = stringResource(R.string.settings_help),
+                        trailing = SettingsIcons.OpenInNew,
+                        onClick = { context.openUrl("$site/help") },
+                    )
+                }
+                row {
+                    SettingsRow(
+                        icon = SettingsIcons.Feedback,
+                        title = stringResource(R.string.settings_send_feedback),
+                        trailing = SettingsIcons.OpenInNew,
+                        onClick = {
+                            Telemetry.track(AnalyticsEvent.FeedbackTapped)
+                            if (!context.sendFeedback()) showSupportEmail = true
+                        },
+                    )
+                }
+            }
+
+            section(
+                titleRes = R.string.settings_section_about,
+                footer = {
+                    Column(verticalArrangement = Arrangement.spacedBy(DS.Space.xs)) {
+                        Footnote(stringResource(R.string.settings_footer_source))
+                        Footnote(stringResource(R.string.settings_footer_copyright))
+                    }
+                },
+            ) {
+                row {
+                    SettingsRow(
+                        icon = SettingsIcons.Info,
+                        title = stringResource(R.string.settings_version),
+                        value = appVersion(),
+                    )
+                }
+                row {
+                    SettingsRow(
+                        icon = SettingsIcons.Shield,
+                        title = stringResource(R.string.settings_privacy),
+                        trailing = SettingsIcons.OpenInNew,
+                        onClick = { context.openUrl("$site/privacy") },
+                    )
+                }
+                row {
+                    SettingsRow(
+                        icon = SettingsIcons.Document,
+                        title = stringResource(R.string.settings_terms),
+                        trailing = SettingsIcons.OpenInNew,
+                        onClick = { context.openUrl("$site/terms") },
+                    )
+                }
+            }
+
+            if (BuildConfig.DEBUG) {
+                section(R.string.settings_section_debug) {
+                    row {
+                        SettingsRow(
+                            icon = SettingsIcons.Cloud,
+                            title = stringResource(R.string.settings_debug_backend),
+                            value = Uri.parse(BuildConfig.CONVEX_URL).host.orEmpty(),
+                        )
+                    }
+                    row {
+                        SettingsRow(
+                            icon = SettingsIcons.Replay,
+                            title = stringResource(R.string.settings_debug_replay_onboarding),
+                            onClick = onReplayOnboarding,
+                        )
+                    }
+                    row {
+                        SettingsRow(
+                            icon = SettingsIcons.LocationOff,
+                            title = stringResource(R.string.settings_debug_location_permission),
+                            trailing = SettingsIcons.OpenInNew,
+                            onClick = { context.openAppSettings() },
+                        )
+                    }
+                }
+            }
+
+            // one quiet line and the app icon to sign off the page
             item(key = "signature") {
-                Footnote(
-                    text = stringResource(R.string.settings_signature),
+                Column(
                     modifier = Modifier.fillMaxWidth().padding(vertical = DS.Space.l),
-                    textAlign = TextAlign.Center,
-                )
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(DS.Space.m),
+                ) {
+                    Footnote(stringResource(R.string.settings_signature))
+                    BusuIcon(size = 32.dp, cornerRadius = 7.dp)
+                }
             }
         }
     }
+
+    if (showSupportEmail) {
+        SupportEmailDialog(onDismiss = { showSupportEmail = false })
+    }
+}
+
+/** No mail app took the `mailto:` intent — offer the address to copy instead. */
+@Composable
+private fun SupportEmailDialog(onDismiss: () -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    val email = stringResource(R.string.settings_feedback_email)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_send_feedback)) },
+        text = { Text(email) },
+        confirmButton = {
+            TextButton(onClick = {
+                clipboard.setText(AnnotatedString(email))
+                onDismiss()
+            }) { Text(stringResource(R.string.settings_copy_email)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_done)) }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VinereaVerdePage(enabled: Boolean, onEnabledChange: (Boolean) -> Unit, onBack: () -> Unit) {
+private fun VinereaVerdePage(
+    enabled: Boolean,
+    notificationsDenied: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
     Scaffold(
         containerColor = Busu.colors.screen,
         topBar = {
@@ -322,14 +478,40 @@ private fun VinereaVerdePage(enabled: Boolean, onEnabledChange: (Boolean) -> Uni
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            SwitchRow(
-                icon = SettingsIcons.Leaf,
-                title = stringResource(R.string.settings_vinerea_verde),
-                subtitle = stringResource(R.string.settings_vinerea_verde_footer),
-                checked = enabled,
-                onCheckedChange = onEnabledChange,
-                modifier = Modifier.padding(top = DS.Space.s),
-            )
+            Box(Modifier.padding(horizontal = DS.Space.l, vertical = DS.Space.s)) {
+                SettingsSegment(segmentShape(0, 0)) {
+                    SwitchRow(
+                        icon = SettingsIcons.Leaf,
+                        title = stringResource(R.string.settings_vinerea_verde),
+                        subtitle = stringResource(R.string.settings_vinerea_verde_footer),
+                        checked = enabled,
+                        onCheckedChange = onEnabledChange,
+                    )
+                }
+            }
+            AnimatedVisibility(visible = notificationsDenied) {
+                NotificationsDeniedNote(onOpenSettings = { context.openNotificationSettings() })
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationsDeniedNote(onOpenSettings: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = DS.Space.l, vertical = DS.Space.s)
+            .background(Busu.colors.cardInterior, segmentShape(0, 0))
+            .padding(start = DS.Space.card, end = DS.Space.card, top = DS.Space.card, bottom = DS.Space.xs),
+    ) {
+        Text(
+            text = stringResource(R.string.settings_notifications_denied),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = onOpenSettings, modifier = Modifier.align(Alignment.End)) {
+            Text(stringResource(R.string.settings_open_settings))
         }
     }
 }
@@ -341,20 +523,63 @@ private fun BackButton(onClick: () -> Unit) {
     }
 }
 
-/** An Android Settings-style section: a primary-coloured caption over plain rows. */
-private fun LazyListScope.section(titleRes: Int, content: @Composable () -> Unit) {
+/** The rows of one settings section, collected so each knows its place in the group. */
+private class SettingsGroup {
+    val rows = mutableListOf<@Composable () -> Unit>()
+
+    fun row(content: @Composable () -> Unit) {
+        rows += content
+    }
+}
+
+/**
+ * A Material 3 Expressive settings section, as in Android 16's Settings: a
+ * primary-coloured caption over the section's rows, each on its own segment of
+ * one rounded group — large outer corners, small inner ones, a 2dp gap where
+ * iOS would draw a hairline. An optional [footer] reads under the group.
+ */
+private fun LazyListScope.section(
+    titleRes: Int,
+    footer: (@Composable () -> Unit)? = null,
+    rows: SettingsGroup.() -> Unit,
+) {
+    val group = SettingsGroup().apply(rows)
     item(key = titleRes) {
-        Column {
+        Column(Modifier.padding(horizontal = DS.Space.l)) {
             Text(
                 text = stringResource(titleRes),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(start = DS.Space.l, top = DS.Space.xl, bottom = DS.Space.s),
             )
-            content()
+            Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
+                group.rows.forEachIndexed { index, row ->
+                    SettingsSegment(segmentShape(index, group.rows.lastIndex)) { row() }
+                }
+            }
+            if (footer != null) {
+                Box(Modifier.padding(start = DS.Space.l, end = DS.Space.l, top = DS.Space.s)) { footer() }
+            }
         }
     }
 }
+
+@Composable
+private fun SettingsSegment(shape: Shape, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth().clip(shape).background(Busu.colors.cardInterior)) { content() }
+}
+
+/** Outer corners round the whole group; the joins between rows stay tight. */
+private fun segmentShape(index: Int, lastIndex: Int) = RoundedCornerShape(
+    topStart = if (index == 0) SegmentOuterRadius else SegmentInnerRadius,
+    topEnd = if (index == 0) SegmentOuterRadius else SegmentInnerRadius,
+    bottomStart = if (index == lastIndex) SegmentOuterRadius else SegmentInnerRadius,
+    bottomEnd = if (index == lastIndex) SegmentOuterRadius else SegmentInnerRadius,
+)
+
+private val SegmentOuterRadius = 20.dp
+private val SegmentInnerRadius = 4.dp
+private val SegmentGap = 2.dp
 
 /**
  * One plain row: monochrome icon, title, and either a trailing [value], a
@@ -454,44 +679,43 @@ private val Appearance.labelRes: Int
     }
 
 @Composable
-private fun RowDivider() {
-    HorizontalDivider(modifier = Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant)
-}
-
-@Composable
-private fun Footnote(text: String, modifier: Modifier = Modifier, textAlign: TextAlign? = null) {
+private fun Footnote(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         modifier = modifier,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = textAlign,
     )
 }
 
 private fun appVersion() = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
 
-private object AppLinks {
-    const val HELP = "https://busu-cluj.app/help"
-    const val PRIVACY = "https://busu-cluj.app/privacy"
-    const val TERMS = "https://busu-cluj.app/terms"
-}
-
 private fun Context.openUrl(url: String) {
     runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 }
 
-private fun Context.sendFeedback() {
+/** False when no mail app takes the `mailto:` intent. */
+private fun Context.sendFeedback(): Boolean {
     val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${getString(R.string.settings_feedback_email)}"))
         .putExtra(Intent.EXTRA_SUBJECT, getString(R.string.settings_feedback_email_subject))
         .putExtra(Intent.EXTRA_TEXT, getString(R.string.settings_feedback_email_body, appVersion()))
-    runCatching { startActivity(intent) }
+    return runCatching { startActivity(intent) }.isSuccess
 }
 
-private fun Context.canPostNotifications(): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
-    return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+private fun Context.openNotificationSettings() {
+    runCatching {
+        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+    }
 }
+
+private fun Context.openAppSettings() {
+    runCatching {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    }
+}
+
+/** The runtime permission on 13+, and the app-level switch in system settings everywhere. */
+private fun Context.canPostNotifications() = NotificationManagerCompat.from(this).areNotificationsEnabled()
 
 @PreviewLightDark
 @Composable
@@ -500,12 +724,19 @@ private fun SettingsScreenPreview() {
         var appearance by remember { mutableStateOf(Appearance.SYSTEM) }
         var reminder by remember { mutableStateOf(true) }
         var detailed by remember { mutableStateOf(false) }
+        var tickets by remember { mutableStateOf(true) }
+        var usage by remember { mutableStateOf(true) }
         SettingsContent(
             appearance = appearance,
             vinereaVerdeEnabled = reminder,
+            notificationsDenied = false,
             detailedMarkersEnabled = detailed,
+            showBuyTickets = tickets,
+            shareUsageData = usage,
             onAppearanceChange = { appearance = it },
             onDetailedMarkersChange = { detailed = it },
+            onShowBuyTicketsChange = { tickets = it },
+            onShareUsageDataChange = { usage = it },
             onVinereaVerdeChange = { reminder = it },
             onReplayOnboarding = {},
             onClose = {},

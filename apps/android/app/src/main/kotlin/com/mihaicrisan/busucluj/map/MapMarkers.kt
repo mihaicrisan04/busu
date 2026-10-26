@@ -8,16 +8,19 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -27,13 +30,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -45,6 +49,7 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.Nunito
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.iconRes
+import com.mihaicrisan.busucluj.design.labelRes
 import com.mihaicrisan.busucluj.feature.schedules.transitMode
 
 /** How solo bus pins are drawn (a user setting on iOS). */
@@ -138,7 +143,11 @@ fun VehicleChip(
         animationSpec = tween(DS.Motion.QuickMillis),
         label = "vehicleChipContent",
     )
-    val description = stringResource(R.string.map_vehicle_content_description, vehicle.routeShortName)
+    val description = stringResource(
+        R.string.map_vehicle_content_description,
+        stringResource(mode.labelRes),
+        vehicle.routeShortName,
+    )
 
     Box(modifier = modifier.semanticLabel(description), contentAlignment = Alignment.Center) {
         Box(modifier = Modifier.padding(MARKER_BLEED).scale(scale)) {
@@ -347,4 +356,36 @@ fun StopChip(
 internal fun Vehicle.runsOtherDirection(activeTripIds: Set<String>): Boolean {
     val trip = tripId ?: return false
     return activeTripIds.isNotEmpty() && trip !in activeTripIds
+}
+
+/** Clearance from a stop's coordinate to the bottom of its callout: half the chip plus a gap. */
+val StopCalloutClearance = STOP_CHIP_SIZE / 2 + 6.dp
+
+/** A route stop's name over its scheduled time, floating above the stop. */
+@Composable
+fun StopCallout(name: String, time: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.widthIn(max = 220.dp),
+        shape = RoundedCornerShape(DS.Radii.pill),
+        color = Busu.colors.cardInterior,
+        shadowElevation = 4.dp,
+    ) {
+        Column(Modifier.padding(horizontal = DS.Space.m, vertical = DS.Space.s)) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (time.isNotEmpty()) {
+                Text(
+                    text = time,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }

@@ -7,6 +7,10 @@
     <string name="settings_detailed_markers">Marcaje detaliate pe hartă</string>
     <string name="settings_detailed_markers_subtitle">Arată tipul vehiculului și numărul liniei pe fiecare autobuz, nu doar numărul.</string>
 
+    <string name="settings_section_line_page">Pagina liniei</string>
+    <string name="settings_buy_tickets">Cumpără bilet</string>
+    <string name="settings_buy_tickets_subtitle">Arată scurtăturile pentru bilet prin SMS și 24pay în partea de sus a fiecărei linii.</string>
+
     <string name="settings_section_appearance">Aspect</string>
     <string name="settings_theme">Temă</string>
     <string name="settings_appearance_system">Sistem</string>
@@ -17,11 +21,19 @@
     <string name="settings_vinerea_verde">Reminder de vineri</string>
     <string name="settings_vinerea_verde_footer">Trimis în fiecare vineri la 7:30 dimineața.</string>
     <string name="settings_vinerea_verde_headline">Transport gratuit în fiecare vineri</string>
+    <string name="settings_notifications_denied">Notificările pentru Busu sunt oprite. Pornește-le din Setări ca să primești reminderul.</string>
+    <string name="settings_open_settings">Deschide Setările</string>
     <string name="settings_vinerea_verde_body">Autobuzele, tramvaiele și troleibuzele din Cluj sunt gratuite vinerea. Activează reminderul și te anunț eu înainte să pleci.</string>
+
+    <string name="settings_section_privacy">Confidențialitate</string>
+    <string name="settings_usage_data">Trimite date anonime de utilizare</string>
+    <string name="settings_usage_data_subtitle">Rapoartele de erori și datele anonime de utilizare mă ajută să repar și să îmbunătățesc Busu. Niciodată locația ta sau cine ești.</string>
 
     <string name="settings_section_support">Asistență</string>
     <string name="settings_help">Ajutor</string>
     <string name="settings_send_feedback">Trimite feedback</string>
+    <string name="settings_copy_email">Copiază adresa de email</string>
+    <string name="settings_done">Gata</string>
 
     <string name="settings_section_about">Despre</string>
     <string name="settings_version">Versiune</string>
@@ -29,5 +41,6 @@
     <string name="settings_terms">Termeni și condiții</string>
 
     <string name="settings_footer_source">Date live de la Tranzy · CTP Cluj-Napoca</string>
+    <string name="settings_site_url">https://busu-cluj.app</string>
     <string name="settings_signature">Ne vedem în stație.</string>
 </resources>

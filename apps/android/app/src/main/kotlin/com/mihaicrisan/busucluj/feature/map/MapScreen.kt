@@ -10,12 +10,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,7 +105,6 @@ fun MapScreen(
             vehiclePinStyle = if (detailedMarkers) VehiclePinStyle.DETAILED else VehiclePinStyle.MINIMAL,
             onCenterHandled = viewModel::onCenterHandled,
             onVehicleTap = viewModel::selectVehicle,
-            onStopTap = viewModel::focusStop,
             onStationTap = onShowStationSheet,
             onRegionChange = viewModel::onRegionChange,
             onUserFix = viewModel::autoCenterOnUser,
@@ -116,7 +115,7 @@ fun MapScreen(
             label = stringResource(R.string.map_open_settings),
             tint = MaterialTheme.colorScheme.onSurface,
             onClick = onOpenSettings,
-            modifier = Modifier.align(Alignment.TopStart).padding(DS.Space.l),
+            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(DS.Space.l),
         )
 
         // top-right, centred under Mapbox's own compass ornament — the same
@@ -132,6 +131,7 @@ fun MapScreen(
             onClick = { if (granted) tracking = tracking.next() else request.launch(LocationPermissions) },
             modifier = Modifier
                 .align(Alignment.TopEnd)
+                .statusBarsPadding()
                 .padding(
                     end = DS.Space.l + (CompassOrnamentSize - MapControlSize) / 2,
                     top = CompassOrnamentClearance,

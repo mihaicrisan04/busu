@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -13,6 +14,8 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
+import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
+import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -34,6 +37,7 @@ fun StationSheet(
     modifier: Modifier = Modifier,
 ) {
     var scrolled by remember(stopId) { mutableStateOf(false) }
+    LaunchedEffect(stopId) { Telemetry.track(AnalyticsEvent.StopViewed(AnalyticsEvent.StopViewOrigin.MapStation)) }
     Column(modifier = modifier.fillMaxSize()) {
         SheetHeader(scrolled = scrolled, onClose = onClose) {
             SheetTitle(stationName, Modifier.weight(1f))

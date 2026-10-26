@@ -1,7 +1,12 @@
 package com.mihaicrisan.busucluj.feature.schedules
 
+import android.provider.Settings
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -48,8 +55,11 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.design.Nunito
-import kotlin.math.absoluteValue
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlin.math.absoluteValue
 
 /**
  * Transit-style line row: the line number is **pinned** (same on both directions)
@@ -66,6 +76,9 @@ fun ScheduleRouteRow(
     nowMinutes: Int,
     onSelect: (directionId: Int) -> Unit,
     modifier: Modifier = Modifier,
+    peekRequest: Int? = null,
+    onPeekPlayed: () -> Unit = {},
+    onSwiped: () -> Unit = {},
 ) {
     val directions = summary?.directions.orEmpty()
     val color = route.color()
@@ -77,6 +90,20 @@ fun ScheduleRouteRow(
         snapshotFlow { pagerState.settledPage }
             .drop(1)
             .collect { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+    }
+    LaunchedEffect(pagerState) {
+        pagerState.interactionSource.interactions.filterIsInstance<DragInteraction.Start>().first()
+        onSwiped()
+    }
+    // waits for the summary too: the pager only exists once both directions load
+    val animationsOn = rememberAnimationsEnabled()
+    LaunchedEffect(peekRequest, directions.size) {
+        if (peekRequest == null || directions.size < 2 || pagerState.currentPage != 0 || !animationsOn) {
+            return@LaunchedEffect
+        }
+        delay(PEEK_DELAY_MS)
+        pagerState.peek()
+        onPeekPlayed()
     }
 
     val currentDirectionId = directions.getOrNull(pagerState.currentPage)?.directionId ?: 0
@@ -126,6 +153,27 @@ fun ScheduleRouteRow(
         }
     }
 }
+
+/**
+ * A one-off nudge hinting that the row swipes: the next direction slides in
+ * about an eighth of a page, then springs back — a real pager scroll, so it
+ * moves exactly like a swipe would.
+ */
+private suspend fun PagerState.peek() {
+    val distance = layoutInfo.pageSize * PEEK_FRACTION
+    animateScrollBy(distance, tween(250))
+    animateScrollBy(-distance, spring(dampingRatio = 0.55f, stiffness = 130f))
+}
+
+/** System "remove animations" (animator scale 0) skips decorative motion. */
+@Composable
+private fun rememberAnimationsEnabled(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    return remember(resolver) { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
+}
+
+private const val PEEK_DELAY_MS = 600L
+private const val PEEK_FRACTION = 0.12f
 
 /**
  * Linear fade with scroll distance: full when this page is centered, gone by the

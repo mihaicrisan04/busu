@@ -1,9 +1,9 @@
 package com.mihaicrisan.busucluj.feature.onboarding
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -11,16 +11,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,31 +40,33 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.Busu
+import com.mihaicrisan.busucluj.design.BusuIcon
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.design.Nunito
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.iconRes
+import com.mihaicrisan.busucluj.design.litCard
 
 /** Page 1 — the identity: app mark, name, one-line promise. */
 @Composable
 internal fun WelcomePage(active: Boolean, modifier: Modifier = Modifier) {
     val shown = latchOn(active)
-    Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = DS.Space.xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    ScrollingPage(modifier) {
         Spacer(Modifier.weight(1f))
-        AppMark(Modifier.reveal(shown, delayMillis = 100).clearAndSetSemantics {})
+        BusuIcon(size = 118.dp, modifier = Modifier.reveal(shown, delayMillis = 100).clearAndSetSemantics {})
         Spacer(Modifier.height(DS.Space.l))
         Text(
             text = stringResource(R.string.onboarding_welcome_title),
@@ -125,23 +132,73 @@ internal fun SchedulesPage(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** Page 4 — the location primer: the honest scope, before the system prompt. */
+/**
+ * Page 4 — the location primer: the honest scope, before the system prompt. Also
+ * asks for usage data, since every path out of onboarding passes through here;
+ * the card sits under the page so it always clears the dots.
+ */
 @Composable
-internal fun LocationPage(active: Boolean, modifier: Modifier = Modifier) {
+internal fun LocationPage(
+    active: Boolean,
+    shareUsageData: Boolean,
+    onShareUsageDataChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val shown = latchOn(active)
-    OnboardingPage(
-        shown = shown,
-        title = stringResource(R.string.onboarding_location_title),
-        subtitle = stringResource(R.string.onboarding_location_subtitle),
-        modifier = modifier,
+    Column(modifier.fillMaxSize()) {
+        OnboardingPage(
+            shown = shown,
+            title = stringResource(R.string.onboarding_location_title),
+            subtitle = stringResource(R.string.onboarding_location_subtitle),
+            modifier = Modifier.weight(1f),
+        ) { pageHeight ->
+            LocationBeacon(Modifier.height(min(200.dp, pageHeight * 0.4f)).reveal(shown, delayMillis = 100))
+        }
+        UsageDataCard(
+            checked = shareUsageData,
+            onCheckedChange = onShareUsageDataChange,
+            modifier = Modifier
+                .padding(horizontal = DS.Space.xl)
+                .padding(bottom = DS.Space.l)
+                .reveal(shown, delayMillis = 500),
+        )
+    }
+}
+
+@Composable
+private fun UsageDataCard(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(DS.Radii.card))
+            .background(Busu.colors.cardInterior)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(DS.Space.card),
+        horizontalArrangement = Arrangement.spacedBy(DS.Space.m),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        LocationBeacon(Modifier.height(200.dp).reveal(shown, delayMillis = 100))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(R.string.settings_usage_data),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.settings_usage_data_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
 /**
  * Shared page anatomy: centered visual, heavy title, secondary subtitle — title
- * and subtitle reveal on the same stagger everywhere.
+ * and subtitle reveal on the same stagger everywhere. [visual] gets the page
+ * height so it can shrink on small phones.
  */
 @Composable
 private fun OnboardingPage(
@@ -149,15 +206,12 @@ private fun OnboardingPage(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
-    visual: @Composable ColumnScope.() -> Unit,
+    visual: @Composable ColumnScope.(pageHeight: Dp) -> Unit = {},
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = DS.Space.xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    ScrollingPage(modifier) { pageHeight ->
         Spacer(Modifier.weight(1f))
         Box(Modifier.clearAndSetSemantics {}) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, content = visual)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) { visual(pageHeight) }
         }
         Spacer(Modifier.height(DS.Space.l))
         Text(
@@ -180,23 +234,33 @@ private fun OnboardingPage(
     }
 }
 
+/**
+ * A page that scrolls only when its content outgrows it (small phones at large
+ * text sizes); otherwise the weighted spacers centre it like a static page.
+ */
+@Composable
+private fun ScrollingPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.(pageHeight: Dp) -> Unit) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val pageHeight = maxHeight
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = pageHeight)
+                .padding(horizontal = DS.Space.xl),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            content(pageHeight)
+        }
+    }
+}
+
 /** Latches true the first time the page becomes the settled one. */
 @Composable
 private fun latchOn(active: Boolean): Boolean {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(active) { if (active) shown = true }
     return shown
-}
-
-@Composable
-private fun AppMark(modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(R.drawable.busu_icon),
-        contentDescription = null,
-        modifier = modifier
-            .size(118.dp)
-            .clip(CircleShape),
-    )
 }
 
 /**
@@ -218,6 +282,7 @@ private fun VehicleChip(
         modifier = modifier
             .shadow(4.dp, shape)
             .background(if (selected) color else Busu.colors.cardInterior, shape)
+            .litCard(15.dp)
             .height(56.dp)
             .padding(horizontal = 15.dp),
         horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
@@ -236,7 +301,8 @@ private fun DeparturesCard(shown: Boolean) {
             .widthIn(max = 330.dp)
             .reveal(shown, delayMillis = 100)
             .shadow(6.dp, shape)
-            .background(Busu.colors.cardInterior, shape),
+            .background(Busu.colors.cardInterior, shape)
+            .litCard(),
     ) {
         DepartureRow("101", TransitMode.TRAM, "Piața Gării", "3", starred = true, modifier = Modifier.reveal(shown, 150))
         RowDivider()
@@ -316,23 +382,24 @@ private fun DepartureRow(
 
 /**
  * The user-location dot, oversized and ringed by two static halos — the "you are
- * here" read without any looping motion.
+ * here" read without any looping motion. Draws at whatever height it's given.
  */
 @Composable
 private fun LocationBeacon(modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.primary
-    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(190.dp).background(accent.copy(alpha = 0.08f), CircleShape))
-        Box(Modifier.size(140.dp).background(accent.copy(alpha = 0.12f), CircleShape))
+    BoxWithConstraints(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val side = min(maxWidth, maxHeight)
+        Box(Modifier.size(side * 0.95f).background(accent.copy(alpha = 0.08f), CircleShape))
+        Box(Modifier.size(side * 0.7f).background(accent.copy(alpha = 0.12f), CircleShape))
         Box(
-            modifier = Modifier.size(96.dp).background(accent, CircleShape),
+            modifier = Modifier.size(side * 0.48f).background(accent, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = OnboardingIcons.Locate,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(side * 0.22f),
             )
         }
     }
@@ -366,6 +433,8 @@ private fun SchedulesPagePreview() {
 @Composable
 private fun LocationPagePreview() {
     BusuTheme {
-        Box(Modifier.background(Busu.colors.screen)) { LocationPage(active = true) }
+        Box(Modifier.background(Busu.colors.screen)) {
+            LocationPage(active = true, shareUsageData = true, onShareUsageDataChange = {})
+        }
     }
 }

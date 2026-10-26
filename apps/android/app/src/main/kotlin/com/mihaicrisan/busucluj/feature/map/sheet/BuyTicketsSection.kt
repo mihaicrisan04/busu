@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,9 +39,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
@@ -51,6 +50,8 @@ import com.mihaicrisan.busucluj.design.LeadInSubtitle
 import com.mihaicrisan.busucluj.design.LineChip
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.litCard
+import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
+import com.mihaicrisan.busucluj.telemetry.Telemetry
 
 private val SmsGreen = Color(0xFF3DC759)
 private val Pay24Yellow = Color(0xFFEDD929)
@@ -76,7 +77,10 @@ internal fun LazyListScope.buyTicketsSection(shortName: String, mode: TransitMod
                 TicketTile(
                     brand = SmsGreen,
                     label = stringResource(R.string.sheet_sms_ticket),
-                    onClick = { context.openSmsTicket(shortName) },
+                    onClick = {
+                        Telemetry.track(AnalyticsEvent.BuyTicketTapped(AnalyticsEvent.TicketMethod.Sms, shortName))
+                        context.openSmsTicket(shortName)
+                    },
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
@@ -109,7 +113,10 @@ internal fun LazyListScope.buyTicketsSection(shortName: String, mode: TransitMod
                 TicketTile(
                     brand = Pay24Yellow,
                     label = stringResource(R.string.sheet_24pay),
-                    onClick = { context.open24Pay() },
+                    onClick = {
+                        Telemetry.track(AnalyticsEvent.BuyTicketTapped(AnalyticsEvent.TicketMethod.Pay24, shortName))
+                        context.open24Pay()
+                    },
                 ) {
                     Image(
                         painter = painterResource(
@@ -151,8 +158,10 @@ private fun RowScope.TicketTile(
             .height(64.dp)
             .clip(shape)
             .background(Busu.colors.cardInterior)
-            .border(1.5.dp, brand.copy(alpha = 0.8f), shape)
+            // an earlier modifier draws over a later one: the rim goes first so
+            // it shines on top of the brand border, as on iOS
             .litCard(strong = true)
+            .border(1.5.dp, brand.copy(alpha = 0.8f), shape)
             .clickable(interactionSource = interaction, indication = null) {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()

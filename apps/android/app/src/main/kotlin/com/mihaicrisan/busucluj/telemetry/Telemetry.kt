@@ -1,0 +1,110 @@
+package com.mihaicrisan.busucluj.telemetry
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.SharedPreferences
+import android.util.Log
+import androidx.core.content.edit
+import com.mihaicrisan.busucluj.BuildConfig
+import com.posthog.PersonProfiles
+import com.posthog.PostHog
+import com.posthog.android.PostHogAndroid
+import com.posthog.android.PostHogAndroidConfig
+import io.sentry.ITransaction
+import io.sentry.Sentry
+import io.sentry.android.core.SentryAndroid
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * Anonymous product analytics (PostHog, EU cloud) and crash + error reporting
+ * (Sentry), behind the single "Share anonymous usage data" switch. No identify
+ * calls, person profiles, screenshots or session replay: events carry a random
+ * install id and nothing that links them to a person.
+ */
+// holds only the application context, which lives as long as the process
+@SuppressLint("StaticFieldLeak")
+object Telemetry {
+    private const val ENABLED_KEY = "shareUsageData"
+
+    private lateinit var app: Context
+    private lateinit var prefs: SharedPreferences
+    private val reportedContexts = ConcurrentHashMap.newKeySet<String>()
+
+    /** False until the user answers the toggle on the last onboarding page, so
+     *  nothing is sent before they've chosen. */
+    private val _enabled = MutableStateFlow(false)
+    val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
+
+    fun start(context: Context) {
+        app = context.applicationContext
+        prefs = app.getSharedPreferences("telemetry", Context.MODE_PRIVATE)
+        _enabled.value = prefs.getBoolean(ENABLED_KEY, false)
+
+        val config = PostHogAndroidConfig(BuildConfig.POSTHOG_KEY, "https://eu.i.posthog.com").apply {
+            personProfiles = PersonProfiles.NEVER
+            captureApplicationLifecycleEvents = true
+            captureScreenViews = false
+            captureDeepLinks = false
+            sessionReplay = false
+            optOut = !_enabled.value
+        }
+        PostHogAndroid.setup(app, config)
+        PostHog.register("environment", BuildConfig.ENVIRONMENT)
+
+        if (_enabled.value) startSentry()
+    }
+
+    /** The Settings switch: the change itself is sent while tracking is on —
+     *  after opting in, before opting out. */
+    fun changeFromSettings(on: Boolean) {
+        if (on) setEnabled(true)
+        track(AnalyticsEvent.SettingChanged("share_usage_data", on.toString()))
+        if (!on) setEnabled(false)
+    }
+
+    fun setEnabled(on: Boolean) {
+        prefs.edit { putBoolean(ENABLED_KEY, on) }
+        _enabled.value = on
+        if (on) {
+            PostHog.optIn()
+            startSentry()
+        } else {
+            PostHog.optOut()
+            Sentry.close()
+        }
+    }
+
+    private fun startSentry() {
+        SentryAndroid.init(app) { options ->
+            options.dsn = BuildConfig.SENTRY_DSN
+            options.environment = BuildConfig.ENVIRONMENT
+            options.isSendDefaultPii = false
+            options.isAttachScreenshot = false
+            options.isAttachViewHierarchy = false
+            options.tracesSampleRate = 1.0
+        }
+    }
+
+    fun track(event: AnalyticsEvent) {
+        PostHog.capture(event.name, properties = event.properties)
+    }
+
+    /**
+     * A failure the user would notice (missing buses, stops, timetable). Each
+     * context reports once per launch, so a retry loop that keeps failing
+     * offline can't burn the error quota.
+     */
+    fun report(error: Throwable, context: String) {
+        if (error is CancellationException) return
+        Log.e("Telemetry", context, error)
+        if (!reportedContexts.add(context)) return
+        Sentry.captureException(error) { scope -> scope.setTag("context", context) }
+    }
+
+    /** A timed operation shown in Sentry's performance view. */
+    fun startTiming(name: String, operation: String): ITransaction = Sentry.startTransaction(name, operation)
+}

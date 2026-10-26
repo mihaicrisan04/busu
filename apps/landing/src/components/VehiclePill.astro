@@ -1,0 +1,20 @@
+---
+// the app's map vehicle marker: white pill, mode-purple number, lit rim
+const modeText = { tram: "text-tram", trolleybus: "text-trolleybus", bus: "text-bus" } as const;
+export type Mode = keyof typeof modeText;
+
+interface Props {
+  line: string;
+  mode: Mode;
+  selected?: boolean;
+  class?: string;
+  style?: Record<string, string | number>;
+}
+const { line, mode, selected, class: className, style } = Astro.props;
+const glyph = mode === "tram" ? "glyph-tram" : selected ? "glyph-bus" : null;
+---
+
+<span class:list={["vehicle-pill", modeText[mode], selected && "vehicle-pill-selected", className]} style={style}>
+  {glyph && <span class:list={["glyph", glyph]} />}
+  {line}
+</span>

@@ -1,0 +1,17 @@
+---
+// a route runs edge to edge through the download button, stations popping in
+// as it draws; bus 35 drives in once and pulls up at the stop beside it
+import VehiclePill from "./VehiclePill.astro";
+
+const route = "M -60 500 H 1860";
+const approach = "M -60 500 H 560";
+const stations = [260, 440, 640, 1160, 1360, 1540];
+---
+
+<div class="hero-route" aria-hidden="true">
+  <svg viewBox="0 0 1800 1000" width="1800" height="1000">
+    <path class="hero-route-line" d={route} pathLength="1" />
+    {stations.map((x) => <circle class="hero-route-station" cx={x} cy="500" r="11" style={{ "--delay": `${800 + (x / 1800) * 1200}ms` }} />)}
+  </svg>
+  <VehiclePill line="35" mode="bus" selected class="hero-route-bus" style={{ "--path": `path("${approach}")` }} />
+</div>

@@ -270,14 +270,19 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
     // details loading
 
     /** The sheet opens at [anchor], so centring frames for its coverage from
-     *  the first move instead of catching up once the sheet settles. */
-    private fun select(selection: RouteSelection, anchor: SheetAnchor = SheetAnchor.Half) {
+     *  the first move instead of catching up once the sheet settles. A newly
+     *  opened line starts at half; re-selecting the same line (another of its
+     *  buses, an arrival on it) keeps the height the user chose. */
+    private fun select(selection: RouteSelection, anchor: SheetAnchor? = null) {
         loadJob?.cancel()
         fitToShapeOnLoad = false
         focusedStop = null
-        sheetAnchor = anchor
+        val opening = anchor ?: SheetAnchor.Half.takeIf { _state.value.selection?.routeId != selection.routeId }
         _state.value = MapUiState(selection = selection, isLoadingDetails = true)
-        _sheetOpenRequests.trySend(anchor)
+        if (opening != null) {
+            sheetAnchor = opening
+            _sheetOpenRequests.trySend(opening)
+        }
         loadJob = viewModelScope.launch {
             val schedule = launch { loadSchedule(selection) }
             loadDetails(selection)

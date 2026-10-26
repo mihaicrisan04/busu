@@ -2,7 +2,8 @@
 import type { Locale } from "../i18n";
 import { t } from "../i18n";
 import { androidGlyph, headlineHtml, laurelLeft, laurelRight } from "../icons";
-import WaitlistForm from "./WaitlistForm.astro";
+import DownloadButton from "./DownloadButton.astro";
+import HeroRoute from "./HeroRoute.astro";
 
 interface Props {
   locale: Locale;
@@ -11,8 +12,13 @@ const { locale } = Astro.props;
 const s = t(locale);
 ---
 
-<header class="flex min-h-[92svh] flex-col items-center justify-center gap-8 px-5 pb-16 pt-28 text-center">
-  <a href="#waitlist" class="enter flex flex-col items-center gap-4" aria-label={s.label}>
+<header class="relative isolate flex min-h-[92svh] flex-col items-center justify-center gap-8 overflow-hidden px-5 pb-16 pt-28 text-center">
+  <a href={locale === "ro" ? "/android/" : "/en/android/"} class="android-badge android-badge-sm enter">
+    <span set:html={androidGlyph} />
+    {s.androidBadge}
+    <span aria-hidden="true">→</span>
+  </a>
+  <a href="#download" class="enter flex flex-col items-center gap-4" aria-label={s.label}>
     <img src="/icon.png" alt="" width="88" height="88" class="app-icon size-[4.5rem] sm:size-22" />
     <span class="text-xl font-bold">{s.label}</span>
   </a>
@@ -20,13 +26,9 @@ const s = t(locale);
     class="display enter text-[clamp(2.375rem,8.2vw,7rem)]"
     set:html={headlineHtml(s.headline)}
   />
-  <div class="enter flex flex-col items-center gap-4">
-    <WaitlistForm locale={locale} id="waitlist" />
-    <a href={locale === "ro" ? "/android/" : "/en/android/"} class="android-badge">
-      <span set:html={androidGlyph} />
-      {s.androidBadge}
-      <span aria-hidden="true">→</span>
-    </a>
+  <div class="enter relative">
+    <HeroRoute />
+    <DownloadButton locale={locale} id="download" size="lg" />
   </div>
   <div class="enter mt-4 flex flex-col items-center gap-6 text-muted sm:flex-row sm:gap-10">
     {

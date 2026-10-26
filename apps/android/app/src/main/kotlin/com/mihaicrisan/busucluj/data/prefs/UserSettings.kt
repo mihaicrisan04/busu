@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +18,9 @@ private val ONBOARDED = booleanPreferencesKey("onboarded")
 private val APPEARANCE = stringPreferencesKey("appearance")
 private val VINEREA_VERDE = booleanPreferencesKey("vinereaVerde")
 private val DETAILED_BUS_MARKERS = booleanPreferencesKey("detailedBusMarkers")
+private val SHOW_BUY_TICKETS = booleanPreferencesKey("showBuyTickets")
+private val SCHEDULES_VISITS = intPreferencesKey("schedulesVisits")
+private val CAROUSEL_DISCOVERED = booleanPreferencesKey("schedulesCarouselDiscovered")
 
 /** Theme choice. [SYSTEM] follows the device setting. */
 enum class Appearance {
@@ -34,7 +38,8 @@ enum class Appearance {
 
 /**
  * Device-local preferences: whether onboarding has been seen, the theme, the
- * Vinerea Verde reminder switch and the bus marker style.
+ * Vinerea Verde reminder switch, the bus marker style and the line page's
+ * ticket shortcuts.
  */
 class UserSettings(private val context: Context) {
     val onboarded: Flow<Boolean> = context.settingsStore.data.map { it[ONBOARDED] ?: false }
@@ -46,6 +51,8 @@ class UserSettings(private val context: Context) {
     val vinereaVerdeEnabled: Flow<Boolean> = context.settingsStore.data.map { it[VINEREA_VERDE] ?: false }
 
     val detailedBusMarkers: Flow<Boolean> = context.settingsStore.data.map { it[DETAILED_BUS_MARKERS] ?: false }
+
+    val showBuyTickets: Flow<Boolean> = context.settingsStore.data.map { it[SHOW_BUY_TICKETS] ?: true }
 
     suspend fun setOnboarded(value: Boolean) {
         context.settingsStore.edit { it[ONBOARDED] = value }
@@ -61,6 +68,24 @@ class UserSettings(private val context: Context) {
 
     suspend fun setDetailedBusMarkers(value: Boolean) {
         context.settingsStore.edit { it[DETAILED_BUS_MARKERS] = value }
+    }
+
+    suspend fun setShowBuyTickets(value: Boolean) {
+        context.settingsStore.edit { it[SHOW_BUY_TICKETS] = value }
+    }
+
+    /**
+     * Counts a Schedules visit and answers whether this one should hint that
+     * rows swipe: the first visit and every third after, until a row has been
+     * swiped — a reminder, not a nag.
+     */
+    suspend fun countSchedulesVisit(): Boolean {
+        val prefs = context.settingsStore.edit { it[SCHEDULES_VISITS] = (it[SCHEDULES_VISITS] ?: 0) + 1 }
+        return prefs[CAROUSEL_DISCOVERED] != true && (prefs[SCHEDULES_VISITS] ?: 0) % 3 == 1
+    }
+
+    suspend fun setCarouselDiscovered() {
+        context.settingsStore.edit { it[CAROUSEL_DISCOVERED] = true }
     }
 }
 
