@@ -49,7 +49,7 @@ struct SchedulesView: View {
                 }
             ) { selected = nil }
         }
-        .task {
+        .task(id: repository.recoveryToken) {
             vm.bind(repository: repository)
             await vm.loadAll()
         }
@@ -117,7 +117,7 @@ struct SchedulesView: View {
     private var offline: some View {
         StatusView.offline {
             Task {
-                await repository.syncRoutes()
+                await repository.recover()
                 await vm.loadAll()
             }
         }
@@ -165,7 +165,7 @@ struct SchedulesView: View {
                 },
                 peekTrigger: route.routeId == peekRouteId ? peekTrigger : nil
             )
-            .task { await vm.load(route: route) }
+            .task(id: repository.recoveryToken) { await vm.load(route: route) }
             Divider()
         }
     }

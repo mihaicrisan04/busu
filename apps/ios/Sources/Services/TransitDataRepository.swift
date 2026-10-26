@@ -32,9 +32,17 @@ final class TransitDataRepository: ObservableObject {
     /// layer. Static reference data; an in-memory cache is enough.
     @Published var allStops: [PlainStop] = []
 
+    /// Bumped by every recovery pass. Visible screens key `.task(id:)` on it and
+    /// rerun whatever load of theirs failed.
+    @Published private(set) var recoveryToken = 0
+
+    let stopsLoad = SharedLoad()
+    let routesLoad = SharedLoad()
+
     // MARK: - Dependencies
 
-    private let convex: ConvexClient
+    private let reader: ConvexReading
+    private let capture: (Error, String) -> Void
     private let syncManager: SyncManager
     private var subscriptionTask: Task<Void, Never>?
     private var connectionWatch: AnyCancellable?
@@ -44,23 +52,23 @@ final class TransitDataRepository: ObservableObject {
     /// as offline.
     private static let offlineGrace: Duration = .seconds(10)
 
-    init(container: ModelContainer) {
-        convex = ConvexService.shared.client
+    init(
+        container: ModelContainer,
+        reader: ConvexReading = ConvexService.shared,
+        capture: @escaping (Error, String) -> Void = Telemetry.report
+    ) {
+        self.reader = reader
+        self.capture = capture
         syncManager = SyncManager(container: container)
     }
 
     // MARK: - Lifecycle
 
     func start() {
+        guard subscriptionTask == nil else { return }
         watchConnection()
         startVehicleSubscription()
-        Task { await syncRoutes() }
-        Task { await loadAllStops() }
-    }
-
-    func syncRoutes() async {
-        await syncManager.syncRoutesIfNeeded()
-        await refreshLocalRoutes()
+        Task { await recover() }
     }
 
     // MARK: - Connection
@@ -68,12 +76,15 @@ final class TransitDataRepository: ObservableObject {
     private func watchConnection() {
         guard connectionWatch == nil else { return }
         connectionWatch = ConvexService.shared.socketState
+            .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] state in
+                guard let self else { return }
                 if state == .connected {
-                    self?.markOnline()
+                    markOnline()
+                    Task { await self.recover() }
                 } else {
-                    self?.armOfflineTimer()
+                    armOfflineTimer()
                 }
             }
     }
@@ -107,6 +118,21 @@ final class TransitDataRepository: ObservableObject {
         subscriptionTask = nil
     }
 
+    /// Runs on launch, on foreground and when the websocket reconnects: retries
+    /// the reference data that failed or never loaded, joining loads in flight.
+    func recover() async {
+        recoveryToken += 1
+        async let stops: Void = loadAllStops()
+        await loadRoutes()
+        await stops
+    }
+
+    /// Reads have already retried by now; a cancelled caller no longer cares.
+    private func report(_ error: Error, _ context: String) {
+        guard !Task.isCancelled else { return }
+        capture(error, context)
+    }
+
     // MARK: - Vehicle Subscription
 
     /// Vehicle subscription start → first buses on the map.
@@ -115,9 +141,10 @@ final class TransitDataRepository: ObservableObject {
     private func startVehicleSubscription() {
         firstBusesTiming = Telemetry.startTiming("first buses on map", operation: "ui.load")
         subscriptionTask = Task {
+            var backoff = ConvexService.resubscribeBackoff
             while !Task.isCancelled {
                 do {
-                    for try await update in convex
+                    for try await update in ConvexService.shared.client
                         .subscribe(to: "queries:liveVehicles", yielding: [Vehicle].self)
                         .values {
                         vehicles = update
@@ -125,21 +152,41 @@ final class TransitDataRepository: ObservableObject {
                             firstVehicleTickAt = .now
                         }
                         markOnline()
+                        backoff = ConvexService.resubscribeBackoff
                         if !update.isEmpty {
                             firstBusesTiming?.finish()
                             firstBusesTiming = nil
                         }
                     }
                 } catch {
-                    Telemetry.report(error, "vehicles.subscribe")
+                    report(error, "vehicles.subscribe")
                 }
                 guard !Task.isCancelled else { break }
-                try? await Task.sleep(for: .seconds(2))
+                try? await Task.sleep(for: backoff)
+                backoff = min(backoff * 2, .seconds(30))
             }
         }
     }
 
     // MARK: - Routes (Local)
+
+    /// Cached routes go out first, so a slow or offline sync never hides them.
+    func loadRoutes() async {
+        await routesLoad.run { [self] in
+            if routes.isEmpty {
+                await refreshLocalRoutes()
+            }
+            do {
+                let fetched: [PlainRoute] = try await reader.read("actions:getAllRoutes")
+                try await syncManager.storeRoutes(fetched)
+                await refreshLocalRoutes()
+                return true
+            } catch {
+                report(error, "sync.routes")
+                return false
+            }
+        }
+    }
 
     func refreshLocalRoutes() async {
         let fetched = await syncManager.getAllRoutes()
@@ -154,30 +201,34 @@ final class TransitDataRepository: ObservableObject {
     // MARK: - All Stops (Map Station Layer)
 
     func loadAllStops() async {
-        guard allStops.isEmpty else { return }
-        do {
-            allStops = try await convex.action("actions:getAllStops", with: [:])
-        } catch {
-            Telemetry.report(error, "stops.fetchAll")
+        await stopsLoad.run { [self] in
+            do {
+                allStops = try await reader.read("actions:getAllStops")
+                return true
+            } catch {
+                report(error, "stops.fetchAll")
+                return false
+            }
         }
     }
 
     // MARK: - Route Bundle (One-Shot Fetch)
 
+    /// nil when the fetch failed.
     func fetchRouteBundle(routeId: Int, tripId: String?, includeShapes: Bool) async -> RouteBundle? {
+        var args: [String: ConvexEncodable?] = [
+            // routeId is v.number() (float64) server-side — Int64 would encode
+            // as a Convex int64 and fail arg validation.
+            "routeId": Double(routeId),
+            "includeShapes": includeShapes
+        ]
+        if let tripId {
+            args["tripId"] = tripId
+        }
         do {
-            var args: [String: ConvexEncodable?] = [
-                // routeId is v.number() (float64) server-side — Int64 would encode
-                // as a Convex int64 and fail arg validation.
-                "routeId": Double(routeId),
-                "includeShapes": includeShapes
-            ]
-            if let tripId {
-                args["tripId"] = tripId
-            }
-            return try await convex.action("actions:getRouteBundle", with: args)
+            return try await reader.read("actions:getRouteBundle", with: args)
         } catch {
-            Telemetry.report(error, "route.bundle")
+            report(error, "route.bundle")
             return nil
         }
     }
@@ -186,39 +237,40 @@ final class TransitDataRepository: ObservableObject {
 
     /// Day-split timetable for a line. Cache-first with a weekly TTL; on a
     /// network failure or empty result, falls back to whatever is cached
-    /// (possibly stale, possibly empty for lines CTP doesn't publish).
-    func fetchRouteSchedule(routeShortName: String) async -> [PlainSchedule] {
+    /// (possibly stale, possibly empty for lines CTP doesn't publish). nil only
+    /// when the fetch failed with nothing cached, so callers can retry it.
+    func fetchRouteSchedule(routeShortName: String) async -> [PlainSchedule]? {
         if await syncManager.isScheduleFresh(routeShortName) {
             return await syncManager.getCachedSchedule(routeShortName)
         }
         do {
-            let rows: [PlainSchedule] = try await convex.action(
+            let rows: [PlainSchedule] = try await reader.read(
                 "actions:getRouteSchedule",
                 with: ["routeShortName": routeShortName]
             )
             if rows.isEmpty {
                 return await syncManager.getCachedSchedule(routeShortName)
             }
-            await syncManager.cacheSchedule(routeShortName, rows: rows)
+            if !Task.isCancelled {
+                await syncManager.cacheSchedule(routeShortName, rows: rows)
+            }
             return rows
         } catch {
-            Telemetry.report(error, "route.schedule")
-            return await syncManager.getCachedSchedule(routeShortName)
+            report(error, "route.schedule")
+            let cached = await syncManager.getCachedSchedule(routeShortName)
+            return cached.isEmpty ? nil : cached
         }
     }
 
     /// One service day's rows for every line in a single call — backs the
     /// schedules tab. No cache layer of its own: the tab falls back to the
-    /// per-line schedule cache when this fails (offline).
-    func fetchDaySchedules(serviceDay: String) async -> [PlainSchedule] {
+    /// per-line schedule cache when this fails (nil, e.g. offline).
+    func fetchDaySchedules(serviceDay: String) async -> [PlainSchedule]? {
         do {
-            return try await convex.action(
-                "actions:getDaySchedules",
-                with: ["serviceDay": serviceDay]
-            )
+            return try await reader.read("actions:getDaySchedules", with: ["serviceDay": serviceDay])
         } catch {
-            Telemetry.report(error, "schedules.day")
-            return []
+            report(error, "schedules.day")
+            return nil
         }
     }
 
@@ -249,22 +301,25 @@ final class TransitDataRepository: ObservableObject {
 
     /// Lines serving each stop, route-agnostic and static — cached in memory and
     /// reused across line details (stops are shared between routes). Only the
-    /// uncached ids hit the network; the result is the requested subset.
+    /// uncached ids hit the network; the result is the requested subset, or nil
+    /// when that lookup failed or the caller was cancelled.
     private var stopRoutesCache: [Int: [ConnectingRoute]] = [:]
 
-    func fetchStopRoutes(stopIds: [Int]) async -> [Int: [ConnectingRoute]] {
+    func fetchStopRoutes(stopIds: [Int]) async -> [Int: [ConnectingRoute]]? {
         let missing = stopIds.filter { stopRoutesCache[$0] == nil }
         if !missing.isEmpty {
             do {
-                let rows: [PlainStopRoutes] = try await convex.action(
+                let rows: [PlainStopRoutes] = try await reader.read(
                     "actions:getStopRoutes",
                     with: ["stopIds": missing.map(Double.init)]
                 )
+                guard !Task.isCancelled else { return nil }
                 for row in rows {
                     stopRoutesCache[row.stopId] = row.routes
                 }
             } catch {
-                Telemetry.report(error, "stops.routes")
+                report(error, "stops.routes")
+                return nil
             }
         }
         return Dictionary(uniqueKeysWithValues: stopIds.compactMap { id in

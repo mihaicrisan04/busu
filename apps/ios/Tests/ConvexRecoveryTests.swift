@@ -1,0 +1,220 @@
+import ConvexMobile
+import Foundation
+import SwiftData
+import Testing
+@testable import Busu
+
+/// Stands in for ConvexMobile's action call: each attempt stays pending until the
+/// test answers it, and cancelling the caller doesn't end it, like the FFI.
+@MainActor
+private final class PendingReads: ConvexReading {
+    private(set) var calls: [String] = []
+    /// Answered on the spot instead of pending.
+    var immediate: [String: Result<String, Error>] = [:]
+    private var pending: [(name: String, continuation: CheckedContinuation<String, Error>)] = []
+
+    nonisolated func read<T: Decodable>(_ name: String, with _: [String: ConvexEncodable?]) async throws -> T {
+        try await ConvexService.retryingDroppedChannel(delays: [.zero, .zero]) {
+            let json = try await attempt(name)
+            return try JSONDecoder().decode(T.self, from: Data(json.utf8))
+        }
+    }
+
+    private func attempt(_ name: String) async throws -> String {
+        calls.append(name)
+        if let result = immediate[name] {
+            return try result.get()
+        }
+        return try await withCheckedThrowingContinuation { pending.append((name, $0)) }
+    }
+
+    func count(_ name: String) -> Int {
+        calls.filter { $0 == name }.count
+    }
+
+    /// Resolves the oldest pending attempt at `name`, waiting for one to start.
+    func answer(_ name: String, with result: Result<String, Error>) async {
+        await until { self.pending.contains { $0.name == name } }
+        let index = pending.firstIndex { $0.name == name }!
+        pending.remove(at: index).continuation.resume(with: result)
+    }
+
+    /// Resolves every attempt pending at `name`, so a duplicate call fails the
+    /// test instead of hanging it.
+    func answerAll(_ name: String, with result: Result<String, Error>) {
+        for call in pending where call.name == name {
+            call.continuation.resume(with: result)
+        }
+        pending.removeAll { $0.name == name }
+    }
+}
+
+private final class Captures {
+    var contexts: [String] = []
+}
+
+@MainActor
+private func until(_ condition: () -> Bool) async {
+    for _ in 0 ..< 2000 where !condition() {
+        try? await Task.sleep(for: .milliseconds(1))
+    }
+    #expect(condition())
+}
+
+private let dropped: Result<String, Error> = .failure(ClientError.InternalError(msg: "channel closed"))
+
+private let stopsJSON = #"[{"_id":"s1","stopId":1,"stopName":"Piața Unirii","stopLat":46.77,"stopLon":23.59}]"#
+private let routeJSON = #"{"_id":"r1","routeId":1,"agencyId":2,"routeShortName":"25","routeLongName":"Bucium - Unirii","routeType":3}"#
+private let tripJSON = #"{"_id":"t1","routeId":1,"tripId":"1_0","tripHeadsign":"Unirii","directionId":0,"shapeId":"1_0"}"#
+private let stopJSON = #"{"_id":"st1","stopId":1,"stopName":"Piața Unirii","stopLat":46.77,"stopLon":23.59,"sequence":1}"#
+private let bundleJSON = #"{"route":\#(routeJSON),"trips":[\#(tripJSON)],"activeTrip":\#(tripJSON),"shapes":[],"stops":[\#(stopJSON)]}"#
+
+private func connectionsJSON(routeId: Int) -> String {
+    #"[{"stopId":1,"routes":[{"routeId":\#(routeId),"routeShortName":"\#(routeId)","routeType":3}]}]"#
+}
+
+private func route(_ routeId: Int) -> Route {
+    Route(local: LocalRoute(routeId: routeId, agencyId: 2, shortName: "\(routeId)", longName: "Line \(routeId)", routeType: 3))
+}
+
+@MainActor
+struct ConvexRecoveryTests {
+    private let reads = PendingReads()
+    private let captures = Captures()
+    private let repository: TransitDataRepository
+
+    init() throws {
+        let schema = Schema([LocalRoute.self, LocalShape.self, ShapeCacheMetadata.self, LocalSchedule.self, FavoriteRoute.self])
+        let container = try ModelContainer(
+            for: schema,
+            configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)]
+        )
+        repository = TransitDataRepository(container: container, reader: reads) { [captures] _, context in
+            captures.contexts.append(context)
+        }
+    }
+
+    @Test func droppedChannelRetriesIntoOneResult() async {
+        let load = Task { await repository.loadAllStops() }
+        await reads.answer("actions:getAllStops", with: dropped)
+        await reads.answer("actions:getAllStops", with: .success(stopsJSON))
+        await load.value
+
+        #expect(repository.allStops.map(\.stopId) == [1])
+        #expect(repository.stopsLoad.state == .loaded)
+        #expect(reads.count("actions:getAllStops") == 2)
+        #expect(captures.contexts.isEmpty)
+    }
+
+    @Test func exhaustedRetriesCaptureOnce() async {
+        let load = Task { await repository.loadAllStops() }
+        for _ in 0 ..< 3 {
+            await reads.answer("actions:getAllStops", with: dropped)
+        }
+        await load.value
+
+        #expect(repository.allStops.isEmpty)
+        #expect(repository.stopsLoad.state == .failed)
+        #expect(reads.count("actions:getAllStops") == 3)
+        #expect(captures.contexts == ["stops.fetchAll"])
+    }
+
+    @Test func lateSuccessAfterCancellationWritesNothing() async {
+        let lookup = Task { await repository.fetchStopRoutes(stopIds: [1]) }
+        await until { reads.count("actions:getStopRoutes") == 1 }
+        lookup.cancel()
+        await reads.answer("actions:getStopRoutes", with: .success(connectionsJSON(routeId: 1)))
+        #expect(await lookup.value == nil)
+
+        // nothing was cached, so the next lookup asks again
+        let retry = Task { await repository.fetchStopRoutes(stopIds: [1]) }
+        await reads.answer("actions:getStopRoutes", with: .success(connectionsJSON(routeId: 1)))
+        #expect(await retry.value?[1]?.map(\.routeId) == [1])
+        #expect(captures.contexts.isEmpty)
+    }
+
+    @Test func cancelledCallerStopsRetryingAndReportsNothing() async {
+        let lookup = Task { await repository.fetchStopRoutes(stopIds: [1]) }
+        await until { reads.count("actions:getStopRoutes") == 1 }
+        lookup.cancel()
+        await reads.answer("actions:getStopRoutes", with: dropped)
+
+        #expect(await lookup.value == nil)
+        #expect(reads.count("actions:getStopRoutes") == 1)
+        #expect(captures.contexts.isEmpty)
+    }
+
+    @Test func launchForegroundAndReconnectCoalesceIntoOneLoad() async throws {
+        let launch = Task { await repository.recover() }
+        let foreground = Task { await repository.recover() }
+        let reconnect = Task { await repository.recover() }
+        await until { reads.count("actions:getAllStops") > 0 && reads.count("actions:getAllRoutes") > 0 }
+        try await Task.sleep(for: .milliseconds(20)) // room for a duplicate call to show up
+        #expect(reads.count("actions:getAllStops") == 1)
+        #expect(reads.count("actions:getAllRoutes") == 1)
+
+        reads.answerAll("actions:getAllStops", with: .success(stopsJSON))
+        reads.answerAll("actions:getAllRoutes", with: .success("[\(routeJSON)]"))
+        for trigger in [launch, foreground, reconnect] {
+            await trigger.value
+        }
+        #expect(repository.routes.map(\.routeId) == [1])
+        #expect(repository.recoveryToken == 3)
+
+        // loaded resources aren't fetched again
+        await repository.recover()
+        #expect(reads.calls.count == 2)
+    }
+
+    @Test func selectionChangeDuringRecoveryPublishesNothingStale() async throws {
+        let map = MapViewModel()
+        map.bind(to: repository)
+        reads.immediate["actions:getRouteSchedule"] = .success("[]")
+        reads.immediate["actions:getRouteBundle"] = .success(bundleJSON)
+        reads.immediate["actions:getStopRoutes"] = dropped
+
+        map.selectLine(route(1))
+        await until { map.stopRoutesFailed }
+
+        reads.immediate["actions:getStopRoutes"] = nil
+        map.retryFailedLoads()
+        await until { reads.count("actions:getStopRoutes") == 4 }
+        map.selectLine(route(2))
+        await until { reads.count("actions:getStopRoutes") == 5 }
+
+        await reads.answer("actions:getStopRoutes", with: .success(connectionsJSON(routeId: 1)))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(map.stopRoutes.isEmpty)
+
+        await reads.answer("actions:getStopRoutes", with: .success(connectionsJSON(routeId: 2)))
+        await until { !map.stopRoutes.isEmpty }
+        #expect(map.selection?.routeId == 2)
+        #expect(map.stopRoutes[1]?.map(\.routeId) == [2])
+    }
+
+    @Test func failedVisibleLoadRerunsOnTokenBump() async {
+        let detail = LineDetailViewModel()
+        let selection = RouteSelection(route: route(1))
+        reads.immediate["actions:getRouteSchedule"] = .success("[]")
+        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+
+        let firstAppearance = Task { await detail.load(selection: selection, repository: repository) }
+        for _ in 0 ..< 3 {
+            await reads.answer("actions:getRouteBundle", with: dropped)
+        }
+        await firstAppearance.value
+        #expect(detail.bundle == nil)
+        #expect(captures.contexts == ["route.bundle"])
+
+        // recovery bumps the token, which reruns the view's .task
+        let recovery = Task { await detail.load(selection: selection, repository: repository) }
+        await reads.answer("actions:getRouteBundle", with: .success(bundleJSON))
+        await recovery.value
+        #expect(detail.bundle?.route.routeId == 1)
+        #expect(detail.stopRoutes[1]?.map(\.routeId) == [1])
+
+        // once loaded, later bumps don't refetch
+        await detail.load(selection: selection, repository: repository)
+        #expect(reads.count("actions:getRouteBundle") == 4)
+    }
+}

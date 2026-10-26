@@ -82,6 +82,8 @@ struct MapScreen: View {
         // dragging the sheet to another detent re-frames the focus for the
         // strip of map it leaves visible
         .onChange(of: mapVM.routeDetent) { _, _ in mapVM.detentChanged() }
+        // a reconnect or foreground reruns whatever the open line failed to load
+        .task(id: repository.recoveryToken) { mapVM.retryFailedLoads() }
         // onboarding owns the first-run location prompt; the service (and its
         // CLServiceSession) only starts once that flow is done
         .onAppear {

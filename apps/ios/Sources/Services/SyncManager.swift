@@ -1,15 +1,9 @@
-import Combine
-import ConvexMobile
 import CoreLocation
 import Foundation
 import SwiftData
 
 actor SyncManager {
     private let container: ModelContainer
-    private let convex: ConvexClient
-
-    private var routesSyncedAt: Date?
-    private let routeSyncInterval: TimeInterval = 120
 
     /// Bump to drop every cached schedule row on next launch — for when bad
     /// data was cached client-side (v2: pre-fix scraper merged adjacent CSV
@@ -18,7 +12,6 @@ actor SyncManager {
 
     init(container: ModelContainer) {
         self.container = container
-        convex = ConvexService.shared.client
     }
 
     /// Runs before any schedule-cache read (actor-serialized, so at most once
@@ -38,57 +31,43 @@ actor SyncManager {
 
     // MARK: - Routes Sync
 
-    func syncRoutesIfNeeded() async {
-        if let lastSync = routesSyncedAt,
-           Date().timeIntervalSince(lastSync) < routeSyncInterval {
-            return
+    /// Mirrors the fetched feed into SwiftData. An empty feed leaves the cache alone.
+    func storeRoutes(_ routes: [PlainRoute]) throws {
+        guard !routes.isEmpty else { return }
+        let context = ModelContext(container)
+        let existingById = try Dictionary(
+            uniqueKeysWithValues: context.fetch(FetchDescriptor<LocalRoute>()).map { ($0.routeId, $0) }
+        )
+        let feedIds = Set(routes.map(\.routeId))
+        for (routeId, stale) in existingById where !feedIds.contains(routeId) {
+            context.delete(stale)
         }
 
-        await syncRoutes()
-    }
-
-    func syncRoutes() async {
-        do {
-            let routes: [PlainRoute] = try await convex.action("actions:getAllRoutes", with: [:])
-            guard !routes.isEmpty else { return }
-            let context = ModelContext(container)
-            let existingById = try Dictionary(
-                uniqueKeysWithValues: context.fetch(FetchDescriptor<LocalRoute>()).map { ($0.routeId, $0) }
-            )
-            let feedIds = Set(routes.map(\.routeId))
-            for (routeId, stale) in existingById where !feedIds.contains(routeId) {
-                context.delete(stale)
+        for route in routes {
+            if let existing = existingById[route.routeId] {
+                existing.agencyId = route.agencyId
+                existing.shortName = route.routeShortName
+                existing.longName = route.routeLongName
+                existing.routeType = route.routeType
+                existing.routeColor = route.routeColor
+                existing.routeDesc = route.routeDesc
+                existing.lastSyncedAt = Date()
+            } else {
+                let local = LocalRoute(
+                    routeId: route.routeId,
+                    agencyId: route.agencyId,
+                    shortName: route.routeShortName,
+                    longName: route.routeLongName,
+                    routeType: route.routeType,
+                    routeColor: route.routeColor,
+                    routeDesc: route.routeDesc
+                )
+                context.insert(local)
             }
-
-            for route in routes {
-                if let existing = existingById[route.routeId] {
-                    existing.agencyId = route.agencyId
-                    existing.shortName = route.routeShortName
-                    existing.longName = route.routeLongName
-                    existing.routeType = route.routeType
-                    existing.routeColor = route.routeColor
-                    existing.routeDesc = route.routeDesc
-                    existing.lastSyncedAt = Date()
-                } else {
-                    let local = LocalRoute(
-                        routeId: route.routeId,
-                        agencyId: route.agencyId,
-                        shortName: route.routeShortName,
-                        longName: route.routeLongName,
-                        routeType: route.routeType,
-                        routeColor: route.routeColor,
-                        routeDesc: route.routeDesc
-                    )
-                    context.insert(local)
-                }
-            }
-
-            try context.save()
-            routesSyncedAt = Date()
-            print("✅ Synced \(routes.count) routes to SwiftData")
-        } catch {
-            Telemetry.report(error, "sync.routes")
         }
+
+        try context.save()
+        print("✅ Synced \(routes.count) routes to SwiftData")
     }
 
     // MARK: - Shape Cache

@@ -103,6 +103,8 @@ final class MapViewModel: ObservableObject {
     /// Set by `selectLine` — fit the region to the full route shape when it
     /// loads, even if the line has live vehicles.
     private var fitToShapeOnLoad = false
+    /// The selected line's connections lookup failed — recovery reruns just that.
+    private(set) var stopRoutesFailed = false
     /// The stop the sheet is viewing — kept whole (not just the id) so a detent
     /// change can re-centre on it without a lookup.
     private var focusedStop: PlainStopWithTime?
@@ -224,6 +226,20 @@ final class MapViewModel: ObservableObject {
         focusedStopId = nil
         focusedStop = nil
         isLoadingDetails = false
+        stopRoutesFailed = false
+    }
+
+    /// Recovery: rerun the selected line's loads that failed, in place.
+    func retryFailedLoads() {
+        guard let selection, !isLoadingDetails else { return }
+        if bundle == nil {
+            let fitToShape = fitToShapeOnLoad
+            select(selection)
+            fitToShapeOnLoad = fitToShape
+        } else if stopRoutesFailed {
+            stopRoutesFailed = false
+            loadTask = Task { await loadStopRoutes(for: selection) }
+        }
     }
 
     // MARK: - Details Loading
@@ -246,16 +262,22 @@ final class MapViewModel: ObservableObject {
         focusedStopId = nil
         focusedStop = nil
         isLoadingDetails = true
+        stopRoutesFailed = false
 
         loadTask = Task {
             async let scheduleLoad: Void = loadSchedule(for: newSelection)
             await loadDetails(for: newSelection)
             await scheduleLoad
-            if !Task.isCancelled {
+            if isCurrent(newSelection) {
                 isLoadingDetails = false
             }
-            await loadStopRoutes()
+            await loadStopRoutes(for: newSelection)
         }
+    }
+
+    /// A load's result still belongs on screen: not cancelled, same selection.
+    private func isCurrent(_ selection: RouteSelection) -> Bool {
+        !Task.isCancelled && self.selection == selection
     }
 
     /// Prefetches + caches the line's timetable alongside the bundle (independent
@@ -264,8 +286,8 @@ final class MapViewModel: ObservableObject {
     private func loadSchedule(for selection: RouteSelection) async {
         guard let repository else { return }
         let rows = await repository.fetchRouteSchedule(routeShortName: selection.shortName)
-        if !Task.isCancelled {
-            schedule = rows
+        if isCurrent(selection) {
+            schedule = rows ?? []
         }
     }
 
@@ -285,7 +307,7 @@ final class MapViewModel: ObservableObject {
             routeId: selection.routeId,
             tripId: tripId,
             includeShapes: includePoints
-        ), !Task.isCancelled else { return }
+        ), isCurrent(selection) else { return }
 
         self.bundle = bundle
         routeStops = bundle.stops
@@ -302,12 +324,12 @@ final class MapViewModel: ObservableObject {
                routeId: selection.routeId,
                tripId: tripId,
                includeShapes: true
-           ), !Task.isCancelled {
+           ), isCurrent(selection) {
             self.bundle = refetched
             shapes = await resolveShapes(from: refetched)
         }
 
-        guard !Task.isCancelled else { return }
+        guard isCurrent(selection) else { return }
         routeShapes = shapes
 
         if fitToShapeOnLoad || (selection.tappedVehicleId == nil && vehicles.isEmpty) {
@@ -324,7 +346,7 @@ final class MapViewModel: ObservableObject {
             for trip in bundle.trips where directionStops[trip.directionId] == nil {
                 guard let other = await repository.fetchRouteBundle(
                     routeId: selection.routeId, tripId: trip.tripId, includeShapes: false
-                ), !Task.isCancelled else { continue }
+                ), isCurrent(selection) else { continue }
                 directionStops[trip.directionId] = other.stops
             }
         }
@@ -332,13 +354,16 @@ final class MapViewModel: ObservableObject {
 
     /// Connecting lines per stop (across both directions' stops) — loaded after the
     /// details so a slow or failed lookup never holds up the timeline.
-    private func loadStopRoutes() async {
+    private func loadStopRoutes(for selection: RouteSelection) async {
         guard let repository else { return }
         let stopIds = Set(directionStops.values.flatMap { $0.map(\.stopId) })
         guard !stopIds.isEmpty else { return }
         let connections = await repository.fetchStopRoutes(stopIds: Array(stopIds))
-        if !Task.isCancelled {
+        guard isCurrent(selection) else { return }
+        if let connections {
             stopRoutes = connections
+        } else {
+            stopRoutesFailed = true
         }
     }
 
