@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { mirrorRows } from "./sync";
-import { healthRow, patchHealth } from "./syncHealth";
+import { currentRun } from "./syncHealth";
 import { vehicleApiValidator } from "./validators/vehicle";
 
 // Tranzy keeps reporting vehicles whose tracker went quiet (parked, unit off),
@@ -36,22 +36,18 @@ export function isLive<V extends StoredPosition>(
 }
 
 // Keyed by label (fleet number): unlabeled rows can't be matched across ticks,
-// so they're dropped instead of inserted fresh every 20s. A snapshot fetched
-// before the one already written is older data and is skipped (null).
-// `onMap` counts what liveVehicles will show from this snapshot.
+// so they're dropped instead of inserted fresh every 20s, and a repeated label
+// keeps its last row. `onMap` counts what liveVehicles will show from this
+// snapshot. Aborts if a newer sync-vehicles run has started.
 export const updateVehicles = internalMutation({
   args: {
     vehicles: v.array(vehicleApiValidator),
-    fetchStartedAt: v.number(),
+    runStartedAt: v.number(),
   },
-  handler: async (ctx, { vehicles, fetchStartedAt }) => {
-    const health = await healthRow(ctx, "sync-vehicles");
-    if ((health?.appliedSnapshotAt ?? 0) > fetchStartedAt) return null;
-    await patchHealth(ctx, "sync-vehicles", {
-      appliedSnapshotAt: fetchStartedAt,
-    });
+  handler: async (ctx, { vehicles, runStartedAt }) => {
+    await currentRun(ctx, "sync-vehicles", runStartedAt);
 
-    const rows = vehicles.flatMap((vehicle) =>
+    const labeled = vehicles.flatMap((vehicle) =>
       vehicle.label === null
         ? []
         : [
@@ -70,6 +66,7 @@ export const updateVehicles = internalMutation({
             },
           ],
     );
+    const rows = [...new Map(labeled.map((row) => [row.label, row])).values()];
 
     const counts = await mirrorRows(
       ctx,

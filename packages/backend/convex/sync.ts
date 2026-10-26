@@ -1,7 +1,7 @@
 import type { WithoutSystemFields } from "convex/server";
 import type { Doc, Id, TableNames } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { healthRow, patchHealth } from "./syncHealth";
+import { currentRun, patchHealth, proposedByPreviousRun } from "./syncHealth";
 import type { SyncJob } from "./syncSchedules";
 
 type Row<T extends TableNames> = WithoutSystemFields<Doc<T>>;
@@ -57,11 +57,13 @@ const MAX_UNCONFIRMED_DELETE_RATIO = 0.2;
 
 // Like mirrorRows, but a large delete needs confirmation: the first run
 // records its fingerprint in `syncHealth.pendingDestructive` and returns a
-// `held` reason instead of writing; the next run with the same fingerprint
-// applies, a different one replaces it, and a normal run clears it.
+// `held` reason instead of writing; the very next run with the same
+// fingerprint applies, a different one replaces it, and a normal run clears
+// it. Aborts if a newer run of `job` has started.
 export async function mirrorSnapshot<T extends TableNames>(
   ctx: MutationCtx,
   job: SyncJob,
+  runStartedAt: number,
   table: T,
   existing: Doc<T>[],
   rows: Row<T>[],
@@ -69,21 +71,19 @@ export async function mirrorSnapshot<T extends TableNames>(
 ) {
   const incoming = new Set(rows.map(key));
   const deleted = existing.map(key).filter((k) => !incoming.has(k));
-  const health = await healthRow(ctx, job);
+  const health = await currentRun(ctx, job, runStartedAt);
 
   if (deleted.length > existing.length * MAX_UNCONFIRMED_DELETE_RATIO) {
     const fingerprint = hash(
       [rows.length, ...deleted.map(String).sort()].join("\n"),
     );
-    // only the very next run confirms: any run started since the proposal
-    // (an empty or failed one included) means it starts over
     const pending = health?.pendingDestructive;
     const confirmed =
       pending?.fingerprint === fingerprint &&
-      pending.observedAt >= (health?.lastAttemptStartedAt ?? 0);
+      proposedByPreviousRun(health, pending.observedAt);
     if (!confirmed) {
       await patchHealth(ctx, job, {
-        pendingDestructive: { fingerprint, observedAt: Date.now() },
+        pendingDestructive: { fingerprint, observedAt: runStartedAt },
       });
       return {
         inserted: 0,

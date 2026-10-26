@@ -6,11 +6,13 @@ import { stopApiValidator } from "./validators/stop";
 export const updateStops = internalMutation({
   args: {
     stops: v.array(stopApiValidator),
+    runStartedAt: v.number(),
   },
-  handler: async (ctx, { stops }) => {
+  handler: async (ctx, { stops, runStartedAt }) => {
     const counts = await mirrorSnapshot(
       ctx,
       "sync-stops",
+      runStartedAt,
       "stops",
       await ctx.db.query("stops").collect(),
       stops.map((stop) => ({

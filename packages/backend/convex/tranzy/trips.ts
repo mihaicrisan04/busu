@@ -15,13 +15,7 @@ export const fetchTrips = internalAction({
   args: syncArgs,
   handler: syncJob(
     "sync-trips",
-    async (ctx, scheduled): Promise<SyncResult> => {
-      if (
-        scheduled &&
-        !(await ctx.runQuery(internal.activity.isClientActive, {}))
-      ) {
-        return { outcome: "idle" };
-      }
+    async (ctx, { startedAt }): Promise<SyncResult> => {
       const trips = mapFeed(
         "trips",
         await tranzyFetch({ endpoint: "trips", ...TRIPS_FETCH }),
@@ -46,6 +40,7 @@ export const fetchTrips = internalAction({
 
       const { held } = await ctx.runMutation(internal.trips.updateTrips, {
         trips,
+        runStartedAt: startedAt,
       });
       if (held) return { outcome: "degraded", reason: held };
       return { outcome: "accepted", count: trips.length };

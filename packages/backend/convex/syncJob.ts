@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { ActionCtx } from "./_generated/server";
 import { type MonitorConfig, newId, sendCheckIn, sendEvent } from "./sentry";
-import type { Notify } from "./syncHealth";
+import { isSuperseded, type Notify } from "./syncHealth";
 import { isStaticJob, STATIC_JOBS, type SyncJob } from "./syncSchedules";
 import {
   TranzyConfigError,
@@ -24,6 +24,10 @@ export type SyncResult = {
 // Only the native crons pass `scheduled: true`; a manual `convex run` never
 // checks in to a monitor and skips the realtime activity gate.
 export const syncArgs = { scheduled: v.optional(v.boolean()) };
+
+// What a handler knows about its run: `startedAt` identifies it to every
+// sync write (see syncHealth.begin).
+export type SyncRun = { startedAt: number };
 
 type Problem = {
   kind: "upstream" | "degraded" | "contract" | "config" | "bug";
@@ -137,14 +141,24 @@ function report(
   });
 }
 
-/** Wraps a sync action's handler. Every run persists its outcome first, then
- * reports it per the ownership above, and failures still throw. Idle runs (no
- * active client) record and report nothing. */
+/** Wraps a sync action's handler. Scheduled realtime runs skip everything
+ * while no client is active. Every other run marks its start, persists its
+ * outcome first, then reports it per the ownership above; failures still
+ * throw. A run replaced by a newer one mid-way writes nothing and reports
+ * nothing. */
 export function syncJob(
   job: SyncJob,
-  handler: (ctx: ActionCtx, scheduled: boolean) => Promise<SyncResult>,
+  handler: (ctx: ActionCtx, run: SyncRun) => Promise<SyncResult>,
 ): (ctx: ActionCtx, args: { scheduled?: boolean }) => Promise<SyncResult> {
   return async (ctx, { scheduled = false }) => {
+    if (
+      scheduled &&
+      !isStaticJob(job) &&
+      !(await ctx.runQuery(internal.activity.isClientActive, {}))
+    ) {
+      return { outcome: "idle" };
+    }
+
     const startedAt = Date.now();
     const config = scheduled ? monitorConfig(job) : undefined;
     const checkInId = newId();
@@ -170,8 +184,16 @@ export function syncJob(
 
     let result: SyncResult;
     try {
-      result = await handler(ctx, scheduled);
+      await ctx.runMutation(internal.syncHealth.begin, { job, startedAt });
+      result = await handler(ctx, { startedAt });
     } catch (error) {
+      // the replacement (usually a manual run) never checks in, so the
+      // scheduled slot can't claim a success it didn't see
+      if (isSuperseded(error)) {
+        console.warn(`${job}: a newer run took over, this one stopped writing`);
+        await finish("error");
+        return { outcome: "idle", reason: "superseded" };
+      }
       console.error(`${job} failed:`, error);
       const problem = classify(job, error);
       const notify = await recordHealth(ctx, job, startedAt, "failed", problem);

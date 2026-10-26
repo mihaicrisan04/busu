@@ -142,8 +142,12 @@ export default defineSchema({
   syncHealth: defineTable({
     job: v.string(),
     lastAttemptStartedAt: v.number(),
+    previousAttemptStartedAt: v.optional(v.number()),
     lastAcceptedAt: v.optional(v.number()),
-    lastOutcome: syncOutcomeValidator,
+    lastOutcome: v.optional(syncOutcomeValidator),
+    // start of the run `lastOutcome` belongs to; begin moves
+    // lastAttemptStartedAt ahead before a run has an outcome
+    lastOutcomeAt: v.optional(v.number()),
     consecutiveFailures: v.number(),
     failureSince: v.optional(v.number()),
     pendingDestructive: v.optional(
@@ -155,8 +159,6 @@ export default defineSchema({
     incidentClass: v.optional(v.string()),
     incidentFingerprint: v.optional(v.array(v.string())),
     lastNotifiedAt: v.optional(v.number()),
-    // sync-vehicles only: fetch start of the snapshot last written
-    appliedSnapshotAt: v.optional(v.number()),
   }).index("by_job", ["job"]),
 
   // landing page email waitlist (apps/landing); missing platform = "ios"

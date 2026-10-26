@@ -26,7 +26,7 @@ describe("updateVehicles", () => {
     const update = (vehicles: ReturnType<typeof vehicle>[]) =>
       t.mutation(internal.vehicles.updateVehicles, {
         vehicles,
-        fetchStartedAt: Date.now(),
+        runStartedAt: Date.now(),
       });
 
     expect(
@@ -57,7 +57,7 @@ describe("updateVehicles", () => {
     const update = (vehicles: ReturnType<typeof vehicle>[]) =>
       t.mutation(internal.vehicles.updateVehicles, {
         vehicles,
-        fetchStartedAt: Date.now(),
+        runStartedAt: Date.now(),
       });
     await update([vehicle("1", 46.7), vehicle(null, 46.7)]);
     await update([vehicle(null, 46.7)]);

@@ -69,84 +69,86 @@ async function fingerprint(points: ShapePoint[]): Promise<string> {
 
 export const fetchShapes = internalAction({
   args: syncArgs,
-  handler: syncJob("sync-shapes", async (ctx): Promise<SyncResult> => {
-    const runStartedAt = Date.now();
-    const points = mapFeed(
-      "shapes",
-      await tranzyFetch({ endpoint: "shapes", ...STATIC_FETCH }),
-      (p) => ({
-        shape_id: str(p.shape_id, "shape_id"),
-        shape_pt_lat: num(p.shape_pt_lat, "shape_pt_lat"),
-        shape_pt_lon: num(p.shape_pt_lon, "shape_pt_lon"),
-        shape_pt_sequence: int(p.shape_pt_sequence, "shape_pt_sequence"),
-        shape_dist_traveled: numOrNull(
-          p.shape_dist_traveled,
-          "shape_dist_traveled",
-        ),
-      }),
-    );
-    if (points.length === 0) {
-      return { outcome: "degraded", reason: "empty feed" };
-    }
-
-    const byShape = new Map<string, ShapePoint[]>();
-    for (const point of points) {
-      const shapePoints = byShape.get(point.shape_id);
-      if (shapePoints) shapePoints.push(point);
-      else byShape.set(point.shape_id, [point]);
-    }
-    const problem = feedProblem(byShape);
-    if (problem) return { outcome: "degraded", reason: problem };
-
-    const catalog = await ctx.runQuery(internal.shapes.catalog, {});
-    const totals = { inserted: 0, updated: 0, deleted: 0, held: 0 };
-
-    for (const [shapeId, shapePoints] of byShape) {
-      shapePoints.sort((a, b) => a.shape_pt_sequence - b.shape_pt_sequence);
-      const result = await ctx.runMutation(internal.shapes.syncShape, {
-        shapeId,
-        points: shapePoints.map((p) => ({
-          shapePtSequence: p.shape_pt_sequence,
-          shapePtLat: p.shape_pt_lat,
-          shapePtLon: p.shape_pt_lon,
-          shapeDistTraveled: p.shape_dist_traveled ?? undefined,
-        })),
-        fingerprint: await fingerprint(shapePoints),
-        runStartedAt,
-      });
-      totals.inserted += result.inserted;
-      totals.updated += result.updated;
-      totals.deleted += result.deleted;
-      if (result.held) totals.held++;
-    }
-
-    for (const { shapeId } of catalog) {
-      if (byShape.has(shapeId)) continue;
-      const result = await ctx.runMutation(internal.shapes.removeShape, {
-        shapeId,
-        runStartedAt,
-      });
-      totals.deleted += result.deleted;
-      if (result.held) totals.held++;
-    }
-
-    const tripShapes = await ctx.runQuery(internal.shapes.tripShapeIds, {});
-    const uncovered = tripShapes.filter((id) => !byShape.has(id));
-    if (uncovered.length > 0) {
-      console.warn(
-        `${uncovered.length} trip shapes missing from the feed: ${uncovered.slice(0, 10).join(", ")}`,
+  handler: syncJob(
+    "sync-shapes",
+    async (ctx, { startedAt: runStartedAt }): Promise<SyncResult> => {
+      const points = mapFeed(
+        "shapes",
+        await tranzyFetch({ endpoint: "shapes", ...STATIC_FETCH }),
+        (p) => ({
+          shape_id: str(p.shape_id, "shape_id"),
+          shape_pt_lat: num(p.shape_pt_lat, "shape_pt_lat"),
+          shape_pt_lon: num(p.shape_pt_lon, "shape_pt_lon"),
+          shape_pt_sequence: int(p.shape_pt_sequence, "shape_pt_sequence"),
+          shape_dist_traveled: numOrNull(
+            p.shape_dist_traveled,
+            "shape_dist_traveled",
+          ),
+        }),
       );
-    }
-    console.log("Shapes sync:", { shapes: byShape.size, ...totals });
+      if (points.length === 0) {
+        return { outcome: "degraded", reason: "empty feed" };
+      }
 
-    if (totals.held > 0) {
-      const mass = totals.held > catalog.length * MASS_CHANGE_RATIO;
-      return {
-        outcome: "degraded",
-        reason: `${totals.held} of ${catalog.length} shapes held until the next run confirms${mass ? " (mass change)" : ""}`,
-        count: points.length,
-      };
-    }
-    return { outcome: "accepted", count: points.length };
-  }),
+      const byShape = new Map<string, ShapePoint[]>();
+      for (const point of points) {
+        const shapePoints = byShape.get(point.shape_id);
+        if (shapePoints) shapePoints.push(point);
+        else byShape.set(point.shape_id, [point]);
+      }
+      const problem = feedProblem(byShape);
+      if (problem) return { outcome: "degraded", reason: problem };
+
+      const catalog = await ctx.runQuery(internal.shapes.catalog, {});
+      const totals = { inserted: 0, updated: 0, deleted: 0, held: 0 };
+
+      for (const [shapeId, shapePoints] of byShape) {
+        shapePoints.sort((a, b) => a.shape_pt_sequence - b.shape_pt_sequence);
+        const result = await ctx.runMutation(internal.shapes.syncShape, {
+          shapeId,
+          points: shapePoints.map((p) => ({
+            shapePtSequence: p.shape_pt_sequence,
+            shapePtLat: p.shape_pt_lat,
+            shapePtLon: p.shape_pt_lon,
+            shapeDistTraveled: p.shape_dist_traveled ?? undefined,
+          })),
+          fingerprint: await fingerprint(shapePoints),
+          runStartedAt,
+        });
+        totals.inserted += result.inserted;
+        totals.updated += result.updated;
+        totals.deleted += result.deleted;
+        if (result.held) totals.held++;
+      }
+
+      for (const { shapeId } of catalog) {
+        if (byShape.has(shapeId)) continue;
+        const result = await ctx.runMutation(internal.shapes.removeShape, {
+          shapeId,
+          runStartedAt,
+        });
+        totals.deleted += result.deleted;
+        if (result.held) totals.held++;
+      }
+
+      const tripShapes = await ctx.runQuery(internal.shapes.tripShapeIds, {});
+      const uncovered = tripShapes.filter((id) => !byShape.has(id));
+      if (uncovered.length > 0) {
+        console.warn(
+          `${uncovered.length} trip shapes missing from the feed: ${uncovered.slice(0, 10).join(", ")}`,
+        );
+      }
+      console.log("Shapes sync:", { shapes: byShape.size, ...totals });
+
+      if (totals.held > 0) {
+        const mass = totals.held > catalog.length * MASS_CHANGE_RATIO;
+        return {
+          outcome: "degraded",
+          reason: `${totals.held} of ${catalog.length} shapes held until the next run confirms${mass ? " (mass change)" : ""}`,
+          count: points.length,
+        };
+      }
+      return { outcome: "accepted", count: points.length };
+    },
+  ),
 });

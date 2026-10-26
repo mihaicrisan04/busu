@@ -6,11 +6,13 @@ import { routeApiValidator } from "./validators/route";
 export const updateRoutes = internalMutation({
   args: {
     routes: v.array(routeApiValidator),
+    runStartedAt: v.number(),
   },
-  handler: async (ctx, { routes }) => {
+  handler: async (ctx, { routes, runStartedAt }) => {
     const counts = await mirrorSnapshot(
       ctx,
       "sync-routes",
+      runStartedAt,
       "routes",
       await ctx.db.query("routes").collect(),
       routes.map((route) => ({

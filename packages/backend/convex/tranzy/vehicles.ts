@@ -20,14 +20,7 @@ export const fetchVehicles = internalAction({
   args: syncArgs,
   handler: syncJob(
     "sync-vehicles",
-    async (ctx, scheduled): Promise<SyncResult> => {
-      if (
-        scheduled &&
-        !(await ctx.runQuery(internal.activity.isClientActive, {}))
-      ) {
-        return { outcome: "idle" };
-      }
-      const fetchStartedAt = Date.now();
+    async (ctx, { startedAt }): Promise<SyncResult> => {
       const vehicles = mapFeed(
         "vehicles",
         await tranzyFetch({ endpoint: "vehicles", ...VEHICLES_FETCH }),
@@ -58,10 +51,8 @@ export const fetchVehicles = internalAction({
 
       const written = await ctx.runMutation(internal.vehicles.updateVehicles, {
         vehicles,
-        fetchStartedAt,
+        runStartedAt: startedAt,
       });
-      if (written === null)
-        return { outcome: "idle", reason: "stale snapshot" };
 
       // Tranzy can keep answering 200 with frozen, unlabeled or unrouted
       // positions: nothing reaches the map, yet no request failed

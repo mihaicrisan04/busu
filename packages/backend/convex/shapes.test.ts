@@ -219,49 +219,62 @@ describe("fetchShapes", () => {
   });
 });
 
-describe("syncShape", () => {
-  test("a run older than the shape's last sync writes nothing", async () => {
+describe("run ordering", () => {
+  const begin = (t: TestConvex, startedAt: number) =>
+    t.mutation(internal.syncHealth.begin, { job: "sync-shapes", startedAt });
+
+  test("a run that died in between restarts a pending removal", async () => {
     const t = newTest();
-    const sync = (lat: number, runStartedAt: number) =>
+    await run(t, [...shape("a", 3), ...shape("b", 2)]);
+    await run(t, shape("a", 3));
+    // a run that began and crashed before recording anything
+    clock += 3_600_000;
+    await begin(t, clock);
+    await run(t, shape("a", 3));
+    expect(await stored(t)).toEqual({ a: 3, b: 2 });
+    await run(t, shape("a", 3));
+    expect(await stored(t)).toEqual({ a: 3 });
+  });
+
+  test("a run a newer one replaced writes nothing", async () => {
+    const t = newTest();
+    await begin(t, 1_000);
+    await begin(t, 2_000);
+    const point = { shapePtSequence: 1, shapePtLat: 46.7, shapePtLon: 23.6 };
+    await expect(
       t.mutation(internal.shapes.syncShape, {
         shapeId: "a",
-        points: [{ shapePtSequence: 1, shapePtLat: lat, shapePtLon: 23.6 }],
-        fingerprint: String(lat),
-        runStartedAt,
-      });
-    await sync(46.8, 2_000);
-    await sync(46.7, 1_000);
-    const [point] = await t.run((ctx) => ctx.db.query("shapes").collect());
-    expect(point.shapePtLat).toBe(46.8);
-    const [entry] = await t.run((ctx) =>
-      ctx.db.query("shapeCatalog").collect(),
-    );
-    expect(entry.syncedAt).toBe(2_000);
+        points: [point],
+        fingerprint: "x",
+        runStartedAt: 1_000,
+      }),
+    ).rejects.toThrow("superseded");
+    expect(await stored(t)).toEqual({});
+  });
+
+  test("an older run can't bring back a shape a newer one removed", async () => {
+    const t = newTest();
+    await run(t, [...shape("a", 3), ...shape("b", 2)]);
+    await run(t, shape("a", 3));
+    const older = clock + 1_000;
+    await run(t, shape("a", 3));
+    expect(await stored(t)).toEqual({ a: 3 });
+    await expect(
+      t.mutation(internal.shapes.syncShape, {
+        shapeId: "b",
+        points: [{ shapePtSequence: 1, shapePtLat: 46.7, shapePtLon: 23.6 }],
+        fingerprint: "x",
+        runStartedAt: older,
+      }),
+    ).rejects.toThrow("superseded");
+    expect(await stored(t)).toEqual({ a: 3 });
   });
 });
 
-describe("removeShape", () => {
-  test("is a no-op for a run older than the shape's last sync", async () => {
+describe("removeLegacyShape", () => {
+  test("deletes a shape stored before the catalog, never a tracked one", async () => {
     const t = newTest();
-    await t.mutation(internal.shapes.syncShape, {
-      shapeId: "a",
-      points: [{ shapePtSequence: 1, shapePtLat: 46.7, shapePtLon: 23.6 }],
-      fingerprint: "x",
-      runStartedAt: 2_000,
-    });
-    for (let i = 0; i < 2; i++) {
-      expect(
-        await t.mutation(internal.shapes.removeShape, {
-          shapeId: "a",
-          runStartedAt: 1_000,
-        }),
-      ).toEqual({ deleted: 0, held: false });
-    }
-    expect(await stored(t)).toEqual({ a: 1 });
-  });
-
-  test("deletes a legacy shape without a catalog row at once", async () => {
-    const t = newTest();
+    await run(t, shape("a", 3));
     await t.run((ctx) =>
       ctx.db.insert("shapes", {
         shapeId: "legacy",
@@ -271,11 +284,13 @@ describe("removeShape", () => {
       }),
     );
     expect(
-      await t.mutation(internal.shapes.removeShape, {
+      await t.mutation(internal.shapes.removeLegacyShape, {
         shapeId: "legacy",
-        runStartedAt: Date.now(),
       }),
-    ).toEqual({ deleted: 1, held: false });
-    expect(await stored(t)).toEqual({});
+    ).toEqual({ deleted: 1 });
+    await expect(
+      t.mutation(internal.shapes.removeLegacyShape, { shapeId: "a" }),
+    ).rejects.toThrow("in the catalog");
+    expect(await stored(t)).toEqual({ a: 3 });
   });
 });

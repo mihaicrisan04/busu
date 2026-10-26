@@ -128,6 +128,7 @@ describe("syncJob", () => {
     await t.action(internal.tranzy.routes.fetchRoutes, { scheduled: true });
 
     feed = [];
+    vi.setSystemTime(Date.now() + 3_600_000);
     expect(
       await t.action(internal.tranzy.routes.fetchRoutes, { scheduled: true }),
     ).toEqual({ outcome: "degraded", reason: "empty feed" });
@@ -209,6 +210,28 @@ describe("syncJob", () => {
       lastOutcome: "accepted",
     });
   }, 10_000);
+});
+
+describe("run ordering", () => {
+  test("a run a newer one replaced mid-way ends idle and writes nothing", async () => {
+    const t = newTest();
+    const sentry = stubFetch(async () => {
+      await t.mutation(internal.syncHealth.begin, {
+        job: "sync-routes",
+        startedAt: Date.now() + 1_000,
+      });
+      return json([route]);
+    });
+    expect(
+      await t.action(internal.tranzy.routes.fetchRoutes, { scheduled: true }),
+    ).toEqual({ outcome: "idle", reason: "superseded" });
+    expect(await t.run((ctx) => ctx.db.query("routes").collect())).toEqual([]);
+    expect(sentry.checkIns().map((c) => c.payload.status)).toEqual([
+      "in_progress",
+      "error",
+    ]);
+    expect(sentry.events()).toEqual([]);
+  });
 });
 
 describe("realtime incidents", () => {
@@ -364,20 +387,39 @@ describe("realtime incidents", () => {
     });
   });
 
-  test("an older vehicles snapshot never overwrites a newer one", async () => {
+  test("a vehicles write from a replaced run is dropped", async () => {
     const t = newTest();
-    const write = (latitude: number, fetchStartedAt: number) =>
-      t.mutation(internal.vehicles.updateVehicles, {
-        vehicles: [{ ...vehicle, latitude }],
-        fetchStartedAt,
+    await withRoute(t);
+    for (const startedAt of [1_000, 2_000]) {
+      await t.mutation(internal.syncHealth.begin, {
+        job: "sync-vehicles",
+        startedAt,
       });
-    await write(46.7, 2_000);
-    expect(await write(46.8, 1_000)).toBeNull();
+    }
+    await expect(
+      t.mutation(internal.vehicles.updateVehicles, {
+        vehicles: [vehicle],
+        runStartedAt: 1_000,
+      }),
+    ).rejects.toThrow("superseded");
+    expect(await t.run((ctx) => ctx.db.query("vehicles").collect())).toEqual(
+      [],
+    );
+  });
+
+  test("a repeated label counts once, as the row that's kept", async () => {
+    const t = newTest();
+    await withRoute(t);
+    const now = new Date().toISOString();
     expect(
-      await t.run(
-        async (ctx) => (await ctx.db.query("vehicles").first())?.latitude,
-      ),
-    ).toBe(46.7);
+      await t.mutation(internal.vehicles.updateVehicles, {
+        vehicles: [
+          { ...vehicle, timestamp: now },
+          { ...vehicle, timestamp: now, route_id: 999 },
+        ],
+        runStartedAt: Date.now(),
+      }),
+    ).toMatchObject({ inserted: 1, onMap: 0 });
   });
 });
 
@@ -472,6 +514,15 @@ describe("realtime-health", () => {
 
     // its producer stopped: an old incident no longer keeps the check green
     await at(25);
+    expect(await check(t)).toEqual(["sync-vehicles", "sync-trips"]);
+
+    // nor do runs that start and die before recording an outcome
+    for (const job of ["sync-vehicles", "sync-trips"]) {
+      await t.mutation(internal.syncHealth.begin, {
+        job,
+        startedAt: Date.now(),
+      });
+    }
     expect(await check(t)).toEqual(["sync-vehicles", "sync-trips"]);
   });
 });

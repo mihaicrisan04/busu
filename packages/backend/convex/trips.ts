@@ -6,11 +6,13 @@ import { tripApiValidator } from "./validators/trip";
 export const updateTrips = internalMutation({
   args: {
     trips: v.array(tripApiValidator),
+    runStartedAt: v.number(),
   },
-  handler: async (ctx, { trips }) => {
+  handler: async (ctx, { trips, runStartedAt }) => {
     const counts = await mirrorSnapshot(
       ctx,
       "sync-trips",
+      runStartedAt,
       "trips",
       await ctx.db.query("trips").collect(),
       trips.map((trip) => ({

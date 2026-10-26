@@ -6,11 +6,13 @@ import { agencyApiValidator } from "./validators/agency";
 export const updateAgencies = internalMutation({
   args: {
     agencies: v.array(agencyApiValidator),
+    runStartedAt: v.number(),
   },
-  handler: async (ctx, { agencies }) => {
+  handler: async (ctx, { agencies, runStartedAt }) => {
     const counts = await mirrorSnapshot(
       ctx,
       "sync-agencies",
+      runStartedAt,
       "agencies",
       await ctx.db.query("agencies").collect(),
       agencies.map((agency) => ({

@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import {
   internalMutation,
@@ -18,8 +18,6 @@ export const healthRow = (ctx: QueryCtx, job: string) =>
 
 type HealthFields = Partial<Omit<Doc<"syncHealth">, "_id" | "_creationTime">>;
 
-// For writes outside a run's own record (held snapshots, vehicle fences). A
-// job that never ran gets a row with lastAttemptStartedAt 0.
 export async function patchHealth(
   ctx: MutationCtx,
   job: SyncJob,
@@ -31,12 +29,66 @@ export async function patchHealth(
     await ctx.db.insert("syncHealth", {
       job,
       lastAttemptStartedAt: 0,
-      lastOutcome: "degraded",
       consecutiveFailures: 0,
       ...fields,
     });
   }
 }
+
+// Thrown by a sync write from a run that a newer run of the same job has
+// replaced: its transaction rolls back and syncJob treats the run as idle.
+export const SUPERSEDED = "superseded";
+
+export const isSuperseded = (error: unknown) =>
+  error instanceof ConvexError && error.data === SUPERSEDED;
+
+// Every run marks its start before doing anything else. This, not the
+// best-effort record at the end, is what orders runs: writes check they come
+// from the newest run, and a pending destructive change is confirmed only by
+// the run right after the one that proposed it.
+export const begin = internalMutation({
+  args: { job: v.string(), startedAt: v.number() },
+  handler: async (ctx, { job, startedAt }): Promise<null> => {
+    const row = await healthRow(ctx, job);
+    if (row && row.lastAttemptStartedAt >= startedAt) {
+      throw new ConvexError(SUPERSEDED);
+    }
+    if (row) {
+      await ctx.db.patch(row._id, {
+        previousAttemptStartedAt: row.lastAttemptStartedAt,
+        lastAttemptStartedAt: startedAt,
+      });
+    } else {
+      await ctx.db.insert("syncHealth", {
+        job,
+        lastAttemptStartedAt: startedAt,
+        consecutiveFailures: 0,
+      });
+    }
+    return null;
+  },
+});
+
+// Called by every sync write: aborts it unless `runStartedAt` is still the
+// newest run of `job`. Returns the job's health row.
+export async function currentRun(
+  ctx: MutationCtx,
+  job: SyncJob,
+  runStartedAt: number,
+) {
+  const health = await healthRow(ctx, job);
+  if (health && health.lastAttemptStartedAt !== runStartedAt) {
+    throw new ConvexError(SUPERSEDED);
+  }
+  return health;
+}
+
+// A destructive change proposed at `observedAt` is confirmable only by the
+// very next run: nothing, not even an empty or failed run, may sit between.
+export const proposedByPreviousRun = (
+  health: Doc<"syncHealth"> | null,
+  observedAt: number,
+) => health?.previousAttemptStartedAt === observedAt;
 
 const problemValidator = v.object({
   // upstream and degraded wait for a streak; contract, config and bug don't
@@ -95,6 +147,7 @@ export const record = internalMutation({
     const fields: HealthFields = {
       lastAttemptStartedAt: startedAt,
       lastOutcome: outcome,
+      lastOutcomeAt: startedAt,
       lastAcceptedAt: accepted ? startedAt : existing?.lastAcceptedAt,
       consecutiveFailures,
       failureSince,

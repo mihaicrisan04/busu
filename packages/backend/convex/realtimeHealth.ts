@@ -31,7 +31,7 @@ export const staleJobs = internalQuery({
       const failingNow =
         health?.incidentOpen === true &&
         health.lastOutcome !== "accepted" &&
-        now - health.lastAttemptStartedAt < RECENT_FAILURE_MS;
+        now - (health.lastOutcomeAt ?? 0) < RECENT_FAILURE_MS;
       const freshSince = Math.max(health?.lastAcceptedAt ?? 0, activatedAt);
       if (!failingNow && now - freshSince > ALLOWANCE_MS[job]) stale.push(job);
     }

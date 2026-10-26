@@ -256,6 +256,47 @@ describe("table snapshot safety", () => {
     expect(await routeIds(t)).toHaveLength(5);
   });
 
+  test("a run that died after starting restarts the pending change", async () => {
+    const t = newTest();
+    await syncRoutes(t, ten);
+    await syncRoutes(t, ten.slice(0, 5));
+    clock += 3_600_000;
+    await t.mutation(internal.syncHealth.begin, {
+      job: "sync-routes",
+      startedAt: clock,
+    });
+    expect(await syncRoutes(t, ten.slice(0, 5))).toMatchObject({
+      outcome: "degraded",
+    });
+    expect(await routeIds(t)).toHaveLength(10);
+  });
+
+  test("a write from a replaced run is rejected", async () => {
+    const t = newTest();
+    for (const startedAt of [1_000, 2_000]) {
+      await t.mutation(internal.syncHealth.begin, {
+        job: "sync-routes",
+        startedAt,
+      });
+    }
+    await expect(
+      t.mutation(internal.routes.updateRoutes, {
+        routes: [
+          {
+            route_id: 1,
+            agency_id: 2,
+            route_short_name: "1",
+            route_long_name: "",
+            route_color: "#000000",
+            route_type: 3,
+            route_desc: "",
+          },
+        ],
+        runStartedAt: 1_000,
+      }),
+    ).rejects.toThrow("superseded");
+  });
+
   test("a normal run in between resets the pending change", async () => {
     const t = newTest();
     await syncRoutes(t, ten);
@@ -273,6 +314,8 @@ describe("table snapshot safety", () => {
       stopTime("b", seq),
     ]);
     feeds = { stop_times: all };
+    clock += 3_600_000;
+    vi.setSystemTime(clock);
     await t.action(internal.tranzy.stopTimes.fetchStopTimes, {});
 
     // trip b loses its stops while trip a gets new times
@@ -282,6 +325,8 @@ describe("table snapshot safety", () => {
         arrival_time: "09:00:00",
       })),
     };
+    clock += 3_600_000;
+    vi.setSystemTime(clock);
     expect(
       await t.action(internal.tranzy.stopTimes.fetchStopTimes, {}),
     ).toMatchObject({ outcome: "degraded" });
