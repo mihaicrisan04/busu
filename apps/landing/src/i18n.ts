@@ -2,6 +2,14 @@ export type Locale = "ro" | "en";
 
 export const CONTACT_EMAIL = "crisanmihai2004@gmail.com";
 
+// placeholder until App Store Connect shows the real Apple ID
+export const APP_STORE_ID = "6826124052";
+export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
+
+// verbatim notice required by the CTP Cluj open-data terms (docs/compliance/tranzy)
+export const TRANZY_NOTICE =
+  "Copyright © Romania, 2023, Tranzy AI SRL & Compania de Transport Public Cluj-Napoca SA. All rights reserved.";
+
 // [bus] [tram] tokens are swapped for inline SVG glyphs at render time
 export const strings = {
   ro: {
@@ -9,23 +17,33 @@ export const strings = {
     description:
       "Vezi fiecare autobuz, tramvai și troleibuz din Cluj‑Napoca live pe hartă. Poziții reale, nu estimări.",
     label: "Busu Cluj",
-    headline:
-      "Aplicația Tranzy [bus]\npe care ar fi trebuit\nsă o primim [tram]",
+    headline: "Aplicația Tranzy\npe care trebuia s-o primim",
     emailPlaceholder: "emailul tău",
     cta: "Intră pe listă",
+    navDownload: "Descarcă",
+    download: "Descarcă pentru iPhone",
     joined: "Ești pe listă! Te anunț când apare Busu.",
     already: "Ești deja pe listă, mulțumesc!",
     invalid: "Emailul nu pare valid.",
     error: "Ceva n-a mers. Mai încearcă.",
     laurels: [
-      { top: "Cu date", bottom: "GTFS live" },
+      { top: "Cu date de la", bottom: "Tranzy" },
       { top: "Făcut pentru", bottom: "Cluj‑Napoca" },
     ],
     statements: [
       "Datele Tranzy sunt bune. Aplicația nu. Busu ia aceleași date și le pune într-o formă pe care chiar o poți folosi.",
       "Fiecare autobuz, tramvai și troleibuz din Cluj, live. Alegi linia, vezi stațiile și știi exact unde ți-e autobuzul.",
-      "Nativ pentru iPhone. Fără cont, fără reclame, fără fluff.",
+      "Busu e gratuită. Fără cont, fără reclame.",
     ],
+    speed: {
+      pre: "Și e rapidă.",
+      title: "Super [rapidă]",
+      facts: [
+        "Live la câteva secunde",
+        "Pornește direct pe hartă",
+        "Nativă, nu un site deghizat",
+      ],
+    },
     features: {
       title: "Tot ce-ți trebuie, la un tap",
       items: [
@@ -37,7 +55,7 @@ export const strings = {
         {
           screen: "timetable",
           title: "Orarul complet",
-          body: "Plecările pe zile, cu următoarea cursă evidențiată. Direct în foaia liniei.",
+          body: "Luni–vineri, sâmbătă și duminică, cu următoarea cursă evidențiată. Direct în foaia liniei.",
         },
         {
           screen: "stops",
@@ -52,27 +70,40 @@ export const strings = {
       ],
     },
     showcase: {
+      routes: {
+        title: "Grăbit? Vezi pe unde merge fiecare linie",
+        body: "Ești în stație și trebuie să ajungi undeva repede. Atingi liniile care trec pe acolo și vezi dintr-o privire traseul real al fiecăreia, ca să o alegi pe cea care te duce cel mai aproape.",
+      },
       favourites: {
-        title: "Liniile tale, primele",
+        title: "Liniile tale",
         body: "Salvezi o linie cu o stea și o ai mereu sus în Orare, cu următoarea plecare.",
       },
       search: {
-        title: "Cauți ca pe telefon",
+        title: "Căutare rapidă",
         body: "Tastezi numărul liniei și gata. Fără tastatură întreagă, fără scroll.",
       },
+      tickets: {
+        title: "Biletul, la un tap",
+        body: "SMS sau 24pay, direct din app. Fără să cauți numărul prin poze vechi.",
+      },
+      vinereaVerde: {
+        title: "Vinerea e pe gratis",
+        body: "Vinerea Verde: transportul din Cluj e gratuit. Busu îți dă un reminder vineri dimineața, să lași mașina acasă.",
+      },
       dark: {
-        title: "Frumoasă și noaptea",
+        title: "Mod întunecat",
         body: "Mod întunecat pentru tot: hartă, orare, foaia liniei.",
       },
     },
-    finalTitle: "Fii primul care o folosește",
+    finalTitle: "Ia-o până nu-ți pleacă autobuzul",
+    finalMeta: "Gratuită · Fără cont · iOS 18+",
     androidBadge: "Ai Android? Vine și acolo",
     navContact: "Contact",
     contactCopied: "Email copiat!",
     navToggle: "EN",
     navToggleHref: "/en/",
     footerContact: "Contact",
-    footerAppStore: "App Store în curând",
+    footerAppStore: "App Store",
     footerPrivacy: "Confidențialitate",
     footerPrivacyHref: "/privacy/",
     footerTerms: "Termeni",
@@ -81,6 +112,8 @@ export const strings = {
     footerHelpHref: "/help/",
     footerCreditPre: "Făcut în Cluj‑Napoca de",
     footerCreditName: "Mihai Crișan",
+    footerData:
+      "Date live de la Tranzy și CTP Cluj‑Napoca. Busu nu e afiliată cu Tranzy sau CTP.",
     privacy: {
       title: "Politica de confidențialitate",
       updated: "Actualizată: 22 octombrie 2026",
@@ -155,7 +188,7 @@ export const strings = {
     },
     terms: {
       title: "Termeni și condiții",
-      updated: "În vigoare din: 4 august 2026",
+      updated: "În vigoare din: 23 octombrie 2026",
       sections: [
         {
           h: "Despre Busu",
@@ -164,6 +197,11 @@ export const strings = {
         {
           h: "De unde vin datele",
           p: "Pozițiile vehiculelor vin din platforma oficială de date deschise Tranzy, iar orarele din datele publicate de CTP Cluj‑Napoca. Nu produc datele — aplicația doar le afișează.",
+        },
+        {
+          h: "Atribuirea datelor",
+          p: "Datele despre vehicule, linii și stații sunt date publice deschise oferite de Tranzy AI SRL în parteneriat cu Compania de Transport Public Cluj‑Napoca SA. Busu le folosește conform termenilor Tranzy și nu sugerează vreo asociere oficială sau susținere din partea lor.",
+          notice: true,
         },
         {
           h: "Doar cu titlu informativ",
@@ -221,6 +259,7 @@ export const strings = {
       title: "Busu Cluj · în curând pe Android",
       headline: "Busu vine [bus]\nși pe Android [tram]",
       sub: "Aceeași hartă live, cu fiecare autobuz, tramvai și troleibuz din Cluj. Lasă-ți emailul și te anunț când apare pe Play Store.",
+      finalTitle: "Fii primul care o folosește",
     },
   },
   en: {
@@ -228,22 +267,33 @@ export const strings = {
     description:
       "See every bus, tram and trolleybus in Cluj‑Napoca live on the map. Real positions, not guesses.",
     label: "Busu Cluj",
-    headline: "The Tranzy [bus]\napp we should\nhave got [tram]",
+    headline: "The Tranzy app\nwe should've had",
     emailPlaceholder: "your email",
     cta: "Join the waitlist",
+    navDownload: "Download",
+    download: "Download for iPhone",
     joined: "You're on the list! I'll let you know when it drops.",
     already: "You're already on the list, thanks!",
     invalid: "That email doesn't look right.",
     error: "Something went wrong. Try again.",
     laurels: [
-      { top: "Powered by", bottom: "Live GTFS data" },
+      { top: "Powered by", bottom: "Tranzy" },
       { top: "Built for", bottom: "Cluj‑Napoca" },
     ],
     statements: [
       "Tranzy's data is great. The app isn't. Busu takes the same data and puts it in a form you can actually use.",
       "Every bus, tram and trolleybus in Cluj, live. Pick your line, see the stops, and know exactly where your bus is.",
-      "Native for iPhone. No account, no ads, no fluff.",
+      "Busu is free. No account, no ads.",
     ],
+    speed: {
+      pre: "Oh, and it's fast.",
+      title: "Fast as [f*ck]",
+      facts: [
+        "Live every few seconds",
+        "Opens straight to the map",
+        "Native, not a website in a trench coat",
+      ],
+    },
     features: {
       title: "Everything you need, one tap away",
       items: [
@@ -255,7 +305,7 @@ export const strings = {
         {
           screen: "timetable",
           title: "Full timetable",
-          body: "Departures by day, with the next one highlighted. Right inside the line sheet.",
+          body: "Weekdays, Saturday and Sunday, with the next departure highlighted. Right inside the line sheet.",
         },
         {
           screen: "stops",
@@ -270,27 +320,40 @@ export const strings = {
       ],
     },
     showcase: {
+      routes: {
+        title: "In a rush? See where every line goes",
+        body: "You're at the stop and need to get somewhere fast. Tap the lines that pass through and see each one's real route at a glance, so you pick the one that gets you closest.",
+      },
       favourites: {
-        title: "Your lines, first",
+        title: "Your lines",
         body: "Star a line and it stays at the top of Schedules, next departure included.",
       },
       search: {
-        title: "Dial your line",
+        title: "Quick search",
         body: "Type the line number and you're there. No full keyboard, no scrolling.",
       },
+      tickets: {
+        title: "Your ticket, one tap away",
+        body: "SMS or 24pay, straight from the app. No digging for the number in old screenshots.",
+      },
+      vinereaVerde: {
+        title: "Fridays are free",
+        body: "Vinerea Verde: public transport in Cluj is free on Fridays. Busu nudges you Friday morning to leave the car at home.",
+      },
       dark: {
-        title: "Looks good at night too",
+        title: "Dark mode",
         body: "Dark mode for everything: map, schedules, line sheet.",
       },
     },
-    finalTitle: "Be the first to ride with it",
+    finalTitle: "Get it before your bus leaves",
+    finalMeta: "Free · No account · iOS 18+",
     androidBadge: "On Android? It's coming too",
     navContact: "Contact",
     contactCopied: "Email copied!",
     navToggle: "RO",
     navToggleHref: "/",
     footerContact: "Contact",
-    footerAppStore: "App Store coming soon",
+    footerAppStore: "App Store",
     footerPrivacy: "Privacy policy",
     footerPrivacyHref: "/en/privacy/",
     footerTerms: "Terms",
@@ -299,6 +362,8 @@ export const strings = {
     footerHelpHref: "/en/help/",
     footerCreditPre: "Crafted in Cluj‑Napoca by",
     footerCreditName: "Mihai Crișan",
+    footerData:
+      "Live data from Tranzy and CTP Cluj‑Napoca. Busu isn't affiliated with Tranzy or CTP.",
     privacy: {
       title: "Privacy policy",
       updated: "Last updated: October 22, 2026",
@@ -373,7 +438,7 @@ export const strings = {
     },
     terms: {
       title: "Terms of service",
-      updated: "Effective: August 4, 2026",
+      updated: "Effective: October 23, 2026",
       sections: [
         {
           h: "About Busu",
@@ -382,6 +447,11 @@ export const strings = {
         {
           h: "Where the data comes from",
           p: "Vehicle positions come from the official Tranzy open-data platform, and schedules from the data published by CTP Cluj‑Napoca. I don't produce the data — the app just displays it.",
+        },
+        {
+          h: "Data attribution",
+          p: "Vehicle, route and stop data is open public data provided by Tranzy AI SRL in partnership with Compania de Transport Public Cluj‑Napoca SA. Busu uses it under Tranzy's terms and doesn't suggest any official association or endorsement by them.",
+          notice: true,
         },
         {
           h: "For information only",
@@ -439,6 +509,7 @@ export const strings = {
       title: "Busu Cluj · coming soon to Android",
       headline: "Busu is coming [bus]\nto Android [tram]",
       sub: "The same live map, with every bus, tram and trolleybus in Cluj. Leave your email and I'll let you know when it lands on the Play Store.",
+      finalTitle: "Be the first to ride with it",
     },
   },
 } as const;

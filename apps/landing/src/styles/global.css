@@ -161,9 +161,263 @@ body {
   font-weight: 700;
   transition: background 0.18s ease;
 }
+.android-badge-sm {
+  gap: 0.35rem;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.8rem;
+}
 .android-badge:hover {
   background: #ecebf5;
   color: var(--color-accent);
+}
+
+/* download pill — on hover the Apple mark blurs out into a download arrow
+   while the pill grows */
+.download-btn {
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7em;
+  border-radius: 9999px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  padding: 0.95em 1.7em 0.95em 1.45em;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 6px 16px rgb(19 19 22 / 0.14);
+  transition:
+    transform 0.4s var(--ease),
+    box-shadow 0.4s var(--ease);
+}
+.download-btn-sm {
+  font-size: 0.875rem;
+  gap: 0.55em;
+  padding: 0.75em 1.35em 0.75em 1.15em;
+  box-shadow: none;
+}
+.download-btn-sm:hover,
+.download-btn-sm:focus-visible {
+  box-shadow: none;
+}
+.download-btn-lg {
+  font-size: clamp(1.125rem, 0.9rem + 1vw, 1.6rem);
+}
+.download-btn:hover,
+.download-btn:focus-visible {
+  transform: scale(1.06);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 10px 24px rgb(19 19 22 / 0.18);
+}
+.download-btn:active {
+  transform: scale(1.02);
+}
+.download-btn-icon {
+  position: relative;
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+}
+.download-btn-icon svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition:
+    opacity 0.3s ease,
+    filter 0.3s ease,
+    transform 0.4s var(--ease);
+}
+.download-btn .icon-apple {
+  transform: translateY(-6%) scale(1.25);
+}
+.download-btn .icon-download {
+  opacity: 0;
+  filter: blur(6px);
+  transform: scale(0.6) translateY(-30%);
+}
+.download-btn:hover .icon-apple,
+.download-btn:focus-visible .icon-apple {
+  opacity: 0;
+  filter: blur(6px);
+  transform: scale(0.6);
+}
+.download-btn:hover .icon-download,
+.download-btn:focus-visible .icon-download {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .download-btn,
+  .download-btn-icon svg {
+    transition: opacity 0.15s ease;
+  }
+  .download-btn:hover,
+  .download-btn:focus-visible {
+    transform: none;
+  }
+  .download-btn-icon svg {
+    filter: none !important;
+    transform: none !important;
+  }
+}
+
+/* closing download block — flat lilac card, the page's loudest call to action */
+.cta-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  border-radius: 2.5rem;
+  background: var(--color-bus-dark);
+  padding: clamp(4.5rem, 12vw, 9rem) 1.5rem;
+  text-align: center;
+}
+
+/* "fast as f*ck" block — flat accent card, giant type */
+.speed-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  border-radius: 2.5rem;
+  background: var(--color-trolleybus);
+  color: var(--color-paper);
+  padding: clamp(4rem, 12vw, 9rem) 1.5rem;
+  text-align: center;
+}
+.speed-fact {
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.14);
+  padding: 0.55rem 1.1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+@media (min-width: 40rem) {
+  .speed-fact {
+    font-size: 1rem;
+  }
+}
+
+/* the app's map vehicle marker */
+.vehicle-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 3.75rem;
+  height: 3.75rem;
+  padding-inline: 1rem;
+  border-radius: 9999px;
+  background: var(--color-paper);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.12);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* the app's "lit rim": 1px ring lit from above, faint dark edge below */
+.vehicle-pill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0), rgb(0 0 0 / 0.1));
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+}
+.vehicle-pill .glyph {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+.vehicle-pill-selected {
+  background: var(--color-bus-dark);
+  color: var(--color-tram);
+}
+
+/* hero route — stage hangs off the download button (1800×1000, button at
+   the centre); needs room beside the button, so desktop only */
+.hero-route {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: -1;
+  width: 1800px;
+  height: 1000px;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.hero-route svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+@media (max-width: 63.99rem) {
+  .hero-route {
+    display: none;
+  }
+}
+@media (min-width: 64rem) and (max-width: 79.99rem) {
+  .hero-route {
+    scale: 0.8;
+  }
+}
+.hero-route-line {
+  fill: none;
+  stroke: var(--color-bus-dark);
+  stroke-width: 16;
+  stroke-linecap: round;
+}
+.hero-route-station {
+  fill: var(--color-paper);
+  stroke: var(--color-trolleybus);
+  stroke-width: 6;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.hero-route-bus {
+  position: absolute;
+  left: 0;
+  top: 0;
+  offset-path: var(--path);
+  offset-rotate: 0deg;
+  offset-distance: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-route-line {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: route-draw 2.6s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  }
+  .hero-route-station {
+    animation: station-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) var(--delay) both;
+  }
+  .hero-route-bus {
+    animation: bus-drive 2.6s cubic-bezier(0.45, 0, 0.15, 1) 0.2s both;
+  }
+}
+@keyframes route-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes station-pop {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+@keyframes bus-drive {
+  from {
+    offset-distance: 0%;
+  }
 }
 
 /* nav pill */
@@ -410,13 +664,18 @@ body {
 .feature-rail::-webkit-scrollbar {
   display: none;
 }
-@media (min-width: 64rem) {
+@media (min-width: 40rem) {
   .feature-rail {
     grid-auto-flow: row;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     grid-auto-columns: auto;
     overflow: visible;
     padding-inline: 0;
+  }
+}
+@media (min-width: 80rem) {
+  .feature-rail {
+    grid-template-columns: repeat(4, 1fr);
   }
 }
 .feature-card,
@@ -432,6 +691,14 @@ body {
 .feature-card {
   height: 36rem;
 }
+@media (min-width: 40rem) and (max-width: 79.99rem) {
+  .feature-card {
+    height: 38rem;
+  }
+  .feature-screen {
+    width: min(70%, 20rem);
+  }
+}
 .feature-copy {
   padding: 1.75rem 1.75rem 0;
   text-wrap: pretty;
@@ -446,14 +713,16 @@ body {
   object-fit: cover;
   object-position: top;
 }
-.showcase-card {
-  min-height: 34rem;
+@media (min-width: 48rem) {
+  .showcase-card {
+    min-height: 34rem;
+  }
 }
 .showcase-card .feature-copy {
   padding: 2.25rem 2.25rem 0;
 }
 .showcase-screen {
-  width: min(62%, 19rem);
+  width: min(72%, 19rem);
   margin: 2rem auto 0;
   translate: 0 3rem;
 }
@@ -462,8 +731,15 @@ body {
   object-fit: cover;
   object-position: top;
 }
-.showcase-dark {
+.showcase-purple {
+  background: var(--color-trolleybus);
+  color: var(--color-paper);
+}
+/* wide card: copy beside a pair of phones from 64rem up */
+.showcase-wide {
   min-height: 0;
+}
+.showcase-dark {
   background: var(--color-ink);
   color: var(--color-paper);
 }
@@ -478,16 +754,25 @@ body {
 .showcase-pair .showcase-screen {
   margin: 0;
   width: min(46%, 17rem);
+}
+/* whole phones, for screens whose point sits low (sheets, route overviews) */
+.showcase-pair-full .showcase-screen {
+  translate: 0 1.5rem;
+}
+.showcase-pair-full .showcase-screen img {
+  aspect-ratio: auto;
+}
+.showcase-dark .showcase-pair .showcase-screen {
   filter: drop-shadow(0 18px 40px rgb(0 0 0 / 0.55)) drop-shadow(0 0 1px rgb(255 255 255 / 0.35));
 }
-@media (min-width: 48rem) {
-  .showcase-dark {
+@media (min-width: 64rem) {
+  .showcase-wide {
     min-height: 30rem;
     flex-direction: row;
     align-items: flex-end;
     gap: 2rem;
   }
-  .showcase-dark .feature-copy {
+  .showcase-wide .feature-copy {
     flex: 1;
     align-self: center;
     padding-block: 2.25rem;

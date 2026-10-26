@@ -1,6 +1,7 @@
 ---
 import type { Locale } from "../i18n";
 import { CONTACT_EMAIL, t } from "../i18n";
+import DownloadButton from "./DownloadButton.astro";
 
 interface Props {
   locale: Locale;
@@ -24,7 +25,13 @@ const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
       class="hidden cursor-pointer font-semibold sm:block"
     >{s.navContact}</button>
     <a href={s.navToggleHref} class="font-semibold text-muted transition-colors hover:text-ink" aria-label="Switch language">{s.navToggle}</a>
-    <a href="#waitlist" class="pill-btn !py-2.5 !px-5 text-sm">{s.cta}</a>
+    {
+      platform === "android" ? (
+        <a href="#waitlist" class="pill-btn !py-2.5 !px-5 text-sm">{s.cta}</a>
+      ) : (
+        <DownloadButton locale={locale} size="sm" />
+      )
+    }
   </div>
 </nav>
 
