@@ -2,6 +2,7 @@
 xcodebuild = true
 convex = true
 posthog = true
+betterstack = true
 
 [servers.sentry]
 url = "https://mcp.sentry.dev/mcp/mihais-org-c0"
