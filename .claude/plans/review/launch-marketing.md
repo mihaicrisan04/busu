@@ -82,38 +82,70 @@ All of them come from `mihai@busu-cluj.app` as plain text, one recipient per ema
 
 ### A. Waitlist launch (Wave 1, Tuesday)
 
-**RO, subject:** `Busu e în App Store`
+Founder-note style: one idea per line, a single inline image (`assets/app-store/{ro,en}/01-live-map.png` or a short map GIF), one question at the end, plus an unsubscribe link. The name is **Busu Cluj** until more cities exist.
+
+**RO, subject:** `Busu Cluj e în App Store`
 
 ```
-Salut!
+Salut, sunt Mihai.
 
-Te-ai înscris pe busu-cluj.app ca să afli când apare Busu. A apărut: {link}
+Acum ceva timp te-ai înscris pe busu-cluj.app ca să afli când apare aplicația.
 
-Vezi live unde sunt autobuzele, tramvaiele și troleibuzele din Cluj, ce vine în fiecare stație și orarele complete. Și vinerea, când transportul e gratuit, îți pot trimite un reminder dimineața. Busu e gratuită, fără cont și fără reclame.
+A apărut. De azi Busu Cluj e în App Store.
 
-Ești printre primii care o folosesc, așa că părerea ta contează mult. Dacă ceva nu merge sau îți lipsește ceva, răspunde-mi direct la mailul ăsta, ajunge la mine. Și dacă îți place, un rating în App Store m-ar ajuta să ajung la mai mulți oameni.
+Deschizi aplicația și vezi live unde e fiecare autobuz, tramvai și troleibuz din Cluj. Ce vine în stația ta, în cât timp ajunge și orarul complet, fără cont și fără reclame.
 
-Mersi că ai așteptat!
-Mihai
+Sunt destul de mândru de ea, dar sunt subiectiv. Încearc-o și decide tu.
 
-P.S. Știi pe cineva cu Android? Versiunea de Android e în testare și se poate înscrie pe busu-cluj.app/android.
+👉 https://apps.apple.com/app/id6826124052
+
+Și dacă îți place, un rating în App Store mă ajută enorm. Dacă nu, spune-mi de ce.
+
+Ce ți-ar plăcea să facă Busu Cluj în plus?
+
+Dă reply. Citesc toate răspunsurile.
+
+- Mihai
+
+[imagine: harta live]
+
+P.S. Nu uita, vinerea transportul în comun e gratuit. Busu Cluj îți poate da un reminder dimineața, ca să nu-ți mai iei bilet degeaba.
+
+P.P.S. Ai prieteni cu Android? Versiunea de Android e în testare, se pot înscrie pe busu-cluj.app/android.
+
+Primești mailul ăsta pentru că te-ai înscris pe busu-cluj.app. Dezabonare: {unsubscribe}
 ```
 
-**EN, subject:** `Busu is on the App Store`
+**EN, subject:** `Busu Cluj is on the App Store`
 
 ```
-Hi!
+Hey, I'm Mihai.
 
-You signed up on busu-cluj.app to hear when Busu is out. It's here: {link}
+A while ago you signed up on busu-cluj.app to hear when the app was out.
 
-It shows every bus, tram and trolleybus in Cluj live on the map, what's coming at each stop, and the full timetables. And on Fridays, when public transport is free, I can send you a reminder in the morning. It's free, no account, no ads.
+It's out. Busu Cluj is on the App Store as of today.
 
-You're one of the first people using it, so your feedback means a lot. If something's off or missing, just reply to this email, it comes straight to me. And if you like it, a rating on the App Store would help me reach more people.
+Open it and you see every bus, tram and trolleybus in Cluj, live. What's coming to your stop, how long until it gets there, and the full timetable. No account, no ads.
 
-Thanks for waiting!
-Mihai
+I'm pretty proud of it, but hey, I'm biased. Try it and decide for yourself.
 
-P.S. Know someone on Android? The Android version is in testing, they can sign up at busu-cluj.app/android.
+👉 https://apps.apple.com/app/id6826124052
+
+If you like it, a rating on the App Store helps a ton. If you don't, tell me why.
+
+What should Busu Cluj do next?
+
+Just hit reply. I read all of them.
+
+- Mihai
+
+[image: live map]
+
+P.S. Don't forget, public transport in Cluj is free on Fridays. Busu Cluj can send you a reminder in the morning, so you stop buying tickets you don't need.
+
+P.P.S. Know someone on Android? The Android version is in testing, they can sign up at busu-cluj.app/android.
+
+You're getting this because you signed up on busu-cluj.app. Unsubscribe: {unsubscribe}
 ```
 
 ### B. Press pitch (Wave 3)

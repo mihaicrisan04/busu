@@ -8,7 +8,7 @@ Things to change in App Store Connect when the first update is submitted. None o
 
 Since 2026-10-26 the public contact is the Resend inbox `mihai@busu-cluj.app` (`review/email-resend.md`). The app's Settings feedback switched in PR #74 and ships with this build. `crisanmihai2004@gmail.com` keeps working, so nothing breaks in the meantime.
 
-- **Apps → Busu Cluj → new version page (left sidebar under "iOS App") → App Review Information → Contact Information → Email.** Only reviewers see it. It's per version, so the live 1.0 entry can't be edited. Also fill in the phone number, which `assets/app-store/listing.md` still marks "fill in".
+- **Apps → Busu Cluj → new version page (left sidebar under "iOS App") → App Review Information → Contact Information → Email.** Only reviewers see it. It's per version, so the live 1.0 entry can't be edited. Also fill in the phone number, which `docs/app-store/listing.md` still marks "fill in".
 - **TestFlight → Test Information → Beta App Information → Feedback Email** (testers see this) and **Beta App Review Information → Email**.
 - Support URL is `https://busu-cluj.app/help`, which already shows the new address. No change needed.
 
