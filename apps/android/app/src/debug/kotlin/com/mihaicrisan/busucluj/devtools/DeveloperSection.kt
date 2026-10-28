@@ -2,10 +2,14 @@ package com.mihaicrisan.busucluj.devtools
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,9 +19,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mihaicrisan.busucluj.BusuApplication
 import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.data.AppGate
+import com.mihaicrisan.busucluj.data.AppGateOverride
 import com.mihaicrisan.busucluj.data.LiveStatus
 import com.mihaicrisan.busucluj.data.StateOverride
 import com.mihaicrisan.busucluj.feature.status.VinereaVerdeAnnouncement
@@ -34,14 +43,21 @@ private val ForcedStatuses = listOf(
     LiveStatus.ASLEEP to "Night",
 )
 
-/** Pins the real screens in a loading, empty, night or offline state, and opens the gallery of every state. */
+/** The app gate screens Settings can force, "Off" following status.json. */
+private val ForcedGates = listOf(
+    null to "Off (real)",
+    AppGateOverride.UPDATE_REQUIRED to "Update required",
+    AppGateOverride.MAINTENANCE to "Maintenance",
+)
+
+/** Pins the real screens in a loading, empty, night, offline or app gate state, and opens the gallery of every state. */
 internal fun LazyListScope.developerSection(onOpenGallery: () -> Unit, onClose: () -> Unit) {
     section(R.string.devtools_section) {
         row {
             SettingsRow(
                 icon = DevIcons.Grid,
                 title = "State gallery",
-                subtitle = "Every loading, empty, night and offline state on one page.",
+                subtitle = "Every loading, empty, night, offline and app gate state on one page.",
                 onClick = onOpenGallery,
             )
         }
@@ -56,7 +72,27 @@ internal fun LazyListScope.developerSection(onOpenGallery: () -> Unit, onClose: 
                 },
             )
         }
-        row { ForceLiveStatusRow() }
+        row {
+            OverrideMenuRow(
+                icon = DevIcons.Signal,
+                title = "Force live status",
+                subtitle = "The map pill, its buses and the station sheets follow it.",
+                options = ForcedStatuses,
+                selected = { it.liveStatus },
+                update = { override, status -> override.copy(liveStatus = status) },
+            )
+        }
+        row {
+            OverrideMenuRow(
+                icon = DevIcons.Lock,
+                title = "Force app gate",
+                subtitle = "Covers the whole app right away. Quit the app to lift it.",
+                options = ForcedGates,
+                selected = { it.appGate },
+                update = { override, gate -> override.copy(appGate = gate) },
+            )
+        }
+        row { StatusUrlRow() }
         row {
             OverrideSwitch(
                 icon = DevIcons.Hourglass,
@@ -87,23 +123,30 @@ internal fun LazyListScope.developerSection(onOpenGallery: () -> Unit, onClose: 
 }
 
 @Composable
-private fun ForceLiveStatusRow() {
+private fun <T> OverrideMenuRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    options: List<Pair<T, String>>,
+    selected: (StateOverride) -> T,
+    update: (StateOverride, T) -> StateOverride,
+) {
     val override by DebugOverrides.state.collectAsStateWithLifecycle()
     var expanded by remember { mutableStateOf(false) }
     SettingsRow(
-        icon = DevIcons.Signal,
-        title = "Force live status",
-        subtitle = "The map pill, its buses and the station sheets follow it.",
+        icon = icon,
+        title = title,
+        subtitle = subtitle,
         onClick = { expanded = true },
         trailingContent = {
             Box {
-                Text(ForcedStatuses.first { it.first == override.liveStatus }.second, style = MaterialTheme.typography.bodyMedium)
+                Text(options.first { it.first == selected(override) }.second, style = MaterialTheme.typography.bodyMedium)
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    ForcedStatuses.forEach { (status, label) ->
+                    options.forEach { (option, label) ->
                         DropdownMenuItem(
                             text = { Text(label) },
                             onClick = {
-                                DebugOverrides.update { it.copy(liveStatus = status) }
+                                DebugOverrides.update { update(it, option) }
                                 expanded = false
                             },
                         )
@@ -112,6 +155,47 @@ private fun ForceLiveStatusRow() {
             }
         },
     )
+}
+
+/** Points the app gate at another status.json, checked right away. */
+@Composable
+private fun StatusUrlRow() {
+    val override by DebugOverrides.state.collectAsStateWithLifecycle()
+    val gate = (LocalContext.current.applicationContext as BusuApplication).graph.appGate
+    var editing by remember { mutableStateOf(false) }
+    fun save(url: String) {
+        DebugOverrides.update { it.copy(statusUrl = url) }
+        gate.check()
+        editing = false
+    }
+    SettingsRow(
+        icon = DevIcons.Link,
+        title = "Status URL",
+        subtitle = override.statusUrl.ifBlank { "Empty reads the live one." },
+        onClick = { editing = true },
+    )
+    if (editing) {
+        var draft by remember { mutableStateOf(override.statusUrl) }
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text("Status URL") },
+            text = {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    placeholder = { Text(AppGate.STATUS_URL) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { save(draft.trim()) }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { save("") }) { Text("Use live") }
+            },
+        )
+    }
 }
 
 @Composable
@@ -150,6 +234,15 @@ private object DevIcons {
     val Inbox = icon(
         "M19,3H4.99C3.88,3 3.01,3.89 3.01,5L3,19c0,1.1 0.88,2 1.99,2H19c1.1,0 2,-0.9 2,-2V5c0,-1.11 -0.9,-2 -2,-2z" +
             "M19,15h-4c0,1.66 -1.35,3 -3,3s-3,-1.34 -3,-3H4.99V5H19v10z",
+    )
+    val Lock = icon(
+        "M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10" +
+            "c0,-1.1 -0.9,-2 -2,-2zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM15.1,8H8.9V6c0,-1.71 " +
+            "1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2z",
+    )
+    val Link = icon(
+        "M3.9,12c0,-1.71 1.39,-3.1 3.1,-3.1h4V7H7c-2.76,0 -5,2.24 -5,5s2.24,5 5,5h4v-1.9H7c-1.71,0 -3.1,-1.39 -3.1,-3.1z" +
+            "M8,13h8v-2H8v2zM17,7h-4v1.9h4c1.71,0 3.1,1.39 3.1,3.1s-1.39,3.1 -3.1,3.1h-4V17h4c2.76,0 5,-2.24 5,-5s-2.24,-5 -5,-5z",
     )
     val Restore = icon(
         "M12,3c-4.97,0 -9,4.03 -9,9H0l4,4 4,-4H5c0,-3.87 3.13,-7 7,-7s7,3.13 7,7 -3.13,7 -7,7c-1.93,0 -3.68,-0.79 " +

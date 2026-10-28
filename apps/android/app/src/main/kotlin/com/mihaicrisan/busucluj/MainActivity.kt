@@ -39,9 +39,11 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         graph.repository.start()
         graph.convex.startHeartbeat()
+        graph.appGate.start()
     }
 
     override fun onStop() {
+        graph.appGate.stop()
         graph.convex.stopHeartbeat()
         graph.repository.stop()
         super.onStop()
