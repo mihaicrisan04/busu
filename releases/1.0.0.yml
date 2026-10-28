@@ -1,0 +1,14 @@
+version: 1.0.0
+released: 2026-10-26
+platforms: [ios]
+notes:
+  ro:
+    - Fiecare autobuz, tramvai și troleibuz din Cluj, live pe hartă. Poziții reale, nu estimări.
+    - Sosiri live în fiecare stație și orarele complete ale CTP.
+    - Favoritele stau pe telefonul tău, fără cont.
+    - Vinerea îți amintesc că transportul public din Cluj e gratuit (Vinerea Verde).
+  en:
+    - Every bus, tram and trolleybus in Cluj, live on the map. Real positions, not guesses.
+    - Live arrivals at every stop and the full CTP timetables.
+    - Favourites stay on your phone, no account needed.
+    - On Fridays, a reminder that public transport in Cluj is free (Vinerea Verde).

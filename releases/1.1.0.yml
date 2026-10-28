@@ -1,0 +1,38 @@
+version: 1.1.0
+released: null
+platforms: [ios, android]
+notes:
+  ro:
+    - Apasă pe butonul de localizare și harta te duce direct pe strada ta. Autobuzele din jur apar separat, nu grupate.
+    - Stațiile sunt mai mari și mai ușor de atins.
+    - Steaua de favorite stă acum lângă orar.
+    - Poți alege limba aplicației din Setări.
+    - 'Ecrane clare când n-ai ce vedea: nu vine niciun autobuz, linia n-are orar, autobuzele dorm noaptea („primul pleacă la 05:12”) sau n-ai conexiune.'
+    - Când o linie nu circulă într-o zi, îți spun în ce zile circulă.
+    - Vinerea îți amintesc că transportul public din Cluj e gratuit (Vinerea Verde).
+    - Orarele stau aliniate, chiar și la orele aglomerate.
+    - Setările sunt acum complet în română.
+  en:
+    - Tap the location button and the map zooms right to your street. Buses near you show up one by one instead of in bubbles.
+    - Stops are bigger and easier to tap.
+    - The favourite star now sits next to the timetable.
+    - Pick the app language in Settings.
+    - 'Clear screens when there''s nothing to show: no buses coming, no timetable, buses asleep at night ("the first one leaves at 05:12"), or no connection.'
+    - When a line doesn't run on a given day, Busu tells you which days it does.
+    - On Fridays, a quick reminder that public transport in Cluj is free (Vinerea Verde).
+    - Timetables line up neatly, even in the busiest hours.
+# Google Play caps release notes at 500 characters per language
+play:
+  ro: |-
+    - Localizarea te duce direct pe strada ta, iar autobuzele din jur apar separat.
+    - Stații mai mari, steaua de favorite lângă orar și limba aplicației în Setări.
+    - Ecrane clare când nu vine niciun autobuz, linia n-are orar, e noapte sau n-ai conexiune.
+    - Afli în ce zile circulă o linie, vinerea îți amintesc de Vinerea Verde, iar orarele stau aliniate.
+  en: |-
+    - Locate zooms right to your street, and nearby buses show up one by one.
+    - Bigger stops, the favourite star next to the timetable, and the app language in Settings.
+    - Clear screens when no bus is coming, a line has no timetable, it's night or you're offline.
+    - See which days a line runs, a Vinerea Verde reminder on Fridays, and neater timetables.
+testers:
+  en: Tell me how the locate zoom feels, how buses look at a busy stop, and what you see at night or offline.
+  ro: Spune-mi cum ți se pare zoom-ul la localizare, cum arată autobuzele la o stație aglomerată și ce vezi noaptea sau fără conexiune.

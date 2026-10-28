@@ -168,29 +168,4 @@ Analytics: anonymous usage stats (PostHog, EU) and crash reports (Sentry), not l
 ## Version 1.1 release
 
 - Release option: phased release over 7 days; manual or automatic release after approval is decided at submission
-- What's New, RO:
-
-```text
-- Apasă pe butonul de localizare și harta te duce direct pe strada ta. Autobuzele din jur apar separat, nu grupate.
-- Stațiile sunt mai mari și mai ușor de atins.
-- Steaua de favorite stă acum lângă orar.
-- Poți alege limba aplicației din Setări.
-- Ecrane clare când n-ai ce vedea: nu vine niciun autobuz, linia n-are orar, autobuzele dorm noaptea („primul pleacă la 05:12”) sau n-ai conexiune.
-- Când o linie nu circulă într-o zi, îți spun în ce zile circulă.
-- Vinerea îți amintesc că transportul public din Cluj e gratuit (Vinerea Verde).
-- Orarele stau aliniate, chiar și la orele aglomerate.
-- Setările sunt acum complet în română.
-```
-
-- What's New, EN:
-
-```text
-- Tap the location button and the map zooms right to your street. Buses near you show up one by one instead of in bubbles.
-- Stops are bigger and easier to tap.
-- The favourite star now sits next to the timetable.
-- Pick the app language in Settings.
-- Clear screens when there's nothing to show: no buses coming, no timetable, buses asleep at night ("the first one leaves at 05:12"), or no connection.
-- When a line doesn't run on a given day, Busu tells you which days it does.
-- On Fridays, a quick reminder that public transport in Cluj is free (Vinerea Verde).
-- Timetables line up neatly, even in the busiest hours.
-```
+- What's New, TestFlight "What to Test" and the Play notes come from `releases/1.1.0.yml`: `mise run release:notes 1.1.0 appstore ro` (or `play`, `testflight`, `en`)

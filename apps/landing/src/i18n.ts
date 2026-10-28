@@ -110,6 +110,8 @@ export const strings = {
     footerTermsHref: "/terms/",
     footerHelp: "Ajutor",
     footerHelpHref: "/help/",
+    footerChangelog: "Noutăți",
+    footerChangelogHref: "/changelog/",
     footerCreditPre: "Făcut în Cluj‑Napoca de",
     footerCreditName: "Mihai Crișan",
     footerData:
@@ -255,6 +257,10 @@ export const strings = {
         },
       ],
     },
+    changelog: {
+      title: "Noutăți",
+      intro: "Ce s-a schimbat în fiecare versiune Busu.",
+    },
     android: {
       title: "Busu Cluj · în curând pe Android",
       headline: "Busu vine [bus]\nși pe Android [tram]",
@@ -360,6 +366,8 @@ export const strings = {
     footerTermsHref: "/en/terms/",
     footerHelp: "Help",
     footerHelpHref: "/en/help/",
+    footerChangelog: "What's new",
+    footerChangelogHref: "/en/changelog/",
     footerCreditPre: "Crafted in Cluj‑Napoca by",
     footerCreditName: "Mihai Crișan",
     footerData:
@@ -504,6 +512,10 @@ export const strings = {
           p: "Didn't find your answer? Write to mihai@busu-cluj.app and I'll get back to you as soon as I can.",
         },
       ],
+    },
+    changelog: {
+      title: "What's new",
+      intro: "What changed in each version of Busu.",
     },
     android: {
       title: "Busu Cluj · coming soon to Android",

@@ -80,6 +80,10 @@ description = "Live preview of every store slide at http://localhost:4329 (reloa
 dir = "{{config_root}}/apps/store-shots"
 run = "bun run preview"
 
+[tasks."release:notes"]
+description = "Print a version's notes for one surface from releases/<version>.yml: <version> <appstore|play|testflight> <ro|en>, or <version> github"
+run = "bun scripts/release-notes.ts"
+
 [tasks."ios:generate"]
 description = "Regenerate Busu.xcodeproj from project.yml"
 dir = "{{config_root}}/apps/ios"
