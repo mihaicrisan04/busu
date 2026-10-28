@@ -105,7 +105,7 @@ These go through the App Store Connect API: the `asc` CLI with the team key "bus
 - **TestFlight:** `mise run release:testflight x.y.0` sets What to Test (RO + EN) on the tag's build. The build is the one whose number is the tag's commit count, so the upload has to finish processing first. The internal group "Me" gets every build by itself.
 - **Stage the submission:** `mise run release:submit x.y.0`. It creates the App Store version, copying description, keywords and URLs from the previous one, with manual release. Then it sets What's New in RO and EN, attaches the build, turns on the 7-day phased release, and runs a dry-run review submission. Show Mihai what it printed.
 - ⛔ **Submit:** `mise run release:submit x.y.0 --confirm`.
-- **Listing copy and screenshots** still live in `assets/app-store/listing.md` and App Store Connect. Change them there when a release needs it.
+- **Listing copy and screenshots** still live in `docs/app-store/listing.md` and App Store Connect. Change them there when a release needs it.
 
 ## 8. After approval
 

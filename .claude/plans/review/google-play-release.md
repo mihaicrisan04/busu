@@ -35,7 +35,7 @@ Ship `apps/android` (package `com.mihaicrisan.busucluj`, v1.0.0) on Google Play.
   - title: max 30 characters, "Busu Cluj"
   - short description: max 80 characters, new; iOS has no equivalent field
   - full description: max 4000 characters
-  - Reuse the copy from `assets/app-store/listing.md`, minus anything iOS-specific: Live Activities, "App Store" and the leave-home Friday reminder (Android sends it at 07:30).
+  - Reuse the copy from `docs/app-store/listing.md`, minus anything iOS-specific: Live Activities, "App Store" and the leave-home Friday reminder (Android sends it at 07:30).
   - Add a line saying the app is **unofficial**, not affiliated with CTP Cluj-Napoca. That covers Play's impersonation / government-affiliation policy.
 - [ ] **Graphics:**
   - 512×512 icon, 32-bit PNG
