@@ -170,7 +170,7 @@ private fun arrowImage(density: Float): StyleImage {
     return bitmap.asStyleImage("busu-route-arrow", density)
 }
 
-private const val SELECTED_STATION_SCALE = 1.6
+private const val SELECTED_STATION_SCALE = 1.4
 
 /**
  * The city-wide stop layer — neutral badges with a white transit glyph, only

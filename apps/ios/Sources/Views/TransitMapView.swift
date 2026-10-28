@@ -738,8 +738,8 @@ class StopAnnotationView: MKAnnotationView {
 
     private let pin = UIView()
     private let icon = UIImageView()
-    private let size: CGFloat = 14
-    private let cornerRadius: CGFloat = 4
+    private let size: CGFloat = 18
+    private let cornerRadius: CGFloat = 5
     private var isSelectedState = false
 
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
@@ -763,12 +763,12 @@ class StopAnnotationView: MKAnnotationView {
         addSubview(pin)
 
         // tiny transit glyph centered in the chip
-        icon.frame = pin.bounds.insetBy(dx: 2.5, dy: 2.5)
+        icon.frame = pin.bounds.insetBy(dx: 3, dy: 3)
         icon.contentMode = .scaleAspectFit
         icon.tintColor = .white
         icon.image = UIImage(
             systemName: "door.garage.open",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 7, weight: .bold)
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 9, weight: .bold)
         )
         pin.addSubview(icon)
 
@@ -797,7 +797,7 @@ class StopAnnotationView: MKAnnotationView {
         zPriority = selected ? .max : .defaultUnselected
         isSelectedState = selected
         let apply = {
-            self.transform = selected ? CGAffineTransform(scaleX: 1.6, y: 1.6) : .identity
+            self.transform = selected ? CGAffineTransform(scaleX: 1.4, y: 1.4) : .identity
             self.pin.layer.shadowOpacity = selected ? 0.35 : 0.2
         }
         if animated {
