@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The stops block in the route detail — the timeline for a direction, or a
-/// titled spinner while the bundle is still loading.
+/// skeleton timeline while the bundle is still loading.
 struct StopsSection: View {
     let stops: [PlainStopWithTime]
     let isLoading: Bool
@@ -13,6 +13,11 @@ struct StopsSection: View {
     let onSelectStop: (PlainStopWithTime) -> Void
 
     var body: some View {
+        content.animation(Skeleton.crossfade, value: stops.isEmpty)
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if !stops.isEmpty {
             StopsTimeline(
                 color: color,
@@ -24,11 +29,63 @@ struct StopsSection: View {
                 onSelectStop: onSelectStop
             )
         } else if isLoading {
-            HStack {
-                Text("Stops").dsSectionTitle()
-                Spacer()
-                ProgressView()
+            skeleton
+        }
+    }
+
+    /// The rail and stops in blocks, below the real title.
+    private var skeleton: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Stops")
+                .dsSectionTitle()
+                .padding(.bottom, DS.Space.s)
+            SkeletonRows(count: Self.skeletonCount) { index in
+                StopSkeletonRow(index: index, isFirst: index == 0, isLast: index == Self.skeletonCount - 1)
             }
         }
+    }
+
+    private static let skeletonCount = 6
+}
+
+/// `StopTimelineRow`'s geometry in the skeleton tone: rail, dot, name and time.
+private struct StopSkeletonRow: View {
+    let index: Int
+    let isFirst: Bool
+    let isLast: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: DS.Space.card) {
+            rail
+            HStack(spacing: DS.Space.s) {
+                SkeletonText(font: .headline, height: 11, fraction: Skeleton.width(index))
+                SkeletonText(font: .subheadline.weight(.semibold), height: 10, width: 36)
+            }
+            .padding(.bottom, DS.Space.m)
+        }
+        .frame(minHeight: StopTimelineRow.minHeight, alignment: .top)
+    }
+
+    /// One mask over the whole rail, so the translucent dot and line don't
+    /// darken where they overlap.
+    private var rail: some View {
+        Color.skeletonFill
+            .mask {
+                ZStack(alignment: .top) {
+                    VStack(spacing: 0) {
+                        Rectangle()
+                            .opacity(isFirst ? 0 : 1)
+                            .frame(width: StopTimelineRow.lineWidth, height: StopTimelineRow.dotCenterY)
+                        Rectangle()
+                            .opacity(isLast ? 0 : 1)
+                            .frame(width: StopTimelineRow.lineWidth)
+                            .frame(maxHeight: .infinity)
+                    }
+                    Circle()
+                        .frame(width: StopTimelineRow.dotSize, height: StopTimelineRow.dotSize)
+                        .offset(y: StopTimelineRow.dotCenterY - StopTimelineRow.dotSize / 2)
+                }
+            }
+            .frame(width: StopTimelineRow.dotSize)
     }
 }

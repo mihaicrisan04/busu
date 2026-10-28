@@ -12,6 +12,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheetPeekHeight
 import com.mihaicrisan.busucluj.feature.map.sheet.SheetAnchor
 import com.mihaicrisan.busucluj.map.ClujRegion
@@ -148,9 +149,13 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
         }
 
     /** The map shows only the selected route's vehicles while a selection is live. */
-    val vehicles: StateFlow<List<Vehicle>> = combine(repository.vehicles, _state) { all, state ->
+    val vehicles: StateFlow<List<Vehicle>> = combine(repository.vehicles, _state, DebugOverrides.state) { all, state, override ->
         val selection = state.selection
-        if (selection == null) all else all.filter { it.routeId == selection.routeId }
+        when {
+            override.hidesVehicles -> emptyList()
+            selection == null -> all
+            else -> all.filter { it.routeId == selection.routeId }
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), emptyList())
 
     /** Live row for the tapped vehicle — keeps speed fresh, and disappears

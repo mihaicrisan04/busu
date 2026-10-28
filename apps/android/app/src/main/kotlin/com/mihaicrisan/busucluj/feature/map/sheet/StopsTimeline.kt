@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -31,8 +32,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,6 +54,9 @@ import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.Skeleton
+import com.mihaicrisan.busucluj.design.SkeletonRow
+import com.mihaicrisan.busucluj.design.SkeletonText
 
 private const val CollapsedChipCount = 4
 private val RailWidth = 22.dp
@@ -102,6 +109,58 @@ internal fun LazyListScope.stopsTimelineSection(
             onSelectConnectingRoute = onSelectConnectingRoute,
             onSelectStop = { onSelectStop(stop) },
         )
+    }
+}
+
+/** The rail and stops in blocks, below the real title, while the bundle loads. */
+internal fun LazyListScope.stopsSkeletonSection(count: Int = 6) {
+    item(key = "stops-header") {
+        SectionTitle(stringResource(R.string.sheet_stops), Modifier.padding(bottom = DS.Space.s))
+    }
+    items(count, key = { "stop-skeleton-$it" }) { index ->
+        SkeletonRow(index, Modifier.animateItem()) {
+            StopSkeletonRow(index, isFirst = index == 0, isLast = index == count - 1)
+        }
+    }
+}
+
+/** [StopTimelineRow]'s geometry in the skeleton tone: rail, dot, name and time. */
+@Composable
+private fun StopSkeletonRow(index: Int, isFirst: Boolean, isLast: Boolean) {
+    val fill = Busu.colors.stampFill
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 46.dp)
+            .drawBehind {
+                // one path, so the translucent dot and rail don't darken where they overlap
+                val centerX = RailWidth.toPx() / 2f
+                val dotY = DotCenterY.toPx()
+                val lineWidth = RailLineWidth.toPx()
+                val rail = Path().apply {
+                    addRect(
+                        Rect(
+                            left = centerX - lineWidth / 2f,
+                            top = if (isFirst) dotY else 0f,
+                            right = centerX + lineWidth / 2f,
+                            bottom = if (isLast) dotY else size.height,
+                        ),
+                    )
+                }
+                val dot = Path().apply { addOval(Rect(Offset(centerX, dotY), RailWidth.toPx() / 2f)) }
+                drawPath(Path.combine(PathOperation.Union, rail, dot), fill)
+            }
+            .padding(start = RailWidth + DS.Space.card, bottom = DS.Space.m),
+        verticalAlignment = Alignment.Top,
+    ) {
+        SkeletonText(
+            MaterialTheme.typography.titleMedium,
+            height = 11.dp,
+            modifier = Modifier.weight(1f),
+            widthFraction = Skeleton.width(index),
+        )
+        Spacer(Modifier.width(DS.Space.s))
+        SkeletonText(MaterialTheme.typography.bodyMedium, height = 10.dp, width = 36.dp)
     }
 }
 

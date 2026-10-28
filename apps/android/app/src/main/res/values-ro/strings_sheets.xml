@@ -38,8 +38,19 @@
     <string name="sheet_day_sunday">Duminică</string>
     <string name="sheet_hour">Ora</string>
     <string name="sheet_minutes">Minute</string>
-    <string name="sheet_no_departures">Nicio plecare listată</string>
-    <string name="sheet_no_service_on">Nu circulă %1$s</string>
+    <string name="sheet_no_departures">Nicio plecare listată pe sensul ăsta</string>
+    <string name="sheet_day_off_weekday">%1$s nu circulă în timpul săptămânii</string>
+    <string name="sheet_day_off_saturday">%1$s nu circulă sâmbăta</string>
+    <string name="sheet_day_off_sunday">%1$s nu circulă duminica</string>
+    <string name="sheet_runs_weekday">Circulă Lun–Vin</string>
+    <string name="sheet_runs_saturday">Circulă sâmbăta</string>
+    <string name="sheet_runs_sunday">Circulă duminica</string>
+    <string name="sheet_runs_weekday_saturday">Circulă Lun–Vin și sâmbăta</string>
+    <string name="sheet_runs_weekday_sunday">Circulă Lun–Vin și duminica</string>
+    <string name="sheet_runs_weekend">Circulă în weekend</string>
+    <string name="sheet_day_off_show_weekday">Vezi orarul Lun–Vin</string>
+    <string name="sheet_day_off_show_saturday">Vezi orarul de sâmbătă</string>
+    <string name="sheet_day_off_show_sunday">Vezi orarul de duminică</string>
     <string name="sheet_no_timetable">Linia asta nu are un orar publicat</string>
     <string name="sheet_no_timetable_live">Autobuzele live apar în continuare pe hartă.</string>
 
@@ -58,4 +69,5 @@
         <item quantity="few">%1$d minute</item>
         <item quantity="other">%1$d de minute</item>
     </plurals>
+    <string name="sheet_no_buses_message">Autobuzele apar aici când vin spre stație.</string>
 </resources>

@@ -20,6 +20,14 @@ struct Route: Sendable, Hashable, Identifiable {
         routeColor = local.routeColor
     }
 
+    init(routeId: Int, shortName: String, longName: String, routeType: Int, routeColor: String? = nil) {
+        self.routeId = routeId
+        self.shortName = shortName
+        self.longName = longName
+        self.routeType = routeType
+        self.routeColor = routeColor
+    }
+
     var color: Color {
         Color.forRouteType(routeType)
     }

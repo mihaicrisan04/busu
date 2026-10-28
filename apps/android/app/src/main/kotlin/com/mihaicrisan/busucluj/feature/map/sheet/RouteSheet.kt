@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -76,12 +75,13 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.labelRes
+import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
-import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Where the route detail was opened from. Away from the map the action bar
@@ -140,6 +140,8 @@ fun RouteSheet(
     val mode = transitModeOf(selection.routeType)
     val color = Busu.colors.forMode(mode)
     val isLiveBus = vehicle != null
+    val override by DebugOverrides.state.collectAsStateWithLifecycle()
+    val timetable = if (override.holdLoading || override.forceEmpty) emptyList() else schedule
     // a live bus follows its own direction, resolved once the bundle lands; a route
     // view follows the title menu
     val displayDirection = if (isLiveBus) {
@@ -216,11 +218,11 @@ fun RouteSheet(
                         mode = mode,
                         color = color,
                         direction = direction,
-                        stops = directionStops[direction].orEmpty(),
+                        stops = if (override.holdLoading) emptyList() else directionStops[direction].orEmpty(),
                         stopRoutes = stopRoutes,
-                        schedule = schedule,
+                        schedule = timetable,
                         vehicle = vehicle,
-                        isLoading = isLoading,
+                        isLoading = isLoading || override.holdLoading,
                         day = day,
                         isFavorite = isFavorite,
                         nextBusRequest = nextBusRequest,
@@ -243,7 +245,7 @@ fun RouteSheet(
                     color = color,
                     onSwapDirection = swapDirection,
                     onShowMap = onShowMap?.takeIf { presentation != RoutePresentation.Map },
-                    onNextBus = if (schedule.isNotEmpty()) {
+                    onNextBus = if (timetable.isNotEmpty()) {
                         {
                             day = ServiceDay.current()
                             nextBusRequest++
@@ -435,19 +437,7 @@ private fun RouteContent(
                 onSelectStop = onSelectStop,
             )
 
-            isLoading -> item(key = "stops-loading") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SectionTitle(stringResource(R.string.sheet_stops), Modifier.weight(1f))
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = color,
-                        strokeWidth = 2.dp,
-                    )
-                }
-            }
+            isLoading -> stopsSkeletonSection()
         }
     }
     val timetableBlock: LazyListScopeBlock = {

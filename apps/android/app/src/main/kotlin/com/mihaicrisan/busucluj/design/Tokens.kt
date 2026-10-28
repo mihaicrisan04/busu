@@ -1,9 +1,13 @@
 package com.mihaicrisan.busucluj.design
 
+import android.provider.Settings
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 /**
@@ -58,4 +62,11 @@ object DS {
         /** Plain fade, for reduced-motion fallbacks and cross-fades. */
         fun <T> fade(): FiniteAnimationSpec<T> = tween(StandardMillis)
     }
+}
+
+/** System "remove animations" (animator scale 0) skips decorative motion; reveals collapse to fades. */
+@Composable
+fun rememberAnimationsEnabled(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    return remember(resolver) { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
 }

@@ -23,6 +23,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +64,8 @@ import com.mihaicrisan.busucluj.feature.map.sheet.rememberAnchoredSheetState
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
 import com.mihaicrisan.busucluj.feature.schedules.SchedulesScreen
 import com.mihaicrisan.busucluj.feature.search.SearchScreen
+import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
+import com.mihaicrisan.busucluj.feature.status.rememberLiveStatus
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.delay
@@ -79,6 +82,8 @@ fun AppTabHost(
     graph: AppGraph,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Settings or onboarding is drawn over the tabs. */
+    isCovered: Boolean = false,
 ) {
     var tab by rememberSaveable { mutableStateOf(AppTab.Map) }
     val favorites = remember(graph) { graph.database.favoriteRouteDao() }
@@ -110,36 +115,39 @@ fun AppTabHost(
 
     // tabs draw under the status bar (the map goes edge to edge); each screen
     // insets its own top content
-    Scaffold(
-        modifier = modifier,
-        contentWindowInsets = WindowInsets(0),
-        bottomBar = {
-            NavigationBar(containerColor = Busu.colors.screen, tonalElevation = 0.dp) {
-                TabItem(AppTab.Map, AppIcons.Map, R.string.tab_map, tab) { tab = it }
-                TabItem(AppTab.Schedules, BusuIcons.Clock, R.string.tab_schedules, tab) { tab = it }
-                TabItem(AppTab.Search, BusuIcons.Search, R.string.tab_search, tab) { tab = it }
-            }
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            when (tab) {
-                AppTab.Map -> MapTab(
-                    viewModel = mapViewModel,
-                    graph = graph,
-                    favoritesDao = favorites,
-                    routeSheetState = routeSheetState,
-                    onOpenSettings = onOpenSettings,
-                )
-                AppTab.Schedules -> SchedulesScreen(
-                    repository = graph.repository,
-                    favorites = favorites,
-                    onShowMap = showOnMap,
-                )
-                AppTab.Search -> SearchScreen(
-                    repository = graph.repository,
-                    favorites = favorites,
-                    onShowMap = showOnMap,
-                )
+    CompositionLocalProvider(LocalLiveStatus provides rememberLiveStatus(graph.repository)) {
+        Scaffold(
+            modifier = modifier,
+            contentWindowInsets = WindowInsets(0),
+            bottomBar = {
+                NavigationBar(containerColor = Busu.colors.screen, tonalElevation = 0.dp) {
+                    TabItem(AppTab.Map, AppIcons.Map, R.string.tab_map, tab) { tab = it }
+                    TabItem(AppTab.Schedules, BusuIcons.Clock, R.string.tab_schedules, tab) { tab = it }
+                    TabItem(AppTab.Search, BusuIcons.Search, R.string.tab_search, tab) { tab = it }
+                }
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when (tab) {
+                    AppTab.Map -> MapTab(
+                        viewModel = mapViewModel,
+                        graph = graph,
+                        favoritesDao = favorites,
+                        routeSheetState = routeSheetState,
+                        onOpenSettings = onOpenSettings,
+                        isCovered = isCovered,
+                    )
+                    AppTab.Schedules -> SchedulesScreen(
+                        repository = graph.repository,
+                        favorites = favorites,
+                        onShowMap = showOnMap,
+                    )
+                    AppTab.Search -> SearchScreen(
+                        repository = graph.repository,
+                        favorites = favorites,
+                        onShowMap = showOnMap,
+                    )
+                }
             }
         }
     }
@@ -152,6 +160,7 @@ private fun MapTab(
     favoritesDao: FavoriteRouteDao,
     routeSheetState: AnchoredSheetState,
     onOpenSettings: () -> Unit,
+    isCovered: Boolean,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selectedRoute by viewModel.selectedRoute.collectAsStateWithLifecycle()
@@ -174,6 +183,7 @@ private fun MapTab(
     Box(Modifier.fillMaxSize()) {
         MapScreen(
             viewModel = viewModel,
+            isCovered = isCovered,
             onShowStationSheet = { station = it },
             onOpenSettings = onOpenSettings,
             onLocationDenied = { showLocationAlert = true },

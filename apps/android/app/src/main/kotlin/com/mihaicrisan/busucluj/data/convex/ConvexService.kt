@@ -9,12 +9,14 @@ import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import dev.convex.android.ConvexClient
+import dev.convex.android.WebSocketState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -29,6 +31,9 @@ class ConvexService(deploymentUrl: String = BuildConfig.CONVEX_URL) {
     private val client = ConvexClient(deploymentUrl)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var heartbeatJob: Job? = null
+
+    /** The client's live socket state; it starts out CONNECTING. */
+    val webSocketState: StateFlow<WebSocketState> get() = client.webSocketStateFlow
 
     // subscriptions
 

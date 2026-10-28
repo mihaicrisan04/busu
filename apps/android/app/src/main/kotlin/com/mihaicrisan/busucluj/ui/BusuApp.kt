@@ -63,7 +63,11 @@ fun BusuApp(graph: AppGraph) {
     }
 
     BusuTheme(darkTheme = darkTheme) {
-        AppTabHost(graph = graph, onOpenSettings = { showSettings = true })
+        AppTabHost(
+            graph = graph,
+            onOpenSettings = { showSettings = true },
+            isCovered = showSettings || onboarded != true,
+        )
 
         // settings is a pushed full-screen destination, not a sheet — back pops it
         AnimatedVisibility(

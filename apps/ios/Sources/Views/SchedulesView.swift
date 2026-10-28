@@ -33,8 +33,8 @@ struct SchedulesView: View {
 
     var body: some View {
         Group {
-            if repository.routes.isEmpty {
-                ContentUnavailableView("Loading lines…", systemImage: "clock")
+            if !repository.hasLines, repository.isOffline {
+                offline
             } else {
                 list
             }
@@ -62,38 +62,66 @@ struct SchedulesView: View {
         let firstRouteId = (favoriteRoutes.first ?? running.first)?.routeId
         return ScrollView {
             LazyVStack(spacing: 0) {
-                Text("Schedules")
-                    .font(.largeTitle.bold())
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                #if DEBUG
-                    .overlay(alignment: .trailing) {
-                        // dev-only: replay the first row's carousel hint
-                        Button("Replay hint", systemImage: "arrow.counterclockwise") { peekTrigger += 1 }
-                            .font(.subheadline.weight(.semibold))
-                    }
-                #endif
-                    .padding(.horizontal)
-                    .padding(.top, DS.Space.s)
-                    .padding(.bottom, DS.Space.s)
-                    .accessibilityAddTraits(.isHeader)
-                if !favoriteRoutes.isEmpty {
-                    header("Favorites")
-                    rows(favoriteRoutes, peeking: firstRouteId)
-                }
-                header("All lines")
-                rows(running, peeking: firstRouteId)
-                if !notRunning.isEmpty {
-                    notRunningToggle(count: notRunning.count)
-                    if showNotRunning {
-                        rows(notRunning)
-                    }
+                title
+                if repository.hasLines {
+                    lines(running: running, notRunning: notRunning, peeking: firstRouteId)
+                } else {
+                    header("All lines")
+                    ScheduleRowsSkeleton()
                 }
             }
+            .animation(Skeleton.crossfade, value: repository.hasLines)
         }
         // headerless like Search: rows dissolve under the status bar instead of
         // collapsing the title into a navigation bar
         .topFade()
         .contentShape(.rect)
+    }
+
+    @ViewBuilder
+    private func lines(running: [Route], notRunning: [Route], peeking firstRouteId: Int?) -> some View {
+        header("Favorites")
+        if favoriteRoutes.isEmpty {
+            StatusView.noFavorites
+                .padding(.horizontal)
+        } else {
+            rows(favoriteRoutes, peeking: firstRouteId)
+        }
+        header("All lines")
+        rows(running, peeking: firstRouteId)
+        if !notRunning.isEmpty {
+            notRunningToggle(count: notRunning.count)
+            if showNotRunning {
+                rows(notRunning)
+            }
+        }
+    }
+
+    private var title: some View {
+        Text("Schedules")
+            .font(.largeTitle.bold())
+            .frame(maxWidth: .infinity, alignment: .leading)
+        #if DEBUG
+            .overlay(alignment: .trailing) {
+                // dev-only: replay the first row's carousel hint
+                Button("Replay hint", systemImage: "arrow.counterclockwise") { peekTrigger += 1 }
+                    .font(.subheadline.weight(.semibold))
+            }
+        #endif
+            .padding(.horizontal)
+            .padding(.top, DS.Space.s)
+            .padding(.bottom, DS.Space.s)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var offline: some View {
+        StatusView.offline {
+            Task {
+                await repository.syncRoutes()
+                await vm.loadAll()
+            }
+        }
+        .frame(maxHeight: .infinity)
     }
 
     /// Hints on the first visit and every third one after, until a row has
@@ -130,7 +158,7 @@ struct SchedulesView: View {
         ForEach(routes, id: \.routeId) { route in
             ScheduleRouteRow(
                 route: route,
-                summary: vm.summaries[route.routeId],
+                summary: vm.summary(for: route.routeId),
                 isLoaded: vm.isLoaded(route.routeId),
                 onSelect: { direction in
                     selected = LineEntry(selection: RouteSelection(route: route), direction: direction)
@@ -165,7 +193,7 @@ struct SchedulesView: View {
         let now = Date().minutesOfDay
         func isDone(_ route: Route) -> Bool {
             guard vm.isLoaded(route.routeId) else { return false }
-            let directions = vm.summaries[route.routeId]?.directions ?? []
+            let directions = vm.summary(for: route.routeId)?.directions ?? []
             return !directions.contains { $0.next(after: now) != nil }
         }
         let routes = otherRoutes
@@ -180,7 +208,7 @@ struct SchedulesView: View {
     private func sortedBySoonest(_ routes: [Route]) -> [Route] {
         let now = Date().minutesOfDay
         func next(_ route: Route) -> Int? {
-            vm.summaries[route.routeId]?.directions
+            vm.summary(for: route.routeId)?.directions
                 .compactMap { $0.next(after: now)?.minutesOfDay }
                 .min()
         }
@@ -191,6 +219,21 @@ struct SchedulesView: View {
             case (.some, nil): return true
             case (nil, .some): return false
             case (nil, nil): return byName
+            }
+        }
+    }
+}
+
+/// The board's rows before the lines sync: enough to overflow the screen, so
+/// the page scrolls as it will.
+struct ScheduleRowsSkeleton: View {
+    var count = 12
+
+    var body: some View {
+        SkeletonRows(count: count) { index in
+            VStack(spacing: 0) {
+                ScheduleRowSkeleton(index: index)
+                Divider()
             }
         }
     }

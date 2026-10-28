@@ -95,9 +95,14 @@ final class FavoritesManager: ObservableObject {
         }
     }
 
-    /// Favourite route ids as a set — for favourites-first list splits.
+    /// The favourites the lists show, newest first.
+    var listed: [FavoriteRoute] {
+        StateOverride.current.forceEmpty ? [] : favorites
+    }
+
+    /// Listed favourite route ids as a set — for favourites-first list splits.
     var favoriteIds: Set<Int> {
-        Set(favorites.map(\.routeId))
+        Set(listed.map(\.routeId))
     }
 
     func isFavorite(routeId: Int) -> Bool {

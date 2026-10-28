@@ -1,0 +1,58 @@
+import SwiftUI
+
+/// The map's top-centre pill slot, between the settings button and the compass
+/// column. "Loading buses…" until the first tick, "Buses are asleep" at night,
+/// "Can't reach the server" when offline, and empty while buses run — except
+/// on a Friday's first map visit, when the Vinerea Verde pill takes it once
+/// the live status clears.
+struct MapStatusSlot: View {
+    let isMapVisible: Bool
+
+    @EnvironmentObject private var repository: TransitDataRepository
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var firstDeparture: Departure?
+    private let announcement = VinereaVerdeAnnouncement.shared
+
+    var body: some View {
+        // re-resolves on its own so the loading grace and service hours lapse
+        // even while no vehicle tick arrives
+        TimelineView(.periodic(from: .now, by: 15)) { context in
+            let status = repository.liveStatus(at: context.date)
+            ZStack {
+                if announcement.isShowing {
+                    VinereaVerdePill { announcement.dismiss() }
+                        .transition(pillTransition)
+                } else if status != .running {
+                    LiveStatusPillLabel(status: status, firstDeparture: firstDeparture)
+                        .transition(pillTransition)
+                }
+            }
+            .animation(DS.Motion.snappy, value: status)
+            .animation(DS.Motion.snappy, value: announcement.isShowing)
+            .task(id: status) {
+                if status == .asleep {
+                    firstDeparture = await repository.firstMorningDeparture()
+                }
+            }
+            .onChange(of: AnnouncementCheck(
+                date: context.date,
+                status: status,
+                isMapVisible: isMapVisible,
+                isRequested: announcement.isRequested
+            ), initial: true) { _, check in
+                announcement.update(now: check.date, status: check.status, isMapVisible: check.isMapVisible)
+            }
+        }
+    }
+
+    private var pillTransition: AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top))
+    }
+}
+
+private struct AnnouncementCheck: Equatable {
+    let date: Date
+    let status: LiveStatus
+    let isMapVisible: Bool
+    let isRequested: Bool
+}

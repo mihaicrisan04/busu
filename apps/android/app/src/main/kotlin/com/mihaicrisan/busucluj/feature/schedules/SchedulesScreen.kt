@@ -62,7 +62,11 @@ import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.ListSectionHeader
+import com.mihaicrisan.busucluj.design.SkeletonRow
 import com.mihaicrisan.busucluj.design.topFade
+import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
+import com.mihaicrisan.busucluj.feature.status.NoFavoritesStatus
+import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import kotlinx.coroutines.launch
 
 /** A tapped line + the direction its row was showing, so the detail opens on the matching page. */
@@ -102,8 +106,16 @@ fun SchedulesScreen(
     BackHandler(enabled = stack.isNotEmpty()) { stack = stack.dropLast(1) }
 
     Box(modifier.fillMaxSize().background(Busu.colors.screen)) {
-        if (state.isLoadingRoutes) {
-            LoadingLines()
+        if (state.isLoadingRoutes && LocalLiveStatus.current.isOffline) {
+            OfflineStatus(
+                onRetry = {
+                    scope.launch {
+                        repository.syncRoutes()
+                        viewModel.loadAll()
+                    }
+                },
+                modifier = Modifier.align(Alignment.Center),
+            )
         } else {
             SchedulesList(
                 state = state,
@@ -174,23 +186,18 @@ private fun SchedulesList(
             bottom = DS.Space.xl,
         ),
     ) {
-        item(key = "title") {
-            Row(
-                modifier = Modifier.padding(start = DS.Space.l, end = DS.Space.s, top = DS.Space.s, bottom = DS.Space.s),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.schedules_title),
-                    style = MaterialTheme.typography.displaySmall,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                if (BuildConfig.DEBUG) {
-                    TextButton(onClick = onReplayPeek) { Text(stringResource(R.string.schedules_debug_replay_hint)) }
-                }
-            }
+        item(key = "title") { SchedulesTitle(onReplayPeek) }
+        if (state.isLoadingRoutes) {
+            sectionHeader("all", R.string.schedules_all_lines)
+            scheduleRowsSkeleton()
+            return@LazyColumn
         }
-        if (state.favorites.isNotEmpty()) {
-            sectionHeader("favorites", R.string.schedules_favorites)
+        sectionHeader("favorites", R.string.schedules_favorites)
+        if (state.favorites.isEmpty()) {
+            item(key = "favorites-hint") {
+                NoFavoritesStatus(Modifier.padding(horizontal = DS.Space.l).animateItem())
+            }
+        } else {
             scheduleRows(state.favorites, "fav", nowMinutes, onRowAppear, onSelect, peek)
         }
         sectionHeader("all", R.string.schedules_all_lines)
@@ -206,6 +213,35 @@ private fun SchedulesList(
             }
             if (showNotRunning) {
                 scheduleRows(state.notRunning, "done", nowMinutes, onRowAppear, onSelect, peek)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SchedulesTitle(onReplayPeek: () -> Unit) {
+    Row(
+        modifier = Modifier.padding(start = DS.Space.l, end = DS.Space.s, top = DS.Space.s, bottom = DS.Space.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.schedules_title),
+            style = MaterialTheme.typography.displaySmall,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        if (BuildConfig.DEBUG) {
+            TextButton(onClick = onReplayPeek) { Text(stringResource(R.string.schedules_debug_replay_hint)) }
+        }
+    }
+}
+
+/** The board's rows before the lines sync: enough to overflow the screen, so the page scrolls as it will. */
+internal fun LazyListScope.scheduleRowsSkeleton(count: Int = 12) {
+    items(count, key = { "skeleton-$it" }) { index ->
+        SkeletonRow(index, Modifier.animateItem()) {
+            Column {
+                ScheduleRowSkeleton(index)
+                HorizontalDivider(color = Busu.colors.cardBorder)
             }
         }
     }
@@ -281,28 +317,6 @@ private fun LazyListScope.scheduleRows(
             )
             HorizontalDivider(color = Busu.colors.cardBorder)
         }
-    }
-}
-
-@Composable
-private fun LoadingLines() {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            imageVector = BusuIcons.Clock,
-            contentDescription = null,
-            modifier = Modifier.size(44.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = stringResource(R.string.schedules_loading),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = DS.Space.m),
-        )
     }
 }
 

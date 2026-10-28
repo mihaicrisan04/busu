@@ -118,9 +118,10 @@ struct StopTimelineRow: View {
     /// how many connecting chips to show before collapsing behind a "+N"
     private let collapsedCount = 4
     // dot center sits this far below the row top, aligning it with the name line
-    private let dotCenterY: CGFloat = 12
-    private let dotSize: CGFloat = 22
-    private let lineWidth: CGFloat = 8
+    static let dotCenterY: CGFloat = 12
+    static let dotSize: CGFloat = 22
+    static let lineWidth: CGFloat = 8
+    static let minHeight: CGFloat = 46
 
     var body: some View {
         HStack(alignment: .top, spacing: DS.Space.card) {
@@ -152,7 +153,7 @@ struct StopTimelineRow: View {
             }
             .padding(.bottom, DS.Space.m)
         }
-        .frame(minHeight: 46, alignment: .top)
+        .frame(minHeight: Self.minHeight, alignment: .top)
     }
 
     @ViewBuilder
@@ -181,20 +182,20 @@ struct StopTimelineRow: View {
             VStack(spacing: 0) {
                 Rectangle()
                     .fill(isFirst ? Color.clear : color)
-                    .frame(width: lineWidth, height: dotCenterY)
+                    .frame(width: Self.lineWidth, height: Self.dotCenterY)
                 Rectangle()
                     .fill(isLast ? Color.clear : color)
-                    .frame(width: lineWidth)
+                    .frame(width: Self.lineWidth)
                     .frame(maxHeight: .infinity)
             }
             Circle()
                 .fill(.white)
                 .overlay(Circle().strokeBorder(color, lineWidth: 4))
-                .frame(width: dotSize, height: dotSize)
+                .frame(width: Self.dotSize, height: Self.dotSize)
                 .shadow(color: .black.opacity(0.18), radius: 1.5, y: 0.5)
-                .offset(y: dotCenterY - dotSize / 2)
+                .offset(y: Self.dotCenterY - Self.dotSize / 2)
         }
-        .frame(width: dotSize)
+        .frame(width: Self.dotSize)
     }
 }
 

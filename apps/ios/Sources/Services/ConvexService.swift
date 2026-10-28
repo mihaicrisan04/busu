@@ -1,14 +1,20 @@
+import Combine
 import ConvexMobile
 import Foundation
 
 final class ConvexService {
     static let shared = ConvexService()
     let client: ConvexClient
+    /// Latest WebSocket state — the client only publishes changes, so this keeps
+    /// the last one for late subscribers. Nil until the first connect attempt.
+    let socketState = CurrentValueSubject<WebSocketState?, Never>(nil)
 
     private var heartbeatTask: Task<Void, Never>?
+    private var socketWatch: AnyCancellable?
 
     private init() {
         client = ConvexClient(deploymentUrl: AppConfig.convexURL.absoluteString)
+        socketWatch = client.watchWebSocketState().sink { [socketState] in socketState.send($0) }
     }
 
     /// the backend's realtime sync crons are armed by activity:heartbeat and

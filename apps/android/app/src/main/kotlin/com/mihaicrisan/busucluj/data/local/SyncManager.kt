@@ -100,4 +100,10 @@ class SyncManager(
         purgeStaleScheduleCache()
         return db.scheduleDao().forRoute(routeShortName).map { it.toDto() }
     }
+
+    /** Every cached line's timetable for one service day. */
+    suspend fun getCachedSchedules(serviceDay: String): List<PlainSchedule> {
+        purgeStaleScheduleCache()
+        return db.scheduleDao().forServiceDay(serviceDay).map { it.toDto() }
+    }
 }

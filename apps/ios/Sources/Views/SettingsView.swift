@@ -31,6 +31,7 @@ struct SettingsView: View {
                 aboutSection
                 #if DEBUG
                     debugSection
+                    developerSection
                 #endif
                 signature
             }
@@ -267,6 +268,83 @@ struct SettingsView: View {
             } footer: {
                 Text(verbatim: "Simulator: xcrun simctl privacy booted reset location \(Bundle.main.bundleIdentifier ?? "")")
                     .font(.caption2.monospaced())
+            }
+        }
+
+        /// Pins the real screens in a loading, empty, night or offline state
+        /// (`StateOverride`), and opens the gallery of every state.
+        private var developerSection: some View {
+            @Bindable var overrides = DebugOverrides.shared
+            return Section {
+                NavigationLink {
+                    StateGalleryView()
+                } label: {
+                    rowLabel(
+                        "square.grid.2x2.fill", "State gallery",
+                        "Every loading, empty, night and offline state on one page."
+                    )
+                }
+                .settingsRow()
+                Button {
+                    dismiss()
+                    VinereaVerdeAnnouncement.shared.requestPreview()
+                } label: {
+                    rowAction(
+                        rowLabel(
+                            "leaf.fill", "Show Vinerea Verde pill",
+                            "On the map now, whatever the day, even if it showed today."
+                        ),
+                        accessory: "chevron.right"
+                    )
+                }
+                .settingsRow()
+                Picker(selection: $overrides.value.liveStatus) {
+                    Text(verbatim: "Off (real)").tag(LiveStatus?.none)
+                    Text(verbatim: "Loading").tag(LiveStatus?.some(.loading))
+                    Text(verbatim: "Offline").tag(LiveStatus?.some(.offline))
+                    Text(verbatim: "Night").tag(LiveStatus?.some(.asleep))
+                } label: {
+                    rowLabel(
+                        "dot.radiowaves.left.and.right", "Force live status",
+                        "The map pill, its buses and the station sheets follow it."
+                    )
+                }
+                .pickerStyle(.menu)
+                .settingsRow()
+                Toggle(isOn: $overrides.value.holdLoading) {
+                    rowLabel(
+                        "hourglass", "Hold loading",
+                        "Skeletons and the loading pill stay up after data arrives."
+                    )
+                }
+                .tint(Color.forRouteType(11))
+                .settingsRow()
+                Toggle(isOn: $overrides.value.forceEmpty) {
+                    rowLabel(
+                        "tray.fill", "Force empty",
+                        "No arrivals at stations, favourites hidden, no line has a timetable."
+                    )
+                }
+                .tint(Color.forRouteType(11))
+                .settingsRow()
+                Picker(selection: $overrides.value.illustrations) {
+                    Text(verbatim: "Signage (B)").tag(IllustrationSet.signage)
+                    Text(verbatim: "Soft (A)").tag(IllustrationSet.soft)
+                    Text(verbatim: "SF Symbols").tag(IllustrationSet.symbols)
+                } label: {
+                    rowLabel("photo.fill", "Illustrations", "The art the empty states draw.")
+                }
+                .pickerStyle(.menu)
+                .settingsRow()
+                Button {
+                    overrides.reset()
+                } label: {
+                    rowAction(rowLabel("arrow.uturn.backward.circle.fill", "Reset all"), accessory: "xmark")
+                }
+                .disabled(overrides.value == StateOverride())
+                .settingsRow()
+            } header: {
+                Text(verbatim: "Developer")
             }
         }
     #endif

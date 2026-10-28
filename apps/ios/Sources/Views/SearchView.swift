@@ -130,12 +130,20 @@ struct SearchView: View {
     private var results: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: DS.Space.s) {
-                if query.isEmpty {
-                    if !favoriteRoutes.isEmpty {
-                        ListSectionHeader(title: "Favorites")
-                        cards(favoriteRoutes, section: "favorites")
-                        ListSectionHeader(title: "All lines").padding(.top, DS.Space.s)
+                if !repository.hasLines {
+                    if repository.isOffline {
+                        offline
+                    } else {
+                        LineCardsSkeleton()
                     }
+                } else if query.isEmpty {
+                    ListSectionHeader(title: "Favorites")
+                    if favoriteRoutes.isEmpty {
+                        StatusView.noFavorites
+                    } else {
+                        cards(favoriteRoutes, section: "favorites")
+                    }
+                    ListSectionHeader(title: "All lines").padding(.top, DS.Space.s)
                     cards(matches, section: "all")
                 } else if matches.isEmpty {
                     noMatches
@@ -145,6 +153,7 @@ struct SearchView: View {
             }
             .padding([.horizontal, .top])
             .padding(.bottom, fadeTail + bottomFade + DS.Space.s)
+            .animation(Skeleton.crossfade, value: repository.hasLines)
         }
         .frame(maxHeight: .infinity)
         .scrollPosition($resultsPosition)
@@ -193,13 +202,15 @@ struct SearchView: View {
     }
 
     private var noMatches: some View {
-        ContentUnavailableView(
-            "No line “\(query)”",
-            systemImage: "magnifyingglass",
-            description: Text("No line matches those keys. Try different ones.")
-        )
-        .frame(maxWidth: .infinity)
-        .padding(.top, 40)
+        StatusView.noMatch(query)
+            // a new query is a new answer: re-run the entrance
+            .id(query)
+    }
+
+    private var offline: some View {
+        StatusView.offline {
+            Task { await repository.syncRoutes() }
+        }
     }
 
     // MARK: - Query bar
@@ -267,7 +278,7 @@ struct SearchView: View {
     // MARK: - Matching
 
     private var favoriteRoutes: [Route] {
-        favorites.favorites.compactMap { repository.route(for: $0.routeId) }
+        favorites.listed.compactMap { repository.route(for: $0.routeId) }
     }
 
     private var matches: [Route] {
@@ -275,5 +286,29 @@ struct SearchView: View {
             $0.shortName.localizedStandardCompare($1.shortName) == .orderedAscending
         }
         return RouteMatching.filter(base, query: query)
+    }
+}
+
+/// `LineCard`'s geometry in blocks — what Search shows until the lines sync.
+struct LineCardsSkeleton: View {
+    var count = 8
+
+    var body: some View {
+        SkeletonRows(count: count) { index in
+            HStack(spacing: DS.Space.card) {
+                SkeletonLineNumber(size: 28, index: index)
+                    .frame(width: 64, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    SkeletonText(font: .headline, height: 11, fraction: Skeleton.width(index))
+                    SkeletonText(font: .caption, height: 8, width: index.isMultiple(of: 2) ? 40 : 64)
+                }
+                Spacer(minLength: DS.Space.s)
+            }
+            .padding(.horizontal, DS.Space.card)
+            .padding(.vertical, DS.Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
+            .litCard(cornerRadius: DS.Radii.card)
+        }
     }
 }

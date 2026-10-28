@@ -11,14 +11,12 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +32,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -51,6 +48,9 @@ import com.mihaicrisan.busucluj.design.FavoriteStarButton
 import com.mihaicrisan.busucluj.design.LeadInSubtitle
 import com.mihaicrisan.busucluj.design.LineChip
 import com.mihaicrisan.busucluj.design.TransitMode
+import com.mihaicrisan.busucluj.feature.status.DayOffStatus
+import com.mihaicrisan.busucluj.feature.status.NoDeparturesStatus
+import com.mihaicrisan.busucluj.feature.status.NoTimetableStatus
 
 private val HourColumnWidth = 60.dp
 private const val HairlineAlpha = 0.2f
@@ -111,21 +111,24 @@ internal fun LazyListScope.timetableSection(
     }
 
     if (schedule.isEmpty()) {
-        if (hasNoTimetable) item(key = "timetable-none") { NoTimetableState() }
+        if (hasNoTimetable) item(key = "timetable-none") { NoTimetableStatus() }
         return
     }
 
     val departures = schedule.forDay(day)?.departures(directionId)
-    if (departures == null || departures.isEmpty()) {
-        item(key = "timetable-empty") {
-            TimetableEmptyState(
-                text = if (departures == null) {
-                    stringResource(R.string.sheet_no_service_on, stringResource(day.labelRes))
-                } else {
-                    stringResource(R.string.sheet_no_departures)
-                },
+    if (departures == null) {
+        item(key = "timetable-day-off") {
+            DayOffStatus(
+                line = shortName,
+                day = day,
+                runsOn = ServiceDay.entries.filter { schedule.forDay(it) != null },
+                onShow = onDayChange,
             )
         }
+        return
+    }
+    if (departures.isEmpty()) {
+        item(key = "timetable-empty") { NoDeparturesStatus(Modifier.padding(horizontal = DS.Space.l)) }
         return
     }
 
@@ -272,58 +275,6 @@ private fun MinuteCell(departure: Departure, color: Color, isPast: Boolean, isNe
         fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.Medium,
         color = if (isNext) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
     )
-}
-
-@Composable
-private fun TimetableEmptyState(text: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = DS.Space.l, vertical = DS.Space.l),
-        horizontalArrangement = Arrangement.spacedBy(DS.Space.s, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_sheet_clock),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/**
- * Lines without a scraped timetable (school, metropolitan, a few urban ones)
- * still run live — say so instead of leaving the section blank.
- */
-@Composable
-private fun NoTimetableState() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = DS.Space.l, vertical = DS.Space.l),
-        verticalArrangement = Arrangement.spacedBy(DS.Space.xs),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(R.string.sheet_no_timetable),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = stringResource(R.string.sheet_no_timetable_live),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            textAlign = TextAlign.Center,
-        )
-    }
 }
 
 /**

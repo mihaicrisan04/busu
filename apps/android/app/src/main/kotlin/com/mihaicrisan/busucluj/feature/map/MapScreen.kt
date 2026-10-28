@@ -30,13 +30,18 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.feature.schedules.transitMode
+import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
+import com.mihaicrisan.busucluj.feature.status.MapStatusSlot
 import com.mihaicrisan.busucluj.map.CompassOrnamentClearance
 import com.mihaicrisan.busucluj.map.CompassOrnamentSize
 import com.mihaicrisan.busucluj.map.LocationTracking
@@ -59,6 +64,7 @@ private val LocationPermissions = arrayOf(
 fun MapScreen(
     viewModel: MapViewModel,
     modifier: Modifier = Modifier,
+    isCovered: Boolean = false,
     onShowStationSheet: (PlainStop) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onLocationDenied: () -> Unit = {},
@@ -70,6 +76,7 @@ fun MapScreen(
     val region by viewModel.region.collectAsStateWithLifecycle()
     val shouldCenter by viewModel.shouldCenter.collectAsStateWithLifecycle()
     val detailedMarkers by rememberUserSettings().detailedBusMarkers.collectAsStateWithLifecycle(false)
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
 
     var tracking by remember { mutableStateOf(LocationTracking.NONE) }
     var granted by remember { mutableStateOf(context.hasLocationPermission()) }
@@ -116,6 +123,16 @@ fun MapScreen(
             tint = MaterialTheme.colorScheme.onSurface,
             onClick = onOpenSettings,
             modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(DS.Space.l),
+        )
+
+        // between the settings button and the compass column
+        MapStatusSlot(
+            state = LocalLiveStatus.current,
+            isMapVisible = !isCovered && lifecycle.isAtLeast(Lifecycle.State.RESUMED),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(horizontal = DS.Space.l + MapControlSize + DS.Space.s, vertical = DS.Space.l + 6.dp),
         )
 
         // top-right, centred under Mapbox's own compass ornament — the same

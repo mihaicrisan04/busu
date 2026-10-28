@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.notifications
 
+import com.mihaicrisan.busucluj.data.LiveStatus
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime
@@ -9,8 +10,9 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 
 /**
- * Pure gate and schedule math for the Vinerea Verde reminder (free public transport in
- * Cluj on Fridays): fire only on a Friday morning in Cluj time, and only once per Friday.
+ * Pure gates and schedule math for Vinerea Verde (free public transport in Cluj on
+ * Fridays), in Cluj time: the reminder fires on a Friday morning, the map's pill shows
+ * during Friday service hours, each only once per Friday.
  */
 object FridayTrigger {
     val zone: ZoneId = ZoneId.of("Europe/Bucharest")
@@ -26,6 +28,11 @@ object FridayTrigger {
         if (local.dayOfWeek != DayOfWeek.FRIDAY || local.hour !in morningHours) return false
         return lastFired != dayStamp(now)
     }
+
+    fun shouldAnnounce(now: Instant, lastShown: String?): Boolean =
+        now.atZone(zone).dayOfWeek == DayOfWeek.FRIDAY &&
+            LiveStatus.isServiceHours(now) &&
+            lastShown != dayStamp(now)
 
     /** Once-per-Friday guard key, stamped in Cluj time. */
     fun dayStamp(instant: Instant): String = stampFormat.format(instant.atZone(zone))

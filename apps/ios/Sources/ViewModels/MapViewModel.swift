@@ -113,6 +113,7 @@ final class MapViewModel: ObservableObject {
 
     /// Map shows only the selected route's vehicles while a selection is active.
     var vehicles: [Vehicle] {
+        guard !StateOverride.current.hidesVehicles else { return [] }
         let all = repository?.vehicles ?? []
         guard let selection else { return all }
         return all.filter { $0.routeId == selection.routeId }

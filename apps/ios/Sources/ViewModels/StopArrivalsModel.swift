@@ -8,12 +8,20 @@ import Foundation
 /// the stop changes.
 @MainActor
 final class StopArrivalsModel: ObservableObject {
-    @Published var arrivals: [StopArrival] = []
-    @Published var hasLoaded = false
+    @Published private var live: [StopArrival] = []
+    @Published private var received = false
+
+    var arrivals: [StopArrival] {
+        StateOverride.current.hidesArrivals ? [] : live
+    }
+
+    var hasLoaded: Bool {
+        received && !StateOverride.current.holdsArrivals
+    }
 
     func subscribe(stopId: Int) async {
-        arrivals = []
-        hasLoaded = false
+        live = []
+        received = false
         let convex = ConvexService.shared.client
         while !Task.isCancelled {
             do {
@@ -24,8 +32,8 @@ final class StopArrivalsModel: ObservableObject {
                         yielding: [StopArrival].self
                     )
                     .values {
-                    arrivals = update
-                    hasLoaded = true
+                    live = update
+                    received = true
                 }
             } catch {
                 Telemetry.report(error, "stop.arrivals")

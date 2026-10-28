@@ -91,10 +91,11 @@ struct RouteSheet: View {
         self.route = route
         self.bundle = bundle
         self.vehicle = vehicle
-        self.directionStops = directionStops
+        let override = StateOverride.current
+        self.directionStops = override.holdLoading ? [:] : directionStops
         self.stopRoutes = stopRoutes
-        self.schedule = schedule
-        self.isLoading = isLoading
+        self.schedule = override.holdLoading || override.forceEmpty ? [] : schedule
+        self.isLoading = isLoading || override.holdLoading
         self.isFavorite = isFavorite
         self.onToggleFavorite = onToggleFavorite
         self.onClose = onClose
