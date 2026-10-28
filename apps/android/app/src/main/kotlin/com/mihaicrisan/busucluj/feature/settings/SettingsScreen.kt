@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.BuildConfig
@@ -290,6 +292,7 @@ private fun RootPage(
 
             section(R.string.settings_section_appearance) {
                 row { ThemeRow(selected = appearance, onSelect = onAppearanceChange) }
+                row { LanguageRow() }
             }
 
             section(R.string.settings_section_notifications) {
@@ -677,6 +680,67 @@ private val Appearance.labelRes: Int
         Appearance.LIGHT -> R.string.settings_appearance_light
         Appearance.DARK -> R.string.settings_appearance_dark
     }
+
+/**
+ * The per-app language, kept by AppCompat (the system on 13+, its own store
+ * below). Choosing one recreates the activity in that language.
+ */
+@Composable
+private fun LanguageRow() {
+    var expanded by remember { mutableStateOf(false) }
+    val selected = remember { AppLanguage.current() }
+    SettingsRow(
+        icon = SettingsIcons.Language,
+        title = stringResource(R.string.settings_language),
+        onClick = { expanded = true },
+        trailingContent = {
+            Box {
+                Text(selected.label(), style = MaterialTheme.typography.bodyMedium)
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    AppLanguage.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.label()) },
+                            onClick = {
+                                expanded = false
+                                if (option != selected) {
+                                    Telemetry.track(AnalyticsEvent.SettingChanged("language", option.name.lowercase()))
+                                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(option.tag))
+                                }
+                            },
+                            trailingIcon = if (option == selected) {
+                                { Icon(SettingsIcons.Check, contentDescription = null) }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
+            }
+        },
+    )
+}
+
+/** Each language is named in itself; [tag] is empty for "follow the system". */
+private enum class AppLanguage(val tag: String) {
+    SYSTEM(""),
+    RO("ro"),
+    EN("en"),
+    ;
+
+    @Composable
+    fun label() = when (this) {
+        SYSTEM -> stringResource(R.string.settings_language_system)
+        RO -> "Română"
+        EN -> "English"
+    }
+
+    companion object {
+        fun current(): AppLanguage {
+            val language = AppCompatDelegate.getApplicationLocales()[0]?.language
+            return entries.firstOrNull { it.tag.isNotEmpty() && it.tag == language } ?: SYSTEM
+        }
+    }
+}
 
 @Composable
 private fun Footnote(text: String, modifier: Modifier = Modifier) {

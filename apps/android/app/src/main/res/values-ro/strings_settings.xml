@@ -16,6 +16,8 @@
     <string name="settings_appearance_system">Sistem</string>
     <string name="settings_appearance_light">Luminos</string>
     <string name="settings_appearance_dark">Întunecat</string>
+    <string name="settings_language">Limbă</string>
+    <string name="settings_language_system">Limba sistemului</string>
 
     <string name="settings_section_notifications">Notificări</string>
     <string name="settings_vinerea_verde">Reminder de vineri</string>
