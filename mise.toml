@@ -53,7 +53,8 @@ echo "emulator booting"
 [tasks."landing:deploy"]
 description = "Deploy the landing page to production on Vercel (manual deploy from this checkout)"
 dir = "{{config_root}}/apps/landing"
-run = "vercel deploy --prod"
+# built here, not on Vercel: the changelog reads releases/ at the repo root, outside the uploaded folder
+run = "vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod"
 
 [tasks."app:status"]
 description = "Show busu-cluj.app/status.json as the next landing deploy ships it (forced update + maintenance switch)"
@@ -79,6 +80,10 @@ run = ["bunx playwright install webkit", "bun run render"]
 description = "Live preview of every store slide at http://localhost:4329 (reload after edits)"
 dir = "{{config_root}}/apps/store-shots"
 run = "bun run preview"
+
+[tasks."release:notes"]
+description = "Print a version's notes for one surface from releases/<version>.yml: <version> <appstore|play|testflight> <ro|en>, or <version> github"
+run = "bun scripts/release-notes.ts"
 
 [tasks."ios:generate"]
 description = "Regenerate Busu.xcodeproj from project.yml"

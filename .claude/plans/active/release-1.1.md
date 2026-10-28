@@ -53,29 +53,4 @@ Ship the first feature update after v1.0.0 (live 2026-10-26) on both apps, throu
 
 ## Release notes
 
-Final copy for App Store Connect also lives in `assets/app-store/listing.md` → "Version 1.1 release".
-
-**EN**
-
-- Tap the location button and the map zooms right to your street. Buses near you show up one by one instead of in bubbles.
-- Stops are bigger and easier to tap.
-- The favourite star now sits next to the timetable.
-- Pick the app language in Settings.
-- Clear screens when there's nothing to show: no buses coming, no timetable, buses asleep at night ("the first one leaves at 05:12"), or no connection.
-- When a line doesn't run on a given day, Busu tells you which days it does.
-- On Fridays, a quick reminder that public transport in Cluj is free (Vinerea Verde).
-- Timetables line up neatly, even in the busiest hours.
-
-**RO**
-
-- Apasă pe butonul de localizare și harta te duce direct pe strada ta. Autobuzele din jur apar separat, nu grupate.
-- Stațiile sunt mai mari și mai ușor de atins.
-- Steaua de favorite stă acum lângă orar.
-- Poți alege limba aplicației din Setări.
-- Ecrane clare când n-ai ce vedea: nu vine niciun autobuz, linia n-are orar, autobuzele dorm noaptea („primul pleacă la 05:12”) sau n-ai conexiune.
-- Când o linie nu circulă într-o zi, îți spun în ce zile circulă.
-- Vinerea îți amintesc că transportul public din Cluj e gratuit (Vinerea Verde).
-- Orarele stau aliniate, chiar și la orele aglomerate.
-- Setările sunt acum complet în română.
-
-**TestFlight "What to Test":** the list above, plus the debug-only notes don't apply (TestFlight builds are Release). Ask testers for: locate zoom feel, clustering at a busy stop, empty states at night or offline.
+`releases/1.1.0.yml` is the one copy (RO + EN, the shorter Play text and the TestFlight "What to Test" ask). Print any surface with `mise run release:notes 1.1.0 <appstore|play|testflight> <ro|en>`.
