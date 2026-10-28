@@ -2,7 +2,6 @@ package com.mihaicrisan.busucluj.devtools
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -14,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,13 +34,12 @@ internal fun rememberClusterEngine(): VehicleClusterEngine {
     return remember(tuning.soloCutoff) { VehicleClusterEngine(soloBelowMetersPerUnit = tuning.soloCutoff) }
 }
 
-/** Under the settings button: Mapbox's scale bar over metres per dp and whether buses cluster. */
-private val OverlayTop = DS.Space.l + 44.dp + DS.Space.s
-private val ReadoutTop = OverlayTop + 24.dp
+/** Under the settings button. */
+private val ReadoutTop = DS.Space.l + 44.dp + DS.Space.s
 
 /**
- * Mapbox's scale bar over a readout of the zoom the cluster engine sees: metres
- * per dp, metres across the screen, and whether buses cluster.
+ * A readout of the zoom the cluster engine sees: metres per dp, metres across
+ * the screen, and whether buses cluster.
  */
 @Composable
 internal fun MapScaleBarScope.MapScaleOverlay(
@@ -59,12 +56,6 @@ internal fun MapScaleBarScope.MapScaleOverlay(
         merge(mapState.cameraChangedEvents, mapState.mapIdleEvents).collect { metersPerDp = camera()?.metersPerDp() }
     }
 
-    ScaleBar(
-        modifier = Modifier.statusBarsPadding(),
-        contentPadding = PaddingValues(start = DS.Space.l, top = OverlayTop),
-        alignment = Alignment.TopStart,
-        ratio = 0.35f,
-    )
     val current = metersPerDp ?: return
     val across = (current * widthDp / 10).roundToInt() * 10
     val mode = if (engine.isSolo(current)) "solo" else "clusters"

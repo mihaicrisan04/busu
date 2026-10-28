@@ -958,7 +958,7 @@
         }
       }
     },
-    "Map scale & readout" : {
+    "Map zoom readout" : {
       "shouldTranslate" : false
     },
     "Minutes" : {
@@ -1305,7 +1305,7 @@
       "extractionState" : "manual",
       "shouldTranslate" : false
     },
-    "Scale bar, metres per point and whether buses cluster, under the settings button." : {
+    "Metres per point, metres across and whether buses cluster, under the settings button." : {
       "shouldTranslate" : false
     },
     "SCHEDULED" : {

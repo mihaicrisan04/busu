@@ -255,7 +255,7 @@ class VehicleClusterEngineTests {
     fun coLocatedBusesStaySoloPastTheCutOff() {
         assertEquals(
             listOf("v-a", "v-b", "v-c"),
-            groundIds(listOf(bus("a"), bus("b"), bus("c", north = 5.0)), 400.0),
+            groundIds(listOf(bus("a"), bus("b"), bus("c", north = 5.0)), 300.0),
         )
     }
 
@@ -267,16 +267,16 @@ class VehicleClusterEngineTests {
 
     @Test
     fun nearlyTouchingBusesSplitBeforeTheCutOff() {
-        // ~1.5 m/dp: the old flat 76 dp radius merged these, the taper does not
-        assertEquals(listOf("v-a", "v-b"), groundIds(listOf(bus("a"), bus("b", east = 80.0)), 600.0))
+        // ~1 m/dp: the old flat 76 dp radius merged these, the taper does not
+        assertEquals(listOf("v-a", "v-b"), groundIds(listOf(bus("a"), bus("b", east = 60.0)), 400.0))
     }
 
     @Test
     fun aRaisedCutOffKeepsBusesSoloFurtherOut() {
-        // ~1.5 m/dp: past the shipping cut-off, inside a raised one
+        // ~1 m/dp: past the shipping cut-off, inside a raised one
         val pair = listOf(bus("a"), bus("b", east = 20.0))
-        assertEquals(listOf("c-a"), groundIds(pair, 600.0))
-        assertEquals(listOf("v-a", "v-b"), groundIds(pair, 600.0, VehicleClusterEngine(soloBelowMetersPerUnit = 1.6)))
+        assertEquals(listOf("c-a"), groundIds(pair, 400.0))
+        assertEquals(listOf("v-a", "v-b"), groundIds(pair, 400.0, VehicleClusterEngine(soloBelowMetersPerUnit = 1.2)))
     }
 
     @Test
@@ -288,9 +288,9 @@ class VehicleClusterEngineTests {
 
     @Test
     fun radiusTapersTowardsTheCutOff() {
-        assertEquals(44.0, engine.mergeRadius(1.2), 1e-9)
-        assertEquals(60.0, engine.mergeRadius(2.4), 1e-9)
-        assertEquals(76.0, engine.mergeRadius(4.8), 1e-9)
+        assertEquals(44.0, engine.mergeRadius(0.8), 1e-9)
+        assertEquals(60.0, engine.mergeRadius(1.6), 1e-9)
+        assertEquals(76.0, engine.mergeRadius(3.2), 1e-9)
         assertEquals(76.0, engine.mergeRadius(80.0), 1e-9)
         assertEquals(44.0, engine.mergeRadius(0.3), 1e-9)
     }

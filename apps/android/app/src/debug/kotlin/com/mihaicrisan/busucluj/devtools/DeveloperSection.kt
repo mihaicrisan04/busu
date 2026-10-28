@@ -235,8 +235,8 @@ private fun MapScaleSwitch() {
     val tuning by DebugOverrides.mapTuning.collectAsStateWithLifecycle()
     SwitchRow(
         icon = DevIcons.Ruler,
-        title = "Map scale & readout",
-        subtitle = "Scale bar, metres per dp and whether buses cluster, under the settings button.",
+        title = "Map zoom readout",
+        subtitle = "Metres per dp, metres across and whether buses cluster, under the settings button.",
         checked = tuning.showsMapScale,
         onCheckedChange = { on -> DebugOverrides.updateMapTuning { it.copy(showsMapScale = on) } },
     )
@@ -277,10 +277,10 @@ private fun SoloCutoffRow() {
     }
 }
 
-private val SoloCutoffRange = 0.8f..3.0f
+private val SoloCutoffRange = 0.4f..3.0f
 
 /** 0.1 m/dp apart across [SoloCutoffRange]. */
-private val SoloCutoffSteps = 21
+private val SoloCutoffSteps = 25
 
 private object DevIcons {
     val Grid = icon(

@@ -363,8 +363,8 @@ struct SettingsView: View {
                 .settingsRow()
                 Toggle(isOn: $overrides.showsMapScale) {
                     rowLabel(
-                        "ruler.fill", "Map scale & readout",
-                        "Scale bar, metres per point and whether buses cluster, under the settings button."
+                        "ruler.fill", "Map zoom readout",
+                        "Metres per point, metres across and whether buses cluster, under the settings button."
                     )
                 }
                 .tint(Color.forRouteType(11))
@@ -401,7 +401,7 @@ struct SettingsView: View {
                             get: { overrides.soloCutoff },
                             set: { overrides.soloCutoff = ($0 * 10).rounded() / 10 }
                         ),
-                        in: 0.8 ... 3.0,
+                        in: 0.4 ... 3.0,
                         step: 0.1
                     )
                     .accessibilityLabel(Text(verbatim: "Solo cut-off"))

@@ -85,7 +85,7 @@ enum AppGateOverride: CaseIterable {
             didSet { defaults.set(soloCutoff, forKey: Key.soloCutoff) }
         }
 
-        /// The map draws its scale bar and zoom readout.
+        /// The map shows its zoom readout.
         var showsMapScale: Bool {
             didSet { defaults.set(showsMapScale, forKey: Key.showsMapScale) }
         }
@@ -103,7 +103,7 @@ enum AppGateOverride: CaseIterable {
                 statusURL: defaults.string(forKey: Key.statusURL) ?? ""
             )
             soloCutoff = defaults.object(forKey: Key.soloCutoff) as? Double ?? Self.shippingSoloCutoff
-            showsMapScale = defaults.object(forKey: Key.showsMapScale) as? Bool ?? true
+            showsMapScale = defaults.bool(forKey: Key.showsMapScale)
         }
 
         func reset() {

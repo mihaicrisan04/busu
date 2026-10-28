@@ -171,9 +171,9 @@ class VehicleClusterEngine(
     }
 
     companion object {
-        /** The shipping solo cut-off: ~470 m across a phone, a little wider than the
-         *  locate framing. */
-        const val SOLO_BELOW_METERS_PER_UNIT = 1.2
+        /** The shipping solo cut-off: ~310 m across a phone, just wider than the
+         *  locate framing (Mihai picked it on device, 2026-10-28). */
+        const val SOLO_BELOW_METERS_PER_UNIT = 0.8
     }
 }
 

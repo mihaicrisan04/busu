@@ -49,7 +49,7 @@ struct VehicleClusterEngineTests {
 
     @Test func coLocatedBusesStaySoloPastTheCutOff() {
         let vehicles = [bus("a"), bus("b"), bus("c", north: 5)]
-        #expect(ids(vehicles, metersAcross: 400) == ["v-a", "v-b", "v-c"])
+        #expect(ids(vehicles, metersAcross: 300) == ["v-a", "v-b", "v-c"])
     }
 
     @Test func aTerminusCollapsesZoomedOut() {
@@ -58,9 +58,9 @@ struct VehicleClusterEngineTests {
     }
 
     @Test func nearlyTouchingBusesSplitBeforeTheCutOff() {
-        // ~1.5 m/pt: the old flat 76 pt radius merged these, the taper does not
-        let vehicles = [bus("a"), bus("b", east: 80)]
-        #expect(ids(vehicles, metersAcross: 590) == ["v-a", "v-b"])
+        // ~1 m/pt: the old flat 76 pt radius merged these, the taper does not
+        let vehicles = [bus("a"), bus("b", east: 60)]
+        #expect(ids(vehicles, metersAcross: 393) == ["v-a", "v-b"])
     }
 
     @Test func selectedBusStaysSoloInsideAPileUp() {
@@ -69,10 +69,10 @@ struct VehicleClusterEngineTests {
     }
 
     @Test func aRaisedCutOffKeepsBusesSoloFurtherOut() {
-        // ~1.5 m/pt: past the shipping cut-off, inside a raised one
+        // ~1 m/pt: past the shipping cut-off, inside a raised one
         let vehicles = [bus("a"), bus("b", east: 20)]
-        #expect(ids(vehicles, metersAcross: 590) == ["c-a"])
-        #expect(ids(vehicles, metersAcross: 590, engine: VehicleClusterEngine(soloBelowMetersPerPoint: 1.6)) == ["v-a", "v-b"])
+        #expect(ids(vehicles, metersAcross: 393) == ["c-a"])
+        #expect(ids(vehicles, metersAcross: 393, engine: VehicleClusterEngine(soloBelowMetersPerPoint: 1.2)) == ["v-a", "v-b"])
     }
 
     @Test func metersPerPointReadsTheZoom() {

@@ -31,8 +31,8 @@ private val SHOWS_MAP_SCALE = booleanPreferencesKey("showsMapScale")
 data class MapTuning(
     /** Metres per dp below which every bus is its own marker. */
     val soloCutoff: Double = VehicleClusterEngine.SOLO_BELOW_METERS_PER_UNIT,
-    /** The map draws its scale bar and zoom readout. */
-    val showsMapScale: Boolean = true,
+    /** The map shows its zoom readout. */
+    val showsMapScale: Boolean = false,
 )
 
 /** The persisted switches behind every [StateOverride] seam. */
@@ -92,6 +92,6 @@ object DebugOverrides {
 
     private fun Preferences.toMapTuning() = MapTuning(
         soloCutoff = this[SOLO_CUTOFF] ?: VehicleClusterEngine.SOLO_BELOW_METERS_PER_UNIT,
-        showsMapScale = this[SHOWS_MAP_SCALE] ?: true,
+        showsMapScale = this[SHOWS_MAP_SCALE] ?: false,
     )
 }

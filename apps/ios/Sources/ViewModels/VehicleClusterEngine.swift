@@ -45,9 +45,9 @@ struct VehicleClusterEngine: Equatable {
 
     /// Zoomed in past this (metres of ground per screen point) nothing clusters:
     /// at street level riders want every bus as its own marker even when two
-    /// share a stop. 1.2 m/pt is roughly 470 m across a phone, a little wider
-    /// than the locate button's framing.
-    var soloBelowMetersPerPoint: Double = 1.2
+    /// share a stop. 0.8 m/pt is roughly 310 m across a phone, just wider than
+    /// the locate button's framing (Mihai picked it on device, 2026-10-28).
+    var soloBelowMetersPerPoint: Double = 0.8
 
     /// How far past the visible rect we still render, as a fraction of the rect
     /// on each edge (0.5 → render a viewport-and-a-half). Keeps clusters stable
