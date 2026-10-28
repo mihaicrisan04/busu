@@ -218,7 +218,9 @@ struct RouteSheet: View {
     private func bottomToolbar(_ proxy: ScrollViewProxy) -> some View {
         GlassRow(spacing: DS.Space.m) {
             HStack(spacing: DS.Space.m) {
-                iconGroup
+                if swapDirection != nil || mapAction != nil {
+                    iconGroup
+                }
                 Spacer(minLength: 0)
                 if !schedule.isEmpty {
                     Button {
@@ -240,37 +242,35 @@ struct RouteSheet: View {
         .padding(.bottom, DS.Space.l)
     }
 
-    /// Direction swap and map jump when they apply, favourite always.
+    /// "View on map" — only off the map, and only when the host can show it.
+    private var mapAction: (() -> Void)? {
+        source == .map ? nil : onShowMap
+    }
+
+    /// Direction swap and map jump, each when it applies. The favourite star
+    /// lives on the timetable's title row.
     private var iconGroup: some View {
         HStack(spacing: 0) {
             if let swapDirection {
                 toolbarIcon("arrow.up.arrow.down", "Swap direction", action: swapDirection)
             }
-            if source != .map, let onShowMap {
-                toolbarIcon("map.fill", "View on map", action: onShowMap)
+            if let mapAction {
+                toolbarIcon("map.fill", "View on map", action: mapAction)
             }
-            toolbarIcon(
-                isFavorite ? "star.fill" : "star",
-                isFavorite ? "Remove favourite" : "Add favourite",
-                tint: isFavorite ? .yellow : .primary,
-                action: onToggleFavorite
-            )
         }
         .padding(.horizontal, DS.Space.xs)
         .modifier(GlassCapsule())
-        .sensoryFeedback(.selection, trigger: isFavorite)
     }
 
     private func toolbarIcon(
         _ systemImage: String,
         _ label: LocalizedStringKey,
-        tint: Color = .primary,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(tint)
+                .foregroundStyle(.primary)
                 .frame(width: Self.toolbarHeight, height: Self.toolbarHeight)
                 .contentShape(.rect)
         }
@@ -497,20 +497,20 @@ struct RouteSheet: View {
         }
     }
 
-    @ViewBuilder
     private func timetableSection(_ dir: Int) -> some View {
-        if !schedule.isEmpty {
-            TimetableView(
-                schedule: schedule,
-                directionId: dir,
-                shortName: selection.shortName,
-                routeType: selection.routeType,
-                color: selection.color,
-                day: $timetableDay,
-                scrollMetrics: scrollMetrics
-            )
-            .id(timetableAnchor)
-        }
+        TimetableView(
+            schedule: schedule,
+            isLoading: isLoading,
+            directionId: dir,
+            shortName: selection.shortName,
+            routeType: selection.routeType,
+            color: selection.color,
+            day: $timetableDay,
+            scrollMetrics: scrollMetrics,
+            isFavorite: isFavorite,
+            onToggleFavorite: onToggleFavorite
+        )
+        .id(timetableAnchor)
     }
 
     /// Where this direction boards and terminates — the first/last stop of the

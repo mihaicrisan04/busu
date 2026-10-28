@@ -506,6 +506,17 @@
         }
       }
     },
+    "Favourite" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorit"
+          }
+        }
+      }
+    },
     "Find buses near you" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -632,6 +643,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linia %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Live buses still show on the map." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autobuzele live apar în continuare pe hartă."
           }
         }
       }
@@ -795,6 +817,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Încă nicio noutate"
+          }
+        }
+      }
+    },
+    "No published timetable for this line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linia asta nu are un orar publicat"
           }
         }
       }
