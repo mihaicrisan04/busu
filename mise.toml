@@ -53,7 +53,8 @@ echo "emulator booting"
 [tasks."landing:deploy"]
 description = "Deploy the landing page to production on Vercel (manual deploy from this checkout)"
 dir = "{{config_root}}/apps/landing"
-run = "vercel deploy --prod"
+# built here, not on Vercel: the changelog reads releases/ at the repo root, outside the uploaded folder
+run = "vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod"
 
 [tasks."app:status"]
 description = "Show busu-cluj.app/status.json as the next landing deploy ships it (forced update + maintenance switch)"
