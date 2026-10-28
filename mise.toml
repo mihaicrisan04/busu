@@ -55,6 +55,21 @@ description = "Deploy the landing page to production on Vercel (manual deploy fr
 dir = "{{config_root}}/apps/landing"
 run = "vercel deploy --prod"
 
+[tasks."app:status"]
+description = "Show busu-cluj.app/status.json as the next landing deploy ships it (forced update + maintenance switch)"
+dir = "{{config_root}}/apps/landing"
+run = "bun scripts/app-status.ts show"
+
+[tasks."app:maintenance"]
+description = "Maintenance screen in status.json: on [\"ro message\"] [HH:MM|ISO] [--en \"en message\"] | off. Deploy with landing:deploy"
+dir = "{{config_root}}/apps/landing"
+run = "bun scripts/app-status.ts maintenance"
+
+[tasks."app:min-version"]
+description = "Update-required screen in status.json: <ios|android> <x.y.z> is the oldest version still allowed. Deploy with landing:deploy"
+dir = "{{config_root}}/apps/landing"
+run = "bun scripts/app-status.ts min-version"
+
 [tasks."store:render"]
 description = "Compose the App Store screenshots and promo art (apps/store-shots/src/slides.ts, promo.ts)"
 dir = "{{config_root}}/apps/store-shots"
