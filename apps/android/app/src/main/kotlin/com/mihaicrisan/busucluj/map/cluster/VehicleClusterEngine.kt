@@ -84,10 +84,9 @@ class VehicleClusterEngine(
     /** How far past the viewport we still render, as a fraction of it on each edge
      *  (0.5 → a viewport-and-a-half). Keeps clusters stable across small pans. */
     private val cullMargin: Double = 0.5,
-    /** Ground metres per screen unit below which nothing clusters (~470 m across a
-     *  phone, a little wider than the locate framing): at street level every bus
-     *  reads on its own. */
-    private val soloBelowMetersPerUnit: Double = 1.2,
+    /** Ground metres per screen unit below which nothing clusters: at street level
+     *  every bus reads on its own. */
+    private val soloBelowMetersPerUnit: Double = SOLO_BELOW_METERS_PER_UNIT,
 ) {
     /**
      * @param viewport the visible screen rect.
@@ -120,7 +119,7 @@ class VehicleClusterEngine(
             .filter { (_, point) -> point in visible }
             .toList()
 
-        if (metersPerUnit != null && metersPerUnit < soloBelowMetersPerUnit) {
+        if (metersPerUnit != null && isSolo(metersPerUnit)) {
             return points.map { ClusterNode.Solo(it.first) } +
                 listOfNotNull(selected?.let { ClusterNode.Solo(it) })
         }
@@ -160,12 +159,21 @@ class VehicleClusterEngine(
         return nodes
     }
 
+    /** Zoomed in far enough that every item is its own marker. */
+    fun isSolo(metersPerUnit: Double) = metersPerUnit < soloBelowMetersPerUnit
+
     /** The screen-unit merge distance at a zoom: [clusterRadius] zoomed out, easing
      *  down to [streetClusterRadius] as the map nears the solo cut-off. */
     fun mergeRadius(metersPerUnit: Double): Double {
         val levelsOut = log2(metersPerUnit / soloBelowMetersPerUnit)
         val progress = (levelsOut / radiusTaperZoomLevels).coerceIn(0.0, 1.0)
         return streetClusterRadius + (clusterRadius - streetClusterRadius) * progress
+    }
+
+    companion object {
+        /** The shipping solo cut-off: ~310 m across a phone, just wider than the
+         *  locate framing (Mihai picked it on device, 2026-10-28). */
+        const val SOLO_BELOW_METERS_PER_UNIT = 0.8
     }
 }
 

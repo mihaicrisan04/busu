@@ -66,11 +66,12 @@ import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.TransitMode
+import com.mihaicrisan.busucluj.devtools.MapScaleOverlay
+import com.mihaicrisan.busucluj.devtools.rememberClusterEngine
 import com.mihaicrisan.busucluj.feature.map.sheet.clockText
 import com.mihaicrisan.busucluj.map.cluster.Projection
 import com.mihaicrisan.busucluj.map.cluster.ScreenPoint
 import com.mihaicrisan.busucluj.map.cluster.ScreenRect
-import com.mihaicrisan.busucluj.map.cluster.VehicleClusterEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -108,7 +109,7 @@ private const val PILE_UP_METERS = 60.0
 /** Ground metres per logical pixel at zoom 0 on the equator (512-px tiles). */
 private const val METERS_PER_DP_AT_ZOOM_0 = 78271.517
 
-private fun CameraState.metersPerDp() =
+internal fun CameraState.metersPerDp() =
     METERS_PER_DP_AT_ZOOM_0 * cos(Math.toRadians(center.latitude())) / 2.0.pow(zoom)
 
 private val MapboxOptInUrls = setOf(MapboxAttribution.ABOUT_TELEMETRY_URL, MapboxAttribution.GEOFENCING_URL_MARKER)
@@ -166,7 +167,7 @@ fun MapboxTransitMap(
     val mapViewportState = rememberMapViewportState()
     val mapState = rememberMapState()
     val host = remember(scope) { VehicleMarkerHost(scope) }
-    val engine = remember { VehicleClusterEngine() }
+    val engine = rememberClusterEngine()
     val camera = remember { CameraBridge() }
 
     var mapView by remember { mutableStateOf<MapView?>(null) }
@@ -179,6 +180,7 @@ fun MapboxTransitMap(
     val latestSelected by rememberUpdatedState(selectedVehicleId)
     val latestStations by rememberUpdatedState(stations)
     val latestRegion by rememberUpdatedState(region)
+    val latestEngine by rememberUpdatedState(engine)
     val stationsAllowed by rememberUpdatedState(selectionColor == null)
 
     SideEffect { camera.bind(mapView, mapViewportState, viewport, density) }
@@ -192,7 +194,7 @@ fun MapboxTransitMap(
                 ScreenPoint(pixel.x / density, pixel.y / density)
             }
             host.apply(
-                engine.clusterItems(
+                latestEngine.clusterItems(
                     items = latestVehicles.map(::VehicleItem),
                     projection = projection,
                     viewport = ScreenRect(
@@ -223,7 +225,7 @@ fun MapboxTransitMap(
     // a selection change re-clusters at once (snappy highlight, narrowed set);
     // plain data ticks coalesce so a burst of updates cannot thrash the map
     LaunchedEffect(vehicles) { throttle.schedule(MIN_RECOMPUTE_INTERVAL_MS, recluster) }
-    LaunchedEffect(selectedVehicleId, mapView, viewport) { throttle.now(recluster) }
+    LaunchedEffect(selectedVehicleId, mapView, viewport, engine) { throttle.now(recluster) }
     LaunchedEffect(stations, selectionColor, mapView) { refreshStations() }
 
     LaunchedEffect(viewport) {
@@ -381,7 +383,14 @@ fun MapboxTransitMap(
                 },
             )
         },
-        scaleBar = {},
+        scaleBar = {
+            MapScaleOverlay(
+                mapState = mapState,
+                camera = { mapView?.mapboxMap?.cameraState },
+                engine = engine,
+                widthDp = viewport.width / density.toDouble(),
+            )
+        },
         compass = {
             Compass(
                 modifier = Modifier.statusBarsPadding(),

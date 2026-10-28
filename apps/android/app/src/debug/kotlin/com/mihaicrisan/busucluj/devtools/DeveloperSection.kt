@@ -1,13 +1,19 @@
 package com.mihaicrisan.busucluj.devtools
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -15,6 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -29,11 +37,15 @@ import com.mihaicrisan.busucluj.data.AppGate
 import com.mihaicrisan.busucluj.data.AppGateOverride
 import com.mihaicrisan.busucluj.data.LiveStatus
 import com.mihaicrisan.busucluj.data.StateOverride
-import com.mihaicrisan.busucluj.feature.status.VinereaVerdeAnnouncement
+import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.feature.settings.SettingsIcons
 import com.mihaicrisan.busucluj.feature.settings.SettingsRow
 import com.mihaicrisan.busucluj.feature.settings.SwitchRow
 import com.mihaicrisan.busucluj.feature.settings.section
+import com.mihaicrisan.busucluj.feature.status.VinereaVerdeAnnouncement
+import com.mihaicrisan.busucluj.map.cluster.VehicleClusterEngine
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /** The live statuses Settings can pin, "Off" following the real one. */
 private val ForcedStatuses = listOf(
@@ -111,6 +123,8 @@ internal fun LazyListScope.developerSection(onOpenGallery: () -> Unit, onClose: 
                 update = { override, on -> override.copy(forceEmpty = on) },
             )
         }
+        row { MapScaleSwitch() }
+        row { SoloCutoffRow() }
         row {
             val override by DebugOverrides.state.collectAsStateWithLifecycle()
             SettingsRow(
@@ -216,6 +230,58 @@ private fun OverrideSwitch(
     )
 }
 
+@Composable
+private fun MapScaleSwitch() {
+    val tuning by DebugOverrides.mapTuning.collectAsStateWithLifecycle()
+    SwitchRow(
+        icon = DevIcons.Ruler,
+        title = "Map zoom readout",
+        subtitle = "Metres per dp, metres across and whether buses cluster, under the settings button.",
+        checked = tuning.showsMapScale,
+        onCheckedChange = { on -> DebugOverrides.updateMapTuning { it.copy(showsMapScale = on) } },
+    )
+}
+
+/** Tunes the cluster engine's solo cut-off; the map re-clusters as it moves. */
+@Composable
+private fun SoloCutoffRow() {
+    val tuning by DebugOverrides.mapTuning.collectAsStateWithLifecycle()
+    val shipping = VehicleClusterEngine.SOLO_BELOW_METERS_PER_UNIT
+    Column {
+        SettingsRow(
+            icon = DevIcons.Grid,
+            title = "Solo cut-off",
+            subtitle = "Zoomed in past this, every bus is its own marker.",
+            value = String.format(Locale.getDefault(), "%.1f m/dp", tuning.soloCutoff),
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = DS.Space.l, end = DS.Space.s, bottom = DS.Space.s),
+        ) {
+            Slider(
+                value = tuning.soloCutoff.toFloat(),
+                onValueChange = { value ->
+                    DebugOverrides.updateMapTuning { it.copy(soloCutoff = (value * 10).roundToInt() / 10.0) }
+                },
+                valueRange = SoloCutoffRange,
+                steps = SoloCutoffSteps,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = { DebugOverrides.updateMapTuning { it.copy(soloCutoff = shipping) } },
+                enabled = tuning.soloCutoff != shipping,
+            ) {
+                Icon(DevIcons.Restore, contentDescription = "Reset to $shipping m/dp")
+            }
+        }
+    }
+}
+
+private val SoloCutoffRange = 0.4f..3.0f
+
+/** 0.1 m/dp apart across [SoloCutoffRange]. */
+private val SoloCutoffSteps = 25
+
 private object DevIcons {
     val Grid = icon(
         "M3,3v8h8V3H3zM9,9H5V5h4v4zM3,13v8h8v-8H3zM9,19H5v-4h4v4zM13,3v8h8V3h-8zM19,9h-4V5h4v4zM13,13v8h8v-8h-8z" +
@@ -243,6 +309,10 @@ private object DevIcons {
     val Link = icon(
         "M3.9,12c0,-1.71 1.39,-3.1 3.1,-3.1h4V7H7c-2.76,0 -5,2.24 -5,5s2.24,5 5,5h4v-1.9H7c-1.71,0 -3.1,-1.39 -3.1,-3.1z" +
             "M8,13h8v-2H8v2zM17,7h-4v1.9h4c1.71,0 3.1,1.39 3.1,3.1s-1.39,3.1 -3.1,3.1h-4V17h4c2.76,0 5,-2.24 5,-5s-2.24,-5 -5,-5z",
+    )
+    val Ruler = icon(
+        "M21,6H3C1.9,6 1,6.9 1,8v8c0,1.1 0.9,2 2,2h18c1.1,0 2,-0.9 2,-2V8c0,-1.1 -0.9,-2 -2,-2zM21,16H3V8h2v4h2V8h2v4h2V8h2v4" +
+            "h2V8h2v4h2V8h2v8z",
     )
     val Restore = icon(
         "M12,3c-4.97,0 -9,4.03 -9,9H0l4,4 4,-4H5c0,-3.87 3.13,-7 7,-7s7,3.13 7,7 -3.13,7 -7,7c-1.93,0 -3.68,-0.79 " +

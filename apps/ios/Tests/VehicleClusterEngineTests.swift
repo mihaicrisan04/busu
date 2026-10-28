@@ -28,7 +28,12 @@ struct VehicleClusterEngineTests {
     }
 
     /// Lays out `vehicles` on a phone-wide screen showing `metersAcross` of ground.
-    private func ids(_ vehicles: [Vehicle], metersAcross: Double, selectedId: String? = nil) -> [String] {
+    private func ids(
+        _ vehicles: [Vehicle],
+        metersAcross: Double,
+        selectedId: String? = nil,
+        engine: VehicleClusterEngine = VehicleClusterEngine()
+    ) -> [String] {
         let width = metersAcross * MKMapPointsPerMeterAtLatitude(origin.latitude)
         let center = MKMapPoint(origin)
         let rect = MKMapRect(x: center.x - width / 2, y: center.y - width, width: width, height: width * 2)
@@ -44,7 +49,7 @@ struct VehicleClusterEngineTests {
 
     @Test func coLocatedBusesStaySoloPastTheCutOff() {
         let vehicles = [bus("a"), bus("b"), bus("c", north: 5)]
-        #expect(ids(vehicles, metersAcross: 400) == ["v-a", "v-b", "v-c"])
+        #expect(ids(vehicles, metersAcross: 300) == ["v-a", "v-b", "v-c"])
     }
 
     @Test func aTerminusCollapsesZoomedOut() {
@@ -53,14 +58,31 @@ struct VehicleClusterEngineTests {
     }
 
     @Test func nearlyTouchingBusesSplitBeforeTheCutOff() {
-        // ~1.5 m/pt: the old flat 76 pt radius merged these, the taper does not
-        let vehicles = [bus("a"), bus("b", east: 80)]
-        #expect(ids(vehicles, metersAcross: 590) == ["v-a", "v-b"])
+        // ~1 m/pt: the old flat 76 pt radius merged these, the taper does not
+        let vehicles = [bus("a"), bus("b", east: 60)]
+        #expect(ids(vehicles, metersAcross: 393) == ["v-a", "v-b"])
     }
 
     @Test func selectedBusStaysSoloInsideAPileUp() {
         let vehicles = [bus("a"), bus("b", east: 5), bus("c", east: 10)]
         #expect(ids(vehicles, metersAcross: 2600, selectedId: "b") == ["c-a", "v-b"])
+    }
+
+    @Test func aRaisedCutOffKeepsBusesSoloFurtherOut() {
+        // ~1 m/pt: past the shipping cut-off, inside a raised one
+        let vehicles = [bus("a"), bus("b", east: 20)]
+        #expect(ids(vehicles, metersAcross: 393) == ["c-a"])
+        #expect(ids(vehicles, metersAcross: 393, engine: VehicleClusterEngine(soloBelowMetersPerPoint: 1.2)) == ["v-a", "v-b"])
+    }
+
+    @Test func metersPerPointReadsTheZoom() {
+        let width = 470 * MKMapPointsPerMeterAtLatitude(origin.latitude)
+        let center = MKMapPoint(origin)
+        let rect = MKMapRect(x: center.x - width / 2, y: center.y - width / 2, width: width, height: width)
+        let metersPerPoint = VehicleClusterEngine.metersPerPoint(in: rect, zoomScale: screenWidth / width)
+        #expect(abs(metersPerPoint * screenWidth - 470) < 1)
+        #expect(!engine.isSolo(atMetersPerPoint: engine.soloBelowMetersPerPoint))
+        #expect(engine.isSolo(atMetersPerPoint: engine.soloBelowMetersPerPoint - 0.01))
     }
 
     @Test func radiusTapersTowardsTheCutOff() {

@@ -33,6 +33,7 @@ struct MapScreen: View {
                 stations: repository.allStops,
                 selectedStopId: mapVM.focusedStopId ?? selectedStation?.stopId,
                 vehiclePinStyle: settings.vehiclePinStyle,
+                clusterEngine: .current,
                 region: $mapVM.region,
                 shouldCenter: $mapVM.shouldCenterOnSelection,
                 onVehicleTap: { mapVM.selectVehicle($0) },
@@ -42,12 +43,17 @@ struct MapScreen: View {
             .ignoresSafeArea()
 
             // settings shares the controls' top inset (8) so they line up
-            settingsButton
-                .padding(.leading, 16)
-                .padding(.top, 8)
-                .sheet(isPresented: $showSettings) {
-                    SettingsView()
-                }
+            VStack(alignment: .leading, spacing: DS.Space.s) {
+                settingsButton
+                    .sheet(isPresented: $showSettings) {
+                        SettingsView()
+                    }
+                #if DEBUG
+                    MapScaleOverlay()
+                #endif
+            }
+            .padding(.leading, 16)
+            .padding(.top, 8)
         }
         // between the settings button and the compass column
         .overlay(alignment: .top) {

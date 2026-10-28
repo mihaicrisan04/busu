@@ -3,11 +3,13 @@ package com.mihaicrisan.busucluj.devtools
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.mihaicrisan.busucluj.data.LiveStatus
 import com.mihaicrisan.busucluj.data.StateOverride
+import com.mihaicrisan.busucluj.map.cluster.VehicleClusterEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,19 +24,34 @@ private val LIVE_STATUS = stringPreferencesKey("forceLiveStatus")
 private val HOLD_LOADING = booleanPreferencesKey("holdLoading")
 private val FORCE_EMPTY = booleanPreferencesKey("forceEmpty")
 private val STATUS_URL = stringPreferencesKey("statusUrl")
+private val SOLO_CUTOFF = doublePreferencesKey("soloCutoff")
+private val SHOWS_MAP_SCALE = booleanPreferencesKey("showsMapScale")
+
+/** Map clustering knobs tuned from Settings → Developer. */
+data class MapTuning(
+    /** Metres per dp below which every bus is its own marker. */
+    val soloCutoff: Double = VehicleClusterEngine.SOLO_BELOW_METERS_PER_UNIT,
+    /** The map shows its zoom readout. */
+    val showsMapScale: Boolean = false,
+)
 
 /** The persisted switches behind every [StateOverride] seam. */
 object DebugOverrides {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(StateOverride())
     val state: StateFlow<StateOverride> = _state.asStateFlow()
+    private val _mapTuning = MutableStateFlow(MapTuning())
+    val mapTuning: StateFlow<MapTuning> = _mapTuning.asStateFlow()
     private var appContext: Context? = null
 
     fun install(context: Context) {
         appContext = context.applicationContext
         scope.launch {
             // the forced app gate isn't stored, so it survives store updates but not a relaunch
-            context.applicationContext.debugStore.data.collect { _state.value = it.toOverride().copy(appGate = _state.value.appGate) }
+            context.applicationContext.debugStore.data.collect {
+                _state.value = it.toOverride().copy(appGate = _state.value.appGate)
+                _mapTuning.value = it.toMapTuning()
+            }
         }
     }
 
@@ -54,10 +71,27 @@ object DebugOverrides {
 
     fun reset() = update { StateOverride() }
 
+    fun updateMapTuning(transform: (MapTuning) -> MapTuning) {
+        val next = transform(_mapTuning.value)
+        _mapTuning.value = next
+        val context = appContext ?: return
+        scope.launch {
+            context.debugStore.edit { prefs ->
+                prefs[SOLO_CUTOFF] = next.soloCutoff
+                prefs[SHOWS_MAP_SCALE] = next.showsMapScale
+            }
+        }
+    }
+
     private fun Preferences.toOverride() = StateOverride(
         liveStatus = this[LIVE_STATUS]?.let { runCatching { LiveStatus.valueOf(it) }.getOrNull() },
         holdLoading = this[HOLD_LOADING] ?: false,
         forceEmpty = this[FORCE_EMPTY] ?: false,
         statusUrl = this[STATUS_URL] ?: "",
+    )
+
+    private fun Preferences.toMapTuning() = MapTuning(
+        soloCutoff = this[SOLO_CUTOFF] ?: VehicleClusterEngine.SOLO_BELOW_METERS_PER_UNIT,
+        showsMapScale = this[SHOWS_MAP_SCALE] ?: false,
     )
 }

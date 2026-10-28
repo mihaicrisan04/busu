@@ -79,6 +79,19 @@ enum AppGateOverride: CaseIterable {
             didSet { save() }
         }
 
+        /// Metres per point below which every bus is its own marker; the map
+        /// re-clusters as it changes.
+        var soloCutoff: Double {
+            didSet { defaults.set(soloCutoff, forKey: Key.soloCutoff) }
+        }
+
+        /// The map shows its zoom readout.
+        var showsMapScale: Bool {
+            didSet { defaults.set(showsMapScale, forKey: Key.showsMapScale) }
+        }
+
+        static let shippingSoloCutoff = VehicleClusterEngine().soloBelowMetersPerPoint
+
         private let defaults = UserDefaults.standard
 
         private init() {
@@ -89,6 +102,8 @@ enum AppGateOverride: CaseIterable {
                 illustrations: defaults.string(forKey: Key.illustrations).flatMap(IllustrationSet.init(rawValue:)) ?? .signage,
                 statusURL: defaults.string(forKey: Key.statusURL) ?? ""
             )
+            soloCutoff = defaults.object(forKey: Key.soloCutoff) as? Double ?? Self.shippingSoloCutoff
+            showsMapScale = defaults.bool(forKey: Key.showsMapScale)
         }
 
         func reset() {
@@ -109,6 +124,8 @@ enum AppGateOverride: CaseIterable {
             static let forceEmpty = "debug.forceEmpty"
             static let illustrations = "debug.illustrationSet"
             static let statusURL = "debug.statusURL"
+            static let soloCutoff = "debug.soloCutoff"
+            static let showsMapScale = "debug.showsMapScale"
         }
     }
 

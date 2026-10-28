@@ -958,6 +958,9 @@
         }
       }
     },
+    "Map zoom readout" : {
+      "shouldTranslate" : false
+    },
     "Minutes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1302,6 +1305,9 @@
       "extractionState" : "manual",
       "shouldTranslate" : false
     },
+    "Metres per point, metres across and whether buses cluster, under the settings button." : {
+      "shouldTranslate" : false
+    },
     "SCHEDULED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1578,6 +1584,9 @@
           }
         }
       }
+    },
+    "Solo cut-off" : {
+      "shouldTranslate" : false
     },
     "State gallery" : {
       "shouldTranslate" : false
@@ -2017,6 +2026,9 @@
           }
         }
       }
+    },
+    "Zoomed in past this, every bus is its own marker." : {
+      "shouldTranslate" : false
     },
     "—" : {
       "shouldTranslate" : false
