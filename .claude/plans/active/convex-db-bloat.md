@@ -46,3 +46,11 @@ Mihai reported prod live buses missing during preflight. The deployed dev app is
 - Dev's deployed code is branch `mihai/sync-incidents` (native crons, syncHealth, realtime-health; never merged, prod never got it). Prod runs the legacy `@convex-dev/crons` chain whose rescheduler died at 11:25. Deploy the hardening code to the fresh dev, soak, then to fresh prod (native crons also remove the post-import cron repair).
 - Deploy flow (t3code-style): merge to `main` auto-deploys Convex functions to dev; prod deploys the exact commit dev last ran, via a manually dispatched, approval-gated workflow (or a `vX.Y.Z` tag for hotfixes); additive schema/API changes only; a PR check flags breaking API diffs against prod. Container/image changes via Dokploy git path + Renovate, dev first.
 - Admin keys are requested from Mihai at the step that needs them.
+
+## Dev recovered on a fresh volume — 2026-10-28 ~16:30 local
+
+- Dokploy app `convex-dev` (composeId `UmMG774pz_B3UrjklNMzp`, docker project `busu-convex-dev-ha4lxh`) now deploys from git: GitHub app `dokploy-mihais-vps`, branch `mihai/convex-db-recovery`, `infra/convex/docker-compose.yml`, autoDeploy on `infra/convex/**`. Old app renamed `convex-dev-old` (stopped, volume `busu-convex-dev-2mwuia_data` kept for rollback).
+- Retention 3600 / `SCHEDULED_JOB_RETENTION` 3600 confirmed in the container. Backend healthy after 41 s, RSS 362 MiB, 0 swap.
+- Code: `mihai/sync-incidents` (2f00d6c5) deployed; the six env vars were copied from the old dev DB; all eight sync jobs ran: `accepted` except `sync-schedules` (`degraded`, 66 timetables unparsable). `sync-incidents` predates main's `914a3f29` (csv header quotes) — rebase it.
+- Full shapes sync (120,191 points) took 45 s on the fresh deployment; 146 MB volume with all data (old dev: 802 MB).
+- Prod is unchanged and still 7.8 GiB RSS+swap, swap 6.9/8.2 GiB and rising — prod cutover is the next gate.
