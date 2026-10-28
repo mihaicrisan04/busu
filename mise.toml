@@ -5,9 +5,16 @@ xcbeautify = "latest"
 swiftformat = "latest"
 swiftlint = "latest"
 java = "temurin-21"
+"github:rorkai/App-Store-Connect-CLI" = { version = "5.17.1", bin = "asc" }
 
 [env]
 ANDROID_HOME = "{{env.HOME}}/Library/Android/sdk"
+# App Store Connect team key "busu-release" (App Manager). Only the .p8 is secret: it lives in
+# ~/.appstoreconnect/private_keys (1Password: "App Store Connect API key (busu-release)", Dev vault)
+ASC_APP_ID = "6826124052"
+ASC_KEY_ID = "FG6L2LRHNA"
+ASC_ISSUER_ID = "dae00558-f2fb-46bd-924c-d0531e89e6d0"
+ASC_KEY_PATH = "{{env.HOME}}/.appstoreconnect/private_keys/AuthKey_FG6L2LRHNA.p8"
 
 [tasks."android:build"]
 description = "Build the Android app (debug APK, no Android Studio needed)"
@@ -89,6 +96,14 @@ run = "bun scripts/release.ts status"
 description = "Set both app versions to <x.y.z> and start releases/<x.y.z>.yml (the release PR)"
 run = "bun scripts/release.ts bump"
 
+[tasks."release:testflight"]
+description = "Set TestFlight What to Test (RO + EN) on the build uploaded from tag v<x.y.z>"
+run = "bun scripts/release.ts testflight"
+
+[tasks."release:submit"]
+description = "Stage App Store version <x.y.z> (What's New, build, phased release) and dry-run the review submission; --confirm submits"
+run = "bun scripts/release.ts submit"
+
 [tasks."release:notes"]
 description = "Print a version's notes for one surface from releases/<version>.yml: <version> <appstore|play|testflight> <ro|en>, or <version> github"
 run = "bun scripts/release-notes.ts"
@@ -166,13 +181,15 @@ run = """
 set -eo pipefail
 xcodegen generate --quiet
 BUILD=$(git rev-list --count HEAD)
+# the API key signs in to App Store Connect, so uploads don't depend on an Xcode account session
+AUTH="-authenticationKeyPath $ASC_KEY_PATH -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
 ARCHIVE="$HOME/Library/Developer/Xcode/Archives/$(date +%Y-%m-%d)/Busu $BUILD.xcarchive"
 echo "archiving build $BUILD"
 xcodebuild -project Busu.xcodeproj -scheme Busu -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
-  CURRENT_PROJECT_VERSION="$BUILD" -allowProvisioningUpdates archive | xcbeautify --quieter
+  CURRENT_PROJECT_VERSION="$BUILD" -allowProvisioningUpdates $AUTH archive | xcbeautify --quieter
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist ExportOptions.plist \
-  -exportPath .build-export -allowProvisioningUpdates | xcbeautify --quieter
+  -exportPath .build-export -allowProvisioningUpdates $AUTH | xcbeautify --quieter
 echo "uploaded build $BUILD, archive kept in Organizer: $ARCHIVE"
 # crash symbolication in Sentry; the token lives in ~/.sentryclirc (`bunx @sentry/cli login`)
 bunx @sentry/cli debug-files upload --org mihais-org-c0 --project busu-ios "$ARCHIVE/dSYMs"

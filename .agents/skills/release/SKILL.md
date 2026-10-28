@@ -100,14 +100,16 @@ Remove the worktree once the upload is done.
 
 ## 7. TestFlight and submission
 
-These are App Store Connect clicks until the API key lands (phase 5 of the plan). Hand Mihai the exact text:
+These go through the App Store Connect API: the `asc` CLI with the team key "busu-release", set up in mise. `asc status --app $ASC_APP_ID` shows where everything stands. On a new Mac, put the `.p8` from 1Password ("App Store Connect API key (busu-release)", Dev vault) at `$ASC_KEY_PATH`, then run `asc auth login --name busu --key-id $ASC_KEY_ID --issuer-id $ASC_ISSUER_ID --private-key $ASC_KEY_PATH`.
 
-- **TestFlight:** add the build to the internal group. What to Test comes from `mise run release:notes x.y.0 testflight ro` / `en`.
-- ⛔ **Submit:** create version x.y.0 and paste What's New from `release:notes x.y.0 appstore ro` / `en`. Then attach the build, set the 7-day phased release, choose manual or automatic release, and submit for review. The store listing copy itself lives in `assets/app-store/listing.md`.
+- **TestFlight:** `mise run release:testflight x.y.0` sets What to Test (RO + EN) on the tag's build. The build is the one whose number is the tag's commit count, so the upload has to finish processing first. The internal group "Me" gets every build by itself.
+- **Stage the submission:** `mise run release:submit x.y.0`. It creates the App Store version, copying description, keywords and URLs from the previous one, with manual release. Then it sets What's New in RO and EN, attaches the build, turns on the 7-day phased release, and runs a dry-run review submission. Show Mihai what it printed.
+- ⛔ **Submit:** `mise run release:submit x.y.0 --confirm`.
+- **Listing copy and screenshots** still live in `assets/app-store/listing.md` and App Store Connect. Change them there when a release needs it.
 
 ## 8. After approval
 
-- ⛔ **Release** it, unless Mihai chose automatic release.
+- ⛔ **Release** it: `asc versions release --version-id <id> --confirm` (the id is in `asc status --app $ASC_APP_ID`). The phased release then rolls it out over 7 days. `asc versions phased-release update --id <id> --state PAUSED` pauses it if crashes show up in Sentry.
 - Open a PR `chore(release): x.y.0 is live` that sets `released: <date>` in `releases/x.y.0.yml`. Merging it deploys the landing, which puts the version on `/changelog`.
 - **Forced update:** only if this release must block older builds, raise `minVersion` with the `app-status` skill.
 - Close out:
