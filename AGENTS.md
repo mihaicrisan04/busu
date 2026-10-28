@@ -19,7 +19,7 @@ apps/admin          (future) Next.js admin over Convex
 bun install                  # all JS workspaces (bun, NEVER npm/pnpm/yarn)
 bun dev                      # turbo: landing + convex dev
 mise run check               # lint + typecheck — run before ending any JS/TS coding task
-mise run landing:deploy      # manual vercel prod deploy of apps/landing — only when asked
+mise run landing:deploy      # manual vercel prod deploy of apps/landing — only when asked (merges to main deploy it already)
 mise run release:status      # what's unreleased, and whether backend/landing/notes are ready (release skill)
 mise run app:status          # forced-update / maintenance switch (status.json); app:maintenance, app:min-version edit it — docs/app-status.md
 mise run store:render        # compose App Store screenshots into assets/app-store/{ro,en} (store:preview to iterate)
@@ -56,7 +56,7 @@ Reference docs in `.claude/docs/`: `stack-decisions.md` (why Clerk/Polar/XcodeGe
 
 - **Plans-first**: research → plan md in `.claude/plans/` → implement later, possibly in another session (see `working-with-plans`).
 - **Branches/PRs**: trunk-based — branches `mihai/short-kebab-slug`, PRs target `main` and are squash-merged; releases live on `release/x.y` branches and `vx.y.z` tags. PR and commit titles are conventional, plain language: `fix(ios): favourites no longer jump when a bus arrives`. PR bodies end with the model and harness that did the work (this repo opts in); commits never mention AI. Linear (team `BUS`) is not in use yet — skip ticket refs until it is.
-- **Deploys**: merge to `main` deploys dev; prod is a manual workflow run on Mihai's say-so. Flow, secrets and restore: `infra/README.md`; rules: `.claude/rules/deploys.md`.
+- **Deploys**: merge to `main` deploys the dev backend and the landing site (busu-cluj.app ships from `main`); prod backend is a manual workflow run on Mihai's say-so. Flow, secrets and restore: `infra/README.md`; rules: `.claude/rules/deploys.md`.
 - **bun everywhere** for JS. Stage `package.json` + `bun.lock` together.
 - `convex/_generated` is committed; refresh via `bunx convex dev`/`codegen`.
 - Lint is biome (`bun run lint`); typecheck via turbo (`bun run typecheck`).

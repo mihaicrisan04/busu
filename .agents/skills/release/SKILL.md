@@ -94,7 +94,7 @@ cd ~/.t3/worktrees/busu-cluj/release-vx.y.0 && mise run worktree:setup
   - It uploads to App Store Connect with build number = commit count, and sends the dSYMs to Sentry.
   - "Invalid Signature" means the local Apple Distribution identity is missing (memory `ios-distribution-signing`).
 - **Android:** `mise run android:bundle` needs `apps/android/keystore.properties` (not on this Mac yet). Play access is still blocked (`review/google-play-release.md`), so skip it until then and say so.
-- **Landing** ⛔: `mise run landing:deploy` from this worktree. It ships `status.json` as committed on the tag (check it with `mise run app:status` first). The changelog still hides x.y.0, because `released` is null.
+- **Landing** needs nothing here. It deploys from `main` whenever a merge touches `apps/landing/**` or `releases/**` (`landing-deploy.yml`). The release PR's notes are already live, hidden, because `released` is null.
 
 Remove the worktree once the upload is done.
 
@@ -108,7 +108,7 @@ These are App Store Connect clicks until the API key lands (phase 5 of the plan)
 ## 8. After approval
 
 - ⛔ **Release** it, unless Mihai chose automatic release.
-- Open a PR `chore(release): x.y.0 is live` that sets `released: <date>` in `releases/x.y.0.yml`. After it merges, a landing deploy from `main` (⛔) puts it on `/changelog`.
+- Open a PR `chore(release): x.y.0 is live` that sets `released: <date>` in `releases/x.y.0.yml`. Merging it deploys the landing, which puts the version on `/changelog`.
 - **Forced update:** only if this release must block older builds, raise `minVersion` with the `app-status` skill.
 - Close out:
   - the log in `release-x.y.md`, then move it to `.claude/docs/shipped/`;

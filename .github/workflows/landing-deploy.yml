@@ -1,0 +1,44 @@
+name: Landing deploy
+
+# busu-cluj.app ships from main: a merge that touches the site, the release notes or status.json deploys it.
+# Built here and uploaded prebuilt, since the changelog reads releases/ outside apps/landing.
+# mise run landing:deploy stays as the manual path (maintenance windows, a retry).
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/landing/**
+      - releases/**
+      - .github/workflows/landing-deploy.yml
+  workflow_dispatch:
+
+concurrency:
+  group: landing-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy busu-cluj.app
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    defaults:
+      run:
+        working-directory: apps/landing
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bunx vercel@63 pull --yes --environment=production --token "$VERCEL_TOKEN"
+      - run: bunx vercel@63 build --prod --token "$VERCEL_TOKEN"
+      - run: bunx vercel@63 deploy --prebuilt --prod --token "$VERCEL_TOKEN" | tee "$RUNNER_TEMP/url"
+      - name: Check the site and status.json answer
+        run: |
+          echo "deployed $(cat "$RUNNER_TEMP/url") from ${GITHUB_SHA::8}" >> "$GITHUB_STEP_SUMMARY"
+          curl --fail --silent --show-error --location --max-time 10 https://busu-cluj.app/status.json

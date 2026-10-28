@@ -29,7 +29,7 @@ mise run app:status
 mise run app:maintenance on ["ro message"] [HH:MM | ISO 8601] [--en "en message"]
 mise run app:maintenance off
 mise run app:min-version <ios|android> <x.y.z>
-mise run landing:deploy          # makes the change live
+mise run landing:deploy          # makes the change live now (a merge to main also deploys it)
 ```
 
 `HH:MM` is the next such time in Cluj. A missing message in either language
@@ -43,7 +43,7 @@ shows that language's generic line.
 3. Run the migration or take Convex down.
 4. When Convex is back and healthy: `mise run app:maintenance off`, then
    `mise run landing:deploy`. Open apps lift the screen within about a minute.
-5. Commit the `status.json` change so the next landing deploy doesn't undo it.
+5. If the window outlasts the session, commit the `status.json` change to `main`: every landing merge redeploys `main`'s copy (`landing-deploy.yml`) and would undo it.
 
 ## Testing
 

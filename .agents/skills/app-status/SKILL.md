@@ -25,7 +25,8 @@ Both apps read `https://busu-cluj.app/status.json`. The file is served by Vercel
 ## Ground rules
 
 - **Mihai asking for it is the approval.** "Put Busu in maintenance" (or "take it out", or "require 1.2.0 on iOS") covers the edit and the `landing:deploy` that goes with it. Anything else still needs its own approval: a Convex deploy, the migration itself, merging.
-- **Deploy from a clean checkout of `origin/main`.** `landing:deploy` runs `vercel deploy --prod` on the checkout it's in, and ships the **whole site** from it. Deploying from a feature branch or a dirty tree ships that work too. Use a throwaway detached worktree:
+- **`main` is what's live.** Every merge that touches `apps/landing/**` or `releases/**` redeploys the site from `main` (`landing-deploy.yml`), `status.json` included. A switch flipped only by hand therefore lasts until the next landing merge.
+- **Deploy from a clean checkout of `origin/main`.** `landing:deploy` builds the checkout it's in and ships the **whole site** from it. Deploying from a feature branch or a dirty tree ships that work too. Use a throwaway detached worktree:
   ```bash
   git fetch origin && git worktree add --detach ~/.t3/worktrees/busu-cluj/status origin/main
   cd ~/.t3/worktrees/busu-cluj/status && mise run worktree:setup
@@ -53,7 +54,7 @@ Both apps read `https://busu-cluj.app/status.json`. The file is served by Vercel
    mise run landing:deploy
    ```
    Open apps lift the screen within about a minute.
-5. **Nothing to commit** when on and off happened in the same window: the file is back where it started. If the window stays open across sessions, open a `chore(landing): …` PR with the change. Otherwise the next landing deploy from `main` silently ends maintenance.
+5. **Nothing to commit** when on and off happened in the same window: the file is back where it started. If the window stays open longer, open a `chore(landing): …` PR with the change right away, and hold other landing merges until it's in. Otherwise the next landing merge silently ends maintenance.
 
 ## Forced update (minVersion)
 
