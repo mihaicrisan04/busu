@@ -130,6 +130,7 @@ fun RouteSheet(
     onDirectionChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
     onShowMap: (() -> Unit)? = null,
+    isPeeking: Boolean = false,
 ) {
     var selectedStop by remember(selection.routeId) { mutableStateOf<PlainStopWithTime?>(null) }
     var currentDirection by remember(selection.routeId) { mutableIntStateOf(initialDirection) }
@@ -241,7 +242,8 @@ fun RouteSheet(
             }
             // qualified: the enclosing Column's scoped overload would win otherwise
             androidx.compose.animation.AnimatedVisibility(
-                visible = selectedStop == null,
+                // the peek detent only has room for the header and ticket tiles
+                visible = selectedStop == null && !isPeeking,
                 enter = fadeIn(DS.Motion.fade()),
                 exit = fadeOut(DS.Motion.fade()),
                 modifier = Modifier.align(Alignment.BottomCenter),
