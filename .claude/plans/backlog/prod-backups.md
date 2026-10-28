@@ -36,3 +36,8 @@ Nightly off-box backups of the self-hosted prod Convex deployment. The "Operatio
 - `.claude/plans/active/self-hosted-convex-migration.md` → Operations
 - Audit: `.claude/scratch/audit-2026-09-25/05-backend.md` finding #5
 - Any command against prod needs explicit user approval (AGENTS.md safety)
+
+## Design (2026-10-28)
+
+The ranked design, with the Better Stack heartbeat and the monthly restore drill into dev, is section 8 of [`convex-db-bloat-investigation.md`](../../docs/shipped/convex-db-bloat-investigation.md). Short version: nightly `convex export` of prod pulled by mihais-box over the tailnet, validated with `infra/convex/export-manifest.py`, encrypted with restic to Cloudflare R2, heartbeat after both copies succeed. Waitlist is 7 rows today. Prod's old volume is gone, so the export is the only copy of that data besides the live DB.
+

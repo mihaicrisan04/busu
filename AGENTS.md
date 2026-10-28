@@ -33,6 +33,7 @@ mise run android:test        # Android unit tests
 mise run android:run         # install + launch on the running emulator (android:emulator boots one)
 mise run worktree:setup      # fresh git worktree: bun install + xcodegen + copy .env files
 cd packages/backend && bunx convex dev   # backend alone
+gh workflow run backend-deploy.yml --ref main -f target=prod   # prod backend deploy — only when Mihai says so (merging to main deploys dev)
 ```
 
 ## Skills (Claude Code: load the relevant one before working)
@@ -53,6 +54,7 @@ Reference docs in `.claude/docs/`: `stack-decisions.md` (why Clerk/Polar/XcodeGe
 
 - **Plans-first**: research → plan md in `.claude/plans/` → implement later, possibly in another session (see `working-with-plans`).
 - **Branches/PRs**: trunk-based — branches `mihai/short-kebab-slug`, PRs target `main` and are squash-merged; releases live on `release/x.y` branches and `vx.y.z` tags. PR and commit titles are conventional, plain language: `fix(ios): favourites no longer jump when a bus arrives`. PR bodies end with the model and harness that did the work (this repo opts in); commits never mention AI. Linear (team `BUS`) is not in use yet — skip ticket refs until it is.
+- **Deploys**: merge to `main` deploys dev; prod is a manual workflow run on Mihai's say-so. Flow, secrets and restore: `infra/README.md`; rules: `.claude/rules/deploys.md`.
 - **bun everywhere** for JS. Stage `package.json` + `bun.lock` together.
 - `convex/_generated` is committed; refresh via `bunx convex dev`/`codegen`.
 - Lint is biome (`bun run lint`); typecheck via turbo (`bun run typecheck`).
@@ -73,6 +75,6 @@ The most common gap here is a change that works where it was tested and is missi
 
 ## Safety — NEVER without explicit user approval
 
-- `convex deploy`, `convex env set`, `convex run` against **prod**, or any data-mutating one-offs
+- `convex deploy`, `convex env set`, `convex run` against **prod** (including the prod deploy workflow), or any data-mutating one-offs
 - deleting/regenerating Clerk/Polar/Tranzy API keys
 - Never read `.env*` or secret files — list variable names only (`grep -o '^[A-Z_]*'`), ask for values. (Also enforced by `.claude/hooks/guard.py` for Claude Code.)
