@@ -1,6 +1,6 @@
 # Release pipeline and release practices
 
-> **Status:** in-progress (phases 1, 3, 4 in review as #93, #94, #95; phase 5 needs the App Store Connect API key from Mihai) · **Updated:** 2026-10-28
+> **Status:** in-progress (phases 1, 3, 4, 5, 9 in review as #93, #94, #95, #97, #96, merge in that order: #93 → #94 → #95 → #96 → #97; next: D5 versioning, then nightly TestFlight + release.yml) · **Updated:** 2026-10-28
 
 ## Goal
 
@@ -303,11 +303,11 @@ Alternative considered: notes generated purely from conventional PR titles. Reje
 2. ~~xcstrings merge driver~~ (dropped, D7).
 3. ✅ **#94 — Release notes as code** (D6): collection + schema, `release:notes`, the changelog page in RO and EN, migrating 1.0/1.1, slimming `listing.md`. *M, low.*
 4. ✅ **#95 — `release` skill v0** + `release:status` / `release:bump`, using local scripts. Update `busu-cluj-conventions` → Releases, plus a `release-x.y.md` template. 1.2 can ship on this alone. *S, low.*
-5. **App Store Connect API**: Team key with the App Manager role (1Password `busu` + a GitHub env secret); `ios:archive` uploads with the key; `asc` in mise; `release:testflight` and `release:submit`; verify the What's New and phased-release calls. *M, med.*
+5. ✅ **#97 — App Store Connect API** (team key `busu-release` FG6L2LRHNA created 2026-10-28, keychain profile `busu`; GitHub secrets turned out unnecessary because the release jobs run on the Mac): Team key with the App Manager role (1Password `busu` + a GitHub env secret); `ios:archive` uploads with the key; `asc` in mise; `release:testflight` and `release:submit`; verify the What's New and phased-release calls. *M, med.*
 6. ~~Mac runner + iOS CI~~ (folded into phase 1).
 7. **Versioning** (if D5-B): `scripts/version.sh`, mise tasks, Gradle, removing the hard-coded versions. *S, low–med.*
 8. **Nightly TestFlight + `release.yml`** (D8-B): a cron at 03:00 Europe/Bucharest that builds only if `main` moved since the last nightly, plus `workflow_dispatch`; the tag workflow with build reuse. Each upload is tagged `builds/ios/<n>`, like Wikipedia's `alphas/N`. Optional `preview:ios` label for branch builds, one-shot as in t3code. *M, med.*
-9. **Landing CD** (D4-A): `landing.yml`, a guard on `landing:deploy`, `app-status` skill + `docs/app-status.md` updated for "status ships on merge", optional `app-status.yml`. *S, low.*
+9. ✅ **#96 — Landing CD** (D4-A; `VERCEL_TOKEN` secret + `VERCEL_ORG_ID`/`VERCEL_PROJECT_ID` vars in the `production` env; `landing:deploy` now builds locally because `releases/` sits outside `apps/landing`): `landing.yml`, a guard on `landing:deploy`, `app-status` skill + `docs/app-status.md` updated for "status ships on merge", optional `app-status.yml`. *S, low.*
 10. **Play** (blocked on the Play Console): GPP, keystore and service-account secrets, internal track from tags, promotion, notes from the file (≤ 500). *M, med.*
 
 Phases 1–4 are independent of each other and cheap. Doing them before 1.2 removes most of the pain from this release. 5–9 can follow over the next release cycle.
