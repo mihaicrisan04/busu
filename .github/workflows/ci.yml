@@ -1,8 +1,9 @@
 name: CI
 
 # Checks every PR runs before it merges, path-filtered so a change only pays for what it touched.
-# Linux jobs run on GitHub (inside the free allowance); iOS runs on Mihai's MacBook (label busu-mac),
-# which is free and already holds the signing identity. `ci` is the one required check.
+# JS and the strings check run on GitHub's Linux runners (inside the free allowance). iOS and Android run
+# on Mihai's MacBook (label busu-mac, two runner instances so they go in parallel) through the same mise
+# tasks as local work, with warm caches. `ci` is the one required check.
 on:
   pull_request:
   push:
@@ -47,12 +48,13 @@ jobs:
             android:
               - *shared
               - apps/android/**
+              - mise.toml
               - scripts/check-permissions.ts
               - docs/compliance/permissions.json
             ios:
               - *shared
               - apps/ios/**
-              - mise.toml # the ios job runs through mise run ios:test; the others don't use mise
+              - mise.toml # the app jobs run through mise tasks
             apps:
               - *shared
               - apps/ios/**
@@ -98,22 +100,16 @@ jobs:
     name: Android build, unit tests, permissions
     needs: changes
     if: needs.changes.outputs.android == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, busu-mac]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0 # versionCode is the commit count
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@v5
-      - run: ./gradlew --console=plain :app:assembleDebug :app:testDebugUnitTest
-        working-directory: apps/android
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: package.json
+          clean: false # keeps the gradle build dirs for incremental builds
+      - run: mise install
+      - run: mise run android:build
+      - run: mise run android:test
       - run: bun scripts/check-permissions.ts android
 
   ios:
@@ -129,6 +125,9 @@ jobs:
           clean: false
       - run: mise install
       - run: mise run ios:test
+        env:
+          # one simulator per runner instance, so two ios jobs never share a device
+          BUSU_TEST_SIMULATOR: Busu Tests ${{ runner.name }}
 
   ci:
     name: ci

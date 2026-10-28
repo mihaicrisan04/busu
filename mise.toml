@@ -125,15 +125,16 @@ xcodebuild -project Busu.xcodeproj -scheme Busu \
 """
 
 [tasks."ios:test"]
-description = "Run the unit tests on a dedicated simulator (Busu Tests), so the one you're using is left alone"
+description = "Run the unit tests on a dedicated simulator (Busu Tests, or $BUSU_TEST_SIMULATOR), so the one you're using is left alone"
 dir = "{{config_root}}/apps/ios"
 run = '''
 set -eo pipefail
 xcodegen generate --quiet
-UDID=$(xcrun simctl list devices available | sed -nE 's/^ *Busu Tests \(([-0-9A-F]+)\).*/\1/p' | head -1)
+SIM="${BUSU_TEST_SIMULATOR:-Busu Tests}"
+UDID=$(xcrun simctl list devices available | sed -nE "s/^ *$SIM \(([-0-9A-F]+)\).*/\1/p" | head -1)
 if [ -z "$UDID" ]; then
   TYPE=$(xcrun simctl list devicetypes | sed -nE 's/^iPhone ([0-9]+) \((.*)\)$/\1 \2/p' | sort -n | tail -1 | cut -d' ' -f2)
-  UDID=$(xcrun simctl create "Busu Tests" "$TYPE")
+  UDID=$(xcrun simctl create "$SIM" "$TYPE")
 fi
 xcodebuild -project Busu.xcodeproj -scheme Busu \
   -destination "id=$UDID" \
