@@ -17,6 +17,18 @@ const ALLOWANCE_MS: Record<RealtimeJob, number> = {
 };
 const RECENT_FAILURE_MS = 10 * 60_000;
 
+// Better Stack heartbeat: pinged only when nothing is stale, so a dead backend,
+// a dead cron and a stalled feed all end the same way, as a missed ping.
+async function pingHeartbeat() {
+  const url = process.env.HEARTBEAT_URL;
+  if (!url) return;
+  try {
+    await fetch(url, { signal: AbortSignal.timeout(3_000) });
+  } catch (error) {
+    console.error("heartbeat ping failed:", error);
+  }
+}
+
 export const staleJobs = internalQuery({
   args: {},
   handler: async (ctx): Promise<string[]> => {
@@ -45,6 +57,7 @@ export const check = internalAction({
     const stale = await ctx.runQuery(internal.realtimeHealth.staleJobs, {});
     if (stale.length > 0) console.warn("realtime jobs not running:", stale);
     if (scheduled) {
+      if (stale.length === 0) await pingHeartbeat();
       await sendCheckIn({
         check_in_id: newId(),
         monitor_slug: "realtime-health",

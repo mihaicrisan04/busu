@@ -440,6 +440,21 @@ describe("realtime-health", () => {
     ]);
   });
 
+  test("pings the heartbeat while healthy and stops when a job is stale", async () => {
+    vi.stubEnv("HEARTBEAT_URL", "https://heartbeat.test/ping");
+    const t = newTest();
+    const sentry = stubFetch(() => json([]));
+    const start = Date.now();
+    await check(t);
+    expect(sentry.upstreamCalls).toEqual(["https://heartbeat.test/ping"]);
+
+    await t.mutation(api.activity.heartbeat, {});
+    vi.setSystemTime(start + 4 * 60_000);
+    await t.mutation(api.activity.heartbeat, {});
+    expect(await check(t)).toEqual(["sync-vehicles"]);
+    expect(sentry.upstreamCalls).toHaveLength(1);
+  });
+
   test("errors when clients are active but a job stopped producing", async () => {
     const t = newTest();
     const sentry = stubFetch(() => json([]));
