@@ -1,6 +1,8 @@
 name: Landing deploy
 
 # busu-cluj.app ships from main: a merge that touches the site, the release notes or status.json deploys it.
+# It also rebuilds every Monday, an hour after the 04:00 UTC sync-schedules scrape, because the /orar
+# timetables and route maps are read from prod Convex and Mapbox at build time.
 # Built here and uploaded prebuilt, since the changelog reads releases/ outside apps/landing.
 # mise run landing:deploy stays as the manual path (maintenance windows, a retry).
 on:
@@ -10,6 +12,8 @@ on:
       - apps/landing/**
       - releases/**
       - .github/workflows/landing-deploy.yml
+  schedule:
+    - cron: "0 5 * * 1"
   workflow_dispatch:
 
 concurrency:
