@@ -1,8 +1,18 @@
 // Release helpers behind the `release` skill (.agents/skills/release/SKILL.md).
 //   bun scripts/release.ts status           what's unreleased and what has to ship with it
 //   bun scripts/release.ts bump <x.y.z>     set both app versions and start releases/<x.y.z>.yml
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+//   bun scripts/release.ts testflight <x.y.z>            What to Test on the tag's build
+//   bun scripts/release.ts submit <x.y.z> [--confirm]    version, What's New, build, phased release; review with --confirm
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { $ } from "bun";
+import {
+  appStoreText,
+  type Locale,
+  type ReleaseNotes,
+  testFlightText,
+} from "../apps/landing/src/release-notes";
 
 const IOS_PROJECT = "apps/ios/project.yml";
 const ANDROID_GRADLE = "apps/android/app/build.gradle.kts";
@@ -113,6 +123,209 @@ async function status() {
   );
 }
 
+// App Store Connect, through the asc CLI (auth: the "busu" key profile in the keychain).
+// asc picks the app from ASC_APP_ID in mise.toml [env], so run these through mise.
+const STORE_LOCALES: Record<Locale, string> = { ro: "ro", en: "en-US" };
+// states where a version can still change and be (re)submitted
+const EDITABLE_STATES = new Set([
+  "PREPARE_FOR_SUBMISSION",
+  "DEVELOPER_REJECTED",
+  "REJECTED",
+  "METADATA_REJECTED",
+]);
+
+async function asc(...args: string[]) {
+  const result = await $`asc ${args} --output json`.quiet().nothrow();
+  if (result.exitCode !== 0)
+    throw new Error(
+      `asc ${args.slice(0, 3).join(" ")}: ${result.stderr.toString().trim()}`,
+    );
+  const out = result.stdout.toString().trim();
+  return out ? JSON.parse(out) : null;
+}
+
+// asc reads @file: for flag values, which keeps multi-line notes (and any "@") intact
+const textFile = (text: string) => {
+  const path = join(mkdtempSync(join(tmpdir(), "busu-notes-")), "notes.txt");
+  writeFileSync(path, text);
+  return `@file:${path}`;
+};
+
+const releaseNotes = (version: string) =>
+  Bun.YAML.parse(
+    readFileSync(`releases/${version}.yml`, "utf8"),
+  ) as ReleaseNotes;
+
+// the build uploaded from tag v<version>: its build number is the tag's commit count
+async function tagBuild(version: string) {
+  const buildNumber = await git("rev-list", "--count", `v${version}`);
+  if (!buildNumber) throw new Error(`no tag v${version}`);
+  const { data } = await asc(
+    "builds",
+    "list",
+    "--version",
+    version,
+    "--build-number",
+    buildNumber,
+  );
+  const build = data?.[0];
+  if (!build)
+    throw new Error(
+      `build ${buildNumber} of ${version} isn't in App Store Connect: run mise run ios:archive from the tag`,
+    );
+  if (build.attributes.processingState !== "VALID")
+    throw new Error(
+      `build ${buildNumber} is ${build.attributes.processingState}: wait for Apple's processing`,
+    );
+  return { id: build.id as string, buildNumber };
+}
+
+async function testflight(version: string) {
+  const release = releaseNotes(version);
+  const build = await tagBuild(version);
+  const existing = await asc(
+    "builds",
+    "test-notes",
+    "list",
+    "--build-id",
+    build.id,
+  );
+  const locales = new Set(
+    existing.data.map(
+      (note: { attributes: { locale: string } }) => note.attributes.locale,
+    ),
+  );
+  for (const [locale, storeLocale] of Object.entries(STORE_LOCALES) as [
+    Locale,
+    string,
+  ][]) {
+    const action = locales.has(storeLocale) ? "update" : "create";
+    await asc(
+      "builds",
+      "test-notes",
+      action,
+      "--build-id",
+      build.id,
+      "--locale",
+      storeLocale,
+      "--whats-new",
+      textFile(testFlightText(release, locale)),
+    );
+  }
+  console.log(
+    `build ${build.buildNumber}: What to Test set in ro and en-US. The internal group "Me" gets every build by itself.`,
+  );
+}
+
+async function submit(version: string, confirm: boolean) {
+  const release = releaseNotes(version);
+  const build = await tagBuild(version);
+  const versions = (
+    await asc("versions", "list", "--platform", "IOS", "--paginate")
+  ).data as {
+    id: string;
+    attributes: {
+      versionString: string;
+      createdDate: string;
+      appStoreState: string;
+      releaseType: string;
+    };
+  }[];
+  let current = versions.find((v) => v.attributes.versionString === version);
+  if (!current) {
+    const previous = versions.sort((a, b) =>
+      b.attributes.createdDate.localeCompare(a.attributes.createdDate),
+    )[0];
+    // description, keywords and URLs carry over; What's New is this release's own
+    await asc(
+      "versions",
+      "create",
+      "--version",
+      version,
+      "--platform",
+      "IOS",
+      "--release-type",
+      "MANUAL",
+      "--copy-metadata-from",
+      previous.attributes.versionString,
+      "--exclude-fields",
+      "whatsNew",
+    );
+    current = (
+      await asc("versions", "list", "--platform", "IOS", "--version", version)
+    ).data[0];
+  }
+  if (!current) throw new Error(`App Store version ${version} wasn't created`);
+  const { appStoreState, releaseType } = current.attributes;
+  if (!EDITABLE_STATES.has(appStoreState))
+    throw new Error(
+      `version ${version} is ${appStoreState}: it can't take a new submission`,
+    );
+  console.log(
+    `version ${version}: ${appStoreState}, release type ${releaseType}`,
+  );
+
+  for (const [locale, storeLocale] of Object.entries(STORE_LOCALES) as [
+    Locale,
+    string,
+  ][]) {
+    await asc(
+      "localizations",
+      "update",
+      "--version",
+      current.id,
+      "--locale",
+      storeLocale,
+      "--whats-new",
+      textFile(appStoreText(release, locale)),
+    );
+  }
+  console.log("What's New set in ro and en-US");
+
+  await asc(
+    "versions",
+    "attach-build",
+    "--version-id",
+    current.id,
+    "--build-id",
+    build.id,
+  );
+  console.log(`build ${build.buildNumber} attached`);
+
+  const phased = await asc(
+    "versions",
+    "phased-release",
+    "view",
+    "--version-id",
+    current.id,
+  );
+  if (!phased?.data)
+    await asc(
+      "versions",
+      "phased-release",
+      "create",
+      "--version-id",
+      current.id,
+    );
+  console.log("phased release over 7 days is on");
+
+  const review = await asc(
+    "review",
+    "submit",
+    "--version-id",
+    current.id,
+    "--build-id",
+    build.id,
+    confirm ? "--confirm" : "--dry-run",
+  );
+  console.log(
+    confirm
+      ? "submitted for review"
+      : "dry run, nothing submitted. Rerun with --confirm on Mihai's go:",
+  );
+  console.log(JSON.stringify(review, null, 2));
+}
+
 function bump(version: string) {
   if (!/^\d+\.\d+\.\d+$/.test(version))
     throw new Error(`"${version}" is not x.y.z`);
@@ -141,10 +354,15 @@ function bump(version: string) {
   console.log(`ios and android are at ${version}; write the notes in ${notes}`);
 }
 
-const [command, argument] = process.argv.slice(2);
+const [command, argument, flag] = process.argv.slice(2);
 if (command === "status") await status();
 else if (command === "bump" && argument) bump(argument);
+else if (command === "testflight" && argument) await testflight(argument);
+else if (command === "submit" && argument)
+  await submit(argument, flag === "--confirm");
 else {
-  console.error("usage: bun scripts/release.ts status | bump <x.y.z>");
+  console.error(
+    "usage: bun scripts/release.ts status | bump <x.y.z> | testflight <x.y.z> | submit <x.y.z> [--confirm]",
+  );
   process.exit(2);
 }
