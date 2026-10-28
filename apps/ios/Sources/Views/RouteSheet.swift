@@ -382,9 +382,11 @@ struct RouteSheet: View {
                 }
             } label: {
                 // rebuilt per direction so the label lays out at its new size
-                // instead of resizing in place
+                // instead of resizing in place, and fades in alone so the two titles
+                // never overlap mid-flip
                 routeTitle(displayDirection, interactive: true)
                     .id(displayDirection)
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
             .tint(selection.color) // open state + picker tick in the line colour, not accent blue
             .sensoryFeedback(.selection, trigger: currentDirection)
