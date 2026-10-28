@@ -41,7 +41,7 @@ Ship `apps/android` (package `com.mihaicrisan.busucluj`, v1.0.0) on Google Play.
   - 512×512 icon, 32-bit PNG
   - 1024×500 feature graphic
   - 2–8 phone screenshots, 9:16, at least 1080px on the short side
-  - Extend `apps/store-shots` with an Android frame. It already composes the iOS set with Playwright; feed it emulator captures.
+  - Extend `apps/composer` with an Android frame. It already composes the iOS set with Playwright; feed it emulator captures.
 - [ ] Category **Maps & Navigation**, contact email `crisanmihai2004@gmail.com`, website `https://busu-cluj.app`, privacy policy URL.
 
 ## Phase 2 — Play Console declarations

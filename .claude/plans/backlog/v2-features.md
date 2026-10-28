@@ -108,7 +108,7 @@ Favouriting is a one-off per line. It doesn't need a spot in the row of most-use
 - **Edge case (real, measured 2026-10-28 on dev):** 64 of 170 routes have no timetable at all: the TE school lines, the M7x/M8x metropolitan lines, and also 2, 49, 52, 30U, 8S. Another 36 lines have weekday-only (or Sat/Sun-only) timetables. `timetableSection` renders nothing when a line has no timetable (`RouteSheet.swift:502`), so the star would vanish. Keep the Timetable title row (and star) always rendered, and show a "no published timetable" state under it (live buses still work). Days without service already have their own message. Some of the missing lines (2, 49, 52) may just be scraper code mismatches; check separately.
 - After the move the bottom toolbar holds swap direction, view on map and "Next bus".
 - Reverse state: unfavourite stays in the same spot. The onboarding page "Schedules & favourites" (`OnboardingView.swift:283`) shows a starred row, which is still accurate.
-- Store screenshots (`apps/store-shots`) show the star in the toolbar. Re-render on the next listing refresh.
+- Store screenshots (`apps/composer`) show the star in the toolbar. Re-render on the next listing refresh.
 - Effort S, risk low.
 
 ## Language switch in Settings
