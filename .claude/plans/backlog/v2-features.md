@@ -17,9 +17,30 @@ Mihai's 2026-10-28 list, investigated in code on both apps. Effort: XS < half a 
 | Move favourites inline next to the Timetable title | S | low | next release (placement decided) |
 | Loading + empty states with illustrations | M | low | next release or the one after; see `loading-empty-states.md` |
 | Widgets / Pro | L | med | the Pro update, see `monetization.md` |
+| "What's new" screen + website changelog | M | low | someday (Mihai, 2026-10-28); see below |
 | Multiple cities | XL | high | **parked, last in the backlog.** Only if Cluj gets traction and another city asks; see `multi-city.md` |
 
 The five small ones fit in one update (about 3–4 days for both apps). Loading/empty states add about 4 days including the illustrations. The locate zoom and clustering items depend on each other: zooming the locate button in today lands inside the zoom band where buses still cluster (details below).
+
+## "What's new" screen + changelog page (someday, Mihai 2026-10-28)
+
+After an update, the first launch of the new version shows what changed, with a graphic or two. The same notes live on a public changelog page on the website.
+
+- **One source for every surface.** Release notes are written once per version (RO + EN), for example as an Astro content collection at `apps/landing/src/content/changelog/<version>.md`. That one file feeds:
+  - the website page `busu-cluj.app/changelog` (and `/en/changelog`);
+  - the in-app sheet;
+  - the App Store / Play "What's New" text and the TestFlight "What to Test".
+  
+  Today the notes are hand-copied between `release-x.y.md`, App Store Connect and Play, so a single source removes that.
+- **In-app sheet:**
+  - shown once, on the first launch after the version goes up (store the last seen version);
+  - never on a fresh install, where onboarding covers it;
+  - 3–5 items, each with a small stamp illustration or a cropped screenshot, and a "See all changes" link to the website page;
+  - a "What's new" row in Settings reopens it.
+- **Bundle vs fetch:** bundle the current version's notes into the build at build time (a script turns the markdown into JSON/strings), so the sheet works offline and matches the binary. The website keeps the full history.
+- **Debug:** a Developer tools entry "Show What's new", same as the other states.
+- **Both apps,** RO + EN, landing page included.
+- Effort M (about 1 day for the website + content pipeline, ½–1 day per app), risk low. Best started at a release whose notes are worth showing, so the first sheet isn't an empty one.
 
 ## Vinerea Verde pill on the map (done on `mihai/next-release-dev`, 2026-10-28)
 
