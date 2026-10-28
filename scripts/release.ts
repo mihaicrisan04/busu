@@ -123,8 +123,8 @@ async function status() {
   );
 }
 
-// App Store Connect, through the asc CLI (auth: the "busu" key profile in the keychain)
-const APP = process.env.ASC_APP_ID ?? "6826124052";
+// App Store Connect, through the asc CLI (auth: the "busu" key profile in the keychain).
+// asc picks the app from ASC_APP_ID in mise.toml [env], so run these through mise.
 const STORE_LOCALES: Record<Locale, string> = { ro: "ro", en: "en-US" };
 // states where a version can still change and be (re)submitted
 const EDITABLE_STATES = new Set([
@@ -163,8 +163,6 @@ async function tagBuild(version: string) {
   const { data } = await asc(
     "builds",
     "list",
-    "--app",
-    APP,
     "--version",
     version,
     "--build-number",
@@ -223,15 +221,7 @@ async function submit(version: string, confirm: boolean) {
   const release = releaseNotes(version);
   const build = await tagBuild(version);
   const versions = (
-    await asc(
-      "versions",
-      "list",
-      "--app",
-      APP,
-      "--platform",
-      "IOS",
-      "--paginate",
-    )
+    await asc("versions", "list", "--platform", "IOS", "--paginate")
   ).data as {
     id: string;
     attributes: {
@@ -250,8 +240,6 @@ async function submit(version: string, confirm: boolean) {
     await asc(
       "versions",
       "create",
-      "--app",
-      APP,
       "--version",
       version,
       "--platform",
@@ -264,16 +252,7 @@ async function submit(version: string, confirm: boolean) {
       "whatsNew",
     );
     current = (
-      await asc(
-        "versions",
-        "list",
-        "--app",
-        APP,
-        "--platform",
-        "IOS",
-        "--version",
-        version,
-      )
+      await asc("versions", "list", "--platform", "IOS", "--version", version)
     ).data[0];
   }
   if (!current) throw new Error(`App Store version ${version} wasn't created`);
@@ -333,8 +312,6 @@ async function submit(version: string, confirm: boolean) {
   const review = await asc(
     "review",
     "submit",
-    "--app",
-    APP,
     "--version-id",
     current.id,
     "--build-id",
