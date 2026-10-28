@@ -592,6 +592,17 @@
         }
       }
     },
+    "Language" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limbă"
+          }
+        }
+      }
+    },
     "Light" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -882,6 +893,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deschide Mail"
+          }
+        }
+      }
+    },
+    "Opens Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deschide Setările"
           }
         }
       }

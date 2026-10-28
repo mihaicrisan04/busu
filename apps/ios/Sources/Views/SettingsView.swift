@@ -113,6 +113,13 @@ struct SettingsView: View {
             }
             .pickerStyle(.menu)
             .settingsRow()
+            Button {
+                open(UIApplication.openSettingsURLString)
+            } label: {
+                rowAction(rowLabel("globe", "Language"), value: appLanguage)
+            }
+            .accessibilityHint("Opens Settings")
+            .settingsRow()
         } header: {
             Text("Appearance")
         }
@@ -311,10 +318,16 @@ struct SettingsView: View {
     /// to the edge and makes the whole row hit-test. The accessory is
     /// decorative — hidden from VoiceOver, which reads the title (+ the
     /// Button's hint). Defaults to the "leaves the app" arrow.
-    private func rowAction(_ label: some View, accessory: String = "arrow.up.right") -> some View {
+    private func rowAction(
+        _ label: some View, value: String? = nil, accessory: String = "arrow.up.right"
+    ) -> some View {
         HStack(spacing: DS.Space.s) {
             label
             Spacer(minLength: DS.Space.s)
+            if let value {
+                Text(verbatim: value)
+                    .foregroundStyle(.secondary)
+            }
             Image(systemName: accessory)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.tertiary)
@@ -347,6 +360,13 @@ struct SettingsView: View {
                 showSupportEmail = true
             }
         }
+    }
+
+    /// The language the app runs in, named in itself ("Română", "English").
+    private var appLanguage: String {
+        let code = Bundle.main.preferredLocalizations.first ?? "en"
+        let locale = Locale(identifier: code)
+        return locale.localizedString(forLanguageCode: code)?.capitalized(with: locale) ?? code
     }
 
     private var appVersion: String {
