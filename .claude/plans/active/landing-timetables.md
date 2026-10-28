@@ -30,9 +30,10 @@ Phase 1 is built in the worktree and not yet committed:
 - `@astrojs/sitemap`, `public/robots.txt` and `src/pages/404.astro` are in
   place. There is an "Orare" link in the landing footer and a help-page
   mention (RO and EN).
-- `.github/workflows/landing-deploy.yml` deploys on Monday at 05:00 UTC and on
-  manual dispatch. **Needs** the `VERCEL_TOKEN`, `VERCEL_ORG_ID` and
-  `VERCEL_PROJECT_ID` secrets in the GitHub `production` environment.
+- Deploys use `landing-deploy.yml` from #96, which deploys `main` on every
+  landing merge. This PR adds its weekly Monday 05:00 UTC run, so new CTP
+  timetables go live without a merge. CI builds the landing with the public
+  prod Convex URL.
 - Verified: 108 lines × 2 locales build in about 3 s, and line HTML is about
   7 KB gzipped with about 2.7 KB of JS. Lighthouse mobile scores 100 in all
   four categories on `/orar/`, `/orar/25/`, `/orar/101/` and
@@ -284,8 +285,7 @@ Design contract: `docs/design.md`, plus web tokens in `apps/landing/src/styles/g
    twins. All strings go in `i18n.ts` (RO + EN).
 4. SEO plumbing: sitemap, robots, JSON-LD, per-line meta and OG images.
 5. Entry points: landing nav and footer, the help page, and the new 404 page.
-6. Rebuild workflow `.github/workflows/landing-deploy.yml` (cron +
-   dispatch, Vercel token secret). This is the first automated landing deploy.
+6. Weekly rebuild: a Monday cron on #96's `landing-deploy.yml`.
 7. Verify: build, `mise run check`, Lighthouse mobile, check a few lines against
    ctpcj.ro by hand, look at both themes and both languages on a phone-size
    viewport.
