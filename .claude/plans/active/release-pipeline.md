@@ -1,6 +1,6 @@
 # Release pipeline and release practices
 
-> **Status:** in-progress (phase 1: PR checks + Mac runner) · **Updated:** 2026-10-28
+> **Status:** in-progress (phases 1, 3, 4 in review as #93, #94, #95; phase 5 needs the App Store Connect API key from Mihai) · **Updated:** 2026-10-28
 
 ## Goal
 
@@ -228,7 +228,7 @@ Side fix, XS: point the apps' status URL at `www.busu-cluj.app` (or make the ape
 
 ### D6. Release notes as code
 
-**One file per version**, `apps/landing/src/content/releases/1.2.0.yml`, an Astro data collection validated by zod:
+**One file per version**, `releases/1.2.0.yml` at the repo root, loaded by the landing as an Astro data collection and validated by zod (`apps/landing/src/content.config.ts`, formatting shared in `apps/landing/src/release-notes.ts`):
 
 ```yaml
 version: 1.2.0
@@ -299,10 +299,10 @@ Alternative considered: notes generated purely from conventional PR titles. Reje
 
 ## Implementation phases (each one PR, in order)
 
-1. **PR CI + the Mac runner**: `ci.yml` with js, android, strings parity and permissions on ubuntu, and ios + swift lint on the `busu-mac` runner, behind one `ci` gate; then branch protection on `main` requiring `ci`. Pin `bun` in mise to `packageManager` (1.3.14). *S, low.*
+1. ✅ **#93 — PR CI + the Mac runner** (runner `mihais-macbook-pro` registered 2026-10-28, `~/actions-runner`, LaunchAgent; `.path` puts mise shims first, `.env` trusts `~/actions-runner/_work`). Swift lint stays out until a format pass and a SwiftLint config: `ci.yml` with js, android, strings parity and permissions on ubuntu, and ios + swift lint on the `busu-mac` runner, behind one `ci` gate; then branch protection on `main` requiring `ci`. Pin `bun` in mise to `packageManager` (1.3.14). *S, low.*
 2. ~~xcstrings merge driver~~ (dropped, D7).
-3. **Release notes as code** (D6): collection + schema, `release:notes`, the changelog page in RO and EN, migrating 1.0/1.1, slimming `listing.md`. *M, low.*
-4. **`release` skill v0** + `release:status` / `release:bump`, using local scripts. Update `busu-cluj-conventions` → Releases, plus a `release-x.y.md` template. 1.2 can ship on this alone. *S, low.*
+3. ✅ **#94 — Release notes as code** (D6): collection + schema, `release:notes`, the changelog page in RO and EN, migrating 1.0/1.1, slimming `listing.md`. *M, low.*
+4. ✅ **#95 — `release` skill v0** + `release:status` / `release:bump`, using local scripts. Update `busu-cluj-conventions` → Releases, plus a `release-x.y.md` template. 1.2 can ship on this alone. *S, low.*
 5. **App Store Connect API**: Team key with the App Manager role (1Password `busu` + a GitHub env secret); `ios:archive` uploads with the key; `asc` in mise; `release:testflight` and `release:submit`; verify the What's New and phased-release calls. *M, med.*
 6. ~~Mac runner + iOS CI~~ (folded into phase 1).
 7. **Versioning** (if D5-B): `scripts/version.sh`, mise tasks, Gradle, removing the hard-coded versions. *S, low–med.*
