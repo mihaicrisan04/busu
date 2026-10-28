@@ -1,0 +1,81 @@
+name: Backend deploy
+
+# Convex functions, schema and migrations (packages/backend).
+# - push to main that touches the backend: deploys dev
+# - manual run, target prod: deploys the commit dev last ran (tag deployed/dev), after approval
+# Container and compose changes are a separate flow: infra-deploy.yml.
+on:
+  push:
+    branches: [main]
+    paths:
+      - packages/backend/**
+      - package.json
+      - bun.lock
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Deployment to update
+        type: choice
+        options: [dev, prod]
+        default: dev
+      ref:
+        description: Commit to deploy. Empty means main for dev and the last dev deploy for prod.
+        required: false
+
+permissions:
+  contents: write # moves the deployed/<target> tag
+
+concurrency:
+  group: backend-deploy-${{ inputs.target || 'dev' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.target || 'dev' }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.target == 'prod' && 'production' || 'dev' }}
+    env:
+      TARGET: ${{ inputs.target || 'dev' }}
+      REF_INPUT: ${{ inputs.ref }}
+      CONVEX_SELF_HOSTED_URL: ${{ vars.CONVEX_SELF_HOSTED_URL }}
+      CONVEX_SELF_HOSTED_ADMIN_KEY: ${{ secrets.CONVEX_SELF_HOSTED_ADMIN_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Pick the commit
+        run: |
+          if [ -n "$REF_INPUT" ]; then sha=$(git rev-parse "$REF_INPUT^{commit}")
+          elif [ "$TARGET" = prod ]; then sha=$(git rev-parse "deployed/dev^{commit}")
+          else sha=$(git rev-parse origin/main)
+          fi
+          git merge-base --is-ancestor "$sha" origin/main || { echo "$sha is not on main" >&2; exit 1; }
+          git checkout --detach "$sha"
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+          echo "deploying $sha to $TARGET" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile
+
+      - name: Typecheck and test
+        working-directory: packages/backend
+        run: |
+          bun run typecheck
+          bun run test
+
+      - name: Deploy functions and schema
+        working-directory: packages/backend
+        run: bunx convex deploy --yes
+
+      - name: Check the deployment answers
+        run: curl --fail --silent --show-error --max-time 10 "$CONVEX_SELF_HOSTED_URL/version"
+
+      - name: Record what runs on ${{ inputs.target || 'dev' }}
+        run: |
+          git tag -f "deployed/$TARGET" "$SHA"
+          git push -f origin "deployed/$TARGET"

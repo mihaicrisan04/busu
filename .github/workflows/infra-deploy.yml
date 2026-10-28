@@ -1,0 +1,57 @@
+name: Infra deploy
+
+# Redeploys the Convex container from infra/convex through Dokploy.
+# Dev also redeploys by itself when infra/convex changes (Dokploy watches the path).
+# Prod never auto-deploys: a redeploy restarts the backend, so it is a manual, approved run.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Deployment to redeploy
+        type: choice
+        options: [dev, prod]
+        default: dev
+
+concurrency:
+  group: infra-deploy-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Redeploy ${{ inputs.target }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.target == 'prod' && 'production' || 'dev' }}
+    env:
+      DOKPLOY_URL: ${{ vars.DOKPLOY_URL }}
+      DOKPLOY_COMPOSE_ID: ${{ vars.DOKPLOY_COMPOSE_ID }}
+      DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+      CONVEX_SELF_HOSTED_URL: ${{ vars.CONVEX_SELF_HOSTED_URL }}
+    steps:
+      - name: Queue the Dokploy deploy
+        run: |
+          curl --fail --silent --show-error -X POST "$DOKPLOY_URL/api/compose.deploy" \
+            -H "x-api-key: $DOKPLOY_API_KEY" -H "content-type: application/json" \
+            -d "{\"composeId\":\"$DOKPLOY_COMPOSE_ID\"}"
+
+      - name: Wait for Dokploy to finish
+        run: |
+          sleep 20
+          for _ in $(seq 1 60); do
+            status=$(curl --fail --silent --show-error "$DOKPLOY_URL/api/compose.one?composeId=$DOKPLOY_COMPOSE_ID" \
+              -H "x-api-key: $DOKPLOY_API_KEY" | jq -r .composeStatus)
+            echo "dokploy: $status"
+            [ "$status" = done ] && exit 0
+            [ "$status" = error ] && exit 1
+            sleep 10
+          done
+          exit 1
+
+      - name: Check the backend answers
+        run: |
+          for _ in $(seq 1 120); do
+            curl --fail --silent --max-time 5 "$CONVEX_SELF_HOSTED_URL/version" && exit 0
+            sleep 10
+          done
+          exit 1
