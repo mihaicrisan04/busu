@@ -2,42 +2,72 @@
 
 What runs Busu's backend, as code. Plain folder, not a bun workspace.
 
-## convex
+## Convex on the vps
 
-Self-hosted Convex on `mihais-vps` (Hetzner), deployed by Dokploy as two Docker Compose apps that share [`convex/docker-compose.yml`](convex/docker-compose.yml):
+Self-hosted Convex on `mihais-vps` (Hetzner, 4 GB RAM), two Dokploy compose apps built from [`convex/docker-compose.yml`](convex/docker-compose.yml) on `main`:
 
-| Dokploy app | env | API | HTTP actions | dashboard |
-|---|---|---|---|---|
-| `busu-convex-prod-ixptzf` | prod (live users) | `api.busu-cluj.app` | `site.busu-cluj.app` | `convex.busu-cluj.app` |
-| `busu-convex-dev-2mwuia` | dev | `api.dev.busu-cluj.app` | `site.dev.busu-cluj.app` | `convex.dev.busu-cluj.app` |
+| | prod | dev |
+|---|---|---|
+| Dokploy app | `convex-prod` (environment production) | `convex-dev` (environment development) |
+| API / HTTP actions / dashboard | `api.` / `site.` / `convex.busu-cluj.app` | same under `dev.busu-cluj.app` |
+| Document history | 6 h | 1 h |
+| Size, RSS | ~150 MB, ~0.7 GiB | ~300 MB, ~0.4 GiB |
 
-Each app sets these in its Dokploy Environment tab (non-secret values in [`prod.env.example`](convex/prod.env.example) / [`dev.env.example`](convex/dev.env.example)):
+Why the history is capped: every write is a stored revision until the history window passes. The default 14 days turned 5 MB of data into a 1.5 GB file, 7 GiB of memory and a 15 minute cold start. Hours of history keep a restart at seconds.
 
-- `INSTANCE_NAME` — `busu-prod` / `busu-dev`; also prefixes the traefik router and service names
-- `BASE_DOMAIN` — `busu-cluj.app` / `dev.busu-cluj.app`; the `api.`, `site.` and `convex.` hosts hang off it
-- `INSTANCE_SECRET` — lives only in Dokploy and 1Password, never in git. Compose refuses to render without it.
-- `DOCUMENT_RETENTION_DELAY` — `3600` for dev, `21600` for prod; seconds of internal document history across all tables. This is a backend process setting, not a `convex env set` value. Compose requires an explicit value.
+## Deploying
 
-The Convex data sits in the compose project's `data` volume. Keep that volume name, or a redeploy starts from an empty database.
+| What | Trigger | Dev | Prod |
+|---|---|---|---|
+| Backend code, schema, migrations (`packages/backend`) | merge to `main` touching `packages/backend/**`, `package.json` or `bun.lock` | automatic | `gh workflow run backend-deploy.yml --ref main -f target=prod` |
+| Container, compose, retention (`infra/convex/**`) | merge to `main` | automatic (Dokploy watches the path) | `gh workflow run infra-deploy.yml --ref main -f target=prod` |
 
-To validate the dev configuration locally without loading any environment file or using real credentials:
+- Prod ships the commit dev last deployed (tag `deployed/dev`), and only commits that are on `main`. Run it before the app release that needs it.
+- Keep schema and API changes additive: released iOS and Android builds keep calling the old API.
+- A schema push checks existing data and fails the deploy if a row breaks it. A backfill is a mutation you run on dev, then on prod after the deploy.
+- Prod never auto-deploys. A container redeploy restarts the backend, which takes seconds now.
+- Environments `dev` and `production` in GitHub hold the admin key, Dokploy key and URLs. `production` only accepts runs from `main`.
+
+## Secrets
+
+Nothing secret is in git. Every item is in 1Password, tagged `busu`.
+
+| Secret | Also lives in |
+|---|---|
+| `INSTANCE_SECRET` (`Busu Convex <env> deployment`) | the Dokploy app's Environment tab. The admin key derives from it. |
+| Admin key (`Busu Convex <env> admin key`) | `~/.convex-selfhost/<env>-admin-key`, GitHub environment secret `CONVEX_SELF_HOSTED_ADMIN_KEY` |
+| Convex env vars: `TRANZY_*`, `CLERK_JWT_ISSUER_DOMAIN`, `SENTRY_*`, `HEARTBEAT_URL` (same `deployment` item) | inside each deployment. An export does not carry them, so re-apply after a fresh volume. |
+| Dokploy API key (`Dokploy API key (busu automation)`) | GitHub environment secret `DOKPLOY_API_KEY` |
+
+Per-app settings (`INSTANCE_NAME`, `BASE_DOMAIN`, `DOCUMENT_RETENTION_DELAY`) are in [`prod.env.example`](convex/prod.env.example) and [`dev.env.example`](convex/dev.env.example). Retention is a backend process setting, not a `convex env set` value.
+
+## What pages you
+
+- Better Stack heartbeat `busu prod realtime sync` (10 min + 5 min grace): the `realtime-health` cron pings it only while the sync is healthy, so a dead backend, a dead cron and a frozen vehicle feed all end as a missed ping.
+- Better Stack uptime monitors on the prod API, dev API, landing and the Dokploy panel.
+- Sentry (`busu-backend`): the `realtime-health` and per-job cron monitors, one issue per incident.
+
+## Day to day
 
 ```bash
-INSTANCE_NAME=busu-dev BASE_DOMAIN=dev.busu-cluj.app \
-  INSTANCE_SECRET=local-render-only DOCUMENT_RETENTION_DELAY=3600 \
-  docker compose --env-file /dev/null -f infra/convex/docker-compose.yml config --quiet
+ssh mihais-vps 'bash -s' < infra/convex/mem-report.sh     # RAM, swap, memory pressure, per-container RSS + swap
+packages/backend/selfhost/env.sh prod bunx convex logs    # needs ~/.convex-selfhost/prod-admin-key
 ```
 
-### status
+Alarm signs in `mem-report.sh`: memory pressure `some avg10` above 10, or swap above 80%.
 
-Not wired to Dokploy yet: both apps still run the "raw" compose stored in Dokploy's own DB. The repo now prepares shorter retention, a 30-minute healthcheck startup grace, dashboard startup independent of backend health, and the working `ghcr.io/convex` registry namespace with the existing image commits. These changes have not been applied to either server stack.
+## Restoring into a fresh deployment
 
-The older `packages/backend/selfhost/convex-{dev,prod}.yml` files carry the same settings with explicit per-environment retention; both rendered configurations must match the canonical file. The unused `ACTIONS_USER_TIMEOUT_SECS` setting was removed; the binary's actual action-timeout defaults are unchanged. Completed-job retention and container memory limits are unchanged pending separate validation.
+The 2026-10-28 cutover took about 4 minutes of downtime, and import is ~30 s for 128k documents.
 
-Follow [the recovery runbook](convex/RECOVERY.md) before applying anything. Lowering retention does not immediately compact an existing database or fix its first bloated restart. The optional [volume override](convex/recovery-volume.yml) selects an explicitly named, pre-created recovery or rollback volume; it is never part of an ordinary deploy. Keep dev on the VPS initially and validate it before scheduling prod.
+1. Export: `selfhost/env.sh prod bunx convex export --include-file-storage --path <zip>`, then `python3 infra/convex/export-manifest.py <zip>` to check it.
+2. Stop the old app, create a new Dokploy compose app from this compose (a new app means a new empty volume) with the same `INSTANCE_NAME`, `INSTANCE_SECRET` and `BASE_DOMAIN`. The old one keeps the same hosts, so only one runs.
+3. Re-apply the Convex env vars from 1Password, run the backend deploy workflow, then `bunx convex import --replace-all --yes <zip>` (`--replace-all` because table ids differ).
+4. Check `/version`, table counts against the manifest and fresh vehicles. Keep the old volume until you are sure.
 
-The later switch to git-based Dokploy deployment and Renovate needs separate dev/prod promotion controls. Do not enable prod auto-deploy or autoheal during recovery.
+## Files
 
-### Recovery status — 2026-10-28
-
-Dev backend is paused in its approved maintenance window, with its container and original volume retained. During the prod live-bus incident, Mihai approved a single prod backend restart; startup took 15 minutes 34 seconds. Both legacy realtime rescheduler jobs had failed before our server actions. An approved scoped re-arm restored fresh buses; API and three fresh websocket updates passed verification. No retention, image, volume or application deployment change has been applied remotely. Current live dev uses newer native-cron/sync-health code than this worktree; preserve that source before resuming a fresh restore. See the recovery runbook’s incident ledger.
+- `convex/docker-compose.yml`: the compose both apps use
+- `convex/mem-report.sh`: read-only memory snapshot of the vps
+- `convex/export-manifest.py`: checks an export zip and prints per-table counts and id digests
+- Measurements and the incident write-up: [`.claude/docs/shipped/convex-db-bloat-investigation.md`](../.claude/docs/shipped/convex-db-bloat-investigation.md)
