@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    " " : {
+      "shouldTranslate" : false
+    },
     "%@ doesn’t run on Saturdays" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -312,6 +315,9 @@
         }
       }
     },
+    "Backend" : {
+      "shouldTranslate" : false
+    },
     "Bus" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -378,6 +384,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Busu e la revizie"
+          }
+        }
+      }
+    },
+    "Buy a ticket" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cumpără bilet"
           }
         }
       }
@@ -594,6 +610,9 @@
         }
       }
     },
+    "Every loading, empty, night and offline state on one page." : {
+      "shouldTranslate" : false
+    },
     "Favorites" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -615,6 +634,9 @@
           }
         }
       }
+    },
+    "Filled line badge" : {
+      "shouldTranslate" : false
     },
     "Find buses near you" : {
       "extractionState" : "manual",
@@ -647,6 +669,12 @@
           }
         }
       }
+    },
+    "Force empty" : {
+      "shouldTranslate" : false
+    },
+    "Force live status" : {
+      "shouldTranslate" : false
     },
     "Free rides every Friday" : {
       "extractionState" : "manual",
@@ -702,6 +730,9 @@
         }
       }
     },
+    "Hold loading" : {
+      "shouldTranslate" : false
+    },
     "Hour" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -712,6 +743,9 @@
           }
         }
       }
+    },
+    "Illustrations" : {
+      "shouldTranslate" : false
     },
     "It runs Mon–Fri" : {
       "extractionState" : "manual",
@@ -845,6 +879,19 @@
         }
       }
     },
+    "Line page" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina liniei"
+          }
+        }
+      }
+    },
+    "Line page header shows the number on a purple tile." : {
+      "shouldTranslate" : false
+    },
     "Live buses still show on the map." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -964,6 +1011,9 @@
           }
         }
       }
+    },
+    "No arrivals at stations, favourites hidden, no line has a timetable." : {
+      "shouldTranslate" : false
     },
     "No buses approaching right now" : {
       "extractionState" : "manual",
@@ -1096,6 +1146,9 @@
         }
       }
     },
+    "On the map now, whatever the day, even if it showed today." : {
+      "shouldTranslate" : false
+    },
     "Open Settings" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1195,8 +1248,17 @@
         }
       }
     },
+    "Replay hint" : {
+      "shouldTranslate" : false
+    },
     "Replay onboarding" : {
       "extractionState" : "manual",
+      "shouldTranslate" : false
+    },
+    "Reset all" : {
+      "shouldTranslate" : false
+    },
+    "Reset location permission" : {
       "shouldTranslate" : false
     },
     "Reset the first-run flow and show it again." : {
@@ -1408,6 +1470,9 @@
         }
       }
     },
+    "Set Location to Never, then Ask Next Time, or reinstall the app." : {
+      "shouldTranslate" : false
+    },
     "Settings" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1429,6 +1494,19 @@
           }
         }
       }
+    },
+    "Show SMS and 24pay ticket shortcuts at the top of each line." : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arată scurtăturile pentru bilet prin SMS și 24pay în partea de sus a fiecărei linii."
+          }
+        }
+      }
+    },
+    "Show Vinerea Verde pill" : {
+      "shouldTranslate" : false
     },
     "Show fewer lines" : {
       "extractionState" : "manual",
@@ -1487,6 +1565,9 @@
       "extractionState" : "manual",
       "shouldTranslate" : false
     },
+    "Skeletons and the loading pill stay up after data arrives." : {
+      "shouldTranslate" : false
+    },
     "Skip" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1497,6 +1578,9 @@
           }
         }
       }
+    },
+    "State gallery" : {
+      "shouldTranslate" : false
     },
     "Stops" : {
       "extractionState" : "manual",
@@ -1580,6 +1664,9 @@
         }
       }
     },
+    "The art the empty states draw." : {
+      "shouldTranslate" : false
+    },
     "The first one leaves at %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1590,6 +1677,9 @@
           }
         }
       }
+    },
+    "The map pill, its buses and the station sheets follow it." : {
+      "shouldTranslate" : false
     },
     "The next" : {
       "extractionState" : "manual",
