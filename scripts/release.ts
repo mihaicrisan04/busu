@@ -2,6 +2,7 @@
 //   bun scripts/release.ts status           what's unreleased and what has to ship with it
 //   bun scripts/release.ts bump <x.y.z>     set both app versions (main moves to the next one right after a cut)
 //   bun scripts/release.ts testflight <x.y.z>            What to Test on the tag's build
+//   bun scripts/release.ts upload                        TestFlight build of this checkout (the iOS TestFlight workflow)
 //   bun scripts/release.ts submit <x.y.z> [--confirm]    version, What's New, build, phased release; review with --confirm
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -156,10 +157,7 @@ const releaseNotes = (version: string) =>
     readFileSync(`releases/${version}.yml`, "utf8"),
   ) as ReleaseNotes;
 
-// the build uploaded from tag v<version>: its build number is the tag's commit count
-async function tagBuild(version: string) {
-  const buildNumber = await git("rev-list", "--count", `v${version}`);
-  if (!buildNumber) throw new Error(`no tag v${version}`);
+async function findBuild(version: string, buildNumber: string) {
   const { data } = await asc(
     "builds",
     "list",
@@ -168,27 +166,37 @@ async function tagBuild(version: string) {
     "--build-number",
     buildNumber,
   );
-  const build = data?.[0];
+  return data?.[0] as
+    | { id: string; attributes: { processingState: string } }
+    | undefined;
+}
+
+// the build uploaded from tag v<version>: its build number is the tag's commit count
+async function tagBuild(version: string) {
+  const buildNumber = await git("rev-list", "--count", `v${version}`);
+  if (!buildNumber) throw new Error(`no tag v${version}`);
+  const build = await findBuild(version, buildNumber);
   if (!build)
     throw new Error(
-      `build ${buildNumber} of ${version} isn't in App Store Connect: run mise run ios:archive from the tag`,
+      `build ${buildNumber} of ${version} isn't in App Store Connect: the iOS TestFlight workflow uploads it from the tag`,
     );
   if (build.attributes.processingState !== "VALID")
     throw new Error(
       `build ${buildNumber} is ${build.attributes.processingState}: wait for Apple's processing`,
     );
-  return { id: build.id as string, buildNumber };
+  return { id: build.id, buildNumber };
 }
 
-async function testflight(version: string) {
-  const release = releaseNotes(version);
-  const build = await tagBuild(version);
+async function setWhatToTest(
+  buildId: string,
+  text: (locale: Locale) => string,
+) {
   const existing = await asc(
     "builds",
     "test-notes",
     "list",
     "--build-id",
-    build.id,
+    buildId,
   );
   const locales = new Set(
     existing.data.map(
@@ -205,15 +213,89 @@ async function testflight(version: string) {
       "test-notes",
       action,
       "--build-id",
-      build.id,
+      buildId,
       "--locale",
       storeLocale,
       "--whats-new",
-      textFile(testFlightText(release, locale)),
+      textFile(text(locale)),
+    );
+  }
+}
+
+async function testflight(version: string) {
+  const release = releaseNotes(version);
+  const build = await tagBuild(version);
+  await setWhatToTest(build.id, (locale) => testFlightText(release, locale));
+  console.log(
+    `build ${build.buildNumber}: What to Test set in ro and en-US. The internal group "Me" gets every build by itself.`,
+  );
+}
+
+// What the iOS TestFlight workflow runs: a TestFlight build of this checkout, uploaded once.
+// A commit the nightly already uploaded is reused when it gets tagged, so the release ships the build that was tested.
+async function upload() {
+  const version = versionIn(IOS_PROJECT, IOS_VERSION);
+  const buildNumber = await git("rev-list", "--count", "HEAD");
+  const tag = await git(
+    "describe",
+    "--exact-match",
+    "--tags",
+    "--match",
+    "v*",
+    "HEAD",
+  );
+  if (tag && tag !== `v${version}`)
+    throw new Error(`${tag} points at a commit whose version is ${version}`);
+
+  if (await findBuild(version, buildNumber))
+    console.log(
+      `build ${buildNumber} of ${version} is already in App Store Connect, reusing it`,
+    );
+  else if ((await $`mise run ios:archive`.nothrow()).exitCode !== 0)
+    throw new Error("ios:archive failed");
+
+  let build = await findBuild(version, buildNumber);
+  for (let wait = 0; build?.attributes.processingState !== "VALID"; wait++) {
+    const state = build?.attributes.processingState ?? "not listed yet";
+    if (state === "INVALID" || state === "FAILED")
+      throw new Error(`build ${buildNumber} is ${state} in App Store Connect`);
+    if (wait === 60)
+      throw new Error(`build ${buildNumber} is still ${state} after 30 min`);
+    console.log(
+      `build ${buildNumber}: ${state}, waiting for Apple's processing`,
+    );
+    await Bun.sleep(30_000);
+    build = await findBuild(version, buildNumber);
+  }
+
+  if (tag) {
+    const release = releaseNotes(version);
+    await setWhatToTest(build.id, (locale) => testFlightText(release, locale));
+  } else {
+    const since = await git(
+      "describe",
+      "--tags",
+      "--abbrev=0",
+      "--match",
+      "v*",
+      "HEAD",
+    );
+    const commits = await git(
+      "log",
+      "--format=- %s",
+      "--max-count=30",
+      `${since}..HEAD`,
+    );
+    const sha = await git("rev-parse", "--short", "HEAD");
+    await setWhatToTest(build.id, () =>
+      `Nightly build of main at ${sha}. Changes since ${since}:\n${commits}`.slice(
+        0,
+        4000,
+      ),
     );
   }
   console.log(
-    `build ${build.buildNumber}: What to Test set in ro and en-US. The internal group "Me" gets every build by itself.`,
+    `build ${buildNumber} of ${version} is on TestFlight${tag ? ` for ${tag}` : ""}`,
   );
 }
 
@@ -350,11 +432,12 @@ const [command, argument, flag] = process.argv.slice(2);
 if (command === "status") await status();
 else if (command === "bump" && argument) bump(argument);
 else if (command === "testflight" && argument) await testflight(argument);
+else if (command === "upload") await upload();
 else if (command === "submit" && argument)
   await submit(argument, flag === "--confirm");
 else {
   console.error(
-    "usage: bun scripts/release.ts status | bump <x.y.z> | testflight <x.y.z> | submit <x.y.z> [--confirm]",
+    "usage: bun scripts/release.ts status | bump <x.y.z> | testflight <x.y.z> | upload | submit <x.y.z> [--confirm]",
   );
   process.exit(2);
 }
