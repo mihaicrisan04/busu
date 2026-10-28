@@ -51,7 +51,7 @@ echo "emulator booting"
 """
 
 [tasks."landing:deploy"]
-description = "Deploy the landing page to production on Vercel (manual deploy from this checkout)"
+description = "Deploy the landing page from this checkout by hand (main deploys itself on merge: landing-deploy.yml)"
 dir = "{{config_root}}/apps/landing"
 # built here, not on Vercel: the changelog reads releases/ at the repo root, outside the uploaded folder
 run = "vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod"
