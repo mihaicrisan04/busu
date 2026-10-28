@@ -32,13 +32,20 @@ Read it before proposing anything.
 
 ## 2. Release PR
 
-On a branch `mihai/release-x.y.z` from `origin/main`:
+`main` already carries x.y.0: it moved there right after the previous cut (step 4). So the release PR is the notes file only. On a branch `mihai/release-x.y.z` from `origin/main`, write `releases/x.y.0.yml`:
 
-```bash
-mise run release:bump x.y.z    # MARKETING_VERSION + versionName, and a releases/x.y.z.yml skeleton
+```yaml
+version: x.y.0
+released: null            # set in step 8, when it reaches users
+platforms: [ios, android]
+notes:
+  ro:
+    - …
+  en:
+    - …
+play: { ro: "…", en: "…" }        # only when the notes are over 500 characters
+testers: { ro: "…", en: "…" }     # what TestFlight testers should try
 ```
-
-Write the notes in `releases/x.y.z.yml`. The landing build fails until they're there.
 
 - **What goes in:** user-visible changes only, 4–9 bullets per language, most noticeable first. Backend, CI and refactors stay out.
 - **Voice:** Mihai's, in the first-person singular ("îți spun", "I"). In Romanian, "reminder", never "memento"; "Busu e gratuită". RO can carry a bullet EN doesn't need (e.g. "Setările sunt acum complet în română").
@@ -48,7 +55,7 @@ Write the notes in `releases/x.y.z.yml`. The landing build fails until they're t
 
 Check with `mise run release:notes x.y.z appstore ro` (and `en`, `play`, `testflight`).
 
-Open `chore(release): x.y.0` with the notes in the body. ⛔ Mihai edits and merges.
+Open `chore(release): x.y.0 notes` with the notes in the body. Mihai edits them; merge once he's happy with them.
 
 ## 3. QA on `main`
 
@@ -69,6 +76,14 @@ git tag -a vx.y.0 <sha> -m "x.y.0" && git branch release/x.y <sha>
 git push origin vx.y.0 release/x.y
 gh release create vx.y.0 --verify-tag --title "Busu x.y.0" --notes "$(mise run -q release:notes x.y.0 github)" --generate-notes
 ```
+
+Then move `main` to the next version straight away, so builds from `main` (nightly TestFlight included) never land on a version App Store Connect has closed:
+
+```bash
+mise run release:bump x.(y+1).0   # on a branch from origin/main
+```
+
+Open `chore(release): main moves to x.(y+1).0` and merge it once CI is green.
 
 ## 5. Backend prod ⛔ (only when step 0 flagged it)
 
@@ -120,7 +135,7 @@ These go through the App Store Connect API: the `asc` CLI with the team key "bus
 
 1. Fix it on `main` first (a normal PR).
 2. Branch `mihai/release-x.y.z` from `release/x.y` and `git cherry-pick -x <main sha>`.
-3. Run `mise run release:bump x.y.z` and write the notes in `releases/x.y.z.yml`.
+3. Run `mise run release:bump x.y.z` and write the notes in `releases/x.y.z.yml` (same format as step 2).
 4. Open a PR into `release/x.y`. ⛔ Mihai merges it.
 5. Run steps 4–8 with the tag on the `release/x.y` head. The backend deploy only accepts commits on `main`, so backend fixes ship from `main` first.
 6. Port `releases/x.y.z.yml` to `main` in a small PR, so the changelog has it.

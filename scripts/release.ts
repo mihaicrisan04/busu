@@ -1,6 +1,6 @@
 // Release helpers behind the `release` skill (.agents/skills/release/SKILL.md).
 //   bun scripts/release.ts status           what's unreleased and what has to ship with it
-//   bun scripts/release.ts bump <x.y.z>     set both app versions and start releases/<x.y.z>.yml
+//   bun scripts/release.ts bump <x.y.z>     set both app versions (main moves to the next one right after a cut)
 //   bun scripts/release.ts testflight <x.y.z>            What to Test on the tag's build
 //   bun scripts/release.ts submit <x.y.z> [--confirm]    version, What's New, build, phased release; review with --confirm
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -62,8 +62,8 @@ async function status() {
   line(
     "next",
     next
-      ? `${next} (bumped, not tagged yet)`
-      : "not bumped: run release:bump <x.y.z> in the release PR",
+      ? `${next} (main's version, not tagged yet)`
+      : `main is still on ${lastVersion}: move it to the next version with release:bump`,
   );
 
   const notesFile = `releases/${next ?? lastVersion}.yml`;
@@ -343,15 +343,7 @@ function bump(version: string) {
       ),
     );
   }
-  const notes = `releases/${version}.yml`;
-  if (!existsSync(notes)) {
-    // empty notes fail the landing build until they're written
-    writeFileSync(
-      notes,
-      `version: ${version}\nreleased: null\nplatforms: [ios, android]\nnotes:\n  ro: []\n  en: []\n`,
-    );
-  }
-  console.log(`ios and android are at ${version}; write the notes in ${notes}`);
+  console.log(`ios and android are at ${version}`);
 }
 
 const [command, argument, flag] = process.argv.slice(2);
