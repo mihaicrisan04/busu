@@ -79,8 +79,14 @@ jobs:
       - run: bun run typecheck
       - run: bun run test
         working-directory: packages/backend
+      - run: bun run test
+        working-directory: apps/landing
+      # the /orar pages read the timetables from prod Convex at build time,
+      # through the same public queries the apps use
       - run: bun run build
         working-directory: apps/landing
+        env:
+          PUBLIC_CONVEX_URL: https://api.busu-cluj.app
 
   strings:
     name: RO/EN strings and iOS permissions

@@ -1,0 +1,233 @@
+---
+import type { Locale } from "../../i18n";
+import { APP_STORE_URL, fill, otherLocale, t, timetablePath } from "../../i18n";
+import { lineSeo } from "../../lib/seo";
+import { CITY_TIME_ZONE, type Line, lineDays, lineTerminals } from "../../lib/transit";
+import RouteMap from "./RouteMap.astro";
+import StopRail from "./StopRail.astro";
+import DepartureColumns from "./DepartureColumns.astro";
+import TimetableLayout from "./TimetableLayout.astro";
+
+interface Props {
+  locale: Locale;
+  line: Line;
+}
+const { locale, line } = Astro.props;
+const tt = t(locale).timetables;
+const site = Astro.site ?? new URL("https://busu-cluj.app");
+
+const days = lineDays(line);
+const n = line.shortName;
+const path = timetablePath(locale, line.slug);
+const altPath = timetablePath(otherLocale(locale), line.slug);
+
+// directions Tranzy has a trip for (A1 only has the airport-to-city one);
+// they often take different streets, so the route section switches between them
+const routeDirections = line.directions.filter((d) => d.stops.length > 0);
+const modeName = tt.modes[line.mode];
+const { title, description } = lineSeo(line, locale);
+const [from, to] = lineTerminals(line);
+
+const breadcrumbs = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Busu Cluj", item: new URL(locale === "ro" ? "/" : "/en/", site).href },
+    { "@type": "ListItem", position: 2, name: tt.nav, item: new URL(timetablePath(locale), site).href },
+    { "@type": "ListItem", position: 3, name: `${tt.line} ${n}`, item: new URL(path, site).href },
+  ],
+};
+---
+
+<TimetableLayout locale={locale} title={title} description={description} path={path} altPath={altPath} back>
+  <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(breadcrumbs)} />
+  <noscript slot="head"><style>.tt-pending { visibility: visible; }</style></noscript>
+
+  <div
+    data-line
+    data-mode={line.mode}
+    data-slug={line.slug}
+    data-short={n}
+    data-tz={CITY_TIME_ZONE}
+    data-days={days.join(" ")}
+    data-show-past={tt.showPast}
+    data-hide-past={tt.hidePast}
+    data-in-minutes={tt.inMinutes}
+    data-now={tt.now}
+  >
+    <h1 class="tt-line-head tt-inset">
+      <span class="sr-only">{fill(tt.srHeading, { mode: modeName.toLocaleLowerCase(locale) })}</span>
+      <span class="tt-num">{n}</span>
+      <span class="tt-terminals">{from}&nbsp;– {to}</span>
+    </h1>
+
+    <div class="tt-seg tt-days" role="group" aria-label={tt.serviceDay}>
+      {
+        days.map((day, i) => (
+          <button type="button" data-set-day={day} aria-pressed={i === 0 ? "true" : "false"}>
+            {tt.days[day]}
+          </button>
+        ))
+      }
+    </div>
+
+    <section class="tt-departures">
+      <div class="tt-cols-head" data-cols={line.directions.length}>
+        {
+          line.directions.map((d) => (
+            <span>
+              {tt.from} {d.from}
+            </span>
+          ))
+        }
+      </div>
+      <div class="tt-pending" data-days-lists>
+        <button type="button" class="tt-past-toggle" data-past-toggle hidden></button>
+        {days.map((day, i) => <DepartureColumns line={line} day={day} hidden={i !== 0} noService={tt.noService[day]} />)}
+      </div>
+    </section>
+
+    <div class="tt-pending" data-below>
+      <p class="tt-secondary tt-inset mt-3 text-xs leading-relaxed">
+        {fill(tt.source, { date: line.validFrom })}
+        <a href={line.officialUrl} class="underline" rel="nofollow">{fill(tt.officialLink, { n })}</a>
+      </p>
+
+      {
+        routeDirections.length > 0 && (
+          <section data-route>
+            <h2 class="tt-section-title">{tt.route}</h2>
+            {routeDirections.length > 1 && (
+              <div class="tt-seg tt-route-seg" role="group" aria-label={tt.direction}>
+                {routeDirections.map((d, i) => (
+                  <button type="button" data-route-set={d.id} aria-pressed={i === 0 ? "true" : "false"}>
+                    {tt.from} {d.from}
+                  </button>
+                ))}
+              </div>
+            )}
+            <RouteMap directions={routeDirections} alt={fill(tt.mapAlt, { n })} />
+            {routeDirections.map((d, i) => (
+              <div data-route-dir={d.id} hidden={i !== 0}>
+                <StopRail stops={d.stops} />
+              </div>
+            ))}
+          </section>
+        )
+      }
+
+      <div class="tt-promo">
+        <img src="/icon.png" alt="" width="44" height="44" loading="lazy" />
+        <p><b>{fill(tt.promoTitle, { n })}</b>{tt.promoBody}</p>
+        <a href={APP_STORE_URL} data-android-href={locale === "ro" ? "/android/" : "/en/android/"}>{tt.promoCta}</a>
+      </div>
+    </div>
+  </div>
+</TimetableLayout>
+
+<script>
+  import { CITY_TIME_ZONE } from "../../lib/service-day";
+  import { cityClock, pushRecent, type ServiceDay } from "../../lib/timetable-client";
+
+  const root = document.querySelector<HTMLElement>("[data-line]");
+  if (root) initLine(root);
+
+  function initLine(root: HTMLElement) {
+    const data = root.dataset;
+    const days = (data.days ?? "").split(" ") as ServiceDay[];
+    const dayLists = [...root.querySelectorAll<HTMLElement>(".tt-cols")];
+    const dayButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-set-day]")];
+    const pastToggle = root.querySelector<HTMLButtonElement>("[data-past-toggle]");
+
+    const clock = () => cityClock(data.tz ?? CITY_TIME_ZONE);
+    const today = clock().day;
+    const asked = new URLSearchParams(location.search).get("day") as ServiceDay;
+    let day: ServiceDay = days.includes(asked) ? asked : days.includes(today) ? today : days[0];
+    let showPast = false;
+    let renderedMinute = -1;
+
+    // today's lists open at "now": earlier departures fold behind one row and
+    // each terminal's next departure is marked with its countdown
+    function markToday(now: number) {
+      for (const el of root.querySelectorAll(".tt-cols .past, .tt-cols .next")) el.classList.remove("past", "next");
+      for (const el of root.querySelectorAll(".tt-wait")) el.remove();
+      const list = day === today ? dayLists.find((l) => l.dataset.day === day) : undefined;
+      let anyPast = false;
+      for (const col of list?.querySelectorAll(".tt-col") ?? []) {
+        const rows = [...col.querySelectorAll<HTMLLIElement>("li")];
+        const next = rows.find((li) => Number(li.querySelector("time")?.dataset.m) >= now);
+        for (const li of rows) {
+          if (li === next) break;
+          li.classList.add("past");
+          anyPast = true;
+        }
+        if (!next) continue;
+        next.classList.add("next");
+        const wait = Number(next.querySelector("time")?.dataset.m) - now;
+        if (wait < 60) {
+          const label = document.createElement("span");
+          label.className = "tt-wait";
+          label.textContent = wait === 0 ? (data.now ?? "") : (data.inMinutes ?? "").replace("{n}", String(wait));
+          next.append(label);
+        }
+      }
+      for (const l of dayLists) l.classList.toggle("collapsed", l === list && !showPast);
+      if (pastToggle) {
+        pastToggle.hidden = !anyPast;
+        pastToggle.textContent = (showPast ? data.hidePast : data.showPast) ?? "";
+        pastToggle.setAttribute("aria-expanded", String(showPast));
+      }
+    }
+
+    function render() {
+      const now = clock().minutes;
+      renderedMinute = now;
+      for (const b of dayButtons) b.setAttribute("aria-pressed", String(b.dataset.setDay === day));
+      for (const l of dayLists) l.hidden = l.dataset.day !== day;
+      markToday(now);
+      for (const el of root.querySelectorAll(".tt-pending")) el.classList.remove("tt-pending");
+    }
+
+    for (const b of dayButtons) {
+      b.addEventListener("click", () => {
+        day = (b.dataset.setDay as ServiceDay) ?? day;
+        render();
+        const url = new URL(location.href);
+        url.searchParams.set("day", day);
+        history.replaceState(null, "", url);
+      });
+    }
+    pastToggle?.addEventListener("click", () => {
+      showPast = !showPast;
+      render();
+    });
+
+    // route section: map overlay + stop list follow the picked direction
+    const routeButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-route-set]")];
+    for (const b of routeButtons) {
+      b.addEventListener("click", () => {
+        const dir = b.dataset.routeSet;
+        for (const other of routeButtons) other.setAttribute("aria-pressed", String(other === b));
+        for (const el of root.querySelectorAll<HTMLElement | SVGElement>("[data-route-dir]")) {
+          const shown = el.dataset.routeDir === dir;
+          if (el instanceof SVGElement) el.setAttribute("visibility", shown ? "visible" : "hidden");
+          else el.hidden = !shown;
+        }
+      });
+    }
+
+    if (/android/i.test(navigator.userAgent)) {
+      const promo = root.querySelector<HTMLAnchorElement>("[data-android-href]");
+      if (promo?.dataset.androidHref) promo.href = promo.dataset.androidHref;
+    }
+
+    render();
+    // re-mark only when the city's minute ticks over
+    const tick = () => {
+      if (clock().minutes !== renderedMinute) render();
+    };
+    setInterval(tick, 15_000);
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && tick());
+    pushRecent({ slug: data.slug ?? "", shortName: data.short ?? "", mode: data.mode ?? "bus" });
+  }
+</script>

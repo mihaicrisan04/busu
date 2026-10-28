@@ -1,0 +1,13 @@
+---
+import LinePage from "../../../components/timetables/LinePage.astro";
+import { type Line, loadLines } from "../../../lib/transit";
+
+export async function getStaticPaths() {
+  const lines = await loadLines();
+  return lines.map((line) => ({ params: { line: line.slug }, props: { line } }));
+}
+
+const { line } = Astro.props as { line: Line };
+---
+
+<LinePage locale="en" line={line} />

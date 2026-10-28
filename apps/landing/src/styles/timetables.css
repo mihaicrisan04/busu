@@ -1,0 +1,542 @@
+/* /orar pages: the web sibling of the app's Orare tab and line sheet —
+   coloured line numerals, full-bleed rows on a soft neutral page, one card
+   for the next departure, controls at the bottom in thumb reach. Colours come
+   from the @theme tokens in global.css; `.tt` scopes them and follows the
+   system theme while the landing stays light. */
+.tt {
+  --tt-bg: var(--color-mist);
+  --tt-surface: var(--color-paper);
+  --tt-ink: var(--color-ink);
+  --tt-secondary: color-mix(in srgb, var(--color-ink) 62%, transparent);
+  --tt-hairline: color-mix(in srgb, var(--color-ink) 9%, transparent);
+  --tt-fill: color-mix(in srgb, var(--color-ink) 7%, transparent);
+  --tt-fill-on: var(--color-paper);
+  --tt-accent: var(--color-accent);
+  --tt-on-mode: var(--color-paper);
+  --mode-tram: var(--color-tram);
+  --mode-trolleybus: var(--color-trolleybus);
+  --mode-bus: var(--color-bus);
+  /* white text under 19px bold needs 4.5:1, which the light bus purple misses */
+  --mode-bus-fill: var(--color-trolleybus);
+
+  --tt-gutter: var(--spacing-ds-l);
+  --tt-text-inset: calc(var(--spacing-ds-l) + var(--spacing-ds-xs));
+
+  background: var(--tt-bg);
+  color: var(--tt-ink);
+  min-height: 100dvh;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tt {
+    --tt-bg: var(--color-mist-dark);
+    --tt-surface: var(--color-paper-dark);
+    --tt-ink: var(--color-ink-dark);
+    --tt-secondary: color-mix(in srgb, var(--color-ink-dark) 62%, transparent);
+    --tt-hairline: color-mix(in srgb, var(--color-ink-dark) 12%, transparent);
+    --tt-fill: color-mix(in srgb, var(--color-ink-dark) 12%, transparent);
+    --tt-fill-on: color-mix(in srgb, var(--color-ink-dark) 28%, var(--color-paper-dark));
+    --tt-accent: var(--color-trolleybus-dark);
+    /* white on the light dark-theme purples is low-contrast (docs/design.md) */
+    --tt-on-mode: var(--color-ink);
+    --mode-tram: var(--color-tram-dark);
+    --mode-trolleybus: var(--color-trolleybus-dark);
+    --mode-bus: var(--color-bus-dark);
+    --mode-bus-fill: var(--color-bus-dark);
+  }
+}
+
+/* --mode colours numerals, tints and rails; --mode-fill is for fills behind
+   small text and for small mode-coloured text */
+.tt [data-mode="tram"] {
+  --mode: var(--mode-tram);
+  --mode-fill: var(--mode-tram);
+}
+.tt [data-mode="trolleybus"] {
+  --mode: var(--mode-trolleybus);
+  --mode-fill: var(--mode-trolleybus);
+}
+.tt [data-mode="bus"] {
+  --mode: var(--mode-bus);
+  --mode-fill: var(--mode-bus-fill);
+}
+
+/* jumps land instantly here; the landing keeps its smooth anchor scrolling */
+html:has(body.tt) {
+  scroll-behavior: auto;
+}
+
+.tt-wrap {
+  width: min(100%, 40rem);
+  margin-inline: auto;
+}
+
+.tt-inset {
+  padding-inline: var(--tt-text-inset);
+}
+
+.tt-secondary {
+  color: var(--tt-secondary);
+}
+
+/* top bar: brand on the index, a back link on line pages */
+.tt-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin-top: var(--spacing-ds-s);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--tt-secondary);
+}
+.tt-bar a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-ds-s);
+  min-height: 44px;
+}
+.tt-bar .tt-brand {
+  color: var(--tt-ink);
+  font-weight: 700;
+}
+.tt-bar .tt-back {
+  color: var(--tt-accent);
+}
+
+.tt-large-title {
+  font-size: 2.125rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+/* line numerals: bold coloured text, never a filled chip */
+.tt-num {
+  color: var(--mode);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-section-label {
+  padding: var(--spacing-ds-xl) var(--tt-text-inset) var(--spacing-ds-s);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--tt-secondary);
+}
+.tt-section-title {
+  padding: var(--spacing-ds-xl) var(--tt-text-inset) var(--spacing-ds-m);
+  font-size: 1.375rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+/* inset grouped list (index) */
+.tt-group {
+  margin-inline: var(--tt-gutter);
+  background: var(--tt-surface);
+  border-radius: var(--radius-ds-card);
+  overflow: hidden;
+}
+.tt-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 3.875rem;
+  padding: var(--spacing-ds-s) var(--spacing-ds-card) var(--spacing-ds-s) 0;
+}
+.tt-row + .tt-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 5.5rem;
+  height: 1px;
+  background: var(--tt-hairline);
+}
+.tt-row:active {
+  background: var(--tt-fill);
+}
+.tt-row .tt-num {
+  flex: none;
+  width: 5.5rem;
+  padding-left: var(--spacing-ds-l);
+  font-size: 1.625rem;
+  line-height: 1;
+}
+.tt-row-text {
+  flex: 1;
+  min-width: 0;
+}
+.tt-row-text b {
+  display: block;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tt-row-text span {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--tt-secondary);
+}
+.tt-chevron {
+  flex: none;
+  margin-left: var(--spacing-ds-s);
+  color: var(--tt-secondary);
+  opacity: 0.6;
+}
+
+.tt-search {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ds-s);
+  height: 2.75rem;
+  margin: var(--spacing-ds-l) var(--tt-gutter) 0;
+  padding-inline: var(--spacing-ds-m);
+  background: var(--tt-fill);
+  border-radius: var(--radius-ds-pill);
+  color: var(--tt-secondary);
+}
+.tt-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  outline: none;
+  /* 16px+ keeps iOS Safari from zooming into the field */
+  font-size: 1.0625rem;
+  font-weight: 500;
+  color: var(--tt-ink);
+}
+.tt-search input::placeholder {
+  color: var(--tt-secondary);
+}
+
+/* line header: the numeral and its two terminals, nothing else */
+.tt-line-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-ds-m);
+  margin-top: var(--spacing-ds-xs);
+}
+.tt-line-head .tt-num {
+  font-size: 2.75rem;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.tt-terminals {
+  min-width: 0;
+  padding-top: 3px;
+  font-size: 1.3125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+/* segmented control */
+.tt-seg {
+  display: flex;
+  margin-inline: var(--tt-gutter);
+  padding: 2px;
+  background: var(--tt-fill);
+  border-radius: var(--radius-ds-pill);
+}
+.tt-seg button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 2.25rem;
+  border-radius: var(--radius-ds-pill);
+  padding-inline: var(--spacing-ds-s);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--tt-ink);
+  cursor: pointer;
+}
+.tt-seg button[aria-pressed="true"] {
+  background: var(--tt-fill-on);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+
+.tt-days {
+  margin-top: var(--spacing-ds-l);
+}
+
+/* departures, CTP-style: one column of full times per terminal, rows
+   independent; the column heads stay pinned while the lists scroll, and only
+   within .tt-departures, so they let go before the route */
+.tt-cols-head,
+.tt-cols {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}
+.tt-cols-head[data-cols="1"],
+.tt-cols:has(> .tt-col:only-child) {
+  grid-template-columns: 1fr;
+}
+.tt-cols-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin-top: var(--spacing-ds-m);
+  background: var(--tt-bg);
+  border-bottom: 1px solid color-mix(in srgb, var(--mode) 35%, transparent);
+}
+.tt-cols-head span {
+  padding: var(--spacing-ds-m) var(--spacing-ds-s) var(--spacing-ds-s) var(--tt-text-inset);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.tt-cols-head span + span,
+.tt-col + .tt-col {
+  border-left: 1px solid var(--tt-hairline);
+}
+.tt-col {
+  list-style: none;
+}
+.tt-col li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-ds-s);
+  min-height: 2.75rem;
+  padding: 0 var(--spacing-ds-m) 0 var(--tt-text-inset);
+  border-bottom: 1px solid var(--tt-hairline);
+}
+/* a new hour starts: a firmer line, so "around 17:00" is quick to find */
+.tt-col li.hour-start {
+  border-top: 1px solid color-mix(in srgb, var(--tt-ink) 22%, transparent);
+  margin-top: -1px;
+}
+.tt-col time {
+  font-size: 1.0625rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+/* dimmed but still readable (4.5:1) */
+.tt-col li.past time {
+  color: var(--tt-secondary);
+}
+.tt-cols.collapsed li.past {
+  display: none;
+}
+/* the next departure: a tinted row, the time bold in the line's colour and
+   its countdown at the edge */
+.tt-col li.next {
+  background: color-mix(in srgb, var(--mode) 12%, transparent);
+}
+.tt-col li.next time {
+  font-weight: 800;
+  color: var(--mode-fill);
+}
+.tt-wait {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--mode-fill);
+  white-space: nowrap;
+}
+.tt-past-toggle {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--spacing-ds-m) var(--tt-text-inset);
+  text-align: left;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--mode-fill);
+  border-bottom: 1px solid var(--tt-hairline);
+  cursor: pointer;
+}
+.tt-no-service {
+  padding: var(--spacing-ds-l) var(--spacing-ds-s) var(--spacing-ds-l) var(--tt-text-inset);
+  font-weight: 600;
+  color: var(--tt-secondary);
+}
+
+/* stop rail — the app's StopsView: an 8px mode-coloured line under 22px white
+   dots with a 4px mode ring, a small drop shadow and the lit rim (bright top,
+   faint dark bottom) that the app's map markers carry too */
+.tt-stops {
+  list-style: none;
+  padding-inline: var(--tt-text-inset);
+}
+.tt-stops li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ds-m);
+  min-height: 2.875rem;
+  font-size: 1rem;
+  font-weight: 500;
+}
+.tt-stops li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 7px;
+  width: 8px;
+  background: var(--mode);
+}
+.tt-stops li:first-child::before {
+  top: 50%;
+}
+.tt-stops li:last-child::before {
+  bottom: 50%;
+}
+.tt-stops li:first-child,
+.tt-stops li:last-child {
+  font-weight: 700;
+}
+.tt-dot {
+  --rim-top: rgb(255 255 255 / 0.5);
+  --rim-bottom: rgb(0 0 0 / 0.1);
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 4px solid var(--mode);
+  border-radius: 9999px;
+  background: var(--color-paper);
+  box-shadow: 0 0.5px 3px rgb(0 0 0 / 0.18);
+}
+.tt-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(var(--rim-top), transparent 50%, var(--rim-bottom));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+@media (prefers-color-scheme: dark) {
+  .tt-dot {
+    --rim-top: rgb(255 255 255 / 0.18);
+    --rim-bottom: rgb(0 0 0 / 0.04);
+  }
+}
+
+.tt-route-seg {
+  margin-bottom: var(--spacing-ds-m);
+}
+
+/* route map: a build-time base map (light/dark) with our route and stops
+   drawn on top in the same frame */
+.tt-map {
+  position: relative;
+  margin: 0 var(--tt-gutter) var(--spacing-ds-l);
+  border-radius: var(--radius-ds-card);
+  overflow: hidden;
+  background: var(--tt-fill);
+}
+.tt-map img,
+.tt-map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tt-map-casing,
+.tt-map-route {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tt-map-casing {
+  stroke: var(--color-paper);
+  stroke-width: 7;
+}
+.tt-map-route {
+  stroke: var(--mode);
+  stroke-width: 4;
+}
+.tt-map-pin {
+  fill: var(--mode-fill);
+}
+/* the lit rim's light/dark values, as on the stop dots */
+.tt-rim-top {
+  stop-opacity: 0.5;
+}
+.tt-rim-bottom {
+  stop-opacity: 0.1;
+}
+@media (prefers-color-scheme: dark) {
+  .tt-map-casing {
+    stroke: var(--color-paper-dark);
+  }
+  .tt-rim-top {
+    stop-opacity: 0.18;
+  }
+  .tt-rim-bottom {
+    stop-opacity: 0.04;
+  }
+}
+
+/* app promo: a quiet row, not a banner */
+.tt-promo {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ds-m);
+  margin: var(--spacing-ds-xl) var(--tt-gutter) 0;
+  padding-block: var(--spacing-ds-l);
+  border-top: 1px solid var(--tt-hairline);
+  border-bottom: 1px solid var(--tt-hairline);
+}
+.tt-promo img {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+.tt-promo p {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--tt-secondary);
+}
+.tt-promo p b {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--tt-ink);
+}
+.tt-promo a {
+  flex: none;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  padding-inline: var(--spacing-ds-card);
+  border-radius: 9999px;
+  background: var(--tt-fill);
+  color: var(--tt-accent);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+/* laid out but invisible until the script's first render (folded past
+   departures), so nothing shifts once it runs */
+.tt-pending {
+  visibility: hidden;
+}
+
+.tt a:focus-visible,
+.tt button:focus-visible,
+.tt input:focus-visible {
+  outline: 2px solid var(--tt-accent);
+  outline-offset: 2px;
+}

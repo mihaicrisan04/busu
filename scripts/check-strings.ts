@@ -89,8 +89,14 @@ function checkLanding(pages: string) {
   reportMissing(ro, en, (key) => `landing i18n: "${key}" has no en`);
   reportMissing(en, ro, (key) => `landing i18n: "${key}" has no ro`);
 
+  // the host serves one /404.html for every path, so it speaks both languages
+  const siteWide = new Set(["404.astro"]);
   const astroPages = (dir: string) =>
-    new Set(readdirSync(dir).filter((name) => name.endsWith(".astro")));
+    new Set(
+      readdirSync(dir).filter(
+        (name) => name.endsWith(".astro") && !siteWide.has(name),
+      ),
+    );
   const roPages = astroPages(pages);
   const enPages = astroPages(join(pages, "en"));
   reportMissing(

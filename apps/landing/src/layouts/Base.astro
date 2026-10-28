@@ -9,8 +9,11 @@ interface Props {
   title?: string;
   path?: string; // route path for canonical/hreflang, e.g. "/privacy/"
   altPath?: string; // counterpart route in the other locale
+  description?: string;
+  darkMode?: boolean; // follow the system theme (timetable pages); the landing stays light
+  bodyClass?: string;
 }
-const { locale, title, path, altPath } = Astro.props;
+const { locale, title, path, altPath, description, darkMode = false, bodyClass } = Astro.props;
 const s = t(locale);
 const site = Astro.site ?? new URL("https://busucluj.ro");
 const ownPath = path ?? (locale === "ro" ? "/" : "/en/");
@@ -19,6 +22,16 @@ const canonical = new URL(ownPath, site);
 const altRo = new URL(locale === "ro" ? ownPath : otherPath, site);
 const altEn = new URL(locale === "en" ? ownPath : otherPath, site);
 const pageTitle = title ?? s.title;
+const pageDescription = description ?? s.description;
+// Google shows this name above every result instead of the bare domain
+const isHome = ownPath === "/" || ownPath === "/en/";
+const website = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "Busu Cluj",
+  alternateName: "Busu",
+  url: new URL("/", site).href,
+};
 ---
 
 <!doctype html>
@@ -27,7 +40,7 @@ const pageTitle = title ?? s.title;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{pageTitle}</title>
-    <meta name="description" content={s.description} />
+    <meta name="description" content={pageDescription} />
     <link rel="canonical" href={canonical} />
     <link rel="alternate" hreflang="ro" href={altRo} />
     <link rel="alternate" hreflang="en" href={altEn} />
@@ -35,16 +48,29 @@ const pageTitle = title ?? s.title;
     <link rel="icon" href={`/favicon.png?v=${iconVersions["favicon.png"]}`} sizes="64x64" type="image/png" />
     <link rel="icon" href={`/favicon.svg?v=${iconVersions["favicon.svg"]}`} sizes="any" type="image/svg+xml" />
     <link rel="apple-touch-icon" href={`/apple-touch-icon.png?v=${iconVersions["apple-touch-icon.png"]}`} />
-    <meta name="theme-color" content="#ffffff" />
+    {
+      darkMode ? (
+        <>
+          <meta name="color-scheme" content="light dark" />
+          <meta name="theme-color" content="#f6f6f7" media="(prefers-color-scheme: light)" />
+          <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+        </>
+      ) : (
+        <meta name="theme-color" content="#ffffff" />
+      )
+    }
     <meta name="apple-itunes-app" content={`app-id=${APP_STORE_ID}`} />
+    <meta property="og:site_name" content="Busu Cluj" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={pageTitle} />
-    <meta property="og:description" content={s.description} />
+    <meta property="og:description" content={pageDescription} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={new URL(`/og-${locale}.jpg`, site)} />
     <meta name="twitter:card" content="summary_large_image" />
+    {isHome && <script is:inline type="application/ld+json" set:html={JSON.stringify(website)} />}
+    <slot name="head" />
   </head>
-  <body>
+  <body class={bodyClass}>
     <slot />
   </body>
 </html>
