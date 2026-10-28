@@ -1,10 +1,11 @@
 {
-  "name": "@busu/store-shots",
+  "name": "@busu/composer",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "render": "bun src/render.ts",
+    "store:render": "bun src/store/render.ts",
+    "social:render": "bun src/social/render.ts",
     "preview": "bun --watch src/preview.ts",
     "typecheck": "tsc --noEmit"
   },

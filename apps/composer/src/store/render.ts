@@ -1,49 +1,15 @@
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { type Page, webkit } from "playwright";
-import { PNG } from "pngjs";
+import { webkit } from "playwright";
+import { assertReady, flattenPng } from "../core/render";
+import { ASSETS_DIR, serve } from "../core/server";
 import { promoPath, promos } from "./promo";
 import { viewport } from "./promo-template";
-import { ASSETS_DIR, serve } from "./server";
+import { storeRoutes } from "./routes";
 import { fileName, locales, slides } from "./slides";
-import { CANVAS, FONT_FAMILY, SHEET_WIDTH } from "./template";
+import { CANVAS, SHEET_WIDTH } from "./template";
 
-// App Store Connect rejects screenshots with an alpha channel
-function flattenPng(buffer: Buffer) {
-  const png = PNG.sync.read(buffer);
-  return PNG.sync.write(png, { colorType: 2, inputHasAlpha: true });
-}
-
-async function assertReady(page: Page, label: string) {
-  await page.$$eval("img", (imgs) =>
-    Promise.all(imgs.map((img) => img.decode().catch(() => {}))),
-  );
-  await page.evaluate(
-    () =>
-      new Promise((done) =>
-        requestAnimationFrame(() => requestAnimationFrame(done)),
-      ),
-  );
-  const fontFaces = await page.evaluate(
-    (family) =>
-      document.fonts.load(`800 100px "${family}"`).then((f) => f.length),
-    FONT_FAMILY,
-  );
-  if (fontFaces === 0)
-    throw new Error(`${label}: the rounded font failed to load`);
-
-  const images = await page.$$eval("img", (imgs) =>
-    imgs.map((img) => ({
-      src: img.getAttribute("src"),
-      width: img.naturalWidth,
-    })),
-  );
-  for (const { src, width } of images) {
-    if (width === 0) throw new Error(`${label}: missing screen ${src}`);
-    if (src?.includes("/raw/") && width < CANVAS.width)
-      console.warn(`  ! ${label}: ${src} is only ${width}px wide`);
-  }
-}
+const STORE_DIR = join(ASSETS_DIR, "app-store");
 
 // App Store Connect requires the Dynamic Island (medium display) size; CANVAS is
 // the large one. Same aspect ratio within 0.1%, so a resample is enough.
@@ -62,13 +28,13 @@ async function writeMedium(source: string, target: string) {
   if (!sips.success) throw new Error(`sips failed for ${target}`);
 }
 
-const server = serve();
+const server = serve(storeRoutes);
 const browser = await webkit.launch();
 const page = await browser.newPage({ viewport: CANVAS, deviceScaleFactor: 1 });
 
 try {
   for (const locale of locales) {
-    const outDir = join(ASSETS_DIR, locale);
+    const outDir = join(STORE_DIR, locale);
     const mediumDir = join(outDir, MEDIUM.dir);
     for (const name of await readdir(outDir)) {
       if (name.endsWith(".png")) await rm(join(outDir, name));
@@ -84,7 +50,7 @@ try {
           waitUntil: "load",
         },
       );
-      await assertReady(page, `${locale}/${name}`);
+      await assertReady(page, `${locale}/${name}`, CANVAS.width);
       await Bun.write(join(outDir, name), flattenPng(await page.screenshot()));
       await writeMedium(join(outDir, name), join(mediumDir, name));
       console.log(`  ${locale}/${name} + ${MEDIUM.dir}`);
@@ -94,14 +60,14 @@ try {
     await page.goto(new URL(`/sheet/${locale}`, server.url).href, {
       waitUntil: "load",
     });
-    await assertReady(page, `${locale}/contact-sheet.png`);
+    await assertReady(page, `${locale}/contact-sheet.png`, CANVAS.width);
     const sheet = await page.screenshot({ fullPage: true });
     await Bun.write(join(outDir, "contact-sheet.png"), flattenPng(sheet));
     await page.setViewportSize(CANVAS);
     console.log(`  ${locale}/contact-sheet.png`);
   }
 
-  const promoDir = join(ASSETS_DIR, "promo");
+  const promoDir = join(STORE_DIR, "promo");
   await rm(promoDir, { recursive: true, force: true });
   for (const promo of promos) {
     const promoPage = await browser.newPage({
@@ -114,7 +80,7 @@ try {
         new URL(`/promo/${promo.slug}/${locale}`, server.url).href,
         { waitUntil: "load" },
       );
-      await assertReady(promoPage, `promo/${name}`);
+      await assertReady(promoPage, `promo/${name}`, CANVAS.width);
       await Bun.write(
         join(promoDir, name),
         flattenPng(await promoPage.screenshot()),

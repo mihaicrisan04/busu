@@ -1,4 +1,10 @@
 import {
+  page as corePage,
+  phone as corePhone,
+  SCREEN,
+  toHtml,
+} from "../core/page";
+import {
   type Background,
   drawIsland,
   fileName,
@@ -7,14 +13,7 @@ import {
   slides,
 } from "./slides";
 
-export const CANVAS = { width: 1320, height: 2868 };
-export const FONT_FAMILY = "Busu Rounded";
-
-const landingCss = await Bun.file(
-  new URL("../../landing/src/styles/global.css", import.meta.url),
-).text();
-const brandTokens = landingCss.match(/@theme\s*{([^}]*)}/)?.[1];
-if (!brandTokens) throw new Error("no @theme block in apps/landing global.css");
+export const CANVAS = SCREEN;
 
 const palettes: Record<Background, { bg: string; fg: string }> = {
   mist: { bg: "var(--color-mist)", fg: "var(--color-ink)" },
@@ -24,17 +23,7 @@ const palettes: Record<Background, { bg: string; fg: string }> = {
   tram: { bg: "var(--color-tram)", fg: "var(--color-paper)" },
 };
 
-export const styles = /* css */ `
-  :root {${brandTokens}}
-  @font-face {
-    font-family: "${FONT_FAMILY}";
-    src: url("/font/rounded.ttf");
-    font-weight: 1 1000;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; }
-  body { font-family: "${FONT_FAMILY}"; -webkit-font-smoothing: antialiased; }
-
+const styles = /* css */ `
   .slide {
     position: relative;
     width: ${CANVAS.width}px;
@@ -76,51 +65,18 @@ export const styles = /* css */ `
     text-wrap: balance;
   }
 
-  .phone {
-    --bezel: calc(var(--width) * 0.021);
-    --screen-radius: calc(var(--width) * 0.14);
-    position: absolute;
-    width: var(--width);
-    padding: var(--bezel);
-    border-radius: calc(var(--screen-radius) + var(--bezel));
-    background: #0d0d10;
-    box-shadow: 0 24px 60px rgb(19 19 22 / 0.16);
-  }
-  .phone img {
-    display: block;
-    width: 100%;
-    aspect-ratio: ${CANVAS.width} / ${CANVAS.height};
-    object-fit: cover;
-    border-radius: var(--screen-radius);
-  }
-  .island {
-    position: absolute;
-    top: calc(var(--bezel) + var(--width) * 0.03);
-    left: 50%;
-    width: 28%;
-    aspect-ratio: 3.4;
-    translate: -50%;
-    border-radius: 999px;
-    background: #000;
-  }
-
   .phone-low .phone { --width: 1100px; left: 110px; top: var(--copy-height); }
   .phone-high .phone { --width: 1100px; left: 110px; bottom: var(--copy-height); }
   .two-phones .back { --width: 800px; left: 70px; top: 1060px; }
   .two-phones .front { --width: 920px; right: 70px; top: var(--copy-height); }
 `;
 
-// "\n" in copy forces a line break
-export const toHtml = (text: string) =>
-  text
-    .replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
-    .replaceAll("\n", "<br>");
-
+// store screens are paths under assets/app-store/
 export const phone = (src: string, className = "") =>
-  `<div class="phone ${className}"><img src="/assets/${src}" alt="" decoding="sync">${drawIsland ? '<div class="island"></div>' : ""}</div>`;
+  corePhone(`app-store/${src}`, className, drawIsland);
 
 export const page = (title: string, body: string, extraCss = "") =>
-  `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>${styles}${extraCss}</style></head><body>${body}</body></html>`;
+  corePage(title, body, styles + extraCss);
 
 export function slideHtml(slide: Slide, locale: Locale) {
   const { bg, fg } = palettes[slide.background];
@@ -169,7 +125,7 @@ export function sheetHtml(
       const content =
         source === "live"
           ? `<iframe src="/slide/${locale}/${slide.slug}" loading="lazy"></iframe>`
-          : `<img src="/assets/${locale}/${name}?v=${Date.now()}" alt="" decoding="sync">`;
+          : `<img src="/assets/app-store/${locale}/${name}?v=${Date.now()}" alt="" decoding="sync">`;
       return `<figure><div class="cell">${content}</div><figcaption>${name}</figcaption></figure>`;
     });
     return `<section><h2>${locale}</h2><div class="grid">${cells.join("")}</div></section>`;

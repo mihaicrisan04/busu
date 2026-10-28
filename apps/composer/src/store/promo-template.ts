@@ -1,6 +1,7 @@
+import { toHtml } from "../core/page";
 import { type Art, event, listing, type Promo, promos } from "./promo";
 import { fileName, type Locale, type Localized, slides } from "./slides";
-import { page, phone, toHtml } from "./template";
+import { page, phone } from "./template";
 
 export const viewport = (promo: Promo) => ({
   width: promo.size.width / promo.scale,
@@ -198,11 +199,11 @@ function searchHtml(withEvent: boolean, locale: Locale) {
     .slice(0, 3)
     .map(
       (slide, i) =>
-        `<img src="/assets/${locale}/${fileName(i, slide)}" alt="" decoding="sync">`,
+        `<img src="/assets/app-store/${locale}/${fileName(i, slide)}" alt="" decoding="sync">`,
     )
     .join("");
   const media = withEvent
-    ? `<div class="event-card"><img src="/assets/promo/event/vinerea-verde-card.png" alt="" decoding="sync"><div class="overlay"><div class="badge-text">${event.badge[locale]}</div><div class="event-name">${event.name[locale]}</div><div class="event-desc">${event.description[locale]}</div></div></div>`
+    ? `<div class="event-card"><img src="/assets/app-store/promo/event/vinerea-verde-card.png" alt="" decoding="sync"><div class="overlay"><div class="badge-text">${event.badge[locale]}</div><div class="event-name">${event.name[locale]}</div><div class="event-desc">${event.description[locale]}</div></div></div>`
     : `<div class="shots">${firstThree}</div>`;
   return `<main class="canvas search">
     <div class="status"><span>9:41</span>${STATUS_ICONS}</div>

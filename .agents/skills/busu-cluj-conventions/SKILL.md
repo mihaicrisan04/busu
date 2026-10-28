@@ -10,7 +10,7 @@ description: busu-cluj commit, branch and PR conventions (conventional titles, m
 Conventional commit format, plain language: `type(scope): what changes, told as the outcome`.
 
 - **types**: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `revert`
-- **scopes**: `ios`, `android`, `mobile` (ios + android together), `backend`, `landing`, `store-shots`, `admin`, `plans`, `ci`, `dev` (tooling, mise, agent setup). Omit the scope only when a change truly spans everything.
+- **scopes**: `ios`, `android`, `mobile` (ios + android together), `backend`, `landing`, `composer` (store shots + social posts), `admin`, `plans`, `ci`, `dev` (tooling, mise, agent setup). Omit the scope only when a change truly spans everything.
 - Describe the behavior a user or dev now sees, not the edit: `fix(ios): favourites no longer jump when a bus arrives`, not `fix(ios): update FavouritesView sort`.
 - Lowercase after the colon except proper nouns and technical names (GTFS, API, App Store, PostHog); no trailing period.
 - Commits inside a PR follow the same format.
