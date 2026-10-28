@@ -40,7 +40,7 @@ Seed results, identical on both instances:
 
 Counts sit slightly below the cloud snapshot because the Tranzy feed itself moved, not because anything was dropped.
 
-**`trips` and `vehicles` cannot be seeded cold.** Both fetch actions early-return and deregister the realtime crons when no client has sent a heartbeat (`convex/tranzy/trips.ts:8`). Seeding them requires `bunx convex run activity:heartbeat` first. This corrects the seed order in the steps below.
+**`trips` and `vehicles` could not be seeded cold** at the time: both fetch actions early-returned without a recent heartbeat, so seeding needed `bunx convex run activity:heartbeat` first. Since `sentry-hardening.md` PR 1 only scheduled runs are gated; a manual `convex run` always fetches.
 
 Verified: all six hosts serve valid TLS, `/api/sync` returns `101 Switching Protocols` through Traefik, `queries:routes` returns 172 on both, all 8 crons registered on both, iOS and Android both build against the new URLs. All four containers together use about 300 MB, far under the earlier estimate.
 
@@ -284,13 +284,7 @@ Then the 3 waitlist rows into production only:
 bunx convex import --table waitlist /tmp/waitlist.jsonl
 ```
 
-Then arm the crons:
-
-```bash
-bunx convex run cronManager:registerAllSyncCrons
-```
-
-Realtime crons self-deregister after 5 minutes idle (`convex/activity.ts:6`), so expect 6 of 8 to survive a quiet period.
+The sync crons are native (`convex/crons.ts`, since `sentry-hardening.md` PR 1), so the deploy itself schedules all 8; there is nothing to arm. The realtime jobs return `idle` without a Tranzy call while no client heartbeats.
 
 ### 7. Cut the clients over
 
@@ -326,7 +320,7 @@ Resolved 2026-09-11: aws-saa stays running, so the two Convex instances share wh
 
 1. `curl https://api.busu-cluj.app/version` returns a version string over valid TLS.
 2. Dashboard login with the admin key works; table counts match the seed (174 routes, 914 stops, ~121k shapes).
-3. `bunx convex run cronManager:listAllCrons` shows 8 right after registration, 6 after 5 idle minutes.
+3. The dashboard's cron jobs page (or the `_cron_jobs` system table) lists all 8 sync crons.
 4. Simulator run: vehicle dots move (proves the websocket), route detail draws polylines (proves shapes), schedules load (proves the scrape), favourite add/remove persists.
 5. Android debug build against the dev instance, same four checks.
 6. Landing waitlist submit lands a row in the prod dashboard.

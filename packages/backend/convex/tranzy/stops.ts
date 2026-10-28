@@ -1,35 +1,52 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { syncJob } from "../sentry";
-import { pick, tranzyFetch } from "./lib";
+import { type SyncResult, syncArgs, syncJob } from "../syncJob";
+import {
+  int,
+  mapFeed,
+  num,
+  oneOf,
+  orNull,
+  STATIC_FETCH,
+  str,
+  strOrNull,
+  tranzyFetch,
+} from "./lib";
+
+const LOCATION_TYPES = [0, 1, 2, 3, 4] as const;
+const locationType = orNull((value, field) =>
+  oneOf(value, field, LOCATION_TYPES),
+);
 
 export const fetchStops = internalAction({
-  args: {},
-  handler: syncJob("sync-stops", async (ctx) => {
-    const stops = await tranzyFetch<
-      Array<{
-        stop_id: number;
-        stop_name: string;
-        stop_desc?: string | null;
-        stop_lat: number;
-        stop_lon: number;
-        location_type?: 0 | 1 | 2 | 3 | 4 | null;
-        stop_code: string | null;
-      }>
-    >({ endpoint: "stops" });
+  args: syncArgs,
+  handler: syncJob(
+    "sync-stops",
+    async (ctx, { startedAt }): Promise<SyncResult> => {
+      const stops = mapFeed(
+        "stops",
+        await tranzyFetch({ endpoint: "stops", ...STATIC_FETCH }),
+        (s) => ({
+          stop_id: int(s.stop_id, "stop_id"),
+          stop_name: str(s.stop_name, "stop_name"),
+          stop_desc: strOrNull(s.stop_desc, "stop_desc"),
+          stop_lat: num(s.stop_lat, "stop_lat"),
+          stop_lon: num(s.stop_lon, "stop_lon"),
+          location_type: locationType(s.location_type, "location_type"),
+          stop_code: strOrNull(s.stop_code, "stop_code"),
+        }),
+        (s) => s.stop_id,
+      );
+      if (stops.length === 0) {
+        return { outcome: "degraded", reason: "empty feed" };
+      }
 
-    await ctx.runMutation(internal.stops.updateStops, {
-      stops: pick(stops, [
-        "stop_id",
-        "stop_name",
-        "stop_desc",
-        "stop_lat",
-        "stop_lon",
-        "location_type",
-        "stop_code",
-      ]),
-    });
-
-    return { success: true, count: stops.length };
-  }),
+      const { held } = await ctx.runMutation(internal.stops.updateStops, {
+        stops,
+        runStartedAt: startedAt,
+      });
+      if (held) return { outcome: "degraded", reason: held };
+      return { outcome: "accepted", count: stops.length };
+    },
+  ),
 });

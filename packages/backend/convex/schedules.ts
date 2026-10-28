@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { internalMutation } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 import { scheduleValidator } from "./validators/schedule";
 
 // Upsert by (routeShortName, serviceDay) — re-scraping a line replaces its row
@@ -36,4 +36,13 @@ export const updateSchedules = internalMutation({
 
     return { inserted, updated };
   },
+});
+
+// "<routeShortName>:<serviceDay>" for every stored timetable
+export const storedKeys = internalQuery({
+  args: {},
+  handler: async (ctx): Promise<string[]> =>
+    (await ctx.db.query("schedules").collect()).map(
+      (s) => `${s.routeShortName}:${s.serviceDay}`,
+    ),
 });

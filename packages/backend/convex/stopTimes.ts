@@ -1,16 +1,19 @@
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
-import { mirrorRows } from "./sync";
+import { mirrorSnapshot } from "./sync";
 import { stopTimeApiValidator } from "./validators/stopTime";
 
 // Full feed per call, so a shortened trip loses its old tail stops.
 export const updateStopTimes = internalMutation({
   args: {
     stopTimes: v.array(stopTimeApiValidator),
+    runStartedAt: v.number(),
   },
-  handler: async (ctx, { stopTimes }) => {
-    const counts = await mirrorRows(
+  handler: async (ctx, { stopTimes, runStartedAt }) => {
+    const counts = await mirrorSnapshot(
       ctx,
+      "sync-stop-times",
+      runStartedAt,
       "stopTimes",
       await ctx.db.query("stopTimes").collect(),
       stopTimes.map((stopTime) => ({

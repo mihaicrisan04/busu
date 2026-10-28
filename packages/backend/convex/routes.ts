@@ -1,15 +1,18 @@
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
-import { mirrorRows } from "./sync";
+import { mirrorSnapshot } from "./sync";
 import { routeApiValidator } from "./validators/route";
 
 export const updateRoutes = internalMutation({
   args: {
     routes: v.array(routeApiValidator),
+    runStartedAt: v.number(),
   },
-  handler: async (ctx, { routes }) => {
-    const counts = await mirrorRows(
+  handler: async (ctx, { routes, runStartedAt }) => {
+    const counts = await mirrorSnapshot(
       ctx,
+      "sync-routes",
+      runStartedAt,
       "routes",
       await ctx.db.query("routes").collect(),
       routes.map((route) => ({

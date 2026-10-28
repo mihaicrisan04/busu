@@ -133,18 +133,21 @@ the **business keys** used for joins — not the Convex `_id`.
   shape payload; always confirm against the bundle's `activeTrip.shapeId`.
 - **`trip_id` is optional in Tranzy** — many vehicles have no `tripId`. Fall back
   to `directionId == 0` when resolving a route's "active" trip.
-- **Tranzy adds response fields over time** (e.g. `agency_fare_url`,
-  `agency_phone`). Mutation arg validators reject unknown fields, so fetchers
-  strip responses to declared keys via `pick()` in `convex/tranzy/lib.ts`
-  before passing to mutations. Add new fields there if you want to persist them.
+- **Tranzy's payloads drift**: new fields appear (`agency_fare_url`) and IDs
+  flip between numbers and numeric strings (`agency_id: "2"`). Every fetcher
+  maps rows through `mapFeed` and the field readers in `convex/tranzy/lib.ts`
+  (`int`, `num`, `str`, `oneOf`, `…OrNull`), which keep only declared keys,
+  coerce what's safe and fail the run with a `TranzyContractError` naming the
+  field otherwise. Add new fields there if you want to persist them.
 - **Realtime sync is heartbeat-gated.** `vehicles` (20s) and `trips` (5 min)
   crons only fetch while a client is active (`clientActivity.lastSeenAt`, set by
-  `activity:heartbeat`); they disarm ~5 min after the last heartbeat. Schedule
+  `activity:heartbeat`); ~5 min after the last heartbeat their runs return
+  `idle` without calling Tranzy. Schedule
   tables (`stops`/`stopTimes`/`agencies`) run on fixed hourly/daily clock slots
   and can be empty right after a fresh deploy until the first slot comes round —
   render an explicit empty state, not a spinner.
 - **The Tranzy key is capped at 5000 requests/day and 5 requests/second**, which
-  is what sets every interval in `cronManager.ts` — not what the UI could use.
+  is what sets every interval in `crons.ts` — not what the UI could use.
   `vehicles` at 20s is 4320/day on its own, so it owns ~92% of the budget and
   nothing else is worth tuning. Static crons sit on distinct minutes so they
   never burst together, and `tranzyFetch` retries 429s with backoff.
@@ -152,17 +155,23 @@ the **business keys** used for joins — not the Convex `_id`.
 ## Sync layer
 
 `convex/tranzy/*` holds one `fetch<Entity>` internal action per table (calls
-`tranzyFetch` → Tranzy API → `pick()` → an `update<Entity>` mutation).
+`tranzyFetch` → Tranzy API → `mapFeed` → an `update<Entity>` mutation).
 Every `update<Entity>` mutation **mirrors** the feed via `mirrorRows`
 (`convex/sync.ts`): inserts new business keys, patches only rows whose fields
-changed, and deletes rows whose key left the feed (plus duplicates). Unchanged
+changed, and deletes rows whose key left the feed (plus duplicates). Static
+tables and trips go through `mirrorSnapshot`, which holds the whole table when
+a run would delete more than 20% of its rows, until the next run proposes the
+identical change. Unchanged
 rows are never written, so a sync tick where nothing moved doesn't re-run
 subscribers. An empty feed is treated as an upstream glitch and changes
 nothing. `stopTimes` is keyed by `(tripId, stopSequence)` across the full feed,
-so shortened trips lose their tail. `shapes` batches always carry whole shapes
-and are mirrored per `shapeId` by `shapePtSequence`; `pruneShapes` then deletes
-shapes missing from the feed. Crons are
-registered/disarmed in `cronManager.ts`. To seed a fresh deployment manually:
-`bunx convex run tranzy/stops:fetchStops` (likewise `fetchStopTimes`,
+so shortened trips lose their tail. `shapes` syncs one whole shape per
+mutation (`syncShape`) and lists stored shapes in `shapeCatalog`, so nothing
+scans the ~120k-point table. A shape absent from the feed, or shrinking below
+70% of its stored points, changes only when two consecutive runs agree.
+Every job is a native cron in `crons.ts` (scheduled runs pass
+`scheduled: true`, which gates the realtime jobs and Sentry check-ins), and
+each run records its outcome in `syncHealth`. To seed a fresh deployment
+manually: `bunx convex run tranzy/stops:fetchStops` (likewise `fetchStopTimes`,
 `fetchAgencies`, `fetchRoutes`, `fetchTrips`, `fetchShapes`) — **data-mutating,
 needs explicit user approval per CLAUDE.md.**

@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
-import { isFresh } from "./vehicles";
+import { isFresh, isLive } from "./vehicles";
 
 // Map subscription: only displayable vehicles (in service, resolvable route,
 // has coordinates, recent fix), enriched with route identity so the client
@@ -17,14 +17,7 @@ export const liveVehicles = query({
     const now = Date.now();
 
     return vehicles.flatMap((vehicle) => {
-      if (
-        vehicle.routeId === undefined ||
-        vehicle.latitude === undefined ||
-        vehicle.longitude === undefined ||
-        !isFresh(vehicle.timestamp, now)
-      ) {
-        return [];
-      }
+      if (!isLive(vehicle, now)) return [];
       const route = routesById.get(vehicle.routeId);
       if (!route) return [];
 

@@ -11,11 +11,12 @@
 import type * as actions from "../actions.js";
 import type * as activity from "../activity.js";
 import type * as agencies from "../agencies.js";
-import type * as cronManager from "../cronManager.js";
+import type * as crons from "../crons.js";
 import type * as ctp_lib from "../ctp/lib.js";
 import type * as ctp_schedules from "../ctp/schedules.js";
 import type * as favorites from "../favorites.js";
 import type * as queries from "../queries.js";
+import type * as realtimeHealth from "../realtimeHealth.js";
 import type * as routes from "../routes.js";
 import type * as schedules from "../schedules.js";
 import type * as sentry from "../sentry.js";
@@ -23,6 +24,8 @@ import type * as shapes from "../shapes.js";
 import type * as stopTimes from "../stopTimes.js";
 import type * as stops from "../stops.js";
 import type * as sync from "../sync.js";
+import type * as syncHealth from "../syncHealth.js";
+import type * as syncJob from "../syncJob.js";
 import type * as syncSchedules from "../syncSchedules.js";
 import type * as tranzy_agencies from "../tranzy/agencies.js";
 import type * as tranzy_lib from "../tranzy/lib.js";
@@ -40,6 +43,7 @@ import type * as validators_schedule from "../validators/schedule.js";
 import type * as validators_shape from "../validators/shape.js";
 import type * as validators_stop from "../validators/stop.js";
 import type * as validators_stopTime from "../validators/stopTime.js";
+import type * as validators_syncOutcome from "../validators/syncOutcome.js";
 import type * as validators_trip from "../validators/trip.js";
 import type * as validators_vehicle from "../validators/vehicle.js";
 import type * as vehicles from "../vehicles.js";
@@ -55,11 +59,12 @@ declare const fullApi: ApiFromModules<{
   actions: typeof actions;
   activity: typeof activity;
   agencies: typeof agencies;
-  cronManager: typeof cronManager;
+  crons: typeof crons;
   "ctp/lib": typeof ctp_lib;
   "ctp/schedules": typeof ctp_schedules;
   favorites: typeof favorites;
   queries: typeof queries;
+  realtimeHealth: typeof realtimeHealth;
   routes: typeof routes;
   schedules: typeof schedules;
   sentry: typeof sentry;
@@ -67,6 +72,8 @@ declare const fullApi: ApiFromModules<{
   stopTimes: typeof stopTimes;
   stops: typeof stops;
   sync: typeof sync;
+  syncHealth: typeof syncHealth;
+  syncJob: typeof syncJob;
   syncSchedules: typeof syncSchedules;
   "tranzy/agencies": typeof tranzy_agencies;
   "tranzy/lib": typeof tranzy_lib;
@@ -84,6 +91,7 @@ declare const fullApi: ApiFromModules<{
   "validators/shape": typeof validators_shape;
   "validators/stop": typeof validators_stop;
   "validators/stopTime": typeof validators_stopTime;
+  "validators/syncOutcome": typeof validators_syncOutcome;
   "validators/trip": typeof validators_trip;
   "validators/vehicle": typeof validators_vehicle;
   vehicles: typeof vehicles;
@@ -116,6 +124,4 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {
-  crons: import("@convex-dev/crons/_generated/component.js").ComponentApi<"crons">;
-};
+export declare const components: {};

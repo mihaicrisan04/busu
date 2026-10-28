@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { syncOutcomeValidator } from "./validators/syncOutcome";
 
 // GTFS-shaped transit data synced from the Tranzy API.
 // Ported from crud-project-mihaicrisan04 — see .claude/plans for the full port plan.
@@ -59,6 +60,20 @@ export default defineSchema({
     .index("by_shape_id", ["shapeId"])
     .index("by_shape_sequence", ["shapeId", "shapePtSequence"]),
 
+  // one row per shape the sync stores (see shapes.ts); `pending` is a
+  // destructive change waiting for a second identical observation
+  shapeCatalog: defineTable({
+    shapeId: v.string(),
+    syncedAt: v.number(),
+    pending: v.optional(
+      v.object({
+        kind: v.union(v.literal("remove"), v.literal("shrink")),
+        fingerprint: v.string(),
+        observedAt: v.number(),
+      }),
+    ),
+  }).index("by_shape_id", ["shapeId"]),
+
   stops: defineTable({
     stopId: v.number(),
     stopName: v.string(),
@@ -116,10 +131,35 @@ export default defineSchema({
   }).index("by_agency_id", ["agencyId"]),
 
   // singleton row — last time any client called activity.heartbeat;
-  // gates the realtime sync crons (see activity.ts)
+  // gates the realtime sync jobs (see activity.ts). `activatedAt` marks the
+  // heartbeat that ended the last idle stretch.
   clientActivity: defineTable({
     lastSeenAt: v.number(),
+    activatedAt: v.optional(v.number()),
   }),
+
+  // one row per sync job: the outcome of its latest run (see syncHealth.ts)
+  syncHealth: defineTable({
+    job: v.string(),
+    lastAttemptStartedAt: v.number(),
+    previousAttemptStartedAt: v.optional(v.number()),
+    lastAcceptedAt: v.optional(v.number()),
+    lastOutcome: v.optional(syncOutcomeValidator),
+    // start of the run `lastOutcome` belongs to; begin moves
+    // lastAttemptStartedAt ahead before a run has an outcome
+    lastOutcomeAt: v.optional(v.number()),
+    consecutiveFailures: v.number(),
+    failureSince: v.optional(v.number()),
+    pendingDestructive: v.optional(
+      v.object({ fingerprint: v.string(), observedAt: v.number() }),
+    ),
+    // realtime jobs only: an open incident notifies on open, every 6h and on
+    // recovery; everything in between is a diagnostic
+    incidentOpen: v.optional(v.boolean()),
+    incidentClass: v.optional(v.string()),
+    incidentFingerprint: v.optional(v.array(v.string())),
+    lastNotifiedAt: v.optional(v.number()),
+  }).index("by_job", ["job"]),
 
   // landing page email waitlist (apps/landing); missing platform = "ios"
   waitlist: defineTable({

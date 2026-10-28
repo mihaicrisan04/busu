@@ -85,8 +85,8 @@ async function main() {
   const results = await mapLimit(codes, CONCURRENCY, async (code) => {
     const line: LineSchedule = { code, days: {} };
     for (const day of SERVICE_DAYS) {
-      const parsed = await fetchSchedule(code, day);
-      if (parsed) line.days[day] = parsed;
+      const result = await fetchSchedule(code, day);
+      if (result.kind === "ok") line.days[day] = result.schedule;
     }
     return line;
   });

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run a convex CLI command against a self-hosted instance.
-#   ./selfhost/env.sh dev  bunx convex run cronManager:listAllCrons
+#   ./selfhost/env.sh dev  bunx convex data syncHealth
 #   ./selfhost/env.sh prod bunx convex deploy
 set -euo pipefail
 
