@@ -1,0 +1,4 @@
+volumes:
+  data:
+    name: ${CONVEX_DATA_VOLUME:?Set the exact approved recovery or rollback volume name}
+    external: true
