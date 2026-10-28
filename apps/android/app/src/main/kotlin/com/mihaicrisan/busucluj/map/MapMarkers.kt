@@ -306,12 +306,12 @@ private fun Bubble(vehicle: Vehicle, activeTripIds: Set<String>, size: Dp, x: Dp
     }
 }
 
-private const val ACTIVE_STOP_SCALE = 1.6f
+private const val ACTIVE_STOP_SCALE = 1.4f
 
-/** Chip edge and glyph size, mirroring iOS's 14 pt stop pin and its 2.5 pt inset.
+/** Chip edge and glyph size, mirroring iOS's 18 pt stop pin and its 3 pt inset.
  *  Kept in step with the rasterized station badge in `MarkerBadges.kt`. */
-private val STOP_CHIP_SIZE = 14.dp
-private val STOP_GLYPH_SIZE = 9.dp
+private val STOP_CHIP_SIZE = 18.dp
+private val STOP_GLYPH_SIZE = 12.dp
 
 /**
  * A stop on the selected route: a chip in the route colour carrying a white
@@ -337,7 +337,7 @@ fun StopChip(
                 .padding(MARKER_BLEED)
                 .scale(scale)
                 .requiredSize(STOP_CHIP_SIZE)
-                .dotChip(RoundedCornerShape(4.dp), color),
+                .dotChip(RoundedCornerShape(5.dp), color),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

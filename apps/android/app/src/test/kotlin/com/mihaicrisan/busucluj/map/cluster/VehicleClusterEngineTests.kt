@@ -3,6 +3,7 @@ package com.mihaicrisan.busucluj.map.cluster
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.cos
 
 private const val ORIGIN_LAT = 46.77
 private const val ORIGIN_LON = 23.59
@@ -22,6 +23,21 @@ private val projection = Projection { lat, lon ->
     ScreenPoint((lon - ORIGIN_LON) * SCALE, (ORIGIN_LAT - lat) * SCALE)
 }
 
+private const val METERS_PER_DEGREE = 111_320.0
+private val metersPerLonDegree = METERS_PER_DEGREE * cos(Math.toRadians(ORIGIN_LAT))
+
+/** A bus [east] and [north] metres off the origin. */
+private fun bus(id: String, east: Double = 0.0, north: Double = 0.0) =
+    Dot(id, ORIGIN_LAT + north / METERS_PER_DEGREE, ORIGIN_LON + east / metersPerLonDegree)
+
+/** A camera showing [metersPerUnit] of ground per dp, origin mid-screen. */
+private fun groundProjection(metersPerUnit: Double) = Projection { lat, lon ->
+    ScreenPoint(
+        200.0 + (lon - ORIGIN_LON) * metersPerLonDegree / metersPerUnit,
+        400.0 + (ORIGIN_LAT - lat) * METERS_PER_DEGREE / metersPerUnit,
+    )
+}
+
 class VehicleClusterEngineTests {
     private val engine = VehicleClusterEngine()
     private val viewport = ScreenRect(0.0, 0.0, 400.0, 800.0)
@@ -31,6 +47,13 @@ class VehicleClusterEngineTests {
 
     private fun ids(items: List<Dot>, selectedId: String? = null) =
         cluster(items, selectedId).map { it.id }
+
+    /** Lays [items] out on the 400 dp wide viewport showing [metersAcross] of ground. */
+    private fun groundIds(items: List<Dot>, metersAcross: Double): List<String> {
+        val metersPerUnit = metersAcross / viewport.width
+        return engine.clusterItems(items, groundProjection(metersPerUnit), viewport, metersPerUnit = metersPerUnit)
+            .map { it.id }
+    }
 
     private fun memberIds(node: ClusterNode<Dot>) =
         (node as ClusterNode.Cluster).members.map { it.id }
@@ -214,7 +237,41 @@ class VehicleClusterEngineTests {
         val items = listOf(dot("a", 100.0, 100.0), dot("b", 100.0, 100.0))
         assertEquals(
             listOf("c-a"),
-            engine.clusterItems(items, projection, viewport, metersPerUnit = 0.5).map { it.id },
+            engine.clusterItems(items, projection, viewport, metersPerUnit = 2.0).map { it.id },
         )
+    }
+
+    @Test
+    fun busesAtYourStopStaySoloAtTheLocateZoom() {
+        assertEquals(listOf("v-a", "v-b"), groundIds(listOf(bus("a"), bus("b", east = 40.0)), 250.0))
+    }
+
+    @Test
+    fun coLocatedBusesStaySoloPastTheCutOff() {
+        assertEquals(
+            listOf("v-a", "v-b", "v-c"),
+            groundIds(listOf(bus("a"), bus("b"), bus("c", north = 5.0)), 400.0),
+        )
+    }
+
+    @Test
+    fun aTerminusCollapsesZoomedOut() {
+        val terminus = (0 until 10).map { bus("t$it", east = it % 5 * 8.0, north = it / 5 * 8.0) }
+        assertEquals(listOf("c-t0"), groundIds(terminus, 2600.0))
+    }
+
+    @Test
+    fun nearlyTouchingBusesSplitBeforeTheCutOff() {
+        // ~1.5 m/dp: the old flat 76 dp radius merged these, the taper does not
+        assertEquals(listOf("v-a", "v-b"), groundIds(listOf(bus("a"), bus("b", east = 80.0)), 600.0))
+    }
+
+    @Test
+    fun radiusTapersTowardsTheCutOff() {
+        assertEquals(44.0, engine.mergeRadius(1.2), 1e-9)
+        assertEquals(60.0, engine.mergeRadius(2.4), 1e-9)
+        assertEquals(76.0, engine.mergeRadius(4.8), 1e-9)
+        assertEquals(76.0, engine.mergeRadius(80.0), 1e-9)
+        assertEquals(44.0, engine.mergeRadius(0.3), 1e-9)
     }
 }

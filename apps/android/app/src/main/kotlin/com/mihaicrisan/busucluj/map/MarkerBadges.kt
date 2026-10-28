@@ -15,16 +15,16 @@ import com.mapbox.bindgen.DataRef
 import com.mapbox.maps.Image
 import com.mapbox.maps.extension.compose.style.StyleImage
 
-/** Chip edge length in dp — the same 14 dp square the route-stop chips wear. */
-private const val BADGE_DP = 14f
-private const val BADGE_RADIUS_DP = 4f
+/** Chip edge length in dp — the same 18 dp square the route-stop chips wear. */
+private const val BADGE_DP = 18f
+private const val BADGE_RADIUS_DP = 5f
 
 /** Transparent margin around the chip so the rim stroke and antialiasing have
  *  room; the icon is anchored on the chip centre either way. */
 private const val BADGE_PADDING_DP = 1f
 
-/** Glyph inset per side, matching iOS's 2.5 pt inset on its 14 pt stop chip. */
-private const val GLYPH_INSET_DP = 2.5f
+/** Glyph inset per side, matching iOS's 3 pt inset on its 18 pt stop chip. */
+private const val GLYPH_INSET_DP = 3f
 
 /**
  * The station badge, rasterized: a neutral rounded chip carrying a white transit

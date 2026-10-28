@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.map
 
+import android.location.Location
 import android.os.SystemClock
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -95,9 +96,14 @@ private const val STATION_TAP_SLOP = 22.0
 
 private const val USABLE_ACCURACY_METERS = 100.0
 
-/** What the locate button frames across the screen width, matching iOS. */
-private const val LOCATE_SPAN_METERS = 500.0
-private const val DEFAULT_LOCATE_ZOOM = 15.4
+/** What the locate button frames across the screen width, matching iOS. Sits past
+ *  the cluster engine's solo cut-off, so the buses at your stop show one by one. */
+private const val LOCATE_SPAN_METERS = 250.0
+private const val DEFAULT_LOCATE_ZOOM = 16.4
+
+/** A cluster whose members fit inside this is a pile-up at one stop; tapping it
+ *  jumps straight to street level instead of stepping in. */
+private const val PILE_UP_METERS = 60.0
 
 /** Ground metres per logical pixel at zoom 0 on the equator (512-px tiles). */
 private const val METERS_PER_DP_AT_ZOOM_0 = 78271.517
@@ -525,12 +531,17 @@ private class CameraBridge {
     }
 
     /** Cluster tap: zoom to fit its members. A pile-up at one stop collapses to a
-     *  near-zero box and would zoom to the maximum, so floor the span first. */
+     *  near-zero box and would zoom to the maximum, so it lands at street level
+     *  instead, where every bus is its own marker. */
     @OptIn(MapboxDelicateApi::class)
     fun zoomToFit(members: List<Coordinate>) {
         val current = map ?: return
         val state = viewportState ?: return
         val region = fitRegion(members) ?: return
+        if (diagonalMeters(members) < PILE_UP_METERS) {
+            state.easeTo(CameraOptions.Builder().center(region.center.toPoint()).zoom(locateZoom()).build())
+            return
+        }
         val floor = (currentRegion() ?: return).longitudeSpan * 0.3
         val padded = region.copy(
             latitudeSpan = maxOf(region.latitudeSpan, floor),
@@ -572,6 +583,18 @@ private class CameraBridge {
         val width = logicalWidth().takeIf { it > 0 } ?: return DEFAULT_LOCATE_ZOOM
         return log2(METERS_PER_DP_AT_ZOOM_0 * cos(Math.toRadians(latitude)) * width / LOCATE_SPAN_METERS)
     }
+}
+
+private fun diagonalMeters(coordinates: List<Coordinate>): Float {
+    val result = FloatArray(1)
+    Location.distanceBetween(
+        coordinates.minOf { it.latitude },
+        coordinates.minOf { it.longitude },
+        coordinates.maxOf { it.latitude },
+        coordinates.maxOf { it.longitude },
+        result,
+    )
+    return result[0]
 }
 
 private fun MapRegion.cornerPoints() = listOf(

@@ -30,15 +30,24 @@ enum ClusterItem: Identifiable {
 /// MapKit-managed cluster table to race with our coordinate writes — this class
 /// is the model step (algorithm), kept fully separate from the renderer.
 struct VehicleClusterEngine {
-    /// Merge distance in screen points: two dots whose on-screen centers fall
-    /// within this of a cluster seed group together. ~a couple of dot-widths, so
-    /// markers that would visually touch collapse.
+    /// Merge distance in screen points zoomed out: two dots whose on-screen
+    /// centers fall within this of a cluster seed group together. ~a couple of
+    /// dot-widths, so markers that would visually touch collapse.
     var clusterRadius: Double = 76
+
+    /// Merge distance right at the solo cut-off: about one dot-width, so buses
+    /// that only nearly touch stop merging on the way in.
+    var streetClusterRadius: Double = 44
+
+    /// Zoom levels above the cut-off over which the radius tapers from
+    /// `clusterRadius` down to `streetClusterRadius`.
+    var radiusTaperZoomLevels: Double = 2
 
     /// Zoomed in past this (metres of ground per screen point) nothing clusters:
     /// at street level riders want every bus as its own marker even when two
-    /// share a stop. 0.3 m/pt is roughly a hundred metres across the screen.
-    var soloBelowMetersPerPoint: Double = 0.3
+    /// share a stop. 1.2 m/pt is roughly 470 m across a phone, a little wider
+    /// than the locate button's framing.
+    var soloBelowMetersPerPoint: Double = 1.2
 
     /// How far past the visible rect we still render, as a fraction of the rect
     /// on each edge (0.5 → render a viewport-and-a-half). Keeps clusters stable
@@ -69,11 +78,6 @@ struct VehicleClusterEngine {
         // the selected vehicle never clusters — keep it aside and re-add as a solo
         let selected = selectedId.flatMap { id in vehicles.first { $0.id == id } }
 
-        // merge distance in map points: a fixed screen distance ÷ the current zoom
-        let radius = clusterRadius / zoomScale
-        guard radius > 0 else { return vehicles.map { .vehicle($0) } }
-        let radiusSq = radius * radius
-
         // visible vehicles (minus the selected), projected, in a deterministic
         // (id) order — so the same seeds win every tick and cluster identity stays
         // put (no flicker)
@@ -94,6 +98,11 @@ struct VehicleClusterEngine {
             }
             return items
         }
+
+        // merge distance in map points: a screen distance ÷ the current zoom
+        let radius = mergeRadius(atMetersPerPoint: metersPerPoint) / zoomScale
+        guard radius > 0 else { return vehicles.map { .vehicle($0) } }
+        let radiusSq = radius * radius
 
         var taken = [Bool](repeating: false, count: points.count)
 
@@ -130,6 +139,14 @@ struct VehicleClusterEngine {
             items.append(.vehicle(selected))
         }
         return items
+    }
+
+    /// The screen-point merge distance at a zoom: `clusterRadius` zoomed out,
+    /// easing down to `streetClusterRadius` as the map nears the solo cut-off.
+    func mergeRadius(atMetersPerPoint metersPerPoint: Double) -> Double {
+        let levelsOut = log2(metersPerPoint / soloBelowMetersPerPoint)
+        let progress = min(max(levelsOut / radiusTaperZoomLevels, 0), 1)
+        return streetClusterRadius + (clusterRadius - streetClusterRadius) * progress
     }
 
     private static func centroid(of vehicles: [Vehicle]) -> CLLocationCoordinate2D {

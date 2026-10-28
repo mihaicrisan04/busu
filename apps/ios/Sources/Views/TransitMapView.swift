@@ -144,8 +144,13 @@ struct TransitMapView: UIViewRepresentable {
         // MARK: - Location
 
         /// How much city sits across the screen after a locate: street level,
-        /// a few blocks around you, not the whole neighbourhood.
-        private static let locateSpanMeters: CLLocationDistance = 500
+        /// a few blocks around you. Sits past the engine's solo cut-off, so the
+        /// buses at your stop show one by one.
+        private static let locateSpanMeters: CLLocationDistance = 250
+
+        /// A cluster whose members fit inside this is a pile-up at one stop;
+        /// tapping it jumps straight to street level instead of stepping in.
+        private static let pileUpMeters: CLLocationDistance = 60
 
         /// Circular glass button that cycles user tracking none → follow →
         /// follow-with-heading, mirroring the system tracking button. Entering
@@ -408,7 +413,8 @@ struct TransitMapView: UIViewRepresentable {
 
         /// Cluster tap → zoom to fit its members (de-cluster), the way every
         /// major map app behaves. A pile-up at one stop would collapse to a
-        /// near-zero rect and zoom to the max, so floor the span.
+        /// near-zero rect and zoom to the max, so it lands at street level
+        /// instead, where every bus is its own marker.
         private func zoomToFit(_ members: [Vehicle], on map: MKMapView) {
             guard !members.isEmpty else { return }
             var rect = MKMapRect.null
@@ -416,9 +422,19 @@ struct TransitMapView: UIViewRepresentable {
                 let point = MKMapPoint(member.coordinate)
                 rect = rect.union(MKMapRect(x: point.x, y: point.y, width: 0, height: 0))
             }
+            let center = MKMapPoint(x: rect.midX, y: rect.midY)
+            let diagonal = MKMapPoint(x: rect.minX, y: rect.minY).distance(to: MKMapPoint(x: rect.maxX, y: rect.maxY))
+            if diagonal < Self.pileUpMeters {
+                let region = MKCoordinateRegion(
+                    center: center.coordinate,
+                    latitudinalMeters: Self.locateSpanMeters,
+                    longitudinalMeters: Self.locateSpanMeters
+                )
+                map.setRegion(region, animated: true)
+                return
+            }
             let minSpan = map.visibleMapRect.size.width * 0.3
             if rect.size.width < minSpan || rect.size.height < minSpan {
-                let center = MKMapPoint(x: rect.midX, y: rect.midY)
                 rect = MKMapRect(x: center.x - minSpan / 2, y: center.y - minSpan / 2, width: minSpan, height: minSpan)
             }
             map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 90, left: 70, bottom: 90, right: 70), animated: true)
@@ -738,8 +754,8 @@ class StopAnnotationView: MKAnnotationView {
 
     private let pin = UIView()
     private let icon = UIImageView()
-    private let size: CGFloat = 14
-    private let cornerRadius: CGFloat = 4
+    private let size: CGFloat = 18
+    private let cornerRadius: CGFloat = 5
     private var isSelectedState = false
 
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
@@ -763,12 +779,12 @@ class StopAnnotationView: MKAnnotationView {
         addSubview(pin)
 
         // tiny transit glyph centered in the chip
-        icon.frame = pin.bounds.insetBy(dx: 2.5, dy: 2.5)
+        icon.frame = pin.bounds.insetBy(dx: 3, dy: 3)
         icon.contentMode = .scaleAspectFit
         icon.tintColor = .white
         icon.image = UIImage(
             systemName: "door.garage.open",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 7, weight: .bold)
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 9, weight: .bold)
         )
         pin.addSubview(icon)
 
@@ -797,7 +813,7 @@ class StopAnnotationView: MKAnnotationView {
         zPriority = selected ? .max : .defaultUnselected
         isSelectedState = selected
         let apply = {
-            self.transform = selected ? CGAffineTransform(scaleX: 1.6, y: 1.6) : .identity
+            self.transform = selected ? CGAffineTransform(scaleX: 1.4, y: 1.4) : .identity
             self.pin.layer.shadowOpacity = selected ? 0.35 : 0.2
         }
         if animated {

@@ -4,6 +4,7 @@ import kotlin.math.PI
 import kotlin.math.atan
 import kotlin.math.exp
 import kotlin.math.ln
+import kotlin.math.log2
 import kotlin.math.tan
 
 /** Anything the map draws as a dot. Kept minimal so the engine stays map-SDK free. */
@@ -71,15 +72,22 @@ sealed interface ClusterNode<T : ClusterItem> {
  * pile on top of each other.
  */
 class VehicleClusterEngine(
-    /** Merge distance in screen units: ~a couple of dot-widths, so markers that would
-     *  visually touch collapse. */
+    /** Merge distance in screen units zoomed out: ~a couple of dot-widths, so
+     *  markers that would visually touch collapse. */
     private val clusterRadius: Double = 76.0,
+    /** Merge distance right at the solo cut-off: about one dot-width, so buses that
+     *  only nearly touch stop merging on the way in. */
+    private val streetClusterRadius: Double = 44.0,
+    /** Zoom levels above the cut-off over which the radius tapers from
+     *  [clusterRadius] down to [streetClusterRadius]. */
+    private val radiusTaperZoomLevels: Double = 2.0,
     /** How far past the viewport we still render, as a fraction of it on each edge
      *  (0.5 → a viewport-and-a-half). Keeps clusters stable across small pans. */
     private val cullMargin: Double = 0.5,
-    /** Ground metres per screen unit below which nothing clusters (~100 m across
-     *  the screen): at street level every bus reads on its own. */
-    private val soloBelowMetersPerUnit: Double = 0.3,
+    /** Ground metres per screen unit below which nothing clusters (~470 m across a
+     *  phone, a little wider than the locate framing): at street level every bus
+     *  reads on its own. */
+    private val soloBelowMetersPerUnit: Double = 1.2,
 ) {
     /**
      * @param viewport the visible screen rect.
@@ -102,8 +110,6 @@ class VehicleClusterEngine(
 
         val visible = viewport.grownBy(cullMargin)
         val selected = selectedId?.let { id -> items.firstOrNull { it.id == id } }
-        val radiusSq = clusterRadius * clusterRadius
-
         // deterministic (id) order, so the same seeds win every tick and cluster
         // identity stays put — no flicker
         val points = items
@@ -119,6 +125,8 @@ class VehicleClusterEngine(
                 listOfNotNull(selected?.let { ClusterNode.Solo(it) })
         }
 
+        val radius = metersPerUnit?.let(::mergeRadius) ?: clusterRadius
+        val radiusSq = radius * radius
         val taken = BooleanArray(points.size)
         val nodes = mutableListOf<ClusterNode<T>>()
 
@@ -150,6 +158,14 @@ class VehicleClusterEngine(
 
         if (selected != null) nodes += ClusterNode.Solo(selected)
         return nodes
+    }
+
+    /** The screen-unit merge distance at a zoom: [clusterRadius] zoomed out, easing
+     *  down to [streetClusterRadius] as the map nears the solo cut-off. */
+    fun mergeRadius(metersPerUnit: Double): Double {
+        val levelsOut = log2(metersPerUnit / soloBelowMetersPerUnit)
+        val progress = (levelsOut / radiusTaperZoomLevels).coerceIn(0.0, 1.0)
+        return streetClusterRadius + (clusterRadius - streetClusterRadius) * progress
     }
 }
 
