@@ -42,6 +42,7 @@ cd packages/backend && bunx convex dev   # backend alone
 | `working-with-plans` | starting, saving, or resuming any non-trivial piece of work |
 | `busu-cluj-conventions` | writing any commit or PR, creating branches |
 | `ios-dev-loop` | building/running/testing/debugging `apps/ios` — never open Xcode for routine work |
+| `app-status` | maintenance windows and forced updates via `busu-cluj.app/status.json` |
 | `convex` (official) | writing any Convex function, schema, or component code |
 | `clerk` (official) | Clerk auth integration work |
 | `swiftui-expert-skill` | writing SwiftUI views/state management |
