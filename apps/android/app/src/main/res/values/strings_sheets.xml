@@ -40,6 +40,8 @@
     <string name="sheet_minutes">Minutes</string>
     <string name="sheet_no_departures">No departures listed</string>
     <string name="sheet_no_service_on">No service on %1$s</string>
+    <string name="sheet_no_timetable">No published timetable for this line</string>
+    <string name="sheet_no_timetable_live">Live buses still show on the map.</string>
 
     <string name="sheet_no_buses">No buses approaching right now</string>
     <string name="sheet_estimates_note">Arrival times are estimates</string>

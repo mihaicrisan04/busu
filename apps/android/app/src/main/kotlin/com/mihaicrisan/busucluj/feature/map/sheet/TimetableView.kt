@@ -47,6 +47,7 @@ import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.FavoriteStarButton
 import com.mihaicrisan.busucluj.design.LeadInSubtitle
 import com.mihaicrisan.busucluj.design.LineChip
 import com.mihaicrisan.busucluj.design.TransitMode
@@ -65,32 +66,53 @@ internal const val TimetableLegendKey = "timetable-columns"
  * hour → that hour's departure minutes. The grid bleeds full width — route-tinted
  * hairlines run edge to edge — while the title and tabs keep the sheet inset. The
  * column legend sticks to the top while the rows scroll under it. On today's tab,
- * passed departures are dimmed and the next one is highlighted.
+ * passed departures are dimmed and the next one is highlighted. The title row
+ * always renders (it carries the favourite star); a line with no published
+ * timetable gets a calm note in place of the tabs and grid.
  */
 internal fun LazyListScope.timetableSection(
     schedule: List<PlainSchedule>,
+    isLoading: Boolean,
     directionId: Int,
     shortName: String,
     mode: TransitMode,
     color: Color,
     day: ServiceDay,
+    isFavorite: Boolean,
     onDayChange: (ServiceDay) -> Unit,
+    onToggleFavorite: () -> Unit,
 ) {
+    val hasNoTimetable = schedule.isEmpty() && !isLoading
     item(key = "timetable-header") {
         Column(
             modifier = Modifier.padding(horizontal = DS.Space.l),
             verticalArrangement = Arrangement.spacedBy(DS.Space.card),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(DS.Space.xs)) {
-                SectionTitle(stringResource(R.string.sheet_timetable))
-                LeadInSubtitle {
-                    Text(stringResource(R.string.sheet_the_next))
-                    LineChip(shortName = shortName, mode = mode, color = color)
-                    Text(stringResource(R.string.sheet_leaves_at))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(DS.Space.xs),
+                ) {
+                    SectionTitle(stringResource(R.string.sheet_timetable))
+                    if (!hasNoTimetable) {
+                        LeadInSubtitle {
+                            Text(stringResource(R.string.sheet_the_next))
+                            LineChip(shortName = shortName, mode = mode, color = color)
+                            Text(stringResource(R.string.sheet_leaves_at))
+                        }
+                    }
                 }
+                FavoriteStarButton(isFavorite = isFavorite, onToggle = onToggleFavorite)
             }
-            ServiceDayTabs(day = day, color = color, onDayChange = onDayChange)
+            if (schedule.isNotEmpty()) {
+                ServiceDayTabs(day = day, color = color, onDayChange = onDayChange)
+            }
         }
+    }
+
+    if (schedule.isEmpty()) {
+        if (hasNoTimetable) item(key = "timetable-none") { NoTimetableState() }
+        return
     }
 
     val departures = schedule.forDay(day)?.departures(directionId)
@@ -276,6 +298,35 @@ private fun TimetableEmptyState(text: String) {
 }
 
 /**
+ * Lines without a scraped timetable (school, metropolitan, a few urban ones)
+ * still run live — say so instead of leaving the section blank.
+ */
+@Composable
+private fun NoTimetableState() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = DS.Space.l, vertical = DS.Space.l),
+        verticalArrangement = Arrangement.spacedBy(DS.Space.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.sheet_no_timetable),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = stringResource(R.string.sheet_no_timetable_live),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
  * One full-bleed row of the grid: a route-tinted hairline under it (so the legend
  * and every row are separated) and a vertical divider after the hour column, so
  * consecutive lazy rows read as one table on the sheet background.
@@ -299,18 +350,22 @@ private val ServiceDay.labelRes: Int
 private fun TimetablePreview() {
     BusuTheme {
         var day by remember { mutableStateOf(ServiceDay.WEEKDAY) }
+        var isFavorite by remember { mutableStateOf(false) }
         val color = Busu.colors.trolleybus
         LazyColumn(
             modifier = Modifier.background(Busu.colors.screen).padding(vertical = DS.Space.l),
         ) {
             timetableSection(
                 schedule = previewSchedule,
+                isLoading = false,
                 directionId = 0,
                 shortName = "31",
                 mode = TransitMode.TROLLEYBUS,
                 color = color,
                 day = day,
+                isFavorite = isFavorite,
                 onDayChange = { day = it },
+                onToggleFavorite = { isFavorite = !isFavorite },
             )
         }
     }
