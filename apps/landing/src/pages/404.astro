@@ -1,0 +1,19 @@
+---
+import TimetableLayout from "../components/timetables/TimetableLayout.astro";
+import { t, timetablePath } from "../i18n";
+
+const s = t("ro");
+const en = t("en");
+---
+
+<TimetableLayout locale="ro" title={`${s.timetables.notFoundTitle} · Busu Cluj`} description={s.description} path="/404/" altPath="/en/">
+  <meta slot="head" name="robots" content="noindex" />
+  <div class="tt-inset">
+    <h1 class="tt-large-title mt-1">{s.timetables.notFoundTitle}</h1>
+    <p class="tt-secondary mt-2">{s.timetables.notFoundBody}</p>
+    <p class="tt-secondary mt-1" lang="en">{en.timetables.notFoundBody}</p>
+    <p class="mt-6 text-lg font-bold">
+      <a href={timetablePath("ro")} style="color: var(--tt-accent)">{s.timetables.allLines} →</a>
+    </p>
+  </div>
+</TimetableLayout>

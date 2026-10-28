@@ -90,6 +90,9 @@ supporting artwork, not the current app icon.
 
 - Rounded-first: SF Pro Rounded / `ui-rounded` stack, **bold rounded is
   encouraged** for emphasis — badges, numbers, headers.
+- Off Apple platforms the rounded face is **Nunito**: bundled in the Android
+  app, self-hosted on the web (`apps/landing/public/fonts`) right after
+  `ui-rounded` in the stack, so Apple devices never download it.
 - Non-rounded is an opt-out exception for dense secondary text, never a habit.
 - Tabular/monospaced digits for any column of times.
 - Big numbers first: countdowns and line numbers are the loudest thing on a

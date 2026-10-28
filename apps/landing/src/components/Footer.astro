@@ -17,6 +17,8 @@ const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
   <p class="flex flex-wrap items-center justify-center gap-x-3 font-semibold">
     <a href={APP_STORE_URL} class="transition-colors hover:text-ink">{s.footerAppStore}</a>
     <span aria-hidden="true">·</span>
+    <a href={s.timetables.indexPath} class="transition-colors hover:text-ink">{s.timetables.nav}</a>
+    <span aria-hidden="true">·</span>
     <button
       type="button"
       data-copy-email={CONTACT_EMAIL}

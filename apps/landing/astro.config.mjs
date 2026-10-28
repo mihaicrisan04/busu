@@ -1,10 +1,17 @@
 // @ts-check
 
+import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
+import routeMaps from "./integrations/route-maps";
 
 export default defineConfig({
   site: "https://busu-cluj.app",
+  devToolbar: { enabled: false },
+  integrations: [
+    sitemap({ filter: (page) => !page.endsWith("/404/") }),
+    routeMaps(),
+  ],
   i18n: {
     locales: ["ro", "en"],
     defaultLocale: "ro",

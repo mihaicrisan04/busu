@@ -1,0 +1,56 @@
+// Ships the route base maps the built pages actually reference: scans the
+// HTML for /maps/*.webp and copies those files from the build cache.
+import {
+  copyFileSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { AstroIntegration } from "astro";
+import { MAP_CACHE_DIR } from "../src/lib/map-images";
+
+function htmlFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory()
+      ? htmlFiles(path)
+      : name.endsWith(".html")
+        ? [path]
+        : [];
+  });
+}
+
+export default function routeMaps(): AstroIntegration {
+  return {
+    name: "busu-route-maps",
+    hooks: {
+      // dev: serve the cached maps straight from the build cache
+      "astro:server:setup": ({ server }) => {
+        server.middlewares.use("/maps", (req, res, next) => {
+          const name = req.url?.slice(1).split("?")[0] ?? "";
+          if (!/^[0-9a-f]{16}\.webp$/.test(name)) return next();
+          res.setHeader("Content-Type", "image/webp");
+          res.end(readFileSync(join(MAP_CACHE_DIR, name)));
+        });
+      },
+      "astro:build:done": ({ dir, logger }) => {
+        const out = fileURLToPath(dir);
+        const used = new Set<string>();
+        for (const file of htmlFiles(out)) {
+          for (const [, name] of readFileSync(file, "utf8").matchAll(
+            /\/maps\/([0-9a-f]{16}\.webp)/g,
+          ))
+            used.add(name);
+        }
+        if (used.size === 0) return;
+        mkdirSync(join(out, "maps"), { recursive: true });
+        for (const name of used)
+          copyFileSync(join(MAP_CACHE_DIR, name), join(out, "maps", name));
+        logger.info(`${used.size} route maps`);
+      },
+    },
+  };
+}

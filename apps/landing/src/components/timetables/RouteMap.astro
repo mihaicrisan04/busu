@@ -1,0 +1,54 @@
+---
+import { mapImages } from "../../lib/map-images";
+import { MAP_HEIGHT, MAP_WIDTH, routeMap } from "../../lib/route-map";
+import type { Direction } from "../../lib/transit";
+
+interface Props {
+  directions: Direction[];
+  alt: string;
+}
+const { directions, alt } = Astro.props;
+const map = routeMap(directions.map((d) => ({ shape: d.shape, stops: d.stops.map((s) => [s.lat, s.lon]) })));
+const images = map ? await mapImages(map) : null;
+---
+
+{
+  map && images && (
+    <figure class="tt-map" style={`aspect-ratio: ${MAP_WIDTH} / ${MAP_HEIGHT}`}>
+      <picture>
+        <source srcset={images.dark} media="(prefers-color-scheme: dark)" />
+        <img src={images.light} alt={alt} width={MAP_WIDTH} height={MAP_HEIGHT} loading="lazy" decoding="async" />
+      </picture>
+      {/* the app's map markers: rounded squares in the line colour with the lit rim */}
+      <svg viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} aria-hidden="true">
+        <defs>
+          <linearGradient id="tt-rim" x1="0" y1="0" x2="0" y2="1">
+            <stop class="tt-rim-top" offset="0" stop-color="#fff" />
+            <stop offset="0.5" stop-color="#fff" stop-opacity="0" />
+            <stop class="tt-rim-bottom" offset="1" stop-color="#000" />
+          </linearGradient>
+          <filter id="tt-pin-shadow" x="-50%" y="-50%" width="200%" height="200%">
+            <feDropShadow dx="0" dy="1" stdDeviation="0.75" flood-color="#000" flood-opacity="0.2" />
+          </filter>
+        </defs>
+        {map.routes.map((route, di) => (
+          <g data-route-dir={directions[di].id} visibility={di === 0 ? undefined : "hidden"}>
+            <path class="tt-map-casing" d={route.path} />
+            <path class="tt-map-route" d={route.path} />
+            {route.stops.map(({ x, y }, i) => {
+              const terminal = i === 0 || i === route.stops.length - 1;
+              const size = terminal ? 15 : 11;
+              return (
+                <g transform={`translate(${x - size / 2} ${y - size / 2})`}>
+                  <rect class="tt-map-pin" width={size} height={size} rx={size / 3.6} filter="url(#tt-pin-shadow)" />
+                  <rect x="0.5" y="0.5" width={size - 1} height={size - 1} rx={size / 3.6} fill="none" stroke="url(#tt-rim)" />
+                  {terminal && <circle cx={size / 2} cy={size / 2} r="2.5" fill="#fff" />}
+                </g>
+              );
+            })}
+          </g>
+        ))}
+      </svg>
+    </figure>
+  )
+}

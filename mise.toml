@@ -56,6 +56,11 @@ dir = "{{config_root}}/apps/landing"
 # built here, not on Vercel: the changelog reads releases/ at the repo root, outside the uploaded folder
 run = "vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod"
 
+[tasks."landing:seo"]
+description = "Build the landing and report how every /orar page shows on Google (title/description widths, duplicates, hreflang)"
+dir = "{{config_root}}/apps/landing"
+run = ["bun run build", "bun scripts/seo-report.ts"]
+
 [tasks."app:status"]
 description = "Show busu-cluj.app/status.json as the next landing deploy ships it (forced update + maintenance switch)"
 dir = "{{config_root}}/apps/landing"

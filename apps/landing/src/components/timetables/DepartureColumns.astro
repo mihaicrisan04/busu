@@ -1,0 +1,34 @@
+---
+import type { Line, ServiceDay } from "../../lib/transit";
+import { serviceMinutes } from "../../lib/transit";
+
+interface Props {
+  line: Line;
+  day: ServiceDay;
+  hidden: boolean;
+  noService: string;
+}
+const { line, day, hidden, noService } = Astro.props;
+---
+
+<!-- one service day: each terminal's departures as its own list, like CTP's page -->
+<div class="tt-cols" data-day={day} hidden={hidden}>
+  {
+    line.directions.map((d) => {
+      const departures = d.departures[day];
+      return departures ? (
+        <ol class="tt-col">
+          {departures.map((time, i) => (
+            <li class:list={{ "hour-start": i > 0 && time.slice(0, 2) !== departures[i - 1].slice(0, 2) }}>
+              <time datetime={time} data-m={serviceMinutes(time)}>
+                {time}
+              </time>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p class="tt-col tt-no-service">{noService}</p>
+      );
+    })
+  }
+</div>

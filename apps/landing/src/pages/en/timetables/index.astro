@@ -1,0 +1,8 @@
+---
+import LinesIndex from "../../../components/timetables/LinesIndex.astro";
+import { loadLines } from "../../../lib/transit";
+
+const lines = await loadLines();
+---
+
+<LinesIndex locale="en" lines={lines} />

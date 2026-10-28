@@ -237,7 +237,7 @@ export const strings = {
         },
         {
           h: "De unde vin orarele?",
-          p: "Orarele sunt cele oficiale publicate de CTP Cluj‑Napoca. Dacă un orar pare greșit, poți verifica și ctpcj.ro — sursa e aceeași.",
+          p: "Orarele sunt cele oficiale publicate de CTP Cluj‑Napoca. Dacă un orar pare greșit, poți verifica și ctpcj.ro — sursa e aceeași. Orarele tuturor liniilor sunt și pe web, la busu-cluj.app/orar.",
         },
         {
           h: "Unde sunt salvate favoritele?",
@@ -260,6 +260,67 @@ export const strings = {
     changelog: {
       title: "Noutăți",
       intro: "Ce s-a schimbat în fiecare versiune Busu.",
+    },
+    timetables: {
+      indexPath: "/orar/",
+      nav: "Orare",
+      indexTitle: "Orar autobuze, tramvaie și troleibuze Cluj-Napoca",
+      indexDescription:
+        "Mersul autobuzelor CTP din Cluj-Napoca, linie cu linie: autobuze, tramvaie, troleibuze și metropolitane, luni–vineri, sâmbătă și duminică.",
+      indexLede: "Toate liniile CTP din Cluj, cu orarul complet.",
+      searchLabel: "Caută o linie sau o stație",
+      searchPlaceholder: "Linie sau stație",
+      noMatch: "Nicio linie nu se potrivește.",
+      recent: "Văzute recent",
+      groups: {
+        tram: "Tramvai",
+        trolleybus: "Troleibuz",
+        bus: "Autobuz",
+        metropolitan: "Metropolitane",
+        night: "Noapte",
+      },
+      modes: { tram: "Tramvai", trolleybus: "Troleibuz", bus: "Autobuz" },
+      line: "Linia",
+      srHeading: "Orar {mode}",
+      from: "Din",
+      direction: "Direcția",
+      days: { lv: "Lun–Vin", s: "Sâmbătă", d: "Duminică" },
+      serviceDay: "Ziua",
+      noService: {
+        lv: "Nu circulă în timpul săptămânii.",
+        s: "Nu circulă sâmbăta.",
+        d: "Nu circulă duminica.",
+      },
+      showPast: "Arată plecările trecute",
+      inMinutes: "în {n} min",
+      now: "acum",
+      hidePast: "Ascunde plecările trecute",
+      route: "Traseu",
+      mapAlt: "Harta traseului liniei {n} din Cluj-Napoca",
+      promoTitle: "Vezi {n} live pe hartă",
+      promoBody: "Unde e acum și în câte minute ajunge în stația ta.",
+      promoCta: "Descarcă",
+      source:
+        "Orar valabil din {date}, preluat de pe ctpcj.ro și actualizat săptămânal. Busu nu e aplicația oficială CTP.",
+      officialLink: "Pagina oficială a liniei {n}",
+      // search snippets: plain hyphens (typed queries never contain U+2011);
+      // lib/seo.ts picks the richest variant that fits Google's widths
+      seo: {
+        title: "Orar {mode} {n} Cluj: {from} – {to}",
+        titleShort: "Orar {mode} {n} Cluj",
+        description:
+          "Orarul liniei {n} ({mode}) din Cluj-Napoca{route}: plecări din {from} și din {to}. Prima la {first}, ultima la {last}{days}.",
+        days: {
+          weekend: "; circulă și în weekend",
+          saturday: "; circulă și sâmbăta",
+          weekdays: "; doar în zilele lucrătoare",
+          weekendOnly: "; doar în weekend",
+        },
+      },
+      notFoundTitle: "Pagina nu există",
+      notFoundBody:
+        "Linkul e greșit sau pagina s-a mutat. Poate cauți orarul unei linii?",
+      allLines: "Toate liniile",
     },
     android: {
       title: "Busu Cluj · în curând pe Android",
@@ -493,7 +554,7 @@ export const strings = {
         },
         {
           h: "Where do the schedules come from?",
-          p: "Schedules are the official ones published by CTP Cluj‑Napoca. If a schedule looks off, you can double-check ctpcj.ro — the source is the same.",
+          p: "Schedules are the official ones published by CTP Cluj‑Napoca. If a schedule looks off, you can double-check ctpcj.ro — the source is the same. Every line's timetable is also on the web, at busu-cluj.app/en/timetables.",
         },
         {
           h: "Where are my favourites stored?",
@@ -517,6 +578,66 @@ export const strings = {
       title: "What's new",
       intro: "What changed in each version of Busu.",
     },
+    timetables: {
+      indexPath: "/en/timetables/",
+      nav: "Timetables",
+      indexTitle: "Cluj-Napoca bus, tram and trolleybus timetables",
+      indexDescription:
+        "Every CTP line in Cluj-Napoca, one timetable each: buses, trams, trolleybuses and metropolitan lines, on weekdays, Saturdays and Sundays.",
+      indexLede: "Every CTP line in Cluj, with its full timetable.",
+      searchLabel: "Search a line or a stop",
+      searchPlaceholder: "Line or stop",
+      noMatch: "No line matches.",
+      recent: "Recently viewed",
+      groups: {
+        tram: "Tram",
+        trolleybus: "Trolleybus",
+        bus: "Bus",
+        metropolitan: "Metropolitan",
+        night: "Night",
+      },
+      modes: { tram: "Tram", trolleybus: "Trolleybus", bus: "Bus" },
+      line: "Line",
+      srHeading: "Timetable for {mode}",
+      from: "From",
+      direction: "Direction",
+      days: { lv: "Mon–Fri", s: "Saturday", d: "Sunday" },
+      serviceDay: "Day",
+      noService: {
+        lv: "No service on weekdays.",
+        s: "No service on Saturdays.",
+        d: "No service on Sundays.",
+      },
+      showPast: "Show earlier departures",
+      inMinutes: "in {n} min",
+      now: "now",
+      hidePast: "Hide earlier departures",
+      route: "Route",
+      mapAlt: "Route map of line {n} in Cluj-Napoca",
+      promoTitle: "See {n} live on the map",
+      promoBody:
+        "Where it is now and how many minutes until it reaches your stop.",
+      promoCta: "Get Busu",
+      source:
+        "Timetable valid from {date}, taken from ctpcj.ro and refreshed weekly. Busu isn't the official CTP app.",
+      officialLink: "Official line {n} page",
+      seo: {
+        title: "{mode} {n} Cluj timetable: {from} – {to}",
+        titleShort: "{mode} {n} Cluj timetable",
+        description:
+          "Line {n} ({mode}) timetable in Cluj-Napoca{route}: departures from {from} and {to}. First at {first}, last at {last}{days}.",
+        days: {
+          weekend: "; also runs at weekends",
+          saturday: "; also runs on Saturdays",
+          weekdays: "; weekdays only",
+          weekendOnly: "; weekends only",
+        },
+      },
+      notFoundTitle: "Page not found",
+      notFoundBody:
+        "The link is wrong or the page has moved. Looking for a line's timetable?",
+      allLines: "All lines",
+    },
     android: {
       title: "Busu Cluj · coming soon to Android",
       headline: "Busu is coming [bus]\nto Android [tram]",
@@ -526,6 +647,23 @@ export const strings = {
   },
 } as const;
 
+// fills {name} placeholders in a template string
+export function fill(
+  template: string,
+  values: Record<string, string | number>,
+): string {
+  return template.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ""));
+}
+
 export function t(locale: Locale) {
   return strings[locale];
+}
+
+export const otherLocale = (locale: Locale): Locale =>
+  locale === "ro" ? "en" : "ro";
+
+// /orar/ and /orar/25/ in Romanian, /en/timetables/... in English
+export function timetablePath(locale: Locale, slug?: string): string {
+  const base = strings[locale].timetables.indexPath;
+  return slug ? `${base}${slug}/` : base;
 }

@@ -1,0 +1,147 @@
+---
+import type { Locale } from "../../i18n";
+import { otherLocale, t, timetablePath } from "../../i18n";
+import { foldText, LINE_GROUPS, type Line, lineTerminals } from "../../lib/transit";
+import TimetableLayout from "./TimetableLayout.astro";
+
+interface Props {
+  locale: Locale;
+  lines: Line[];
+}
+const { locale, lines } = Astro.props;
+const tt = t(locale).timetables;
+const site = Astro.site ?? new URL("https://busu-cluj.app");
+
+const groups = LINE_GROUPS.map((group) => ({ group, lines: lines.filter((l) => l.group === group) })).filter(
+  (g) => g.lines.length > 0,
+);
+
+// every word a rider might type: number, terminals, long name, each stop
+const searchText = (line: Line) =>
+  foldText(
+    [
+      line.shortName,
+      line.longName,
+      ...line.directions.flatMap((d) => [d.from, d.to, ...d.stops.map((s) => s.name)]),
+    ].join(" "),
+  )
+    .split(/[^a-z0-9]+/)
+    .filter((word, i, all) => word && all.indexOf(word) === i)
+    .join(" ");
+
+const itemList = {
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  itemListElement: lines.map((line, i) => ({
+    "@type": "ListItem",
+    position: i + 1,
+    name: `${tt.line} ${line.shortName}`,
+    url: new URL(timetablePath(locale, line.slug), site).href,
+  })),
+};
+---
+
+<TimetableLayout
+  locale={locale}
+  title={tt.indexTitle}
+  description={tt.indexDescription}
+  path={timetablePath(locale)}
+  altPath={timetablePath(otherLocale(locale))}
+>
+  <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(itemList)} />
+
+  <h1 class="tt-large-title tt-inset mt-1">{tt.nav}</h1>
+  <p class="tt-secondary tt-inset mt-1 text-[0.9375rem]">{tt.indexLede}</p>
+
+  <label class="tt-search">
+    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" class="flex-none">
+      <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>
+    </svg>
+    <span class="sr-only">{tt.searchLabel}</span>
+    <input type="search" data-search placeholder={tt.searchPlaceholder} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+  </label>
+
+  <section data-recent hidden>
+    <h2 class="tt-section-label">{tt.recent}</h2>
+    <div class="tt-group" data-recent-list></div>
+  </section>
+
+  {
+    groups.map(({ group, lines }) => (
+      <section data-group>
+        <h2 class="tt-section-label">{tt.groups[group]}</h2>
+        <div class="tt-group">
+          {lines.map((line) => (
+            <a
+              class="tt-row"
+              href={timetablePath(locale, line.slug)}
+              data-mode={line.mode}
+              data-slug={line.slug}
+              data-short={line.shortName.toLowerCase()}
+              data-q={searchText(line)}
+            >
+              <span class="tt-num">{line.shortName}</span>
+              <span class="tt-row-text">
+                <b>
+                  {lineTerminals(line).join("\u00a0– ")}
+                </b>
+                <span>{tt.modes[line.mode]}</span>
+              </span>
+              <svg class="tt-chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m1.5 1.5 5 5.5-5 5.5" />
+              </svg>
+            </a>
+          ))}
+        </div>
+      </section>
+    ))
+  }
+  <p class="tt-secondary tt-inset mt-8 text-center font-semibold" data-no-match hidden>{tt.noMatch}</p>
+</TimetableLayout>
+
+<script>
+  import { readRecent } from "../../lib/timetable-client";
+
+  const fold = (text: string) =>
+    text
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase();
+
+  const input = document.querySelector<HTMLInputElement>("[data-search]");
+  const rows = [...document.querySelectorAll<HTMLElement>("[data-group] .tt-row")];
+  const sections = [...document.querySelectorAll<HTMLElement>("[data-group]")];
+  const recent = document.querySelector<HTMLElement>("[data-recent]");
+  const noMatch = document.querySelector<HTMLElement>("[data-no-match]");
+
+  // recently viewed lines reuse the server-rendered rows
+  const recentList = recent?.querySelector<HTMLElement>("[data-recent-list]");
+  for (const { slug } of readRecent().slice(0, 4)) {
+    const row = rows.find((r) => r.dataset.slug === slug);
+    if (row && recentList) recentList.append(row.cloneNode(true));
+  }
+  const hasRecent = (recentList?.children.length ?? 0) > 0;
+  if (recent) recent.hidden = !hasRecent;
+
+  // every typed word must start a word of the line's text ("mara" → Mărăști);
+  // a lone token also matches line numbers by prefix ("24" → 24, 24B)
+  function filter() {
+    const tokens = fold(input?.value ?? "")
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean);
+    for (const row of rows) {
+      const words = ` ${row.dataset.q}`;
+      row.hidden = !tokens.every((token) => words.includes(` ${token}`) || row.dataset.short?.startsWith(token));
+    }
+    let any = false;
+    for (const section of sections) {
+      const visible = section.querySelector(".tt-row:not([hidden])") !== null;
+      section.hidden = !visible;
+      any ||= visible;
+    }
+    if (recent) recent.hidden = !hasRecent || tokens.length > 0;
+    if (noMatch) noMatch.hidden = any;
+  }
+  input?.addEventListener("input", filter);
+  if (input?.value) filter();
+</script>
