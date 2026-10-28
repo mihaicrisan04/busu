@@ -55,6 +55,7 @@ Reference docs in `.claude/docs/`: `stack-decisions.md` (why Clerk/Polar/XcodeGe
 - `convex/_generated` is committed; refresh via `bunx convex dev`/`codegen`.
 - Lint is biome (`bun run lint`); typecheck via turbo (`bun run typecheck`).
 - Code style: clean and concise, minimal comments, no unnecessary abstractions, no backward-compat remnants.
+- Build for options: keep things composable so features, cities and providers can be added or swapped by config, not rewrites. One shared component per pattern; city facts (coordinates, timezone, ticketing, line prefixes) live in one place per app, never as new inline literals (see `.claude/plans/backlog/multi-city.md`).
 - Verify with evidence: paste test/build output, don't assert success.
 
 ## Hit every surface

@@ -1,6 +1,6 @@
 # Monetization
 
-> **Status:** needs-shaping (strategy **decided** 2026-08-01; implementation plan for the Pro update not yet drafted) · **Updated:** 2026-08-01
+> **Status:** needs-shaping (strategy **decided** 2026-08-01; widget design sketched 2026-10-28, Pro-update plan not yet drafted) · **Updated:** 2026-10-28
 
 ## Decision (2026-08-01, confirmed by Mihai)
 
@@ -48,6 +48,37 @@ supersedes the earlier open questions (all four resolved below).
 3. **After:** Live Activities + arrival push alerts land into Pro. This is the
    real work — needs APNs push infra driven from Convex.
 4. **Optional later:** supporter yearly, only if people ask to give more.
+
+## Widgets — how they'd work (sketch, 2026-10-28)
+
+The headline Pro feature. Nothing exists yet on either platform: `apps/ios/project.yml` has one `application` target, no extension, no App Group.
+
+**What the data can honestly show.** Timetables are terminal departures only (ctpcj.ro CSVs: `LocalSchedule.inDepartures`/`outDepartures`). Live positions come from Tranzy. So:
+
+- "Next departures of line X from its terminal": exact, fully offline, computed from the local timetable.
+- "Next buses at stop S": live ETA when the widget last refreshed, otherwise a schedule estimate (terminal time + stop offset from `stop_times`). The UI must mark which one it is (live dot vs clock glyph), the same way the app does.
+
+**Widget kinds** (start with the first two):
+
+1. **Line, small/medium.** A favourite line + direction, next 3 departures from the terminal. Configured with an `AppIntentConfiguration` whose line picker lists favourites first. Interactive "swap direction" button (iOS 17 `Button(intent:)`).
+2. **Stop, medium.** A chosen station, next arrivals for every line, live when fresh.
+3. **Lock screen / StandBy accessories** (circular + rectangular): "35 · 4 min". Cheap once 1 and 2 exist.
+4. **Later: Live Activity** for a tracked bus ("2 stops away"). Needs APNs push from Convex, which is the big step in the roadmap.
+
+**Refresh model.** WidgetKit gives roughly 40–70 reloads a day. Schedule widgets don't need any: the timeline provider emits one entry per upcoming departure for the next few hours, all from local data. Stop widgets fetch live arrivals in `getTimeline` (one Convex HTTP query) and fall back to schedule entries, with the policy at about 15 minutes. The app also calls `WidgetCenter.reloadAllTimelines()` on foreground and when favourites change.
+
+**Plumbing (iOS).**
+
+- New `BusuWidgets` app-extension target in `project.yml`, plus an App Group (`group.app.busu...`) on both targets.
+- Move the SwiftData store into the App Group container (`ModelConfiguration(groupContainer:)` in `BusuApp.swift:27`) so the widget reads favourites, routes, stops and schedules directly. This is a one-time store-location migration for existing installs: copy the old store on first launch, or let the sync rebuild it. Favourites are local-only, so they must be copied, not resynced.
+- Pull the pure model and schedule code the widget needs (`Schedule`, `ServiceDay`, `Countdown`, `RouteMatching`, palette) into a shared framework target, or compile those files into both targets. A shared framework is cleaner once there are more than about 5 files.
+- **Gating:** the widget checks `Transaction.currentEntitlements` itself (StoreKit 2 works inside extensions). Without Pro it renders a "Busu Pro" placeholder that deep-links to the paywall. It stays in the gallery so people can find it.
+
+**Android.** Glance `GlanceAppWidget` with the same two kinds, reading the app's local DB, refreshed through `WorkManager` plus `updateAll()` on foreground. Pro on Android means **Play Billing** (one-time in-app product), which this plan hasn't covered yet: it was StoreKit-only. Decide the Android price and whether a purchase should carry across platforms. Without accounts it can't, which is acceptable.
+
+**Effort / risk.** Line widget on iOS: medium, about 3–4 days including the App Group migration, which is the riskiest step because it touches every existing install's store. Stop widget: about +2 days. Android parity: about 3–4 days plus Play Billing. Paywall + StoreKit products + trader/DSA flip: about 2 days of code, plus Apple's banking/tax lead time. **Start the Paid Applications Agreement now. It is the long pole and costs nothing.**
+
+**Open questions for Mihai:** ship widgets in Pro from day one, or a free "line" widget with Pro-only stop and lock-screen widgets (a taste that sells the rest)? Android Pro at the same time, or iOS first?
 
 ## Market research (2026-07-23, kept for the record)
 
