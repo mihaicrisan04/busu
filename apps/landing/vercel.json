@@ -3,5 +3,11 @@
   "framework": "astro",
   "installCommand": "bun install",
   "buildCommand": "bun run build",
-  "trailingSlash": true
+  "trailingSlash": true,
+  "headers": [
+    {
+      "source": "/status.json",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=60" }]
+    }
+  ]
 }
