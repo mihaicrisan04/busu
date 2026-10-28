@@ -271,8 +271,8 @@ struct SettingsView: View {
             }
         }
 
-        /// Pins the real screens in a loading, empty, night or offline state
-        /// (`StateOverride`), and opens the gallery of every state.
+        /// Pins the real screens in a loading, empty, night, offline or app gate
+        /// state (`StateOverride`), and opens the gallery of every state.
         private var developerSection: some View {
             @Bindable var overrides = DebugOverrides.shared
             return Section {
@@ -281,7 +281,7 @@ struct SettingsView: View {
                 } label: {
                     rowLabel(
                         "square.grid.2x2.fill", "State gallery",
-                        "Every loading, empty, night and offline state on one page."
+                        "Every loading, empty, night, offline and app gate state on one page."
                     )
                 }
                 .settingsRow()
@@ -310,6 +310,31 @@ struct SettingsView: View {
                     )
                 }
                 .pickerStyle(.menu)
+                .settingsRow()
+                Picker(selection: $overrides.value.appGate) {
+                    Text(verbatim: "Off (real)").tag(AppGateOverride?.none)
+                    Text(verbatim: "Update required").tag(AppGateOverride?.some(.updateRequired))
+                    Text(verbatim: "Maintenance").tag(AppGateOverride?.some(.maintenance))
+                } label: {
+                    rowLabel(
+                        "lock.fill", "Force app gate",
+                        "Covers the whole app right away. Quit the app to lift it."
+                    )
+                }
+                .pickerStyle(.menu)
+                .settingsRow()
+                VStack(alignment: .leading, spacing: DS.Space.s) {
+                    rowLabel("link", "Status URL", "Where the app gate reads status.json. Empty reads the live one.")
+                    TextField(text: $overrides.value.statusURL, prompt: Text(verbatim: AppGate.statusURL.absoluteString)) {
+                        Text(verbatim: "Status URL")
+                    }
+                    .font(.footnote.monospaced())
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .onSubmit { Task { await AppGate.shared.check() } }
+                }
                 .settingsRow()
                 Toggle(isOn: $overrides.value.holdLoading) {
                     rowLabel(

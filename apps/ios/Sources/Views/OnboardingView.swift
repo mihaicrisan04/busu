@@ -86,13 +86,8 @@ struct OnboardingView: View {
                     Image(systemName: "arrow.right")
                         .fontWeight(.heavy)
                 }
-                .font(.title3.weight(.bold))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .frame(height: 56)
-                .background(Color.forRouteType(0), in: .rect(cornerRadius: DS.Radii.card))
             }
-            .buttonStyle(PressScaleStyle())
+            .buttonStyle(PrimaryButtonStyle())
         }
         .animation(DS.Motion.snappy, value: page)
     }

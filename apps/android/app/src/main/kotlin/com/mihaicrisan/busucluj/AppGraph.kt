@@ -1,10 +1,12 @@
 package com.mihaicrisan.busucluj
 
 import android.content.Context
+import com.mihaicrisan.busucluj.data.AppGate
 import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import com.mihaicrisan.busucluj.data.local.BusuDatabase
 import com.mihaicrisan.busucluj.data.local.SyncManager
+import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,4 +18,5 @@ class AppGraph(context: Context) {
     val syncManager = SyncManager(database, convex, context.getSharedPreferences("sync", Context.MODE_PRIVATE))
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val repository = TransitDataRepository(convex, syncManager, scope)
+    val appGate = AppGate(BuildConfig.VERSION_NAME, DebugOverrides.state, repository.isOffline, scope)
 }

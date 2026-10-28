@@ -1,10 +1,13 @@
 package com.mihaicrisan.busucluj.data
 
 import androidx.compose.runtime.Immutable
+import java.time.Duration
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 /**
- * A loading, empty, night or offline state pinned in place so it can be
- * reviewed on a device. Only debug builds can set one (Settings → Developer);
+ * A loading, empty, night, offline or app gate state pinned in place so it can
+ * be reviewed on a device. Only debug builds can set one (Settings → Developer);
  * release always reads the empty override and runs on real data.
  */
 @Immutable
@@ -15,6 +18,10 @@ data class StateOverride(
     val holdLoading: Boolean = false,
     /** Stations have no arrivals, favourites are hidden, lines have no timetable. */
     val forceEmpty: Boolean = false,
+    /** The app gate shown whatever `status.json` says. Never persisted: the gate covers Settings, so a relaunch is the way back. */
+    val appGate: AppGateOverride? = null,
+    /** Where the app gate reads `status.json` from. Blank reads busu-cluj.app. */
+    val statusUrl: String = "",
 ) {
     val forcedStatus: LiveStatus? get() = liveStatus ?: LiveStatus.LOADING.takeIf { holdLoading }
 
@@ -29,4 +36,17 @@ data class StateOverride(
 
     /** The line lists act as if no line has synced: skeletons, or the offline state. */
     val withholdsLines: Boolean get() = holdLoading || liveStatus == LiveStatus.OFFLINE
+}
+
+/** The app gate screens Settings → Developer can force. */
+enum class AppGateOverride {
+    UPDATE_REQUIRED,
+    MAINTENANCE,
+    ;
+
+    /** Maintenance shows a sample ETA: the full hour after next. */
+    fun screen(now: Instant = Instant.now()): AppGateScreen = when (this) {
+        UPDATE_REQUIRED -> AppGateScreen.UpdateRequired
+        MAINTENANCE -> AppGateScreen.Maintenance(null, now.truncatedTo(ChronoUnit.HOURS).plus(Duration.ofHours(2)))
+    }
 }

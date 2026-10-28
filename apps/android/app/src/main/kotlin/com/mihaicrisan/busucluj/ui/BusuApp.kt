@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.AppGraph
@@ -30,6 +34,7 @@ import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.feature.onboarding.OnboardingScreen
 import com.mihaicrisan.busucluj.feature.settings.SettingsScreen
+import com.mihaicrisan.busucluj.feature.status.AppGateView
 import com.mihaicrisan.busucluj.notifications.NotificationService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
@@ -48,6 +53,11 @@ fun BusuApp(graph: AppGraph) {
     }.collectAsStateWithLifecycle(null)
 
     var showSettings by remember { mutableStateOf(false) }
+    val gate by graph.appGate.screen.collectAsStateWithLifecycle()
+    val gateChecking by graph.appGate.isChecking.collectAsStateWithLifecycle()
+    // the last screen stays drawn while the gate fades out
+    var lastGate by remember { mutableStateOf(gate) }
+    if (gate != null) lastGate = gate
 
     val darkTheme = appearance.isDark(isSystemInDarkTheme())
     // system bar icons follow the resolved theme, in-app override included —
@@ -63,38 +73,62 @@ fun BusuApp(graph: AppGraph) {
     }
 
     BusuTheme(darkTheme = darkTheme) {
-        AppTabHost(
-            graph = graph,
-            onOpenSettings = { showSettings = true },
-            isCovered = showSettings || onboarded != true,
-        )
-
-        // settings is a pushed full-screen destination, not a sheet — back pops it
-        AnimatedVisibility(
-            visible = showSettings,
-            enter = slideInHorizontally { it / 4 } + fadeIn(),
-            exit = slideOutHorizontally { it / 4 } + fadeOut(),
-        ) {
-            BackHandler { showSettings = false }
-            SettingsScreen(
-                onClose = { showSettings = false },
-                // settings slides away first, then onboarding fades in over the app
-                onReplayOnboarding = {
-                    showSettings = false
-                    scope.launch {
-                        delay(REPLAY_ONBOARDING_DELAY_MS)
-                        settings.setOnboarded(false)
-                    }
-                },
-                onNotificationToggle = { enabled -> NotificationService.sync(context, enabled) },
-                settings = settings,
-                modifier = Modifier.fillMaxSize(),
+        // hidden from TalkBack while the app gate covers it
+        Box(Modifier.fillMaxSize().then(if (gate != null) Modifier.clearAndSetSemantics {} else Modifier)) {
+            AppTabHost(
+                graph = graph,
+                onOpenSettings = { showSettings = true },
+                isCovered = showSettings || onboarded != true || gate != null,
             )
+
+            // settings is a pushed full-screen destination, not a sheet — back pops it
+            AnimatedVisibility(
+                visible = showSettings,
+                enter = slideInHorizontally { it / 4 } + fadeIn(),
+                exit = slideOutHorizontally { it / 4 } + fadeOut(),
+            ) {
+                BackHandler { showSettings = false }
+                SettingsScreen(
+                    onClose = { showSettings = false },
+                    // settings slides away first, then onboarding fades in over the app
+                    onReplayOnboarding = {
+                        showSettings = false
+                        scope.launch {
+                            delay(REPLAY_ONBOARDING_DELAY_MS)
+                            settings.setOnboarded(false)
+                        }
+                    },
+                    onNotificationToggle = { enabled -> NotificationService.sync(context, enabled) },
+                    settings = settings,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            AnimatedVisibility(visible = onboarded == false, enter = fadeIn(tween(500)), exit = fadeOut(tween(350))) {
+                OnboardingScreen(onDone = { scope.launch { settings.setOnboarded(true) } })
+            }
         }
 
-        AnimatedVisibility(visible = onboarded == false, enter = fadeIn(tween(500)), exit = fadeOut(tween(350))) {
-            OnboardingScreen(onDone = { scope.launch { settings.setOnboarded(true) } })
+        // the app gate covers everything, onboarding included: back leaves the
+        // app and no touch reaches what's under it
+        AnimatedVisibility(visible = gate != null, enter = fadeIn(tween(350)), exit = fadeOut(tween(350))) {
+            BackHandler { activity?.finish() }
+            lastGate?.let { screen ->
+                AppGateView(
+                    screen = screen,
+                    onRetry = graph.appGate::check,
+                    isChecking = gateChecking,
+                    modifier = Modifier.swallowTouches(),
+                )
+            }
         }
+    }
+}
+
+/** Consumes every pointer event its children leave unclaimed. */
+private fun Modifier.swallowTouches() = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Main).changes.forEach { it.consume() }
     }
 }
 

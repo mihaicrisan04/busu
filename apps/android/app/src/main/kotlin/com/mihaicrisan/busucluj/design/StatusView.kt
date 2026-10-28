@@ -91,6 +91,16 @@ enum class StatusIllustration(val slot: String, pathData: String) {
             "2.67,-2.16 4.2,-2.77l2.24,2.24C7.81,10.89 6.27,11.73 5,13l2,2c1.35,-1.35 3.11,-2.04 4.89,-2.06l7.08,7.07 " +
             "1.26,-1.26L3.29,1.79 2,3.05zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0z",
     ),
+    UPDATE(
+        "update",
+        "M17,1.01L7,1c-1.1,0 -1.99,0.9 -1.99,2v18c0,1.1 0.89,2 1.99,2h10c1.1,0 2,-0.9 2,-2V3c0,-1.1 -0.9,-1.99 -2,-1.99z" +
+            "M17,19H7V5h10v14zM16,13h-3V8h-2v5H8l4,4 4,-4z",
+    ),
+    MAINTENANCE(
+        "maintenance",
+        "M22.7,19l-9.1,-9.1c0.9,-2.3 0.4,-5 -1.5,-6.9 -2,-2 -5,-2.4 -7.4,-1.3L9,6 6,9 1.6,4.7C0.4,7.1 0.9,10.1 2.9,12.1" +
+            "c1.9,1.9 4.6,2.4 6.9,1.5l9.1,9.1c0.4,0.4 1,0.4 1.4,0l2.3,-2.3c0.5,-0.4 0.5,-1.1 0.1,-1.4z",
+    ),
     ;
 
     val glyph: ImageVector by lazy {
@@ -103,7 +113,7 @@ enum class StatusIllustration(val slot: String, pathData: String) {
 /** The status drawable when one ships, else the slot's glyph. */
 @SuppressLint("DiscouragedApi") // looked up by name so new art needs no code change
 @Composable
-private fun StatusIllustration.painter(): Painter {
+internal fun StatusIllustration.painter(): Painter {
     val context = LocalContext.current
     val resId = remember(this) { context.resources.getIdentifier("status_$slot", "drawable", context.packageName) }
     return if (resId != 0) painterResource(resId) else rememberVectorPainter(glyph)

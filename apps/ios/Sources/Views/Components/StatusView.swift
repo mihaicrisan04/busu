@@ -19,6 +19,8 @@ enum StatusIllustration: String, CaseIterable {
     case noTimetable
     case dayOff
     case offline
+    case update
+    case maintenance
 
     private var symbol: String {
         switch self {
@@ -29,6 +31,8 @@ enum StatusIllustration: String, CaseIterable {
         case .noTimetable: "calendar"
         case .dayOff: "calendar.badge.minus"
         case .offline: "wifi.slash"
+        case .update: "arrow.down.app.fill"
+        case .maintenance: "wrench.and.screwdriver.fill"
         }
     }
 

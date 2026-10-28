@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -32,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -39,6 +43,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.data.AppGateScreen
+import com.mihaicrisan.busucluj.data.AppStatus
 import com.mihaicrisan.busucluj.data.LiveStatus
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.model.ServiceDay
@@ -55,6 +61,7 @@ import com.mihaicrisan.busucluj.feature.schedules.ScheduleRouteRow
 import com.mihaicrisan.busucluj.feature.schedules.scheduleRowsSkeleton
 import com.mihaicrisan.busucluj.feature.search.lineCardsSkeleton
 import com.mihaicrisan.busucluj.feature.settings.BackButton
+import com.mihaicrisan.busucluj.feature.status.AppGateView
 import com.mihaicrisan.busucluj.feature.status.AsleepStatus
 import com.mihaicrisan.busucluj.feature.status.LiveStatusPill
 import com.mihaicrisan.busucluj.feature.status.LiveStatusState
@@ -66,9 +73,14 @@ import com.mihaicrisan.busucluj.feature.status.NoMatchStatus
 import com.mihaicrisan.busucluj.feature.status.NoTimetableStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.feature.status.VinereaVerdePillLabel
+import java.time.Instant
 import java.util.Locale
 
 private const val SAMPLE_DEPARTURE = "05:12"
+private val SampleMaintenance = AppStatus.Message(
+    ro = "Mut serverul pe o mașină nouă. Autobuzele live revin imediat după.",
+    en = "Moving the server to a new machine. Live buses are back right after.",
+)
 private val SampleRoute = LocalRoute(25, 0, "25", "Bucium – Piața Mihai Viteazu", 3, lastSyncedAt = 0)
 
 /** Every [com.mihaicrisan.busucluj.design.StatusView] the app shows, by name. */
@@ -94,7 +106,7 @@ private val States: List<Pair<String, @Composable (StatusStyle) -> Unit>> = list
 private enum class GalleryTheme { System, Light, Dark }
 
 /**
- * Every loading, empty, night and offline state on one page, static, built from
+ * Every loading, empty, night, offline and app gate state on one page, static, built from
  * the real components and copy. Each item is captioned with the name to quote
  * in feedback. Twin of iOS `StateGalleryView`.
  */
@@ -143,6 +155,13 @@ private fun LazyListScope.galleryItems() {
         labeled("StatusView.$name · regular") { state(StatusStyle.REGULAR) }
         labeled("StatusView.$name · compact") { Box(Modifier.padding(horizontal = DS.Space.l)) { state(StatusStyle.COMPACT) } }
     }
+
+    group("AppGateView")
+    labeled("AppGateView · update required") { Gate(AppGateScreen.UpdateRequired) }
+    labeled("AppGateView · maintenance, message and ETA") {
+        Gate(AppGateScreen.Maintenance(SampleMaintenance, Instant.now().plusSeconds(90 * 60)))
+    }
+    labeled("AppGateView · maintenance, generic") { Gate(AppGateScreen.Maintenance(null, null)) }
 
     group("LiveStatusPill")
     labeled("LiveStatusPill · loading") { Pill(LiveStatusState(LiveStatus.LOADING)) }
@@ -215,6 +234,20 @@ private fun LazyListScope.labeled(name: String, content: @Composable () -> Unit)
             content()
         }
     }
+}
+
+@Composable
+private fun Gate(screen: AppGateScreen) {
+    val shape = RoundedCornerShape(DS.Radii.card)
+    AppGateView(
+        screen = screen,
+        onRetry = {},
+        modifier = Modifier
+            .padding(horizontal = DS.Space.l)
+            .height(560.dp)
+            .clip(shape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
+    )
 }
 
 @Composable
