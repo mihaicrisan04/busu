@@ -4,7 +4,8 @@ import Observation
 /// Whether the app is blocked by an update-required or maintenance screen, read
 /// from `status.json` at launch, on every return to the foreground, when the
 /// live status turns offline, and every minute while maintenance is up. An
-/// unreachable or unreadable file never blocks the app.
+/// unreachable or unreadable file never blocks the app; a failed re-check only
+/// keeps a maintenance screen that is already up.
 @MainActor @Observable
 final class AppGate {
     static let shared = AppGate()
@@ -34,6 +35,10 @@ final class AppGate {
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200
         else {
+            // a blip mid-maintenance keeps the screen up; anywhere else, fail open
+            if case .maintenance = fetched {
+                return
+            }
             fetched = nil
             return
         }

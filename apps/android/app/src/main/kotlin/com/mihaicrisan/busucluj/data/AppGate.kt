@@ -74,6 +74,8 @@ class AppGate(
         if (!_isChecking.compareAndSet(expect = false, update = true)) return
         try {
             val body = withContext(Dispatchers.IO) { fetch(statusUrl()) }
+            // a blip mid-maintenance keeps the screen up; anywhere else, fail open
+            if (body == null && fetched.value is AppGateScreen.Maintenance) return
             fetched.value = body?.let { AppStatus.screen(it, appVersion, Instant.now()) }
         } finally {
             _isChecking.value = false
