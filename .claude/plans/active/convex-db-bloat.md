@@ -54,3 +54,11 @@ Mihai reported prod live buses missing during preflight. The deployed dev app is
 - Code: `mihai/sync-incidents` (2f00d6c5) deployed; the six env vars were copied from the old dev DB; all eight sync jobs ran: `accepted` except `sync-schedules` (`degraded`, 66 timetables unparsable). `sync-incidents` predates main's `914a3f29` (csv header quotes) — rebase it.
 - Full shapes sync (120,191 points) took 45 s on the fresh deployment; 146 MB volume with all data (old dev: 802 MB).
 - Prod is unchanged and still 7.8 GiB RSS+swap, swap 6.9/8.2 GiB and rising — prod cutover is the next gate.
+
+## Prod cut over to a fresh volume — 2026-10-28 14:23–14:27 UTC (17:23 local)
+
+- Final export `~/Backups/mihais-vps/busu-convex-prod/export-final-20261028T1421.zip` (valid manifest; waitlist 7 = live count just before stop). Old prod stopped cleanly (exit 0) at 14:23:07; new backend healthy 28 s later; data imported (`--replace-all`, 128,579 docs, 30 s); live buses (316) fresh within ~4 min of the stop.
+- Dokploy: old app renamed `convex-prod-old` (stopped, volume `busu-convex-prod-ixptzf_data` 1.8 GB kept for rollback, image `ghcr.io/get-convex/...:155deb4b` is cached only on the vps — do not prune); new app `convex-prod` (composeId `VOnpPMq10OMuRByzQTzB2`, docker project `busu-convex-prod-8nf4ph`), github `mihai/convex-db-recovery`, autoDeploy off.
+- Code on prod: `mihai/sync-incidents` @ 2f00d6c5 (native crons, syncHealth, realtime-health); `SENTRY_ENVIRONMENT=production` set; retention 21600 s for documents and scheduled jobs.
+- Result: prod DB 155 MB (was 1.8 GB), swap 262 MB used (was 6.9 GiB), backend 0.7 GiB RSS.
+- Still open: merge `sync-incidents` into main, CI deploy workflows, Better Stack heartbeat on vehicle writes, backups, delete the old volumes after the rollback period.
