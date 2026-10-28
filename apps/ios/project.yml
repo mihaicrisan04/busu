@@ -55,7 +55,7 @@ targets:
         DEVELOPMENT_TEAM: QJLTVSB2G4
         CODE_SIGN_STYLE: Automatic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: 1.1.0
+        MARKETING_VERSION: 1.2.0
         CURRENT_PROJECT_VERSION: 1
         # public, write-only client keys (safe to ship); both builds report,
         # tagged with BUSU_ENVIRONMENT so dev traffic filters out
