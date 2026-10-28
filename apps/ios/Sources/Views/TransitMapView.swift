@@ -18,6 +18,8 @@ struct TransitMapView: UIViewRepresentable {
     let selectedStopId: Int?
     /// How buses are drawn (circle+number vs icon+number rounded rect).
     let vehiclePinStyle: VehiclePinStyle
+    /// Groups the buses; swapping it re-clusters right away.
+    let clusterEngine: VehicleClusterEngine
     @Binding var region: MKCoordinateRegion
     @Binding var shouldCenter: Bool
     let onVehicleTap: (Vehicle) -> Void
@@ -70,7 +72,8 @@ struct TransitMapView: UIViewRepresentable {
             selectedId: selectedVehicleId,
             selectionColor: selectionColor,
             activeTripIds: activeDirectionTripIds,
-            pinStyle: vehiclePinStyle
+            pinStyle: vehiclePinStyle,
+            engine: clusterEngine
         )
         let vehicleLocation = vehicles.first { $0.id == selectedVehicleId }?.coordinate
         context.coordinator.updateOverlays(on: map, shapes: routeShapes, color: selectionColor ?? .blue, vehicle: vehicleLocation)
@@ -93,7 +96,7 @@ struct TransitMapView: UIViewRepresentable {
 
     class Coordinator: NSObject, MKMapViewDelegate {
         let parent: TransitMapView
-        private let engine = VehicleClusterEngine()
+        private var engine = VehicleClusterEngine()
 
         // what's currently on the map, keyed for stable diffing: solo dots by
         // vehicle id, clusters by their grid-cell id
@@ -218,14 +221,24 @@ struct TransitMapView: UIViewRepresentable {
 
         // MARK: - Clustering
 
-        /// Store the latest snapshot and re-cluster. A selection change clusters
+        /// Store the latest snapshot and re-cluster. A selection or engine change clusters
         /// immediately (snappy highlight + narrowed set); plain data ticks are
         /// throttled so a burst of subscription updates can't thrash the map.
-        func updateData(on map: MKMapView, vehicles: [Vehicle], selectedId: String?, selectionColor: Color?, activeTripIds: Set<String>, pinStyle: VehiclePinStyle) {
+        func updateData(
+            on map: MKMapView,
+            vehicles: [Vehicle],
+            selectedId: String?,
+            selectionColor: Color?,
+            activeTripIds: Set<String>,
+            pinStyle: VehiclePinStyle,
+            engine: VehicleClusterEngine
+        ) {
             let selectionChanged = selectedId != self.selectedId
                 || selectionColor != self.selectionColor
                 || activeTripIds != self.activeTripIds
+            let engineChanged = engine != self.engine
             let styleChanged = pinStyle != vehiclePinStyle
+            self.engine = engine
             latestVehicles = vehicles
             self.selectedId = selectedId
             self.selectionColor = selectionColor
@@ -234,7 +247,7 @@ struct TransitMapView: UIViewRepresentable {
             if styleChanged {
                 restyleVehicles(on: map)
             }
-            scheduleRecompute(on: map, immediate: selectionChanged)
+            scheduleRecompute(on: map, immediate: selectionChanged || engineChanged)
         }
 
         /// Reconfigure on-screen solo pins after a live style toggle (pins added
@@ -710,6 +723,12 @@ struct TransitMapView: UIViewRepresentable {
             cameraIdleWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work)
         }
+
+        #if DEBUG
+            func mapViewDidChangeVisibleRegion(_ map: MKMapView) {
+                MapScaleProbe.shared.track(map)
+            }
+        #endif
     }
 }
 

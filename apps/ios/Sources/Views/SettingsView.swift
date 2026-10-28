@@ -361,6 +361,15 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.menu)
                 .settingsRow()
+                Toggle(isOn: $overrides.showsMapScale) {
+                    rowLabel(
+                        "ruler.fill", "Map scale & readout",
+                        "Scale bar, metres per point and whether buses cluster, under the settings button."
+                    )
+                }
+                .tint(Color.forRouteType(11))
+                .settingsRow()
+                soloCutoffRow
                 Button {
                     overrides.reset()
                 } label: {
@@ -371,6 +380,44 @@ struct SettingsView: View {
             } header: {
                 Text(verbatim: "Developer")
             }
+        }
+
+        /// Tunes the cluster engine's solo cut-off; the map re-clusters as it moves.
+        private var soloCutoffRow: some View {
+            @Bindable var overrides = DebugOverrides.shared
+            let shipping = DebugOverrides.shippingSoloCutoff
+            return VStack(alignment: .leading, spacing: DS.Space.s) {
+                HStack {
+                    rowLabel("circle.grid.3x3.fill", "Solo cut-off", "Zoomed in past this, every bus is its own marker.")
+                    Spacer()
+                    Text(verbatim: "\(overrides.soloCutoff.formatted(.number.precision(.fractionLength(1)))) m/pt")
+                        .font(.body.monospacedDigit())
+                        .contentTransition(.numericText(value: overrides.soloCutoff))
+                        .animation(.snappy, value: overrides.soloCutoff)
+                }
+                HStack(spacing: DS.Space.m) {
+                    Slider(
+                        value: Binding(
+                            get: { overrides.soloCutoff },
+                            set: { overrides.soloCutoff = ($0 * 10).rounded() / 10 }
+                        ),
+                        in: 0.8 ... 3.0,
+                        step: 0.1
+                    )
+                    .accessibilityLabel(Text(verbatim: "Solo cut-off"))
+                    Button {
+                        overrides.soloCutoff = shipping
+                    } label: {
+                        Image(systemName: "arrow.uturn.backward.circle.fill")
+                            .font(.title3)
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(overrides.soloCutoff == shipping)
+                    .accessibilityLabel(Text(verbatim: "Reset to \(shipping) m/pt"))
+                }
+                .tint(Color.forRouteType(11))
+            }
+            .settingsRow()
         }
     #endif
 

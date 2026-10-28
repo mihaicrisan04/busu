@@ -29,7 +29,7 @@ enum ClusterItem: Identifiable {
 /// No MapKit auto-clustering, no `clusteringIdentifier`, so there's no
 /// MapKit-managed cluster table to race with our coordinate writes — this class
 /// is the model step (algorithm), kept fully separate from the renderer.
-struct VehicleClusterEngine {
+struct VehicleClusterEngine: Equatable {
     /// Merge distance in screen points zoomed out: two dots whose on-screen
     /// centers fall within this of a cluster seed group together. ~a couple of
     /// dot-widths, so markers that would visually touch collapse.
@@ -89,9 +89,8 @@ struct VehicleClusterEngine {
         var items: [ClusterItem] = []
 
         // close enough to read the streets → every bus on its own
-        let centerLatitude = MKMapPoint(x: mapRect.midX, y: mapRect.midY).coordinate.latitude
-        let metersPerPoint = 1 / (zoomScale * MKMapPointsPerMeterAtLatitude(centerLatitude))
-        if metersPerPoint < soloBelowMetersPerPoint {
+        let metersPerPoint = Self.metersPerPoint(in: mapRect, zoomScale: zoomScale)
+        if isSolo(atMetersPerPoint: metersPerPoint) {
             items = points.map { .vehicle($0.vehicle) }
             if let selected {
                 items.append(.vehicle(selected))
@@ -141,6 +140,17 @@ struct VehicleClusterEngine {
         return items
     }
 
+    /// Ground metres one screen point covers at the centre of `mapRect`.
+    static func metersPerPoint(in mapRect: MKMapRect, zoomScale: Double) -> Double {
+        let centerLatitude = MKMapPoint(x: mapRect.midX, y: mapRect.midY).coordinate.latitude
+        return 1 / (zoomScale * MKMapPointsPerMeterAtLatitude(centerLatitude))
+    }
+
+    /// Zoomed in far enough that every bus is its own marker.
+    func isSolo(atMetersPerPoint metersPerPoint: Double) -> Bool {
+        metersPerPoint < soloBelowMetersPerPoint
+    }
+
     /// The screen-point merge distance at a zoom: `clusterRadius` zoomed out,
     /// easing down to `streetClusterRadius` as the map nears the solo cut-off.
     func mergeRadius(atMetersPerPoint metersPerPoint: Double) -> Double {
@@ -159,5 +169,17 @@ struct VehicleClusterEngine {
         }
         let count = Double(vehicles.count)
         return MKMapPoint(x: x / count, y: y / count).coordinate
+    }
+}
+
+extension VehicleClusterEngine {
+    /// The engine the map runs. Debug builds take the solo cut-off from
+    /// Settings → Developer; Release always runs the shipping one.
+    @MainActor static var current: VehicleClusterEngine {
+        #if DEBUG
+            VehicleClusterEngine(soloBelowMetersPerPoint: DebugOverrides.shared.soloCutoff)
+        #else
+            VehicleClusterEngine()
+        #endif
     }
 }
