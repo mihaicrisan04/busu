@@ -63,6 +63,7 @@ QA the merge commit of the release PR:
 
 - **iPhone:** `mise run ios:device` (Debug, so the Developer tools are there);
 - **Android:** `mise run android:emulator` + `android:run`;
+- **TestFlight:** the nightly build of that commit (`ios-testflight.yml`; What to Test lists the commits since the last tag) is the binary the tag will ship, so check it on the phone as well. Want it now instead of overnight? `gh workflow run ios-testflight.yml`;
 - tick the checklist in `release-x.y.md`.
 
 Bugs found here get fixed in normal PRs. Then QA again on the new merge commit and tag that one.
@@ -98,26 +99,17 @@ gh run watch "$(gh run list --workflow backend-deploy.yml --limit 1 --json datab
 
 ## 6. Builds from the tag
 
-Always use a worktree under `~/.t3/worktrees/busu-cluj/`, never `/tmp`: `/tmp` worktrees were deleted mid-archive.
-
-```bash
-git worktree add --detach ~/.t3/worktrees/busu-cluj/release-vx.y.0 vx.y.0
-cd ~/.t3/worktrees/busu-cluj/release-vx.y.0 && mise run worktree:setup
-```
-
-- **iOS** ⛔ upload: `mise run ios:archive`.
-  - It uploads to App Store Connect with build number = commit count, and sends the dSYMs to Sentry.
+- **iOS** happens on its own: pushing the tag in step 4 starts `ios-testflight.yml` on the MacBook runner. It checks the tag matches `MARKETING_VERSION`, then reuses the nightly's build of that commit or archives and uploads one (build number = commit count, dSYMs to Sentry). It waits for Apple's processing and sets What to Test from `releases/x.y.0.yml`. Follow it with `gh run watch "$(gh run list --workflow ios-testflight.yml --limit 1 --json databaseId --jq '.[0].databaseId')"`. If the Mac was asleep, it starts when the Mac wakes.
+  - **Fallback**, if the runner is down: in a worktree of the tag under `~/.t3/worktrees/busu-cluj/` (never `/tmp`, worktrees there get deleted mid-archive), run `mise run worktree:setup && mise run release:upload`.
   - "Invalid Signature" means the local Apple Distribution identity is missing (memory `ios-distribution-signing`).
 - **Android:** `mise run android:bundle` needs `apps/android/keystore.properties` (not on this Mac yet). Play access is still blocked (`review/google-play-release.md`), so skip it until then and say so.
 - **Landing** needs nothing here. It deploys from `main` whenever a merge touches `apps/landing/**` or `releases/**` (`landing-deploy.yml`). The release PR's notes are already live, hidden, because `released` is null.
-
-Remove the worktree once the upload is done.
 
 ## 7. TestFlight and submission
 
 These go through the App Store Connect API: the `asc` CLI with the team key "busu-release", set up in mise. `asc status --app $ASC_APP_ID` shows where everything stands. On a new Mac, put the `.p8` from 1Password ("App Store Connect API key (busu-release)", Dev vault) at `$ASC_KEY_PATH`, then run `asc auth login --name busu --key-id $ASC_KEY_ID --issuer-id $ASC_ISSUER_ID --private-key $ASC_KEY_PATH`.
 
-- **TestFlight:** `mise run release:testflight x.y.0` sets What to Test (RO + EN) on the tag's build. The build is the one whose number is the tag's commit count, so the upload has to finish processing first. The internal group "Me" gets every build by itself.
+- **TestFlight:** the workflow already set What to Test (RO + EN) from the notes. If the notes change afterwards, `mise run release:testflight x.y.0` sets it again. The internal group "Me" gets every build by itself.
 - **Stage the submission:** `mise run release:submit x.y.0`. It creates the App Store version, copying description, keywords and URLs from the previous one, with manual release. Then it sets What's New in RO and EN, attaches the build, turns on the 7-day phased release, and runs a dry-run review submission. Show Mihai what it printed.
 - ⛔ **Submit:** `mise run release:submit x.y.0 --confirm`.
 - **Listing copy and screenshots** still live in `docs/app-store/listing.md` and App Store Connect. Change them there when a release needs it.
