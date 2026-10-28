@@ -81,6 +81,14 @@ description = "Live preview of every store slide at http://localhost:4329 (reloa
 dir = "{{config_root}}/apps/store-shots"
 run = "bun run preview"
 
+[tasks."release:status"]
+description = "What's unreleased on main, and whether backend, landing and notes are ready for it"
+run = "bun scripts/release.ts status"
+
+[tasks."release:bump"]
+description = "Set both app versions to <x.y.z> and start releases/<x.y.z>.yml (the release PR)"
+run = "bun scripts/release.ts bump"
+
 [tasks."release:notes"]
 description = "Print a version's notes for one surface from releases/<version>.yml: <version> <appstore|play|testflight> <ro|en>, or <version> github"
 run = "bun scripts/release-notes.ts"
@@ -181,14 +189,14 @@ dir = "{{config_root}}/apps/ios"
 run = ["swiftformat Sources", "swiftlint --fix Sources"]
 
 [tasks."worktree:setup"]
-description = "Make a fresh git worktree productive: deps, xcodeproj, env files"
+description = "Make a fresh git worktree productive: deps, xcodeproj, env files and the Vercel link"
 run = """
 set -e
 bun install
 mise run ios:generate
 MAIN=$(git worktree list --porcelain | head -1 | cut -d' ' -f2)
 if [ "$MAIN" != "$PWD" ]; then
-  for f in $(cd "$MAIN" && git ls-files --others --ignored --exclude-standard | grep -E '(^|/)\\.env[^/]*$'); do
+  for f in $(cd "$MAIN" && git ls-files --others --ignored --exclude-standard | grep -E '(^|/)\\.env[^/]*$|(^|/)\\.vercel/project\\.json$'); do
     mkdir -p "$(dirname "$f")"
     cp -n "$MAIN/$f" "$f" && echo "copied $f"
   done

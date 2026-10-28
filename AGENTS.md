@@ -20,6 +20,7 @@ bun install                  # all JS workspaces (bun, NEVER npm/pnpm/yarn)
 bun dev                      # turbo: landing + convex dev
 mise run check               # lint + typecheck — run before ending any JS/TS coding task
 mise run landing:deploy      # manual vercel prod deploy of apps/landing — only when asked
+mise run release:status      # what's unreleased, and whether backend/landing/notes are ready (release skill)
 mise run app:status          # forced-update / maintenance switch (status.json); app:maintenance, app:min-version edit it — docs/app-status.md
 mise run store:render        # compose App Store screenshots into assets/app-store/{ro,en} (store:preview to iterate)
 mise run ios:generate        # project.yml -> xcodeproj (required after editing project.yml)
@@ -43,6 +44,7 @@ gh workflow run backend-deploy.yml --ref main -f target=prod   # prod backend de
 | `working-with-plans` | starting, saving, or resuming any non-trivial piece of work |
 | `busu-cluj-conventions` | writing any commit or PR, creating branches |
 | `ios-dev-loop` | building/running/testing/debugging `apps/ios` — never open Xcode for routine work |
+| `release` | cutting, building, uploading or submitting a release, hotfixes, "what's ready to ship" |
 | `app-status` | maintenance windows and forced updates via `busu-cluj.app/status.json` |
 | `convex` (official) | writing any Convex function, schema, or component code |
 | `clerk` (official) | Clerk auth integration work |
