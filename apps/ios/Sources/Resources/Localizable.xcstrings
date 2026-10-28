@@ -280,6 +280,17 @@
         }
       }
     },
+    "Back around %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revine pe la %@"
+          }
+        }
+      }
+    },
     "Back to line" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -359,6 +370,17 @@
     "Busu Cluj" : {
       "extractionState" : "manual",
       "shouldTranslate" : false
+    },
+    "Busu is getting a tune-up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busu e la revizie"
+          }
+        }
+      }
     },
     "Buy a ticket for" : {
       "localizations" : {
@@ -753,6 +775,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Circulă în weekend"
+          }
+        }
+      }
+    },
+    "I’m doing some work on the server. Busu will be back shortly." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lucrez puțin la server. Busu revine în curând."
           }
         }
       }
@@ -1580,6 +1613,28 @@
         }
       }
     },
+    "This version can’t talk to Busu’s server anymore. The new one is waiting in the App Store." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versiunea asta nu se mai înțelege cu serverul Busu. Cea nouă te așteaptă în App Store."
+          }
+        }
+      }
+    },
+    "Time for an update" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E timpul pentru o actualizare"
+          }
+        }
+      }
+    },
     "Timetable" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1642,6 +1697,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tastează o linie"
+          }
+        }
+      }
+    },
+    "Update" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizează"
           }
         }
       }

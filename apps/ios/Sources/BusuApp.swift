@@ -79,6 +79,7 @@ struct BusuApp: App {
                 }
             }
             .animation(.easeOut(duration: 0.35), value: onboarded)
+            .appGate()
             .environmentObject(repository)
             .environmentObject(favorites)
             .environmentObject(settings)

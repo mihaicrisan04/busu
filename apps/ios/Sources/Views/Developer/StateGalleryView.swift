@@ -2,15 +2,20 @@
 
     import SwiftUI
 
-    /// Every loading, empty, night and offline state on one page, static, built
-    /// from the real components and copy. Each item is captioned with the name to
-    /// quote in feedback.
+    /// Every loading, empty, night, offline and app gate state on one page,
+    /// static, built from the real components and copy. Each item is captioned
+    /// with the name to quote in feedback.
     struct StateGalleryView: View {
         @Environment(\.colorScheme) private var systemScheme
         @State private var scheme: ColorScheme?
         @State private var language = "en"
 
         private let sampleDeparture = Departure("05:12")
+        private let sampleUntil = Date.now.addingTimeInterval(90 * 60)
+        private let sampleMaintenance = AppStatus.Message(
+            ro: "Mut serverul pe o mașină nouă. Autobuzele live revin imediat după.",
+            en: "Moving the server to a new machine. Live buses are back right after."
+        )
         private let sampleRoute = Route(routeId: 25, shortName: "25", longName: "Bucium – Piața Mihai Viteazu", routeType: 3)
 
         private var states: [(name: String, view: StatusView)] {
@@ -38,6 +43,13 @@
                                 state.view.style(.compact).padding(.horizontal)
                             }
                         }
+                    }
+                    group("AppGateView") {
+                        item("AppGateView · update required") { gate(.updateRequired) }
+                        item("AppGateView · maintenance, message and ETA") {
+                            gate(.maintenance(message: sampleMaintenance.text(for: language), until: sampleUntil))
+                        }
+                        item("AppGateView · maintenance, generic") { gate(.maintenance(message: nil, until: nil)) }
                     }
                     group("LiveStatusPill") {
                         item("LiveStatusPill · loading") { pill(.loading) }
@@ -151,6 +163,14 @@
                     .padding(.horizontal)
                 content()
             }
+        }
+
+        private func gate(_ screen: AppGateScreen) -> some View {
+            AppGateView(screen: screen, onUpdate: {}, onRetry: {})
+                .frame(height: 560)
+                .clipShape(.rect(cornerRadius: DS.Radii.card))
+                .overlay(RoundedRectangle(cornerRadius: DS.Radii.card).strokeBorder(Color.cardBorder))
+                .padding(.horizontal)
         }
 
         private func pill(_ status: LiveStatus, _ firstDeparture: Departure? = nil) -> some View {
