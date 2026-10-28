@@ -1,6 +1,6 @@
 # Release pipeline and release practices
 
-> **Status:** in-progress (phases 1, 3, 4, 5, 9 in review as #93, #94, #95, #97, #96, merge in that order: #93 → #94 → #95 → #96 → #97; next: D5 versioning, then nightly TestFlight + release.yml) · **Updated:** 2026-10-28
+> **Status:** in-progress (phases 1, 3, 4, 5, 9 merged: #93–#97, plus #100/#101 moving android CI to the mac; D5 decided; next: nightly TestFlight + release.yml) · **Updated:** 2026-10-28
 
 ## Goal
 
@@ -152,7 +152,7 @@ approved ──► release (manual or auto) ──► changelog marked released,
 - **Picked by the agent, open to change:**
   - D2 as listed;
   - D4-A: landing from a GitHub Action (Vercel Hobby, free);
-  - D5-B: version from git, decided when phase 5 starts;
+  - **D5 (Mihai, 2026-10-28): the version stays in the source files, and `main` moves to the next version right after each cut** (`chore(release): main moves to x.(y+1).0`). That fixes the closed-train problem for nightlies without git-derived versions. The release PR carries only the notes;
   - D8-B: tag-driven + nightly, submit and release stay gates.
 
 ## Decisions for Mihai
@@ -278,7 +278,7 @@ Alternative considered: notes generated purely from conventional PR titles. Reje
 `.claude/skills/release/SKILL.md`, with the steps as `mise run release:*` tasks so a human can run them too. ⛔ marks Mihai's go.
 
 1. **`release:status`**: commits and PRs since the last tag, whether the notes file exists, and the backend diff `deployed/prod..main -- packages/backend` (non-empty means a prod deploy is needed before submit). It also shows the latest TestFlight build for `main` and its QA state.
-2. **Release PR** `chore(release): 1.2.0`: the notes file (plus the version, if D5-A), drafted by the agent. ⛔ Mihai edits and merges.
+2. **Release PR** `chore(release): 1.2.0 notes`: the notes file, drafted by the agent; `main` already carries 1.2.0. Mihai edits it.
 3. **QA** on the nightly or on-demand TestFlight build of that merge commit. Debug-only checks go through `ios:device`. The QA checklist lives in `release-x.y.md`, which shrinks to scope + QA + log.
 4. ⛔ **Tag**: `git tag v1.2.0 <sha>`, plus `release/1.2` at the same commit (hotfixes only).
 5. **`release.yml` on the tag**:
@@ -295,7 +295,7 @@ Alternative considered: notes generated purely from conventional PR titles. Reje
    - bump `minVersion` in `status.json` if the release needs it;
    - move shipped plans, update the `release-track-status` memory.
 
-**Hotfix:** fix on `main` → `git cherry-pick -x` onto `release/x.y` → notes file `x.y.z.yml` → tag `vx.y.z` → steps 5–8. With D5-B no version commit is needed on the branch.
+**Hotfix:** fix on `main` → `git cherry-pick -x` onto `release/x.y` → notes file `x.y.z.yml` → tag `vx.y.z` → steps 5–8. The hotfix branch bumps its own patch version (`release:bump x.y.z`).
 
 ## Implementation phases (each one PR, in order)
 
@@ -305,7 +305,7 @@ Alternative considered: notes generated purely from conventional PR titles. Reje
 4. ✅ **#95 — `release` skill v0** + `release:status` / `release:bump`, using local scripts. Update `busu-cluj-conventions` → Releases, plus a `release-x.y.md` template. 1.2 can ship on this alone. *S, low.*
 5. ✅ **#97 — App Store Connect API** (team key `busu-release` FG6L2LRHNA created 2026-10-28, keychain profile `busu`; GitHub secrets turned out unnecessary because the release jobs run on the Mac): Team key with the App Manager role (1Password `busu` + a GitHub env secret); `ios:archive` uploads with the key; `asc` in mise; `release:testflight` and `release:submit`; verify the What's New and phased-release calls. *M, med.*
 6. ~~Mac runner + iOS CI~~ (folded into phase 1).
-7. **Versioning** (if D5-B): `scripts/version.sh`, mise tasks, Gradle, removing the hard-coded versions. *S, low–med.*
+7. ✅ **Versioning** (D5): no git-derived versions; `release:bump` only sets the two version lines, and the skill bumps `main` right after each cut.
 8. **Nightly TestFlight + `release.yml`** (D8-B): a cron at 03:00 Europe/Bucharest that builds only if `main` moved since the last nightly, plus `workflow_dispatch`; the tag workflow with build reuse. Each upload is tagged `builds/ios/<n>`, like Wikipedia's `alphas/N`. Optional `preview:ios` label for branch builds, one-shot as in t3code. *M, med.*
 9. ✅ **#96 — Landing CD** (D4-A; `VERCEL_TOKEN` secret + `VERCEL_ORG_ID`/`VERCEL_PROJECT_ID` vars in the `production` env; `landing:deploy` now builds locally because `releases/` sits outside `apps/landing`): `landing.yml`, a guard on `landing:deploy`, `app-status` skill + `docs/app-status.md` updated for "status ships on merge", optional `app-status.yml`. *S, low.*
 10. **Play** (blocked on the Play Console): GPP, keystore and service-account secrets, internal track from tags, promotion, notes from the file (≤ 500). *M, med.*

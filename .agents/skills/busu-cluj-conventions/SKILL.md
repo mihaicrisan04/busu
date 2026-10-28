@@ -49,10 +49,11 @@ Trunk-based, like t3code: `main` is the only long-lived work branch.
 
 The step-by-step runbook (status, release PR, tag, builds, submission, hotfixes) is the `release` skill. The rules:
 
-- One version for both apps. `chore(release): x.y.0` PR on `main` bumps `MARKETING_VERSION` (`apps/ios/project.yml`) and `versionName` (`apps/android/app/build.gradle.kts`) together (`mise run release:bump`) and carries the notes in `releases/x.y.0.yml`.
-- After it merges, cut `release/x.y` from that commit and tag it `vx.y.0`. Store builds come only from tags, so every build maps to exact source.
+- One version for both apps: `MARKETING_VERSION` (`apps/ios/project.yml`) and `versionName` (`apps/android/app/build.gradle.kts`) always move together (`mise run release:bump`).
+- `main` carries the **next** version. Right after `vx.y.0` is tagged, `chore(release): main moves to x.(y+1).0` bumps it, so builds from `main` never land on a version App Store Connect has closed.
+- A release is a `chore(release): x.y.0 notes` PR with `releases/x.y.0.yml`. After it merges and QA passes, cut `release/x.y` from that commit and tag it `vx.y.0`. Store builds come only from tags, so every build maps to exact source.
 - Hotfix: fix it on `main` first (normal PR), then `git cherry-pick -x` onto `release/x.y`, bump the patch there in a `chore(release): x.y.z` commit and tag `vx.y.z`. Release branches never merge back.
-- iOS builds: `mise run ios:archive` from a checkout of the tag (build number = commit count, so uploads always go up). Keep `MARKETING_VERSION` fixed through a TestFlight beta; bump it only for the next store version.
+- iOS builds: `mise run ios:archive` from a checkout of the tag (build number = commit count, so uploads always go up).
 
 ## Staging rules
 
