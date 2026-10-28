@@ -34,7 +34,6 @@ jobs:
           filters: |
             shared: &shared
               - .github/workflows/ci.yml
-              - mise.toml
             js:
               - *shared
               - apps/landing/**
@@ -53,12 +52,13 @@ jobs:
             ios:
               - *shared
               - apps/ios/**
+              - mise.toml # the ios job runs through mise run ios:test; the others don't use mise
             apps:
               - *shared
               - apps/ios/**
               - apps/android/app/src/main/res/**
               - apps/landing/src/**
-              - scripts/**
+              - scripts/check-*.ts
               - docs/compliance/permissions.json
 
   js:
