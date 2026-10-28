@@ -1,6 +1,7 @@
 package com.mihaicrisan.busucluj.map.cluster
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
@@ -49,7 +50,11 @@ class VehicleClusterEngineTests {
         cluster(items, selectedId).map { it.id }
 
     /** Lays [items] out on the 400 dp wide viewport showing [metersAcross] of ground. */
-    private fun groundIds(items: List<Dot>, metersAcross: Double): List<String> {
+    private fun groundIds(
+        items: List<Dot>,
+        metersAcross: Double,
+        engine: VehicleClusterEngine = this.engine,
+    ): List<String> {
         val metersPerUnit = metersAcross / viewport.width
         return engine.clusterItems(items, groundProjection(metersPerUnit), viewport, metersPerUnit = metersPerUnit)
             .map { it.id }
@@ -264,6 +269,21 @@ class VehicleClusterEngineTests {
     fun nearlyTouchingBusesSplitBeforeTheCutOff() {
         // ~1.5 m/dp: the old flat 76 dp radius merged these, the taper does not
         assertEquals(listOf("v-a", "v-b"), groundIds(listOf(bus("a"), bus("b", east = 80.0)), 600.0))
+    }
+
+    @Test
+    fun aRaisedCutOffKeepsBusesSoloFurtherOut() {
+        // ~1.5 m/dp: past the shipping cut-off, inside a raised one
+        val pair = listOf(bus("a"), bus("b", east = 20.0))
+        assertEquals(listOf("c-a"), groundIds(pair, 600.0))
+        assertEquals(listOf("v-a", "v-b"), groundIds(pair, 600.0, VehicleClusterEngine(soloBelowMetersPerUnit = 1.6)))
+    }
+
+    @Test
+    fun isSoloBelowTheCutOff() {
+        val cutOff = VehicleClusterEngine.SOLO_BELOW_METERS_PER_UNIT
+        assertTrue(engine.isSolo(cutOff - 0.01))
+        assertFalse(engine.isSolo(cutOff))
     }
 
     @Test
