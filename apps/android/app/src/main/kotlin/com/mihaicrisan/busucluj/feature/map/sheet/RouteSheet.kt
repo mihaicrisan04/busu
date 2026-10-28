@@ -30,7 +30,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,9 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -225,8 +222,10 @@ fun RouteSheet(
                         vehicle = vehicle,
                         isLoading = isLoading,
                         day = day,
+                        isFavorite = isFavorite,
                         nextBusRequest = nextBusRequest,
                         onDayChange = { day = it },
+                        onToggleFavorite = onToggleFavorite,
                         onSelectConnectingRoute = onSelectConnectingRoute,
                         onSelectStop = { selectedStop = it },
                         onScrolledChange = { scrolled = it },
@@ -242,8 +241,6 @@ fun RouteSheet(
             ) {
                 RouteActionBar(
                     color = color,
-                    isFavorite = isFavorite,
-                    onToggleFavorite = onToggleFavorite,
                     onSwapDirection = swapDirection,
                     onShowMap = onShowMap?.takeIf { presentation != RoutePresentation.Map },
                     onNextBus = if (schedule.isNotEmpty()) {
@@ -262,19 +259,17 @@ fun RouteSheet(
 
 /**
  * The sheet's actions, floating over the content: a toolbar of icon actions
- * (swap, map, favourite — each only when it applies) and "Next bus" as the
- * line-coloured primary action whenever there is a timetable to jump into.
+ * (swap, map — each only when it applies) and "Next bus" as the line-coloured
+ * primary action whenever there is a timetable to jump into. The favourite star
+ * lives on the timetable's title row.
  */
 @Composable
 private fun RouteActionBar(
     color: Color,
-    isFavorite: Boolean,
-    onToggleFavorite: () -> Unit,
     onSwapDirection: (() -> Unit)?,
     onShowMap: (() -> Unit)?,
     onNextBus: (() -> Unit)?,
 ) {
-    val haptics = LocalHapticFeedback.current
     val dark = Busu.colors.isDark
     // floats over the content like FABs; the list's bottom padding lets its
     // last rows scroll clear of the buttons
@@ -285,35 +280,21 @@ private fun RouteActionBar(
             .padding(bottom = DS.Space.l),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(
-            shape = CircleShape,
-            color = if (dark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            shadowElevation = 6.dp,
-            border = if (dark) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
-        ) {
-            Row(modifier = Modifier.padding(horizontal = DS.Space.xs)) {
-                if (onSwapDirection != null) {
-                    ToolbarAction(R.drawable.ic_sheet_swap_vertical, R.string.sheet_swap_direction, onSwapDirection)
-                }
-                if (onShowMap != null) {
-                    ToolbarAction(R.drawable.ic_sheet_map, R.string.sheet_view_on_map, onShowMap)
-                }
-                IconButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        onToggleFavorite()
-                    },
-                ) {
-                    Icon(
-                        painter = painterResource(
-                            if (isFavorite) R.drawable.ic_sheet_star_filled else R.drawable.ic_sheet_star,
-                        ),
-                        contentDescription = stringResource(
-                            if (isFavorite) R.string.sheet_remove_favourite else R.string.sheet_add_favourite,
-                        ),
-                        tint = if (isFavorite) Busu.colors.favorite else LocalContentColor.current,
-                    )
+        if (onSwapDirection != null || onShowMap != null) {
+            Surface(
+                shape = CircleShape,
+                color = if (dark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                shadowElevation = 6.dp,
+                border = if (dark) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+            ) {
+                Row(modifier = Modifier.padding(horizontal = DS.Space.xs)) {
+                    if (onSwapDirection != null) {
+                        ToolbarAction(R.drawable.ic_sheet_swap_vertical, R.string.sheet_swap_direction, onSwapDirection)
+                    }
+                    if (onShowMap != null) {
+                        ToolbarAction(R.drawable.ic_sheet_map, R.string.sheet_view_on_map, onShowMap)
+                    }
                 }
             }
         }
@@ -404,8 +385,10 @@ private fun RouteContent(
     vehicle: Vehicle?,
     isLoading: Boolean,
     day: ServiceDay,
+    isFavorite: Boolean,
     nextBusRequest: Int,
     onDayChange: (ServiceDay) -> Unit,
+    onToggleFavorite: () -> Unit,
     onSelectConnectingRoute: (Int) -> Unit,
     onSelectStop: (PlainStopWithTime) -> Unit,
     onScrolledChange: (Boolean) -> Unit,
@@ -468,24 +451,25 @@ private fun RouteContent(
         }
     }
     val timetableBlock: LazyListScopeBlock = {
-        if (schedule.isNotEmpty()) {
-            timetableSection(
-                schedule = schedule,
-                directionId = direction,
-                shortName = selection.shortName,
-                mode = mode,
-                color = color,
-                day = day,
-                onDayChange = onDayChange,
-            )
-        }
+        timetableSection(
+            schedule = schedule,
+            isLoading = isLoading,
+            directionId = direction,
+            shortName = selection.shortName,
+            mode = mode,
+            color = color,
+            day = day,
+            isFavorite = isFavorite,
+            onDayChange = onDayChange,
+            onToggleFavorite = onToggleFavorite,
+        )
     }
 
     // tickets lead, then the timetable, the stops rail last; empty
     // sections drop out entirely so they don't leave a gap behind
     val blocks = buildList {
         if (showBuyTickets) add(ticketsBlock)
-        if (schedule.isNotEmpty()) add(timetableBlock)
+        add(timetableBlock)
         if (stops.isNotEmpty() || isLoading) add(stopsBlock)
     }
 

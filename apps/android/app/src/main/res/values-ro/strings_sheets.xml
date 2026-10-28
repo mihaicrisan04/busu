@@ -40,6 +40,8 @@
     <string name="sheet_minutes">Minute</string>
     <string name="sheet_no_departures">Nicio plecare listată</string>
     <string name="sheet_no_service_on">Nu circulă %1$s</string>
+    <string name="sheet_no_timetable">Linia asta nu are un orar publicat</string>
+    <string name="sheet_no_timetable_live">Autobuzele live apar în continuare pe hartă.</string>
 
     <string name="sheet_no_buses">Niciun autobuz nu se apropie acum</string>
     <string name="sheet_estimates_note">Orele de sosire sunt estimative</string>

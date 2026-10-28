@@ -4,9 +4,12 @@ import SwiftUI
 /// a native segmented day switcher (Mon–Fri / Sat / Sun) over a bordered grid with
 /// a shaded hour column on the left and that hour's minutes on the right. Not
 /// internally scrollable — it lays out inline and grows the page. Today's tab
-/// shows the full day: passed departures dimmed, the next one highlighted.
+/// shows the full day: passed departures dimmed, the next one highlighted. The
+/// title row always renders (it carries the favourite star); a line with no
+/// published timetable gets a calm note in place of the switcher and grid.
 struct TimetableView: View {
     let schedule: [PlainSchedule]
+    let isLoading: Bool
     let directionId: Int
     let shortName: String
     let routeType: Int
@@ -17,6 +20,8 @@ struct TimetableView: View {
     /// Live scroll position from the host sheet — drives the sticky column
     /// header. Nil (previews, other hosts) renders the header in place.
     var scrollMetrics: ScrollMetrics?
+    let isFavorite: Bool
+    let onToggleFavorite: () -> Void
 
     /// Scroll-anchor id for an hour row — the host's "Next bus" button targets
     /// the row holding the next departure.
@@ -28,23 +33,58 @@ struct TimetableView: View {
         schedule.first { $0.serviceDay == day.rawValue }
     }
 
+    private var hasNoTimetable: Bool {
+        schedule.isEmpty && !isLoading
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.card) {
+            titleRow
+                .padding(.horizontal)
+            if hasNoTimetable {
+                noTimetable
+            } else if !schedule.isEmpty {
+                Picker("Service day", selection: $day) {
+                    ForEach(ServiceDay.allCases) { day in
+                        Text(day.shortLabel).tag(day)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                content
+            }
+        }
+    }
+
+    private var titleRow: some View {
+        HStack(spacing: DS.Space.s) {
             VStack(alignment: .leading, spacing: DS.Space.xs) {
                 Text("Timetable")
                     .dsSectionTitle()
-                leadIn
-            }
-            .padding(.horizontal)
-            Picker("Service day", selection: $day) {
-                ForEach(ServiceDay.allCases) { day in
-                    Text(day.shortLabel).tag(day)
+                if !hasNoTimetable {
+                    leadIn
                 }
             }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            FavoriteStarButton(isFavorite: isFavorite, action: onToggleFavorite)
         }
+    }
+
+    /// Lines without a scraped timetable (school, metropolitan, a few urban
+    /// ones) still run live — say so instead of leaving the section blank.
+    private var noTimetable: some View {
+        VStack(spacing: DS.Space.xs) {
+            Text("No published timetable for this line")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text("Live buses still show on the map.")
+                .font(.footnote)
+                .foregroundStyle(.tertiary)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal)
+        .padding(.vertical, DS.Space.l)
     }
 
     /// "The next ⟨line⟩ leaves at:" — the direction strip above already says
