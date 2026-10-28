@@ -1,0 +1,145 @@
+name: CI
+
+# Checks every PR runs before it merges, path-filtered so a change only pays for what it touched.
+# Linux jobs run on GitHub (inside the free allowance); iOS runs on Mihai's MacBook (label busu-mac),
+# which is free and already holds the signing identity. `ci` is the one required check.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read # paths-filter lists the PR's files through the API
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      js: ${{ steps.filter.outputs.js }}
+      android: ${{ steps.filter.outputs.android }}
+      ios: ${{ steps.filter.outputs.ios }}
+      apps: ${{ steps.filter.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            shared: &shared
+              - .github/workflows/ci.yml
+              - mise.toml
+            js:
+              - *shared
+              - apps/landing/**
+              - apps/store-shots/**
+              - packages/**
+              - scripts/**
+              - package.json
+              - bun.lock
+              - biome.json
+              - turbo.json
+            android:
+              - *shared
+              - apps/android/**
+              - scripts/check-permissions.ts
+              - docs/compliance/permissions.json
+            ios:
+              - *shared
+              - apps/ios/**
+            apps:
+              - *shared
+              - apps/ios/**
+              - apps/android/app/src/main/res/**
+              - apps/landing/src/**
+              - scripts/**
+              - docs/compliance/permissions.json
+
+  js:
+    name: JS lint, typecheck, tests, landing build
+    needs: changes
+    if: needs.changes.outputs.js == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun run test
+        working-directory: packages/backend
+      - run: bun run build
+        working-directory: apps/landing
+
+  strings:
+    name: RO/EN strings and iOS permissions
+    needs: changes
+    if: needs.changes.outputs.apps == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun scripts/check-strings.ts
+      - run: bun scripts/check-permissions.ts ios
+
+  android:
+    name: Android build, unit tests, permissions
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # versionCode is the commit count
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+      - run: ./gradlew --console=plain :app:assembleDebug :app:testDebugUnitTest
+        working-directory: apps/android
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun scripts/check-permissions.ts android
+
+  ios:
+    name: iOS build and unit tests
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: [self-hosted, busu-mac]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # keeps apps/ios/.build between runs for incremental builds; tracked files still match the commit
+          clean: false
+      - run: mise install
+      - run: mise run ios:test
+
+  ci:
+    name: ci
+    if: always()
+    needs: [changes, js, strings, android, ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was skipped by the path filter
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
