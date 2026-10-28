@@ -84,13 +84,13 @@ dir = "{{config_root}}/apps/landing"
 run = "bun scripts/app-status.ts min-version"
 
 [tasks."store:render"]
-description = "Compose the App Store screenshots and promo art (apps/store-shots/src/slides.ts, promo.ts)"
-dir = "{{config_root}}/apps/store-shots"
-run = ["bunx playwright install webkit", "bun run render"]
+description = "Compose the App Store screenshots and promo art (apps/composer/src/store/slides.ts, promo.ts)"
+dir = "{{config_root}}/apps/composer"
+run = ["bunx playwright install webkit", "bun run store:render"]
 
 [tasks."store:preview"]
-description = "Live preview of every store slide at http://localhost:4329 (reload after edits)"
-dir = "{{config_root}}/apps/store-shots"
+description = "Live preview of every store slide and social post at http://localhost:4329 (reload after edits)"
+dir = "{{config_root}}/apps/composer"
 run = "bun run preview"
 
 [tasks."release:status"]
@@ -112,6 +112,11 @@ run = "bun scripts/release.ts submit"
 [tasks."release:notes"]
 description = "Print a version's notes for one surface from releases/<version>.yml: <version> <appstore|play|testflight> <ro|en>, or <version> github"
 run = "bun scripts/release-notes.ts"
+
+[tasks."social:render"]
+description = "Render social posts for every platform into assets/social/<slug>/ (apps/composer/src/social/posts; SLUG=<slug> for one)"
+dir = "{{config_root}}/apps/composer"
+run = ["bunx playwright install webkit", "bun run social:render"]
 
 [tasks."ios:generate"]
 description = "Regenerate Busu.xcodeproj from project.yml"
@@ -212,7 +217,7 @@ dir = "{{config_root}}/apps/ios"
 run = ["swiftformat Sources", "swiftlint --fix Sources"]
 
 [tasks."worktree:setup"]
-description = "Make a fresh git worktree productive: deps, xcodeproj, env files and the Vercel link"
+description = "Make a fresh git worktree productive: deps, xcodeproj, env files, the Vercel link and the assets media link"
 run = """
 set -e
 bun install
@@ -224,6 +229,8 @@ if [ "$MAIN" != "$PWD" ]; then
     cp -n "$MAIN/$f" "$f" && echo "copied $f"
   done
 fi
+# media lives outside git (docs/media.md)
+[ -e assets ] || ln -s "$HOME/Library/Mobile Documents/com~apple~CloudDocs/Busu Media" assets
 """
 
 [tasks.check]

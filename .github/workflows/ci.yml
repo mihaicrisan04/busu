@@ -38,7 +38,8 @@ jobs:
             js:
               - *shared
               - apps/landing/**
-              - apps/store-shots/**
+              - apps/composer/**
+              - docs/app-store/**
               - packages/**
               - scripts/**
               - package.json

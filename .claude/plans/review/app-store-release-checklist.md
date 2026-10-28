@@ -12,7 +12,7 @@ Everything needed to ship Busu Cluj to the App Store without failing review, inc
 
 ## Upload day (2026-10-23)
 
-**Done:** #51/#53/#54 merged, landing + prod convex deployed from develop, `v1.0.0` tagged (merge `c928780`), membership active (team ID stayed `QJLTVSB2G4`, `project.yml` unchanged), app record created, **build 1.0.0 (322) uploaded**. Pre-launch prod snapshot in `~/Backups/busu-cluj/`. Listing copy, privacy labels and review notes are final in `assets/app-store/listing.md` (`bun assets/app-store/check-listing.ts` checks the limits).
+**Done:** #51/#53/#54 merged, landing + prod convex deployed from develop, `v1.0.0` tagged (merge `c928780`), membership active (team ID stayed `QJLTVSB2G4`, `project.yml` unchanged), app record created, **build 1.0.0 (322) uploaded**. Pre-launch prod snapshot in `~/Backups/busu-cluj/`. Listing copy, privacy labels and review notes are final in `docs/app-store/listing.md` (`bun docs/app-store/check-listing.ts` checks the limits).
 
 **Learned:**
 - Xcode cloud signing breaks on the "Ş" in the team name: export NFD-decomposes the cert CN in the designated requirement → "Invalid Signature" on upload. Uploads need the **local Apple Distribution cert** (created 2026-10-23 on the MacBook; on a new Mac: Xcode → Settings → Accounts → Manage Certificates → + Apple Distribution).

@@ -65,7 +65,7 @@ The data model assumes one agency throughout. Investigated 2026-10-28.
 - Friday reminder (`FridayTrigger`) is a Cluj programme. Make it per-city or Cluj-only.
 - CTP attribution in Settings (`SettingsView.swift:188`) becomes per agency.
 - Local SwiftData / Room caches need a city key, and switching cities resyncs. Favourites are scoped per city.
-- Brand: app name, icon text if any, onboarding copy (`strings_onboarding.xml:10-11`, xcstrings), landing site, privacy policy, store listing (`assets/app-store/listing.md`), the domain (`busu-cluj.app` → buy `busu.app`/`busu.ro`? keep the old one as a redirect), the email `mihai@busu-cluj.app`.
+- Brand: app name, icon text if any, onboarding copy (`strings_onboarding.xml:10-11`, xcstrings), landing site, privacy policy, store listing (`docs/app-store/listing.md`), the domain (`busu-cluj.app` → buy `busu.app`/`busu.ro`? keep the old one as a redirect), the email `mihai@busu-cluj.app`.
 - Chișinău is in Moldova: different currency and ticketing, and another country to list in. Probably leave it out of the first wave.
 
 ## Meanwhile — keep the door open (applies now)

@@ -9,7 +9,7 @@ Move every public contact from `crisanmihai2004@gmail.com` to `mihai@busu-cluj.a
 ## Context (researched 2026-10-26)
 
 - **DNS:** busu-cluj.app is on Vercel DNS (`ns1/ns2.vercel-dns.com`). There are **no MX or TXT records** yet, so nothing conflicts. The `vercel` CLI is logged in as `mihaicrisan` and can add records (`vercel dns add`). A wildcard `*` ALIAS exists. Records on `send.` override it for that name only, which is harmless.
-- **Gmail address used in:** `apps/landing/src/i18n.ts`, `apps/ios/Sources/Views/SettingsView.swift` (feedback), `apps/android/app/src/main/res/values/strings_settings.xml`, `assets/app-store/listing.md`, and the plans. Build 361 is live with the Gmail address, so that inbox stays valid indefinitely.
+- **Gmail address used in:** `apps/landing/src/i18n.ts`, `apps/ios/Sources/Views/SettingsView.swift` (feedback), `apps/android/app/src/main/res/values/strings_settings.xml`, `docs/app-store/listing.md`, and the plans. Build 361 is live with the Gmail address, so that inbox stays valid indefinitely.
 - **Resend features that matter here** ([docs index](https://resend.com/docs/llms.txt)):
   - **Inboxes:** real hosted mailboxes on a verified domain. Threads, folders, labels, drafts, search, forwarding to another address, `from_name` per inbox. Usable from the dashboard, API, CLI (`resend inboxes …`) and MCP. A built-in inbox agent triages new mail, and it only ever creates **drafts**, never sends.
   - **Receiving:** an MX record on the domain. Raw inbound goes to a webhook (`email.received`) for anything that isn't an inbox.

@@ -52,7 +52,7 @@ Options, cheapest first:
 
 `.github/workflows/ci.yml` on `pull_request`, with a `changes` job (`dorny/paths-filter`) so jobs only run for what the PR touched, and a final `check` job that passes when every job passed or was skipped (the one required status check, as in t3code).
 
-- **js** (ubuntu): `oven-sh/setup-bun` pinned to `packageManager` (bun 1.3.14; also pin mise's `bun = "latest"` to match) → `bun install --frozen-lockfile` → `bun run lint` → `bun run typecheck` → landing build. Paths: `apps/landing/**`, `apps/store-shots/**`, `packages/backend/**`, root configs.
+- **js** (ubuntu): `oven-sh/setup-bun` pinned to `packageManager` (bun 1.3.14; also pin mise's `bun = "latest"` to match) → `bun install --frozen-lockfile` → `bun run lint` → `bun run typecheck` → landing build. Paths: `apps/landing/**`, `apps/composer/**`, `packages/backend/**`, root configs.
 - **android** (ubuntu): temurin 21 + `gradle/actions/setup-gradle` → `./gradlew :app:assembleDebug :app:testDebugUnitTest`. Mapbox token from secret written into `local.properties`. Paths: `apps/android/**`.
 - **ios** (per decision 2): `xcodegen generate` → `xcodebuild build -scheme Busu -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO` + swiftlint. Paths: `apps/ios/**`.
 - **backend freshness**: fail if `convex codegen` changes committed `_generated`.

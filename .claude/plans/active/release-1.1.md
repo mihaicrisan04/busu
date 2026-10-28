@@ -46,7 +46,7 @@ Ship the first feature update after v1.0.0 (live 2026-10-26) on both apps, throu
    - [ ] App Review contact email → `mihai@busu-cluj.app`, phone filled
    - [ ] TestFlight feedback email
    - [ ] What's New (RO + EN, below)
-   - [ ] Screenshots that show the favourite star re-rendered (`mise run store:render`), `assets/app-store/listing.md` updated
+   - [ ] Screenshots that show the favourite star re-rendered (`mise run store:render`), `docs/app-store/listing.md` updated
    - [ ] Phased release: 7 days
 9. **Submit** for review: iOS, and Android when Play is ready.
 10. **After release:** move shipped plans to `.claude/docs/shipped/`, update `release-track-status` memory, close the release in this file.

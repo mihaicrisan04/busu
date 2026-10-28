@@ -29,7 +29,7 @@ This plan supersedes `review/ci-cd-release-flow.md` (2026-10-26). Its CI and bra
 
 **Pain points from that release:**
 
-- The notes were copied by hand between `release-1.1.md`, `assets/app-store/listing.md`, App Store Connect and TestFlight.
+- The notes were copied by hand between `release-1.1.md`, `docs/app-store/listing.md`, App Store Connect and TestFlight.
 - There is no build gate on PRs.
 - A worktree under `/tmp` was deleted in the middle of an archive.
 - `Localizable.xcstrings` conflicts on every pair of PRs that add strings.
