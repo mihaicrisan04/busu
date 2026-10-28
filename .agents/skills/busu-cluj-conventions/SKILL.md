@@ -47,7 +47,9 @@ Trunk-based, like t3code: `main` is the only long-lived work branch.
 
 ## Releases
 
-- One version for both apps. `chore(release): x.y.0` PR on `main` bumps `MARKETING_VERSION` (`apps/ios/project.yml`) and `versionName` (`apps/android/app/build.gradle.kts`) together.
+The step-by-step runbook (status, release PR, tag, builds, submission, hotfixes) is the `release` skill. The rules:
+
+- One version for both apps. `chore(release): x.y.0` PR on `main` bumps `MARKETING_VERSION` (`apps/ios/project.yml`) and `versionName` (`apps/android/app/build.gradle.kts`) together (`mise run release:bump`) and carries the notes in `releases/x.y.0.yml`.
 - After it merges, cut `release/x.y` from that commit and tag it `vx.y.0`. Store builds come only from tags, so every build maps to exact source.
 - Hotfix: fix it on `main` first (normal PR), then `git cherry-pick -x` onto `release/x.y`, bump the patch there in a `chore(release): x.y.z` commit and tag `vx.y.z`. Release branches never merge back.
 - iOS builds: `mise run ios:archive` from a checkout of the tag (build number = commit count, so uploads always go up). Keep `MARKETING_VERSION` fixed through a TestFlight beta; bump it only for the next store version.

@@ -27,10 +27,10 @@ Both apps read `https://busu-cluj.app/status.json`. The file is served by Vercel
 - **Mihai asking for it is the approval.** "Put Busu in maintenance" (or "take it out", or "require 1.2.0 on iOS") covers the edit and the `landing:deploy` that goes with it. Anything else still needs its own approval: a Convex deploy, the migration itself, merging.
 - **Deploy from a clean checkout of `origin/main`.** `landing:deploy` runs `vercel deploy --prod` on the checkout it's in, and ships the **whole site** from it. Deploying from a feature branch or a dirty tree ships that work too. Use a throwaway detached worktree:
   ```bash
-  git fetch origin && git worktree add --detach /tmp/busu-status origin/main
-  cd /tmp/busu-status && bun install
+  git fetch origin && git worktree add --detach ~/.t3/worktrees/busu-cluj/status origin/main
+  cd ~/.t3/worktrees/busu-cluj/status && mise run worktree:setup
   ```
-  Run every command below inside it, then `git worktree remove /tmp/busu-status` when done.
+  Run every command below inside it, then `git worktree remove ~/.t3/worktrees/busu-cluj/status` when done. (Not `/tmp`: worktrees there get deleted mid-task. `worktree:setup` also copies the Vercel link `landing:deploy` needs.)
 - **Messages:** the Romanian one is positional and English goes in `--en`. Write both, in Mihai's Romanian voice (singular maker: "Mut serverul…", "Revin pe la…"). If a language is left out, users of that language see the app's generic line.
 - **`until`:** `HH:MM` means the next such time in Cluj; otherwise give full ISO 8601 with an offset. Leave it out when there's no honest ETA.
 
