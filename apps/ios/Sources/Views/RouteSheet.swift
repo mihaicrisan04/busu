@@ -62,6 +62,7 @@ struct RouteSheet: View {
     @State private var selectedStop: PlainStopWithTime?
     @State private var currentDirection: Int
     @State private var timetableDay: ServiceDay = .current
+    @State private var isPeeking = false
     /// Plain @State (not @StateObject) on purpose: only the sticky header
     /// observes it, so per-frame scroll updates don't re-render the sheet.
     @State private var scrollMetrics = ScrollMetrics()
@@ -137,8 +138,10 @@ struct RouteSheet: View {
         // pinned opaque header in place of the nav bar — content scrolls under
         // it, never through it
         .safeAreaInset(edge: .top, spacing: 0) { header }
+        .onGeometryChange(for: Bool.self) { $0.size.height < Self.peekHeight } action: { isPeeking = $0 }
         .animation(.easeInOut(duration: 0.25), value: displayDirection)
         .animation(DS.Motion.snappy, value: selectedStop)
+        .animation(DS.Motion.snappy, value: isPeeking)
         // map focus + active pin follow the viewed stop (and clear on back)
         .onChange(of: selectedStop) { _, stop in
             onFocusStop(stop)
@@ -180,7 +183,12 @@ struct RouteSheet: View {
             }
             // rows dissolve under the floating bar instead of running hard into it
             .bottomFade(Self.toolbarFade)
-            .overlay(alignment: .bottom) { bottomToolbar(proxy) }
+            .overlay(alignment: .bottom) {
+                if !isPeeking {
+                    bottomToolbar(proxy)
+                        .transition(.opacity)
+                }
+            }
         }
     }
 
@@ -211,36 +219,52 @@ struct RouteSheet: View {
     private static let toolbarFade = StopArrivalsView.bottomFade
     /// Content padding so the last rows can scroll clear of the bar and its fade.
     private static let toolbarClearance: CGFloat = toolbarFade + DS.Space.s
+    /// Below this the sheet is at its peek detent: header and ticket tiles only,
+    /// with no room left for the toolbar.
+    private static let peekHeight: CGFloat = 300
 
-    /// Floats above the content at every detent, Flighty-style: the secondary
-    /// actions as monochrome icons on one glass capsule, the one primary action
-    /// ("Next bus" — scrolls to the timetable, which highlights the next
-    /// departure) as a solid line-coloured capsule. The header stays identity-only.
+    /// Floats above the content Flighty-style at the medium and large detents:
+    /// the secondary actions as monochrome icons on one glass capsule, the one
+    /// primary action ("Next bus" — scrolls to the timetable, which highlights
+    /// the next departure) as a solid line-coloured capsule. The header stays
+    /// identity-only.
     private func bottomToolbar(_ proxy: ScrollViewProxy) -> some View {
-        GlassRow(spacing: DS.Space.m) {
-            HStack(spacing: DS.Space.m) {
-                if swapDirection != nil || mapAction != nil {
-                    iconGroup
-                }
-                Spacer(minLength: 0)
-                if !schedule.isEmpty {
-                    Button {
-                        scrollToNextDeparture(proxy)
-                    } label: {
-                        Label("Next bus", systemImage: "clock.fill")
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, DS.Space.l)
-                            .frame(height: Self.toolbarHeight)
-                            .background(selection.color, in: .capsule)
+        TimelineView(.everyMinute) { context in
+            GlassRow(spacing: DS.Space.m) {
+                HStack(spacing: DS.Space.m) {
+                    if swapDirection != nil || mapAction != nil {
+                        iconGroup
                     }
-                    .buttonStyle(PressScaleStyle())
-                    .accessibilityLabel("Scroll to the next departure")
+                    Spacer(minLength: 0)
+                    if hasNextBus(at: context.date) {
+                        nextBusButton(proxy)
+                    }
                 }
             }
         }
         .padding(.horizontal)
         .padding(.bottom, DS.Space.l)
+    }
+
+    /// Only when there is a next bus to land on: a departure still to come today
+    /// in this direction, or the live bus the sheet was opened for.
+    private func hasNextBus(at date: Date) -> Bool {
+        isLiveBus || nextDepartureToday(at: date) != nil
+    }
+
+    private func nextBusButton(_ proxy: ScrollViewProxy) -> some View {
+        Button {
+            scrollToNextDeparture(proxy)
+        } label: {
+            Label("Next bus", systemImage: "clock.fill")
+                .font(.headline)
+                .foregroundStyle(.white)
+                .padding(.horizontal, DS.Space.l)
+                .frame(height: Self.toolbarHeight)
+                .background(selection.color, in: .capsule)
+        }
+        .buttonStyle(PressScaleStyle())
+        .accessibilityLabel("Scroll to the next departure")
     }
 
     /// "View on map" — only off the map, and only when the host can show it.
@@ -382,9 +406,11 @@ struct RouteSheet: View {
                 }
             } label: {
                 // rebuilt per direction so the label lays out at its new size
-                // instead of resizing in place
+                // instead of resizing in place, and fades in alone so the two titles
+                // never overlap mid-flip
                 routeTitle(displayDirection, interactive: true)
                     .id(displayDirection)
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
             .tint(selection.color) // open state + picker tick in the line colour, not accent blue
             .sensoryFeedback(.selection, trigger: currentDirection)
@@ -482,11 +508,7 @@ struct RouteSheet: View {
     /// today's service is done.
     private func scrollToNextDeparture(_ proxy: ScrollViewProxy) {
         timetableDay = .current
-        let hour = schedule
-            .first { $0.serviceDay == ServiceDay.current.rawValue }?
-            .departures(directionId: displayDirection)
-            .first { $0.minutesOfDay >= Date().minutesOfDay }?
-            .hour
+        let hour = nextDepartureToday(at: .now)?.hour
         Task { @MainActor in
             withAnimation(DS.Motion.snappy) {
                 if let hour {
@@ -496,6 +518,13 @@ struct RouteSheet: View {
                 }
             }
         }
+    }
+
+    private func nextDepartureToday(at date: Date) -> Departure? {
+        schedule
+            .first { $0.serviceDay == ServiceDay.current.rawValue }?
+            .departures(directionId: displayDirection)
+            .first { $0.minutesOfDay >= date.minutesOfDay }
     }
 
     private func timetableSection(_ dir: Int) -> some View {

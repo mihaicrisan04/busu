@@ -22,6 +22,10 @@ struct TimetableView: View {
     var scrollMetrics: ScrollMetrics?
     let isFavorite: Bool
     let onToggleFavorite: () -> Void
+    /// Every minute sits in the same fixed cell — wide enough for the next-departure
+    /// pill — so the minutes line up in columns down the table and the pill never
+    /// reaches into a neighbour.
+    @ScaledMetric(relativeTo: .callout) private var minuteCellWidth: CGFloat = 32
 
     /// Scroll-anchor id for an hour row — the host's "Next bus" button targets
     /// the row holding the next departure.
@@ -203,7 +207,7 @@ struct TimetableView: View {
                 .frame(width: hourColumnWidth)
                 .frame(maxHeight: .infinity)
             Rectangle().fill(color.opacity(0.2)).frame(width: 1)
-            FlowLayout(spacing: DS.Space.m) {
+            FlowLayout(spacing: 0, rowSpacing: DS.Space.xs) {
                 ForEach(minutes) { departure in
                     minute(
                         departure,
@@ -212,7 +216,9 @@ struct TimetableView: View {
                     )
                 }
             }
-            .padding(.horizontal, DS.Space.card)
+            // the cell's own inset lines the first minute up with the legend
+            .padding(.leading, DS.Space.card - minuteInset)
+            .padding(.trailing, DS.Space.s)
             .padding(.vertical, DS.Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -224,16 +230,24 @@ struct TimetableView: View {
         Text(String(format: "%02d", departure.minute))
             .font(.callout.weight(isNext ? .heavy : .medium))
             .monospacedDigit()
-            .foregroundStyle(isNext ? .white : .primary)
-            .opacity(isPast ? 0.3 : 1)
-            .padding(.horizontal, isNext ? 8 : 0)
-            // equal vertical padding keeps every cell the same height, so plain
-            // minutes stay centered in a row that contains the taller next-pill
+            // a hierarchical style, not opacity: the map's glass sheet draws
+            // .primary vibrantly and ignores an opacity on top of it
+            .foregroundStyle(isNext ? AnyShapeStyle(.white) : isPast ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))
+            .lineLimit(1)
+            .fixedSize()
             .padding(.vertical, 3)
+            .frame(width: minuteCellWidth)
             .background {
                 if isNext {
                     Capsule().fill(color)
                 }
             }
     }
+
+    /// Space between a cell's edge and its two digits.
+    private var minuteInset: CGFloat {
+        (minuteCellWidth - minuteDigitsWidth) / 2
+    }
+
+    @ScaledMetric(relativeTo: .callout) private var minuteDigitsWidth: CGFloat = 20
 }

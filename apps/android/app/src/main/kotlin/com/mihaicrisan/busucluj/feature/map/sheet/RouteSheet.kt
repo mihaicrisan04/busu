@@ -130,6 +130,7 @@ fun RouteSheet(
     onDirectionChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
     onShowMap: (() -> Unit)? = null,
+    isPeeking: Boolean = false,
 ) {
     var selectedStop by remember(selection.routeId) { mutableStateOf<PlainStopWithTime?>(null) }
     var currentDirection by remember(selection.routeId) { mutableIntStateOf(initialDirection) }
@@ -166,6 +167,11 @@ fun RouteSheet(
     val swapDirection: (() -> Unit)? = directions.firstOrNull { it != currentDirection }
         ?.takeIf { !isLiveBus }
         ?.let { other -> { selectDirection(other) } }
+    // "Next bus" only when there is one to land on: a departure still to come
+    // today in this direction, or the live bus the sheet was opened for
+    val now = rememberMinuteOfDay()
+    val hasNextBus = isLiveBus ||
+        timetable.forDay(ServiceDay.current())?.departures(displayDirection).orEmpty().any { it.minutesOfDay >= now }
 
     LaunchedEffect(selection.routeId) {
         Telemetry.track(AnalyticsEvent.LineViewed(selection.shortName, presentation.name.lowercase(), liveBus = isLiveBus))
@@ -236,7 +242,8 @@ fun RouteSheet(
             }
             // qualified: the enclosing Column's scoped overload would win otherwise
             androidx.compose.animation.AnimatedVisibility(
-                visible = selectedStop == null,
+                // the peek detent only has room for the header and ticket tiles
+                visible = selectedStop == null && !isPeeking,
                 enter = fadeIn(DS.Motion.fade()),
                 exit = fadeOut(DS.Motion.fade()),
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -245,7 +252,7 @@ fun RouteSheet(
                     color = color,
                     onSwapDirection = swapDirection,
                     onShowMap = onShowMap?.takeIf { presentation != RoutePresentation.Map },
-                    onNextBus = if (timetable.isNotEmpty()) {
+                    onNextBus = if (hasNextBus) {
                         {
                             day = ServiceDay.current()
                             nextBusRequest++
@@ -262,7 +269,7 @@ fun RouteSheet(
 /**
  * The sheet's actions, floating over the content: a toolbar of icon actions
  * (swap, map — each only when it applies) and "Next bus" as the line-coloured
- * primary action whenever there is a timetable to jump into. The favourite star
+ * primary action whenever there is a next bus to jump to. The favourite star
  * lives on the timetable's title row.
  */
 @Composable

@@ -113,7 +113,7 @@ struct FavoriteStarButton: View {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: DS.Space.xs) {
                     Text("Timetable").dsSectionTitle()
-                    Text("The next 25 leaves at:")
+                    Text(verbatim: "The next 25 leaves at:")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
