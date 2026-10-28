@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -17,6 +19,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -40,13 +43,17 @@ fun LineNumber(
         text = shortName,
         modifier = modifier,
         color = color,
-        fontFamily = Nunito,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = size,
+        style = lineNumberStyle(size),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
 }
+
+/** [LineNumber]'s text style, for anything that has to line up with it. */
+@Composable
+@ReadOnlyComposable
+fun lineNumberStyle(size: TextUnit = 34.sp): TextStyle =
+    LocalTextStyle.current.merge(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold, fontSize = size)
 
 /**
  * Compact inline line identity — mode glyph + line number on a tinted, lit pill. Used

@@ -73,18 +73,7 @@ struct TimetableView: View {
     /// Lines without a scraped timetable (school, metropolitan, a few urban
     /// ones) still run live — say so instead of leaving the section blank.
     private var noTimetable: some View {
-        VStack(spacing: DS.Space.xs) {
-            Text("No published timetable for this line")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-            Text("Live buses still show on the map.")
-                .font(.footnote)
-                .foregroundStyle(.tertiary)
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal)
-        .padding(.vertical, DS.Space.l)
+        StatusView.noTimetable
     }
 
     /// "The next ⟨line⟩ leaves at:" — the direction strip above already says
@@ -114,12 +103,17 @@ struct TimetableView: View {
         if let row = row(day) {
             let departures = row.departures(directionId: directionId)
             if departures.isEmpty {
-                emptyState("No departures listed")
+                StatusView.noDepartures
+                    .padding(.horizontal)
             } else {
                 table(departures)
             }
         } else {
-            emptyState("No service on \(day.shortLabel)")
+            StatusView.dayOff(
+                line: shortName,
+                day: day,
+                runsOn: ServiceDay.allCases.filter { row($0) != nil }
+            ) { day = $0 }
         }
     }
 
@@ -241,17 +235,5 @@ struct TimetableView: View {
                     Capsule().fill(color)
                 }
             }
-    }
-
-    private func emptyState(_ text: LocalizedStringKey) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "clock.badge.questionmark")
-            Text(text)
-        }
-        .font(.subheadline)
-        .fontDesign(.default)
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .center)
-        .padding(.vertical, DS.Space.l)
     }
 }

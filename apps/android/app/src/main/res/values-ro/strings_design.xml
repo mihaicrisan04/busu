@@ -4,4 +4,11 @@
     <string name="mode_tram">Tramvai</string>
     <string name="mode_trolleybus">Troleibuz</string>
     <string name="mode_bus">Autobuz</string>
+    <string name="status_offline_title">Nu ajung la server</string>
+    <string name="status_offline_message">Verifică-ți conexiunea. Eu mai încerc.</string>
+    <string name="status_try_again">Încearcă din nou</string>
+    <string name="status_asleep_title">Autobuzele dorm</string>
+    <string name="status_asleep_first_departure">Primul pleacă la %1$s.</string>
+    <string name="status_no_favorites_title">Încă n-ai favorite</string>
+    <string name="status_no_favorites_message">Apasă steluța de pe o linie ca s-o ții aici.</string>
 </resources>

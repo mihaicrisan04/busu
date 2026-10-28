@@ -130,4 +130,41 @@ class FridayTriggerTests {
             alarm = FridayTrigger.nextTrigger(alarm, lastFired)
         }
     }
+
+    @Test
+    fun announcesDuringFridayServiceHours() {
+        assertTrue(FridayTrigger.shouldAnnounce(date("2026-07-31 09:00"), lastShown = null))
+        assertTrue(FridayTrigger.shouldAnnounce(date("2026-07-31 18:30"), lastShown = null))
+    }
+
+    @Test
+    fun announceWindowFollowsServiceHoursInSummer() {
+        // EEST: service hours 03:00–20:00 UTC are 06:00–23:00 in Cluj
+        assertFalse(FridayTrigger.shouldAnnounce(date("2026-07-31 05:59"), lastShown = null))
+        assertTrue(FridayTrigger.shouldAnnounce(date("2026-07-31 06:00"), lastShown = null))
+        assertTrue(FridayTrigger.shouldAnnounce(date("2026-07-31 22:59"), lastShown = null))
+        assertFalse(FridayTrigger.shouldAnnounce(date("2026-07-31 23:00"), lastShown = null))
+    }
+
+    @Test
+    fun announceWindowFollowsServiceHoursInWinter() {
+        // EET: 05:00–22:00 in Cluj
+        assertFalse(FridayTrigger.shouldAnnounce(date("2026-11-06 04:59"), lastShown = null))
+        assertTrue(FridayTrigger.shouldAnnounce(date("2026-11-06 05:00"), lastShown = null))
+        assertTrue(FridayTrigger.shouldAnnounce(date("2026-11-06 21:59"), lastShown = null))
+        assertFalse(FridayTrigger.shouldAnnounce(date("2026-11-06 22:00"), lastShown = null))
+    }
+
+    @Test
+    fun noAnnouncementOnOtherDays() {
+        assertFalse(FridayTrigger.shouldAnnounce(date("2026-07-30 09:00"), lastShown = null)) // thursday
+        assertFalse(FridayTrigger.shouldAnnounce(date("2026-08-01 09:00"), lastShown = null)) // saturday
+    }
+
+    @Test
+    fun announcesOncePerFriday() {
+        val now = date("2026-07-31 15:00")
+        assertFalse(FridayTrigger.shouldAnnounce(now, lastShown = "2026-07-31"))
+        assertTrue(FridayTrigger.shouldAnnounce(now, lastShown = "2026-07-24"))
+    }
 }

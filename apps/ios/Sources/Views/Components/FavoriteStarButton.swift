@@ -84,12 +84,26 @@ struct FavoriteStarButton: View {
         }
     }
 
+    /// Filled and outlined are two separate single-layer shapes (never a fill
+    /// plus a stroke on one), so the star can't show a seam on a glass detent.
     private func star(size: CGFloat) -> some View {
-        RoundedStar()
-            .fill(isFavorite ? Color.yellow : .clear)
-            .stroke(isFavorite ? Color.yellow : .secondary, style: StrokeStyle(lineWidth: 1.75, lineJoin: .round))
-            .frame(width: size, height: size)
+        ZStack {
+            if isFavorite {
+                RoundedStar()
+                    .fill(Color.yellow)
+                    .frame(width: size + Self.outline, height: size + Self.outline)
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+            } else {
+                RoundedStar()
+                    .stroke(Color(.systemGray), style: StrokeStyle(lineWidth: Self.outline, lineJoin: .round))
+                    .frame(width: size, height: size)
+                    .transition(.opacity)
+            }
+        }
+        .frame(width: size + Self.outline, height: size + Self.outline)
     }
+
+    private static let outline: CGFloat = 1.75
 }
 
 #Preview("Favourite star variants") {

@@ -38,8 +38,19 @@
     <string name="sheet_day_sunday">Sun</string>
     <string name="sheet_hour">Hour</string>
     <string name="sheet_minutes">Minutes</string>
-    <string name="sheet_no_departures">No departures listed</string>
-    <string name="sheet_no_service_on">No service on %1$s</string>
+    <string name="sheet_no_departures">No departures listed in this direction</string>
+    <string name="sheet_day_off_weekday">%1$s doesn’t run on weekdays</string>
+    <string name="sheet_day_off_saturday">%1$s doesn’t run on Saturdays</string>
+    <string name="sheet_day_off_sunday">%1$s doesn’t run on Sundays</string>
+    <string name="sheet_runs_weekday">It runs Mon–Fri</string>
+    <string name="sheet_runs_saturday">It runs on Saturdays</string>
+    <string name="sheet_runs_sunday">It runs on Sundays</string>
+    <string name="sheet_runs_weekday_saturday">It runs Mon–Fri and on Saturdays</string>
+    <string name="sheet_runs_weekday_sunday">It runs Mon–Fri and on Sundays</string>
+    <string name="sheet_runs_weekend">It runs on weekends</string>
+    <string name="sheet_day_off_show_weekday">See the Mon–Fri timetable</string>
+    <string name="sheet_day_off_show_saturday">See the Saturday timetable</string>
+    <string name="sheet_day_off_show_sunday">See the Sunday timetable</string>
     <string name="sheet_no_timetable">No published timetable for this line</string>
     <string name="sheet_no_timetable_live">Live buses still show on the map.</string>
 
@@ -56,4 +67,5 @@
         <item quantity="one">%1$d minute</item>
         <item quantity="other">%1$d minutes</item>
     </plurals>
+    <string name="sheet_no_buses_message">Buses show up here as they head this way.</string>
 </resources>

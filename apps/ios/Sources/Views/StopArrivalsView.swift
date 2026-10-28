@@ -11,6 +11,10 @@ struct StopArrivalsView: View {
     var scrolled: Binding<Bool>?
 
     @StateObject private var model = StopArrivalsModel()
+    @EnvironmentObject private var repository: TransitDataRepository
+    @State private var firstDeparture: Departure?
+    /// Bumped by "Try again" to restart the subscription.
+    @State private var attempt = 0
 
     /// Bottom dissolve — shared with the line sheet so the two read the same.
     static let bottomFade: CGFloat = 56
@@ -18,8 +22,10 @@ struct StopArrivalsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                if !model.hasLoaded {
-                    loading
+                if model.arrivals.isEmpty, repository.isOffline {
+                    offline
+                } else if !model.hasLoaded {
+                    ArrivalRowsSkeleton()
                 } else if model.arrivals.isEmpty {
                     empty
                 } else {
@@ -39,28 +45,23 @@ struct StopArrivalsView: View {
         } action: { _, isScrolled in
             scrolled?.wrappedValue = isScrolled
         }
-        .task(id: stopId) { await model.subscribe(stopId: stopId) }
+        .task(id: "\(stopId)-\(attempt)") { await model.subscribe(stopId: stopId) }
         .animation(.snappy, value: model.arrivals)
+        .animation(Skeleton.crossfade, value: model.hasLoaded)
     }
 
-    private var loading: some View {
-        ProgressView()
-            .frame(maxWidth: .infinity)
-            .padding(.top, DS.Space.xl)
-    }
-
+    @ViewBuilder
     private var empty: some View {
-        VStack(spacing: DS.Space.s) {
-            Image(systemName: "bus")
-                .font(.title2)
-                .foregroundStyle(.tertiary)
-            Text("No buses approaching right now")
-                .font(.subheadline)
-                .fontDesign(.default)
-                .foregroundStyle(.secondary)
+        if repository.liveStatus() == .asleep {
+            StatusView.asleep(firstDeparture: firstDeparture)
+                .task { firstDeparture = await repository.firstMorningDeparture() }
+        } else {
+            StatusView.noArrivals
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, DS.Space.xl)
+    }
+
+    private var offline: some View {
+        StatusView.offline { attempt += 1 }
     }
 
     private var estimateNote: some View {
@@ -70,6 +71,33 @@ struct StopArrivalsView: View {
             .foregroundStyle(.tertiary)
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.top, DS.Space.l)
+    }
+}
+
+/// `ArrivalRow`'s geometry in blocks, so nothing jumps when arrivals land.
+struct ArrivalRowsSkeleton: View {
+    var count = 4
+
+    var body: some View {
+        SkeletonRows(count: count) { index in
+            HStack(spacing: DS.Space.card) {
+                SkeletonLineNumber(size: 26, index: index)
+                    .frame(width: ArrivalRow.numberColumn, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    SkeletonText(font: .headline, height: 11, fraction: Skeleton.width(index))
+                    SkeletonText(font: .subheadline, height: 10, fraction: Skeleton.width(index, line: 1) * 0.5)
+                }
+                Spacer(minLength: DS.Space.s)
+                SkeletonText(
+                    font: .title3.weight(.heavy),
+                    height: 14,
+                    width: index % 3 == 1 ? 30 : 40,
+                    cornerRadius: 5
+                )
+            }
+            .padding(.vertical, DS.Space.card)
+            .overlay(alignment: .bottom) { Hairline() }
+        }
     }
 }
 
@@ -114,7 +142,7 @@ private struct ArrivalRow: View {
 
     @State private var tapped = false
 
-    private let numberColumn: CGFloat = 52
+    static let numberColumn: CGFloat = 52
 
     var body: some View {
         Button {
@@ -123,7 +151,7 @@ private struct ArrivalRow: View {
         } label: {
             HStack(spacing: DS.Space.card) {
                 LineNumber(shortName: arrival.routeShortName, color: arrival.color, size: 26)
-                    .frame(width: numberColumn, alignment: .leading)
+                    .frame(width: Self.numberColumn, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(arrival.headsign)
                         .font(.headline)

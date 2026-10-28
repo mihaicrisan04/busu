@@ -9,10 +9,14 @@ struct LineNumber: View {
 
     var body: some View {
         Text(shortName)
-            .font(.system(size: size, weight: .heavy, design: .rounded))
+            .font(Self.font(size: size))
             .foregroundStyle(color)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
+    }
+
+    static func font(size: CGFloat) -> Font {
+        .system(size: size, weight: .heavy, design: .rounded)
     }
 }
 

@@ -239,6 +239,18 @@ actor SyncManager {
         return rows.map { PlainSchedule(local: $0) }
     }
 
+    /// Every cached line's timetable for one service day.
+    func getCachedSchedules(serviceDay: String) async -> [PlainSchedule] {
+        purgeStaleScheduleCache()
+        let context = ModelContext(container)
+        let day = serviceDay
+        let descriptor = FetchDescriptor<LocalSchedule>(
+            predicate: #Predicate { $0.serviceDay == day }
+        )
+        guard let rows = try? context.fetch(descriptor) else { return [] }
+        return rows.map { PlainSchedule(local: $0) }
+    }
+
     // MARK: - Local Routes Query
 
     func getAllRoutes() async -> [Route] {

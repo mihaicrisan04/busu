@@ -1,7 +1,8 @@
 import Foundation
 
-/// Pure gate for the leave-home notification path: fire only on a Friday
-/// morning in Cluj time, and only once per Friday.
+/// Pure Friday gates in Cluj time: the leave-home notification fires on a
+/// Friday morning, the map's Vinerea Verde pill shows during Friday service
+/// hours, each only once per Friday.
 enum FridayTrigger {
     static let timeZone = TimeZone(identifier: "Europe/Bucharest")!
 
@@ -15,6 +16,16 @@ enum FridayTrigger {
             return false
         }
         return lastFired != NotificationService.dayStamp(for: now)
+    }
+
+    static func shouldAnnounce(
+        now: Date,
+        calendar: Calendar = clujCalendar,
+        lastShown: String?
+    ) -> Bool {
+        calendar.component(.weekday, from: now) == 6
+            && LiveStatus.isServiceHours(now)
+            && lastShown != NotificationService.dayStamp(for: now)
     }
 
     static var clujCalendar: Calendar {

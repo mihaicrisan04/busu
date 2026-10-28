@@ -9,6 +9,19 @@ final class TransitDataRepository: ObservableObject {
     // MARK: - Real-Time Data (Convex Subscriptions)
 
     @Published var vehicles: [Vehicle] = []
+    /// When the vehicle subscription first answered this session.
+    @Published private(set) var firstVehicleTickAt: Date?
+    /// The backend has stayed unreachable past `offlineGrace`.
+    @Published private var connectionLost = false
+
+    var isOffline: Bool {
+        StateOverride.current.forcedStatus.map { $0 == .offline } ?? connectionLost
+    }
+
+    /// The line lists have something to show.
+    var hasLines: Bool {
+        !routes.isEmpty && !StateOverride.current.withholdsLines
+    }
 
     // MARK: - Local Data (SwiftData)
 
@@ -24,6 +37,12 @@ final class TransitDataRepository: ObservableObject {
     private let convex: ConvexClient
     private let syncManager: SyncManager
     private var subscriptionTask: Task<Void, Never>?
+    private var connectionWatch: AnyCancellable?
+    private var offlineTimer: Task<Void, Never>?
+
+    /// Reconnects shorter than this (foregrounding, a cell handover) never read
+    /// as offline.
+    private static let offlineGrace: Duration = .seconds(10)
 
     init(container: ModelContainer) {
         convex = ConvexService.shared.client
@@ -33,12 +52,54 @@ final class TransitDataRepository: ObservableObject {
     // MARK: - Lifecycle
 
     func start() {
+        watchConnection()
         startVehicleSubscription()
-        Task {
-            await syncManager.syncRoutesIfNeeded()
-            await refreshLocalRoutes()
-        }
+        Task { await syncRoutes() }
         Task { await loadAllStops() }
+    }
+
+    func syncRoutes() async {
+        await syncManager.syncRoutesIfNeeded()
+        await refreshLocalRoutes()
+    }
+
+    // MARK: - Connection
+
+    private func watchConnection() {
+        guard connectionWatch == nil else { return }
+        connectionWatch = ConvexService.shared.socketState
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] state in
+                if state == .connected {
+                    self?.markOnline()
+                } else {
+                    self?.armOfflineTimer()
+                }
+            }
+    }
+
+    func liveStatus(at now: Date = .now) -> LiveStatus {
+        StateOverride.current.forcedStatus ?? LiveStatus.resolve(
+            isOffline: isOffline,
+            hasVehicles: !vehicles.isEmpty,
+            firstTickAt: firstVehicleTickAt,
+            now: now
+        )
+    }
+
+    private func markOnline() {
+        offlineTimer?.cancel()
+        offlineTimer = nil
+        connectionLost = false
+    }
+
+    private func armOfflineTimer() {
+        guard offlineTimer == nil else { return }
+        offlineTimer = Task {
+            try? await Task.sleep(for: Self.offlineGrace)
+            guard !Task.isCancelled else { return }
+            connectionLost = true
+        }
     }
 
     func stop() {
@@ -60,6 +121,10 @@ final class TransitDataRepository: ObservableObject {
                         .subscribe(to: "queries:liveVehicles", yielding: [Vehicle].self)
                         .values {
                         vehicles = update
+                        if firstVehicleTickAt == nil {
+                            firstVehicleTickAt = .now
+                        }
+                        markOnline()
                         if !update.isEmpty {
                             firstBusesTiming?.finish()
                             firstBusesTiming = nil
@@ -155,6 +220,29 @@ final class TransitDataRepository: ObservableObject {
             Telemetry.report(error, "schedules.day")
             return []
         }
+    }
+
+    /// Memo for `firstMorningDeparture`, per service morning.
+    private var firstDepartureCache: (morning: Date, departure: Departure)?
+
+    /// The first scheduled bus of the next service morning across every line:
+    /// the day's full timetable when the backend answers, else whatever lines
+    /// are cached locally.
+    func firstMorningDeparture(now: Date = .now) async -> Departure? {
+        let morning = Calendar.current.startOfDay(for: LiveStatus.nextServiceMorning(after: now))
+        if let cached = firstDepartureCache, cached.morning == morning {
+            return cached.departure
+        }
+        let serviceDay = ServiceDay(date: morning).rawValue
+        var rows = await fetchDaySchedules(serviceDay: serviceDay)
+        if rows.isEmpty {
+            rows = await syncManager.getCachedSchedules(serviceDay: serviceDay)
+        }
+        let departure = LiveStatus.firstDeparture(in: rows, morning: morning, now: now)
+        if let departure {
+            firstDepartureCache = (morning, departure)
+        }
+        return departure
     }
 
     // MARK: - Stop → Routes (Connecting Lines)

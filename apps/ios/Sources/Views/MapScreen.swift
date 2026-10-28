@@ -10,8 +10,10 @@ struct MapScreen: View {
     @EnvironmentObject private var settings: AppSettings
     @ObservedObject var mapVM: MapViewModel
 
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("onboarded") private var onboarded = false
     @State private var showSettings = false
+    @State private var isOnScreen = false
     @State private var location = LocationService()
     @State private var showLocationDeniedAlert = false
     @State private var selectedStation: PlainStop?
@@ -47,6 +49,12 @@ struct MapScreen: View {
                     SettingsView()
                 }
         }
+        // between the settings button and the compass column
+        .overlay(alignment: .top) {
+            MapStatusSlot(isMapVisible: isOnScreen && onboarded && !showSettings && scenePhase == .active)
+                .padding(.horizontal, 68)
+                .padding(.top, 8)
+        }
         // presented via isPresented (not item) so selecting another line from a
         // connecting chip swaps the sheet content in place instead of dismissing
         // it (an item-identity change would fire onDismiss → clearSelection).
@@ -71,6 +79,7 @@ struct MapScreen: View {
         // onboarding owns the first-run location prompt; the service (and its
         // CLServiceSession) only starts once that flow is done
         .onAppear {
+            isOnScreen = true
             if onboarded {
                 location.start()
             }
@@ -80,7 +89,10 @@ struct MapScreen: View {
                 location.start()
             }
         }
-        .onDisappear { location.stop() }
+        .onDisappear {
+            isOnScreen = false
+            location.stop()
+        }
         .onChange(of: location.latest) { _, fix in
             autoCenterIfAppropriate(on: fix)
         }

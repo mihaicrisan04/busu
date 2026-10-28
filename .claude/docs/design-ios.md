@@ -67,7 +67,10 @@ identity rules are in the canonical `docs/design.md`.
 | `TimetableView` | `Views/TimetableView.swift` | Day-tabbed hour/minutes grid; full day, past dimmed, next highlighted. |
 | `LeadInSubtitle` | `Views/Components/LeadInSubtitle.swift` | "The next [chip] leaves at:" section lead-ins. |
 | `DialPad` / `DialKey` | `Views/DialPad.swift` | Phone-style line keypad: bare 26pt glyphs on the page in 52pt cells, a `systemFill` tile only while pressed, function glyphs secondary. |
-| Empty states | everywhere | `ContentUnavailableView` — never an endless spinner. |
+| `StatusView` | `Views/Components/StatusView.swift` | Every empty/error state: stamped tone-on-tone illustration (`StatusIllustration` slots: `status-<slot>` asset, SF Symbol fallback) + title, message, action; `.compact` for in-list hints. Each state has a constructor (`.offline`, `.asleep`, `.noArrivals`, `.noMatch`, `.noFavorites`, `.noTimetable`, `.noDepartures`, `.dayOff`) — use it, never inline the copy. |
+| `SkeletonBlock` / `SkeletonText` / `SkeletonRows` | `Views/Components/Skeleton.swift` | Every loading list: dedicated skeleton rows that copy the real row's geometry in flat `stampFill` blocks (bars at cap height, widths from `Skeleton.width`), a one-time 35 ms staggered fade-in and a crossfade to content. Never redact real rows, never shimmer, never an endless spinner. Android twin: `design/Skeleton.kt`. |
+| `MapStatusSlot` | `Views/Components/MapStatusSlot.swift` | The map's top-centre pill slot: `LiveStatusPillLabel` (`LiveStatusPill.swift`) for loading / buses asleep / offline from `TransitDataRepository.liveStatus()`, or the once-per-Friday `VinereaVerdePill` (`VinereaVerdeAnnouncement`) once the live status clears. Android twin: `feature/status/MapStatusSlot.kt`. |
+| `StateGalleryView` (Debug) | `Views/Developer/StateGalleryView.swift` | Settings → Developer: every state on one page. New states get an entry; screen overrides go through `StateOverride` (`Models/StateOverride.swift`), never ad-hoc `#if DEBUG`. |
 
 (`LineBadge`, `InfoPill`, `StopRow`, `ScheduleSection` are gone — replaced by the
 rows above; don't resurrect them.)

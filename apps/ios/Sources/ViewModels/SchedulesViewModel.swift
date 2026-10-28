@@ -5,7 +5,7 @@ import Foundation
 /// fall back to the lazy per-line path, which serves the SwiftData cache.
 @MainActor
 final class SchedulesViewModel: ObservableObject {
-    @Published private(set) var summaries: [Int: RouteScheduleSummary] = [:]
+    @Published private var summaries: [Int: RouteScheduleSummary] = [:]
     @Published private(set) var loaded: Set<Int> = []
 
     private weak var repository: TransitDataRepository?
@@ -17,7 +17,12 @@ final class SchedulesViewModel: ObservableObject {
     }
 
     func isLoaded(_ routeId: Int) -> Bool {
-        loaded.contains(routeId)
+        let override = StateOverride.current
+        return !override.holdLoading && (override.forceEmpty || loaded.contains(routeId))
+    }
+
+    func summary(for routeId: Int) -> RouteScheduleSummary? {
+        StateOverride.current.forceEmpty ? nil : summaries[routeId]
     }
 
     /// One-shot load of every line's today-summary. Empty result (offline /

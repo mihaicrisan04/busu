@@ -42,6 +42,7 @@ struct ScheduleRouteRow: View {
 
     var body: some View {
         content
+            .animation(Skeleton.crossfade, value: isLoaded)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, DS.Space.l)
             .background(route.color.opacity(0.08))
@@ -63,7 +64,8 @@ struct ScheduleRouteRow: View {
     @ViewBuilder
     private var content: some View {
         if !isLoaded {
-            placeholder.padding(.horizontal)
+            ScheduleRowSkeleton.Page(index: route.routeId) { numberText }
+                .padding(.horizontal)
         } else if directions.isEmpty {
             noSchedule.padding(.horizontal)
         } else if directions.count == 1 {
@@ -135,7 +137,11 @@ struct ScheduleRouteRow: View {
         Double(1 - min(abs(scrollProgress - CGFloat(index)), 1))
     }
 
-    private func page(_ dir: DirectionSchedule, numberHidden: Bool = false, minutesOpacity: Double = 1) -> some View {
+    private func page(
+        _ dir: DirectionSchedule,
+        numberHidden: Bool = false,
+        minutesOpacity: Double = 1
+    ) -> some View {
         HStack(alignment: .center, spacing: DS.Space.m) {
             VStack(alignment: .leading, spacing: 3) {
                 // invisible placeholder reserves the number's space; the real one
@@ -156,7 +162,8 @@ struct ScheduleRouteRow: View {
                 .foregroundStyle(route.color)
             }
             Spacer(minLength: DS.Space.s)
-            minutes(dir).opacity(minutesOpacity)
+            minutes(dir)
+                .opacity(minutesOpacity)
         }
     }
 
@@ -214,20 +221,6 @@ struct ScheduleRouteRow: View {
         }
     }
 
-    private var placeholder: some View {
-        HStack(alignment: .center, spacing: DS.Space.m) {
-            VStack(alignment: .leading, spacing: 3) {
-                numberText
-                Text(route.longName)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer()
-            ProgressView()
-        }
-    }
-
     private var noSchedule: some View {
         HStack(alignment: .center, spacing: DS.Space.m) {
             VStack(alignment: .leading, spacing: 3) {
@@ -242,6 +235,46 @@ struct ScheduleRouteRow: View {
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.trailing)
+        }
+    }
+}
+
+/// A board row before its line is known: a loaded row's geometry, in blocks only.
+struct ScheduleRowSkeleton: View {
+    let index: Int
+
+    var body: some View {
+        Page(index: index) { SkeletonLineNumber(size: 34, index: index) }
+            .padding(.horizontal)
+            .padding(.vertical, DS.Space.l)
+    }
+
+    /// A direction page's layout with blocks for the boarding stop and
+    /// countdown — under a real number while the line's timetable loads, or a
+    /// block before the line itself is known.
+    struct Page<Number: View>: View {
+        let index: Int
+        @ViewBuilder let number: Number
+
+        var body: some View {
+            HStack(alignment: .center, spacing: DS.Space.m) {
+                VStack(alignment: .leading, spacing: 3) {
+                    number
+                    SkeletonText(font: .caption.weight(.medium), height: 8, width: 64)
+                    SkeletonText(font: .title3.weight(.bold), height: 12, fraction: Skeleton.width(index))
+                }
+                Spacer(minLength: DS.Space.s)
+                VStack(alignment: .trailing, spacing: -2) {
+                    SkeletonText(
+                        font: LineNumber.font(size: 40),
+                        height: 26,
+                        width: index % 3 == 1 ? 26 : 40,
+                        cornerRadius: 8
+                    )
+                    SkeletonText(font: .caption.weight(.medium), height: 8, width: 24)
+                }
+            }
+            .accessibilityHidden(true)
         }
     }
 }

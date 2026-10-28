@@ -79,12 +79,14 @@ import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuIcon
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.devtools.StateGalleryPage
+import com.mihaicrisan.busucluj.devtools.developerSection
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private enum class SettingsPage { Root, VinereaVerde }
+private enum class SettingsPage { Root, VinereaVerde, StateGallery }
 
 /**
  * The settings destination — a plain list under a collapsing large title, with
@@ -199,7 +201,7 @@ private fun SettingsContent(
         targetState = page,
         modifier = modifier.background(Busu.colors.screen),
         transitionSpec = {
-            val forward = targetState == SettingsPage.VinereaVerde
+            val forward = targetState != SettingsPage.Root
             slideInHorizontally { if (forward) it else -it / 3 } togetherWith
                 slideOutHorizontally { if (forward) -it / 3 else it }
         },
@@ -216,6 +218,7 @@ private fun SettingsContent(
                 onShowBuyTicketsChange = onShowBuyTicketsChange,
                 onShareUsageDataChange = onShareUsageDataChange,
                 onOpenVinereaVerde = { page = SettingsPage.VinereaVerde },
+                onOpenStateGallery = { page = SettingsPage.StateGallery },
                 onReplayOnboarding = onReplayOnboarding,
                 onClose = onClose,
             )
@@ -226,6 +229,8 @@ private fun SettingsContent(
                 onEnabledChange = onVinereaVerdeChange,
                 onBack = { page = SettingsPage.Root },
             )
+
+            SettingsPage.StateGallery -> StateGalleryPage(onBack = { page = SettingsPage.Root })
         }
     }
 }
@@ -242,6 +247,7 @@ private fun RootPage(
     onShowBuyTicketsChange: (Boolean) -> Unit,
     onShareUsageDataChange: (Boolean) -> Unit,
     onOpenVinereaVerde: () -> Unit,
+    onOpenStateGallery: () -> Unit,
     onReplayOnboarding: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -401,6 +407,8 @@ private fun RootPage(
                 }
             }
 
+            developerSection(onOpenGallery = onOpenStateGallery, onClose = onClose)
+
             // one quiet line and the app icon to sign off the page
             item(key = "signature") {
                 Column(
@@ -520,14 +528,14 @@ private fun NotificationsDeniedNote(onOpenSettings: () -> Unit) {
 }
 
 @Composable
-private fun BackButton(onClick: () -> Unit) {
+internal fun BackButton(onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Icon(imageVector = SettingsIcons.ArrowBack, contentDescription = stringResource(R.string.settings_back))
     }
 }
 
 /** The rows of one settings section, collected so each knows its place in the group. */
-private class SettingsGroup {
+internal class SettingsGroup {
     val rows = mutableListOf<@Composable () -> Unit>()
 
     fun row(content: @Composable () -> Unit) {
@@ -541,7 +549,7 @@ private class SettingsGroup {
  * one rounded group — large outer corners, small inner ones, a 2dp gap where
  * iOS would draw a hairline. An optional [footer] reads under the group.
  */
-private fun LazyListScope.section(
+internal fun LazyListScope.section(
     titleRes: Int,
     footer: (@Composable () -> Unit)? = null,
     rows: SettingsGroup.() -> Unit,
@@ -589,7 +597,7 @@ private val SegmentGap = 2.dp
  * [trailing] glyph, or a custom [trailingContent].
  */
 @Composable
-private fun SettingsRow(
+internal fun SettingsRow(
     icon: ImageVector,
     title: String,
     modifier: Modifier = Modifier,
@@ -624,7 +632,7 @@ private fun SettingsRow(
 }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     icon: ImageVector,
     title: String,
     subtitle: String,

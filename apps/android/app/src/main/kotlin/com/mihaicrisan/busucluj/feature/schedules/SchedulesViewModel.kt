@@ -12,6 +12,7 @@ import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.local.toFavorite
 import com.mihaicrisan.busucluj.data.model.ServiceDay
+import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.search.NaturalOrder
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -59,19 +60,28 @@ class SchedulesViewModel(
         favorites.observeAll().map { rows -> rows.map(FavoriteRoute::routeId).toSet() }
 
     val uiState: StateFlow<SchedulesUiState> =
-        combine(repository.routes, summaries, loaded, favoriteIds) { routes, summaryMap, loadedIds, favIds ->
+        combine(
+            repository.routes,
+            summaries,
+            loaded,
+            favoriteIds,
+            DebugOverrides.state,
+        ) { routes, realSummaries, realLoaded, favIds, override ->
             val now = minutesOfDay()
+            val summaryMap = if (override.forceEmpty) emptyMap() else realSummaries
             val order = soonestFirst(summaryMap, now)
+            fun isLoaded(route: LocalRoute) = !override.holdLoading && (override.forceEmpty || route.routeId in realLoaded)
             fun rows(source: List<LocalRoute>) = source
                 .sortedWith(order)
-                .map { ScheduleRow(it, summaryMap[it.routeId], it.routeId in loadedIds) }
-            val (notRunning, running) = rows(routes.filter { it.routeId !in favIds }).partition { it.isDone(now) }
+                .map { ScheduleRow(it, summaryMap[it.routeId], isLoaded(it)) }
+            val listed = if (override.forceEmpty) emptySet() else favIds
+            val (notRunning, running) = rows(routes.filter { it.routeId !in listed }).partition { it.isDone(now) }
             SchedulesUiState(
-                favorites = rows(routes.filter { it.routeId in favIds }),
+                favorites = rows(routes.filter { it.routeId in listed }),
                 running = running,
                 notRunning = notRunning,
                 favoriteIds = favIds,
-                isLoadingRoutes = routes.isEmpty(),
+                isLoadingRoutes = routes.isEmpty() || override.withholdsLines,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SchedulesUiState())
 

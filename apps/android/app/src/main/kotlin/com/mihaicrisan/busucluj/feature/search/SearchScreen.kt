@@ -70,7 +70,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
@@ -87,20 +86,30 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.design.ListSectionHeader
+import com.mihaicrisan.busucluj.design.Skeleton
+import com.mihaicrisan.busucluj.design.SkeletonLineNumber
+import com.mihaicrisan.busucluj.design.SkeletonRow
+import com.mihaicrisan.busucluj.design.SkeletonText
 import com.mihaicrisan.busucluj.design.labelRes
+import com.mihaicrisan.busucluj.design.lineNumberStyle
 import com.mihaicrisan.busucluj.design.litCard
 import com.mihaicrisan.busucluj.design.topFade
+import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
 import com.mihaicrisan.busucluj.feature.schedules.LineDetailScreen
 import com.mihaicrisan.busucluj.feature.schedules.color
 import com.mihaicrisan.busucluj.feature.schedules.mode
+import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
+import com.mihaicrisan.busucluj.feature.status.NoFavoritesStatus
+import com.mihaicrisan.busucluj.feature.status.NoMatchStatus
+import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /** The only non-digit prefixes Cluj line short names actually use. */
 private val LetterKeys = listOf("B", "M", "N", "P", "S")
@@ -120,6 +129,7 @@ fun SearchScreen(
 ) {
     val routes by repository.routes.collectAsStateWithLifecycle()
     val favoriteRows by favorites.observeAll().collectAsStateWithLifecycle(emptyList())
+    val override by DebugOverrides.state.collectAsStateWithLifecycle()
     val favoriteIds = remember(favoriteRows) { favoriteRows.map { it.routeId }.toSet() }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -136,8 +146,12 @@ fun SearchScreen(
 
     val sorted = remember(routes) { routes.sortedWith(compareBy(NaturalOrder) { it.shortName }) }
     val matches = remember(sorted, query) { matchingRoutes(sorted, query) }
-    val favoriteRoutes = remember(favoriteRows, routes) {
-        favoriteRows.mapNotNull { fav -> routes.firstOrNull { it.routeId == fav.routeId } }
+    val favoriteRoutes = remember(favoriteRows, routes, override.forceEmpty) {
+        if (override.forceEmpty) {
+            emptyList()
+        } else {
+            favoriteRows.mapNotNull { fav -> routes.firstOrNull { it.routeId == fav.routeId } }
+        }
     }
     // a query that stays fruitless for a moment is a line people expect but
     // can't find — not every keystroke on the way to a real one
@@ -152,6 +166,8 @@ fun SearchScreen(
             query = query,
             favoriteRoutes = favoriteRoutes,
             matches = matches,
+            isLoadingRoutes = routes.isEmpty() || override.withholdsLines,
+            onRetry = { scope.launch { repository.syncRoutes() } },
             onSelectLine = { routeId ->
                 repository.route(routeId)?.let { Telemetry.track(AnalyticsEvent.SearchLineSelected(query, it.shortName)) }
                 onSelectLine(routeId)
@@ -212,8 +228,11 @@ private fun SearchContent(
     matches: List<LocalRoute>,
     onSelectLine: (Int) -> Unit,
     onQueryChange: (String) -> Unit,
+    isLoadingRoutes: Boolean = false,
+    onRetry: () -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
+    val offline = LocalLiveStatus.current.isOffline
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -259,15 +278,28 @@ private fun SearchContent(
                 ),
                 verticalArrangement = Arrangement.spacedBy(DS.Space.s),
             ) {
-                if (query.isEmpty()) {
-                    if (favoriteRoutes.isNotEmpty()) {
-                        sectionHeader("favorites", R.string.schedules_favorites)
-                        lineCards(favoriteRoutes, "favorites", onSelectLine)
-                        sectionHeader("all", R.string.schedules_all_lines)
+                if (isLoadingRoutes && offline) {
+                    item(key = "offline") {
+                        OfflineStatus(onRetry)
                     }
+                } else if (isLoadingRoutes) {
+                    lineCardsSkeleton()
+                } else if (query.isEmpty()) {
+                    sectionHeader("favorites", R.string.schedules_favorites)
+                    if (favoriteRoutes.isEmpty()) {
+                        item(key = "favorites-hint") {
+                            NoFavoritesStatus()
+                        }
+                    } else {
+                        lineCards(favoriteRoutes, "favorites", onSelectLine)
+                    }
+                    sectionHeader("all", R.string.schedules_all_lines)
                     lineCards(matches, "all", onSelectLine)
                 } else if (matches.isEmpty()) {
-                    item(key = "no-matches") { NoMatches(query) }
+                    // keyed on the query so each new miss replays the entrance
+                    item(key = "no-matches-$query") {
+                        NoMatchStatus(query)
+                    }
                 } else {
                     lineCards(matches, "results", onSelectLine)
                 }
@@ -449,6 +481,32 @@ private fun LazyListScope.lineCards(routes: List<LocalRoute>, section: String, o
 }
 
 /** Tappable line card — coloured number + long name on a lit card surface. */
+/** [LineCard]'s geometry in blocks — what Search shows until the lines sync. */
+internal fun LazyListScope.lineCardsSkeleton(count: Int = 8) {
+    items(count, key = { "card-skeleton-$it" }) { index ->
+        SkeletonRow(index, Modifier.animateItem()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(DS.Radii.card))
+                    .background(Busu.colors.cardInterior)
+                    .litCard()
+                    .padding(horizontal = DS.Space.card, vertical = DS.Space.m),
+                horizontalArrangement = Arrangement.spacedBy(DS.Space.card),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SkeletonLineNumber(lineNumberStyle(28.sp), capHeight = 20.dp, index = index, Modifier.width(64.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SkeletonText(MaterialTheme.typography.titleSmall, height = 10.dp, widthFraction = Skeleton.width(index))
+                    SkeletonText(MaterialTheme.typography.bodySmall, height = 8.dp, width = if (index % 2 == 0) 40.dp else 64.dp)
+                }
+                // the chevron's slot, so the card is as tall and wide as a loaded one
+                Spacer(Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
 @Composable
 private fun LineCard(route: LocalRoute, onClick: () -> Unit) {
     val label = stringResource(R.string.line_card_content_description, route.shortName, route.longName)
@@ -488,33 +546,6 @@ private fun LineCard(route: LocalRoute, onClick: () -> Unit) {
             contentDescription = null,
             tint = MaterialTheme.colorScheme.outline,
             modifier = Modifier.size(16.dp),
-        )
-    }
-}
-
-@Composable
-private fun NoMatches(query: String) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(DS.Space.s),
-    ) {
-        Icon(
-            imageVector = BusuIcons.Search,
-            contentDescription = null,
-            modifier = Modifier.size(40.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = stringResource(R.string.search_no_line, query),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = stringResource(R.string.search_no_line_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
         )
     }
 }

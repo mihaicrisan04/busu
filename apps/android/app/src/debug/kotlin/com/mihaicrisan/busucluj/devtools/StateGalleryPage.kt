@@ -1,0 +1,272 @@
+package com.mihaicrisan.busucluj.devtools
+
+import android.content.res.Configuration
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.data.LiveStatus
+import com.mihaicrisan.busucluj.data.local.LocalRoute
+import com.mihaicrisan.busucluj.data.model.ServiceDay
+import com.mihaicrisan.busucluj.design.Busu
+import com.mihaicrisan.busucluj.design.BusuTheme
+import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.ListSectionHeader
+import com.mihaicrisan.busucluj.design.StatusStyle
+import com.mihaicrisan.busucluj.feature.map.sheet.arrivalsSkeleton
+import com.mihaicrisan.busucluj.feature.map.sheet.stopsSkeletonSection
+import com.mihaicrisan.busucluj.feature.map.sheet.timetableSection
+import com.mihaicrisan.busucluj.feature.map.sheet.transitModeOf
+import com.mihaicrisan.busucluj.feature.schedules.ScheduleRouteRow
+import com.mihaicrisan.busucluj.feature.schedules.scheduleRowsSkeleton
+import com.mihaicrisan.busucluj.feature.search.lineCardsSkeleton
+import com.mihaicrisan.busucluj.feature.settings.BackButton
+import com.mihaicrisan.busucluj.feature.status.AsleepStatus
+import com.mihaicrisan.busucluj.feature.status.LiveStatusPill
+import com.mihaicrisan.busucluj.feature.status.LiveStatusState
+import com.mihaicrisan.busucluj.feature.status.DayOffStatus
+import com.mihaicrisan.busucluj.feature.status.NoArrivalsStatus
+import com.mihaicrisan.busucluj.feature.status.NoDeparturesStatus
+import com.mihaicrisan.busucluj.feature.status.NoFavoritesStatus
+import com.mihaicrisan.busucluj.feature.status.NoMatchStatus
+import com.mihaicrisan.busucluj.feature.status.NoTimetableStatus
+import com.mihaicrisan.busucluj.feature.status.OfflineStatus
+import com.mihaicrisan.busucluj.feature.status.VinereaVerdePillLabel
+import java.util.Locale
+
+private const val SAMPLE_DEPARTURE = "05:12"
+private val SampleRoute = LocalRoute(25, 0, "25", "Bucium – Piața Mihai Viteazu", 3, lastSyncedAt = 0)
+
+/** Every [com.mihaicrisan.busucluj.design.StatusView] the app shows, by name. */
+private val States: List<Pair<String, @Composable (StatusStyle) -> Unit>> = listOf(
+    "offline" to { style -> OfflineStatus(onRetry = {}, style = style) },
+    "asleep" to { style -> AsleepStatus(SAMPLE_DEPARTURE, style = style) },
+    "noArrivals" to { style -> NoArrivalsStatus(style = style) },
+    "noMatch" to { style -> NoMatchStatus("99", style = style) },
+    "noFavorites" to { style -> NoFavoritesStatus(style = style) },
+    "noTimetable" to { style -> NoTimetableStatus(style = style) },
+    "dayOff" to { style ->
+        DayOffStatus(
+            line = SampleRoute.shortName,
+            day = ServiceDay.SUNDAY,
+            runsOn = listOf(ServiceDay.WEEKDAY, ServiceDay.SATURDAY),
+            onShow = {},
+            style = style,
+        )
+    },
+    "noDepartures" to { style -> NoDeparturesStatus(style = style) },
+)
+
+private enum class GalleryTheme { System, Light, Dark }
+
+/**
+ * Every loading, empty, night and offline state on one page, static, built from
+ * the real components and copy. Each item is captioned with the name to quote
+ * in feedback. Twin of iOS `StateGalleryView`.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun StateGalleryPage(onBack: () -> Unit) {
+    var theme by rememberSaveable { mutableStateOf(GalleryTheme.System) }
+    var language by rememberSaveable { mutableStateOf("en") }
+    Scaffold(
+        containerColor = Busu.colors.screen,
+        topBar = {
+            Column(Modifier.background(Busu.colors.screen)) {
+                TopAppBar(
+                    title = { Text("State gallery") },
+                    navigationIcon = { BackButton(onBack) },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Busu.colors.screen),
+                )
+                Row(
+                    modifier = Modifier.padding(horizontal = DS.Space.l, vertical = DS.Space.s),
+                    horizontalArrangement = Arrangement.spacedBy(DS.Space.m),
+                ) {
+                    Segments(GalleryTheme.entries, theme, { it.name }, Modifier.weight(1f)) { theme = it }
+                    Segments(listOf("en", "ro"), language, { it.uppercase() }) { language = it }
+                }
+            }
+        },
+    ) { padding ->
+        val dark = when (theme) {
+            GalleryTheme.System -> isSystemInDarkTheme()
+            GalleryTheme.Light -> false
+            GalleryTheme.Dark -> true
+        }
+        GalleryEnvironment(dark = dark, locale = Locale.forLanguageTag(language)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().background(Busu.colors.screen),
+                contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = DS.Space.xl),
+                verticalArrangement = Arrangement.spacedBy(DS.Space.l),
+            ) { galleryItems() }
+        }
+    }
+}
+
+private fun LazyListScope.galleryItems() {
+    group("StatusView")
+    States.forEach { (name, state) ->
+        labeled("StatusView.$name · regular") { state(StatusStyle.REGULAR) }
+        labeled("StatusView.$name · compact") { Box(Modifier.padding(horizontal = DS.Space.l)) { state(StatusStyle.COMPACT) } }
+    }
+
+    group("LiveStatusPill")
+    labeled("LiveStatusPill · loading") { Pill(LiveStatusState(LiveStatus.LOADING)) }
+    labeled("LiveStatusPill · asleep, first bus known") { Pill(LiveStatusState(LiveStatus.ASLEEP, SAMPLE_DEPARTURE)) }
+    labeled("LiveStatusPill · asleep") { Pill(LiveStatusState(LiveStatus.ASLEEP)) }
+    labeled("LiveStatusPill · offline") { Pill(LiveStatusState(LiveStatus.OFFLINE)) }
+
+    group("VinereaVerdePill")
+    labeled("VinereaVerdePill") {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { VinereaVerdePillLabel() }
+    }
+
+    group("Skeletons")
+    labeled("scheduleRowsSkeleton · Schedules") { MiniList { scheduleRowsSkeleton(count = 3) } }
+    labeled("arrivalsSkeleton · station sheet") { MiniList(inset = true) { arrivalsSkeleton() } }
+    // no row spacing: the rail runs unbroken from stop to stop, as in the sheet
+    labeled("stopsSkeletonSection · line sheet") { MiniList(inset = true, spacing = 0.dp) { stopsSkeletonSection() } }
+    labeled("lineCardsSkeleton · Search") { MiniList(inset = true) { lineCardsSkeleton(count = 3) } }
+
+    group("Empty in context")
+    labeled("timetableSection · no timetable") {
+        val mode = transitModeOf(SampleRoute.routeType)
+        val color = Busu.colors.forMode(mode)
+        MiniList {
+            timetableSection(
+                schedule = emptyList(),
+                isLoading = false,
+                directionId = 0,
+                shortName = SampleRoute.shortName,
+                mode = mode,
+                color = color,
+                day = ServiceDay.current(),
+                isFavorite = false,
+                onDayChange = {},
+                onToggleFavorite = {},
+            )
+        }
+    }
+    labeled("ScheduleRouteRow · no timetable today") {
+        ScheduleRouteRow(SampleRoute, summary = null, isLoaded = true, nowMinutes = 0, onSelect = {})
+    }
+    labeled("Favorites · no-favourites hint") {
+        Column(Modifier.padding(horizontal = DS.Space.l), verticalArrangement = Arrangement.spacedBy(DS.Space.s)) {
+            ListSectionHeader(stringResource(R.string.schedules_favorites))
+            NoFavoritesStatus()
+        }
+    }
+}
+
+private fun LazyListScope.group(title: String) {
+    item(key = "group-$title") {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(start = DS.Space.l, end = DS.Space.l, top = DS.Space.l),
+        )
+    }
+}
+
+private fun LazyListScope.labeled(name: String, content: @Composable () -> Unit) {
+    item(key = name) {
+        Column(verticalArrangement = Arrangement.spacedBy(DS.Space.s)) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = DS.Space.l),
+            )
+            content()
+        }
+    }
+}
+
+@Composable
+private fun Pill(state: LiveStatusState) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LiveStatusPill(state) }
+}
+
+/** A list-only section (lazy items) rendered on its own, at the inset its screen gives it. */
+@Composable
+private fun MiniList(
+    inset: Boolean = false,
+    spacing: Dp = if (inset) DS.Space.s else 0.dp,
+    content: LazyListScope.() -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
+        contentPadding = PaddingValues(horizontal = if (inset) DS.Space.l else 0.dp),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        userScrollEnabled = false,
+        content = content,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> Segments(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    modifier: Modifier = Modifier,
+    onSelect: (T) -> Unit,
+) {
+    SingleChoiceSegmentedButtonRow(modifier) {
+        options.forEachIndexed { index, option ->
+            SegmentedButton(
+                selected = option == selected,
+                onClick = { onSelect(option) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                label = { Text(label(option)) },
+            )
+        }
+    }
+}
+
+/** The gallery's own theme and language, without touching the app's. */
+@Composable
+private fun GalleryEnvironment(dark: Boolean, locale: Locale, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val base = LocalConfiguration.current
+    val configuration = remember(base, locale) { Configuration(base).apply { setLocale(locale) } }
+    val localized = remember(context, configuration) { context.createConfigurationContext(configuration) }
+    CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration) {
+        BusuTheme(darkTheme = dark, content = content)
+    }
+}

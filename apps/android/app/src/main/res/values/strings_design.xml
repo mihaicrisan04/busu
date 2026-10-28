@@ -4,4 +4,11 @@
     <string name="mode_tram">Tram</string>
     <string name="mode_trolleybus">Trolleybus</string>
     <string name="mode_bus">Bus</string>
+    <string name="status_offline_title">Can’t reach the server</string>
+    <string name="status_offline_message">Check your connection. I’ll keep trying.</string>
+    <string name="status_try_again">Try again</string>
+    <string name="status_asleep_title">Buses are asleep</string>
+    <string name="status_asleep_first_departure">The first one leaves at %1$s.</string>
+    <string name="status_no_favorites_title">No favourites yet</string>
+    <string name="status_no_favorites_message">Tap the star on a line to keep it here.</string>
 </resources>

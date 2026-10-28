@@ -1,6 +1,39 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ doesn’t run on Saturdays" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nu circulă sâmbăta"
+          }
+        }
+      }
+    },
+    "%@ doesn’t run on Sundays" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nu circulă duminica"
+          }
+        }
+      }
+    },
+    "%@ doesn’t run on weekdays" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nu circulă în timpul săptămânii"
+          }
+        }
+      }
+    },
     "%lld" : {
       "shouldTranslate" : false
     },
@@ -279,6 +312,28 @@
         }
       }
     },
+    "Buses are asleep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autobuzele dorm"
+          }
+        }
+      }
+    },
+    "Buses show up here as they head this way." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autobuzele apar aici când vin spre stație."
+          }
+        }
+      }
+    },
     "Buses, trams and trolleybuses are free in Cluj today." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -311,6 +366,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cumpără bilet pentru"
+          }
+        }
+      }
+    },
+    "Can’t reach the server" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu ajung la server"
+          }
+        }
+      }
+    },
+    "Check your connection. I’ll keep trying." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifică-ți conexiunea. Eu mai încerc."
           }
         }
       }
@@ -528,6 +605,17 @@
         }
       }
     },
+    "First one at %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primul pleacă la %@"
+          }
+        }
+      }
+    },
     "Floating button labels" : {
       "localizations" : {
         "ro" : {
@@ -599,6 +687,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ora"
+          }
+        }
+      }
+    },
+    "It runs Mon–Fri" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circulă Lun–Vin"
+          }
+        }
+      }
+    },
+    "It runs Mon–Fri and on Saturdays" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circulă Lun–Vin și sâmbăta"
+          }
+        }
+      }
+    },
+    "It runs Mon–Fri and on Sundays" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circulă Lun–Vin și duminica"
+          }
+        }
+      }
+    },
+    "It runs on Saturdays" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circulă sâmbăta"
+          }
+        }
+      }
+    },
+    "It runs on Sundays" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circulă duminica"
+          }
+        }
+      }
+    },
+    "It runs on weekends" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circulă în weekend"
           }
         }
       }
@@ -680,12 +834,13 @@
         }
       }
     },
-    "Loading lines…" : {
+    "Loading buses…" : {
+      "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se încarcă liniile…"
+            "value" : "Se încarcă autobuzele…"
           }
         }
       }
@@ -788,13 +943,24 @@
         }
       }
     },
-    "No departures listed" : {
+    "No departures listed in this direction" : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nicio plecare listată"
+            "value" : "Nicio plecare listată pe sensul ăsta"
+          }
+        }
+      }
+    },
+    "No favourites yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Încă n-ai favorite"
           }
         }
       }
@@ -839,17 +1005,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linia asta nu are un orar publicat"
-          }
-        }
-      }
-    },
-    "No service on %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nu circulă %@"
           }
         }
       }
@@ -985,6 +1140,17 @@
         }
       }
     },
+    "Public transport is free today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transportul public e gratuit azi"
+          }
+        }
+      }
+    },
     "Remove favourite" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1003,6 +1169,17 @@
     "Reset the first-run flow and show it again." : {
       "extractionState" : "manual",
       "shouldTranslate" : false
+    },
+    "Retrying…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reîncerc…"
+          }
+        }
+      }
     },
     "Right when you leave home" : {
       "extractionState" : "manual",
@@ -1107,6 +1284,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Căutare"
+          }
+        }
+      }
+    },
+    "See the Mon–Fri timetable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vezi orarul Lun–Vin"
+          }
+        }
+      }
+    },
+    "See the Saturday timetable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vezi orarul de sâmbătă"
+          }
+        }
+      }
+    },
+    "See the Sunday timetable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vezi orarul de duminică"
           }
         }
       }
@@ -1315,6 +1525,17 @@
         }
       }
     },
+    "Tap the star on a line to keep it here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apasă steluța de pe o linie ca s-o ții aici."
+          }
+        }
+      }
+    },
     "Terms of Service" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1322,6 +1543,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Termeni și condiții"
+          }
+        }
+      }
+    },
+    "The first one leaves at %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primul pleacă la %@."
           }
         }
       }
@@ -1377,6 +1609,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Troleibuz"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Încearcă din nou"
           }
         }
       }

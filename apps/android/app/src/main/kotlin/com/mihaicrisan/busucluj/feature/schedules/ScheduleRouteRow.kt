@@ -1,6 +1,6 @@
 package com.mihaicrisan.busucluj.feature.schedules
 
-import android.provider.Settings
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -20,7 +20,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -53,13 +52,18 @@ import com.mihaicrisan.busucluj.data.model.Departure
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.design.Nunito
+import com.mihaicrisan.busucluj.design.Skeleton
+import com.mihaicrisan.busucluj.design.SkeletonLineNumber
+import com.mihaicrisan.busucluj.design.SkeletonText
+import com.mihaicrisan.busucluj.design.lineNumberStyle
+import kotlin.math.absoluteValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
-import kotlin.math.absoluteValue
 
 /**
  * Transit-style line row: the line number is **pinned** (same on both directions)
@@ -116,9 +120,9 @@ fun ScheduleRouteRow(
             .clickable { onSelect(currentDirectionId) }
             .clearAndSetSemantics { contentDescription = label },
     ) {
-        Box(Modifier.padding(vertical = DS.Space.l)) {
+        Crossfade(isLoaded, Modifier.padding(vertical = DS.Space.l), DS.Motion.fade(), label = "row-loaded") { loaded ->
             when {
-                !isLoaded -> PlaceholderRow(route, color, pageInset)
+                !loaded -> SkeletonPage(route.routeId, pageInset) { LineNumber(route.shortName, color) }
                 directions.isEmpty() -> NoScheduleRow(route, color, pageInset)
                 directions.size == 1 ->
                     DirectionPage(directions[0], route, color, nowMinutes, modifier = pageInset)
@@ -163,13 +167,6 @@ private suspend fun PagerState.peek() {
     val distance = layoutInfo.pageSize * PEEK_FRACTION
     animateScrollBy(distance, tween(250))
     animateScrollBy(-distance, spring(dampingRatio = 0.55f, stiffness = 130f))
-}
-
-/** System "remove animations" (animator scale 0) skips decorative motion. */
-@Composable
-private fun rememberAnimationsEnabled(): Boolean {
-    val resolver = LocalContext.current.contentResolver
-    return remember(resolver) { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
 }
 
 private const val PEEK_DELAY_MS = 600L
@@ -226,6 +223,42 @@ private fun DirectionPage(
     }
 }
 
+/** A board row before its line is known: a loaded row's geometry, in blocks only. */
+@Composable
+internal fun ScheduleRowSkeleton(index: Int) {
+    Box(Modifier.fillMaxWidth().padding(vertical = DS.Space.l)) {
+        SkeletonPage(index, Modifier.padding(horizontal = DS.Space.l)) {
+            SkeletonLineNumber(lineNumberStyle(), capHeight = 24.dp, index = index)
+        }
+    }
+}
+
+/**
+ * [DirectionPage]'s layout with blocks for the boarding stop and countdown —
+ * under a real [number] while the line's timetable loads, or a block before
+ * the line itself is known.
+ */
+@Composable
+private fun SkeletonPage(index: Int, modifier: Modifier = Modifier, number: @Composable () -> Unit) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            number()
+            SkeletonText(MaterialTheme.typography.labelMedium, height = 8.dp, width = 64.dp)
+            SkeletonText(MaterialTheme.typography.titleLarge, height = 12.dp, widthFraction = Skeleton.width(index))
+        }
+        Spacer(Modifier.width(DS.Space.s))
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy((-2).dp)) {
+            SkeletonText(
+                style = CountdownValueStyle,
+                height = 26.dp,
+                width = if (index % 3 == 1) 26.dp else 40.dp,
+                shape = RoundedCornerShape(8.dp),
+            )
+            SkeletonText(MaterialTheme.typography.labelMedium, height = 8.dp, width = 24.dp)
+        }
+    }
+}
+
 /** The countdown value + its unit, or a dash and "no more today" past the last run. */
 @Composable
 private fun NextDepartureCountdown(
@@ -255,13 +288,6 @@ private fun NextDepartureCountdown(
                 color = if (minutes == null) muted else color.copy(alpha = 0.7f),
             )
         }
-    }
-}
-
-@Composable
-private fun PlaceholderRow(route: LocalRoute, color: Color, modifier: Modifier = Modifier) {
-    LoadingStateRow(route, color, modifier) {
-        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = color)
     }
 }
 

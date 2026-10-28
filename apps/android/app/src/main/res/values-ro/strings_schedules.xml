@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="schedules_title">Orare</string>
-    <string name="schedules_loading">Se încarcă liniile…</string>
     <string name="schedules_favorites">Favorite</string>
     <string name="schedules_all_lines">Toate liniile</string>
     <string name="schedules_departs_from">pleacă din</string>
