@@ -1,6 +1,6 @@
 ---
 import type { Locale } from "../i18n";
-import { t } from "../i18n";
+import { otherLocale, pagePath, t } from "../i18n";
 import { headlineHtml } from "../icons";
 import Base from "../layouts/Base.astro";
 import Features from "./Features.astro";
@@ -17,15 +17,15 @@ interface Props {
 }
 const { locale } = Astro.props;
 const s = t(locale);
-const path = locale === "ro" ? "/android/" : "/en/android/";
-const altPath = locale === "ro" ? "/en/android/" : "/android/";
+const path = pagePath(locale, "android");
+const altPath = pagePath(otherLocale(locale), "android");
 ---
 
 <Base locale={locale} title={s.android.title} path={path} altPath={altPath}>
-  <Nav locale={locale} platform="android" />
+  <Nav locale={locale} altPath={altPath} platform="android" />
   <main>
     <header class="flex min-h-[92svh] flex-col items-center justify-center gap-8 px-5 pb-16 pt-28 text-center">
-      <a href={locale === "ro" ? "/" : "/en/"} class="enter flex flex-col items-center gap-4" aria-label={s.label}>
+      <a href={pagePath(locale)} class="enter flex flex-col items-center gap-4" aria-label={s.label}>
         <img src="/icon-android.png" alt="" width="88" height="88" class="app-icon size-[4.5rem] sm:size-22" />
         <span class="text-xl font-bold">{s.label}</span>
       </a>
@@ -45,6 +45,6 @@ const altPath = locale === "ro" ? "/en/android/" : "/android/";
     <Showcase locale={locale} platform="android" />
     <FinalCta locale={locale} platform="android" />
   </main>
-  <Footer locale={locale} platform="android" />
+  <Footer locale={locale} altPath={altPath} platform="android" />
   {import.meta.env.DEV && <TunePanel android />}
 </Base>

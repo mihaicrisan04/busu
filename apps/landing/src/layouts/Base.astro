@@ -1,7 +1,7 @@
 ---
 import "../styles/global.css";
 import type { Locale } from "../i18n";
-import { APP_STORE_ID, t } from "../i18n";
+import { APP_STORE_ID, otherLocale, pagePath, t } from "../i18n";
 import iconVersions from "../icon-versions.json";
 
 interface Props {
@@ -16,15 +16,15 @@ interface Props {
 const { locale, title, path, altPath, description, darkMode = false, bodyClass } = Astro.props;
 const s = t(locale);
 const site = Astro.site ?? new URL("https://busucluj.ro");
-const ownPath = path ?? (locale === "ro" ? "/" : "/en/");
-const otherPath = altPath ?? (locale === "ro" ? "/en/" : "/");
+const ownPath = path ?? pagePath(locale);
+const otherPath = altPath ?? pagePath(otherLocale(locale));
 const canonical = new URL(ownPath, site);
 const altRo = new URL(locale === "ro" ? ownPath : otherPath, site);
 const altEn = new URL(locale === "en" ? ownPath : otherPath, site);
 const pageTitle = title ?? s.title;
 const pageDescription = description ?? s.description;
 // Google shows this name above every result instead of the bare domain
-const isHome = ownPath === "/" || ownPath === "/en/";
+const isHome = ownPath === pagePath(locale);
 const website = {
   "@context": "https://schema.org",
   "@type": "WebSite",

@@ -101,7 +101,6 @@ export const strings = {
     navContact: "Contact",
     contactCopied: "Email copiat!",
     navToggle: "EN",
-    navToggleHref: "/en/",
     footerContact: "Contact",
     footerAppStore: "App Store",
     footerPrivacy: "Confidențialitate",
@@ -418,7 +417,6 @@ export const strings = {
     navContact: "Contact",
     contactCopied: "Email copied!",
     navToggle: "RO",
-    navToggleHref: "/",
     footerContact: "Contact",
     footerAppStore: "App Store",
     footerPrivacy: "Privacy policy",
@@ -661,6 +659,12 @@ export function t(locale: Locale) {
 
 export const otherLocale = (locale: Locale): Locale =>
   locale === "ro" ? "en" : "ro";
+
+// / and /privacy/ in Romanian, /en/ and /en/privacy/ in English
+export function pagePath(locale: Locale, page?: string): string {
+  const home = locale === "ro" ? "/" : "/en/";
+  return page ? `${home}${page}/` : home;
+}
 
 // /orar/ and /orar/25/ in Romanian, /en/timetables/... in English
 export function timetablePath(locale: Locale, slug?: string): string {

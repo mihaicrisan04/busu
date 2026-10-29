@@ -1,12 +1,13 @@
 ---
 import type { Locale } from "../i18n";
-import { APP_STORE_URL, CONTACT_EMAIL, TRANZY_NOTICE, t } from "../i18n";
+import { APP_STORE_URL, CONTACT_EMAIL, otherLocale, pagePath, TRANZY_NOTICE, t } from "../i18n";
 
 interface Props {
   locale: Locale;
   platform?: "ios" | "android";
+  altPath?: string; // this page in the other locale
 }
-const { locale, platform = "ios" } = Astro.props;
+const { locale, platform = "ios", altPath = pagePath(otherLocale(locale)) } = Astro.props;
 const s = t(locale);
 const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
 ---
@@ -34,7 +35,7 @@ const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
     <span aria-hidden="true">·</span>
     <a href={s.footerChangelogHref} class="transition-colors hover:text-ink">{s.footerChangelog}</a>
     <span aria-hidden="true">·</span>
-    <a href={s.navToggleHref} class="transition-colors hover:text-ink">{s.navToggle}</a>
+    <a href={altPath} hreflang={otherLocale(locale)} lang={otherLocale(locale)} class="transition-colors hover:text-ink">{s.navToggle}</a>
   </p>
   <p class="text-base">
     {s.footerCreditPre}

@@ -1,7 +1,7 @@
 ---
 import "../../styles/timetables.css";
 import type { Locale } from "../../i18n";
-import { CONTACT_EMAIL, otherLocale, t, TRANZY_NOTICE } from "../../i18n";
+import { CONTACT_EMAIL, otherLocale, pagePath, t, TRANZY_NOTICE } from "../../i18n";
 import Base from "../../layouts/Base.astro";
 
 interface Props {
@@ -14,7 +14,7 @@ interface Props {
 }
 const { locale, title, description, path, altPath, back = false } = Astro.props;
 const s = t(locale);
-const home = locale === "ro" ? "/" : "/en/";
+const home = pagePath(locale);
 ---
 
 <Base locale={locale} title={title} description={description} path={path} altPath={altPath} darkMode bodyClass="tt">

@@ -1,12 +1,12 @@
 ---
 import TimetableLayout from "../components/timetables/TimetableLayout.astro";
-import { t, timetablePath } from "../i18n";
+import { pagePath, t, timetablePath } from "../i18n";
 
 const s = t("ro");
 const en = t("en");
 ---
 
-<TimetableLayout locale="ro" title={`${s.timetables.notFoundTitle} · Busu Cluj`} description={s.description} path="/404/" altPath="/en/">
+<TimetableLayout locale="ro" title={`${s.timetables.notFoundTitle} · Busu Cluj`} description={s.description} path="/404/" altPath={pagePath("en")}>
   <meta slot="head" name="robots" content="noindex" />
   <div class="tt-inset">
     <h1 class="tt-large-title mt-1">{s.timetables.notFoundTitle}</h1>
