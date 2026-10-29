@@ -11,6 +11,7 @@ import com.mihaicrisan.busucluj.data.local.ShapeDao
 import com.mihaicrisan.busucluj.data.local.SyncManager
 import com.mihaicrisan.busucluj.telemetry.ErrorReporter
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** A repository over [FakeFfi] and in-memory Room tables, recording what its
  *  [ErrorReporter] would send: once per context and category. */
@@ -22,8 +23,9 @@ class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L) {
     val reports = mutableListOf<Pair<Throwable, String>>()
     val convex = convexOver(ffi)
     val sync = SyncManager(routeDao, shapeDao, scheduleDao, FakePrefs(), now = { now })
+    val network = MutableStateFlow(true)
     private val reporter = ErrorReporter(isEnabled = { true }) { error, context, _ -> reports += error to context }
-    val repository = TransitDataRepository(convex, sync, scope, reporter::report)
+    val repository = TransitDataRepository(convex, sync, scope, network, reporter::report)
 
     fun reported(context: String) = reports.filter { it.second == context }.map { it.first }
 }

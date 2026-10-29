@@ -19,7 +19,7 @@ enum class LiveStatus {
     /** Outside service hours and no bus is out. */
     ASLEEP,
 
-    /** The backend has been unreachable past the reconnect grace. */
+    /** The network or the backend has been gone past its grace. */
     OFFLINE;
 
     companion object {

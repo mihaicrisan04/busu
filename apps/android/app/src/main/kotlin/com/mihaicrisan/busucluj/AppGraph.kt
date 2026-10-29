@@ -2,6 +2,7 @@ package com.mihaicrisan.busucluj
 
 import android.content.Context
 import com.mihaicrisan.busucluj.data.AppGate
+import com.mihaicrisan.busucluj.data.NetworkMonitor
 import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import com.mihaicrisan.busucluj.data.local.BusuDatabase
@@ -22,6 +23,7 @@ class AppGraph(context: Context) {
         context.getSharedPreferences("sync", Context.MODE_PRIVATE),
     )
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val repository = TransitDataRepository(convex, syncManager, scope)
+    private val network = NetworkMonitor(context)
+    val repository = TransitDataRepository(convex, syncManager, scope, network.isUsable)
     val appGate = AppGate(BuildConfig.VERSION_NAME, DebugOverrides.state, repository.isOffline, scope)
 }
