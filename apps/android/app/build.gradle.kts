@@ -84,10 +84,12 @@ android {
             applicationIdSuffix = ".dev"
             buildConfigField("String", "ENVIRONMENT", "\"development\"")
             buildConfigField("String", "CONVEX_URL", "\"https://api.dev.busu-cluj.app\"")
+            buildConfigField("double", "TRACES_SAMPLE_RATE", "1.0")
         }
         release {
             buildConfigField("String", "ENVIRONMENT", "\"production\"")
             buildConfigField("String", "CONVEX_URL", "\"https://api.busu-cluj.app\"")
+            buildConfigField("double", "TRACES_SAMPLE_RATE", "0.2")
             isMinifyEnabled = true
             // without keystore.properties the release artifacts come out unsigned
             signingConfig = signingConfigs.findByName("release")

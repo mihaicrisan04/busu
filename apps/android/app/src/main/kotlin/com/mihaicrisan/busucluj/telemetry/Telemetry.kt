@@ -90,7 +90,7 @@ object Telemetry {
             options.isSendDefaultPii = false
             options.isAttachScreenshot = false
             options.isAttachViewHierarchy = false
-            options.tracesSampleRate = if (BuildConfig.ENVIRONMENT == "production") 0.2 else 1.0
+            options.tracesSampleRate = BuildConfig.TRACES_SAMPLE_RATE
         }
     }
 
