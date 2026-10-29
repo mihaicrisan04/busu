@@ -11,11 +11,13 @@ final class TransitDataRepository: ObservableObject {
     @Published var vehicles: [Vehicle] = []
     /// When the vehicle subscription first answered this session.
     @Published private(set) var firstVehicleTickAt: Date?
-    /// The backend has stayed unreachable past `offlineGrace`.
+    /// The backend has stayed unreachable past `socketGrace`.
     @Published private var connectionLost = false
+    /// The phone has had no network past `networkGrace`.
+    @Published private var networkLost = false
 
     var isOffline: Bool {
-        StateOverride.current.forcedStatus.map { $0 == .offline } ?? connectionLost
+        StateOverride.current.forcedStatus.map { $0 == .offline } ?? (connectionLost || networkLost)
     }
 
     /// The line lists have something to show.
@@ -43,24 +45,35 @@ final class TransitDataRepository: ObservableObject {
 
     private let reader: ConvexReading
     private let socketState: AnyPublisher<WebSocketState?, Never>
+    private let networkPath: AnyPublisher<Bool?, Never>
     private let capture: (Error, String) -> Void
     private let syncManager: SyncManager
     private var subscriptionTask: Task<Void, Never>?
     private var connectionWatch: AnyCancellable?
     private var offlineTimer: Task<Void, Never>?
+    private var networkWatch: AnyCancellable?
+    private var networkTimer: Task<Void, Never>?
 
     /// Reconnects shorter than this (foregrounding, a cell handover) never read
-    /// as offline.
-    private static let offlineGrace: Duration = .seconds(10)
+    /// as offline. The socket's grace is longer: it also covers a backend
+    /// restart, while losing the network outright is certain sooner.
+    private let socketGrace: Duration
+    private let networkGrace: Duration
 
     init(
         container: ModelContainer,
         reader: ConvexReading = ConvexService.shared,
         socketState: AnyPublisher<WebSocketState?, Never> = ConvexService.shared.socketState.eraseToAnyPublisher(),
+        networkPath: AnyPublisher<Bool?, Never> = NetworkPath.shared.isSatisfied.eraseToAnyPublisher(),
+        socketGrace: Duration = .seconds(10),
+        networkGrace: Duration = .seconds(2),
         capture: @escaping (Error, String) -> Void = Telemetry.report
     ) {
         self.reader = reader
         self.socketState = socketState
+        self.networkPath = networkPath
+        self.socketGrace = socketGrace
+        self.networkGrace = networkGrace
         self.capture = capture
         syncManager = SyncManager(container: container)
     }
@@ -70,6 +83,7 @@ final class TransitDataRepository: ObservableObject {
     func start() {
         guard subscriptionTask == nil else { return }
         watchConnection()
+        watchNetwork()
         startVehicleSubscription()
         Task { await recover() }
     }
@@ -94,6 +108,37 @@ final class TransitDataRepository: ObservableObject {
             }
     }
 
+    /// The phone losing its network reads as offline after a short grace. Getting
+    /// it back clears that and reruns what failed meanwhile: after a short blip
+    /// the socket may never have dropped, so no reconnect would.
+    func watchNetwork() {
+        guard networkWatch == nil else { return }
+        networkWatch = networkPath
+            .compactMap { $0 }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] satisfied in
+                guard let self else { return }
+                if !satisfied {
+                    armNetworkTimer()
+                } else if networkTimer != nil {
+                    networkTimer?.cancel()
+                    networkTimer = nil
+                    networkLost = false
+                    Task { await self.recoverAfterReconnect() }
+                }
+            }
+    }
+
+    private func armNetworkTimer() {
+        guard networkTimer == nil else { return }
+        networkTimer = Task {
+            try? await Task.sleep(for: networkGrace)
+            guard !Task.isCancelled else { return }
+            networkLost = true
+        }
+    }
+
     func liveStatus(at now: Date = .now) -> LiveStatus {
         StateOverride.current.forcedStatus ?? LiveStatus.resolve(
             isOffline: isOffline,
@@ -112,7 +157,7 @@ final class TransitDataRepository: ObservableObject {
     private func armOfflineTimer() {
         guard offlineTimer == nil else { return }
         offlineTimer = Task {
-            try? await Task.sleep(for: Self.offlineGrace)
+            try? await Task.sleep(for: socketGrace)
             guard !Task.isCancelled else { return }
             connectionLost = true
         }

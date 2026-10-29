@@ -101,6 +101,7 @@ struct ConvexRecoveryTests {
     private let reads = PendingReads()
     private let captures = Captures()
     private let socket = PassthroughSubject<WebSocketState?, Never>()
+    private let path = PassthroughSubject<Bool?, Never>()
     private let repository: TransitDataRepository
 
     init() throws {
@@ -112,7 +113,10 @@ struct ConvexRecoveryTests {
         repository = TransitDataRepository(
             container: container,
             reader: reads,
-            socketState: socket.eraseToAnyPublisher()
+            socketState: socket.eraseToAnyPublisher(),
+            networkPath: path.eraseToAnyPublisher(),
+            socketGrace: .milliseconds(300),
+            networkGrace: .milliseconds(50)
         ) { [captures] _, context in
             captures.contexts.append(context)
         }
@@ -160,6 +164,57 @@ struct ConvexRecoveryTests {
         #expect(repository.allStops.map(\.stopId) == [1])
         #expect(reads.count("actions:getAllStops") == 2)
         #expect(repository.recoveryToken == 2)
+    }
+
+    @Test func losingTheNetworkReadsAsOfflineAfterItsShortGrace() async throws {
+        repository.watchNetwork()
+        path.send(true)
+        path.send(false)
+        try await Task.sleep(for: .milliseconds(10))
+        #expect(!repository.isOffline)
+        await until { repository.isOffline }
+    }
+
+    @Test func aBlipShorterThanTheGraceNeverReadsAsOffline() async throws {
+        repository.watchNetwork()
+        path.send(true)
+        path.send(false)
+        try await Task.sleep(for: .milliseconds(10))
+        path.send(true)
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(!repository.isOffline)
+    }
+
+    @Test func theNetworkComingBackClearsOfflineAndReloadsWhatFailed() async throws {
+        repository.watchNetwork()
+        path.send(true)
+        path.send(false)
+        let load = Task { await repository.loadAllStops() }
+        for _ in 0 ..< 3 {
+            await reads.answer("actions:getAllStops", with: dropped)
+        }
+        await load.value
+        await until { repository.isOffline }
+
+        // the socket never dropped, so only the network path says it's back
+        path.send(true)
+        await until { !repository.isOffline }
+        await reads.answer("actions:getAllStops", with: .success(stopsJSON))
+        reads.answerAll("actions:getAllRoutes", with: .success("[]"))
+        await until { repository.stopsLoad.state == .loaded }
+    }
+
+    @Test func aBackendOutageWithTheNetworkUpStillWaitsTheSocketGrace() async throws {
+        repository.watchConnection()
+        repository.watchNetwork()
+        path.send(true)
+        socket.send(.connected)
+        socket.send(.connecting)
+        try await Task.sleep(for: .milliseconds(150)) // past the network grace
+        #expect(!repository.isOffline)
+        await until { repository.isOffline }
+        socket.send(.connected)
+        await until { !repository.isOffline }
     }
 
     @Test func droppedChannelRetriesIntoOneResult() async {
