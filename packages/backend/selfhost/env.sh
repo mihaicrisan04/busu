@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run a convex CLI command against a self-hosted instance.
 #   ./selfhost/env.sh dev  bunx convex data syncHealth
-#   ./selfhost/env.sh prod bunx convex deploy
+#   ./selfhost/env.sh dev  bunx convex logs
 set -euo pipefail
 
 target="${1:?usage: env.sh <dev|prod> <command...>}"

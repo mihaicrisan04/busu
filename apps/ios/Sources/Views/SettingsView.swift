@@ -6,7 +6,7 @@ import SwiftUI
 /// sub-page per feature that needs explaining. "Detailed bus markers" is
 /// backed by `AppSettings`; appearance is device-local. No accounts by design —
 /// the app is anonymous, keyed by device (see
-/// .claude/plans/backlog/clerk-auth-deferred.md).
+/// BUSU-10).
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL

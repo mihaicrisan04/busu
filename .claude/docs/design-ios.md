@@ -81,4 +81,4 @@ rows above; don't resurrect them.)
 - Bevel `Card` redesign (current treatment is provisional).
 - Dark-theme badge text contrast (see caveat in `docs/design.md`).
 - Token crumbs: `DialPad`/`SearchView` literals, `.dsTime`/`.dsSecondaryText`
-  modifiers (`plans/backlog/ds-token-crumbs.md`).
+  modifiers (BUSU-11).

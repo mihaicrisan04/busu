@@ -5,7 +5,7 @@
 > **kept as-is** (they grew on him), timetable v2 **satisfied** by the polish pass
 > (header row, full day, centered cells), schedules rows **keep the flat colour
 > wash** (no lit-edge). Carried-over follow-ups live in `plans/backlog/`
-> (`backend-schedules-summary.md`, `ds-token-crumbs.md`) · **Updated:** 2026-07-30
+> (`backend-schedules-summary.md`, BUSU-11) · **Updated:** 2026-07-30
 
 ## Goal
 

@@ -8,3 +8,7 @@ the problem in a sentence or two.
 - what changed and why
 
 verification: what you ran or checked (build, tests, device) and what you saw. say what you couldn't check. UI changes: before/after screenshots uploaded here, never committed.
+
+Fixes BUSU-<n> (or Refs BUSU-<n> for a partial step). leftovers go into new Linear issues, not into this PR's description.
+
+Made with <model> in <harness> (T3 Code).

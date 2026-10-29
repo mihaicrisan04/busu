@@ -5,7 +5,11 @@ description: Ship a Busu version end to end (iOS, Android, landing, Convex backe
 
 # Releasing Busu
 
-One version for both apps, built from a tag. The agent drives every step; Mihai approves the outward-facing ones (⛔). His go for one step never covers the next. The pipeline plan behind this is `.claude/plans/active/release-pipeline.md`; branch and tag rules are in `busu-cluj-conventions` → Releases.
+The agent drives every step; Mihai approves the outward-facing ones (⛔). His go for one step never covers the next.
+
+- One version for both apps: `MARKETING_VERSION` (`apps/ios/project.yml`) and `versionName` (`apps/android/app/build.gradle.kts`) move together via `mise run release:bump`.
+- `main` carries the **next** version, so builds from `main` never land on a version App Store Connect has closed.
+- Store builds come only from `vx.y.z` tags, so every build maps to exact source (build number = commit count). Release branches `release/x.y` never merge back.
 
 ## 0. Where things stand
 
@@ -13,22 +17,13 @@ One version for both apps, built from a tag. The agent drives every step; Mihai 
 mise run release:status
 ```
 
-It shows:
-
-- the version in this checkout and the last tag on `main`;
-- whether `releases/<version>.yml` exists;
-- the commits since the last tag;
-- whether prod Convex is behind `main` (`deployed/prod` vs `packages/backend/convex`);
-- landing changes and what `status.json` serves;
-- the latest CI run on `main` and the open PRs.
-
-Read it before proposing anything.
+It shows the version and last tag, whether the notes file exists, the commits since the tag, whether prod Convex is behind `main`, landing and `status.json` state, CI and open PRs. Read it before proposing anything.
 
 ## 1. Scope and version
 
 - **Minor** (`x.y.0`) for anything cut from `main`. **Patch** (`x.y.z`) only for a hotfix on `release/x.y` (see the end).
 - List the PRs since the last tag with what users would notice. Mihai decides what's in: unmerged PRs either merge first or wait for the next version.
-- Start `.claude/plans/active/release-x.y.md` from [release-plan-template.md](release-plan-template.md), with the scope table and the QA list for this release.
+- Open a Linear issue `Release x.y.0` (team `BUSU`, In Progress) whose description is [release-plan-template.md](release-plan-template.md) filled in: the scope table and the QA list for this release. The issue is the release's log from here on.
 
 ## 2. Release PR
 
@@ -48,11 +43,8 @@ testers: { ro: "…", en: "…" }     # what TestFlight testers should try
 ```
 
 - **What goes in:** user-visible changes only, 4–9 bullets per language, most noticeable first. Backend, CI and refactors stay out.
-- **Voice:** Mihai's, in the first-person singular ("îți spun", "I"). In Romanian, "reminder", never "memento"; "Busu e gratuită". RO can carry a bullet EN doesn't need (e.g. "Setările sunt acum complet în română").
+- **Voice:** `docs/copy.md`. RO can carry a bullet EN doesn't need (e.g. "Setările sunt acum complet în română").
 - **Quote** any bullet that contains `": "`, or YAML reads it as a map.
-- **`play:`** gives a shorter text per language when the notes are over 500 characters with Android in `platforms`. The build tells you.
-- **`testers:`** says what TestFlight testers should try.
-
 Check with `mise run release:notes x.y.z appstore ro` (and `en`, `play`, `testflight`).
 
 Open `chore(release): x.y.0 notes` with the notes in the body. Mihai edits them; merge once he's happy with them.
@@ -64,7 +56,7 @@ QA the merge commit of the release PR:
 - **iPhone:** `mise run ios:device` (Debug, so the Developer tools are there);
 - **Android:** `mise run android:emulator` + `android:run`;
 - **TestFlight:** the nightly build of that commit (`ios-testflight.yml`; What to Test lists the commits since the last tag) is the binary the tag will ship, so check it on the phone as well. Want it now instead of overnight? `gh workflow run ios-testflight.yml`;
-- tick the checklist in `release-x.y.md`.
+- tick the checklist in the `Release x.y.0` issue.
 
 Bugs found here get fixed in normal PRs. Then QA again on the new merge commit and tag that one.
 
@@ -92,17 +84,17 @@ The apps reach users only after prod runs what they need. Keep the changes addit
 
 ```bash
 gh workflow run backend-deploy.yml --ref main -f target=prod -f ref=vx.y.0
-gh run watch "$(gh run list --workflow backend-deploy.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+gh run list --workflow backend-deploy.yml --limit 3 --json databaseId,status,event,createdAt   # pick the run you just started, then gh run view <id>
 ```
 
 `release:status` should then say prod matches `main`. Container changes (`infra/convex`) go through `infra-deploy.yml`, as their own ⛔.
 
 ## 6. Builds from the tag
 
-- **iOS** happens on its own: pushing the tag in step 4 starts `ios-testflight.yml` on the MacBook runner. It checks the tag matches `MARKETING_VERSION`, then reuses the nightly's build of that commit or archives and uploads one (build number = commit count, dSYMs to Sentry). It waits for Apple's processing and sets What to Test from `releases/x.y.0.yml`. Follow it with `gh run watch "$(gh run list --workflow ios-testflight.yml --limit 1 --json databaseId --jq '.[0].databaseId')"`. If the Mac was asleep, it starts when the Mac wakes.
+- **iOS** happens on its own: pushing the tag in step 4 starts `ios-testflight.yml` on the MacBook runner. It checks the tag matches `MARKETING_VERSION`, then reuses the nightly's build of that commit or archives and uploads one (build number = commit count, dSYMs to Sentry). It waits for Apple's processing and sets What to Test from `releases/x.y.0.yml`. Find its run by the tag, not "latest" (nightly and manual runs share the workflow): `gh run list --workflow ios-testflight.yml --branch vx.y.0 --json databaseId,status,headSha`, then check `gh run view <id>` against the tag's SHA. If the Mac was asleep, it starts when the Mac wakes.
   - **Fallback**, if the runner is down: in a worktree of the tag under `~/.t3/worktrees/busu-cluj/` (never `/tmp`, worktrees there get deleted mid-archive), run `mise run worktree:setup && mise run release:upload`.
-  - "Invalid Signature" means the local Apple Distribution identity is missing (memory `ios-distribution-signing`).
-- **Android:** `mise run android:bundle` needs `apps/android/keystore.properties` (not on this Mac yet). Play access is still blocked (`review/google-play-release.md`), so skip it until then and say so.
+  - "Invalid Signature" means the local Apple Distribution identity is missing: cloud-managed signing breaks on the "Ş" in the certificate name. `security find-identity -v -p codesigning` must list a local "Apple Distribution: MIHAI DAN CRIŞAN (QJLTVSB2G4)"; if not, create one in Xcode → Settings → Accounts → Manage Certificates → + Apple Distribution.
+- **Android:** `mise run android:bundle` needs `apps/android/keystore.properties` (not on this Mac yet). Play access is still blocked (BUSU-6 in Linear), so skip it until then and say so.
 - **Landing** needs nothing here. It deploys from `main` whenever a merge touches `apps/landing/**` or `releases/**` (`landing-deploy.yml`). The release PR's notes are already live, hidden, because `released` is null.
 
 ## 7. TestFlight and submission
@@ -120,8 +112,8 @@ These go through the App Store Connect API: the `asc` CLI with the team key "bus
 - Open a PR `chore(release): x.y.0 is live` that sets `released: <date>` in `releases/x.y.0.yml`. Merging it deploys the landing, which puts the version on `/changelog`.
 - **Forced update:** only if this release must block older builds, raise `minVersion` with the `app-status` skill.
 - Close out:
-  - the log in `release-x.y.md`, then move it to `.claude/docs/shipped/`;
-  - the `release-track-status` memory.
+  - finish the log in the `Release x.y.0` issue and mark it Done;
+  - the release status in the agent's own notes, if it keeps any (Claude: the `release-track-status` memory).
 
 ## Hotfix x.y.z
 

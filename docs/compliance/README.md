@@ -1,7 +1,7 @@
 # Compliance records
 
 Evidence and paperwork for App Store review, kept in-repo so any submission can
-point at it. Referenced from `.claude/plans/review/app-store-release-checklist.md`.
+point at it. Referenced from `app-store-release-checklist.md`.
 
 ## `tranzy/` — third-party data authorization (guideline 5.2.2)
 

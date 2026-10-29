@@ -4,7 +4,6 @@
   "private": true,
   "scripts": {
     "dev": "convex dev",
-    "deploy": "convex deploy",
     "typecheck": "tsc -p convex",
     "test": "vitest run"
   },

@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// Colours live in `TransitPalette` (mode purples) and `Card` (surfaces). The
 /// rounded system font is the app default (set once in `BusuApp`) — prefer it,
-/// including bold weights. Full reference: `.claude/docs/design-system.md`.
+/// including bold weights. Full reference: `docs/design.md` and `.claude/docs/design-ios.md`.
 enum DS {
     /// Spacing scale, in points — paddings and stack spacing.
     enum Space {

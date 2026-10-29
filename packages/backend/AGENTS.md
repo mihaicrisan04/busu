@@ -1,0 +1,28 @@
+# packages/backend — AGENTS.md
+
+Convex backend on two self-hosted instances (dev and prod, `infra/README.md`). Syncs live GTFS data from Tranzy (`convex/tranzy/`) and timetables scraped from ctpcj.ro (`convex/ctp/`) on native crons (`convex/crons.ts`), and serves the iOS app, the Android app and the landing build. Load the `convex` skill before writing functions or schema.
+
+## Verify
+
+```bash
+bun run typecheck      # tsc over convex/
+bun run test           # vitest + convex-test, no deployment touched
+mise run check         # repo-wide lint + typecheck + strings
+```
+
+## Deployments
+
+- `bun run dev` / `bunx convex dev` push this checkout to the deployment `.env.local` points at, which is the shared **dev** instance. That's fine for iterating; another worktree doing the same overwrites you, so say in your report when you pushed.
+- Merging to `main` deploys dev. Prod ships only through `gh workflow run backend-deploy.yml --ref main -f target=prod`, on Mihai's say-so. Never `convex deploy` by hand.
+- Explicit target for one-off CLI commands: `./selfhost/env.sh dev bunx convex <cmd>` (admin keys in `~/.convex-selfhost/`, never print them). Anything through `env.sh prod` needs approval.
+- `bunx convex codegen` is not local-only: it uploads the schema for analysis and stages new indexes on the deployment. Run it against dev only, and commit `convex/_generated` with the change.
+- Env vars: update the 1Password item (`busu` tag) first, then `./selfhost/env.sh <env> bunx convex env set`. Never print values.
+
+## Rules
+
+- Keep schema and API changes additive. Released app builds keep calling the old API for months.
+- Self-hosted SQLite: an index range read costs the **whole range**, retained versions and tombstones included. `.first()`, `.take(n)` and `.paginate()` bound the results, not the work. Bound every query by equality on a range that stays small after heavy churn (e.g. `eq("shapeId", id)`); never walk distinct keys with `gt(lastKey)` across a big table.
+- Per transaction: 32k docs read, 16k written, 15 s of system time.
+- Every write is a stored revision until the history window passes (dev 1 h, prod 6 h). Diff before writing high-churn rows (`mirrorRows`); don't add per-tick writes without checking the revision rate.
+- Crons are native in `convex/crons.ts`; never register them at runtime.
+- Transit data: read `.claude/docs/transit-data-model.md` first (tables, canonical joins, what the apps subscribe to). Cluj timetables are not in Tranzy: they come from the ctpcj.ro CSVs (`convex/ctp/`, `scripts/fetch-schedules.ts`).

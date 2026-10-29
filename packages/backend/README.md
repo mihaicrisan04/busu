@@ -1,24 +1,13 @@
 # @busu/backend
 
-Convex backend for Busu Cluj — GTFS transit data synced from the [Tranzy API](https://tranzy.ai), served to the iOS app and web clients with real-time subscriptions.
+Convex backend for Busu Cluj: GTFS data synced from the [Tranzy API](https://tranzy.ai) and timetables from ctpcj.ro, served to the iOS and Android apps and the landing build with real-time subscriptions. Runs on self-hosted Convex (dev and prod).
 
-## Setup
-
-```bash
-bun install            # from repo root
-cd packages/backend
-bunx convex dev        # first run: creates/links the Convex deployment
-```
-
-## Environment (Convex deployment env, not local .env)
+- Infrastructure, deploys and restore: [`infra/README.md`](../../infra/README.md)
+- Working rules, commands and deployment targets: [`AGENTS.md`](AGENTS.md)
+- Data model: [`.claude/docs/transit-data-model.md`](../../.claude/docs/transit-data-model.md)
 
 ```bash
-bunx convex env set TRANZY_API_BASE_URL https://api.tranzy.ai/v1/opendata
-bunx convex env set TRANZY_API_KEY <key>
-bunx convex env set TRANZY_AGENCY_ID 2
-bunx convex env set CLERK_JWT_ISSUER_DOMAIN <https://....clerk.accounts.dev>
+bun install        # from the repo root
+bun run test       # vitest + convex-test
+bun run dev        # push to the shared dev deployment and watch
 ```
-
-## Status
-
-Scaffold only: schema + Clerk auth config. The sync layer (tranzy/ actions, upsert mutations, crons, queries) is ported from the source project per `.claude/plans/backlog/port-transit-backend.md`.

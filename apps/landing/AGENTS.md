@@ -1,0 +1,27 @@
+# apps/landing — AGENTS.md
+
+Astro + Tailwind 4, live at busu-cluj.app (apex is the primary domain; `www` redirects). Merging to `main` deploys it (`landing-deploy.yml`, plus a weekly rebuild so `/orar` timetables stay fresh). `mise run landing:deploy` is the manual path, only when asked.
+
+## Verify
+
+```bash
+bun run typecheck      # astro check
+bun run test           # vitest
+bun run build          # full static build, ~230 pages
+mise run landing:seo   # build + how every /orar page shows on Google
+```
+
+- The build reads the **prod** backend's public queries for the timetables. Reading is fine; it never writes.
+- `/orar` route maps need `MAPBOX_TOKEN` at build time. Without it the pages build with no map and no warning, so a missing map is a config problem. Add Vercel build vars with `vercel env add NAME production --no-sensitive`: sensitive vars don't reach `vercel pull`. Never read the pulled env file; check by clearing `node_modules/.cache/busu-maps` and rebuilding.
+
+## Layout
+
+- `src/i18n.ts`: every string in RO and EN, including the privacy policy, terms and help pages. Voice: `docs/copy.md`.
+- `src/styles/global.css` (`@theme` tokens, which the composer also reads), `timetables.css`.
+- `src/pages`: home, `/orar` (timetables per line), `/changelog` (reads `releases/*.yml` at the repo root), `/android`, `/help`, `/privacy`, `/terms`; `en/` mirrors them.
+- `public/status.json`: the apps' maintenance and forced-update switch. Edit it only through `mise run app:*` (`app-status` skill).
+
+## Rules
+
+- Brand contract: `docs/design.md`. `public/design.md` is a published copy of it: change `docs/design.md` and copy it over in the same PR.
+- New data collection, permissions or contact details change the privacy policy and help page here, in both languages.

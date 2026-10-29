@@ -10,7 +10,7 @@ assets -> ~/Library/Mobile Documents/com~apple~CloudDocs/Busu Media
 - Fresh checkout or worktree: `mise run worktree:setup` creates the link. By hand: `ln -s "$HOME/Library/Mobile Documents/com~apple~CloudDocs/Busu Media" assets`.
 - Keep the folder downloaded (Finder: right-click Busu Media → Keep Downloaded). Renders fail on files iCloud has offloaded.
 - Paths everywhere stay `assets/...` (the composer, docs, skills), so nothing else needs to know where the media physically lives.
-- Each library keeps its own notes next to the files (`assets/app-store/raw-1.1/INDEX.md`, `assets/app-store/README.md`, …).
+- Each library keeps its own notes next to the files (`assets/app-store/raw-1.1/INDEX.md`, `assets/app-store/README.md`, `assets/references/flighty/INDEX.md`, …). Design reference screenshots live in `assets/references/<source>/`.
 
 What stays in git: code, config, copy and docs. The store listing copy is `docs/app-store/listing.md` (check its limits with `bun docs/app-store/check-listing.ts`). Build inputs live with their app (`apps/ios/.../AppIcons`, `apps/android/.../res`, `apps/landing/public`).
 

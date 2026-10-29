@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { syncOutcomeValidator } from "./validators/syncOutcome";
 
 // GTFS-shaped transit data synced from the Tranzy API.
-// Ported from crud-project-mihaicrisan04 — see .claude/plans for the full port plan.
+// Ported from crud-project-mihaicrisan04 (history: .claude/docs/shipped/port-transit-backend.md).
 export default defineSchema({
   vehicles: defineTable({
     vehicleId: v.optional(v.number()),
@@ -105,7 +105,7 @@ export default defineSchema({
   // Per-line departure timetables scraped from ctpcj.ro CSVs (Tranzy has no
   // schedule data). One row per (line, service day); departures are two
   // independent per-terminal lists. Joined to `routes` by routeShortName.
-  // See convex/ctp/ and .claude/plans/review/ios-route-sheet-redesign.md (Track B).
+  // See convex/ctp/ and ios-route-sheet-redesign.md (Track B).
   schedules: defineTable({
     routeShortName: v.string(), // join key to routes (== CTP line code)
     serviceDay: v.string(), // "lv" | "s" | "d"
@@ -169,7 +169,7 @@ export default defineSchema({
   }).index("by_email", ["email"]),
 
   // deviceId-based for now; moves to Clerk user IDs once auth lands
-  // (see .claude/plans/backlog/clerk-auth.md)
+  // (see BUSU-10)
   favorites: defineTable({
     deviceId: v.string(),
     routeId: v.number(),
@@ -180,7 +180,7 @@ export default defineSchema({
   // Per-user app settings — one document per user. Keyed by `deviceId` today
   // (anonymous, same model as `favorites`); `clerkUserId` is reserved for when
   // Clerk auth lands and becomes the primary key (deviceId → userId migration,
-  // see .claude/plans/backlog/clerk-auth.md). Add a field per new synced
+  // see BUSU-10). Add a field per new synced
   // setting; the server normalises missing docs to defaults (userPreferences.ts).
   userPreferences: defineTable({
     deviceId: v.string(),

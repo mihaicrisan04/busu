@@ -10,8 +10,9 @@ Day-to-day development happens in your editor + terminal. Xcode is only for Inst
 mise install            # once: xcodegen, xcbeautify, swiftformat, swiftlint
 xcodebuild -downloadPlatform iOS   # once per Xcode update: simulator runtime
 mise run ios:generate   # project.yml -> Busu.xcodeproj
-mise run ios:build      # build for simulator, pretty output
-mise run ios:run        # build + install + launch on iPhone 17 simulator
+mise run ios:build      # regenerate + build for the simulator, pretty output
+mise run ios:test       # unit tests on a dedicated "Busu Tests" simulator
+mise run ios:run        # build + install + launch on the first iPhone simulator
 mise run ios:lsp        # configure xcode-build-server for editor autocomplete
 ```
 
@@ -61,12 +62,12 @@ debug tools on TestFlight, add a third configuration with its own
 `SWIFT_ACTIVE_COMPILATION_CONDITIONS` and test for `#if DEBUG || BETA`.
 
 The Release bundle id locks once the first build reaches App Store Connect — see
-`.claude/plans/review/app-store-release-checklist.md`.
+`app-store-release-checklist.md`.
 
 ## Editor setup
 
 - **VS Code / Cursor**: install the recommended extensions (SweetPad + CodeLLDB, see `.vscode/extensions.json`). SweetPad gives build/run/debug/simulator pickers and generates `buildServer.json` for SourceKit-LSP autocomplete.
-- **Claude Code**: `.mcp.json` at the repo root wires up XcodeBuildMCP for builds, simulator control, and UI automation.
+- **Agents**: rules and the verify loop are in `AGENTS.md` next to this file; XcodeBuildMCP comes through `plugbay.toml`.
 
 ## Hot reload
 
@@ -75,4 +76,4 @@ Debug builds link with `-Xlinker -interposable`, so [Inject](https://github.com/
 ## Dependencies
 
 - [ConvexMobile](https://github.com/get-convex/convex-swift) — Convex client (queries/subscriptions/mutations)
-- Clerk iOS + clerk-convex-swift land with the auth plan (`.claude/plans/backlog/clerk-auth.md`)
+- Accounts are deferred (BUSU-10)

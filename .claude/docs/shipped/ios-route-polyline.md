@@ -120,6 +120,6 @@ same latent bug; it was just never noticed because it failed silently. Fix: send
 `Double(routeId)`. Caught via `simctl launch --console-pty` (the `print()` errors
 don't show in `log show`). Durable note added to the `ios-dev-loop` skill.
 
-Follow-up ideas captured in backlog: `ios-polyline-trace-animation.md` (animate
+Follow-up ideas captured in backlog: BUSU-13 (animate
 the active line drawing on in sequence order) and `ios-route-stops-on-map.md`
 (render the active trip's stops as map markers — data already in the bundle).
