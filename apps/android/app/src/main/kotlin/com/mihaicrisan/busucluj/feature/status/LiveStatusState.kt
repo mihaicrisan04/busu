@@ -39,7 +39,9 @@ fun rememberLiveStatus(repository: TransitDataRepository): LiveStatusState {
     }
     val override by DebugOverrides.state.collectAsStateWithLifecycle()
     val status = override.forcedStatus ?: LiveStatus.resolve(offline, vehicles.isNotEmpty(), firstTick, now)
-    val firstDeparture by produceState<String?>(null, status == LiveStatus.ASLEEP) {
+    // a recovery asks again while asleep, in case the first lookup failed
+    val recoveryToken by repository.recoveryToken.collectAsStateWithLifecycle()
+    val firstDeparture by produceState<String?>(null, status == LiveStatus.ASLEEP, recoveryToken) {
         if (status == LiveStatus.ASLEEP) value = repository.firstMorningDeparture()?.text
     }
     return LiveStatusState(status, firstDeparture)

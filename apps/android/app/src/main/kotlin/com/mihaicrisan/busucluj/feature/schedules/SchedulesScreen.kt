@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mihaicrisan.busucluj.BuildConfig
 import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.data.LoadState
 import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
@@ -89,6 +90,7 @@ fun SchedulesScreen(
     viewModel: SchedulesViewModel = viewModel(factory = SchedulesViewModel.factory(repository, favorites)),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val routesState by repository.routesState.collectAsStateWithLifecycle()
     val nowMinutes by viewModel.nowMinutes.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
     var stack by remember { mutableStateOf(emptyList<LineEntry>()) }
@@ -106,11 +108,11 @@ fun SchedulesScreen(
     BackHandler(enabled = stack.isNotEmpty()) { stack = stack.dropLast(1) }
 
     Box(modifier.fillMaxSize().background(Busu.colors.screen)) {
-        if (state.isLoadingRoutes && LocalLiveStatus.current.isOffline) {
+        if (state.isLoadingRoutes && (LocalLiveStatus.current.isOffline || routesState == LoadState.FAILED)) {
             OfflineStatus(
                 onRetry = {
                     scope.launch {
-                        repository.syncRoutes()
+                        repository.recover()
                         viewModel.loadAll()
                     }
                 },

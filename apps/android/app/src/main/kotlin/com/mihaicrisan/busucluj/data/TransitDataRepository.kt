@@ -23,7 +23,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,17 +31,20 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-
-private const val RETRY_DELAY_MS = 2_000L
 
 /** Reconnects shorter than this (foregrounding, a cell handover) never read as offline. */
 private const val OFFLINE_GRACE_MS = 10_000L
@@ -54,6 +57,7 @@ class TransitDataRepository(
     private val convex: ConvexService,
     private val sync: SyncManager,
     private val scope: CoroutineScope,
+    private val report: (Throwable, String) -> Unit = Telemetry::report,
 ) {
     private val _vehicles = MutableStateFlow<List<Vehicle>>(emptyList())
     val vehicles: StateFlow<List<Vehicle>> = _vehicles.asStateFlow()
@@ -68,6 +72,14 @@ class TransitDataRepository(
      *  layer. Static reference data; an in-memory cache is enough. */
     private val _allStops = MutableStateFlow<List<PlainStop>>(emptyList())
     val allStops: StateFlow<List<PlainStop>> = _allStops.asStateFlow()
+
+    private val stopsLoad = SharedLoad(scope)
+    private val routesLoad = SharedLoad(scope)
+    val routesState: StateFlow<LoadState> = routesLoad.state
+
+    /** Bumped by every recovery pass; open screens rerun whatever load of theirs failed. */
+    private val _recoveryToken = MutableStateFlow(0)
+    val recoveryToken: StateFlow<Int> = _recoveryToken.asStateFlow()
 
     /** When the vehicle subscription first answered this session (epoch ms). */
     private val _firstVehicleTickAt = MutableStateFlow<Long?>(null)
@@ -87,64 +99,62 @@ class TransitDataRepository(
         .stateIn(scope, SharingStarted.Eagerly, false)
 
     private var vehicleJob: Job? = null
+    private var connectionJob: Job? = null
     private var firstBusesTiming: ITransaction? = null
 
+    /** The activity started: live data runs until [stop], and whatever failed loads again. */
     fun start() {
         if (vehicleJob?.isActive != true) {
             firstBusesTiming = Telemetry.startTiming("first buses on map", operation = "ui.load")
             vehicleJob = scope.launch { collectVehicles() }
         }
-        scope.launch { syncRoutes() }
-        scope.launch { loadAllStops() }
-    }
-
-    suspend fun syncRoutes() {
-        sync.syncRoutesIfNeeded()
-        refreshLocalRoutes()
+        if (connectionJob?.isActive != true) connectionJob = scope.launch { recoverOnReconnect() }
+        scope.launch { recover() }
     }
 
     fun stop() {
         vehicleJob?.cancel()
         vehicleJob = null
+        connectionJob?.cancel()
+        connectionJob = null
     }
 
-    private suspend fun collectVehicles() {
-        while (currentCoroutineContext().isActive) {
-            try {
-                convex.liveVehicles().collect { result ->
-                    result
-                        .onSuccess { vehicles ->
-                            _vehicles.value = vehicles
-                            if (_firstVehicleTickAt.value == null) _firstVehicleTickAt.value = System.currentTimeMillis()
-                            if (vehicles.isNotEmpty()) {
-                                firstBusesTiming?.finish()
-                                firstBusesTiming = null
-                            }
-                        }
-                        .onFailure { Telemetry.report(it, "vehicles.subscribe") }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Telemetry.report(e, "vehicles.subscribe")
-            }
-            delay(RETRY_DELAY_MS)
+    /** A reconnect (after a backend restart, a dead zone) reruns whatever failed while the socket was down. */
+    /** A read sent while the old socket was silently dead can still time out after the
+     *  reconnect, and the first pass joins it; once it settles, one more pass asks again. */
+    private suspend fun recoverOnReconnect() {
+        convex.webSocketState.drop(1).filter { it == WebSocketState.CONNECTED }.collect {
+            recover()
+            if (stopsLoad.state.value == LoadState.FAILED || routesLoad.state.value == LoadState.FAILED) recover()
         }
     }
 
-    /** Live, ETA-ordered arrivals at a stop. Reconnects on failure like the
+    /** Runs on start, on reconnect and from the try-again buttons: retries the
+     *  reference data that failed or went stale, joining loads in flight. */
+    suspend fun recover() {
+        _recoveryToken.update { it + 1 }
+        coroutineScope {
+            launch { loadAllStops() }
+            loadRoutes()
+        }
+    }
+
+    private suspend fun collectVehicles() {
+        convex.liveVehicles().resubscribing("vehicles.subscribe").collect { vehicles ->
+            _vehicles.value = vehicles
+            if (_firstVehicleTickAt.value == null) _firstVehicleTickAt.value = System.currentTimeMillis()
+            if (vehicles.isNotEmpty()) {
+                firstBusesTiming?.finish()
+                firstBusesTiming = null
+            }
+        }
+    }
+
+    /** Live, ETA-ordered arrivals at a stop. Resubscribes on failure like the
      *  vehicle stream; collect it for as long as the stop sheet is open. */
     fun stopArrivals(stopId: Int): Flow<List<StopArrival>> =
         convex.stopArrivals(stopId)
-            .mapNotNull { result ->
-                result.exceptionOrNull()?.let { Telemetry.report(it, "stop.arrivals") }
-                result.getOrNull()
-            }
-            .retryWhen { cause, _ ->
-                Telemetry.report(cause, "stop.arrivals")
-                delay(RETRY_DELAY_MS)
-                true
-            }
+            .resubscribing("stop.arrivals")
             .combine(DebugOverrides.state) { arrivals, override ->
                 when {
                     override.holdsArrivals -> null
@@ -154,9 +164,44 @@ class TransitDataRepository(
             }
             .filterNotNull()
 
+    /** Successful updates; a query error is reported and the stream stays open,
+     *  a dropped subscription is retried with [Resubscribe]'s backoff, which only
+     *  a successful update starts over. */
+    private fun <T> Flow<Result<T>>.resubscribing(context: String): Flow<T> = flow {
+        val resubscribe = Resubscribe()
+        emitAll(
+            this@resubscribing
+                .onEach { result -> if (result.isSuccess) resubscribe.received() }
+                .mapNotNull { result -> result.onFailure { report(it, context) }.getOrNull() }
+                .retryWhen { cause, _ ->
+                    if (resubscribe.failed()) report(cause, context)
+                    delay(resubscribe.delayMs)
+                    resubscribe.waited()
+                    true
+                },
+        )
+    }
+
     // routes
 
-    suspend fun refreshLocalRoutes() {
+    /** Cached routes go out first, so a slow or offline sync never hides them.
+     *  The network refresh then runs at most once per routes TTL. */
+    private suspend fun loadRoutes() = routesLoad.run {
+        if (_routes.value.isEmpty()) refreshLocalRoutes()
+        if (sync.areRoutesFresh()) return@run true
+        try {
+            sync.storeRoutes(convex.getAllRoutes())
+            refreshLocalRoutes()
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            report(e, "sync.routes")
+            false
+        }
+    }
+
+    private suspend fun refreshLocalRoutes() {
         val fetched = sync.getAllRoutes()
         _routes.value = fetched
         _routeMap.value = fetched.associateBy { it.routeId }
@@ -164,17 +209,22 @@ class TransitDataRepository(
 
     fun route(routeId: Int): LocalRoute? = _routeMap.value[routeId]
 
-    suspend fun loadAllStops() {
-        if (_allStops.value.isNotEmpty()) return
-        try {
-            _allStops.value = convex.getAllStops()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Telemetry.report(e, "stops.fetchAll")
+    private suspend fun loadAllStops() {
+        if (stopsLoad.state.value == LoadState.LOADED) return
+        stopsLoad.run {
+            try {
+                _allStops.value = convex.getAllStops()
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                report(e, "stops.fetchAll")
+                false
+            }
         }
     }
 
+    /** null when the fetch failed (or the line has no bundle), so callers retry it on recovery. */
     suspend fun fetchRouteBundle(
         routeId: Int,
         tripId: String? = null,
@@ -184,7 +234,7 @@ class TransitDataRepository(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Telemetry.report(e, "route.bundle")
+        report(e, "route.bundle")
         null
     }
 
@@ -193,17 +243,18 @@ class TransitDataRepository(
     /**
      * Day-split timetable for a line. Cache-first with a weekly TTL; on a network
      * failure or empty result, falls back to whatever is cached (possibly stale,
-     * possibly empty for lines CTP doesn't publish).
+     * possibly empty for lines CTP doesn't publish). null only when the fetch
+     * failed with nothing cached, so callers can retry it.
      */
-    suspend fun fetchRouteSchedule(routeShortName: String): List<PlainSchedule> {
+    suspend fun fetchRouteSchedule(routeShortName: String): List<PlainSchedule>? {
         if (sync.isScheduleFresh(routeShortName)) return sync.getCachedSchedule(routeShortName)
         val rows = try {
             convex.getRouteSchedule(routeShortName)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Telemetry.report(e, "route.schedule")
-            return sync.getCachedSchedule(routeShortName)
+            report(e, "route.schedule")
+            return sync.getCachedSchedule(routeShortName).ifEmpty { null }
         }
         if (rows.isEmpty()) return sync.getCachedSchedule(routeShortName)
         sync.cacheSchedule(routeShortName, rows)
@@ -213,15 +264,15 @@ class TransitDataRepository(
     /**
      * One service day's rows for every line in a single call — backs the
      * schedules tab. No cache layer of its own: the tab falls back to the
-     * per-line schedule cache when this fails (offline).
+     * per-line schedule cache when this fails (null, e.g. offline).
      */
-    suspend fun fetchDaySchedules(serviceDay: String): List<PlainSchedule> = try {
+    suspend fun fetchDaySchedules(serviceDay: String): List<PlainSchedule>? = try {
         convex.getDaySchedules(serviceDay)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Telemetry.report(e, "schedules.day")
-        emptyList()
+        report(e, "schedules.day")
+        null
     }
 
     /** Memo for [firstMorningDeparture], per service morning. */
@@ -230,25 +281,29 @@ class TransitDataRepository(
     /**
      * The first scheduled bus of the next service morning across every line: the
      * day's full timetable when the backend answers, else whatever lines are
-     * cached locally.
+     * cached locally. Only the full timetable's answer is kept, so a guess from
+     * the cache is asked again on recovery.
      */
     suspend fun firstMorningDeparture(now: LocalDateTime = LocalDateTime.now()): Departure? {
         val morning = LiveStatus.nextServiceMorning(now)
         firstDepartureCache?.takeIf { it.first == morning }?.let { return it.second }
         val serviceDay = ServiceDay.current(morning).raw
-        val rows = fetchDaySchedules(serviceDay).ifEmpty { sync.getCachedSchedules(serviceDay) }
-        return LiveStatus.firstDeparture(rows, morning, now)?.also { firstDepartureCache = morning to it }
+        val day = fetchDaySchedules(serviceDay).orEmpty()
+        val departure = LiveStatus.firstDeparture(day.ifEmpty { sync.getCachedSchedules(serviceDay) }, morning, now)
+        if (departure != null && day.isNotEmpty()) firstDepartureCache = morning to departure
+        return departure
     }
 
     // stop → routes
 
     /** Lines serving each stop, route-agnostic and static — cached in memory and
      *  reused across line details (stops are shared between routes). Only the
-     *  uncached ids hit the network; the result is the requested subset. */
+     *  uncached ids hit the network; the result is the requested subset, or null
+     *  when that lookup failed. */
     private val stopRoutesCache = mutableMapOf<Int, List<ConnectingRoute>>()
     private val stopRoutesMutex = Mutex()
 
-    suspend fun fetchStopRoutes(stopIds: List<Int>): Map<Int, List<ConnectingRoute>> =
+    suspend fun fetchStopRoutes(stopIds: List<Int>): Map<Int, List<ConnectingRoute>>? =
         stopRoutesMutex.withLock {
             val missing = stopIds.filter { it !in stopRoutesCache }
             if (missing.isNotEmpty()) {
@@ -259,7 +314,8 @@ class TransitDataRepository(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Telemetry.report(e, "stops.routes")
+                    report(e, "stops.routes")
+                    return@withLock null
                 }
             }
             stopIds.mapNotNull { id -> stopRoutesCache[id]?.let { id to it } }.toMap()

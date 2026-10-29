@@ -16,7 +16,6 @@ import io.sentry.android.core.SentryAndroid
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -32,7 +31,12 @@ object Telemetry {
 
     private lateinit var app: Context
     private lateinit var prefs: SharedPreferences
-    private val reportedContexts = ConcurrentHashMap.newKeySet<String>()
+    private val errors = ErrorReporter(isEnabled = { _enabled.value && Sentry.isEnabled() }) { error, context, category ->
+        Sentry.captureException(error) { scope ->
+            scope.setTag("context", context)
+            scope.setTag("category", category.name.lowercase())
+        }
+    }
 
     /** False until the user answers the toggle on the last onboarding page, so
      *  nothing is sent before they've chosen. */
@@ -94,16 +98,11 @@ object Telemetry {
         PostHog.capture(event.name, properties = event.properties)
     }
 
-    /**
-     * A failure the user would notice (missing buses, stops, timetable). Each
-     * context reports once per launch, so a retry loop that keeps failing
-     * offline can't burn the error quota.
-     */
+    /** A failure the user would notice (missing buses, stops, timetable), after any retries ran out. */
     fun report(error: Throwable, context: String) {
         if (error is CancellationException) return
         Log.e("Telemetry", context, error)
-        if (!reportedContexts.add(context)) return
-        Sentry.captureException(error) { scope -> scope.setTag("context", context) }
+        errors.report(error, context)
     }
 
     /** A timed operation shown in Sentry's performance view. */

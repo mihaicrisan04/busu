@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.mihaicrisan.busucluj.data.LoadState
+import com.mihaicrisan.busucluj.data.SharedLoad
 import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
@@ -20,9 +22,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** One line in the schedules list, with today's summary once it has arrived. */
@@ -45,16 +49,32 @@ data class SchedulesUiState(
 /**
  * Backs the schedules list: one bulk fetch of today's rows for every line
  * (replacing ~170 per-line calls). When the bulk fetch fails (offline), rows fall
- * back to the lazy per-line path, which serves the Room cache.
+ * back to the lazy per-line path, which serves the Room cache. Whatever failed
+ * loads again on recovery.
  */
 class SchedulesViewModel(
     private val repository: TransitDataRepository,
     private val favorites: FavoriteRouteDao,
 ) : ViewModel() {
-    private val summaries = MutableStateFlow<Map<Int, RouteScheduleSummary>>(emptyMap())
-    private val loaded = MutableStateFlow<Set<Int>>(emptySet())
+    /** Today's summary per line short name from the bulk fetch; null until it succeeds. */
+    private val daySummaries = MutableStateFlow<Map<String, RouteScheduleSummary>?>(null)
+
+    /** Per-line fallback results by route id; a null summary means no service today. */
+    private val lineSummaries = MutableStateFlow<Map<Int, RouteScheduleSummary?>>(emptyMap())
+    private val bulkLoad = SharedLoad(viewModelScope)
     private val inFlight = mutableSetOf<Int>()
-    private var didLoadAll = false
+
+    /** Rows whose fallback failed with nothing cached. */
+    private val failedRows = mutableMapOf<Int, LocalRoute>()
+
+    init {
+        viewModelScope.launch {
+            repository.recoveryToken.drop(1).collect {
+                loadAll()
+                failedRows.values.toList().forEach(::load)
+            }
+        }
+    }
 
     private val favoriteIds: Flow<Set<Int>> =
         favorites.observeAll().map { rows -> rows.map(FavoriteRoute::routeId).toSet() }
@@ -62,15 +82,22 @@ class SchedulesViewModel(
     val uiState: StateFlow<SchedulesUiState> =
         combine(
             repository.routes,
-            summaries,
-            loaded,
+            daySummaries,
+            lineSummaries,
             favoriteIds,
             DebugOverrides.state,
-        ) { routes, realSummaries, realLoaded, favIds, override ->
+        ) { routes, day, lines, favIds, override ->
             val now = minutesOfDay()
-            val summaryMap = if (override.forceEmpty) emptyMap() else realSummaries
+            val summaryMap = if (override.forceEmpty) {
+                emptyMap()
+            } else {
+                routes.mapNotNull { route ->
+                    (day?.get(route.shortName) ?: lines[route.routeId])?.let { route.routeId to it }
+                }.toMap()
+            }
             val order = soonestFirst(summaryMap, now)
-            fun isLoaded(route: LocalRoute) = !override.holdLoading && (override.forceEmpty || route.routeId in realLoaded)
+            fun isLoaded(route: LocalRoute) =
+                !override.holdLoading && (override.forceEmpty || day != null || route.routeId in lines)
             fun rows(source: List<LocalRoute>) = source
                 .sortedWith(order)
                 .map { ScheduleRow(it, summaryMap[it.routeId], isLoaded(it)) }
@@ -94,40 +121,42 @@ class SchedulesViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), minutesOfDay())
 
     /**
-     * One-shot load of every line's today-summary. An empty result (offline /
-     * backend hiccup) marks nothing loaded, so the per-row fallback kicks in.
+     * One load of every line's today-summary, rerun on the next tab visit and on
+     * recovery until it succeeds. A failed or empty result marks nothing loaded,
+     * so the per-row fallback kicks in.
      */
     fun loadAll() {
-        if (didLoadAll) return
-        didLoadAll = true
+        if (bulkLoad.state.value == LoadState.LOADED) return
         viewModelScope.launch {
-            val rows = repository.fetchDaySchedules(ServiceDay.current().raw)
-            if (rows.isEmpty()) {
-                didLoadAll = false // retry on the next tab visit
-                return@launch
+            bulkLoad.run {
+                val rows = repository.fetchDaySchedules(ServiceDay.current().raw)
+                if (rows.isNullOrEmpty()) return@run false
+                daySummaries.value = rows.associateBy({ it.routeShortName }, { it.toSummary() })
+                true
             }
-            val byShortName = rows.associateBy { it.routeShortName }
-            val routes = repository.routes.value
-            summaries.value += routes.mapNotNull { route ->
-                byShortName[route.shortName]?.let { route.routeId to it.toSummary() }
-            }
-            loaded.value += routes.map { it.routeId }
         }
     }
 
     /**
-     * Per-line fallback (cache-first) — only fires for rows the bulk load didn't
-     * cover, i.e. when it failed or a route has no matching row yet.
+     * Per-line fallback (cache-first) — only fires while the bulk load hasn't
+     * succeeded. A failed fetch with nothing cached leaves the row unloaded.
      */
     fun load(route: LocalRoute) {
         val id = route.routeId
-        if (id in loaded.value || !inFlight.add(id)) return
+        if (daySummaries.value != null || id in lineSummaries.value || !inFlight.add(id)) return
         viewModelScope.launch {
-            repository.fetchRouteSchedule(route.shortName)
-                .firstOrNull { it.serviceDay == ServiceDay.current().raw }
-                ?.let { summaries.value += id to it.toSummary() }
-            loaded.value += id
-            inFlight.remove(id)
+            try {
+                val rows = repository.fetchRouteSchedule(route.shortName)
+                if (rows == null) {
+                    failedRows[id] = route
+                } else {
+                    failedRows.remove(id)
+                    val today = rows.firstOrNull { it.serviceDay == ServiceDay.current().raw }
+                    lineSummaries.update { it + (id to today?.toSummary()) }
+                }
+            } finally {
+                inFlight.remove(id)
+            }
         }
     }
 

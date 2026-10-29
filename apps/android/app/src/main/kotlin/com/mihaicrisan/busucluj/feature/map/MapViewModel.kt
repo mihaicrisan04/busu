@@ -22,12 +22,14 @@ import com.mihaicrisan.busucluj.map.fitRegion
 import com.mihaicrisan.busucluj.map.isInCluj
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -126,6 +128,11 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
 
     private var loadJob: Job? = null
 
+    /** Parts of the selected line that failed to load — recovery reruns just those. */
+    private var scheduleFailed = false
+    private var shapesFailed = false
+    private var stopRoutesFailed = false
+
     /** Set by [selectLine]: frame the whole polyline once the shape loads
      *  instead of settling on one bus. */
     private var fitToShapeOnLoad = false
@@ -170,6 +177,10 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
     val selectedRoute: StateFlow<LocalRoute?> = combine(repository.routeMap, _state) { routes, state ->
         state.selection?.let { routes[it.routeId] }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), null)
+
+    init {
+        viewModelScope.launch { repository.recoveryToken.drop(1).collect { retryFailedLoads() } }
+    }
 
     fun selectVehicle(vehicle: Vehicle) {
         select(RouteSelection(vehicle))
@@ -288,20 +299,54 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
             sheetAnchor = opening
             _sheetOpenRequests.trySend(opening)
         }
+        scheduleFailed = false
+        shapesFailed = false
+        stopRoutesFailed = false
         loadJob = viewModelScope.launch {
             val schedule = launch { loadSchedule(selection) }
             loadDetails(selection)
             schedule.join()
-            _state.update { it.copy(isLoadingDetails = false) }
-            loadStopRoutes()
+            updateIfCurrent(selection) { it.copy(isLoadingDetails = false) }
+            loadStopRoutes(selection)
         }
+    }
+
+    /** Recovery: rerun whatever the selected line failed to load, in place. A
+     *  load still running is left to finish rather than restarted. */
+    private fun retryFailedLoads() {
+        val selection = _state.value.selection ?: return
+        if (loadJob?.isActive == true) return
+        val bundle = _state.value.bundle
+        val failed = bundle == null || scheduleFailed || shapesFailed || stopRoutesFailed ||
+            missingDirections(selection, bundle).isNotEmpty()
+        if (!failed) return
+        if (bundle == null) _state.update { it.copy(isLoadingDetails = true) }
+        loadJob = viewModelScope.launch {
+            coroutineScope {
+                if (scheduleFailed) launch { loadSchedule(selection) }
+                if (bundle == null) {
+                    loadDetails(selection)
+                } else {
+                    if (shapesFailed) launch { reloadShapes(selection) }
+                    loadOtherDirections(selection, bundle)
+                }
+            }
+            updateIfCurrent(selection) { it.copy(isLoadingDetails = false) }
+            loadStopRoutes(selection)
+        }
+    }
+
+    /** A late result from a replaced selection never lands on the new one. */
+    private fun updateIfCurrent(selection: RouteSelection, transform: (MapUiState) -> MapUiState) {
+        _state.update { if (it.selection == selection) transform(it) else it }
     }
 
     /** Prefetches the line's timetable alongside the bundle, independently of it
      *  so it still loads when the bundle fails. */
     private suspend fun loadSchedule(selection: RouteSelection) {
         val rows = repository.fetchRouteSchedule(selection.shortName)
-        _state.update { it.copy(schedule = rows) }
+        if (_state.value.selection == selection) scheduleFailed = rows == null
+        updateIfCurrent(selection) { it.copy(schedule = rows ?: it.schedule) }
     }
 
     private suspend fun loadDetails(selection: RouteSelection) {
@@ -317,14 +362,14 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
         // the probe guessed wrong shapeIds: points were skipped but are not
         // cached either, so refetch once with points
         if (!includePoints && shapes.any { it.coordinates.isEmpty() }) {
-            repository.fetchRouteBundle(selection.routeId, selection.tripId, includeShapes = true)?.let {
+            fetchWithShapes(selection)?.let {
                 bundle = it
                 shapes = resolveShapes(it)
             }
         }
 
         val activeDirection = bundle.activeTrip?.directionId
-        _state.update { current ->
+        updateIfCurrent(selection) { current ->
             current.copy(
                 bundle = bundle,
                 routeStops = bundle.stops,
@@ -343,25 +388,50 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
             fitToShapeOnLoad = false
         }
 
-        // route view: preload the other directions' stops so the sheet can page
+        loadOtherDirections(selection, bundle)
+    }
+
+    /** The bundle again, with the points the cache doesn't have. A failure is
+     *  remembered so recovery can still draw the polyline. */
+    private suspend fun fetchWithShapes(selection: RouteSelection): RouteBundle? {
+        val bundle = repository.fetchRouteBundle(selection.routeId, selection.tripId, includeShapes = true)
+        if (_state.value.selection == selection) shapesFailed = bundle == null
+        return bundle
+    }
+
+    /** Recovery: only the polylines, keeping the stops and the direction on show. */
+    private suspend fun reloadShapes(selection: RouteSelection) {
+        val shapes = resolveShapes(fetchWithShapes(selection) ?: return)
+        updateIfCurrent(selection) { current ->
+            val shown = current.routeShapes.firstOrNull { it.isActive }?.directionId
+            current.copy(routeShapes = if (shown == null) shapes else shapes.map { it.copy(isActive = it.directionId == shown) })
+        }
+    }
+
+    /** Route view only: the other directions' stops, so the sheet can page between them. */
+    private fun missingDirections(selection: RouteSelection, bundle: RouteBundle) =
         if (selection.tappedVehicleId == null) {
-            bundle.trips
-                .filter { it.directionId !in _state.value.directionStops }
-                .forEach { trip ->
-                    val other = repository.fetchRouteBundle(selection.routeId, trip.tripId, includeShapes = false)
-                        ?: return@forEach
-                    _state.update { it.copy(directionStops = it.directionStops + (trip.directionId to other.stops)) }
-                }
+            bundle.trips.filter { it.directionId !in _state.value.directionStops }
+        } else {
+            emptyList()
+        }
+
+    private suspend fun loadOtherDirections(selection: RouteSelection, bundle: RouteBundle) {
+        missingDirections(selection, bundle).forEach { trip ->
+            val other = repository.fetchRouteBundle(selection.routeId, trip.tripId, includeShapes = false)
+                ?: return@forEach
+            updateIfCurrent(selection) { it.copy(directionStops = it.directionStops + (trip.directionId to other.stops)) }
         }
     }
 
     /** Connecting lines per stop, loaded after the details so a slow lookup never
      *  holds up the timeline. */
-    private suspend fun loadStopRoutes() {
+    private suspend fun loadStopRoutes(selection: RouteSelection) {
         val stopIds = _state.value.directionStops.values.flatten().map { it.stopId }.distinct()
         if (stopIds.isEmpty()) return
         val connections = repository.fetchStopRoutes(stopIds)
-        _state.update { it.copy(stopRoutes = connections) }
+        if (_state.value.selection == selection) stopRoutesFailed = connections == null
+        if (connections != null) updateIfCurrent(selection) { it.copy(stopRoutes = connections) }
     }
 
     /** Each direction's coordinates from the bundle payload (caching it) or, when
