@@ -228,21 +228,50 @@ dir = "{{config_root}}/apps/ios"
 run = ["swiftformat Sources", "swiftlint --fix Sources"]
 
 [tasks."worktree:setup"]
-description = "Make a fresh git worktree productive: deps, xcodeproj, env files, the Vercel link and the assets media link"
-run = """
+description = "Make a fresh git worktree productive: deps, xcodeproj, env files, Android local.properties, the Vercel link and the assets media link"
+usage = '''
+flag "--no-install" help="Skip bun install"
+flag "--no-xcode" help="Skip generating the Xcode project"
+'''
+run = '''
 set -e
-bun install
-mise run ios:generate
-MAIN=$(git worktree list --porcelain | head -1 | cut -d' ' -f2)
-if [ "$MAIN" != "$PWD" ]; then
-  for f in $(cd "$MAIN" && git ls-files --others --ignored --exclude-standard | grep -E '(^|/)\\.env[^/]*$|(^|/)\\.vercel/project\\.json$'); do
-    mkdir -p "$(dirname "$f")"
-    cp -n "$MAIN/$f" "$f" && echo "copied $f"
-  done
+summary=""
+report() { summary="$summary
+  $1"; }
+
+if [ "${usage_no_install:-}" = true ]; then report "bun install: skipped (--no-install)"
+else bun install; report "bun install: done"; fi
+if [ "${usage_no_xcode:-}" = true ]; then report "xcodeproj: skipped (--no-xcode)"
+else mise run ios:generate; report "xcodeproj: generated"; fi
+
+# copies local secrets by path only, never reads them
+copy_from_main() {
+  if [ -e "$1" ]; then report "$1: already present"
+  elif [ ! -e "$MAIN/$1" ]; then report "$1: not found in main checkout"
+  else mkdir -p "$(dirname "$1")"; cp "$MAIN/$1" "$1"; report "$1: copied"; fi
+}
+MAIN=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+if [ "$MAIN" = "$(git rev-parse --show-toplevel)" ]; then
+  report "env files, local.properties: skipped (this is the main checkout)"
+else
+  env_files=$(cd "$MAIN" && git ls-files --others --ignored --exclude-standard | grep -E '(^|/)\.env[^/]*$|(^|/)\.vercel/project\.json$' || true)
+  while IFS= read -r f; do
+    [ -z "$f" ] || copy_from_main "$f"
+  done <<EOF
+$env_files
+apps/android/local.properties
+EOF
 fi
+
 # media lives outside git (docs/media.md)
-[ -e assets ] || ln -s "$HOME/Library/Mobile Documents/com~apple~CloudDocs/Busu Media" assets
-"""
+MEDIA="$HOME/Library/Mobile Documents/com~apple~CloudDocs/Busu Media"
+if [ -e assets ]; then report "assets: already linked"
+elif [ -L assets ]; then report "assets: link present, but the iCloud target is missing"
+elif [ -d "$MEDIA" ]; then ln -s "$MEDIA" assets; report "assets: linked"
+else report "assets: not linked, the iCloud target is missing"; fi
+
+echo "worktree:setup done:$summary"
+'''
 
 [tasks.check]
 description = "Lint, typecheck (release notes included), tests, RO/EN strings and iOS permissions"
