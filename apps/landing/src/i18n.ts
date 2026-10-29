@@ -118,9 +118,9 @@ export const strings = {
       "Date live de la Tranzy și CTP Cluj‑Napoca. Busu nu e afiliată cu Tranzy sau CTP.",
     privacy: {
       title: "Politica de confidențialitate",
-      updated: "Actualizată: 26 octombrie 2026",
+      updated: "Actualizată: 29 octombrie 2026",
       intro:
-        "Pe scurt: Busu nu are conturi, reclame sau tracking. Locația ta rămâne pe telefon. Pe iPhone, aplicația trimite statistici anonime de utilizare și rapoarte de crash, pe care le poți opri dintr-un buton. Singurul lucru care te identifică și pe care îl păstrez e emailul, dacă intri pe waitlist.",
+        "Pe scurt: Busu nu are conturi, reclame sau tracking. Locația ta rămâne pe telefon. Aplicația trimite statistici anonime de utilizare și rapoarte de crash, pe care le poți opri dintr-un buton. Singurul lucru care te identifică și pe care îl păstrez e emailul, dacă intri pe waitlist.",
       sections: [
         {
           h: "Cine sunt",
@@ -131,8 +131,8 @@ export const strings = {
           p: "Aplicația nu are conturi, reclame sau trackere și nu te identifică. Nu vând și nu partajez date cu nimeni în scop de marketing. Dacă ai acceptat în setările telefonului să trimiți date de diagnostic dezvoltatorilor, Apple sau Google îmi pot arăta rapoarte anonime de crash.",
         },
         {
-          h: "Statistici anonime și rapoarte de crash (iPhone)",
-          p: "Ca să știu ce funcții se folosesc și ce trebuie reparat, aplicația de iPhone trimite statistici anonime de utilizare prin PostHog (serverele din UE, Frankfurt) și rapoarte de crash și erori prin Sentry (serverele din UE, Germania). Statisticile spun ce ai deschis în aplicație — de exemplu ce linie sau ce tab, ce număr de linie ai căutat, ce setare ai schimbat — iar rapoartele de crash conțin detalii tehnice: modelul telefonului, versiunea iOS și a aplicației, ce s-a întâmplat înainte de eroare și cât de repede s-a încărcat. Toate poartă doar un identificator aleator al instalării, nu numele, emailul, locația sau adresa ta IP (localizarea după IP e dezactivată), și nu sunt legate de identitatea ta. Le poți opri oricând din Setări → Confidențialitate → „Trimite date anonime de utilizare”; de atunci aplicația nu mai trimite nimic. Aplicația de Android nu le folosește.",
+          h: "Statistici anonime și rapoarte de crash",
+          p: "Ca să știu ce funcții se folosesc și ce trebuie reparat, aplicația trimite, pe iPhone și pe Android, statistici anonime de utilizare prin PostHog (serverele din UE, Frankfurt) și rapoarte de crash și erori prin Sentry (serverele din UE, Germania). Statisticile spun ce ai deschis în aplicație, de exemplu ce linie sau ce tab, ce număr de linie ai căutat, ce setare ai schimbat. Rapoartele de crash conțin detalii tehnice: modelul telefonului, versiunea sistemului (iOS sau Android) și a aplicației, ce s-a întâmplat înainte de eroare și cât de repede s-a încărcat. Toate poartă doar un identificator aleator al instalării, nu numele, emailul, locația sau adresa ta IP (localizarea după IP e dezactivată), și nu sunt legate de identitatea ta. Aplicația nu trimite nimic până nu alegi, pe ultimul ecran de la prima pornire. Le poți opri oricând din Setări → Confidențialitate → „Trimite date anonime de utilizare”; de atunci aplicația nu mai trimite nimic.",
         },
         {
           h: "Locația",
@@ -435,9 +435,9 @@ export const strings = {
       "Live data from Tranzy and CTP Cluj‑Napoca. Busu isn't affiliated with Tranzy or CTP.",
     privacy: {
       title: "Privacy policy",
-      updated: "Last updated: October 26, 2026",
+      updated: "Last updated: October 29, 2026",
       intro:
-        "The short version: Busu has no accounts, no ads and no tracking. Your location stays on your phone. On iPhone, the app sends anonymous usage stats and crash reports, which you can turn off with one switch. The only thing I keep that identifies you is your email, if you join the waitlist.",
+        "The short version: Busu has no accounts, no ads and no tracking. Your location stays on your phone. The app sends anonymous usage stats and crash reports, which you can turn off with one switch. The only thing I keep that identifies you is your email, if you join the waitlist.",
       sections: [
         {
           h: "Who I am",
@@ -448,8 +448,8 @@ export const strings = {
           p: "The app has no accounts, ads or trackers, and it doesn't identify you. I never sell data or share it with anyone for marketing. If you've agreed in your phone's settings to share diagnostics with developers, Apple or Google may show me anonymous crash reports.",
         },
         {
-          h: "Anonymous usage stats and crash reports (iPhone)",
-          p: "To learn which features get used and what needs fixing, the iPhone app sends anonymous usage stats through PostHog (EU servers, Frankfurt) and crash and error reports through Sentry (EU servers, Germany). Usage stats say what you opened in the app — for example which line or tab, which line number you searched for, which setting you changed — and crash reports carry technical details: phone model, iOS and app version, what happened right before the error and how fast things loaded. They only carry a random install identifier, never your name, email, location or IP address (IP geolocation is turned off), and they aren't linked to who you are. Turn them off any time in Settings → Privacy → “Share anonymous usage data”; from then on the app sends nothing. The Android app doesn't use them.",
+          h: "Anonymous usage stats and crash reports",
+          p: "To learn which features get used and what needs fixing, the app sends anonymous usage stats through PostHog (EU servers, Frankfurt) and crash and error reports through Sentry (EU servers, Germany), on both iPhone and Android. Usage stats say what you opened in the app, for example which line or tab, which line number you searched for, which setting you changed. Crash reports carry technical details: phone model, OS version (iOS or Android) and app version, what happened right before the error and how fast things loaded. They only carry a random install identifier, never your name, email, location or IP address (IP geolocation is turned off), and they aren't linked to who you are. Nothing is sent until you choose, on the last screen of the first-run setup. Turn them off any time in Settings → Privacy → “Share anonymous usage data”; from then on the app sends nothing.",
         },
         {
           h: "Location",
