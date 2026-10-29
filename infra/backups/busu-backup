@@ -17,7 +17,7 @@ secret() { tr -d '\r\n' < "$CONFIG/credentials/$1"; }
 restic() {
   RESTIC_PASSWORD_FILE="$CONFIG/credentials/restic-password" AWS_DEFAULT_REGION=auto \
     AWS_ACCESS_KEY_ID="$(secret r2-access-key-id)" AWS_SECRET_ACCESS_KEY="$(secret r2-secret-access-key)" \
-    command restic --repo "$RESTIC_REPOSITORY" "$@"
+    command restic --repo "$RESTIC_REPOSITORY" --cache-dir /var/cache/busu-backup/restic "$@"
 }
 
 convex() {

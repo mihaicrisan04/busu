@@ -1,6 +1,6 @@
 # Prod backups
 
-Nightly `convex export` of prod, pulled by mihais-box over the tailnet, kept on its HDD and copied to Cloudflare R2 with restic (BUSU-9). Almost everything in prod re-syncs from Tranzy and ctpcj.ro; `waitlist`, `favorites` and `userPreferences` don't, and the export is their only copy besides the live database.
+Nightly `convex export` of prod, pulled by mihais-box over the tailnet, kept on its HDD and copied to Cloudflare R2 with restic (BUSU-9). Almost everything in prod re-syncs from Tranzy and ctpcj.ro; `waitlist` doesn't, and the export is its only copy besides the live database.
 
 | Job (systemd on mihais-box) | When (UTC) | Does | Alerts |
 |---|---|---|---|
