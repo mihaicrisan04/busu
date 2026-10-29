@@ -252,7 +252,7 @@ run = "xcode-build-server config -project Busu.xcodeproj -scheme Busu"
 [tasks."ios:format"]
 description = "Format and lint Swift sources"
 dir = "{{config_root}}/apps/ios"
-run = ["swiftformat Sources", "swiftlint --fix Sources"]
+run = ["swiftformat Sources Shared Widgets", "swiftlint --fix Sources Shared Widgets"]
 
 [tasks."history:pull"]
 description = "Run the ETA history pull on mihais-box now and show its log (infra/history)"
