@@ -11,26 +11,32 @@ final class LineDetailViewModel: ObservableObject {
     @Published var schedule: [PlainSchedule] = []
     @Published var isLoading = true
 
-    private var didLoad = false
+    private let details = SharedLoad()
 
+    /// Runs on appear and on every recovery; reruns until one pass loads the
+    /// bundle, every direction's stops, the timetable and the connections.
     func load(selection: RouteSelection, repository: TransitDataRepository) async {
-        guard !didLoad else { return }
-        didLoad = true
-        async let scheduleLoad = repository.fetchRouteSchedule(routeShortName: selection.shortName)
-        let bundle = await repository.fetchRouteBundle(
-            routeId: selection.routeId,
-            tripId: selection.tripId,
-            includeShapes: false
-        )
-        self.bundle = bundle
-        if let bundle, let activeDir = bundle.activeTrip?.directionId {
-            directionStops[activeDir] = bundle.stops
-        }
-        schedule = await scheduleLoad
-        isLoading = false
+        await details.run { [self] in
+            async let scheduleLoad = repository.fetchRouteSchedule(routeShortName: selection.shortName)
+            let bundle = await repository.fetchRouteBundle(
+                routeId: selection.routeId,
+                tripId: selection.tripId,
+                includeShapes: false
+            )
+            let schedule = await scheduleLoad
+            if let bundle {
+                self.bundle = bundle
+                if let activeDir = bundle.activeTrip?.directionId {
+                    directionStops[activeDir] = bundle.stops
+                }
+            }
+            if let schedule {
+                self.schedule = schedule
+            }
+            isLoading = false
+            guard let bundle else { return false }
 
-        // preload the other directions' stops so the sheet can page between them
-        if let bundle {
+            // preload the other directions' stops so the sheet can page between them
             for trip in bundle.trips where directionStops[trip.directionId] == nil {
                 if let other = await repository.fetchRouteBundle(
                     routeId: selection.routeId, tripId: trip.tripId, includeShapes: false
@@ -38,9 +44,12 @@ final class LineDetailViewModel: ObservableObject {
                     directionStops[trip.directionId] = other.stops
                 }
             }
+            let stopIds = Set(directionStops.values.flatMap { $0.map(\.stopId) })
+            guard let connections = await repository.fetchStopRoutes(stopIds: Array(stopIds)) else { return false }
+            stopRoutes = connections
+            let hasEveryDirection = Set(bundle.trips.map(\.directionId)).isSubset(of: directionStops.keys)
+            return schedule != nil && hasEveryDirection
         }
-        let stopIds = Set(directionStops.values.flatMap { $0.map(\.stopId) })
-        stopRoutes = await repository.fetchStopRoutes(stopIds: Array(stopIds))
     }
 }
 
@@ -99,7 +108,7 @@ struct LineDetailView: View {
             initialDirection: initialDirection
         )
         .fontDesign(.rounded)
-        .task { await vm.load(selection: selection, repository: repository) }
+        .task(id: repository.recoveryToken) { await vm.load(selection: selection, repository: repository) }
         // tapping a connecting line drills into its own detail
         .fullScreenCover(item: $connection) { selection in
             LineDetailView(selection: selection, onShowMap: onShowMap) { connection = nil }

@@ -209,7 +209,7 @@ struct SearchView: View {
 
     private var offline: some View {
         StatusView.offline {
-            Task { await repository.syncRoutes() }
+            Task { await repository.recover() }
         }
     }
 

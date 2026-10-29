@@ -10,7 +10,7 @@ final class SchedulesViewModel: ObservableObject {
 
     private weak var repository: TransitDataRepository?
     private var inFlight: Set<Int> = []
-    private var didLoadAll = false
+    private let bulkLoad = SharedLoad()
 
     func bind(repository: TransitDataRepository) {
         self.repository = repository
@@ -25,37 +25,39 @@ final class SchedulesViewModel: ObservableObject {
         StateOverride.current.forceEmpty ? nil : summaries[routeId]
     }
 
-    /// One-shot load of every line's today-summary. Empty result (offline /
-    /// backend hiccup) marks nothing loaded, so the per-row fallback kicks in.
+    /// One load of every line's today-summary, rerun on recovery until it
+    /// succeeds. A failed or empty result marks nothing loaded, so the per-row
+    /// fallback kicks in.
     func loadAll() async {
-        guard !didLoadAll, let repository else { return }
-        didLoadAll = true
-        let rows = await repository.fetchDaySchedules(serviceDay: ServiceDay.current.rawValue)
-        guard !rows.isEmpty else {
-            didLoadAll = false // retry on next tab visit
-            return
-        }
-        let byShortName = Dictionary(rows.map { ($0.routeShortName, $0) },
-                                     uniquingKeysWith: { first, _ in first })
-        for route in repository.routes {
-            if let today = byShortName[route.shortName] {
-                summaries[route.routeId] = RouteScheduleSummary(today)
+        await bulkLoad.run { [self] in
+            guard let repository,
+                  let rows = await repository.fetchDaySchedules(serviceDay: ServiceDay.current.rawValue),
+                  !rows.isEmpty
+            else { return false }
+            let byShortName = Dictionary(rows.map { ($0.routeShortName, $0) },
+                                         uniquingKeysWith: { first, _ in first })
+            for route in repository.routes {
+                if let today = byShortName[route.shortName] {
+                    summaries[route.routeId] = RouteScheduleSummary(today)
+                }
+                loaded.insert(route.routeId)
             }
-            loaded.insert(route.routeId)
+            return true
         }
     }
 
     /// Per-line fallback (cache-first) — only fires for rows the bulk load
-    /// didn't cover, i.e. when it failed or a route has no matching row yet.
+    /// didn't cover, i.e. when it failed or a route has no matching row yet. A
+    /// failed fetch with nothing cached leaves the row unloaded for recovery.
     func load(route: Route) async {
         let id = route.routeId
         guard !loaded.contains(id), !inFlight.contains(id), let repository else { return }
         inFlight.insert(id)
-        let rows = await repository.fetchRouteSchedule(routeShortName: route.shortName)
+        defer { inFlight.remove(id) }
+        guard let rows = await repository.fetchRouteSchedule(routeShortName: route.shortName) else { return }
         if let today = rows.first(where: { $0.serviceDay == ServiceDay.current.rawValue }) {
             summaries[id] = RouteScheduleSummary(today)
         }
         loaded.insert(id)
-        inFlight.remove(id)
     }
 }

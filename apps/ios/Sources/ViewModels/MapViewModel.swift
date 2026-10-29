@@ -100,9 +100,14 @@ final class MapViewModel: ObservableObject {
 
     private weak var repository: TransitDataRepository?
     private var loadTask: Task<Void, Never>?
+    private var retryTask: Task<Void, Never>?
     /// Set by `selectLine` — fit the region to the full route shape when it
     /// loads, even if the line has live vehicles.
     private var fitToShapeOnLoad = false
+    /// Parts of the selected line that failed to load — recovery reruns just those.
+    private(set) var stopRoutesFailed = false
+    private(set) var scheduleFailed = false
+    private(set) var shapesFailed = false
     /// The stop the sheet is viewing — kept whole (not just the id) so a detent
     /// change can re-centre on it without a lookup.
     private var focusedStop: PlainStopWithTime?
@@ -214,6 +219,8 @@ final class MapViewModel: ObservableObject {
 
     func clearSelection() {
         loadTask?.cancel()
+        retryTask?.cancel()
+        retryTask = nil
         selection = nil
         bundle = nil
         routeShapes = []
@@ -224,12 +231,52 @@ final class MapViewModel: ObservableObject {
         focusedStopId = nil
         focusedStop = nil
         isLoadingDetails = false
+        stopRoutesFailed = false
+        scheduleFailed = false
+        shapesFailed = false
+    }
+
+    /// Recovery: rerun the selected line's loads that failed, in place, keeping
+    /// whatever already loaded on screen.
+    func retryFailedLoads() {
+        guard let selection, !isLoadingDetails, retryTask == nil else { return }
+        guard let bundle else {
+            let fitToShape = fitToShapeOnLoad
+            select(selection)
+            fitToShapeOnLoad = fitToShape
+            return
+        }
+        let retrySchedule = scheduleFailed
+        let retryShapes = shapesFailed
+        let retryDirections = !missingDirections(of: bundle, for: selection).isEmpty
+        let retryConnections = stopRoutesFailed || retryDirections
+        guard retrySchedule || retryShapes || retryConnections else { return }
+        retryTask = Task {
+            if retrySchedule {
+                await loadSchedule(for: selection)
+            }
+            if retryShapes {
+                await loadShapePoints(for: selection)
+            }
+            if retryDirections {
+                await loadOtherDirections(of: bundle, for: selection)
+            }
+            if retryConnections {
+                await loadStopRoutes(for: selection)
+            }
+            // a cancelled retry was already replaced by a new selection
+            if !Task.isCancelled {
+                retryTask = nil
+            }
+        }
     }
 
     // MARK: - Details Loading
 
     private func select(_ newSelection: RouteSelection) {
         loadTask?.cancel()
+        retryTask?.cancel()
+        retryTask = nil
         fitToShapeOnLoad = false
         // each newly opened line/bus starts at medium ("view on map" lowers it
         // after); re-selecting the same line keeps the user's detent
@@ -246,16 +293,24 @@ final class MapViewModel: ObservableObject {
         focusedStopId = nil
         focusedStop = nil
         isLoadingDetails = true
+        stopRoutesFailed = false
+        scheduleFailed = false
+        shapesFailed = false
 
         loadTask = Task {
             async let scheduleLoad: Void = loadSchedule(for: newSelection)
             await loadDetails(for: newSelection)
             await scheduleLoad
-            if !Task.isCancelled {
+            if isCurrent(newSelection) {
                 isLoadingDetails = false
             }
-            await loadStopRoutes()
+            await loadStopRoutes(for: newSelection)
         }
+    }
+
+    /// A load's result still belongs on screen: not cancelled, same selection.
+    private func isCurrent(_ selection: RouteSelection) -> Bool {
+        !Task.isCancelled && self.selection == selection
     }
 
     /// Prefetches + caches the line's timetable alongside the bundle (independent
@@ -264,8 +319,9 @@ final class MapViewModel: ObservableObject {
     private func loadSchedule(for selection: RouteSelection) async {
         guard let repository else { return }
         let rows = await repository.fetchRouteSchedule(routeShortName: selection.shortName)
-        if !Task.isCancelled {
-            schedule = rows
+        if isCurrent(selection) {
+            schedule = rows ?? []
+            scheduleFailed = rows == nil
         }
     }
 
@@ -285,7 +341,7 @@ final class MapViewModel: ObservableObject {
             routeId: selection.routeId,
             tripId: tripId,
             includeShapes: includePoints
-        ), !Task.isCancelled else { return }
+        ), isCurrent(selection) else { return }
 
         self.bundle = bundle
         routeStops = bundle.stops
@@ -293,51 +349,78 @@ final class MapViewModel: ObservableObject {
             directionStops[activeDir] = bundle.stops
         }
 
-        var shapes = await resolveShapes(from: bundle)
+        let shapes = await resolveShapes(from: bundle)
+        guard isCurrent(selection) else { return }
+        routeShapes = shapes
 
         // Cache probe guessed wrong shapeIds: points were skipped but aren't in
         // the cache. Refetch once with points and re-resolve.
-        if !includePoints, shapes.contains(where: { $0.coordinates.isEmpty }),
-           let refetched = await repository.fetchRouteBundle(
-               routeId: selection.routeId,
-               tripId: tripId,
-               includeShapes: true
-           ), !Task.isCancelled {
-            self.bundle = refetched
-            shapes = await resolveShapes(from: refetched)
+        if !includePoints, shapes.contains(where: { $0.coordinates.isEmpty }) {
+            await loadShapePoints(for: selection)
+            guard isCurrent(selection) else { return }
         }
 
-        guard !Task.isCancelled else { return }
-        routeShapes = shapes
-
         if fitToShapeOnLoad || (selection.tappedVehicleId == nil && vehicles.isEmpty) {
-            let active = (shapes.first(where: \.isActive) ?? shapes.first)?.coordinates ?? []
+            let active = (routeShapes.first(where: \.isActive) ?? routeShapes.first)?.coordinates ?? []
             if !active.isEmpty {
                 fitRegion(to: active)
             }
             fitToShapeOnLoad = false
         }
 
-        // route view (no specific bus): preload the other directions' stops so the
-        // sheet can page between them
-        if selection.tappedVehicleId == nil {
-            for trip in bundle.trips where directionStops[trip.directionId] == nil {
-                guard let other = await repository.fetchRouteBundle(
-                    routeId: selection.routeId, tripId: trip.tripId, includeShapes: false
-                ), !Task.isCancelled else { continue }
-                directionStops[trip.directionId] = other.stops
+        await loadOtherDirections(of: bundle, for: selection)
+    }
+
+    /// The line's polylines with their points, keeping the direction the sheet shows.
+    private func loadShapePoints(for selection: RouteSelection) async {
+        guard let repository else { return }
+        guard let refetched = await repository.fetchRouteBundle(
+            routeId: selection.routeId,
+            tripId: selection.tripId,
+            includeShapes: true
+        ), isCurrent(selection) else {
+            if isCurrent(selection) {
+                shapesFailed = true
             }
+            return
+        }
+        bundle = refetched
+        var shapes = await resolveShapes(from: refetched)
+        guard isCurrent(selection) else { return }
+        if let shown = routeShapes.first(where: \.isActive)?.directionId {
+            shapes = shapes.map { RouteShape(coordinates: $0.coordinates, isActive: $0.directionId == shown, directionId: $0.directionId) }
+        }
+        routeShapes = shapes
+        shapesFailed = false
+    }
+
+    /// Route view (no specific bus) preloads the other directions' stops so the
+    /// sheet can page between them.
+    private func missingDirections(of bundle: RouteBundle, for selection: RouteSelection) -> [PlainTrip] {
+        guard selection.tappedVehicleId == nil else { return [] }
+        return bundle.trips.filter { directionStops[$0.directionId] == nil }
+    }
+
+    private func loadOtherDirections(of bundle: RouteBundle, for selection: RouteSelection) async {
+        guard let repository else { return }
+        for trip in missingDirections(of: bundle, for: selection) {
+            guard let other = await repository.fetchRouteBundle(
+                routeId: selection.routeId, tripId: trip.tripId, includeShapes: false
+            ), isCurrent(selection) else { continue }
+            directionStops[trip.directionId] = other.stops
         }
     }
 
     /// Connecting lines per stop (across both directions' stops) — loaded after the
     /// details so a slow or failed lookup never holds up the timeline.
-    private func loadStopRoutes() async {
+    private func loadStopRoutes(for selection: RouteSelection) async {
         guard let repository else { return }
         let stopIds = Set(directionStops.values.flatMap { $0.map(\.stopId) })
         guard !stopIds.isEmpty else { return }
         let connections = await repository.fetchStopRoutes(stopIds: Array(stopIds))
-        if !Task.isCancelled {
+        guard isCurrent(selection) else { return }
+        stopRoutesFailed = connections == nil
+        if let connections {
             stopRoutes = connections
         }
     }

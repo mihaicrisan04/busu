@@ -1,3 +1,4 @@
+import ConvexMobile
 import Foundation
 import os
 import PostHog
@@ -50,6 +51,16 @@ enum Telemetry {
             options.attachScreenshot = false
             options.attachViewHierarchy = false
             options.tracesSampleRate = 1.0
+            // the frame-delay hang detector misfired on force-quits and memory
+            // pressure (BUSU-IOS-2/-3); MetricKit hang diagnostics replace it
+            options.enableAppHangTracking = false
+            options.enableMetricKit = true
+            options.initialScope = { scope in
+                if let sha = AppConfig.gitSHA {
+                    scope.setTag(value: sha, key: "git_sha")
+                }
+                return scope
+            }
         }
     }
 
@@ -61,17 +72,37 @@ enum Telemetry {
 
     // MARK: - Errors
 
-    private static let reportedContexts = OSAllocatedUnfairLock(initialState: Set<String>())
+    enum Category: String {
+        case transport, decode, server, storage, `internal`
+    }
 
-    /// A failure the user would notice (missing buses, stops, timetable).
-    /// Each context reports once per launch, so a retry loop that keeps failing
-    /// offline can't burn the error quota.
+    static func category(of error: Error) -> Category {
+        switch error {
+        case is DecodingError, is EncodingError: .decode
+        case is ConvexService.ReadTimedOut: .transport
+        case ClientError.InternalError where ConvexService.isDroppedChannel(error): .transport
+        // ConvexMobile also reports a subscription update it couldn't decode this way
+        case ClientError.InternalError: .internal
+        case is ClientError: .server
+        case is URLError: .transport
+        default: .storage
+        }
+    }
+
+    private static let reportedSlots = OSAllocatedUnfairLock(initialState: Set<String>())
+
+    /// A failure the user would notice (missing buses, stops, timetable), after
+    /// any retries ran out. Each context reports once per launch and category,
+    /// so a load that keeps failing offline can't burn the error quota, and a
+    /// transport outage can't hide a later decode or storage bug.
     static func report(_ error: Error, _ context: String) {
-        guard !(error is CancellationError) else { return }
-        let isFirst = reportedContexts.withLock { $0.insert(context).inserted }
+        guard !(error is CancellationError), !Task.isCancelled, SentrySDK.isEnabled else { return }
+        let category = category(of: error)
+        let isFirst = reportedSlots.withLock { $0.insert("\(context)/\(category)").inserted }
         guard isFirst else { return }
         SentrySDK.capture(error: error) { scope in
             scope.setTag(value: context, key: "context")
+            scope.setTag(value: category.rawValue, key: "category")
         }
     }
 

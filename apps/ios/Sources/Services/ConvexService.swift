@@ -2,7 +2,18 @@ import Combine
 import ConvexMobile
 import Foundation
 
-final class ConvexService {
+/// One-shot reads: `ConvexService` in the app, a scripted fake in tests.
+protocol ConvexReading {
+    func read<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]) async throws -> T
+}
+
+extension ConvexReading {
+    func read<T: Decodable>(_ name: String) async throws -> T {
+        try await read(name, with: [:])
+    }
+}
+
+final class ConvexService: ConvexReading {
     static let shared = ConvexService()
     let client: ConvexClient
     /// Latest WebSocket state — the client only publishes changes, so this keeps
@@ -17,8 +28,94 @@ final class ConvexService {
         socketWatch = client.watchWebSocketState().sink { [socketState] in socketState.send($0) }
     }
 
-    /// the backend's realtime sync crons are armed by activity:heartbeat and
-    /// disarm ~5min after the last one; fire on foreground, repeat while active
+    /// Every action the app calls is a read-only `runQuery` wrapper, so a call
+    /// that lost its channel is safe to repeat. Mutations never come through here.
+    func read<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]) async throws -> T {
+        let key = Self.callKey(name, args, T.self)
+        return try await Self.retryingDroppedChannel {
+            let call: Task<T, Error> = inFlight.call(key) { [client] in
+                try await client.action(name, with: args)
+            }
+            return try await Self.withDeadline(Self.readDeadline) { try await call.value }
+        }
+    }
+
+    private let inFlight = InFlightCalls()
+
+    static func callKey<T>(_ name: String, _ args: [String: ConvexEncodable?], _: T.Type) -> String {
+        let encoded = args.keys.sorted().map { key in
+            "\(key)=\((try? args[key]??.convexEncode()) ?? "null")"
+        }
+        return ([name, "\(T.self)"] + encoded).joined(separator: "|")
+    }
+
+    /// Generous enough for the largest read on a slow cellular link.
+    static let readDeadline = Duration.seconds(30)
+
+    struct ReadTimedOut: Error {}
+
+    /// ConvexMobile can't cancel a call and waits as long as the socket lives for
+    /// an answer a struggling backend may never send. Past the deadline the
+    /// caller moves on; the call finishes in the background and its result is dropped.
+    static func withDeadline<T>(
+        _ deadline: Duration,
+        _ operation: @escaping () async throws -> T
+    ) async throws -> T {
+        let outcome = Outcome<T>()
+        return try await withCheckedThrowingContinuation { continuation in
+            outcome.continuation = continuation
+            let timer = Task {
+                try await Task.sleep(for: deadline)
+                outcome.finish(.failure(ReadTimedOut()))
+            }
+            Task {
+                do {
+                    try await outcome.finish(.success(operation()))
+                } catch {
+                    outcome.finish(.failure(error))
+                }
+                timer.cancel()
+            }
+        }
+    }
+
+    /// Resumes the caller once, with whichever of the call and the deadline lands first.
+    private final class Outcome<T>: @unchecked Sendable {
+        private let lock = NSLock()
+        var continuation: CheckedContinuation<T, Error>?
+
+        func finish(_ result: Result<T, Error>) {
+            lock.lock()
+            let pending = continuation
+            continuation = nil
+            lock.unlock()
+            pending?.resume(with: result)
+        }
+    }
+
+    /// Up to three attempts, retrying only the dropped channel ConvexMobile throws
+    /// when a call races the websocket (re)connecting.
+    static func retryingDroppedChannel<T>(
+        delays: [Duration] = [.milliseconds(500), .seconds(2)],
+        _ operation: () async throws -> T
+    ) async throws -> T {
+        for delay in delays {
+            do {
+                return try await operation()
+            } catch let error where isDroppedChannel(error) {
+                try await Task.sleep(for: delay * Double.random(in: 1 ... 1.25))
+            }
+        }
+        return try await operation()
+    }
+
+    static func isDroppedChannel(_ error: Error) -> Bool {
+        guard case let ClientError.InternalError(msg) = error else { return false }
+        return msg.contains("channel closed")
+    }
+
+    /// the backend only fetches live vehicles and trips while a heartbeat came
+    /// in the last ~5min; fire on foreground, repeat while active
     func startHeartbeat() {
         guard heartbeatTask == nil else { return }
         heartbeatTask = Task {

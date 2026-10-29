@@ -30,6 +30,10 @@ enum AppConfig {
     static let postHogKey = requiredString("BusuPostHogKey")
     static let sentryDSN = requiredString("BusuSentryDSN")
 
+    /// Commit the build came from; only builds made through the mise tasks have it.
+    static let gitSHA = (Bundle.main.object(forInfoDictionaryKey: "BusuGitSHA") as? String)
+        .flatMap { $0.isEmpty ? nil : $0 }
+
     private static func requiredString(_ key: String) -> String {
         guard
             let value = Bundle.main.object(forInfoDictionaryKey: key) as? String,
