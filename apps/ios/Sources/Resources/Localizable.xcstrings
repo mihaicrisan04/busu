@@ -296,6 +296,17 @@
     "24pay" : {
       "shouldTranslate" : false
     },
+    "A nudge before you head out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te anunț înainte să pleci"
+          }
+        }
+      }
+    },
     "About" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -347,6 +358,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orele de sosire sunt estimative"
+          }
+        }
+      }
+    },
+    "At 7:30" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La 7:30"
           }
         }
       }
@@ -430,13 +452,13 @@
         }
       }
     },
-    "Buses, trams and trolleybuses in Cluj are free on Fridays. Turn on the reminder and I'll nudge you before you head out." : {
+    "Buses, trams and trolleybuses in Cluj are free on Fridays." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autobuzele, tramvaiele și troleibuzele din Cluj sunt gratuite vinerea. Activează reminderul și te anunț eu înainte să pleci."
+            "value" : "Autobuzele, tramvaiele și troleibuzele din Cluj sunt gratuite vinerea."
           }
         }
       }
@@ -608,17 +630,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Șterge"
-          }
-        }
-      }
-    },
-    "Delivered when you leave home on Friday mornings, or at 7:30 without Always location access." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trimis când pleci de acasă vineri dimineața, sau la 7:30 fără localizarea pe „Întotdeauna”."
           }
         }
       }
@@ -808,6 +819,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ora"
+          }
+        }
+      }
+    },
+    "How I remind you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cum te anunț"
           }
         }
       }
@@ -1004,13 +1026,13 @@
         }
       }
     },
-    "Location stays on your phone" : {
+    "Location stays on your phone. With Always location access, Busu learns where home is from your visits, on this device only. Nothing is uploaded." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Localizarea rămâne pe telefonul tău"
+            "value" : "Localizarea rămâne pe telefon. Cu localizarea pe „Întotdeauna”, Busu învață unde e acasă din vizitele tale, doar pe acest telefon. Nu se trimite nimic nicăieri."
           }
         }
       }
@@ -1027,6 +1049,9 @@
       }
     },
     "Map zoom readout" : {
+      "shouldTranslate" : false
+    },
+    "Metres per point, metres across and whether buses cluster, under the settings button." : {
       "shouldTranslate" : false
     },
     "Minutes" : {
@@ -1308,6 +1333,28 @@
         }
       }
     },
+    "Remind me when I leave home" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anunță-mă când plec de acasă"
+          }
+        }
+      }
+    },
+    "Reminder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reminder"
+          }
+        }
+      }
+    },
     "Remove favourite" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1371,9 +1418,6 @@
     },
     "Run the leave-home path with a synthetic visit." : {
       "extractionState" : "manual",
-      "shouldTranslate" : false
-    },
-    "Metres per point, metres across and whether buses cluster, under the settings button." : {
       "shouldTranslate" : false
     },
     "SCHEDULED" : {
@@ -1529,6 +1573,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trimite feedback"
+          }
+        }
+      }
+    },
+    "Sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trimis"
           }
         }
       }
@@ -1930,6 +1985,17 @@
         }
       }
     },
+    "When you leave home" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Când pleci de acasă"
+          }
+        }
+      }
+    },
     "With Always location access, Busu learns where home is and reminds you the moment you head out on Friday, not at a fixed 7:30. Location never leaves your device." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1941,16 +2007,8 @@
         }
       }
     },
-    "With Always location access, Busu learns where home is from your visits, on this device only. Nothing is uploaded." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cu localizarea pe „Întotdeauna”, Busu învață unde e acasă din vizitele tale, doar pe acest telefon. Nu se trimite nimic nicăieri."
-          }
-        }
-      }
+    "Zoomed in past this, every bus is its own marker." : {
+      "shouldTranslate" : false
     },
     "arriving now" : {
       "extractionState" : "manual",
@@ -2072,9 +2130,6 @@
           }
         }
       }
-    },
-    "Zoomed in past this, every bus is its own marker." : {
-      "shouldTranslate" : false
     },
     "—" : {
       "shouldTranslate" : false
