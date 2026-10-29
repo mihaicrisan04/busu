@@ -7,6 +7,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -74,6 +75,28 @@ class TransitRecoveryTest {
         assertEquals(1, backend.repository.allStops.value.size)
         assertEquals(1, backend.repository.routes.value.size)
         assertEquals(LoadState.LOADED, backend.repository.routesState.value)
+    }
+
+    @Test
+    fun `a read stuck on the dead socket is asked again once the reconnect settles`() = runTest {
+        val backend = backend()
+        val replayed = CompletableDeferred<Unit>()
+        backend.ffi.action(stops) { replayed.await(); "[${stopJson(1)}]" }
+        backend.ffi.action(routes) { "[${routeJson(1)}]" }
+        backend.repository.start()
+        runCurrent()
+
+        // the reconnect's first pass joins the stuck read, which then hits its deadline
+        advanceTimeBy(10_000)
+        backend.reconnect()
+        advanceTimeBy(21_000)
+        runCurrent()
+        // the core replays the read over the live socket and it answers
+        replayed.complete(Unit)
+        runCurrent()
+
+        assertEquals(1, backend.repository.allStops.value.size)
+        assertEquals(1, backend.ffi.calls(stops))
     }
 
     @Test

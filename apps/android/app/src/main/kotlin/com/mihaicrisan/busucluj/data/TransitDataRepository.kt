@@ -120,8 +120,13 @@ class TransitDataRepository(
     }
 
     /** A reconnect (after a backend restart, a dead zone) reruns whatever failed while the socket was down. */
+    /** A read sent while the old socket was silently dead can still time out after the
+     *  reconnect, and the first pass joins it; once it settles, one more pass asks again. */
     private suspend fun recoverOnReconnect() {
-        convex.webSocketState.drop(1).filter { it == WebSocketState.CONNECTED }.collect { recover() }
+        convex.webSocketState.drop(1).filter { it == WebSocketState.CONNECTED }.collect {
+            recover()
+            if (stopsLoad.state.value == LoadState.FAILED || routesLoad.state.value == LoadState.FAILED) recover()
+        }
     }
 
     /** Runs on start, on reconnect and from the try-again buttons: retries the
