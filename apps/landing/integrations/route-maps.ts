@@ -10,6 +10,7 @@ import {
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
+import { loadEnv } from "vite";
 import { MAP_CACHE_DIR } from "../src/lib/map-images";
 
 function htmlFiles(dir: string): string[] {
@@ -23,10 +24,25 @@ function htmlFiles(dir: string): string[] {
   });
 }
 
+const MISSING_TOKEN =
+  "MAPBOX_TOKEN is not set: the /orar pages build without route maps. Add it to apps/landing/.env, or on Vercel with `vercel env add MAPBOX_TOKEN <environment> --no-sensitive`.";
+
 export default function routeMaps(): AstroIntegration {
   return {
     name: "busu-route-maps",
     hooks: {
+      "astro:config:setup": ({ command, config, logger }) => {
+        if (command !== "build") return;
+        const env = loadEnv(
+          "production",
+          fileURLToPath(config.root),
+          "MAPBOX_",
+        );
+        if (env.MAPBOX_TOKEN) return;
+        if (process.env.VERCEL_ENV === "production")
+          throw new Error(MISSING_TOKEN);
+        logger.warn(MISSING_TOKEN);
+      },
       // dev: serve the cached maps straight from the build cache
       "astro:server:setup": ({ server }) => {
         server.middlewares.use("/maps", (req, res, next) => {
