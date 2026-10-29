@@ -68,6 +68,7 @@ jobs:
           key=$(mise env --json | jq -r .ASC_KEY_PATH)
           mkdir -p "$(dirname "$key")"
           printf '%s\n' "$ASC_PRIVATE_KEY" > "$key"
+          chmod 600 "$key" # asc rejects a key other users can read
           echo "ASC_PRIVATE_KEY_PATH=$key" >> "$GITHUB_ENV" # asc reads its key from here when no keychain profile exists
 
           keychain="$RUNNER_TEMP/signing.keychain-db"
