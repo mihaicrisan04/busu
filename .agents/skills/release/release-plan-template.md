@@ -1,7 +1,5 @@
 # Release x.y.0 (iOS + Android)
 
-> **Status:** in-progress (scope) · **Updated:** <date>
-
 Notes: `releases/x.y.0.yml`. Steps: the `release` skill.
 
 ## Scope

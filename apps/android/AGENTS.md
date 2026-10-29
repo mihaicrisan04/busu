@@ -1,0 +1,31 @@
+# apps/android — AGENTS.md
+
+Kotlin + Jetpack Compose + Mapbox, pure Gradle (no package.json). Dependency versions live in `gradle/libs.versions.toml`. Same product as iOS: a feature or fix here usually needs its iOS twin, and the other way round.
+
+## Verify
+
+```bash
+mise run android:build     # debug APK: run after every change
+mise run android:test      # unit tests
+bun scripts/check-permissions.ts android   # merged manifest vs docs/compliance/permissions.json (after android:build)
+bun scripts/check-strings.ts               # RO/EN strings (also part of `mise run check`)
+```
+
+- Only ever use the committed wrapper through `mise run android:*`. The project JDK is `temurin-21` from `mise.toml`; a system Gradle or a newer JDK breaks AGP.
+- SDK at `~/Library/Android/sdk` (`ANDROID_HOME` is set by mise). `mise run android:emulator` boots the `busu` AVD, `mise run android:run` installs and launches on it. Launch only when the task asks for UI verification.
+- The map needs `MAPBOX_ACCESS_TOKEN` from `local.properties` (gitignored, secret: never read it) or the environment. Without it debug builds show a blank map and release builds fail. A blank map is a config problem, not a code one.
+- Release AAB: `mise run android:bundle` (needs `keystore.properties`). Play submission: `release` skill.
+
+## Layout
+
+- `app/src/main/kotlin/com/mihaicrisan/busucluj/design`: tokens (`Tokens.kt`, `TransitPalette.kt`), theme (`Theme.kt`) and shared components. Never hardcode a value that has a token.
+- `feature/`, `map/`, `data/`, `notifications/`, `telemetry/`: screens, the Mapbox map, Convex data, reminders, Sentry/PostHog.
+- `app/src/main/res/values/strings_*.xml` (EN) and `values-ro/strings_*.xml` (RO): every string in both.
+
+## UI rules
+
+Read `docs/design.md` (brand contract) before UI work. Same rules as iOS (`apps/ios/AGENTS.md`), translated to Material 3:
+
+- Tonal surfaces and hairlines instead of iOS glass. Text on purple must keep contrast in dark mode (dark text on light purple, as `readableOn()` in `feature/map/sheet/RouteSheet.kt` does).
+- CTAs are flat solid fills; no gradients, glows or lit edges on buttons. No looping decorative motion. Live numbers animate when they change. Map markers glide on every data tick.
+- Nunito (rounded) for type, with the roles that opt out defined in `Theme.kt`.

@@ -20,14 +20,14 @@ Research-backed choices made when scaffolding the repo. Revisit if the ecosystem
 - **StoreKit 2 one-time "Pro" unlock (29.99 RON), no Polar/Stripe.** No user accounts needed — entitlements ride the Apple ID via on-device `Transaction.currentEntitlements`, restore is automatic, zero backend.
 - Sequencing: v1 ships **fully free** (non-trader DSA, unlimited favourites); Pro arrives in a later update with additive features only (widgets, cosmetics, then Live Activities + arrival alerts). Optional supporter yearly later if demand shows.
 - Polar/Stripe rejected for v1: external payments would force user accounts + web checkout for a purely in-app product. Revisit only if web checkout ever matters — the Convex components (`@convex-dev/polar`, Stripe) still exist.
-- Full decision + roadmap: `.claude/plans/backlog/monetization.md`.
+- Full decision + roadmap: BUSU-16.
 
 ## iOS without Xcode
 
 - **XcodeGen** over Tuist — flat YAML, instant generation, ideal for agent edits; Tuist only pays off for large modular apps. `.xcodeproj` is gitignored.
 - **SweetPad** (VS Code/Cursor extension) + **xcode-build-server** for SourceKit-LSP autocomplete.
 - **xcodebuild | xcbeautify** + `xcrun simctl` for the headless build/run loop (wrapped in mise tasks).
-- **XcodeBuildMCP** (Sentry-maintained, `.mcp.json`) for Claude Code: builds, simulator control, UI automation; uses AXe under the hood.
+- **XcodeBuildMCP** (Sentry-maintained, routed through `plugbay.toml`): builds, simulator control, UI automation; uses AXe under the hood.
 - **Inject/InjectionIII** for SwiftUI hot reload (debug linker flags already set in project.yml).
 - Xcode 26.3+ ships an official MCP bridge (`xcrun mcpbridge`) worth evaluating.
 

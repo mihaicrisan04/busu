@@ -128,10 +128,11 @@ dir = "{{config_root}}/apps/ios"
 run = "xcodegen generate"
 
 [tasks."ios:build"]
-description = "Build the iOS app for the simulator (no Xcode needed)"
+description = "Regenerate the project and build the iOS app for the simulator (no Xcode needed)"
 dir = "{{config_root}}/apps/ios"
 run = """
-set -o pipefail
+set -eo pipefail
+xcodegen generate --quiet
 UDID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {gsub(/ /, "", $2); print $2; exit}')
 xcodebuild -project Busu.xcodeproj -scheme Busu \
   -destination "id=$UDID" \
@@ -159,7 +160,8 @@ xcodebuild -project Busu.xcodeproj -scheme Busu \
 description = "Build, install and launch on the first available iPhone simulator"
 dir = "{{config_root}}/apps/ios"
 run = """
-set -o pipefail
+set -eo pipefail
+xcodegen generate --quiet
 UDID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {gsub(/ /, "", $2); print $2; exit}')
 xcrun simctl boot "$UDID" 2>/dev/null || true
 open -a Simulator

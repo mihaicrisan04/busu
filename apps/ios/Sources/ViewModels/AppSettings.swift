@@ -20,7 +20,7 @@ enum VehiclePinStyle: String, CaseIterable, Identifiable {
 }
 
 /// App-wide user settings, persisted in `UserDefaults` only. Server sync (keyed
-/// by the Clerk user) returns when auth lands; see clerk-auth-deferred.md.
+/// by the Clerk user) returns when auth lands; see BUSU-10.
 @MainActor
 final class AppSettings: ObservableObject {
     /// Drives every bus marker on the map.

@@ -6,7 +6,7 @@ import SwiftUI
 /// when-in-use prompt (Kavsoft-style: explain the value, then ask). The only
 /// motion is the staggered entrance reveal (fade + small rise + a touch of
 /// blur, one spring) — no looping/decorative animation, per user preference.
-/// Sign-in joins once auth lands (see `clerk-auth.md`). `BusuApp` presents it
+/// Sign-in joins once auth lands (see BUSU-10). `BusuApp` presents it
 /// over the app while `onboarded` is false.
 struct OnboardingView: View {
     var onFinish: () -> Void
