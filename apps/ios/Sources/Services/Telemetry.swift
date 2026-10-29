@@ -50,7 +50,7 @@ enum Telemetry {
             options.sendDefaultPii = false
             options.attachScreenshot = false
             options.attachViewHierarchy = false
-            options.tracesSampleRate = 1.0
+            options.tracesSampleRate = AppConfig.environment == .production ? 0.2 : 1.0
             // the frame-delay hang detector misfired on force-quits and memory
             // pressure (BUSU-IOS-2/-3); MetricKit hang diagnostics replace it
             options.enableAppHangTracking = false
