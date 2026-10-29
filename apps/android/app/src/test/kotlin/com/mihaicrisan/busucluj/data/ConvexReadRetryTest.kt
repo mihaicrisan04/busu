@@ -1,29 +1,35 @@
 package com.mihaicrisan.busucluj.data
 
+import com.mihaicrisan.busucluj.data.convex.ReadKey
 import com.mihaicrisan.busucluj.data.convex.ReadTimeoutException
+import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.convex.retryingDroppedChannel
 import dev.convex.android.ClientException
 import dev.convex.android.ConvexError
 import dev.convex.android.InternalError
 import dev.convex.android.ServerError
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import kotlin.reflect.typeOf
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConvexReadRetryTest {
@@ -133,14 +139,18 @@ class ConvexReadRetryTest {
     }
 
     @Test
-    fun `the heartbeat mutation is never retried`() = runBlocking {
+    fun `the heartbeat mutation is never retried`() = runTest {
         ffi.mutationError = droppedChannel
+        val convex = convexOver(ffi, backgroundScope)
         convex.startHeartbeat()
-        while (ffi.mutations == 0) Thread.sleep(10)
-        // a retry would come 500-625ms later; the next heartbeat only after 60s
-        Thread.sleep(900)
-        convex.stopHeartbeat()
+        runCurrent()
         assertEquals(1, ffi.mutations)
+        // a retry would come 500-625ms later; the next heartbeat only after 60s
+        advanceTimeBy(59_999)
+        assertEquals(1, ffi.mutations)
+        advanceTimeBy(2)
+        assertEquals(2, ffi.mutations)
+        convex.stopHeartbeat()
     }
 
     @Test
@@ -169,14 +179,7 @@ class ConvexReadRetryTest {
 
     @Test
     fun `a read the backend never answers gives up after 30s, without a retry`() = runTest {
-        var freed = false
-        ffi.action("actions:getAllStops") {
-            try {
-                awaitCancellation()
-            } finally {
-                freed = true
-            }
-        }
+        ffi.action("actions:getAllStops") { awaitCancellation() }
         val read = async { runCatching { convex.getAllStops() } }
         advanceTimeBy(29_999)
         runCurrent()
@@ -185,7 +188,6 @@ class ConvexReadRetryTest {
         runCurrent()
         assertTrue(read.isCompleted)
         assertTrue(read.await().exceptionOrNull() is ReadTimeoutException)
-        assertTrue("the pending call is cancelled", freed)
         advanceTimeBy(60_000)
         assertEquals(1, ffi.calls("actions:getAllStops"))
     }
@@ -205,5 +207,70 @@ class ConvexReadRetryTest {
         val error = runCatching { convex.getAllStops() }.exceptionOrNull()
         assertTrue(error is ReadTimeoutException)
         assertTrue(error !is CancellationException)
+    }
+
+    /** Every call to [name] waits on one gate, the way a half-up backend holds every reply. */
+    private fun gated(name: String): CompletableDeferred<String> =
+        CompletableDeferred<String>().also { gate -> ffi.action(name) { gate.await() } }
+
+    @Test
+    fun `a read after a timed out one joins its pending call instead of starting another`() = runTest {
+        val reply = gated("actions:getAllStops")
+        assertTrue(runCatching { convex.getAllStops() }.exceptionOrNull() is ReadTimeoutException)
+        val recovery = async { convex.getAllStops() }
+        runCurrent()
+        reply.complete("[${stopJson(1)}]")
+        assertEquals(1, recovery.await().single().stopId)
+        assertEquals(1, ffi.calls("actions:getAllStops"))
+    }
+
+    @Test
+    fun `cancelling a caller leaves the shared call running for the next one`() = runTest {
+        val reply = gated("actions:getAllStops")
+        val first = launch { convex.getAllStops() }
+        runCurrent()
+        first.cancel()
+        val second = async { convex.getAllStops() }
+        runCurrent()
+        reply.complete("[${stopJson(1)}]")
+        assertEquals(1, second.await().single().stopId)
+        assertEquals(1, ffi.calls("actions:getAllStops"))
+    }
+
+    @Test
+    fun `a completed read lets the next one start a new call`() = runTest {
+        convex.getAllStops()
+        convex.getAllStops()
+        assertEquals(2, ffi.calls("actions:getAllStops"))
+    }
+
+    @Test
+    fun `a failed read lets the retry start a new call`() = runTest {
+        failing("actions:getAllStops", times = 1)
+        convex.getAllStops()
+        assertEquals(2, ffi.calls("actions:getAllStops"))
+    }
+
+    @Test
+    fun `only the same read shares a call`() = runTest {
+        val reply = gated("actions:getRouteSchedule")
+        val reads = listOf("1", "1", "2").map { async { convex.getRouteSchedule(it) } }
+        runCurrent()
+        reply.complete("[]")
+        reads.awaitAll()
+        assertEquals(2, ffi.calls("actions:getRouteSchedule"))
+    }
+
+    @Test
+    fun `args order doesn't change which read it is`() {
+        val type = typeOf<List<PlainStop>>()
+        assertEquals(
+            ReadKey("actions:getRouteBundle", linkedMapOf("routeId" to 1.0, "includeShapes" to true), type),
+            ReadKey("actions:getRouteBundle", linkedMapOf("includeShapes" to true, "routeId" to 1.0), type),
+        )
+        assertNotEquals(
+            ReadKey("actions:getRouteBundle", mapOf("routeId" to 1.0), type),
+            ReadKey("actions:getRouteBundle", mapOf("routeId" to 1.0), typeOf<RouteBundle?>()),
+        )
     }
 }

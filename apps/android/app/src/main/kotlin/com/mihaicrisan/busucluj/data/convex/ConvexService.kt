@@ -12,6 +12,7 @@ import dev.convex.android.ConvexClient
 import dev.convex.android.InternalError
 import dev.convex.android.WebSocketState
 import kotlin.random.Random
+import kotlin.reflect.typeOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +70,7 @@ internal fun <T> Flow<T>.decodeFailuresAsErrors(): Flow<T> = catch { e ->
     }
 }
 
-/** Cancelling the await frees the native future, so the caller moves on and the reply is dropped. */
+/** The caller moves on; the call it waited for keeps running and its reply is dropped. */
 private suspend fun <T> withReadDeadline(operation: suspend () -> T): T =
     try {
         withTimeout(READ_DEADLINE_MS) { operation() }
@@ -82,9 +83,12 @@ private suspend fun <T> withReadDeadline(operation: suspend () -> T): T =
  * numeric args go over the wire as [Double] — a Kotlin Int/Long would encode as
  * a Convex int64 and fail `v.number()` validation.
  */
-class ConvexService(private val client: ConvexClient = ConvexClient(BuildConfig.CONVEX_URL)) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+class ConvexService(
+    private val client: ConvexClient = ConvexClient(BuildConfig.CONVEX_URL),
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+) {
     private var heartbeatJob: Job? = null
+    private val inFlight = InFlightReads(scope)
 
     /** The client's live socket state; it starts out CONNECTING. */
     val webSocketState: StateFlow<WebSocketState> get() = client.webSocketStateFlow
@@ -102,8 +106,13 @@ class ConvexService(private val client: ConvexClient = ConvexClient(BuildConfig.
 
     /** Every action below is a read-only `runQuery` wrapper, so a call that lost
      *  its channel is safe to repeat. Mutations never come through here. */
-    private suspend inline fun <reified T> read(name: String, args: Map<String, Any?>? = null): T =
-        retryingDroppedChannel { withReadDeadline { client.action<T>(name, args) } }
+    private suspend inline fun <reified T> read(name: String, args: Map<String, Any?>? = null): T {
+        val key = ReadKey(name, args.orEmpty(), typeOf<T>())
+        return retryingDroppedChannel {
+            val call = inFlight.call(key) { client.action<T>(name, args) }
+            withReadDeadline { call.await() }
+        }
+    }
 
     suspend fun getAllRoutes(): List<PlainRoute> = read("actions:getAllRoutes")
 

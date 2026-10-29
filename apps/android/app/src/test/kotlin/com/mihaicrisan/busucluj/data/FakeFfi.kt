@@ -10,6 +10,8 @@ import dev.convex.android.QuerySubscriber
 import dev.convex.android.SubscriptionHandle
 import dev.convex.android.WebSocketState
 import dev.convex.android.WebSocketStateSubscriber
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * The Convex FFI boundary, scripted per function name. The real [ConvexClient]
@@ -69,8 +71,9 @@ class FakeFfi : MobileConvexClientInterface {
 
 val droppedChannel get() = ClientException.InternalException("channel closed")
 
-fun convexOver(ffi: FakeFfi) = ConvexService(
+fun convexOver(ffi: FakeFfi, scope: CoroutineScope = CoroutineScope(SupervisorJob())) = ConvexService(
     ConvexClient("https://unused.invalid", { _, _, socket -> ffi.also { it.socket = socket } }),
+    scope,
 )
 
 fun routeJson(id: Int, shortName: String = "$id") =
