@@ -79,7 +79,7 @@ enum Telemetry {
     static func category(of error: Error) -> Category {
         switch error {
         case is DecodingError, is EncodingError: .decode
-        case ClientError.InternalError: .transport
+        case ClientError.InternalError, is ConvexService.ReadTimedOut: .transport
         case is ClientError: .server
         case is URLError: .transport
         default: .storage

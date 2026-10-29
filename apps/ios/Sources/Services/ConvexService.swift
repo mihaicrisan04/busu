@@ -31,7 +31,55 @@ final class ConvexService: ConvexReading {
     /// Every action the app calls is a read-only `runQuery` wrapper, so a call
     /// that lost its channel is safe to repeat. Mutations never come through here.
     func read<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]) async throws -> T {
-        try await Self.retryingDroppedChannel { try await client.action(name, with: args) }
+        try await Self.retryingDroppedChannel {
+            try await Self.withDeadline(Self.readDeadline) { [client] in
+                try await client.action(name, with: args)
+            }
+        }
+    }
+
+    /// Generous enough for the largest read on a slow cellular link.
+    static let readDeadline = Duration.seconds(30)
+
+    struct ReadTimedOut: Error {}
+
+    /// ConvexMobile can't cancel a call and waits as long as the socket lives for
+    /// an answer a struggling backend may never send. Past the deadline the
+    /// caller moves on; the call finishes in the background and its result is dropped.
+    static func withDeadline<T>(
+        _ deadline: Duration,
+        _ operation: @escaping () async throws -> T
+    ) async throws -> T {
+        let outcome = Outcome<T>()
+        return try await withCheckedThrowingContinuation { continuation in
+            outcome.continuation = continuation
+            let timer = Task {
+                try await Task.sleep(for: deadline)
+                outcome.finish(.failure(ReadTimedOut()))
+            }
+            Task {
+                do {
+                    try await outcome.finish(.success(operation()))
+                } catch {
+                    outcome.finish(.failure(error))
+                }
+                timer.cancel()
+            }
+        }
+    }
+
+    /// Resumes the caller once, with whichever of the call and the deadline lands first.
+    private final class Outcome<T>: @unchecked Sendable {
+        private let lock = NSLock()
+        var continuation: CheckedContinuation<T, Error>?
+
+        func finish(_ result: Result<T, Error>) {
+            lock.lock()
+            let pending = continuation
+            continuation = nil
+            lock.unlock()
+            pending?.resume(with: result)
+        }
     }
 
     /// Up to three attempts, retrying only the dropped channel ConvexMobile throws

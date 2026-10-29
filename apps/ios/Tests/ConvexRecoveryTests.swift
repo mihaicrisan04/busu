@@ -1,6 +1,7 @@
 import Combine
 import ConvexMobile
 import Foundation
+import os
 import SwiftData
 import Testing
 @testable import Busu
@@ -13,10 +14,13 @@ private final class PendingReads: ConvexReading {
     /// Answered on the spot instead of pending.
     var immediate: [String: Result<String, Error>] = [:]
     private var pending: [(name: String, continuation: CheckedContinuation<String, Error>)] = []
+    /// Stands in for `ConvexService.readDeadline`.
+    var deadline = Duration.seconds(5)
 
     nonisolated func read<T: Decodable>(_ name: String, with _: [String: ConvexEncodable?]) async throws -> T {
-        try await ConvexService.retryingDroppedChannel(delays: [.zero, .zero]) {
-            let json = try await attempt(name)
+        let deadline = await deadline
+        return try await ConvexService.retryingDroppedChannel(delays: [.zero, .zero]) {
+            let json = try await ConvexService.withDeadline(deadline) { try await self.attempt(name) }
             return try JSONDecoder().decode(T.self, from: Data(json.utf8))
         }
     }
@@ -147,6 +151,29 @@ struct ConvexRecoveryTests {
         #expect(captures.contexts == ["stops.fetchAll"])
     }
 
+    @Test func anUnansweredReadFailsAtTheDeadlineAndRecoversLater() async {
+        reads.deadline = .milliseconds(30)
+        await repository.loadAllStops()
+
+        #expect(repository.stopsLoad.state == .failed)
+        #expect(reads.count("actions:getAllStops") == 1) // a timeout isn't retried into the same backend
+        #expect(captures.contexts == ["stops.fetchAll"])
+
+        // the abandoned call answering late changes nothing
+        await reads.answer("actions:getAllStops", with: .success(stopsJSON))
+        try? await Task.sleep(for: .milliseconds(20))
+        #expect(repository.allStops.isEmpty)
+        #expect(repository.stopsLoad.state == .failed)
+
+        reads.deadline = .seconds(5)
+        let recovery = Task { await repository.recover() }
+        await reads.answer("actions:getAllStops", with: .success(stopsJSON))
+        reads.answerAll("actions:getAllRoutes", with: .success("[]"))
+        await recovery.value
+        #expect(repository.stopsLoad.state == .loaded)
+        #expect(repository.allStops.map(\.stopId) == [1])
+    }
+
     @Test func droppedChannelIsRecognisedWhateverWrapsIt() {
         #expect(ConvexService.isDroppedChannel(ClientError.InternalError(msg: "channel closed")))
         #expect(ConvexService.isDroppedChannel(ClientError.InternalError(msg: "UniFFI.ClientError.InternalError(msg: \"channel closed\")")))
@@ -268,10 +295,37 @@ struct ConvexRecoveryTests {
     }
 }
 
+struct ReadDeadlineTests {
+    @Test func aFastCallKeepsItsResultAndError() async throws {
+        let value = try await ConvexService.withDeadline(.seconds(5)) { 42 }
+        #expect(value == 42)
+        await #expect(throws: URLError.self) {
+            try await ConvexService.withDeadline(.seconds(5)) { () async throws -> Int in throw URLError(.timedOut) }
+        }
+    }
+
+    @Test func aCallPastTheDeadlineThrowsAndItsLateAnswerIsDropped() async throws {
+        let finished = OSAllocatedUnfairLock(initialState: false)
+        let started = ContinuousClock.now
+        await #expect(throws: ConvexService.ReadTimedOut.self) {
+            try await ConvexService.withDeadline(.milliseconds(30)) { () async throws -> Int in
+                try await Task.sleep(for: .milliseconds(150))
+                finished.withLock { $0 = true }
+                return 1
+            }
+        }
+        #expect(ContinuousClock.now - started < .milliseconds(140))
+        // the abandoned call still runs to the end without resuming anyone twice
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(finished.withLock { $0 })
+    }
+}
+
 struct TelemetryCategoryTests {
     @Test func transportOutagesDontShareASlotWithRealBugs() {
         #expect(Telemetry.category(of: ClientError.InternalError(msg: "channel closed")) == .transport)
         #expect(Telemetry.category(of: URLError(.timedOut)) == .transport)
+        #expect(Telemetry.category(of: ConvexService.ReadTimedOut()) == .transport)
         #expect(Telemetry.category(of: ClientError.ServerError(msg: "Server Error")) == .server)
         #expect(Telemetry.category(of: DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: ""))) == .decode)
     }
