@@ -1,0 +1,10 @@
+[Unit]
+Description=Busu prod Convex backup, nightly away from the 03:37/04:00 UTC sync jobs
+
+[Timer]
+OnCalendar=*-*-* 01:30 UTC
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

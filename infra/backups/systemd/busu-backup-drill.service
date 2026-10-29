@@ -1,0 +1,10 @@
+[Unit]
+Description=Busu backups: restore drill from R2 into a throwaway Convex backend
+OnFailure=mihais-box-failed@%n.service
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/busu-backup/busu-backup drill

@@ -1,0 +1,9 @@
+[Unit]
+Description=Busu backups monthly restore drill
+
+[Timer]
+OnCalendar=*-*-02 02:30 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
