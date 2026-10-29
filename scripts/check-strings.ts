@@ -7,6 +7,7 @@ import { strings as landingStrings } from "../apps/landing/src/i18n";
 type Localization = {
   stringUnit?: { state?: string; value?: string };
   variations?: Record<string, Record<string, Localization>>;
+  substitutions?: Record<string, Localization>;
 };
 type CatalogEntry = {
   shouldTranslate?: boolean;
@@ -26,10 +27,18 @@ function reportMissing(
 
 function isTranslated(localization: Localization | undefined): boolean {
   if (!localization) return false;
+  const substitutionsTranslated = Object.values(
+    localization.substitutions ?? {},
+  ).every(isTranslated);
   if (localization.stringUnit)
-    return localization.stringUnit.state === "translated";
-  return Object.values(localization.variations ?? {}).every((cases) =>
-    Object.values(cases).every(isTranslated),
+    return (
+      localization.stringUnit.state === "translated" && substitutionsTranslated
+    );
+  return (
+    substitutionsTranslated &&
+    Object.values(localization.variations ?? {}).every((cases) =>
+      Object.values(cases).every(isTranslated),
+    )
   );
 }
 

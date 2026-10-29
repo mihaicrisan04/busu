@@ -4,6 +4,7 @@ import Testing
 
 struct CountdownTests {
     @Test(arguments: [
+        (0, "minute"),
         (1, "minut"),
         (2, "minute"),
         (19, "minute"),
@@ -15,7 +16,7 @@ struct CountdownTests {
         #expect(Countdown.unit(minutes, locale: Locale(identifier: "ro")) == expected)
     }
 
-    @Test(arguments: [(1, "minute"), (2, "minutes"), (20, "minutes")])
+    @Test(arguments: [(0, "minutes"), (1, "minute"), (2, "minutes"), (20, "minutes")])
     func englishUnit(minutes: Int, expected: String) {
         #expect(Countdown.unit(minutes, locale: Locale(identifier: "en")) == expected)
     }

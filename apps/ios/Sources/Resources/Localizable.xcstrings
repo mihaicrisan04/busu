@@ -99,6 +99,7 @@
       }
     },
     "%lld minutes unit" : {
+      "comment" : "Unit only, the number renders separately. Xcode rejects plural variations without the number, hence the substitution.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
