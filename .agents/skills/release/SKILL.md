@@ -55,7 +55,7 @@ QA the merge commit of the release PR:
 
 - **iPhone:** `mise run ios:device` (Debug, so the Developer tools are there);
 - **Android:** `mise run android:emulator` + `android:run`;
-- **TestFlight:** the nightly build of that commit (`ios-testflight.yml`; What to Test lists the commits since the last tag) is the binary the tag will ship, so check it on the phone as well. The nightly skips commits that leave `apps/ios`, `releases/` and `mise.toml` alone, so after a fix elsewhere the tag archives a fresh build of the same source; run `gh workflow run ios-testflight.yml` (also the way to get it now instead of overnight) if the tag should reuse the exact build you tested;
+- **TestFlight:** start the QA build as soon as the release PR merges: `gh workflow run ios-testflight.yml --ref main`. It takes about 11–20 min, mostly Apple's processing, and What to Test lists the commits since the last tag. Check that its `headSha` (`gh run list --workflow ios-testflight.yml --limit 1 --json databaseId,status,headSha`) is the merge commit; if `main` moved on, QA and tag that newer commit instead. This build is the binary the tag will ship (the tag reuses it), so check it on the phone as well. The scheduled run is weekly (Mondays, only when iOS changed), so never count on it for QA. After a fix, start a new QA build of the new merge commit;
 - tick the checklist in the `Release x.y.0` issue, the App Review traps below included.
 
 **App Review traps** (iOS, on the TestFlight build; reviewers are far from Cluj, on IPv6-only Wi-Fi, often on an iPad):
@@ -79,7 +79,7 @@ git push origin vx.y.0 release/x.y
 gh release create vx.y.0 --verify-tag --title "Busu x.y.0" --notes "$(mise run -q release:notes x.y.0 github)" --generate-notes
 ```
 
-Then move `main` to the next version straight away, so builds from `main` (nightly TestFlight included) never land on a version App Store Connect has closed:
+Then move `main` to the next version straight away, so builds from `main` (the weekly and on-demand TestFlight builds included) never land on a version App Store Connect has closed:
 
 ```bash
 mise run release:bump x.(y+1).0   # on a branch from origin/main
@@ -100,7 +100,7 @@ gh run list --workflow backend-deploy.yml --limit 3 --json databaseId,status,eve
 
 ## 6. Builds from the tag
 
-- **iOS** happens on its own: pushing the tag in step 4 starts `ios-testflight.yml` on GitHub's `xcode-27` runner. It checks the tag matches `MARKETING_VERSION`, then reuses the nightly's build of that commit or archives and uploads one (build number = commit count, dSYMs to Sentry). It waits for Apple's processing and sets What to Test from `releases/x.y.0.yml`. Find its run by the tag, not "latest" (nightly and manual runs share the workflow): `gh run list --workflow ios-testflight.yml --branch vx.y.0 --json databaseId,status,headSha`, then check `gh run view <id>` against the tag's SHA.
+- **iOS** happens on its own: pushing the tag in step 4 starts `ios-testflight.yml` on GitHub's `xcode-27` runner. It checks the tag matches `MARKETING_VERSION`, then reuses the QA build of that commit from step 3 or archives and uploads one (build number = commit count, dSYMs to Sentry). It waits for Apple's processing and sets What to Test from `releases/x.y.0.yml`. Find its run by the tag, not "latest" (weekly and manual runs share the workflow): `gh run list --workflow ios-testflight.yml --branch vx.y.0 --json databaseId,status,headSha`, then check `gh run view <id>` against the tag's SHA.
   - **Fallback**, if the workflow can't upload (a GitHub outage, an expired signing secret): in a worktree of the tag under `~/.t3/worktrees/busu-cluj/` (never `/tmp`, worktrees there get deleted mid-archive), run `mise run worktree:setup && mise run release:upload`.
   - "Invalid Signature" means the Apple Distribution identity is missing (on CI: the `APPLE_DISTRIBUTION_P12` secret of the `testflight` environment): cloud-managed signing breaks on the "Ş" in the certificate name. `security find-identity -v -p codesigning` must list a local "Apple Distribution: MIHAI DAN CRIŞAN (QJLTVSB2G4)"; if not, create one in Xcode → Settings → Accounts → Manage Certificates → + Apple Distribution.
   - "No profiles for 'com.mihaicrisan.busucluj'" on CI means the `APP_STORE_PROFILE` secret is stale (new capability, renewed certificate; both expire 2027-10-23). Archive once locally so Xcode refreshes "iOS Team Store Provisioning Profile: com.mihaicrisan.busucluj" in `~/Library/Developer/Xcode/UserData/Provisioning Profiles`, then `base64 -i <file> | gh secret set APP_STORE_PROFILE --env testflight`. A renewed certificate also needs a new `APPLE_DISTRIBUTION_P12` (1Password: "Busu CI: Apple Distribution p12").
