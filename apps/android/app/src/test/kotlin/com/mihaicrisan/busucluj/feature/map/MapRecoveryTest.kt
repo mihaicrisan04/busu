@@ -8,9 +8,11 @@ import com.mihaicrisan.busucluj.data.FakeBackend
 import com.mihaicrisan.busucluj.data.bundleJson
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
+import com.mihaicrisan.busucluj.data.local.ShapeCacheMetadata
 import com.mihaicrisan.busucluj.data.localRoute
 import com.mihaicrisan.busucluj.data.scheduleJson
 import com.mihaicrisan.busucluj.data.stopRoutesJson
+import com.mihaicrisan.busucluj.data.tripShapeJson
 import dev.convex.android.ClientException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -138,6 +140,36 @@ class MapRecoveryTest {
         runCurrent()
         assertEquals(1, vm.state.value.schedule.size)
         assertEquals(1, backend.initialBundleCalls())
+    }
+
+    @Test
+    fun `a failed shape refetch draws the polylines on recovery, keeping what loaded`() = runTest {
+        val (backend, vm) = mapOver(Outage())
+        // the guessed shape ids are cached and fresh, but the line now runs on shapes the cache lacks
+        listOf("1_0", "1_1").forEach { backend.shapeDao.metadata[it] = ShapeCacheMetadata(it, backend.now, pointCount = 3) }
+        var shapesDown = true
+        backend.ffi.action(bundles) { args ->
+            val withPoints = args.getValue("includeShapes") == "true"
+            if (withPoints && shapesDown) throw down
+            val shapes = (0..1).map { tripShapeJson(1, it, shapeId = "1_${it}b", points = if (withPoints) 3 else 0) }
+            bundleJson(1, activeDirection = 0, stopIds = listOf(10, 11), shapes = shapes)
+        }
+        vm.selectFavorite(favorite(1))
+        runCurrent()
+        vm.selectDirection(1)
+        assertEquals(listOf(10, 11), vm.state.value.routeStops.map { it.stopId })
+        assertEquals(listOf(0, 0), vm.state.value.routeShapes.map { it.coordinates.size })
+
+        shapesDown = false
+        val calls = backend.ffi.callArgs.size
+        backend.repository.recover()
+        runCurrent()
+        val shapes = vm.state.value.routeShapes
+        assertEquals(listOf(3, 3), shapes.map { it.coordinates.size })
+        assertEquals("the direction on show stays", 1, shapes.single { it.isActive }.directionId)
+        assertEquals(listOf(10, 11), vm.state.value.routeStops.map { it.stopId })
+        val bundleCalls = backend.ffi.callArgs.drop(calls).filter { it.first == bundles }
+        assertEquals(listOf("true"), bundleCalls.map { it.second.getValue("includeShapes") })
     }
 
     @Test

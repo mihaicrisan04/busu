@@ -130,6 +130,7 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
 
     /** Parts of the selected line that failed to load — recovery reruns just those. */
     private var scheduleFailed = false
+    private var shapesFailed = false
     private var stopRoutesFailed = false
 
     /** Set by [selectLine]: frame the whole polyline once the shape loads
@@ -299,6 +300,7 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
             _sheetOpenRequests.trySend(opening)
         }
         scheduleFailed = false
+        shapesFailed = false
         stopRoutesFailed = false
         loadJob = viewModelScope.launch {
             val schedule = launch { loadSchedule(selection) }
@@ -315,13 +317,19 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
         val selection = _state.value.selection ?: return
         if (loadJob?.isActive == true) return
         val bundle = _state.value.bundle
-        val failed = bundle == null || scheduleFailed || stopRoutesFailed || missingDirections(selection, bundle).isNotEmpty()
+        val failed = bundle == null || scheduleFailed || shapesFailed || stopRoutesFailed ||
+            missingDirections(selection, bundle).isNotEmpty()
         if (!failed) return
         if (bundle == null) _state.update { it.copy(isLoadingDetails = true) }
         loadJob = viewModelScope.launch {
             coroutineScope {
                 if (scheduleFailed) launch { loadSchedule(selection) }
-                if (bundle == null) loadDetails(selection) else loadOtherDirections(selection, bundle)
+                if (bundle == null) {
+                    loadDetails(selection)
+                } else {
+                    if (shapesFailed) launch { reloadShapes(selection) }
+                    loadOtherDirections(selection, bundle)
+                }
             }
             updateIfCurrent(selection) { it.copy(isLoadingDetails = false) }
             loadStopRoutes(selection)
@@ -354,7 +362,7 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
         // the probe guessed wrong shapeIds: points were skipped but are not
         // cached either, so refetch once with points
         if (!includePoints && shapes.any { it.coordinates.isEmpty() }) {
-            repository.fetchRouteBundle(selection.routeId, selection.tripId, includeShapes = true)?.let {
+            fetchWithShapes(selection)?.let {
                 bundle = it
                 shapes = resolveShapes(it)
             }
@@ -381,6 +389,23 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
         }
 
         loadOtherDirections(selection, bundle)
+    }
+
+    /** The bundle again, with the points the cache doesn't have. A failure is
+     *  remembered so recovery can still draw the polyline. */
+    private suspend fun fetchWithShapes(selection: RouteSelection): RouteBundle? {
+        val bundle = repository.fetchRouteBundle(selection.routeId, selection.tripId, includeShapes = true)
+        if (_state.value.selection == selection) shapesFailed = bundle == null
+        return bundle
+    }
+
+    /** Recovery: only the polylines, keeping the stops and the direction on show. */
+    private suspend fun reloadShapes(selection: RouteSelection) {
+        val shapes = resolveShapes(fetchWithShapes(selection) ?: return)
+        updateIfCurrent(selection) { current ->
+            val shown = current.routeShapes.firstOrNull { it.isActive }?.directionId
+            current.copy(routeShapes = if (shown == null) shapes else shapes.map { it.copy(isActive = it.directionId == shown) })
+        }
     }
 
     /** Route view only: the other directions' stops, so the sheet can page between them. */

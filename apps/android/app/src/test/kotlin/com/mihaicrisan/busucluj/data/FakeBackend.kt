@@ -18,9 +18,10 @@ class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L) {
     val ffi = FakeFfi()
     val routeDao = FakeRouteDao()
     val scheduleDao = FakeScheduleDao()
+    val shapeDao = FakeShapeDao()
     val reports = mutableListOf<Pair<Throwable, String>>()
     val convex = convexOver(ffi)
-    val sync = SyncManager(routeDao, FakeShapeDao(), scheduleDao, FakePrefs(), now = { now })
+    val sync = SyncManager(routeDao, shapeDao, scheduleDao, FakePrefs(), now = { now })
     private val reporter = ErrorReporter(isEnabled = { true }) { error, context, _ -> reports += error to context }
     val repository = TransitDataRepository(convex, sync, scope, reporter::report)
 
@@ -74,15 +75,24 @@ class FakeScheduleDao : ScheduleDao {
 }
 
 class FakeShapeDao : ShapeDao {
-    override suspend fun points(shapeId: String) = emptyList<LocalShape>()
+    var points = listOf<LocalShape>()
+    val metadata = mutableMapOf<String, ShapeCacheMetadata>()
 
-    override suspend fun metadata(shapeIds: List<String>) = emptyList<ShapeCacheMetadata>()
+    override suspend fun points(shapeId: String) = points.filter { it.shapeId == shapeId }.sortedBy { it.sequence }
 
-    override suspend fun deletePoints(shapeId: String) = Unit
+    override suspend fun metadata(shapeIds: List<String>) = shapeIds.mapNotNull(metadata::get)
 
-    override suspend fun insertPoints(points: List<LocalShape>) = Unit
+    override suspend fun deletePoints(shapeId: String) {
+        points = points.filter { it.shapeId != shapeId }
+    }
 
-    override suspend fun upsertMetadata(metadata: ShapeCacheMetadata) = Unit
+    override suspend fun insertPoints(points: List<LocalShape>) {
+        this.points += points
+    }
+
+    override suspend fun upsertMetadata(metadata: ShapeCacheMetadata) {
+        this.metadata[metadata.shapeId] = metadata
+    }
 }
 
 /** Only what the schedule-cache version check touches; already on the current

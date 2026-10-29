@@ -88,11 +88,11 @@ fun tripJson(routeId: Int, direction: Int) =
     """{"_id":"t$direction","routeId":$routeId.0,"tripId":"trip-$direction","tripHeadsign":"H$direction","directionId":$direction.0,"shapeId":"${routeId}_$direction"}"""
 
 /** A bundle running both directions, with [stopIds] for the active (or first) one. */
-fun bundleJson(routeId: Int, activeDirection: Int?, stopIds: List<Int>) = """
+fun bundleJson(routeId: Int, activeDirection: Int?, stopIds: List<Int>, shapes: List<String> = emptyList()) = """
     {"route":${routeJson(routeId)},
      "trips":[${tripJson(routeId, 0)},${tripJson(routeId, 1)}],
      ${activeDirection?.let { "\"activeTrip\":${tripJson(routeId, it)}," }.orEmpty()}
-     "shapes":[],
+     "shapes":${shapes.joinToString(",", "[", "]")},
      "stops":[${stopIds.mapIndexed { i, id -> stopWithTimeJson(id, i) }.joinToString(",")}]}
 """.trimIndent()
 
@@ -103,3 +103,11 @@ fun scheduleJson(shortName: String, serviceDay: String, departures: List<String>
 
 fun stopRoutesJson(stopIds: List<Int>) =
     stopIds.joinToString(",", "[", "]") { """{"stopId":$it.0,"routes":[{"routeId":9.0,"routeShortName":"9","routeType":3.0}]}""" }
+
+/** One direction's polyline under [shapeId], with [points] points (none when the bundle skipped them). */
+fun tripShapeJson(routeId: Int, direction: Int, shapeId: String, points: Int) =
+    """{"tripId":"trip-$direction","directionId":$direction.0,"shapeId":"$shapeId","points":[${
+        (0 until points).joinToString(",") {
+            """{"_id":"p$shapeId-$it","shapeId":"$shapeId","shapePtLat":46.7$it,"shapePtLon":23.5$it,"shapePtSequence":$it.0}"""
+        }
+    }]}"""
