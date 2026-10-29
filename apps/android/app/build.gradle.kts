@@ -96,6 +96,13 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+
+    // the in-app language picker needs every locale installed, not just the device's
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
 }
 
 room {
