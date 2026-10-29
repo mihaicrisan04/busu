@@ -185,6 +185,8 @@ final class TransitDataRepository: ObservableObject {
             }
             do {
                 let fetched: [PlainRoute] = try await reader.read("actions:getAllRoutes")
+                // an empty feed keeps the cache and stays retryable
+                guard !fetched.isEmpty else { return false }
                 try await syncManager.storeRoutes(fetched)
                 await refreshLocalRoutes()
                 return true

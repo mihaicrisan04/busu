@@ -100,11 +100,13 @@ final class MapViewModel: ObservableObject {
 
     private weak var repository: TransitDataRepository?
     private var loadTask: Task<Void, Never>?
+    private var retryTask: Task<Void, Never>?
     /// Set by `selectLine` — fit the region to the full route shape when it
     /// loads, even if the line has live vehicles.
     private var fitToShapeOnLoad = false
-    /// The selected line's connections lookup failed — recovery reruns just that.
+    /// Parts of the selected line that failed to load — recovery reruns just those.
     private(set) var stopRoutesFailed = false
+    private(set) var scheduleFailed = false
     /// The stop the sheet is viewing — kept whole (not just the id) so a detent
     /// change can re-centre on it without a lookup.
     private var focusedStop: PlainStopWithTime?
@@ -216,6 +218,8 @@ final class MapViewModel: ObservableObject {
 
     func clearSelection() {
         loadTask?.cancel()
+        retryTask?.cancel()
+        retryTask = nil
         selection = nil
         bundle = nil
         routeShapes = []
@@ -227,18 +231,37 @@ final class MapViewModel: ObservableObject {
         focusedStop = nil
         isLoadingDetails = false
         stopRoutesFailed = false
+        scheduleFailed = false
     }
 
-    /// Recovery: rerun the selected line's loads that failed, in place.
+    /// Recovery: rerun the selected line's loads that failed, in place, keeping
+    /// whatever already loaded on screen.
     func retryFailedLoads() {
-        guard let selection, !isLoadingDetails else { return }
-        if bundle == nil {
+        guard let selection, !isLoadingDetails, retryTask == nil else { return }
+        guard let bundle else {
             let fitToShape = fitToShapeOnLoad
             select(selection)
             fitToShapeOnLoad = fitToShape
-        } else if stopRoutesFailed {
-            stopRoutesFailed = false
-            loadTask = Task { await loadStopRoutes(for: selection) }
+            return
+        }
+        let retrySchedule = scheduleFailed
+        let retryDirections = !missingDirections(of: bundle, for: selection).isEmpty
+        let retryConnections = stopRoutesFailed || retryDirections
+        guard retrySchedule || retryConnections else { return }
+        retryTask = Task {
+            if retrySchedule {
+                await loadSchedule(for: selection)
+            }
+            if retryDirections {
+                await loadOtherDirections(of: bundle, for: selection)
+            }
+            if retryConnections {
+                await loadStopRoutes(for: selection)
+            }
+            // a cancelled retry was already replaced by a new selection
+            if !Task.isCancelled {
+                retryTask = nil
+            }
         }
     }
 
@@ -246,6 +269,8 @@ final class MapViewModel: ObservableObject {
 
     private func select(_ newSelection: RouteSelection) {
         loadTask?.cancel()
+        retryTask?.cancel()
+        retryTask = nil
         fitToShapeOnLoad = false
         // each newly opened line/bus starts at medium ("view on map" lowers it
         // after); re-selecting the same line keeps the user's detent
@@ -263,6 +288,7 @@ final class MapViewModel: ObservableObject {
         focusedStop = nil
         isLoadingDetails = true
         stopRoutesFailed = false
+        scheduleFailed = false
 
         loadTask = Task {
             async let scheduleLoad: Void = loadSchedule(for: newSelection)
@@ -288,6 +314,7 @@ final class MapViewModel: ObservableObject {
         let rows = await repository.fetchRouteSchedule(routeShortName: selection.shortName)
         if isCurrent(selection) {
             schedule = rows ?? []
+            scheduleFailed = rows == nil
         }
     }
 
@@ -340,15 +367,23 @@ final class MapViewModel: ObservableObject {
             fitToShapeOnLoad = false
         }
 
-        // route view (no specific bus): preload the other directions' stops so the
-        // sheet can page between them
-        if selection.tappedVehicleId == nil {
-            for trip in bundle.trips where directionStops[trip.directionId] == nil {
-                guard let other = await repository.fetchRouteBundle(
-                    routeId: selection.routeId, tripId: trip.tripId, includeShapes: false
-                ), isCurrent(selection) else { continue }
-                directionStops[trip.directionId] = other.stops
-            }
+        await loadOtherDirections(of: bundle, for: selection)
+    }
+
+    /// Route view (no specific bus) preloads the other directions' stops so the
+    /// sheet can page between them.
+    private func missingDirections(of bundle: RouteBundle, for selection: RouteSelection) -> [PlainTrip] {
+        guard selection.tappedVehicleId == nil else { return [] }
+        return bundle.trips.filter { directionStops[$0.directionId] == nil }
+    }
+
+    private func loadOtherDirections(of bundle: RouteBundle, for selection: RouteSelection) async {
+        guard let repository else { return }
+        for trip in missingDirections(of: bundle, for: selection) {
+            guard let other = await repository.fetchRouteBundle(
+                routeId: selection.routeId, tripId: trip.tripId, includeShapes: false
+            ), isCurrent(selection) else { continue }
+            directionStops[trip.directionId] = other.stops
         }
     }
 
@@ -360,10 +395,9 @@ final class MapViewModel: ObservableObject {
         guard !stopIds.isEmpty else { return }
         let connections = await repository.fetchStopRoutes(stopIds: Array(stopIds))
         guard isCurrent(selection) else { return }
+        stopRoutesFailed = connections == nil
         if let connections {
             stopRoutes = connections
-        } else {
-            stopRoutesFailed = true
         }
     }
 

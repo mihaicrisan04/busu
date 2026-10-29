@@ -73,6 +73,10 @@ private let routeJSON = #"{"_id":"r1","routeId":1,"agencyId":2,"routeShortName":
 private let tripJSON = #"{"_id":"t1","routeId":1,"tripId":"1_0","tripHeadsign":"Unirii","directionId":0,"shapeId":"1_0"}"#
 private let stopJSON = #"{"_id":"st1","stopId":1,"stopName":"Piața Unirii","stopLat":46.77,"stopLon":23.59,"sequence":1}"#
 private let bundleJSON = #"{"route":\#(routeJSON),"trips":[\#(tripJSON)],"activeTrip":\#(tripJSON),"shapes":[],"stops":[\#(stopJSON)]}"#
+private let returnTripJSON = #"{"_id":"t2","routeId":1,"tripId":"1_1","tripHeadsign":"Bucium","directionId":1,"shapeId":"1_1"}"#
+private let twoWayBundleJSON = #"{"route":\#(routeJSON),"trips":[\#(tripJSON),\#(returnTripJSON)],"activeTrip":\#(tripJSON),"shapes":[],"stops":[\#(stopJSON)]}"#
+private let returnStopJSON = #"{"_id":"st2","stopId":2,"stopName":"Bucium","stopLat":46.74,"stopLon":23.62,"sequence":1}"#
+private let returnBundleJSON = #"{"route":\#(routeJSON),"trips":[\#(tripJSON),\#(returnTripJSON)],"activeTrip":\#(returnTripJSON),"shapes":[],"stops":[\#(returnStopJSON)]}"#
 
 private func connectionsJSON(routeId: Int) -> String {
     #"[{"stopId":1,"routes":[{"routeId":\#(routeId),"routeShortName":"\#(routeId)","routeType":3}]}]"#
@@ -268,6 +272,46 @@ struct ConvexRecoveryTests {
         #expect(map.stopRoutes[1]?.map(\.routeId) == [2])
     }
 
+    @Test func anEmptyRouteFeedStaysRetryable() async {
+        reads.immediate["actions:getAllRoutes"] = .success("[]")
+        await repository.loadRoutes()
+        #expect(repository.routesLoad.state == .failed)
+        #expect(captures.contexts.isEmpty)
+
+        reads.immediate["actions:getAllRoutes"] = .success("[\(routeJSON)]")
+        await repository.loadRoutes()
+        #expect(repository.routesLoad.state == .loaded)
+        #expect(repository.routes.map(\.routeId) == [1])
+    }
+
+    @Test func mapRecoveryRetriesOnlyTheSheetPartsThatFailed() async {
+        let map = MapViewModel()
+        map.bind(to: repository)
+        reads.immediate["actions:getRouteSchedule"] = .failure(ClientError.ServerError(msg: "Server Error"))
+        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+
+        map.selectLine(route(1))
+        await reads.answer("actions:getRouteBundle", with: .success(twoWayBundleJSON))
+        for _ in 0 ..< 3 {
+            await reads.answer("actions:getRouteBundle", with: dropped) // the other direction
+        }
+        await until { !map.isLoadingDetails && reads.count("actions:getStopRoutes") == 1 }
+        #expect(map.scheduleFailed)
+        #expect(map.directionStops[1] == nil)
+        #expect(map.directionStops[0] != nil)
+
+        reads.immediate["actions:getRouteSchedule"] = .success("[]")
+        map.retryFailedLoads()
+        await reads.answer("actions:getRouteBundle", with: .success(returnBundleJSON))
+        await until { map.directionStops[1] != nil && !map.scheduleFailed }
+        await until { reads.count("actions:getStopRoutes") == 2 }
+
+        // the main bundle wasn't refetched, the loaded direction stayed on screen
+        #expect(reads.count("actions:getRouteBundle") == 5)
+        #expect(map.directionStops[0] != nil)
+        #expect(map.bundle != nil)
+    }
+
     @Test func failedVisibleLoadRerunsOnTokenBump() async {
         let detail = LineDetailViewModel()
         let selection = RouteSelection(route: route(1))
@@ -309,15 +353,61 @@ struct ReadDeadlineTests {
         let started = ContinuousClock.now
         await #expect(throws: ConvexService.ReadTimedOut.self) {
             try await ConvexService.withDeadline(.milliseconds(30)) { () async throws -> Int in
-                try await Task.sleep(for: .milliseconds(150))
+                try await Task.sleep(for: .seconds(1))
                 finished.withLock { $0 = true }
                 return 1
             }
         }
-        #expect(ContinuousClock.now - started < .milliseconds(140))
+        #expect(ContinuousClock.now - started < .milliseconds(800))
         // the abandoned call still runs to the end without resuming anyone twice
-        try await Task.sleep(for: .milliseconds(200))
+        for _ in 0 ..< 300 where !finished.withLock({ $0 }) {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         #expect(finished.withLock { $0 })
+    }
+}
+
+struct InFlightCallsTests {
+    @Test(.timeLimit(.minutes(1)))
+    func callersOfAPendingRequestShareOneNativeCall() async throws {
+        let calls = InFlightCalls()
+        let started = OSAllocatedUnfairLock(initialState: 0)
+        let answered = OSAllocatedUnfairLock(initialState: false)
+        func stops() -> Task<Int, Error> {
+            calls.call("actions:getAllStops") {
+                started.withLock { $0 += 1 }
+                while !answered.withLock({ $0 }) {
+                    try await Task.sleep(for: .milliseconds(1))
+                }
+                return 7
+            }
+        }
+
+        // the first caller gives up at the deadline; recovery's caller joins its call
+        await #expect(throws: ConvexService.ReadTimedOut.self) {
+            try await ConvexService.withDeadline(.milliseconds(20)) { try await stops().value }
+        }
+        let recovery = stops()
+        _ = calls.call("actions:getAllRoutes") { 1 }
+        #expect(calls.count >= 1)
+
+        answered.withLock { $0 = true }
+        #expect(try await recovery.value == 7)
+        #expect(started.withLock { $0 } == 1)
+
+        // once answered, the next read asks again
+        #expect(try await stops().value == 7)
+        #expect(started.withLock { $0 } == 2)
+    }
+
+    @Test func theKeyIgnoresArgumentOrderButNotValuesOrResultType() {
+        let ab = ConvexService.callKey("actions:getRouteBundle", ["routeId": 1.0, "includeShapes": true], RouteBundle.self)
+        let ba = ConvexService.callKey("actions:getRouteBundle", ["includeShapes": true, "routeId": 1.0], RouteBundle.self)
+        let other = ConvexService.callKey("actions:getRouteBundle", ["includeShapes": true, "routeId": 2.0], RouteBundle.self)
+        let otherType = ConvexService.callKey("actions:getRouteBundle", ["includeShapes": true, "routeId": 1.0], String.self)
+        #expect(ab == ba)
+        #expect(ab != other)
+        #expect(ab != otherType)
     }
 }
 
@@ -326,6 +416,8 @@ struct TelemetryCategoryTests {
         #expect(Telemetry.category(of: ClientError.InternalError(msg: "channel closed")) == .transport)
         #expect(Telemetry.category(of: URLError(.timedOut)) == .transport)
         #expect(Telemetry.category(of: ConvexService.ReadTimedOut()) == .transport)
+        // a subscription update ConvexMobile couldn't decode
+        #expect(Telemetry.category(of: ClientError.InternalError(msg: "The data couldn’t be read because it is missing.")) == .internal)
         #expect(Telemetry.category(of: ClientError.ServerError(msg: "Server Error")) == .server)
         #expect(Telemetry.category(of: DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: ""))) == .decode)
     }

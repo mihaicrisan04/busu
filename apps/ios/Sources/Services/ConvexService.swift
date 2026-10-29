@@ -31,11 +31,22 @@ final class ConvexService: ConvexReading {
     /// Every action the app calls is a read-only `runQuery` wrapper, so a call
     /// that lost its channel is safe to repeat. Mutations never come through here.
     func read<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]) async throws -> T {
-        try await Self.retryingDroppedChannel {
-            try await Self.withDeadline(Self.readDeadline) { [client] in
+        let key = Self.callKey(name, args, T.self)
+        return try await Self.retryingDroppedChannel {
+            let call: Task<T, Error> = inFlight.call(key) { [client] in
                 try await client.action(name, with: args)
             }
+            return try await Self.withDeadline(Self.readDeadline) { try await call.value }
         }
+    }
+
+    private let inFlight = InFlightCalls()
+
+    static func callKey<T>(_ name: String, _ args: [String: ConvexEncodable?], _: T.Type) -> String {
+        let encoded = args.keys.sorted().map { key in
+            "\(key)=\((try? args[key]??.convexEncode()) ?? "null")"
+        }
+        return ([name, "\(T.self)"] + encoded).joined(separator: "|")
     }
 
     /// Generous enough for the largest read on a slow cellular link.
