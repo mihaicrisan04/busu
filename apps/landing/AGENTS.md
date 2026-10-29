@@ -12,7 +12,7 @@ mise run landing:seo   # build + how every /orar page shows on Google
 ```
 
 - The build reads the **prod** backend's public queries for the timetables. Reading is fine; it never writes.
-- `/orar` route maps need `MAPBOX_TOKEN` at build time. Without it the pages build with no map and no warning, so a missing map is a config problem. Add Vercel build vars with `vercel env add NAME production --no-sensitive`: sensitive vars don't reach `vercel pull`. Never read the pulled env file; check by clearing `node_modules/.cache/busu-maps` and rebuilding.
+- `/orar` route maps need `MAPBOX_TOKEN` at build time. Without it the build warns and the pages ship with no map; Vercel production builds (`VERCEL_ENV=production`, the deploy workflow included) fail instead. Previews and CI checks build without it. Add Vercel build vars with `vercel env add NAME production --no-sensitive`: sensitive vars don't reach `vercel pull`. Never read the pulled env file; check by clearing `node_modules/.cache/busu-maps` and rebuilding.
 
 ## Layout
 
