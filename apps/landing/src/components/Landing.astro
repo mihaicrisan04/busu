@@ -1,5 +1,6 @@
 ---
 import type { Locale } from "../i18n";
+import { otherLocale, pagePath } from "../i18n";
 import Base from "../layouts/Base.astro";
 import Features from "./Features.astro";
 import FinalCta from "./FinalCta.astro";
@@ -15,10 +16,12 @@ interface Props {
   locale: Locale;
 }
 const { locale } = Astro.props;
+const path = pagePath(locale);
+const altPath = pagePath(otherLocale(locale));
 ---
 
-<Base locale={locale}>
-  <Nav locale={locale} />
+<Base locale={locale} path={path} altPath={altPath}>
+  <Nav locale={locale} altPath={altPath} />
   <main>
     <Hero locale={locale} />
     <PhoneHand locale={locale} />
@@ -28,5 +31,5 @@ const { locale } = Astro.props;
     <Showcase locale={locale} />
     <FinalCta locale={locale} />
   </main>
-  <Footer locale={locale} />
+  <Footer locale={locale} altPath={altPath} />
 </Base>

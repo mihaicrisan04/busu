@@ -1,6 +1,6 @@
 ---
 import type { Locale } from "../i18n";
-import { t } from "../i18n";
+import { pagePath, t } from "../i18n";
 import { androidGlyph } from "../icons";
 import DownloadButton from "./DownloadButton.astro";
 import WaitlistForm from "./WaitlistForm.astro";
@@ -26,7 +26,7 @@ const s = t(locale);
         <h2 class="display max-w-4xl text-[clamp(2.4rem,6.4vw,5.5rem)]">{s.finalTitle}</h2>
         <DownloadButton locale={locale} size="lg" class="mt-4" />
         <p class="text-sm font-bold text-tram/60 sm:text-base">{s.finalMeta}</p>
-        <a href={locale === "ro" ? "/android/" : "/en/android/"} class="android-badge mt-2">
+        <a href={pagePath(locale, "android")} class="android-badge mt-2">
           <span set:html={androidGlyph} />
           {s.androidBadge}
           <span aria-hidden="true">→</span>

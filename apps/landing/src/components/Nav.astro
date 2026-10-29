@@ -1,19 +1,20 @@
 ---
 import type { Locale } from "../i18n";
-import { CONTACT_EMAIL, t } from "../i18n";
+import { CONTACT_EMAIL, otherLocale, pagePath, t } from "../i18n";
 import DownloadButton from "./DownloadButton.astro";
 
 interface Props {
   locale: Locale;
   platform?: "ios" | "android";
+  altPath: string; // this page in the other locale
 }
-const { locale, platform = "ios" } = Astro.props;
+const { locale, platform = "ios", altPath } = Astro.props;
 const s = t(locale);
 const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
 ---
 
 <nav class="nav-pill" id="nav" aria-label="Main">
-  <a href={locale === "ro" ? "/" : "/en/"} class="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
+  <a href={pagePath(locale)} class="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
     <img src={icon} alt="" width="28" height="28" class="app-icon size-7" />
     Busu Cluj
   </a>
@@ -24,7 +25,7 @@ const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
       data-copied-label={s.contactCopied}
       class="hidden cursor-pointer font-semibold sm:block"
     >{s.navContact}</button>
-    <a href={s.navToggleHref} class="font-semibold text-muted transition-colors hover:text-ink" aria-label="Switch language">{s.navToggle}</a>
+    <a href={altPath} hreflang={otherLocale(locale)} lang={otherLocale(locale)} class="font-semibold text-muted transition-colors hover:text-ink" aria-label="Switch language">{s.navToggle}</a>
     {
       platform === "android" ? (
         <a href="#waitlist" class="pill-btn !py-2.5 !px-5 text-sm">{s.cta}</a>

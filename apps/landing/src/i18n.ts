@@ -101,17 +101,12 @@ export const strings = {
     navContact: "Contact",
     contactCopied: "Email copiat!",
     navToggle: "EN",
-    navToggleHref: "/en/",
     footerContact: "Contact",
     footerAppStore: "App Store",
     footerPrivacy: "Confidențialitate",
-    footerPrivacyHref: "/privacy/",
     footerTerms: "Termeni",
-    footerTermsHref: "/terms/",
     footerHelp: "Ajutor",
-    footerHelpHref: "/help/",
     footerChangelog: "Noutăți",
-    footerChangelogHref: "/changelog/",
     footerCreditPre: "Făcut în Cluj‑Napoca de",
     footerCreditName: "Mihai Crișan",
     footerData:
@@ -418,17 +413,12 @@ export const strings = {
     navContact: "Contact",
     contactCopied: "Email copied!",
     navToggle: "RO",
-    navToggleHref: "/",
     footerContact: "Contact",
     footerAppStore: "App Store",
     footerPrivacy: "Privacy policy",
-    footerPrivacyHref: "/en/privacy/",
     footerTerms: "Terms",
-    footerTermsHref: "/en/terms/",
     footerHelp: "Help",
-    footerHelpHref: "/en/help/",
     footerChangelog: "What's new",
-    footerChangelogHref: "/en/changelog/",
     footerCreditPre: "Crafted in Cluj‑Napoca by",
     footerCreditName: "Mihai Crișan",
     footerData:
@@ -661,6 +651,14 @@ export function t(locale: Locale) {
 
 export const otherLocale = (locale: Locale): Locale =>
   locale === "ro" ? "en" : "ro";
+
+// / and /privacy/ in Romanian, /en/ and /en/privacy/ in English
+type Page = "android" | "changelog" | "help" | "privacy" | "terms";
+
+export function pagePath(locale: Locale, page?: Page): string {
+  const home = locale === "ro" ? "/" : "/en/";
+  return page ? `${home}${page}/` : home;
+}
 
 // /orar/ and /orar/25/ in Romanian, /en/timetables/... in English
 export function timetablePath(locale: Locale, slug?: string): string {

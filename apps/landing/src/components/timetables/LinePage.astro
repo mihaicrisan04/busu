@@ -1,6 +1,6 @@
 ---
 import type { Locale } from "../../i18n";
-import { APP_STORE_URL, fill, otherLocale, t, timetablePath } from "../../i18n";
+import { APP_STORE_URL, fill, otherLocale, pagePath, t, timetablePath } from "../../i18n";
 import { lineSeo } from "../../lib/seo";
 import { CITY_TIME_ZONE, type Line, lineDays, lineTerminals } from "../../lib/transit";
 import RouteMap from "./RouteMap.astro";
@@ -32,7 +32,7 @@ const breadcrumbs = {
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Busu Cluj", item: new URL(locale === "ro" ? "/" : "/en/", site).href },
+    { "@type": "ListItem", position: 1, name: "Busu Cluj", item: new URL(pagePath(locale), site).href },
     { "@type": "ListItem", position: 2, name: tt.nav, item: new URL(timetablePath(locale), site).href },
     { "@type": "ListItem", position: 3, name: `${tt.line} ${n}`, item: new URL(path, site).href },
   ],
@@ -119,7 +119,7 @@ const breadcrumbs = {
       <div class="tt-promo">
         <img src="/icon.png" alt="" width="44" height="44" loading="lazy" />
         <p><b>{fill(tt.promoTitle, { n })}</b>{tt.promoBody}</p>
-        <a href={APP_STORE_URL} data-android-href={locale === "ro" ? "/android/" : "/en/android/"}>{tt.promoCta}</a>
+        <a href={APP_STORE_URL} data-android-href={pagePath(locale, "android")}>{tt.promoCta}</a>
       </div>
     </div>
   </div>

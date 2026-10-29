@@ -1,7 +1,7 @@
 ---
 import "../../styles/timetables.css";
 import type { Locale } from "../../i18n";
-import { CONTACT_EMAIL, otherLocale, t, TRANZY_NOTICE } from "../../i18n";
+import { CONTACT_EMAIL, otherLocale, pagePath, t, TRANZY_NOTICE } from "../../i18n";
 import Base from "../../layouts/Base.astro";
 
 interface Props {
@@ -14,7 +14,7 @@ interface Props {
 }
 const { locale, title, description, path, altPath, back = false } = Astro.props;
 const s = t(locale);
-const home = locale === "ro" ? "/" : "/en/";
+const home = pagePath(locale);
 ---
 
 <Base locale={locale} title={title} description={description} path={path} altPath={altPath} darkMode bodyClass="tt">
@@ -44,8 +44,8 @@ const home = locale === "ro" ? "/" : "/en/";
     <footer class="tt-inset tt-secondary pt-6 pb-28 text-xs leading-relaxed">
       <p class="flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] font-semibold">
         <a href={home}>Busu Cluj</a>
-        <a href={s.footerHelpHref}>{s.footerHelp}</a>
-        <a href={s.footerPrivacyHref}>{s.footerPrivacy}</a>
+        <a href={pagePath(locale, "help")}>{s.footerHelp}</a>
+        <a href={pagePath(locale, "privacy")}>{s.footerPrivacy}</a>
         <a href={`mailto:${CONTACT_EMAIL}`}>{s.footerContact}</a>
       </p>
       <p class="mt-3">{s.footerData}<br />{TRANZY_NOTICE}</p>
