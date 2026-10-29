@@ -87,7 +87,7 @@ final class TransitDataRepository: ObservableObject {
                 guard let self else { return }
                 if state == .connected {
                     markOnline()
-                    Task { await self.recover() }
+                    Task { await self.recoverAfterReconnect() }
                 } else {
                     armOfflineTimer()
                 }
@@ -130,6 +130,15 @@ final class TransitDataRepository: ObservableObject {
         async let stops: Void = loadAllStops()
         await loadRoutes()
         await stops
+    }
+
+    /// A read sent while the old socket was silently dead can still time out after
+    /// the reconnect, and the first pass joins it; once it settles, one more pass
+    /// asks again over the live socket.
+    func recoverAfterReconnect() async {
+        await recover()
+        guard stopsLoad.state == .failed || routesLoad.state == .failed else { return }
+        await recover()
     }
 
     /// Reads have already retried by now; a cancelled caller no longer cares.

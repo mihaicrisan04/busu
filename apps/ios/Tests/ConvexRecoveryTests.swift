@@ -143,6 +143,25 @@ struct ConvexRecoveryTests {
         #expect(repository.recoveryToken == 1)
     }
 
+    @Test func aReadStuckOnTheDeadSocketIsAskedAgainOnceTheReconnectSettles() async {
+        reads.deadline = .milliseconds(50)
+        repository.watchConnection()
+        // sent while the old socket was silently dead
+        let stuck = Task { await repository.loadAllStops() }
+        await until { reads.count("actions:getAllStops") == 1 }
+
+        // the reconnect's first pass joins the stuck read, which then times out
+        socket.send(.connected)
+        await until { reads.count("actions:getAllStops") == 2 } // the second pass asks again
+        reads.answerAll("actions:getAllStops", with: .success(stopsJSON))
+        await until { repository.stopsLoad.state == .loaded }
+        await stuck.value
+
+        #expect(repository.allStops.map(\.stopId) == [1])
+        #expect(reads.count("actions:getAllStops") == 2)
+        #expect(repository.recoveryToken == 2)
+    }
+
     @Test func droppedChannelRetriesIntoOneResult() async {
         let load = Task { await repository.loadAllStops() }
         await reads.answer("actions:getAllStops", with: dropped)
