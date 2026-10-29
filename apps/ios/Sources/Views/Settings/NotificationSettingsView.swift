@@ -1,46 +1,32 @@
 import SwiftUI
 
-/// Vinerea Verde reminder — the one notification Busu sends. Owns the enable
-/// flow: system authorization, the 7:30 fallback, and the leave-home upgrade
-/// to Always location (pre-prompted by `LeaveHomeUpgradeSheet`).
+/// Vinerea Verde reminder, the one notification Busu sends. A grouped list like
+/// the rest of Settings: a stamped hero, the on/off, when the reminder is sent,
+/// and the privacy promise. Owns the enable flow: system
+/// authorization, the 7:30 fallback, and the leave-home upgrade to Always
+/// location (pre-prompted by `LeaveHomeUpgradeSheet`).
 struct NotificationSettingsView: View {
     @AppStorage(NotificationService.enabledKey) private var fridayReminder = false
     @State private var showLeaveHomeUpgrade = false
     @State private var notificationsDenied = false
+    @State private var leavesHome = HomeInferenceService.shared.hasAlwaysAuthorization
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: DS.Space.l) {
-                VStack(alignment: .leading, spacing: DS.Space.xs) {
-                    Text("Free rides every Friday")
-                        .font(.title.weight(.bold))
-                    Text(
-                        "Buses, trams and trolleybuses in Cluj are free on Fridays. Turn on the reminder and I'll nudge you before you head out."
-                    )
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                }
-                reminderCard
-                if notificationsDenied {
-                    deniedNote
-                }
-            }
-            .padding(.horizontal, DS.Space.l)
-            .padding(.top, DS.Space.s)
+        List {
+            hero
+            reminderSection
+            modesSection
         }
+        .listStyle(.grouped)
+        .scrollContentBackground(.hidden)
         .toolbarTopFade()
-        .safeAreaInset(edge: .bottom) {
-            privacyNote
-                .padding(.horizontal, DS.Space.l)
-                .padding(.bottom, DS.Space.s)
-        }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Vinerea Verde")
         .navigationBarTitleDisplayMode(.inline)
-        // sheet/onChange attach to the scroll view — on a nested view the
-        // presentation collapses when the content re-renders
+        // sheet/onChange attach to the list: on a nested view the presentation
+        // collapses when the content re-renders
         .onChange(of: fridayReminder) { _, enabled in
             Telemetry.track(.fridayReminderToggled(enabled: enabled))
             Task {
@@ -62,13 +48,16 @@ struct NotificationSettingsView: View {
                 }
             }
         }
-        // permission can change in iOS Settings while this page is open
+        // permissions can change in iOS Settings while this page is open
         .task(id: scenePhase) {
             if scenePhase == .active {
                 notificationsDenied = await NotificationService.isDenied()
+                leavesHome = HomeInferenceService.shared.hasAlwaysAuthorization
             }
         }
-        .sheet(isPresented: $showLeaveHomeUpgrade) {
+        .sheet(isPresented: $showLeaveHomeUpgrade, onDismiss: {
+            leavesHome = HomeInferenceService.shared.hasAlwaysAuthorization
+        }) {
             LeaveHomeUpgradeSheet {
                 HomeInferenceService.shared.requestAlwaysAuthorization()
                 HomeInferenceService.shared.start()
@@ -79,64 +68,94 @@ struct NotificationSettingsView: View {
         }
     }
 
-    private var reminderCard: some View {
-        Toggle(isOn: $fridayReminder) {
-            VStack(alignment: .leading, spacing: DS.Space.xs) {
-                HStack(spacing: DS.Space.s) {
-                    Image(systemName: "leaf.fill")
-                        .foregroundStyle(.green)
-                    Text("Friday reminder")
-                        .fontWeight(.semibold)
+    private var hero: some View {
+        Section {
+            VStack(spacing: DS.Space.m) {
+                StampedIllustration(image: StatusIllustration.friday.image, size: 96)
+                    .accessibilityHidden(true)
+                VStack(spacing: DS.Space.xs) {
+                    Text("Free rides every Friday")
+                        .font(.title2.weight(.bold))
+                    Text("Buses, trams and trolleybuses in Cluj are free on Fridays.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
-                Text("Delivered when you leave home on Friday mornings, or at 7:30 without Always location access.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
             }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, DS.Space.l)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
-        .tint(Color.forRouteType(11))
-        .padding(DS.Space.card)
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: DS.Radii.card))
+        .listSectionSeparator(.hidden)
     }
 
-    private var deniedNote: some View {
-        HStack(alignment: .top, spacing: DS.Space.m) {
-            Image(systemName: "bell.slash.fill")
-                .foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: DS.Space.s) {
-                Text("Notifications are off for Busu. Turn them on in Settings to get the reminder.")
-                    .foregroundStyle(.secondary)
-                Button("Open Settings") {
+    private var reminderSection: some View {
+        Section {
+            Toggle(isOn: $fridayReminder) {
+                SettingsRowLabel(icon: "leaf.fill", title: "Friday reminder", subtitle: "A nudge before you head out")
+            }
+            .tint(Color.forRouteType(11))
+            .settingsRow()
+            if notificationsDenied {
+                Button {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
                         openURL(url)
                     }
+                } label: {
+                    SettingsRowLabel(
+                        icon: "bell.slash.fill", title: "Open Settings",
+                        subtitle: "Notifications are off for Busu. Turn them on in Settings to get the reminder."
+                    )
                 }
-                .fontWeight(.semibold)
+                .settingsRow()
             }
+        } header: {
+            Text("Reminder")
         }
-        .font(.footnote)
-        .padding(DS.Space.card)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: DS.Radii.card))
     }
 
-    private var privacyNote: some View {
-        HStack(alignment: .top, spacing: DS.Space.m) {
-            Image(systemName: "checkmark.shield.fill")
-                .foregroundStyle(.green)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Location stays on your phone")
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.green)
-                Text(
-                    "With Always location access, Busu learns where home is from your visits, on this device only. Nothing is uploaded."
-                )
-                .foregroundStyle(.secondary)
+    /// When the reminder is sent, as a status rather than a choice, plus the one
+    /// way to the better mode while Always location access is missing.
+    private var modesSection: some View {
+        Section {
+            LabeledContent {
+                Text(leavesHome ? "When you leave home" : "At 7:30")
+            } label: {
+                SettingsRowLabel(icon: leavesHome ? "house.fill" : "clock.fill", title: "Sent")
             }
+            .settingsRow()
+            if !leavesHome {
+                Button {
+                    showLeaveHomeUpgrade = true
+                } label: {
+                    HStack {
+                        SettingsRowLabel(
+                            icon: "house.fill", title: "Remind me when I leave home", tint: .forRouteType(11)
+                        )
+                        Spacer(minLength: DS.Space.s)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(.rect)
+                }
+                .settingsRow()
+            }
+        } header: {
+            Text("How I remind you")
+        } footer: {
+            HStack(alignment: .firstTextBaseline, spacing: DS.Space.s) {
+                Image(systemName: "checkmark.shield.fill")
+                Text(
+                    "Location stays on your phone. With Always location access, Busu learns where home is from your visits, on this device only. Nothing is uploaded."
+                )
+            }
+            .padding(.top, DS.Space.xs)
         }
-        .font(.footnote)
-        .padding(DS.Space.card)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.green.opacity(0.1), in: .rect(cornerRadius: DS.Radii.card))
+        .disabled(!fridayReminder)
     }
 }
 

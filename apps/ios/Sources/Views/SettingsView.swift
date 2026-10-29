@@ -442,26 +442,10 @@ struct SettingsView: View {
 
     // MARK: - Row building blocks
 
-    /// Monochrome glyph + title (+ optional footnote). `.primary` is set on the
-    /// whole label so Button rows don't pick up the accent tint.
     private func rowLabel(
         _ icon: String, _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey? = nil
     ) -> some View {
-        HStack(spacing: DS.Space.m) {
-            Image(systemName: icon)
-                .font(.title3.weight(.medium))
-                .frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .foregroundStyle(.primary)
-        .padding(.vertical, DS.Space.xs)
+        SettingsRowLabel(icon: icon, title: title, subtitle: subtitle)
     }
 
     /// Wrap a `rowLabel` as a tappable action row: pushes a trailing accessory
@@ -523,16 +507,6 @@ struct SettingsView: View {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
         return build.map { "\(version) (\($0))" } ?? version
-    }
-}
-
-private extension View {
-    /// Flighty row treatment on a grouped list: no card fill (the row sits
-    /// straight on the sheet) and the hairline runs from the glyph's leading
-    /// edge, not from the title.
-    func settingsRow() -> some View {
-        listRowBackground(Color.clear)
-            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 }
 
