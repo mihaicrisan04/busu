@@ -19,6 +19,7 @@ iPhone via `mise run ios:device`, Android on the emulator. Settings → Develope
 - [ ] each scoped change, on both apps, RO and EN, light and dark
 - [ ] the entry points from AGENTS.md → "Hit every surface" that apply
 - [ ] Release build sanity: no Developer section
+- [ ] App Review traps (`release` skill, step 3)
 
 ## Log
 
