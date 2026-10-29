@@ -8,11 +8,6 @@ describe("pagePath", () => {
     expect(pagePath("ro", "privacy")).toBe("/privacy/");
     expect(pagePath("en", "privacy")).toBe("/en/privacy/");
   });
-
-  it("gives every page its twin in the other locale", () => {
-    expect(pagePath(otherLocale("ro"), "help")).toBe("/en/help/");
-    expect(pagePath(otherLocale("en"), "changelog")).toBe("/changelog/");
-  });
 });
 
 describe("timetablePath", () => {

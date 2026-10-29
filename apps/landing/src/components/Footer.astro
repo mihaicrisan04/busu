@@ -5,9 +5,9 @@ import { APP_STORE_URL, CONTACT_EMAIL, otherLocale, pagePath, TRANZY_NOTICE, t }
 interface Props {
   locale: Locale;
   platform?: "ios" | "android";
-  altPath?: string; // this page in the other locale
+  altPath: string; // this page in the other locale
 }
-const { locale, platform = "ios", altPath = pagePath(otherLocale(locale)) } = Astro.props;
+const { locale, platform = "ios", altPath } = Astro.props;
 const s = t(locale);
 const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
 ---
@@ -27,13 +27,13 @@ const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
       class="cursor-pointer font-semibold transition-colors hover:text-ink"
     >{s.footerContact}</button>
     <span aria-hidden="true">·</span>
-    <a href={s.footerPrivacyHref} class="transition-colors hover:text-ink">{s.footerPrivacy}</a>
+    <a href={pagePath(locale, "privacy")} class="transition-colors hover:text-ink">{s.footerPrivacy}</a>
     <span aria-hidden="true">·</span>
-    <a href={s.footerTermsHref} class="transition-colors hover:text-ink">{s.footerTerms}</a>
+    <a href={pagePath(locale, "terms")} class="transition-colors hover:text-ink">{s.footerTerms}</a>
     <span aria-hidden="true">·</span>
-    <a href={s.footerHelpHref} class="transition-colors hover:text-ink">{s.footerHelp}</a>
+    <a href={pagePath(locale, "help")} class="transition-colors hover:text-ink">{s.footerHelp}</a>
     <span aria-hidden="true">·</span>
-    <a href={s.footerChangelogHref} class="transition-colors hover:text-ink">{s.footerChangelog}</a>
+    <a href={pagePath(locale, "changelog")} class="transition-colors hover:text-ink">{s.footerChangelog}</a>
     <span aria-hidden="true">·</span>
     <a href={altPath} hreflang={otherLocale(locale)} lang={otherLocale(locale)} class="transition-colors hover:text-ink">{s.navToggle}</a>
   </p>

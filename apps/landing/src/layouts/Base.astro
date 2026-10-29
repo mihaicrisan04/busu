@@ -1,14 +1,14 @@
 ---
 import "../styles/global.css";
 import type { Locale } from "../i18n";
-import { APP_STORE_ID, otherLocale, pagePath, t } from "../i18n";
+import { APP_STORE_ID, pagePath, t } from "../i18n";
 import iconVersions from "../icon-versions.json";
 
 interface Props {
   locale: Locale;
   title?: string;
-  path?: string; // route path for canonical/hreflang, e.g. "/privacy/"
-  altPath?: string; // counterpart route in the other locale
+  path: string; // route path for canonical/hreflang, e.g. "/privacy/"
+  altPath: string; // counterpart route in the other locale
   description?: string;
   darkMode?: boolean; // follow the system theme (timetable pages); the landing stays light
   bodyClass?: string;
@@ -16,15 +16,13 @@ interface Props {
 const { locale, title, path, altPath, description, darkMode = false, bodyClass } = Astro.props;
 const s = t(locale);
 const site = Astro.site ?? new URL("https://busucluj.ro");
-const ownPath = path ?? pagePath(locale);
-const otherPath = altPath ?? pagePath(otherLocale(locale));
-const canonical = new URL(ownPath, site);
-const altRo = new URL(locale === "ro" ? ownPath : otherPath, site);
-const altEn = new URL(locale === "en" ? ownPath : otherPath, site);
+const canonical = new URL(path, site);
+const altRo = new URL(locale === "ro" ? path : altPath, site);
+const altEn = new URL(locale === "en" ? path : altPath, site);
 const pageTitle = title ?? s.title;
 const pageDescription = description ?? s.description;
 // Google shows this name above every result instead of the bare domain
-const isHome = ownPath === pagePath(locale);
+const isHome = path === pagePath(locale);
 const website = {
   "@context": "https://schema.org",
   "@type": "WebSite",

@@ -6,9 +6,9 @@ import DownloadButton from "./DownloadButton.astro";
 interface Props {
   locale: Locale;
   platform?: "ios" | "android";
-  altPath?: string; // this page in the other locale
+  altPath: string; // this page in the other locale
 }
-const { locale, platform = "ios", altPath = pagePath(otherLocale(locale)) } = Astro.props;
+const { locale, platform = "ios", altPath } = Astro.props;
 const s = t(locale);
 const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
 ---
