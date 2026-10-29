@@ -244,7 +244,7 @@ else bun install; report "bun install: done"; fi
 if [ "${usage_no_xcode:-}" = true ]; then report "xcodeproj: skipped (--no-xcode)"
 else mise run ios:generate; report "xcodeproj: generated"; fi
 
-# copies local secrets by path only, never reads them
+# secrets: copy, never print
 copy_from_main() {
   if [ -e "$1" ]; then report "$1: already present"
   elif [ ! -e "$MAIN/$1" ]; then report "$1: not found in main checkout"
