@@ -2078,6 +2078,424 @@
     },
     "—" : {
       "shouldTranslate" : false
+    },
+    "Open Busu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deschide Busu"
+          }
+        }
+      }
+    },
+    "Open the app once to load the timetables." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deschide aplicația o dată ca să încarce orarele."
+          }
+        }
+      }
+    },
+    "Choose a line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alege o linie"
+          }
+        }
+      }
+    },
+    "Touch and hold the widget, then Edit Widget." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ține apăsat pe widget, apoi „Editați widgetul”."
+          }
+        }
+      }
+    },
+    "Line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linie"
+          }
+        }
+      }
+    },
+    "Line and terminal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linie și capăt"
+          }
+        }
+      }
+    },
+    "Line, both terminals" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linie, ambele capete"
+          }
+        }
+      }
+    },
+    "Two lines" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Două linii"
+          }
+        }
+      }
+    },
+    "First line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prima linie"
+          }
+        }
+      }
+    },
+    "Second line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A doua linie"
+          }
+        }
+      }
+    },
+    "Departures of a line from the terminal you pick." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plecările unei linii din capătul ales."
+          }
+        }
+      }
+    },
+    "Departures of a line from both terminals." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plecările unei linii din ambele capete."
+          }
+        }
+      }
+    },
+    "Departures of two lines from both terminals." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plecările a două linii din ambele capete."
+          }
+        }
+      }
+    },
+    "Widgets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgeturi"
+          }
+        }
+      }
+    },
+    "Timetable widgets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgeturi cu orare"
+          }
+        }
+      }
+    },
+    "Updated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizat"
+          }
+        }
+      }
+    },
+    "Couldn't update. Check your connection and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu s-au putut actualiza. Verifică conexiunea și încearcă din nou."
+          }
+        }
+      }
+    },
+    "Update now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizează acum"
+          }
+        }
+      }
+    },
+    "Add a widget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adaugă un widget"
+          }
+        }
+      }
+    },
+    "Tap Edit, then Add Widget, and search for Busu." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apasă „Editați”, apoi „Adăugați un widget” și caută Busu."
+          }
+        }
+      }
+    },
+    "Home Screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ecran principal"
+          }
+        }
+      }
+    },
+    "Lock Screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ecran de blocare"
+          }
+        }
+      }
+    },
+    "Shows your newest favourites until you pick a line." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arată cele mai noi favorite până alegi o linie."
+          }
+        }
+      }
+    },
+    "Both terminals" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambele capete"
+          }
+        }
+      }
+    },
+    "Four lines" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patru linii"
+          }
+        }
+      }
+    },
+    "Third line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A treia linie"
+          }
+        }
+      }
+    },
+    "Fourth line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A patra linie"
+          }
+        }
+      }
+    },
+    "Departures of four lines from both terminals." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plecările a patru linii din ambele capete."
+          }
+        }
+      }
+    },
+    "Small · Lock Screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mic · Ecran de blocare"
+          }
+        }
+      }
+    },
+    "Medium · Large" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mediu · Mare"
+          }
+        }
+      }
+    },
+    "Large" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mare"
+          }
+        }
+      }
+    },
+    "Customise the Lock Screen, tap the widget area, then add Busu." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personalizează ecranul de blocare, atinge zona de widgeturi, apoi adaugă Busu."
+          }
+        }
+      }
+    },
+    "Timetables" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orare"
+          }
+        }
+      }
+    },
+    "Saved lines" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linii salvate"
+          }
+        }
+      }
+    },
+    "Not saved yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Încă nesalvate"
+          }
+        }
+      }
+    },
+    "Busu saves them the next time it opens with internet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busu le salvează data viitoare când se deschide cu internet."
+          }
+        }
+      }
+    },
+    "Touch and hold an empty spot on the Home Screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ține apăsat pe un loc liber de pe ecranul principal."
+          }
+        }
+      }
+    },
+    "To change the line, touch and hold the widget, then Edit Widget." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ca să schimbi linia, ține apăsat pe widget, apoi „Editați widgetul”."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

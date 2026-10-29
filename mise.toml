@@ -225,7 +225,7 @@ run = "xcode-build-server config -project Busu.xcodeproj -scheme Busu"
 [tasks."ios:format"]
 description = "Format and lint Swift sources"
 dir = "{{config_root}}/apps/ios"
-run = ["swiftformat Sources", "swiftlint --fix Sources"]
+run = ["swiftformat Sources Shared Widgets", "swiftlint --fix Sources Shared Widgets"]
 
 [tasks."worktree:setup"]
 description = "Make a fresh git worktree productive: deps, xcodeproj, env files, Android local.properties, the Vercel link and the assets media link"

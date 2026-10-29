@@ -6,6 +6,18 @@ options:
   createIntermediateGroups: true
   developmentLanguage: en
 
+# shared by the app and the widget extension: one version for both, and the
+# App Group the app writes the widget timetable into (one per bundle id)
+settings:
+  base:
+    MARKETING_VERSION: 1.2.0
+    CURRENT_PROJECT_VERSION: 1
+  configs:
+    debug:
+      BUSU_APP_GROUP: group.com.mihaicrisan.busucluj.dev
+    release:
+      BUSU_APP_GROUP: group.com.mihaicrisan.busucluj
+
 packages:
   ConvexMobile:
     url: https://github.com/get-convex/convex-swift
@@ -23,7 +35,13 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      - path: Shared
+    entitlements:
+      path: Sources/Busu.entitlements
+      properties:
+        com.apple.security.application-groups: [$(BUSU_APP_GROUP)]
     dependencies:
+      - target: BusuWidgets
       - package: ConvexMobile
         product: ConvexMobile
       - package: PostHog
@@ -50,14 +68,13 @@ targets:
         BusuPostHogKey: $(BUSU_POSTHOG_KEY)
         BusuSentryDSN: $(BUSU_SENTRY_DSN)
         BusuGitSHA: $(BUSU_GIT_SHA)
+        BusuAppGroup: $(BUSU_APP_GROUP)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mihaicrisan.busucluj
         DEVELOPMENT_TEAM: QJLTVSB2G4
         CODE_SIGN_STYLE: Automatic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: 1.2.0
-        CURRENT_PROJECT_VERSION: 1
         # public, write-only client keys (safe to ship); both builds report,
         # tagged with BUSU_ENVIRONMENT so dev traffic filters out
         BUSU_POSTHOG_KEY: phc_BES44iWvKUuQfYLGKvstitJjQ7ortUL2JQVxic3d9xj8
@@ -88,6 +105,41 @@ targets:
         release:
           BUSU_ENVIRONMENT: production
           BUSU_CONVEX_URL: https://api.busu-cluj.app
+
+  BusuWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared
+      # the app's catalog, so widget copy ships in RO and EN from one place
+      - path: Sources/Resources/Localizable.xcstrings
+    entitlements:
+      path: Widgets/BusuWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [$(BUSU_APP_GROUP)]
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Busu
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        BusuAppGroup: $(BUSU_APP_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mihaicrisan.busucluj.widgets
+        DEVELOPMENT_TEAM: QJLTVSB2G4
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+        TARGETED_DEVICE_FAMILY: "1"
+      configs:
+        debug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.mihaicrisan.busucluj.dev.widgets
 
   BusuTests:
     type: bundle.unit-test

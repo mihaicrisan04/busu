@@ -91,6 +91,7 @@ struct BusuApp: App {
             if phase == .active {
                 ConvexService.shared.startHeartbeat()
                 Task { await repository.recover() }
+                Task { await WidgetTimetableSync.refresh(using: repository) }
                 let enabled = UserDefaults.standard.bool(forKey: NotificationService.enabledKey)
                 Task { await NotificationService.syncFallback(enabled: enabled) }
             } else {
