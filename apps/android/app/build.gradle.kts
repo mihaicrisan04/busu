@@ -26,6 +26,13 @@ val mapboxToken: String = localProps.getProperty("MAPBOX_ACCESS_TOKEN")?.takeIf 
 val commitCount: Int = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
     .standardOutput.asText.get().trim().toInt()
 
+// locales_config.xml is the one list of languages the app offers
+val appLocales: List<String> = Regex("""android:name="([^"]+)"""")
+    .findAll(providers.fileContents(layout.projectDirectory.file("src/main/res/xml/locales_config.xml")).asText.get())
+    .map { it.groupValues[1] }
+    .toList()
+    .also { check(it.isNotEmpty()) { "no locales parsed from locales_config.xml" } }
+
 if (mapboxToken.isBlank()) {
     logger.warn("MAPBOX_ACCESS_TOKEN missing (local.properties or env): debug builds will show a blank map")
 }
@@ -95,6 +102,11 @@ android {
             signingConfig = signingConfigs.findByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+    }
+
+    // library translations beyond the app's own languages are dead weight
+    androidResources {
+        localeFilters += appLocales
     }
 
     // the in-app language picker needs every locale installed, not just the device's
