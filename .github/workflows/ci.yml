@@ -104,7 +104,7 @@ jobs:
       - run: bun scripts/check-permissions.ts ios
 
   android:
-    name: Android build, unit tests, permissions
+    name: Android build, lint, unit tests, permissions
     needs: changes
     if: needs.changes.outputs.android == 'true'
     runs-on: [self-hosted, busu-mac]
@@ -116,6 +116,7 @@ jobs:
           clean: false # keeps the gradle build dirs for incremental builds
       - run: mise install
       - run: mise run android:build
+      - run: mise run android:lint
       - run: mise run android:test
       - run: bun scripts/check-permissions.ts android
 

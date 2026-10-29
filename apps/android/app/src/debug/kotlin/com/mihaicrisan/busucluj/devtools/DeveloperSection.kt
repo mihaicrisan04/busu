@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -44,7 +45,6 @@ import com.mihaicrisan.busucluj.feature.settings.SwitchRow
 import com.mihaicrisan.busucluj.feature.settings.section
 import com.mihaicrisan.busucluj.feature.status.VinereaVerdeAnnouncement
 import com.mihaicrisan.busucluj.map.cluster.VehicleClusterEngine
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /** The live statuses Settings can pin, "Off" following the real one. */
@@ -252,7 +252,7 @@ private fun SoloCutoffRow() {
             icon = DevIcons.Grid,
             title = "Solo cut-off",
             subtitle = "Zoomed in past this, every bus is its own marker.",
-            value = String.format(Locale.getDefault(), "%.1f m/dp", tuning.soloCutoff),
+            value = String.format(LocalConfiguration.current.locales[0], "%.1f m/dp", tuning.soloCutoff),
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
