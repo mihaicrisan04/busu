@@ -25,7 +25,7 @@ const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
       data-copied-label={s.contactCopied}
       class="hidden cursor-pointer font-semibold sm:block"
     >{s.navContact}</button>
-    <a href={altPath} data-language-switch data-astro-prefetch hreflang={otherLocale(locale)} lang={otherLocale(locale)} class="font-semibold text-muted transition-colors hover:text-ink" aria-label="Switch language">{s.navToggle}</a>
+    <a href={altPath} data-language-switch data-astro-prefetch="tap" hreflang={otherLocale(locale)} lang={otherLocale(locale)} class="font-semibold text-muted transition-colors hover:text-ink" aria-label="Switch language">{s.navToggle}</a>
     {
       platform === "android" ? (
         <a href="#waitlist" class="pill-btn !py-2.5 !px-5 text-sm">{s.cta}</a>

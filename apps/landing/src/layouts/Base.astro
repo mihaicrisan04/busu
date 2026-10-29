@@ -74,44 +74,22 @@ const website = {
 </html>
 
 <script>
-  import { prefetch } from "astro:prefetch";
   import { rememberSwitch, takeSwitchFraction } from "../lib/language-switch";
 
   const maxScroll = () => document.documentElement.scrollHeight - innerHeight;
-  const switchLink = (target: EventTarget | null) =>
-    target instanceof Element ? target.closest<HTMLAnchorElement>("a[data-language-switch]") : null;
-
-  function withSession<T>(use: (store: Storage) => T): T | undefined {
-    try {
-      return use(sessionStorage);
-    } catch {
-      return undefined;
-    }
-  }
-
-  // hover prefetches on desktop (data-astro-prefetch), touch screens prefetch here
-  document.addEventListener(
-    "touchstart",
-    (event) => {
-      const link = switchLink(event.target);
-      if (link) prefetch(link.href);
-    },
-    { passive: true },
-  );
 
   document.addEventListener("click", (event) => {
-    const link = switchLink(event.target);
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[data-language-switch]") : null;
     const newTab = event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
     if (!link || event.defaultPrevented || newTab) return;
-    link.search = location.search; // the /orar day picked in ?day= carries over
     const max = maxScroll();
-    withSession((store) => rememberSwitch(store, link.pathname, max > 0 ? scrollY / max : 0));
+    rememberSwitch(link.pathname, max > 0 ? scrollY / max : 0);
   });
 
   // scroll reveals — .js gates the hidden state so no-JS still shows content
   document.documentElement.classList.add("js");
   const reveals = document.querySelectorAll(".reveal");
-  const switchedAt = withSession((store) => takeSwitchFraction(store, location));
+  const switchedAt = takeSwitchFraction(location);
 
   if (switchedAt === undefined) {
     const io = new IntersectionObserver(
@@ -134,9 +112,11 @@ const website = {
   // the reader already saw this page in the other language: no entrance motion
   function showSettledAt(fraction: number) {
     scrollTo({ top: fraction * maxScroll(), behavior: "instant" });
+    // before finishing animations, so the nav pill's slide-in is caught too
     dispatchEvent(new Event("scroll"));
     for (const el of reveals) el.classList.add("in");
-    for (const animation of document.getAnimations()) {
+    // body only: the view transition's own crossfade lives on <html>
+    for (const animation of document.body.getAnimations({ subtree: true })) {
       const finite = animation.effect?.getComputedTiming().endTime !== Infinity;
       if (animation.timeline === document.timeline && finite) animation.finish();
     }

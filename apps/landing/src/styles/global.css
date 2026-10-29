@@ -571,7 +571,7 @@ body {
 }
 
 /* scroll reveal — slide + fade in. IntersectionObserver adds .in (see
-   Landing.astro script). Hidden state only applies once JS marked
+   Base.astro script). Hidden state only applies once JS marked
    <html class="js">, so content stays visible without JS. */
 @media (prefers-reduced-motion: no-preference) {
   .js .reveal {

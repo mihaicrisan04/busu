@@ -36,7 +36,7 @@ const home = pagePath(locale);
           </a>
         )
       }
-      <a href={altPath} data-language-switch data-astro-prefetch hreflang={otherLocale(locale)} lang={otherLocale(locale)}>{s.navToggle}</a>
+      <a href={altPath} data-language-switch data-astro-prefetch="tap" hreflang={otherLocale(locale)} lang={otherLocale(locale)}>{s.navToggle}</a>
     </header>
     <main>
       <slot />

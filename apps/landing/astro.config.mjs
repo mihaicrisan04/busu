@@ -8,8 +8,8 @@ import routeMaps from "./integrations/route-maps";
 export default defineConfig({
   site: "https://busu-cluj.app",
   devToolbar: { enabled: false },
-  // only links marked data-astro-prefetch (the language switch)
-  prefetch: { prefetchAll: false, defaultStrategy: "hover" },
+  // only links marked data-astro-prefetch: the language switch
+  prefetch: true,
   integrations: [
     sitemap({ filter: (page) => !page.endsWith("/404/") }),
     routeMaps(),
