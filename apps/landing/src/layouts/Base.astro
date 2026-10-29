@@ -74,18 +74,52 @@ const website = {
 </html>
 
 <script>
+  import { rememberSwitch, takeSwitchFraction } from "../lib/language-switch";
+
+  const maxScroll = () => document.documentElement.scrollHeight - innerHeight;
+
+  document.addEventListener("click", (event) => {
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[data-language-switch]") : null;
+    const newTab = event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+    if (!link || event.defaultPrevented || newTab) return;
+    const max = maxScroll();
+    rememberSwitch(link.pathname, max > 0 ? scrollY / max : 0);
+  });
+
   // scroll reveals — .js gates the hidden state so no-JS still shows content
   document.documentElement.classList.add("js");
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("in");
-          io.unobserve(entry.target);
+  const reveals = document.querySelectorAll(".reveal");
+  const switchedAt = takeSwitchFraction(location);
+
+  if (switchedAt === undefined) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("in");
+            io.unobserve(entry.target);
+          }
         }
-      }
-    },
-    { threshold: 0.15, rootMargin: "0px 0px -8% 0px" },
-  );
-  for (const el of document.querySelectorAll(".reveal")) io.observe(el);
+      },
+      { threshold: 0.15, rootMargin: "0px 0px -8% 0px" },
+    );
+    for (const el of reveals) io.observe(el);
+  } else {
+    // after every page script, so /orar has folded its past departures
+    document.addEventListener("DOMContentLoaded", () => showSettledAt(switchedAt), { once: true });
+  }
+
+  // the reader already saw this page in the other language: no entrance motion
+  function showSettledAt(fraction: number) {
+    scrollTo({ top: fraction * maxScroll(), behavior: "instant" });
+    // sync the nav pill now so its slide-in is finished below; at the top
+    // nothing moved, and pages that pin the pill keep it
+    if (scrollY > 0) dispatchEvent(new Event("scroll"));
+    for (const el of reveals) el.classList.add("in");
+    // body only: the view transition's own crossfade lives on <html>
+    for (const animation of document.body.getAnimations({ subtree: true })) {
+      const finite = animation.effect?.getComputedTiming().endTime !== Infinity;
+      if (animation.timeline === document.timeline && finite) animation.finish();
+    }
+  }
 </script>

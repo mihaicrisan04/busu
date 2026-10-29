@@ -69,6 +69,17 @@ html {
   scroll-behavior: smooth;
 }
 
+/* page to page (the language switch above all) crossfades instead of
+   flashing white; browsers without cross-document view transitions just navigate */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+::view-transition-group(root) {
+  animation-duration: 180ms;
+}
+
 body {
   font-family: var(--font-rounded);
   background: var(--color-paper);
@@ -560,7 +571,7 @@ body {
 }
 
 /* scroll reveal — slide + fade in. IntersectionObserver adds .in (see
-   Landing.astro script). Hidden state only applies once JS marked
+   Base.astro script). Hidden state only applies once JS marked
    <html class="js">, so content stays visible without JS. */
 @media (prefers-reduced-motion: no-preference) {
   .js .reveal {

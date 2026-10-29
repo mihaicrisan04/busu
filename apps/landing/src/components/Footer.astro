@@ -37,7 +37,7 @@ const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
     <span aria-hidden="true">·</span>
     <a href={pagePath(locale, "changelog")} class="transition-colors hover:text-ink">{s.footerChangelog}</a>
     <span aria-hidden="true">·</span>
-    <a href={altPath} hreflang={otherLocale(locale)} lang={otherLocale(locale)} class="transition-colors hover:text-ink">{s.navToggle}</a>
+    <a href={altPath} data-language-switch data-astro-prefetch="tap" hreflang={otherLocale(locale)} lang={otherLocale(locale)} class="transition-colors hover:text-ink">{s.navToggle}</a>
   </p>
   <p class="text-base">
     {s.footerCreditPre}

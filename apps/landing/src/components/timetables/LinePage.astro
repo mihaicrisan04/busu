@@ -195,7 +195,15 @@ const breadcrumbs = {
         const url = new URL(location.href);
         url.searchParams.set("day", day);
         history.replaceState(null, "", url);
+        carryDayToLanguageSwitch();
       });
+    }
+
+    // the other language opens on the same day
+    function carryDayToLanguageSwitch() {
+      for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-language-switch]")) {
+        link.search = location.search;
+      }
     }
     pastToggle?.addEventListener("click", () => {
       showPast = !showPast;
@@ -222,6 +230,7 @@ const breadcrumbs = {
     }
 
     render();
+    carryDayToLanguageSwitch();
     // re-mark only when the city's minute ticks over
     const tick = () => {
       if (clock().minutes !== renderedMinute) render();
