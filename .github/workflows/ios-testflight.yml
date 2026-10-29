@@ -2,8 +2,10 @@ name: iOS TestFlight
 
 # A TestFlight build of main every night (only when apps/ios, releases/ or mise.toml changed), and of every vX.Y.Z tag.
 # A tag on a commit the nightly already uploaded reuses that build, so the release ships what was tested.
-# Runs on GitHub's xcode-27 image. The Apple Distribution identity, the App Store Connect key and the Sentry
-# token are secrets of the `testflight` environment (main and v* tags only); setup is in BUSU-51.
+# Runs on GitHub's xcode-27 image. The Apple Distribution identity, its Xcode-managed App Store profile, the
+# App Store Connect key and the Sentry token are secrets of the `testflight` environment (main and v* tags
+# only); setup is in BUSU-51. The profile is needed because the API key can't use cloud signing, and Apple's
+# API doesn't serve Xcode-managed profiles.
 on:
   schedule:
     - cron: "0 1 * * *" # 03:00 or 04:00 in Cluj
@@ -59,11 +61,12 @@ jobs:
         with:
           fetch-depth: 0 # build number = commit count, notes = commits since the last tag
       - uses: jdx/mise-action@v5
-      - name: Install the signing identity and the App Store Connect key
+      - name: Install the signing identity, App Store profile and App Store Connect key
         env:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           DISTRIBUTION_P12: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
           DISTRIBUTION_P12_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD }}
+          APP_STORE_PROFILE: ${{ secrets.APP_STORE_PROFILE }}
         run: |
           key=$(mise env --json | jq -r .ASC_KEY_PATH)
           mkdir -p "$(dirname "$key")"
@@ -81,4 +84,10 @@ jobs:
           rm "$RUNNER_TEMP/distribution.p12"
           security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+
+          profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$profiles"
+          echo "$APP_STORE_PROFILE" | base64 --decode > "$RUNNER_TEMP/app-store.mobileprovision"
+          uuid=$(security cms -D -i "$RUNNER_TEMP/app-store.mobileprovision" | plutil -extract UUID raw -)
+          mv "$RUNNER_TEMP/app-store.mobileprovision" "$profiles/$uuid.mobileprovision"
       - run: mise run release:upload
