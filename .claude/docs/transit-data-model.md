@@ -51,13 +51,11 @@ a **shape** is the trip's drawn path, **stops** are physical stations, and
                                        │   arrivalTime    │   order    └──────────────────┘
                                        └──────────────────┘
 
-   non-GTFS, app-local tables (no FK into the graph above):
-   ┌──────────────────┐   ┌──────────────────────────────────────────────┐
-   │    favorites     │   │   clientActivity (singleton)                 │
-   │  deviceId        │   │   lastSeenAt — heartbeat; gates realtime crons│
-   │  routeId  (→ ↑)  │   └──────────────────────────────────────────────┘
-   └──────────────────┘   (favorites.routeId is a soft ref to routes.routeId;
-                           moves to Clerk user IDs once auth lands)
+   non-GTFS, app-local table (no FK into the graph above):
+   ┌───────────────────────────────────────────────┐
+   │   clientActivity (singleton)                  │
+   │   lastSeenAt — heartbeat; gates realtime crons│
+   └───────────────────────────────────────────────┘
 ```
 
 ## The canonical joins
