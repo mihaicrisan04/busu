@@ -112,8 +112,9 @@ const website = {
   // the reader already saw this page in the other language: no entrance motion
   function showSettledAt(fraction: number) {
     scrollTo({ top: fraction * maxScroll(), behavior: "instant" });
-    // before finishing animations, so the nav pill's slide-in is caught too
-    dispatchEvent(new Event("scroll"));
+    // sync the nav pill now so its slide-in is finished below; at the top
+    // nothing moved, and pages that pin the pill keep it
+    if (scrollY > 0) dispatchEvent(new Event("scroll"));
     for (const el of reveals) el.classList.add("in");
     // body only: the view transition's own crossfade lives on <html>
     for (const animation of document.body.getAnimations({ subtree: true })) {
