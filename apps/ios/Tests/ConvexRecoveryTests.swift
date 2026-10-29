@@ -78,6 +78,16 @@ private let twoWayBundleJSON = #"{"route":\#(routeJSON),"trips":[\#(tripJSON),\#
 private let returnStopJSON = #"{"_id":"st2","stopId":2,"stopName":"Bucium","stopLat":46.74,"stopLon":23.62,"sequence":1}"#
 private let returnBundleJSON = #"{"route":\#(routeJSON),"trips":[\#(tripJSON),\#(returnTripJSON)],"activeTrip":\#(returnTripJSON),"shapes":[],"stops":[\#(returnStopJSON)]}"#
 
+private func pointJSON(_ shapeId: String) -> String {
+    #"{"_id":"p_\#(shapeId)","shapeId":"\#(shapeId)","shapePtLat":46.77,"shapePtLon":23.59,"shapePtSequence":1,"shapeDistTraveled":null}"#
+}
+
+/// A bundle whose shape ids miss the cache probe's "{routeId}_{direction}" guess.
+private func renamedShapeBundleJSON(points: Bool) -> String {
+    let shape = #"{"tripId":"1_0","directionId":0,"shapeId":"1_0b","points":[\#(points ? pointJSON("1_0b") : "")]}"#
+    return #"{"route":\#(routeJSON),"trips":[\#(tripJSON)],"activeTrip":\#(tripJSON),"shapes":[\#(shape)],"stops":[\#(stopJSON)]}"#
+}
+
 private func connectionsJSON(routeId: Int) -> String {
     #"[{"stopId":1,"routes":[{"routeId":\#(routeId),"routeShortName":"\#(routeId)","routeType":3}]}]"#
 }
@@ -312,6 +322,34 @@ struct ConvexRecoveryTests {
         #expect(map.bundle != nil)
     }
 
+    @Test func mapRecoveryRefetchesShapePointsThatFailed() async {
+        for shapeId in ["1_0", "1_1"] {
+            _ = await repository.cacheShape(shapeId, points: try! JSONDecoder().decode(
+                [PlainShapePoint].self, from: Data("[\(pointJSON(shapeId))]".utf8)
+            ))
+        }
+        let map = MapViewModel()
+        map.bind(to: repository)
+        reads.immediate["actions:getRouteSchedule"] = .success("[]")
+        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+
+        map.selectLine(route(1))
+        await reads.answer("actions:getRouteBundle", with: .success(renamedShapeBundleJSON(points: false)))
+        for _ in 0 ..< 3 {
+            await reads.answer("actions:getRouteBundle", with: dropped) // the points refetch
+        }
+        await until { !map.isLoadingDetails }
+        #expect(map.shapesFailed)
+        #expect(map.routeShapes.allSatisfy { $0.coordinates.isEmpty })
+
+        map.retryFailedLoads()
+        await reads.answer("actions:getRouteBundle", with: .success(renamedShapeBundleJSON(points: true)))
+        await until { !map.shapesFailed }
+        #expect(map.routeShapes.first?.coordinates.count == 1)
+        #expect(map.routeShapes.first?.isActive == true)
+        #expect(map.bundle != nil)
+    }
+
     @Test func failedVisibleLoadRerunsOnTokenBump() async {
         let detail = LineDetailViewModel()
         let selection = RouteSelection(route: route(1))
@@ -435,10 +473,11 @@ struct ResubscribeTests {
         #expect(delays == [2, 4, 8, 16, 30, 30].map { .seconds($0) })
     }
 
-    @Test func reportsOnlyAFailureThatKeepsRepeating() {
+    @Test func reportsOnceAFailureKeepsRepeating() {
         var resubscribe = Resubscribe()
-        let reports = (0 ..< 6).map { _ in resubscribe.failed() }
-        #expect(reports == [false, false, true, false, false, false])
+        let reports = (0 ..< 5).map { _ in resubscribe.failed() }
+        // from the 3rd on, so a later decode failure still reaches its own telemetry slot
+        #expect(reports == [false, false, true, true, true])
     }
 
     @Test func anUpdateStartsOver() {

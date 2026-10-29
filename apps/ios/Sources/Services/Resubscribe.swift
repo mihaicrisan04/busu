@@ -2,7 +2,8 @@ import Foundation
 
 /// Paces a subscription loop: waits 2s after a failure, doubling to 30s, and
 /// starts over once an update arrives. A lone drop resubscribes on its own, so
-/// only a failure that keeps repeating is worth reporting.
+/// only a failure that keeps repeating is worth reporting; telemetry's
+/// per-category slots keep that to one report per kind of failure.
 struct Resubscribe {
     static let reportAfter = 3
 
@@ -13,10 +14,10 @@ struct Resubscribe {
         self = Resubscribe()
     }
 
-    /// Records a failure; true when it's the one to report.
+    /// Records a failure; true once failures have kept repeating.
     mutating func failed() -> Bool {
         failures += 1
-        return failures == Self.reportAfter
+        return failures >= Self.reportAfter
     }
 
     mutating func waited() {

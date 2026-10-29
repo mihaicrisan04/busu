@@ -107,6 +107,7 @@ final class MapViewModel: ObservableObject {
     /// Parts of the selected line that failed to load — recovery reruns just those.
     private(set) var stopRoutesFailed = false
     private(set) var scheduleFailed = false
+    private(set) var shapesFailed = false
     /// The stop the sheet is viewing — kept whole (not just the id) so a detent
     /// change can re-centre on it without a lookup.
     private var focusedStop: PlainStopWithTime?
@@ -232,6 +233,7 @@ final class MapViewModel: ObservableObject {
         isLoadingDetails = false
         stopRoutesFailed = false
         scheduleFailed = false
+        shapesFailed = false
     }
 
     /// Recovery: rerun the selected line's loads that failed, in place, keeping
@@ -245,12 +247,16 @@ final class MapViewModel: ObservableObject {
             return
         }
         let retrySchedule = scheduleFailed
+        let retryShapes = shapesFailed
         let retryDirections = !missingDirections(of: bundle, for: selection).isEmpty
         let retryConnections = stopRoutesFailed || retryDirections
-        guard retrySchedule || retryConnections else { return }
+        guard retrySchedule || retryShapes || retryConnections else { return }
         retryTask = Task {
             if retrySchedule {
                 await loadSchedule(for: selection)
+            }
+            if retryShapes {
+                await loadShapePoints(for: selection)
             }
             if retryDirections {
                 await loadOtherDirections(of: bundle, for: selection)
@@ -289,6 +295,7 @@ final class MapViewModel: ObservableObject {
         isLoadingDetails = true
         stopRoutesFailed = false
         scheduleFailed = false
+        shapesFailed = false
 
         loadTask = Task {
             async let scheduleLoad: Void = loadSchedule(for: newSelection)
@@ -342,25 +349,19 @@ final class MapViewModel: ObservableObject {
             directionStops[activeDir] = bundle.stops
         }
 
-        var shapes = await resolveShapes(from: bundle)
-
-        // Cache probe guessed wrong shapeIds: points were skipped but aren't in
-        // the cache. Refetch once with points and re-resolve.
-        if !includePoints, shapes.contains(where: { $0.coordinates.isEmpty }),
-           let refetched = await repository.fetchRouteBundle(
-               routeId: selection.routeId,
-               tripId: tripId,
-               includeShapes: true
-           ), isCurrent(selection) {
-            self.bundle = refetched
-            shapes = await resolveShapes(from: refetched)
-        }
-
+        let shapes = await resolveShapes(from: bundle)
         guard isCurrent(selection) else { return }
         routeShapes = shapes
 
+        // Cache probe guessed wrong shapeIds: points were skipped but aren't in
+        // the cache. Refetch once with points and re-resolve.
+        if !includePoints, shapes.contains(where: { $0.coordinates.isEmpty }) {
+            await loadShapePoints(for: selection)
+            guard isCurrent(selection) else { return }
+        }
+
         if fitToShapeOnLoad || (selection.tappedVehicleId == nil && vehicles.isEmpty) {
-            let active = (shapes.first(where: \.isActive) ?? shapes.first)?.coordinates ?? []
+            let active = (routeShapes.first(where: \.isActive) ?? routeShapes.first)?.coordinates ?? []
             if !active.isEmpty {
                 fitRegion(to: active)
             }
@@ -368,6 +369,29 @@ final class MapViewModel: ObservableObject {
         }
 
         await loadOtherDirections(of: bundle, for: selection)
+    }
+
+    /// The line's polylines with their points, keeping the direction the sheet shows.
+    private func loadShapePoints(for selection: RouteSelection) async {
+        guard let repository else { return }
+        guard let refetched = await repository.fetchRouteBundle(
+            routeId: selection.routeId,
+            tripId: selection.tripId,
+            includeShapes: true
+        ), isCurrent(selection) else {
+            if isCurrent(selection) {
+                shapesFailed = true
+            }
+            return
+        }
+        bundle = refetched
+        var shapes = await resolveShapes(from: refetched)
+        guard isCurrent(selection) else { return }
+        if let shown = routeShapes.first(where: \.isActive)?.directionId {
+            shapes = shapes.map { RouteShape(coordinates: $0.coordinates, isActive: $0.directionId == shown, directionId: $0.directionId) }
+        }
+        routeShapes = shapes
+        shapesFailed = false
     }
 
     /// Route view (no specific bus) preloads the other directions' stops so the
