@@ -43,16 +43,17 @@ final class ConvexService: ConvexReading {
         for delay in delays {
             do {
                 return try await operation()
-            } catch ClientError.InternalError(msg: "channel closed") {
+            } catch let error where isDroppedChannel(error) {
                 try await Task.sleep(for: delay * Double.random(in: 1 ... 1.25))
             }
         }
         return try await operation()
     }
 
-    /// First wait before a failed subscription resubscribes; callers double it
-    /// per failure up to 30s and reset it on the next update.
-    static let resubscribeBackoff = Duration.seconds(2)
+    static func isDroppedChannel(_ error: Error) -> Bool {
+        guard case let ClientError.InternalError(msg) = error else { return false }
+        return msg.contains("channel closed")
+    }
 
     /// the backend only fetches live vehicles and trips while a heartbeat came
     /// in the last ~5min; fire on foreground, repeat while active

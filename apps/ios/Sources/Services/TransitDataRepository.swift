@@ -42,6 +42,7 @@ final class TransitDataRepository: ObservableObject {
     // MARK: - Dependencies
 
     private let reader: ConvexReading
+    private let socketState: AnyPublisher<WebSocketState?, Never>
     private let capture: (Error, String) -> Void
     private let syncManager: SyncManager
     private var subscriptionTask: Task<Void, Never>?
@@ -55,9 +56,11 @@ final class TransitDataRepository: ObservableObject {
     init(
         container: ModelContainer,
         reader: ConvexReading = ConvexService.shared,
+        socketState: AnyPublisher<WebSocketState?, Never> = ConvexService.shared.socketState.eraseToAnyPublisher(),
         capture: @escaping (Error, String) -> Void = Telemetry.report
     ) {
         self.reader = reader
+        self.socketState = socketState
         self.capture = capture
         syncManager = SyncManager(container: container)
     }
@@ -73,9 +76,11 @@ final class TransitDataRepository: ObservableObject {
 
     // MARK: - Connection
 
-    private func watchConnection() {
+    /// A reconnect (after a backend restart, a dead zone) reruns whatever failed
+    /// while the socket was down.
+    func watchConnection() {
         guard connectionWatch == nil else { return }
-        connectionWatch = ConvexService.shared.socketState
+        connectionWatch = socketState
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] state in
@@ -141,7 +146,7 @@ final class TransitDataRepository: ObservableObject {
     private func startVehicleSubscription() {
         firstBusesTiming = Telemetry.startTiming("first buses on map", operation: "ui.load")
         subscriptionTask = Task {
-            var backoff = ConvexService.resubscribeBackoff
+            var resubscribe = Resubscribe()
             while !Task.isCancelled {
                 do {
                     for try await update in ConvexService.shared.client
@@ -152,18 +157,20 @@ final class TransitDataRepository: ObservableObject {
                             firstVehicleTickAt = .now
                         }
                         markOnline()
-                        backoff = ConvexService.resubscribeBackoff
+                        resubscribe.received()
                         if !update.isEmpty {
                             firstBusesTiming?.finish()
                             firstBusesTiming = nil
                         }
                     }
                 } catch {
-                    report(error, "vehicles.subscribe")
+                    if resubscribe.failed() {
+                        report(error, "vehicles.subscribe")
+                    }
                 }
                 guard !Task.isCancelled else { break }
-                try? await Task.sleep(for: backoff)
-                backoff = min(backoff * 2, .seconds(30))
+                try? await Task.sleep(for: resubscribe.delay)
+                resubscribe.waited()
             }
         }
     }
@@ -286,7 +293,7 @@ final class TransitDataRepository: ObservableObject {
             return cached.departure
         }
         let serviceDay = ServiceDay(date: morning).rawValue
-        var rows = await fetchDaySchedules(serviceDay: serviceDay)
+        var rows = await fetchDaySchedules(serviceDay: serviceDay) ?? []
         if rows.isEmpty {
             rows = await syncManager.getCachedSchedules(serviceDay: serviceDay)
         }

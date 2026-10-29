@@ -23,7 +23,7 @@ final class StopArrivalsModel: ObservableObject {
         live = []
         received = false
         let convex = ConvexService.shared.client
-        var backoff = ConvexService.resubscribeBackoff
+        var resubscribe = Resubscribe()
         while !Task.isCancelled {
             do {
                 for try await update in convex
@@ -35,16 +35,18 @@ final class StopArrivalsModel: ObservableObject {
                     .values {
                     live = update
                     received = true
-                    backoff = ConvexService.resubscribeBackoff
+                    resubscribe.received()
                 }
             } catch {
-                Telemetry.report(error, "stop.arrivals")
+                if resubscribe.failed() {
+                    Telemetry.report(error, "stop.arrivals")
+                }
             }
             if Task.isCancelled {
                 break
             }
-            try? await Task.sleep(for: backoff)
-            backoff = min(backoff * 2, .seconds(30))
+            try? await Task.sleep(for: resubscribe.delay)
+            resubscribe.waited()
         }
     }
 }

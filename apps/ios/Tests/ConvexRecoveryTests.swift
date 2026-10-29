@@ -1,3 +1,4 @@
+import Combine
 import ConvexMobile
 import Foundation
 import SwiftData
@@ -81,6 +82,7 @@ private func route(_ routeId: Int) -> Route {
 struct ConvexRecoveryTests {
     private let reads = PendingReads()
     private let captures = Captures()
+    private let socket = PassthroughSubject<WebSocketState?, Never>()
     private let repository: TransitDataRepository
 
     init() throws {
@@ -89,9 +91,38 @@ struct ConvexRecoveryTests {
             for: schema,
             configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)]
         )
-        repository = TransitDataRepository(container: container, reader: reads) { [captures] _, context in
+        repository = TransitDataRepository(
+            container: container,
+            reader: reads,
+            socketState: socket.eraseToAnyPublisher()
+        ) { [captures] _, context in
             captures.contexts.append(context)
         }
+    }
+
+    @Test func reconnectRetriesWhatFailedWhileTheBackendWasDown() async throws {
+        repository.watchConnection()
+        let launch = Task { await repository.loadAllStops() }
+        for _ in 0 ..< 3 {
+            await reads.answer("actions:getAllStops", with: dropped)
+        }
+        await launch.value
+        #expect(repository.stopsLoad.state == .failed)
+
+        socket.send(.connecting)
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(reads.count("actions:getAllStops") == 3)
+
+        socket.send(.connected)
+        await reads.answer("actions:getAllStops", with: .success(stopsJSON))
+        await until { repository.stopsLoad.state == .loaded }
+        #expect(repository.allStops.map(\.stopId) == [1])
+        #expect(repository.recoveryToken == 1)
+
+        // a repeated state isn't a reconnect
+        socket.send(.connected)
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(repository.recoveryToken == 1)
     }
 
     @Test func droppedChannelRetriesIntoOneResult() async {
@@ -104,6 +135,24 @@ struct ConvexRecoveryTests {
         #expect(repository.stopsLoad.state == .loaded)
         #expect(reads.count("actions:getAllStops") == 2)
         #expect(captures.contexts.isEmpty)
+    }
+
+    @Test func otherFailuresAreNotRetried() async {
+        let load = Task { await repository.loadAllStops() }
+        await reads.answer("actions:getAllStops", with: .failure(ClientError.ServerError(msg: "Could not find public function")))
+        await load.value
+
+        #expect(repository.stopsLoad.state == .failed)
+        #expect(reads.count("actions:getAllStops") == 1)
+        #expect(captures.contexts == ["stops.fetchAll"])
+    }
+
+    @Test func droppedChannelIsRecognisedWhateverWrapsIt() {
+        #expect(ConvexService.isDroppedChannel(ClientError.InternalError(msg: "channel closed")))
+        #expect(ConvexService.isDroppedChannel(ClientError.InternalError(msg: "UniFFI.ClientError.InternalError(msg: \"channel closed\")")))
+        #expect(!ConvexService.isDroppedChannel(ClientError.InternalError(msg: "connection refused")))
+        #expect(!ConvexService.isDroppedChannel(ClientError.ServerError(msg: "channel closed")))
+        #expect(!ConvexService.isDroppedChannel(URLError(.notConnectedToInternet)))
     }
 
     @Test func exhaustedRetriesCaptureOnce() async {
@@ -216,5 +265,45 @@ struct ConvexRecoveryTests {
         // once loaded, later bumps don't refetch
         await detail.load(selection: selection, repository: repository)
         #expect(reads.count("actions:getRouteBundle") == 4)
+    }
+}
+
+struct TelemetryCategoryTests {
+    @Test func transportOutagesDontShareASlotWithRealBugs() {
+        #expect(Telemetry.category(of: ClientError.InternalError(msg: "channel closed")) == .transport)
+        #expect(Telemetry.category(of: URLError(.timedOut)) == .transport)
+        #expect(Telemetry.category(of: ClientError.ServerError(msg: "Server Error")) == .server)
+        #expect(Telemetry.category(of: DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: ""))) == .decode)
+    }
+}
+
+struct ResubscribeTests {
+    @Test func backsOffFromTwoSecondsToThirty() {
+        var resubscribe = Resubscribe()
+        var delays: [Duration] = []
+        for _ in 0 ..< 6 {
+            _ = resubscribe.failed()
+            delays.append(resubscribe.delay)
+            resubscribe.waited()
+        }
+        #expect(delays == [2, 4, 8, 16, 30, 30].map { .seconds($0) })
+    }
+
+    @Test func reportsOnlyAFailureThatKeepsRepeating() {
+        var resubscribe = Resubscribe()
+        let reports = (0 ..< 6).map { _ in resubscribe.failed() }
+        #expect(reports == [false, false, true, false, false, false])
+    }
+
+    @Test func anUpdateStartsOver() {
+        var resubscribe = Resubscribe()
+        for _ in 0 ..< 2 {
+            _ = resubscribe.failed()
+            resubscribe.waited()
+        }
+        resubscribe.received()
+        #expect(resubscribe.delay == .seconds(2))
+        let reports = (0 ..< 3).map { _ in resubscribe.failed() }
+        #expect(reports == [false, false, true])
     }
 }
