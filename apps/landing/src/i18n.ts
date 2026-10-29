@@ -132,7 +132,7 @@ export const strings = {
         },
         {
           h: "Statistici anonime și rapoarte de crash",
-          p: "Ca să știu ce funcții se folosesc și ce trebuie reparat, aplicația trimite, pe iPhone și pe Android, statistici anonime de utilizare prin PostHog (serverele din UE, Frankfurt) și rapoarte de crash și erori prin Sentry (serverele din UE, Germania). Statisticile spun ce ai deschis în aplicație, de exemplu ce linie sau ce tab, ce număr de linie ai căutat, ce linie ai pus la favorite, ce setare ai schimbat. Rapoartele de crash conțin detalii tehnice: modelul telefonului, versiunea sistemului (iOS sau Android) și a aplicației, ce s-a întâmplat înainte de eroare și cât de repede s-a încărcat. Toate poartă doar un identificator aleator al instalării, nu numele, emailul, locația sau adresa ta IP (localizarea după IP e dezactivată), și nu sunt legate de identitatea ta. Aplicația nu trimite nimic până nu alegi, pe ultimul ecran de la prima pornire. Le poți opri oricând din Setări → Confidențialitate → „Trimite date anonime de utilizare”; de atunci aplicația nu mai trimite nimic.",
+          p: "Ca să știu ce funcții se folosesc și ce trebuie reparat, aplicația trimite, pe iPhone și pe Android, statistici anonime de utilizare prin PostHog (serverele din UE, Frankfurt) și rapoarte de crash și erori prin Sentry (serverele din UE, Germania). Statisticile spun ce ai deschis în aplicație, de exemplu ce linie sau ce tab, ce număr de linie ai căutat, ce linie ai pus sau ai scos de la favorite, ce setare ai schimbat. Rapoartele de crash conțin detalii tehnice: modelul telefonului, versiunea sistemului (iOS sau Android) și a aplicației, ce s-a întâmplat înainte de eroare și cât de repede s-a încărcat. Toate poartă doar un identificator aleator al instalării, nu numele, emailul, locația sau adresa ta IP (localizarea după IP e dezactivată), și nu sunt legate de identitatea ta. Aplicația nu trimite nimic până nu alegi, pe ultimul ecran de la prima pornire. Le poți opri oricând din Setări → Confidențialitate → „Trimite date anonime de utilizare”; de atunci aplicația nu mai trimite nimic.",
         },
         {
           h: "Locația",
@@ -148,7 +148,7 @@ export const strings = {
         },
         {
           h: "Ce rămâne pe telefon",
-          p: "Liniile favorite, setările aplicației și orarele descărcate sunt salvate local, pe dispozitiv, și se șterg odată cu aplicația. Dacă trimiți date anonime de utilizare, statisticile notează ce linie adaugi sau scoți de la favorite și ce setare schimbi, cum am descris mai sus.",
+          p: "Liniile favorite, setările aplicației și orarele descărcate sunt salvate doar pe telefon și se șterg odată cu aplicația. Dacă trimiți date anonime de utilizare, statisticile notează ce linie ai pus sau ai scos de la favorite și ce setare ai schimbat.",
         },
         {
           h: "Ce ajunge la serverul Busu",
@@ -241,7 +241,7 @@ export const strings = {
         },
         {
           h: "Unde sunt salvate favoritele?",
-          p: "Doar pe telefonul tău și nu ai nevoie de cont. Dacă trimiți date anonime de utilizare, statisticile notează ce linie ai pus la favorite, dar niciodată cine ești.",
+          p: "Doar pe telefonul tău, fără cont. Dacă trimiți date anonime de utilizare, statisticile notează ce linie ai pus la favorite, dar nu și cine ești.",
         },
         {
           h: "La ce folosește locația?",
@@ -449,7 +449,7 @@ export const strings = {
         },
         {
           h: "Anonymous usage stats and crash reports",
-          p: "To learn which features get used and what needs fixing, the app sends anonymous usage stats through PostHog (EU servers, Frankfurt) and crash and error reports through Sentry (EU servers, Germany), on both iPhone and Android. Usage stats say what you opened in the app, for example which line or tab, which line number you searched for, which line you favourited, which setting you changed. Crash reports carry technical details: phone model, OS version (iOS or Android) and app version, what happened right before the error and how fast things loaded. They only carry a random install identifier, never your name, email, location or IP address (IP geolocation is turned off), and they aren't linked to who you are. Nothing is sent until you choose, on the last screen of the first-run setup. Turn them off any time in Settings → Privacy → “Share anonymous usage data”; from then on the app sends nothing.",
+          p: "To learn which features get used and what needs fixing, the app sends anonymous usage stats through PostHog (EU servers, Frankfurt) and crash and error reports through Sentry (EU servers, Germany), on both iPhone and Android. Usage stats say what you opened in the app, for example which line or tab, which line number you searched for, which line you added to or removed from favourites, which setting you changed. Crash reports carry technical details: phone model, OS version (iOS or Android) and app version, what happened right before the error and how fast things loaded. They only carry a random install identifier, never your name, email, location or IP address (IP geolocation is turned off), and they aren't linked to who you are. Nothing is sent until you choose, on the last screen of the first-run setup. Turn them off any time in Settings → Privacy → “Share anonymous usage data”; from then on the app sends nothing.",
         },
         {
           h: "Location",
@@ -465,7 +465,7 @@ export const strings = {
         },
         {
           h: "What stays on your phone",
-          p: "Favourite lines, app settings and downloaded schedules are stored locally, on your device, and they're deleted along with the app. If you share anonymous usage data, the stats note which line you add to or remove from favourites and which setting you change, as described above.",
+          p: "Favourite lines, app settings and downloaded schedules are stored only on your phone, and they're deleted along with the app. If you share anonymous usage data, the stats note which line you added to or removed from favourites and which setting you changed.",
         },
         {
           h: "What reaches the Busu server",
@@ -558,7 +558,7 @@ export const strings = {
         },
         {
           h: "Where are my favourites stored?",
-          p: "Only on your phone, and there's no account. If you share anonymous usage data, the stats note which line you favourited, but never who you are.",
+          p: "Only on your phone, no account needed. If you share anonymous usage data, the stats note which line you favourited, but never who you are.",
         },
         {
           h: "What is location used for?",
