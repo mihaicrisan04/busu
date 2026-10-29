@@ -9,6 +9,10 @@
       "cache": false,
       "persistent": true
     },
-    "typecheck": {}
+    "typecheck": {},
+    "test": {},
+    "@busu/landing#typecheck": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/releases/**"]
+    }
   }
 }

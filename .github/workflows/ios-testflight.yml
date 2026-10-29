@@ -1,6 +1,6 @@
 name: iOS TestFlight
 
-# A TestFlight build of main every night (only when main moved), and of every vX.Y.Z tag.
+# A TestFlight build of main every night (only when the app or the release notes changed), and of every vX.Y.Z tag.
 # A tag on a commit the nightly already uploaded reuses that build, so the release ships what was tested.
 # Runs on the MacBook: the Apple Distribution certificate and the App Store Connect key live there.
 on:
@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # the nightly looks up the last successful run
 
 concurrency:
   group: ios-testflight
@@ -27,5 +28,20 @@ jobs:
         with:
           fetch-depth: 0 # build number = commit count, notes = commits since the last tag
           clean: false
-      - run: mise install
-      - run: mise run release:upload
+      # releases/ counts so the release PR's merge commit gets the build its tag reuses
+      - name: Skip the nightly when nothing iOS-relevant changed
+        id: nightly
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          last=$(gh run list --workflow ios-testflight.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha')
+          if [ -n "$last" ] && git diff --quiet "$last" HEAD -- apps/ios releases mise.toml; then
+            echo "nothing iOS-relevant changed since ${last::8}" >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.nightly.outputs.skip != 'true'
+        run: mise install
+      - if: steps.nightly.outputs.skip != 'true'
+        run: mise run release:upload
