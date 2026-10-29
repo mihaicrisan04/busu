@@ -21,6 +21,11 @@ description = "Build the Android app (debug APK, no Android Studio needed)"
 dir = "{{config_root}}/apps/android"
 run = "./gradlew --console=plain :app:assembleDebug"
 
+[tasks."android:lint"]
+description = "Android lint (debug variant); errors fail it"
+dir = "{{config_root}}/apps/android"
+run = "./gradlew --console=plain :app:lintDebug"
+
 [tasks."android:test"]
 description = "Run Android unit tests"
 dir = "{{config_root}}/apps/android"

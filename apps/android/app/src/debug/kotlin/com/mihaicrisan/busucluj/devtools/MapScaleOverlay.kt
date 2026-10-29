@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mapbox.maps.CameraState
@@ -23,7 +24,6 @@ import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.map.cluster.VehicleClusterEngine
 import com.mihaicrisan.busucluj.map.metersPerDp
-import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.merge
 
@@ -60,7 +60,7 @@ internal fun MapScaleBarScope.MapScaleOverlay(
     val across = (current * widthDp / 10).roundToInt() * 10
     val mode = if (engine.isSolo(current)) "solo" else "clusters"
     Text(
-        text = String.format(Locale.getDefault(), "%.2f m/dp · %d m wide · %s", current, across, mode),
+        text = String.format(LocalConfiguration.current.locales[0], "%.2f m/dp · %d m wide · %s", current, across, mode),
         style = MaterialTheme.typography.labelMedium,
         modifier = Modifier
             .statusBarsPadding()
