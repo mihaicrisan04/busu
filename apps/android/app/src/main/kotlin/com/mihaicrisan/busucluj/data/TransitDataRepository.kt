@@ -36,8 +36,11 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -49,6 +52,9 @@ import kotlinx.coroutines.sync.withLock
 /** Reconnects shorter than this (foregrounding, a cell handover) never read as offline. */
 private const val OFFLINE_GRACE_MS = 10_000L
 
+/** Network drops shorter than this (a wifi to cell handover) never read as offline. */
+private const val NETWORK_GRACE_MS = 2_000L
+
 /**
  * Main data façade: live vehicles from a reconnecting Convex subscription,
  * everything else cache-first through [SyncManager].
@@ -57,6 +63,8 @@ class TransitDataRepository(
     private val convex: ConvexService,
     private val sync: SyncManager,
     private val scope: CoroutineScope,
+    /** The phone has a usable network ([NetworkMonitor]). */
+    private val hasNetwork: StateFlow<Boolean>,
     private val report: (Throwable, String) -> Unit = Telemetry::report,
 ) {
     private val _vehicles = MutableStateFlow<List<Vehicle>>(emptyList())
@@ -85,17 +93,12 @@ class TransitDataRepository(
     private val _firstVehicleTickAt = MutableStateFlow<Long?>(null)
     val firstVehicleTickAt: StateFlow<Long?> = _firstVehicleTickAt.asStateFlow()
 
-    /** The backend has stayed unreachable past [OFFLINE_GRACE_MS]. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val isOffline: StateFlow<Boolean> = convex.webSocketState
-        .transformLatest { state ->
-            if (state == WebSocketState.CONNECTED) {
-                emit(false)
-            } else {
-                delay(OFFLINE_GRACE_MS)
-                emit(true)
-            }
-        }
+    /** The network has been gone past [NETWORK_GRACE_MS], or the backend unreachable past
+     *  [OFFLINE_GRACE_MS] (the network is up but the server isn't). */
+    val isOffline: StateFlow<Boolean> = combine(
+        hasNetwork.map { !it }.heldFor(NETWORK_GRACE_MS),
+        convex.webSocketState.map { it != WebSocketState.CONNECTED }.heldFor(OFFLINE_GRACE_MS),
+    ) { networkDown, socketDown -> networkDown || socketDown }
         .stateIn(scope, SharingStarted.Eagerly, false)
 
     private var vehicleJob: Job? = null
@@ -119,11 +122,17 @@ class TransitDataRepository(
         connectionJob = null
     }
 
-    /** A reconnect (after a backend restart, a dead zone) reruns whatever failed while the socket was down. */
-    /** A read sent while the old socket was silently dead can still time out after the
-     *  reconnect, and the first pass joins it; once it settles, one more pass asks again. */
+    /**
+     * A reconnect (after a backend restart, a dead zone) or the network coming back reruns
+     * whatever failed meanwhile; after a short blip the socket may never have dropped. A read
+     * sent while the old socket was silently dead can still time out after the reconnect, and
+     * the first pass joins it; once it settles, one more pass asks again.
+     */
     private suspend fun recoverOnReconnect() {
-        convex.webSocketState.drop(1).filter { it == WebSocketState.CONNECTED }.collect {
+        merge(
+            convex.webSocketState.drop(1).filter { it == WebSocketState.CONNECTED },
+            hasNetwork.drop(1).filter { it },
+        ).collect {
             recover()
             if (stopsLoad.state.value == LoadState.FAILED || routesLoad.state.value == LoadState.FAILED) recover()
         }
@@ -181,6 +190,13 @@ class TransitDataRepository(
                 },
         )
     }
+
+    /** true only once it has held for [ms], false until then and straight away. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun Flow<Boolean>.heldFor(ms: Long): Flow<Boolean> = transformLatest { value ->
+        if (value) delay(ms)
+        emit(value)
+    }.onStart { emit(false) }
 
     // routes
 

@@ -1,0 +1,41 @@
+package com.mihaicrisan.busucluj.data
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Whether the phone's default network can carry traffic, so a lost network shows
+ * as offline in seconds instead of after the socket's 30 s silence timeout.
+ * Usable means INTERNET, not VALIDATED: a network whose connectivity check is
+ * blocked would read as offline while the backend answers, and a captive portal
+ * still turns offline through the socket's own grace.
+ */
+class NetworkMonitor(context: Context) {
+    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    private val _isUsable = MutableStateFlow(connectivity.getNetworkCapabilities(connectivity.activeNetwork).isUsable)
+    val isUsable: StateFlow<Boolean> = _isUsable.asStateFlow()
+
+    private var defaultNetwork: Network? = null
+
+    init {
+        connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                defaultNetwork = network
+                _isUsable.value = capabilities.isUsable
+            }
+
+            override fun onLost(network: Network) {
+                if (network != defaultNetwork) return
+                defaultNetwork = null
+                _isUsable.value = false
+            }
+        })
+    }
+
+    private val NetworkCapabilities?.isUsable get() = this?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+}

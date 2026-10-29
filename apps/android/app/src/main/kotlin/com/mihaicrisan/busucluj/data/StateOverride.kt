@@ -25,6 +25,10 @@ data class StateOverride(
 ) {
     val forcedStatus: LiveStatus? get() = liveStatus ?: LiveStatus.LOADING.takeIf { holdLoading }
 
+    /** The live status shown: the forced one, else what the real data says. */
+    fun status(isOffline: Boolean, hasVehicles: Boolean, firstTickAtMs: Long?, nowMs: Long): LiveStatus =
+        forcedStatus ?: LiveStatus.resolve(isOffline, hasVehicles, firstTickAtMs, nowMs)
+
     /** Station arrivals stay skeletons. */
     val holdsArrivals: Boolean get() = forcedStatus == LiveStatus.LOADING
 
