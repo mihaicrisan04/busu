@@ -56,7 +56,16 @@ QA the merge commit of the release PR:
 - **iPhone:** `mise run ios:device` (Debug, so the Developer tools are there);
 - **Android:** `mise run android:emulator` + `android:run`;
 - **TestFlight:** the nightly build of that commit (`ios-testflight.yml`; What to Test lists the commits since the last tag) is the binary the tag will ship, so check it on the phone as well. Want it now instead of overnight? `gh workflow run ios-testflight.yml`;
-- tick the checklist in the `Release x.y.0` issue.
+- tick the checklist in the `Release x.y.0` issue, the App Review traps below included.
+
+**App Review traps** (iOS, on the TestFlight build; reviewers are far from Cluj, on IPv6-only Wi-Fi, often on an iPad):
+
+- **Fresh install, nothing granted** (2.1): delete the app, install it from TestFlight, deny location and notifications. It opens on the map over Cluj with live vehicles, no crash or hang, and every feature degrades instead of breaking.
+- **Offline:** relaunch in airplane mode: the offline banner shows, not an endless spinner.
+- **IPv6-only** (2.1): with the Mac on Ethernet or USB, ⌥-click the ⓘ next to System Settings → General → Sharing → Internet Sharing, turn on "Create NAT64 Network" and share over Wi-Fi. On the iPhone, turn on airplane mode, then Wi-Fi alone, and join it: map, vehicles, departures and search all load.
+- **iPad** (2.1): install the same TestFlight build on an iPad and go through the map, a line, search and Settings: no crash, nothing clipped.
+- **Nothing unfinished or hidden** (2.1, 2.5.19): no "Soon" or dead rows, every Settings link opens a live page, and no feature waits for a remote flag to switch on.
+- **Store matches the build** (5.1.1, 2.3): a new or upgraded SDK, permission or data type also updates `apps/ios/Sources/Resources/PrivacyInfo.xcprivacy` (Organizer → Generate Privacy Report on the archive lists the required-reason APIs), its RO/EN purpose string, the App Privacy table and review notes in `docs/app-store/listing.md`, and the privacy policy. Screenshots still show the current UI, and no store text mentions beta, pricing or Android.
 
 Bugs found here get fixed in normal PRs. Then QA again on the new merge commit and tag that one.
 
@@ -104,6 +113,7 @@ These go through the App Store Connect API: the `asc` CLI with the team key "bus
 - **TestFlight:** the workflow already set What to Test (RO + EN) from the notes. If the notes change afterwards, `mise run release:testflight x.y.0` sets it again. The internal group "Me" gets every build by itself.
 - **Stage the submission:** `mise run release:submit x.y.0`. It creates the App Store version, copying description, keywords and URLs from the previous one, with manual release. Then it sets What's New in RO and EN, attaches the build, turns on the 7-day phased release, and runs a dry-run review submission. Show Mihai what it printed.
 - ⛔ **Submit:** `mise run release:submit x.y.0 --confirm`.
+- **Backend up until approval** (2.1): while `asc status` shows Waiting for Review or In Review, no `app:maintenance`, infra deploys or VPS work. An outage mid-review is a rejection.
 - **Listing copy and screenshots** still live in `docs/app-store/listing.md` and App Store Connect. Change them there when a release needs it.
 
 ## 8. After approval
