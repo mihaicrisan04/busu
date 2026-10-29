@@ -81,6 +81,13 @@ class TelemetryReportingTest {
     }
 
     @Test
+    fun `a subscription update that can't be decoded is decode`() = runTest {
+        val ffi = FakeFfi().apply { onSubscribe = { _, _, subscriber -> subscriber.onUpdate("{}") } }
+        val error = errorFrom { convexOver(ffi).liveVehicles().first() }
+        assertEquals(ErrorCategory.DECODE, errorCategory(error))
+    }
+
+    @Test
     fun `remaining shapes are classified`() {
         assertEquals(ErrorCategory.TRANSPORT, errorCategory(ReadTimeoutException()))
         assertEquals(ErrorCategory.TRANSPORT, errorCategory(IOException("reset")))

@@ -12,6 +12,7 @@ import dev.convex.android.ConvexClient
 import dev.convex.android.InternalError
 import dev.convex.android.WebSocketState
 import kotlin.random.Random
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -22,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -53,6 +55,20 @@ internal suspend fun <T> retryingDroppedChannel(operation: suspend () -> T): T {
     return operation().also { currentCoroutineContext().ensureActive() }
 }
 
+/**
+ * The SDK ends a subscription whose update it can't decode by cancelling it, with
+ * the decode error as the cause. While the collector still runs that is no
+ * cancellation, so it surfaces the way an action reports one: as an [InternalError].
+ */
+internal fun <T> Flow<T>.decodeFailuresAsErrors(): Flow<T> = catch { e ->
+    val decodeError = (e as? CancellationException)?.cause
+    throw if (decodeError != null && currentCoroutineContext().isActive) {
+        InternalError("error handling data from FFI", decodeError)
+    } else {
+        e
+    }
+}
+
 /** Cancelling the await frees the native future, so the caller moves on and the reply is dropped. */
 private suspend fun <T> withReadDeadline(operation: suspend () -> T): T =
     try {
@@ -76,10 +92,11 @@ class ConvexService(private val client: ConvexClient = ConvexClient(BuildConfig.
     // subscriptions
 
     fun liveVehicles(): Flow<Result<List<Vehicle>>> =
-        client.subscribe("queries:liveVehicles")
+        client.subscribe<List<Vehicle>>("queries:liveVehicles").decodeFailuresAsErrors()
 
     fun stopArrivals(stopId: Int): Flow<Result<List<StopArrival>>> =
-        client.subscribe("queries:stopArrivals", mapOf("stopId" to stopId.toDouble()))
+        client.subscribe<List<StopArrival>>("queries:stopArrivals", mapOf("stopId" to stopId.toDouble()))
+            .decodeFailuresAsErrors()
 
     // actions
 

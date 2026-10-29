@@ -24,7 +24,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,19 +32,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-
-private const val RETRY_DELAY_MS = 2_000L
 
 /** Reconnects shorter than this (foregrounding, a cell handover) never read as offline. */
 private const val OFFLINE_GRACE_MS = 10_000L
@@ -136,42 +135,21 @@ class TransitDataRepository(
     }
 
     private suspend fun collectVehicles() {
-        while (currentCoroutineContext().isActive) {
-            try {
-                convex.liveVehicles().collect { result ->
-                    result
-                        .onSuccess { vehicles ->
-                            _vehicles.value = vehicles
-                            if (_firstVehicleTickAt.value == null) _firstVehicleTickAt.value = System.currentTimeMillis()
-                            if (vehicles.isNotEmpty()) {
-                                firstBusesTiming?.finish()
-                                firstBusesTiming = null
-                            }
-                        }
-                        .onFailure { report(it, "vehicles.subscribe") }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                report(e, "vehicles.subscribe")
+        convex.liveVehicles().resubscribing("vehicles.subscribe").collect { vehicles ->
+            _vehicles.value = vehicles
+            if (_firstVehicleTickAt.value == null) _firstVehicleTickAt.value = System.currentTimeMillis()
+            if (vehicles.isNotEmpty()) {
+                firstBusesTiming?.finish()
+                firstBusesTiming = null
             }
-            delay(RETRY_DELAY_MS)
         }
     }
 
-    /** Live, ETA-ordered arrivals at a stop. Reconnects on failure like the
+    /** Live, ETA-ordered arrivals at a stop. Resubscribes on failure like the
      *  vehicle stream; collect it for as long as the stop sheet is open. */
     fun stopArrivals(stopId: Int): Flow<List<StopArrival>> =
         convex.stopArrivals(stopId)
-            .mapNotNull { result ->
-                result.exceptionOrNull()?.let { report(it, "stop.arrivals") }
-                result.getOrNull()
-            }
-            .retryWhen { cause, _ ->
-                report(cause, "stop.arrivals")
-                delay(RETRY_DELAY_MS)
-                true
-            }
+            .resubscribing("stop.arrivals")
             .combine(DebugOverrides.state) { arrivals, override ->
                 when {
                     override.holdsArrivals -> null
@@ -180,6 +158,23 @@ class TransitDataRepository(
                 }
             }
             .filterNotNull()
+
+    /** Successful updates; a query error is reported and the stream stays open,
+     *  a dropped subscription is retried with [Resubscribe]'s backoff. */
+    private fun <T> Flow<Result<T>>.resubscribing(context: String): Flow<T> = flow {
+        val resubscribe = Resubscribe()
+        emitAll(
+            this@resubscribing
+                .onEach { resubscribe.received() }
+                .mapNotNull { result -> result.onFailure { report(it, context) }.getOrNull() }
+                .retryWhen { cause, _ ->
+                    if (resubscribe.failed()) report(cause, context)
+                    delay(resubscribe.delayMs)
+                    resubscribe.waited()
+                    true
+                },
+        )
+    }
 
     // routes
 
