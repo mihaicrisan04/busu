@@ -1,0 +1,206 @@
+package com.mihaicrisan.busucluj.feature.map
+
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.mihaicrisan.busucluj.data.FakeBackend
+import com.mihaicrisan.busucluj.data.bundleJson
+import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
+import com.mihaicrisan.busucluj.data.local.FavoriteRoute
+import com.mihaicrisan.busucluj.data.localRoute
+import com.mihaicrisan.busucluj.data.scheduleJson
+import com.mihaicrisan.busucluj.data.stopRoutesJson
+import dev.convex.android.ClientException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MapRecoveryTest {
+    private val bundles = "actions:getRouteBundle"
+    private val store = ViewModelStore()
+
+    @Before
+    fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
+
+    @After
+    fun tearDown() {
+        store.clear()
+        Dispatchers.resetMain()
+    }
+
+    private val down = ClientException.ServerException("down")
+
+    /** Every part of a line answers unless its switch says it's down. */
+    private class Outage {
+        var bundle = false
+        var otherDirection = false
+        var schedule = false
+        var connections = false
+    }
+
+    private fun TestScope.mapOver(outage: Outage): Pair<FakeBackend, MapViewModel> {
+        val backend = FakeBackend(backgroundScope)
+        backend.ffi.action(bundles) { args ->
+            val routeId = args.getValue("routeId").toDouble().toInt()
+            when (val trip = args["tripId"]) {
+                null -> if (outage.bundle) throw down else bundleJson(routeId, activeDirection = 0, stopIds = listOf(10, 11))
+                else -> {
+                    val direction = trip.trim('"').removePrefix("trip-").toInt()
+                    if (direction == 1 && outage.otherDirection) throw down
+                    bundleJson(routeId, activeDirection = direction, stopIds = listOf(20 + direction))
+                }
+            }
+        }
+        backend.ffi.action("actions:getRouteSchedule") { if (outage.schedule) throw down else "[${scheduleJson("1", "lv")}]" }
+        backend.ffi.action("actions:getStopRoutes") { args ->
+            if (outage.connections) throw down
+            val ids = args.getValue("stopIds").trim('[', ']').split(",").map { it.toDouble().toInt() }
+            stopRoutesJson(ids)
+        }
+        val vm = ViewModelProvider(store, viewModelFactory { initializer { MapViewModel(backend.repository) } })[MapViewModel::class.java]
+        return backend to vm
+    }
+
+    private fun FakeBackend.initialBundleCalls() = ffi.callArgs.count { it.first == bundles && "tripId" !in it.second }
+
+    private fun favorite(routeId: Int) = FavoriteRoute(routeId = routeId, shortName = "$routeId", routeType = 3, addedAt = 0)
+
+    private fun vehicle(routeId: Int) = Vehicle(
+        id = "v$routeId",
+        latitude = 46.77,
+        longitude = 23.59,
+        routeId = routeId,
+        tripId = "trip-0",
+        routeShortName = "$routeId",
+        routeType = 3,
+    )
+
+    @Test
+    fun `a failed bundle loads on recovery`() = runTest {
+        val outage = Outage().apply { bundle = true }
+        val (backend, vm) = mapOver(outage)
+        vm.selectFavorite(favorite(1))
+        runCurrent()
+        assertNull(vm.state.value.bundle)
+
+        outage.bundle = false
+        backend.repository.recover()
+        runCurrent()
+        assertNotNull(vm.state.value.bundle)
+        assertEquals(listOf(10, 11), vm.state.value.routeStops.map { it.stopId })
+        assertEquals(false, vm.state.value.isLoadingDetails)
+    }
+
+    @Test
+    fun `a failed other direction retries alone, keeping what loaded`() = runTest {
+        val outage = Outage().apply { otherDirection = true }
+        val (backend, vm) = mapOver(outage)
+        vm.selectLine(localRoute(1))
+        runCurrent()
+        assertEquals(setOf(0), vm.state.value.directionStops.keys)
+
+        outage.otherDirection = false
+        backend.repository.recover()
+        runCurrent()
+        assertEquals(setOf(0, 1), vm.state.value.directionStops.keys)
+        assertEquals(1, backend.initialBundleCalls())
+        assertTrue("connections cover the new direction", 21 in vm.state.value.stopRoutes)
+    }
+
+    @Test
+    fun `a failed timetable retries alone`() = runTest {
+        val outage = Outage().apply { schedule = true }
+        val (backend, vm) = mapOver(outage)
+        vm.selectFavorite(favorite(1))
+        runCurrent()
+        assertTrue(vm.state.value.schedule.isEmpty())
+        assertNotNull(vm.state.value.bundle)
+
+        outage.schedule = false
+        backend.repository.recover()
+        runCurrent()
+        assertEquals(1, vm.state.value.schedule.size)
+        assertEquals(1, backend.initialBundleCalls())
+    }
+
+    @Test
+    fun `failed connections retry alone`() = runTest {
+        val outage = Outage().apply { connections = true }
+        val (backend, vm) = mapOver(outage)
+        vm.selectFavorite(favorite(1))
+        runCurrent()
+        assertTrue(vm.state.value.stopRoutes.isEmpty())
+
+        outage.connections = false
+        backend.repository.recover()
+        runCurrent()
+        assertTrue(10 in vm.state.value.stopRoutes)
+        assertEquals(1, backend.initialBundleCalls())
+    }
+
+    @Test
+    fun `nothing that loaded is fetched again on recovery`() = runTest {
+        val (backend, vm) = mapOver(Outage())
+        vm.selectLine(localRoute(1))
+        runCurrent()
+        val calls = backend.ffi.callArgs.size
+        backend.repository.recover()
+        runCurrent()
+        val afterRecovery = backend.ffi.callArgs.drop(calls).map { it.first }
+        assertEquals(listOf("actions:getAllStops", "actions:getAllRoutes").sorted(), afterRecovery.sorted())
+    }
+
+    @Test
+    fun `a recovery during a load leaves it running instead of starting another`() = runTest {
+        val (backend, vm) = mapOver(Outage())
+        val gate = CompletableDeferred<Unit>()
+        backend.ffi.action(bundles) { gate.await(); bundleJson(1, activeDirection = 0, stopIds = listOf(10)) }
+        vm.selectFavorite(favorite(1))
+        runCurrent()
+        backend.repository.recover()
+        runCurrent()
+        assertEquals(1, backend.initialBundleCalls())
+
+        gate.complete(Unit)
+        runCurrent()
+        assertNotNull(vm.state.value.bundle)
+        assertEquals(1, backend.initialBundleCalls())
+    }
+
+    @Test
+    fun `a late answer for a replaced selection never lands on the new one`() = runTest {
+        val (backend, vm) = mapOver(Outage())
+        val lateA = CompletableDeferred<Unit>()
+        backend.ffi.action(bundles) { args ->
+            val routeId = args.getValue("routeId").toDouble().toInt()
+            // route 1's answer ignores the cancellation and arrives after route 2's
+            if (routeId == 1) withContext(NonCancellable) { lateA.await() }
+            bundleJson(routeId, activeDirection = 0, stopIds = listOf(routeId * 100))
+        }
+        vm.selectVehicle(vehicle(1))
+        runCurrent()
+        vm.selectFavorite(favorite(2))
+        runCurrent()
+        lateA.complete(Unit)
+        runCurrent()
+        assertEquals(2, vm.state.value.bundle?.route?.routeId)
+        assertEquals(listOf(200), vm.state.value.routeStops.map { it.stopId })
+    }
+}

@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.data.LoadState
 import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
@@ -128,6 +129,7 @@ fun SearchScreen(
     modifier: Modifier = Modifier,
 ) {
     val routes by repository.routes.collectAsStateWithLifecycle()
+    val routesState by repository.routesState.collectAsStateWithLifecycle()
     val favoriteRows by favorites.observeAll().collectAsStateWithLifecycle(emptyList())
     val override by DebugOverrides.state.collectAsStateWithLifecycle()
     val favoriteIds = remember(favoriteRows) { favoriteRows.map { it.routeId }.toSet() }
@@ -167,7 +169,8 @@ fun SearchScreen(
             favoriteRoutes = favoriteRoutes,
             matches = matches,
             isLoadingRoutes = routes.isEmpty() || override.withholdsLines,
-            onRetry = { scope.launch { repository.syncRoutes() } },
+            routesFailed = routesState == LoadState.FAILED,
+            onRetry = { scope.launch { repository.recover() } },
             onSelectLine = { routeId ->
                 repository.route(routeId)?.let { Telemetry.track(AnalyticsEvent.SearchLineSelected(query, it.shortName)) }
                 onSelectLine(routeId)
@@ -229,6 +232,7 @@ private fun SearchContent(
     onSelectLine: (Int) -> Unit,
     onQueryChange: (String) -> Unit,
     isLoadingRoutes: Boolean = false,
+    routesFailed: Boolean = false,
     onRetry: () -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
@@ -278,7 +282,7 @@ private fun SearchContent(
                 ),
                 verticalArrangement = Arrangement.spacedBy(DS.Space.s),
             ) {
-                if (isLoadingRoutes && offline) {
+                if (isLoadingRoutes && (offline || routesFailed)) {
                     item(key = "offline") {
                         OfflineStatus(onRetry)
                     }
