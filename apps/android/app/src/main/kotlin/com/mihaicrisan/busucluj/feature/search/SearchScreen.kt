@@ -130,7 +130,7 @@ fun SearchScreen(
 ) {
     val routes by repository.routes.collectAsStateWithLifecycle()
     val routesState by repository.routesState.collectAsStateWithLifecycle()
-    val favoriteRows by favorites.observeAll().collectAsStateWithLifecycle(emptyList())
+    val favoriteRows by remember(favorites) { favorites.observeAll() }.collectAsStateWithLifecycle(emptyList())
     val override by DebugOverrides.state.collectAsStateWithLifecycle()
     val favoriteIds = remember(favoriteRows) { favoriteRows.map { it.routeId }.toSet() }
     val scope = rememberCoroutineScope()

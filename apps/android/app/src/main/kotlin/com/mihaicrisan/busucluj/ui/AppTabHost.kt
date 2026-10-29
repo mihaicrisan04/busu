@@ -166,7 +166,7 @@ private fun MapTab(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selectedRoute by viewModel.selectedRoute.collectAsStateWithLifecycle()
     val selectedVehicle by viewModel.selectedVehicle.collectAsStateWithLifecycle()
-    val favorites by favoritesDao.observeAll().collectAsStateWithLifecycle(emptyList())
+    val favorites by remember(favoritesDao) { favoritesDao.observeAll() }.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
