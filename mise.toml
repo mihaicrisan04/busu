@@ -245,5 +245,11 @@ fi
 """
 
 [tasks.check]
-description = "Lint + typecheck all JS workspaces, and RO/EN strings on every app"
-run = ["bun run lint", "bun run typecheck", "bun scripts/check-strings.ts"]
+description = "Lint, typecheck (release notes included), tests, RO/EN strings and iOS permissions"
+run = [
+  "bun run lint",
+  "bun run typecheck",
+  "bun run test",
+  "bun scripts/check-strings.ts",
+  "bun scripts/check-permissions.ts ios",
+]

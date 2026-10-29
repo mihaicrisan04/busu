@@ -1,6 +1,6 @@
 name: iOS TestFlight
 
-# A TestFlight build of main every night (only when main moved), and of every vX.Y.Z tag.
+# A TestFlight build of main every night (only when apps/ios, releases/ or mise.toml changed), and of every vX.Y.Z tag.
 # A tag on a commit the nightly already uploaded reuses that build, so the release ships what was tested.
 # Runs on the MacBook: the Apple Distribution certificate and the App Store Connect key live there.
 on:
@@ -12,14 +12,41 @@ on:
 
 permissions:
   contents: read
+  actions: read # the nightly looks up the last successful run
 
 concurrency:
   group: ios-testflight
   cancel-in-progress: false
 
 jobs:
+  changes:
+    name: Anything new for iOS
+    # releases/ counts so the release PR's merge commit gets the build its tag reuses
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if last=$(gh run list --workflow ios-testflight.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha') &&
+            [ -n "$last" ] && git diff --quiet "$last" HEAD -- apps/ios releases mise.toml; then
+            echo "nothing iOS-relevant changed since ${last::8}" >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
   upload:
     name: Upload to TestFlight
+    needs: changes
+    # tags and manual runs skip the check; a failed check uploads anyway
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: [self-hosted, busu-mac]
     timeout-minutes: 90
     steps:

@@ -43,7 +43,7 @@ Load the matching skill before the work (Claude: Skill tool; Codex: read `.agent
 ```bash
 bun install                  # all JS workspaces (bun, NEVER npm/pnpm/yarn)
 bun dev                      # turbo: landing dev server + convex dev (pushes this tree to the shared DEV backend)
-mise run check               # lint + typecheck + RO/EN strings — run before ending any JS/TS task
+mise run check               # lint, typecheck, tests, RO/EN strings, iOS permissions — run before ending any JS/TS task
 mise run worktree:setup      # fresh worktree: bun install, xcodeproj, env files, assets link
 mise tasks                   # everything else; per-area commands are in each area's AGENTS.md
 ```

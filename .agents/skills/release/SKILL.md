@@ -55,7 +55,7 @@ QA the merge commit of the release PR:
 
 - **iPhone:** `mise run ios:device` (Debug, so the Developer tools are there);
 - **Android:** `mise run android:emulator` + `android:run`;
-- **TestFlight:** the nightly build of that commit (`ios-testflight.yml`; What to Test lists the commits since the last tag) is the binary the tag will ship, so check it on the phone as well. Want it now instead of overnight? `gh workflow run ios-testflight.yml`;
+- **TestFlight:** the nightly build of that commit (`ios-testflight.yml`; What to Test lists the commits since the last tag) is the binary the tag will ship, so check it on the phone as well. The nightly skips commits that leave `apps/ios`, `releases/` and `mise.toml` alone, so after a fix elsewhere the tag archives a fresh build of the same source; run `gh workflow run ios-testflight.yml` (also the way to get it now instead of overnight) if the tag should reuse the exact build you tested;
 - tick the checklist in the `Release x.y.0` issue, the App Review traps below included.
 
 **App Review traps** (iOS, on the TestFlight build; reviewers are far from Cluj, on IPv6-only Wi-Fi, often on an iPad):
@@ -133,3 +133,5 @@ These go through the App Store Connect API: the `asc` CLI with the team key "bus
 4. Open a PR into `release/x.y`. ⛔ Mihai merges it.
 5. Run steps 4–8 with the tag on the `release/x.y` head. The backend deploy only accepts commits on `main`, so backend fixes ship from `main` first.
 6. Port `releases/x.y.z.yml` to `main` in a small PR, so the changelog has it.
+
+`release/1.1` was cut before CI and `ios-testflight.yml` existed, so PRs into it run no CI and a `v1.1.x` tag uploads nothing. Run `mise run check` and `mise run ios:build` on the hotfix branch yourself (1.1 has no `ios:test` task), upload from a worktree of the tag with `mise run worktree:setup && mise run ios:archive`, then port the notes (step 6) and run `mise run release:testflight 1.1.x` from `main`. `release/1.2` and later carry both workflows.
