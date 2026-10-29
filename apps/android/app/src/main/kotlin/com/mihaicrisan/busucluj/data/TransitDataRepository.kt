@@ -160,12 +160,13 @@ class TransitDataRepository(
             .filterNotNull()
 
     /** Successful updates; a query error is reported and the stream stays open,
-     *  a dropped subscription is retried with [Resubscribe]'s backoff. */
+     *  a dropped subscription is retried with [Resubscribe]'s backoff, which only
+     *  a successful update starts over. */
     private fun <T> Flow<Result<T>>.resubscribing(context: String): Flow<T> = flow {
         val resubscribe = Resubscribe()
         emitAll(
             this@resubscribing
-                .onEach { resubscribe.received() }
+                .onEach { result -> if (result.isSuccess) resubscribe.received() }
                 .mapNotNull { result -> result.onFailure { report(it, context) }.getOrNull() }
                 .retryWhen { cause, _ ->
                     if (resubscribe.failed()) report(cause, context)

@@ -5,7 +5,8 @@ import kotlin.math.min
 /**
  * Paces a subscription loop: waits 2s after a failure, doubling to 30s, and
  * starts over once an update arrives. A lone drop resubscribes on its own, so
- * only a failure that keeps repeating is worth reporting.
+ * only a failure that keeps repeating is worth reporting; the reporter sends
+ * each category once, so a later failure of another kind still surfaces.
  */
 class Resubscribe {
     var delayMs = FIRST_DELAY_MS
@@ -17,8 +18,8 @@ class Resubscribe {
         failures = 0
     }
 
-    /** Records a failure; true when it's the one to report. */
-    fun failed(): Boolean = ++failures == REPORT_AFTER
+    /** Records a failure; true from the third in a row on. */
+    fun failed(): Boolean = ++failures >= REPORT_AFTER
 
     fun waited() {
         delayMs = min(delayMs * 2, MAX_DELAY_MS)

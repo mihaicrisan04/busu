@@ -46,6 +46,35 @@ class ConvexSubscriptionRecoveryTest {
     }
 
     @Test
+    fun `a decode failure after a transport outage still reports, without an update in between`() = runTest {
+        val backend = backend()
+        val at = recordSubscribes(backend) { attempt, subscriber ->
+            if (attempt <= 3) throw droppedChannel else subscriber.onUpdate("{}")
+        }
+        backend.repository.start()
+        runCurrent()
+        advanceTimeBy(60_001)
+        assertEquals(listOf(0L, 2_000, 6_000, 14_000, 30_000, 60_000), at)
+        val reported = backend.reported("vehicles.subscribe").map(::errorCategory)
+        assertEquals(listOf(ErrorCategory.TRANSPORT, ErrorCategory.DECODE), reported)
+    }
+
+    @Test
+    fun `a query error doesn't start the backoff over, so a broken stream still backs off and reports`() = runTest {
+        val backend = backend()
+        val at = recordSubscribes(backend) { _, subscriber ->
+            subscriber.onError("server unavailable", null)
+            subscriber.onUpdate("{}")
+        }
+        backend.repository.start()
+        runCurrent()
+        advanceTimeBy(30_001)
+        assertEquals(listOf(0L, 2_000, 6_000, 14_000, 30_000), at)
+        val reported = backend.reported("vehicles.subscribe").map(::errorCategory)
+        assertEquals(listOf(ErrorCategory.SERVER, ErrorCategory.DECODE), reported)
+    }
+
+    @Test
     fun `a lone drop resubscribes without reporting`() = runTest {
         val backend = backend()
         recordSubscribes(backend) { attempt, subscriber ->
@@ -146,7 +175,7 @@ class ConvexSubscriptionRecoveryTest {
     }
 
     @Test
-    fun `resubscribe backoff doubles to 30s, reports the third failure once, and resets on an update`() {
+    fun `resubscribe backoff doubles to 30s, reports from the third failure on, and resets on an update`() {
         val resubscribe = Resubscribe()
         val delays = mutableListOf<Long>()
         val reports = (1..6).map {
@@ -156,7 +185,7 @@ class ConvexSubscriptionRecoveryTest {
             report
         }
         assertEquals(listOf(2_000L, 4_000, 8_000, 16_000, 30_000, 30_000), delays)
-        assertEquals(listOf(false, false, true, false, false, false), reports)
+        assertEquals(listOf(false, false, true, true, true, true), reports)
 
         resubscribe.received()
         assertEquals(2_000L, resubscribe.delayMs)
