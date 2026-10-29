@@ -2,10 +2,11 @@ name: iOS TestFlight
 
 # A TestFlight build of main every night (only when apps/ios, releases/ or mise.toml changed), and of every vX.Y.Z tag.
 # A tag on a commit the nightly already uploaded reuses that build, so the release ships what was tested.
-# Runs on the MacBook: the Apple Distribution certificate and the App Store Connect key live there.
+# Runs on GitHub's xcode-27 image. The Apple Distribution identity, the App Store Connect key and the Sentry
+# token are secrets of the `testflight` environment (main and v* tags only); setup is in BUSU-51.
 on:
   schedule:
-    - cron: "0 1 * * *" # 03:00 or 04:00 in Cluj; waits in the queue while the Mac sleeps
+    - cron: "0 1 * * *" # 03:00 or 04:00 in Cluj
   push:
     tags: ["v*"]
   workflow_dispatch:
@@ -47,12 +48,36 @@ jobs:
     needs: changes
     # tags and manual runs skip the check; a failed check uploads anyway
     if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
-    runs-on: [self-hosted, busu-mac]
-    timeout-minutes: 90
+    runs-on: xcode-27
+    timeout-minutes: 60 # archive plus up to 30 min of Apple's processing
+    environment: testflight
+    env:
+      MISE_DISABLE_TOOLS: java
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0 # build number = commit count, notes = commits since the last tag
-          clean: false
-      - run: mise install
+      - uses: jdx/mise-action@v5
+      - name: Install the signing identity and the App Store Connect key
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          DISTRIBUTION_P12: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
+          DISTRIBUTION_P12_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD }}
+        run: |
+          key=$(mise env --json | jq -r .ASC_KEY_PATH)
+          mkdir -p "$(dirname "$key")"
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$key"
+          echo "ASC_PRIVATE_KEY_PATH=$key" >> "$GITHUB_ENV" # asc reads its key from here when no keychain profile exists
+
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$DISTRIBUTION_P12" | base64 --decode > "$RUNNER_TEMP/distribution.p12"
+          security import "$RUNNER_TEMP/distribution.p12" -k "$keychain" -P "$DISTRIBUTION_P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          rm "$RUNNER_TEMP/distribution.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
       - run: mise run release:upload

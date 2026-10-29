@@ -8,7 +8,7 @@ java = "temurin-21"
 "github:rorkai/App-Store-Connect-CLI" = { version = "5.17.1", bin = "asc" }
 
 [env]
-ANDROID_HOME = "{{env.HOME}}/Library/Android/sdk"
+ANDROID_HOME = "{{ get_env(name='ANDROID_HOME', default=env.HOME ~ '/Library/Android/sdk') }}" # GitHub's Linux runners bring their own SDK
 # App Store Connect team key "busu-release" (App Manager). Only the .p8 is secret: it lives in
 # ~/.appstoreconnect/private_keys (1Password: "App Store Connect API key (busu-release)", Dev vault)
 ASC_APP_ID = "6826124052"
