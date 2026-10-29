@@ -1,9 +1,9 @@
 name: CI
 
 # Checks every PR runs before it merges, path-filtered so a change only pays for what it touched.
-# JS and the strings check run on GitHub's Linux runners (inside the free allowance). iOS and Android run
-# on Mihai's MacBook (label busu-mac, two runner instances so they go in parallel) through the same mise
-# tasks as local work, with warm caches. `ci` is the one required check.
+# Everything runs on GitHub-hosted runners through the same mise tasks as local work: JS, strings and Android
+# on Linux (inside the free allowance), iOS on the xcode-27 image (billed per minute, so it only runs when
+# apps/ios changes). `ci` is the one required check.
 on:
   pull_request:
   push:
@@ -105,14 +105,18 @@ jobs:
     name: Android build, lint, unit tests, permissions
     needs: changes
     if: needs.changes.outputs.android == 'true'
-    runs-on: [self-hosted, busu-mac]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      MISE_DISABLE_TOOLS: xcodegen,xcbeautify,swiftformat,swiftlint,github:rorkai/App-Store-Connect-CLI
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0 # versionCode is the commit count
-          clean: false # keeps the gradle build dirs for incremental builds
-      - run: mise install
+      - uses: jdx/mise-action@v5
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
       - run: mise run android:build
       - run: mise run android:lint
       - run: mise run android:test
@@ -122,18 +126,19 @@ jobs:
     name: iOS build and unit tests
     needs: changes
     if: needs.changes.outputs.ios == 'true'
-    runs-on: [self-hosted, busu-mac]
+    runs-on: xcode-27 # same Xcode as local; macos-latest still ships Xcode 26
     timeout-minutes: 30
+    env:
+      MISE_DISABLE_TOOLS: java,github:rorkai/App-Store-Connect-CLI
     steps:
       - uses: actions/checkout@v6
+      - uses: jdx/mise-action@v5
+      - uses: actions/cache@v6
         with:
-          # keeps apps/ios/.build between runs for incremental builds; tracked files still match the commit
-          clean: false
-      - run: mise install
+          path: apps/ios/.build/SourcePackages
+          key: ios-spm-${{ hashFiles('apps/ios/project.yml') }}
+          restore-keys: ios-spm-
       - run: mise run ios:test
-        env:
-          # one simulator per runner instance, so two ios jobs never share a device
-          BUSU_TEST_SIMULATOR: Busu Tests ${{ runner.name }}
 
   ci:
     name: ci
