@@ -1,0 +1,102 @@
+package com.mihaicrisan.busucluj.data
+
+import com.mihaicrisan.busucluj.data.convex.ConvexService
+import dev.convex.android.AuthTokenProvider
+import dev.convex.android.ClientException
+import dev.convex.android.ConvexClient
+import dev.convex.android.MobileConvexClientInterface
+import dev.convex.android.NoPointer
+import dev.convex.android.QuerySubscriber
+import dev.convex.android.SubscriptionHandle
+import dev.convex.android.WebSocketState
+import dev.convex.android.WebSocketStateSubscriber
+
+/**
+ * The Convex FFI boundary, scripted per function name. The real [ConvexClient]
+ * and [ConvexService] run on top of it, so nothing native loads and every SDK
+ * error shape is the one the app sees.
+ */
+class FakeFfi : MobileConvexClientInterface {
+    private val actions = mutableMapOf<String, suspend (Map<String, String>) -> String>()
+    val calls = mutableMapOf<String, Int>()
+    val callArgs = mutableListOf<Pair<String, Map<String, String>>>()
+
+    var onSubscribe: suspend (name: String, attempt: Int, QuerySubscriber) -> Unit = { _, _, _ -> }
+    var subscribes = 0
+    var cancelledSubscriptions = 0
+    val openSubscriptions get() = subscribes - cancelledSubscriptions
+    var mutations = 0
+    var mutationError: Exception? = null
+
+    var socket: WebSocketStateSubscriber? = null
+
+    fun action(name: String, reply: suspend (Map<String, String>) -> String) {
+        actions[name] = reply
+    }
+
+    fun calls(name: String) = calls[name] ?: 0
+
+    fun pushSocket(state: WebSocketState) = socket!!.onStateChange(state)
+
+    override suspend fun action(name: String, args: Map<String, String>): String {
+        calls[name] = calls(name) + 1
+        callArgs += name to args
+        return actions[name]?.invoke(args) ?: "[]"
+    }
+
+    override suspend fun mutation(name: String, args: Map<String, String>): String {
+        mutations++
+        mutationError?.let { throw it }
+        return "null"
+    }
+
+    override suspend fun query(name: String, args: Map<String, String>): String = error("unused")
+
+    override suspend fun setAuth(token: String?) = Unit
+
+    override suspend fun setAuthCallback(provider: AuthTokenProvider?) = Unit
+
+    override suspend fun subscribe(name: String, args: Map<String, String>, subscriber: QuerySubscriber): SubscriptionHandle {
+        subscribes++
+        onSubscribe(name, subscribes, subscriber)
+        return object : SubscriptionHandle(NoPointer) {
+            override fun cancel() {
+                cancelledSubscriptions++
+            }
+        }
+    }
+}
+
+val droppedChannel get() = ClientException.InternalException("channel closed")
+
+fun convexOver(ffi: FakeFfi) = ConvexService(
+    ConvexClient("https://unused.invalid", { _, _, socket -> ffi.also { it.socket = socket } }),
+)
+
+fun routeJson(id: Int, shortName: String = "$id") =
+    """{"_id":"r$id","routeId":$id.0,"agencyId":2.0,"routeShortName":"$shortName","routeLongName":"Line $shortName","routeType":3.0}"""
+
+fun stopJson(id: Int) = """{"_id":"s$id","stopId":$id.0,"stopName":"Stop $id","stopLat":46.77,"stopLon":23.59}"""
+
+fun stopWithTimeJson(id: Int, sequence: Int = 0) =
+    """{"_id":"s$id","stopId":$id.0,"stopName":"Stop $id","stopLat":46.77,"stopLon":23.59,"sequence":$sequence.0}"""
+
+fun tripJson(routeId: Int, direction: Int) =
+    """{"_id":"t$direction","routeId":$routeId.0,"tripId":"trip-$direction","tripHeadsign":"H$direction","directionId":$direction.0,"shapeId":"${routeId}_$direction"}"""
+
+/** A bundle running both directions, with [stopIds] for the active (or first) one. */
+fun bundleJson(routeId: Int, activeDirection: Int?, stopIds: List<Int>) = """
+    {"route":${routeJson(routeId)},
+     "trips":[${tripJson(routeId, 0)},${tripJson(routeId, 1)}],
+     ${activeDirection?.let { "\"activeTrip\":${tripJson(routeId, it)}," }.orEmpty()}
+     "shapes":[],
+     "stops":[${stopIds.mapIndexed { i, id -> stopWithTimeJson(id, i) }.joinToString(",")}]}
+""".trimIndent()
+
+fun scheduleJson(shortName: String, serviceDay: String, departures: List<String> = listOf("05:30", "06:10")) =
+    """{"_id":"sch-$shortName-$serviceDay","routeShortName":"$shortName","serviceDay":"$serviceDay","routeLongName":"L",
+       "serviceName":"S","serviceStart":"01.09.2026","inStopName":"A","outStopName":"B",
+       "inDepartures":[${departures.joinToString(",") { "\"$it\"" }}],"outDepartures":[]}"""
+
+fun stopRoutesJson(stopIds: List<Int>) =
+    stopIds.joinToString(",", "[", "]") { """{"stopId":$it.0,"routes":[{"routeId":9.0,"routeShortName":"9","routeType":3.0}]}""" }

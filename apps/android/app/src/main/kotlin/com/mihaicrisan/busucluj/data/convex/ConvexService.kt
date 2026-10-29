@@ -9,26 +9,64 @@ import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import dev.convex.android.ConvexClient
+import dev.convex.android.InternalError
 import dev.convex.android.WebSocketState
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 private const val HEARTBEAT_INTERVAL_MS = 60_000L
+
+/** Waits before the 2nd and 3rd attempt of a read whose channel dropped. */
+private val READ_RETRY_DELAYS_MS = listOf(500L, 2_000L)
+
+/** Generous enough for the largest read on a slow cellular link. */
+private const val READ_DEADLINE_MS = 30_000L
+
+/** A half-up backend keeps the socket open but never answers. */
+class ReadTimeoutException : Exception("no answer within ${READ_DEADLINE_MS / 1000}s")
+
+/** The error a call gets when it races the websocket (re)connecting. */
+private val InternalError.isDroppedChannel: Boolean get() = message == "channel closed"
+
+/** Up to three attempts, retrying only a dropped channel; each wait is stretched by up to 25%. */
+internal suspend fun <T> retryingDroppedChannel(operation: suspend () -> T): T {
+    for (wait in READ_RETRY_DELAYS_MS) {
+        try {
+            return operation().also { currentCoroutineContext().ensureActive() }
+        } catch (e: InternalError) {
+            if (!e.isDroppedChannel) throw e
+        }
+        delay((wait * Random.nextDouble(1.0, 1.25)).toLong())
+    }
+    return operation().also { currentCoroutineContext().ensureActive() }
+}
+
+/** Cancelling the await frees the native future, so the caller moves on and the reply is dropped. */
+private suspend fun <T> withReadDeadline(operation: suspend () -> T): T =
+    try {
+        withTimeout(READ_DEADLINE_MS) { operation() }
+    } catch (e: TimeoutCancellationException) {
+        throw ReadTimeoutException()
+    }
 
 /**
  * Typed façade over the Convex client. Every server number is float64, so
  * numeric args go over the wire as [Double] — a Kotlin Int/Long would encode as
  * a Convex int64 and fail `v.number()` validation.
  */
-class ConvexService(deploymentUrl: String = BuildConfig.CONVEX_URL) {
-    private val client = ConvexClient(deploymentUrl)
+class ConvexService(private val client: ConvexClient = ConvexClient(BuildConfig.CONVEX_URL)) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var heartbeatJob: Job? = null
 
@@ -45,17 +83,20 @@ class ConvexService(deploymentUrl: String = BuildConfig.CONVEX_URL) {
 
     // actions
 
-    suspend fun getAllRoutes(): List<PlainRoute> =
-        client.action<List<PlainRoute>>("actions:getAllRoutes")
+    /** Every action below is a read-only `runQuery` wrapper, so a call that lost
+     *  its channel is safe to repeat. Mutations never come through here. */
+    private suspend inline fun <reified T> read(name: String, args: Map<String, Any?>? = null): T =
+        retryingDroppedChannel { withReadDeadline { client.action<T>(name, args) } }
 
-    suspend fun getAllStops(): List<PlainStop> =
-        client.action<List<PlainStop>>("actions:getAllStops")
+    suspend fun getAllRoutes(): List<PlainRoute> = read("actions:getAllRoutes")
+
+    suspend fun getAllStops(): List<PlainStop> = read("actions:getAllStops")
 
     suspend fun getRouteBundle(
         routeId: Int,
         tripId: String? = null,
         includeShapes: Boolean = true,
-    ): RouteBundle? = client.action<RouteBundle?>(
+    ): RouteBundle? = read(
         "actions:getRouteBundle",
         buildMap {
             put("routeId", routeId.toDouble())
@@ -65,22 +106,13 @@ class ConvexService(deploymentUrl: String = BuildConfig.CONVEX_URL) {
     )
 
     suspend fun getRouteSchedule(routeShortName: String): List<PlainSchedule> =
-        client.action<List<PlainSchedule>>(
-            "actions:getRouteSchedule",
-            mapOf("routeShortName" to routeShortName),
-        )
+        read("actions:getRouteSchedule", mapOf("routeShortName" to routeShortName))
 
     suspend fun getDaySchedules(serviceDay: String): List<PlainSchedule> =
-        client.action<List<PlainSchedule>>(
-            "actions:getDaySchedules",
-            mapOf("serviceDay" to serviceDay),
-        )
+        read("actions:getDaySchedules", mapOf("serviceDay" to serviceDay))
 
     suspend fun getStopRoutes(stopIds: List<Int>): List<PlainStopRoutes> =
-        client.action<List<PlainStopRoutes>>(
-            "actions:getStopRoutes",
-            mapOf("stopIds" to stopIds.map(Int::toDouble)),
-        )
+        read("actions:getStopRoutes", mapOf("stopIds" to stopIds.map(Int::toDouble)))
 
     // mutations
 

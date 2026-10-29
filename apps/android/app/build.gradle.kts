@@ -72,6 +72,11 @@ android {
         jvmTarget = "17"
     }
 
+    // the Convex SDK logs through android.util.Log, which a JVM unit test has no body for
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
     buildTypes {
         debug {
             // own applicationId + launcher label (src/debug/res), so the dev app
