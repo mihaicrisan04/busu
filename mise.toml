@@ -245,7 +245,7 @@ fi
 """
 
 [tasks.check]
-description = "What CI checks on JS, minus the landing build: lint, typecheck (release notes too), tests, RO/EN strings, iOS permissions"
+description = "Lint, typecheck (release notes included), tests, RO/EN strings and iOS permissions"
 run = [
   "bun run lint",
   "bun run typecheck",

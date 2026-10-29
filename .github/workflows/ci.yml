@@ -43,7 +43,6 @@ jobs:
               - packages/**
               - scripts/**
               - releases/** # the landing typecheck validates the notes schema
-              - mise.toml
               - package.json
               - bun.lock
               - biome.json
