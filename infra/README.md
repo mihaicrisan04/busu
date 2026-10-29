@@ -38,12 +38,14 @@ Nothing secret is in git. Every item is in 1Password, tagged `busu`.
 | Admin key (`Busu Convex <env> admin key`) | `~/.convex-selfhost/<env>-admin-key`, GitHub environment secret `CONVEX_SELF_HOSTED_ADMIN_KEY` |
 | Convex env vars: `TRANZY_*`, `CLERK_JWT_ISSUER_DOMAIN`, `SENTRY_*`, `HEARTBEAT_URL` (same `deployment` item) | inside each deployment. An export does not carry them, so re-apply after a fresh volume. |
 | Dokploy API key (`Dokploy API key (busu automation)`) | GitHub environment secret `DOKPLOY_API_KEY` |
+| Backups: prod admin key, `Busu backup restic password`, `Busu R2 backup token (mihais-box)`, heartbeat URL | `/etc/busu-backup/credentials/` on mihais-box ([`backups/`](backups/README.md)) |
 
 Per-app settings (`INSTANCE_NAME`, `BASE_DOMAIN`, `DOCUMENT_RETENTION_DELAY`) are in [`prod.env.example`](convex/prod.env.example) and [`dev.env.example`](convex/dev.env.example). Retention is a backend process setting, not a `convex env set` value.
 
 ## What pages you
 
 - Better Stack heartbeat `busu prod realtime sync` (10 min + 5 min grace): the `realtime-health` cron pings it only while the sync is healthy, so a dead backend, a dead cron and a frozen vehicle feed all end as a missed ping.
+- Better Stack heartbeat `busu prod backup` (24 h + 2 h grace): the nightly backup pings it only after the export is checked, on the HDD and verified on R2 ([`backups/`](backups/README.md)).
 - Better Stack uptime monitors on the prod API, dev API, landing and the Dokploy panel.
 - Sentry (`busu-backend`): the `realtime-health` and per-job cron monitors, one issue per incident.
 
@@ -60,7 +62,7 @@ Alarm signs in `mem-report.sh`: memory pressure `some avg10` above 10, or swap a
 
 The 2026-10-28 cutover took about 4 minutes of downtime, and import is ~30 s for 128k documents.
 
-1. Export: `selfhost/env.sh prod bunx convex export --include-file-storage --path <zip>`, then `python3 infra/convex/export-manifest.py <zip>` to check it.
+1. Export: `selfhost/env.sh prod bunx convex export --include-file-storage --path <zip>`, then `python3 infra/convex/export-manifest.py <zip>` to check it. With prod down, take the latest nightly backup instead ([`backups/`](backups/README.md#restoring)).
 2. Stop the old app, create a new Dokploy compose app from this compose (a new app means a new empty volume) with the same `INSTANCE_NAME`, `INSTANCE_SECRET` and `BASE_DOMAIN`. The old one keeps the same hosts, so only one runs.
 3. Re-apply the Convex env vars from 1Password, run the backend deploy workflow, then `bunx convex import --replace-all --yes <zip>` (`--replace-all` because table ids differ).
 4. Check `/version`, table counts against the manifest and fresh vehicles. Keep the old volume until you are sure.
@@ -70,4 +72,5 @@ The 2026-10-28 cutover took about 4 minutes of downtime, and import is ~30 s for
 - `convex/docker-compose.yml`: the compose both apps use
 - `convex/mem-report.sh`: read-only memory snapshot of the vps
 - `convex/export-manifest.py`: checks an export zip and prints per-table counts and id digests
+- `backups/`: the nightly prod backup on mihais-box, its install and the restore drill
 - Measurements and the incident write-up: [`.claude/docs/shipped/convex-db-bloat-investigation.md`](../.claude/docs/shipped/convex-db-bloat-investigation.md)

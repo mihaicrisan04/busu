@@ -1,0 +1,10 @@
+# /etc/busu-backup/busu-backup.conf on mihais-box. Secrets are files in /etc/busu-backup/credentials/ (README.md).
+CONVEX_URL=https://api.busu-cluj.app
+BACKUP_DIR=/mnt/hdd/backups/busu-convex
+# exports kept on the HDD; R2 keeps 14 daily / 4 weekly / 3 monthly
+KEEP_LOCAL=14
+# can't be re-synced from Tranzy or ctpcj.ro: the backup fails if one is missing or shrinks (ALLOW_SHRINK=1 accepts it once)
+GUARDED_TABLES="waitlist favorites userPreferences"
+RESTIC_REPOSITORY=s3:https://<cloudflare-account-id>.r2.cloudflarestorage.com/busu-backups/convex-prod
+# stop uploading and fail the heartbeat before the 10 GB R2 free tier
+R2_BUDGET_BYTES=8000000000

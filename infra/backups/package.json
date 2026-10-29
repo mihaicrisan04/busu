@@ -1,0 +1,7 @@
+{
+  "name": "busu-backup",
+  "private": true,
+  "dependencies": {
+    "convex": "1.41.0"
+  }
+}

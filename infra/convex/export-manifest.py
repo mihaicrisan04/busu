@@ -79,12 +79,32 @@ def manifest(path: Path) -> dict:
     }
 
 
+def check_against(result: dict, previous: dict, guarded: list[str]) -> None:
+    counts = {table["table"]: table["documents"] for table in result["tables"]}
+    for table in previous["tables"]:
+        name = table["table"]
+        if name not in counts:
+            raise ValueError(f"table {name} is missing, the previous export had it")
+        if name in guarded and counts[name] < table["documents"]:
+            raise ValueError(f"table {name} shrank from {table['documents']} to {counts[name]} documents")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("export", type=Path)
+    parser.add_argument("--meta", action="append", default=[], metavar="KEY=VALUE", help="recorded in the manifest")
+    parser.add_argument("--require", action="append", default=[], metavar="TABLE", help="fail if the table is missing")
+    parser.add_argument("--previous", type=Path, help="fail if a table of this earlier manifest is missing")
+    parser.add_argument("--guard", action="append", default=[], metavar="TABLE", help="with --previous: fail if it shrank")
     args = parser.parse_args()
     try:
         result = manifest(args.export)
+        result["meta"] = dict(item.split("=", 1) for item in args.meta)
+        missing = set(args.require) - {table["table"] for table in result["tables"]}
+        if missing:
+            raise ValueError(f"required tables are missing: {', '.join(sorted(missing))}")
+        if args.previous:
+            check_against(result, json.loads(args.previous.read_text()), args.guard)
     except (OSError, ValueError, zipfile.BadZipFile) as error:
         print(f"Export validation failed: {error}", file=sys.stderr)
         return 1

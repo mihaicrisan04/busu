@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# Prod Convex backups on mihais-box (README.md next to this file).
+#   busu-backup nightly         export prod, validate, keep on the HDD, copy to R2 with restic, ping Better Stack
+#   busu-backup ingest <zip>    same for an export taken by hand (before an image bump), no heartbeat
+#   busu-backup maintain        weekly: restic forget/prune and a rotating quarter of the data checked
+#   busu-backup drill           restore a random snapshot from R2 into a throwaway backend and compare
+#   busu-backup restic <args>   restic against the R2 repository, credentials loaded
+set -euo pipefail
+umask 077
+
+APP=/opt/busu-backup
+CONFIG=/etc/busu-backup
+. "$CONFIG/busu-backup.conf"
+
+secret() { tr -d '\r\n' < "$CONFIG/credentials/$1"; }
+
+restic() {
+  RESTIC_PASSWORD_FILE="$CONFIG/credentials/restic-password" AWS_DEFAULT_REGION=auto \
+    AWS_ACCESS_KEY_ID="$(secret r2-access-key-id)" AWS_SECRET_ACCESS_KEY="$(secret r2-secret-access-key)" \
+    command restic --repo "$RESTIC_REPOSITORY" "$@"
+}
+
+convex() {
+  (cd "$APP" && "$APP/bin/bun" --bun node_modules/.bin/convex "$@")
+}
+
+heartbeat() {
+  curl -fsS -m 10 --retry 3 -o /dev/null "$(secret heartbeat-url)$1" || echo "heartbeat ping failed" >&2
+}
+
+json_field() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$@"; }
+
+backup() {
+  local origin=$1 source=${2:-}
+  local name
+  name="prod-$(date -u ${source:+-r "$source"} +%Y%m%dT%H%M%SZ)"
+  local staging="$BACKUP_DIR/staging/$name" daily="$BACKUP_DIR/daily"
+  mkdir -p "$staging" "$daily"
+
+  if [[ $origin == nightly ]]; then
+    local key
+    key=$(secret convex-admin-key)
+    CONVEX_SELF_HOSTED_URL=$CONVEX_URL CONVEX_SELF_HOSTED_ADMIN_KEY=$key \
+      convex export --include-file-storage --path "$staging/$name.zip"
+  else
+    cp "$source" "$staging/$name.zip"
+  fi
+
+  local checks=(--meta "source=$CONVEX_URL" --meta "origin=$origin" --meta "exported_at=${name#prod-}")
+  for table in $GUARDED_TABLES; do
+    checks+=(--require "$table")
+    [[ ${ALLOW_SHRINK:-} == 1 ]] || checks+=(--guard "$table")
+  done
+  local previous
+  previous=$(ls -1t "$daily"/prod-*.json 2>/dev/null | head -1 || true)
+  [[ -z $previous ]] || checks+=(--previous "$previous")
+  python3 "$APP/export-manifest.py" "${checks[@]}" "$staging/$name.zip" > "$staging/$name.json"
+
+  mv "$staging/$name.zip" "$staging/$name.json" "$daily/"
+  rmdir "$staging"
+  echo "kept $daily/$name.zip ($(du -h "$daily/$name.zip" | cut -f1))"
+
+  local used
+  used=$(restic stats --mode raw-data --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["total_size"])')
+  if ((used > R2_BUDGET_BYTES)); then
+    echo "restic repository holds $used bytes, over the $R2_BUDGET_BYTES budget: not uploading" >&2
+    return 1
+  fi
+
+  local snapshot
+  snapshot=$(restic backup --json --tag prod --tag "$origin" "$daily/$name.zip" "$daily/$name.json" |
+    python3 -c 'import json, sys; print([m for m in map(json.loads, sys.stdin) if m["message_type"] == "summary"][0]["snapshot_id"])')
+  local uploaded
+  uploaded=$(restic dump "$snapshot" "$daily/$name.zip" | sha256sum | cut -d' ' -f1)
+  if [[ $uploaded != "$(json_field "$daily/$name.json" archive_sha256)" ]]; then
+    echo "restic snapshot $snapshot does not match the local archive" >&2
+    return 1
+  fi
+  echo "restic snapshot $snapshot verified"
+
+  ls -1t "$daily"/prod-*.zip | tail -n +$((KEEP_LOCAL + 1)) | while read -r old; do rm -f "$old" "${old%.zip}.json"; done
+  find "$BACKUP_DIR/staging" -mindepth 1 -maxdepth 1 -mtime +"$KEEP_LOCAL" -exec rm -rf {} +
+}
+
+maintain() {
+  restic forget --tag prod --keep-daily 14 --keep-weekly 4 --keep-monthly 3 --prune
+  restic check --read-data-subset "$(($(date +%-V) % 4 + 1))/4"
+}
+
+drill() {
+  local work
+  work=$(mktemp -d /var/tmp/busu-drill.XXXXXX)
+  local container="busu-drill-$$"
+  # shellcheck disable=SC2064 # the locals are gone by the time EXIT fires
+  trap "docker rm -f $container >/dev/null 2>&1; rm -rf $work" EXIT
+
+  local snapshot
+  snapshot=$(restic snapshots --tag prod --json | python3 -c 'import json, random, sys; print(random.choice(json.load(sys.stdin))["short_id"])')
+  restic restore "$snapshot" --target "$work/restore" >/dev/null
+  local zip
+  zip=$(find "$work/restore" -name 'prod-*.zip')
+  python3 "$APP/export-manifest.py" "$zip" > "$work/restored.json"
+  [[ $(json_field "$work/restored.json" archive_sha256) == "$(json_field "${zip%.zip}.json" archive_sha256)" ]] ||
+    { echo "snapshot $snapshot: archive does not match its manifest" >&2; return 1; }
+
+  docker run -d --name "$container" -p 127.0.0.1::3210 "$(cat "$APP/backend-image")" >/dev/null
+  local url
+  url="http://$(docker port "$container" 3210/tcp | head -1)"
+  for _ in $(seq 60); do curl -fs -m 2 "$url/version" >/dev/null && break; sleep 2; done
+  local key
+  key=$(docker exec "$container" ./generate_admin_key.sh | tail -1)
+
+  local start=$SECONDS
+  CONVEX_SELF_HOSTED_URL=$url CONVEX_SELF_HOSTED_ADMIN_KEY=$key convex import --replace-all --yes "$zip"
+  local imported=$((SECONDS - start))
+  CONVEX_SELF_HOSTED_URL=$url CONVEX_SELF_HOSTED_ADMIN_KEY=$key convex export --include-file-storage --path "$work/roundtrip.zip"
+  python3 "$APP/export-manifest.py" "$work/roundtrip.zip" > "$work/roundtrip.json"
+
+  python3 - "${zip%.zip}.json" "$work/roundtrip.json" <<'EOF'
+import json, sys
+expected, actual = ({t["table"]: t for t in json.load(open(path))["tables"]} for path in sys.argv[1:])
+diff = [name for name in expected.keys() | actual.keys() if expected.get(name) != actual.get(name)]
+if diff:
+    sys.exit(f"restored tables differ: {', '.join(sorted(diff))}")
+print(f"{len(expected)} tables, {sum(t['documents'] for t in expected.values())} documents, ids identical")
+EOF
+  echo "drill ok: snapshot $snapshot ($(basename "$zip")), import took ${imported}s"
+}
+
+case ${1:-} in
+  nightly)
+    trap 'status=$?; ((status == 0)) || heartbeat /fail' EXIT
+    backup nightly
+    heartbeat ""
+    ;;
+  ingest) backup manual "${2:?usage: busu-backup ingest <export.zip>}" ;;
+  maintain) maintain ;;
+  drill) drill ;;
+  restic) shift; restic "$@" ;;
+  *) sed -n '2,7p' "$0" >&2; exit 2 ;;
+esac

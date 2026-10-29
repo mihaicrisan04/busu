@@ -1,0 +1,11 @@
+[Unit]
+Description=Busu prod Convex backup: export, HDD, restic on R2, Better Stack heartbeat
+After=network-online.target tailscaled.service
+Wants=network-online.target
+RequiresMountsFor=/mnt/hdd
+
+[Service]
+Type=oneshot
+ExecStart=/opt/busu-backup/busu-backup nightly
+# prod API over the tailnet: api.busu-cluj.app resolves to mihais-vps for this job only
+BindReadOnlyPaths=/etc/busu-backup/hosts:/etc/hosts
