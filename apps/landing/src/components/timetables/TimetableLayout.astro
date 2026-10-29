@@ -1,7 +1,7 @@
 ---
 import "../../styles/timetables.css";
 import type { Locale } from "../../i18n";
-import { CONTACT_EMAIL, otherLocale, pagePath, t, TRANZY_NOTICE } from "../../i18n";
+import { CONTACT_EMAIL, INSTAGRAM_URL, otherLocale, pagePath, t, TRANZY_NOTICE } from "../../i18n";
 import Base from "../../layouts/Base.astro";
 
 interface Props {
@@ -47,6 +47,7 @@ const home = pagePath(locale);
         <a href={pagePath(locale, "help")}>{s.footerHelp}</a>
         <a href={pagePath(locale, "privacy")}>{s.footerPrivacy}</a>
         <a href={`mailto:${CONTACT_EMAIL}`}>{s.footerContact}</a>
+        <a href={INSTAGRAM_URL} rel="noopener">Instagram</a>
       </p>
       <p class="mt-3">{s.footerData}<br />{TRANZY_NOTICE}</p>
     </footer>

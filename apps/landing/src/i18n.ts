@@ -1,6 +1,7 @@
 export type Locale = "ro" | "en";
 
 export const CONTACT_EMAIL = "mihai@busu-cluj.app";
+export const INSTAGRAM_URL = "https://www.instagram.com/busucluj/";
 
 // placeholder until App Store Connect shows the real Apple ID
 export const APP_STORE_ID = "6826124052";
@@ -248,7 +249,7 @@ export const strings = {
         },
         {
           h: "Contact",
-          p: "N-ai găsit răspunsul? Scrie-mi la mihai@busu-cluj.app și revin cât de repede pot.",
+          p: "N-ai găsit răspunsul? Scrie-mi la mihai@busu-cluj.app și revin cât de repede pot. Noutățile despre Busu și Vinerea Verde le pun pe Instagram, la @busucluj.",
         },
       ],
     },
@@ -560,7 +561,7 @@ export const strings = {
         },
         {
           h: "Contact",
-          p: "Didn't find your answer? Write to mihai@busu-cluj.app and I'll get back to you as soon as I can.",
+          p: "Didn't find your answer? Write to mihai@busu-cluj.app and I'll get back to you as soon as I can. I post updates about Busu and Vinerea Verde on Instagram, at @busucluj.",
         },
       ],
     },

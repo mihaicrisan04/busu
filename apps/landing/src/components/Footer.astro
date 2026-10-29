@@ -1,6 +1,6 @@
 ---
 import type { Locale } from "../i18n";
-import { APP_STORE_URL, CONTACT_EMAIL, otherLocale, pagePath, TRANZY_NOTICE, t } from "../i18n";
+import { APP_STORE_URL, CONTACT_EMAIL, INSTAGRAM_URL, otherLocale, pagePath, TRANZY_NOTICE, t } from "../i18n";
 
 interface Props {
   locale: Locale;
@@ -26,6 +26,8 @@ const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
       data-copied-label={s.contactCopied}
       class="cursor-pointer font-semibold transition-colors hover:text-ink"
     >{s.footerContact}</button>
+    <span aria-hidden="true">·</span>
+    <a href={INSTAGRAM_URL} rel="noopener" class="transition-colors hover:text-ink">Instagram</a>
     <span aria-hidden="true">·</span>
     <a href={pagePath(locale, "privacy")} class="transition-colors hover:text-ink">{s.footerPrivacy}</a>
     <span aria-hidden="true">·</span>
