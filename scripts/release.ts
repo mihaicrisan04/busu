@@ -232,7 +232,7 @@ async function testflight(version: string) {
 }
 
 // What the iOS TestFlight workflow runs: a TestFlight build of this checkout, uploaded once.
-// A commit the nightly already uploaded is reused when it gets tagged, so the release ships the build that was tested.
+// A commit that was already uploaded (the release's QA build) is reused when it gets tagged, so the release ships the build that was tested.
 async function upload() {
   const version = versionIn(IOS_PROJECT, IOS_VERSION);
   const buildNumber = await git("rev-list", "--count", "HEAD");
@@ -288,7 +288,7 @@ async function upload() {
     );
     const sha = await git("rev-parse", "--short", "HEAD");
     await setWhatToTest(build.id, () =>
-      `Nightly build of main at ${sha}. Changes since ${since}:\n${commits}`.slice(
+      `Build of main at ${sha}. Changes since ${since}:\n${commits}`.slice(
         0,
         4000,
       ),

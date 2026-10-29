@@ -1,21 +1,22 @@
 name: iOS TestFlight
 
-# A TestFlight build of main every night (only when apps/ios, releases/ or mise.toml changed), and of every vX.Y.Z tag.
-# A tag on a commit the nightly already uploaded reuses that build, so the release ships what was tested.
+# A TestFlight build of main every Monday (only when apps/ios, releases/ or mise.toml changed), on demand
+# (`gh workflow run ios-testflight.yml --ref main`, the release skill's QA build), and of every vX.Y.Z tag.
+# A tag on a commit that was already uploaded reuses that build, so the release ships what was tested.
 # Runs on GitHub's xcode-27 image. The Apple Distribution identity, its Xcode-managed App Store profile, the
 # App Store Connect key and the Sentry token are secrets of the `testflight` environment (main and v* tags
 # only); setup is in BUSU-51. The profile is needed because the API key can't use cloud signing, and Apple's
 # API doesn't serve Xcode-managed profiles.
 on:
   schedule:
-    - cron: "0 1 * * *" # 03:00 or 04:00 in Cluj
+    - cron: "0 1 * * 1" # Mondays, 03:00 or 04:00 in Cluj
   push:
     tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: read
-  actions: read # the nightly looks up the last successful run
+  actions: read # the weekly check looks up the last successful run
 
 concurrency:
   group: ios-testflight
@@ -24,7 +25,7 @@ concurrency:
 jobs:
   changes:
     name: Anything new for iOS
-    # releases/ counts so the release PR's merge commit gets the build its tag reuses
+    # the weekly build skips itself when nothing iOS-relevant changed since the last upload
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
