@@ -61,8 +61,11 @@ jobs:
               - *shared
               - apps/ios/**
               - apps/android/app/src/main/res/**
+              - apps/android/app/src/main/assets/**
               - apps/landing/src/**
               - scripts/check-*.ts
+              - scripts/whats-new.ts
+              - releases/** # highlights feed whats-new.json
               - docs/compliance/permissions.json
 
   js:
@@ -88,7 +91,7 @@ jobs:
           PUBLIC_CONVEX_URL: https://api.busu-cluj.app
 
   strings:
-    name: RO/EN strings and iOS permissions
+    name: RO/EN strings, iOS permissions, What's New feed
     needs: changes
     if: needs.changes.outputs.apps == 'true'
     runs-on: ubuntu-latest
@@ -100,6 +103,7 @@ jobs:
           bun-version-file: package.json
       - run: bun scripts/check-strings.ts
       - run: bun scripts/check-permissions.ts ios
+      - run: bun scripts/whats-new.ts --check
 
   android:
     name: Android build, lint, unit tests, permissions

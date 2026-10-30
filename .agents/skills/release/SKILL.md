@@ -40,11 +40,18 @@ notes:
     - …
 play: { ro: "…", en: "…" }        # only when the notes are over 500 characters
 testers: { ro: "…", en: "…" }     # what TestFlight testers should try
+highlights:                       # the in-app What's New sheet (BUSU-25); x.y.0 only, the schema rejects them on patches
+  hero: bus                       # optional: one of WHATS_NEW_HEROES in apps/landing/src/release-notes.ts
+  items:                          # 1–4, the changes worth stopping someone for
+    - icon: locate                # one of WHATS_NEW_ICONS in apps/landing/src/release-notes.ts
+      title: { ro: "…", en: "…" }
+      body: { ro: "…", en: "…" }
 ```
 
 - **What goes in:** user-visible changes only, 4–9 bullets per language, most noticeable first. Backend, CI and refactors stay out.
 - **Voice:** `docs/copy.md`. RO can carry a bullet EN doesn't need (e.g. "Setările sunt acum complet în română").
 - **Quote** any bullet that contains `": "`, or YAML reads it as a map.
+- **Highlights** are not the notes again: a few short, concrete wins, a title and one line each. After writing them, `mise run release:whats-new` bundles them into both apps (`whats-new.json`, committed with the notes); `mise run check` fails while it's stale.
 Check with `mise run release:notes x.y.z appstore ro` (and `en`, `play`, `testflight`).
 
 Open `chore(release): x.y.0 notes` with the notes in the body. Mihai edits them; merge once he's happy with them.
