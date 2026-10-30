@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.notifications.NotificationService
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
@@ -32,6 +33,8 @@ class MainActivity : AppCompatActivity() {
     private fun trackReminderOpen(intent: Intent) {
         if (intent.getBooleanExtra(NotificationService.EXTRA_FROM_FRIDAY_REMINDER, false)) {
             Telemetry.track(AnalyticsEvent.FridayReminderOpened)
+            // that launch is about the reminder: What's New waits for the next one
+            WhatsNewStore.isDeferredThisLaunch = true
         }
     }
 

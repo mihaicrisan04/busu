@@ -2,7 +2,7 @@ package com.mihaicrisan.busucluj.design
 
 import android.annotation.SuppressLint
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,14 +20,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
@@ -204,32 +205,61 @@ fun StatusView(
  */
 @Composable
 fun StampedIllustration(painter: Painter, glyphSize: Dp, modifier: Modifier = Modifier) {
-    val dark = Busu.colors.isDark
-    val fill = Busu.colors.stampFill
-    val shadow = Color.Black.copy(alpha = if (dark) 0.55f else 0.14f)
-    val highlight = Color.White.copy(alpha = if (dark) 0.12f else 0.9f)
-    Canvas(modifier.size(glyphSize * 1.25f).clearAndSetSemantics {}) {
-        val glyph = glyphSize.toPx()
-        val origin = Offset((size.width - glyph) / 2, (size.height - glyph) / 2)
-        val depth = 0.75.dp.toPx()
-        fun DrawScope.stamp(color: Color, dy: Float = 0f) = translate(origin.x, origin.y + dy) {
-            with(painter) { draw(Size(glyph, glyph), colorFilter = ColorFilter.tint(color)) }
-        }
-        stamp(fill)
-        edge(shadow, depth) { color, dy -> stamp(color, dy) }
-        edge(highlight, -depth) { color, dy -> stamp(color, dy) }
+    Box(modifier.size(glyphSize * 1.25f).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+        Stamp { Image(painter, contentDescription = null, modifier = Modifier.size(glyphSize)) }
     }
 }
 
-/** The glyph minus itself nudged vertically: a hairline strip inside one edge. */
-private inline fun DrawScope.edge(color: Color, cut: Float, draw: DrawScope.(Color, Float) -> Unit) {
+/** The stamp's colour family: neutral greys for empty states, or a trolleybus purple tint. */
+enum class StampTone { NEUTRAL, PURPLE }
+
+/**
+ * The stamp treatment for any content (images, text, shapes): only its shape
+ * counts, drawn in the tone's fill with the hairline edges inside it. The
+ * hairline stays 0.75dp at every size. Twin of iOS `Stamp`.
+ */
+@Composable
+fun Stamp(modifier: Modifier = Modifier, tone: StampTone = StampTone.NEUTRAL, content: @Composable () -> Unit) {
+    val colors = Busu.colors
+    val fill = when (tone) {
+        StampTone.NEUTRAL -> colors.stampFill
+        StampTone.PURPLE -> colors.trolleybus.copy(alpha = if (colors.isDark) 0.2f else 0.16f)
+    }
+    val shadow = when {
+        colors.isDark -> Color.Black.copy(alpha = 0.55f)
+        tone == StampTone.PURPLE -> colors.trolleybus.copy(alpha = 0.32f)
+        else -> Color.Black.copy(alpha = 0.14f)
+    }
+    val highlight = when {
+        !colors.isDark -> Color.White.copy(alpha = 0.9f)
+        tone == StampTone.PURPLE -> colors.trolleybus.copy(alpha = 0.34f)
+        else -> Color.White.copy(alpha = 0.12f)
+    }
+    Box(
+        modifier.drawWithContent {
+            val depth = StampDepth.toPx()
+            layer(fill) { drawContent() }
+            layer(shadow) { edge(depth) }
+            layer(highlight) { edge(-depth) }
+        },
+    ) { content() }
+}
+
+private val StampDepth = 0.75.dp
+
+/** Draws [block] into a layer that keeps only its shape, in [color]. */
+private inline fun DrawScope.layer(color: Color, block: () -> Unit) = drawIntoCanvas { canvas ->
+    canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { colorFilter = ColorFilter.tint(color) })
+    block()
+    canvas.restore()
+}
+
+/** The content minus itself nudged vertically: a hairline strip inside one edge. */
+private fun ContentDrawScope.edge(cut: Float) {
+    drawContent()
     drawIntoCanvas { canvas ->
-        val bounds = Rect(Offset.Zero, size)
-        canvas.saveLayer(bounds, Paint())
-        draw(color, 0f)
-        canvas.saveLayer(bounds, Paint().apply { blendMode = BlendMode.DstOut })
-        draw(Color.Black, cut)
-        canvas.restore()
+        canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { blendMode = BlendMode.DstOut })
+        translate(top = cut) { this@edge.drawContent() }
         canvas.restore()
     }
 }

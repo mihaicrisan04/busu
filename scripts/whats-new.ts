@@ -1,7 +1,7 @@
 // Bundles every release's `highlights` into the apps' What's New feed (BUSU-25).
 // The landing content schema validates the highlights themselves.
 //   bun scripts/whats-new.ts           write the feed into both apps
-//   bun scripts/whats-new.ts --check   fail if a bundled feed is stale or the iOS app misses an id
+//   bun scripts/whats-new.ts --check   fail if a bundled feed is stale or an app misses an icon or hero id
 import {
   existsSync,
   mkdirSync,
@@ -20,8 +20,35 @@ const OUTPUTS = [
   "apps/ios/Sources/Resources/whats-new.json",
   "apps/android/app/src/main/assets/whats-new.json",
 ];
-const IOS_ICONS = "apps/ios/Sources/Views/WhatsNew/WhatsNewSheet.swift";
-const IOS_HEROES = "apps/ios/Sources/Views/WhatsNew/WhatsNewHero.swift";
+const WHATS_NEW =
+  "apps/android/app/src/main/kotlin/com/mihaicrisan/busucluj/feature/whatsnew";
+// where each app maps an id, and how that mapping reads in its source
+const ID_SOURCES = [
+  {
+    file: "apps/ios/Sources/Views/WhatsNew/WhatsNewSheet.swift",
+    ids: WHATS_NEW_ICONS,
+    kind: "icon",
+    has: (id: string) => `"${id}": "`,
+  },
+  {
+    file: "apps/ios/Sources/Views/WhatsNew/WhatsNewHero.swift",
+    ids: WHATS_NEW_HEROES,
+    kind: "hero",
+    has: (id: string) => new RegExp(`^\\s*case ${id}$`, "m"),
+  },
+  {
+    file: `${WHATS_NEW}/WhatsNewIcons.kt`,
+    ids: WHATS_NEW_ICONS,
+    kind: "icon",
+    has: (id: string) => `"${id}" to `,
+  },
+  {
+    file: `${WHATS_NEW}/StampHero.kt`,
+    ids: WHATS_NEW_HEROES,
+    kind: "hero",
+    has: (id: string) => `("${id}")`,
+  },
+];
 
 const releases = readdirSync("releases")
   .filter((file) => file.endsWith(".yml"))
@@ -60,15 +87,17 @@ const problems = OUTPUTS.filter(
   (path) => !existsSync(path) || readFileSync(path, "utf8") !== feed,
 ).map((path) => `${path} is stale: run mise run release:whats-new`);
 
-const iconSource = readFileSync(IOS_ICONS, "utf8");
-for (const icon of WHATS_NEW_ICONS)
-  if (!iconSource.includes(`"${icon}": "`))
-    problems.push(`${IOS_ICONS} has no SF Symbol for icon "${icon}"`);
-
-const heroSource = readFileSync(IOS_HEROES, "utf8");
-for (const hero of WHATS_NEW_HEROES)
-  if (!new RegExp(`^\\s*case ${hero}$`, "m").test(heroSource))
-    problems.push(`${IOS_HEROES} has no case for hero "${hero}"`);
+for (const { file, ids, kind, has } of ID_SOURCES) {
+  const source = readFileSync(file, "utf8");
+  for (const id of ids) {
+    const pattern = has(id);
+    const found =
+      typeof pattern === "string"
+        ? source.includes(pattern)
+        : pattern.test(source);
+    if (!found) problems.push(`${file} has no ${kind} "${id}"`);
+  }
+}
 
 if (problems.length) {
   console.error(problems.join("\n"));

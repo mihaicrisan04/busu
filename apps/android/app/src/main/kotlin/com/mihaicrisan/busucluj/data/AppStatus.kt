@@ -65,18 +65,3 @@ sealed interface AppGateScreen {
     /** [message] is picked by language on screen, so a language switch follows it. */
     data class Maintenance(val message: AppStatus.Message?, val until: Instant?) : AppGateScreen
 }
-
-/** `major.minor.patch`; missing parts count as zero, anything else isn't a version. */
-data class SemanticVersion(val major: Int, val minor: Int, val patch: Int) : Comparable<SemanticVersion> {
-    override fun compareTo(other: SemanticVersion): Int =
-        compareValuesBy(this, other, SemanticVersion::major, SemanticVersion::minor, SemanticVersion::patch)
-
-    companion object {
-        fun parse(text: String): SemanticVersion? {
-            val parts = text.split(".")
-            if (parts.size !in 1..3 || parts.any { part -> part.isEmpty() || !part.all { it in '0'..'9' } }) return null
-            val numbers = parts.map { it.toIntOrNull() ?: return null } + List(3 - parts.size) { 0 }
-            return SemanticVersion(numbers[0], numbers[1], numbers[2])
-        }
-    }
-}

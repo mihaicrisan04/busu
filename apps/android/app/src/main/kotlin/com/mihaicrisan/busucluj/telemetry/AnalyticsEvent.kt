@@ -38,6 +38,14 @@ sealed class AnalyticsEvent(val name: String, val properties: Map<String, Any> =
 
     data object FeedbackTapped : AnalyticsEvent("feedback_tapped")
 
+    class WhatsNewShown(from: String, to: String, hero: String) :
+        AnalyticsEvent("whats_new_shown", mapOf("from" to from, "to" to to, "hero" to hero))
+
+    class WhatsNewDismissed(version: String) : AnalyticsEvent("whats_new_dismissed", mapOf("version" to version))
+
+    class WhatsNewChangelogOpened(version: String) :
+        AnalyticsEvent("whats_new_changelog_opened", mapOf("version" to version))
+
     enum class StopViewOrigin(val value: String) { Line("line"), MapStation("map_station") }
 
     enum class TicketMethod(val value: String) { Sms("sms"), Pay24("24pay") }

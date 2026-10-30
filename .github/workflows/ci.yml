@@ -62,6 +62,7 @@ jobs:
               - apps/ios/**
               - apps/android/app/src/main/res/**
               - apps/android/app/src/main/assets/**
+              - apps/android/app/src/main/kotlin/**/whatsnew/** # icon and hero ids the feed check reads
               - apps/landing/src/**
               - scripts/check-*.ts
               - scripts/whats-new.ts

@@ -44,6 +44,7 @@ import com.mihaicrisan.busucluj.feature.settings.SettingsRow
 import com.mihaicrisan.busucluj.feature.settings.SwitchRow
 import com.mihaicrisan.busucluj.feature.settings.section
 import com.mihaicrisan.busucluj.feature.status.VinereaVerdeAnnouncement
+import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewIcons
 import com.mihaicrisan.busucluj.map.cluster.VehicleClusterEngine
 import kotlin.math.roundToInt
 
@@ -62,8 +63,8 @@ private val ForcedGates = listOf(
     AppGateOverride.MAINTENANCE to "Maintenance",
 )
 
-/** Pins the real screens in a loading, empty, night, offline or app gate state, and opens the gallery of every state. */
-internal fun LazyListScope.developerSection(onOpenGallery: () -> Unit, onClose: () -> Unit) {
+/** Pins the real screens in a loading, empty, night, offline or app gate state, and opens the gallery of every state and the What's New tools. */
+internal fun LazyListScope.developerSection(onOpenGallery: () -> Unit, onOpenWhatsNew: () -> Unit, onClose: () -> Unit) {
     section(R.string.devtools_section) {
         row {
             SettingsRow(
@@ -71,6 +72,14 @@ internal fun LazyListScope.developerSection(onOpenGallery: () -> Unit, onClose: 
                 title = "State gallery",
                 subtitle = "Every loading, empty, night, offline and app gate state on one page.",
                 onClick = onOpenGallery,
+            )
+        }
+        row {
+            SettingsRow(
+                icon = WhatsNewIcons.forId("new"),
+                title = "What’s New",
+                subtitle = "Show the sheet, replay the update rules and tune every knob.",
+                onClick = onOpenWhatsNew,
             )
         }
         row {
@@ -282,7 +291,7 @@ private val SoloCutoffRange = 0.4f..3.0f
 /** 0.1 m/dp apart across [SoloCutoffRange]. */
 private val SoloCutoffSteps = 25
 
-private object DevIcons {
+internal object DevIcons {
     val Grid = icon(
         "M3,3v8h8V3H3zM9,9H5V5h4v4zM3,13v8h8v-8H3zM9,19H5v-4h4v4zM13,3v8h8V3h-8zM19,9h-4V5h4v4zM13,13v8h8v-8h-8z" +
             "M19,19h-4v-4h4v4z",
@@ -313,6 +322,10 @@ private object DevIcons {
     val Ruler = icon(
         "M21,6H3C1.9,6 1,6.9 1,8v8c0,1.1 0.9,2 2,2h18c1.1,0 2,-0.9 2,-2V8c0,-1.1 -0.9,-2 -2,-2zM21,16H3V8h2v4h2V8h2v4h2V8h2v4" +
             "h2V8h2v4h2V8h2v8z",
+    )
+    val Tune = icon(
+        "M3,17v2h6v-2H3zM3,5v2h10V5H3zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2H3v2h4v2h2V9H7zM21,13v-2H11v2h10z" +
+            "M15,9h2V7h4V5h-4V3h-2v6z",
     )
     val Restore = icon(
         "M12,3c-4.97,0 -9,4.03 -9,9H0l4,4 4,-4H5c0,-3.87 3.13,-7 7,-7s7,3.13 7,7 -3.13,7 -7,7c-1.93,0 -3.68,-0.79 " +
