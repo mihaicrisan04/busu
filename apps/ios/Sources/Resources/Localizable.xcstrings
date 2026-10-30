@@ -329,6 +329,17 @@
         }
       }
     },
+    "All changes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toate schimbările"
+          }
+        }
+      }
+    },
     "All lines" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1956,6 +1967,17 @@
         }
       }
     },
+    "Version %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versiunea %@"
+          }
+        }
+      }
+    },
     "View on map" : {
       "localizations" : {
         "ro" : {
@@ -1981,6 +2003,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Urmărește tramvaiele, troleibuzele și autobuzele din tot orașul cum se mișcă în timp real."
+          }
+        }
+      }
+    },
+    "What’s new" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce e nou"
+          }
+        }
+      }
+    },
+    "What’s new in Busu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce e nou în Busu"
           }
         }
       }

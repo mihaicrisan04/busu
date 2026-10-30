@@ -16,6 +16,9 @@ enum AnalyticsEvent {
     case fridayReminderOpened
     case settingChanged(name: String, value: String)
     case feedbackTapped
+    case whatsNewShown(from: String, to: String, hero: String)
+    case whatsNewDismissed(version: String)
+    case whatsNewChangelogOpened(version: String)
 
     enum StopViewOrigin: String {
         case line
@@ -42,6 +45,9 @@ enum AnalyticsEvent {
         case .fridayReminderOpened: "friday_reminder_opened"
         case .settingChanged: "setting_changed"
         case .feedbackTapped: "feedback_tapped"
+        case .whatsNewShown: "whats_new_shown"
+        case .whatsNewDismissed: "whats_new_dismissed"
+        case .whatsNewChangelogOpened: "whats_new_changelog_opened"
         }
     }
 
@@ -67,6 +73,10 @@ enum AnalyticsEvent {
             ["enabled": enabled]
         case let .settingChanged(name, value):
             ["setting": name, "value": value]
+        case let .whatsNewShown(from, to, hero):
+            ["from": from, "to": to, "hero": hero]
+        case let .whatsNewDismissed(version), let .whatsNewChangelogOpened(version):
+            ["version": version]
         case .fridayReminderOpened, .feedbackTapped:
             [:]
         }

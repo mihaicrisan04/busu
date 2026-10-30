@@ -20,6 +20,7 @@ struct MapScreen: View {
     /// An arrival tapped in the station sheet — selected once the sheet dismisses,
     /// so the route sheet doesn't fight the station sheet's dismissal.
     @State private var pendingArrival: StopArrival?
+    @State private var whatsNew = WhatsNewStore.shared
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -54,10 +55,13 @@ struct MapScreen: View {
             }
             .padding(.leading, 16)
             .padding(.top, 8)
+            .sheet(item: $whatsNew.presented, onDismiss: whatsNew.didDismiss) { content in
+                WhatsNewSheet(content: content)
+            }
         }
         // between the settings button and the compass column
         .overlay(alignment: .top) {
-            MapStatusSlot(isMapVisible: isOnScreen && onboarded && !showSettings && scenePhase == .active)
+            MapStatusSlot(isMapVisible: isOnScreen && onboarded && !showSettings && scenePhase == .active && whatsNew.presented == nil)
                 .padding(.horizontal, 68)
                 .padding(.top, 8)
         }
@@ -82,6 +86,14 @@ struct MapScreen: View {
         // dragging the sheet to another detent re-frames the focus for the
         // strip of map it leaves visible
         .onChange(of: mapVM.routeDetent) { _, _ in mapVM.detentChanged() }
+        // after an update, once the map has sat still with nothing over it
+        .task(id: isSettledForWhatsNew) {
+            guard isSettledForWhatsNew else { return }
+            try? await Task.sleep(for: .seconds(WhatsNewTuning.current.showDelay))
+            if !Task.isCancelled {
+                whatsNew.presentPending()
+            }
+        }
         // a reconnect or foreground reruns whatever the open line failed to load
         .task(id: repository.recoveryToken) { mapVM.retryFailedLoads() }
         // onboarding owns the first-run location prompt; the service (and its
@@ -143,6 +155,12 @@ struct MapScreen: View {
         } else if let route = repository.route(for: arrival.routeId) {
             mapVM.selectLine(route)
         }
+    }
+
+    private var isSettledForWhatsNew: Bool {
+        isOnScreen && onboarded && scenePhase == .active && !showSettings && !showLocationDeniedAlert
+            && mapVM.selection == nil && selectedStation == nil
+            && AppGate.shared.screen == nil && !AppGate.shared.isChecking
     }
 
     private var routeSheetPresented: Binding<Bool> {

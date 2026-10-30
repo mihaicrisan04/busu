@@ -15,6 +15,7 @@ struct BusuApp: App {
 
     init() {
         Telemetry.start()
+        WhatsNewStore.shared.bootstrap(onboarded: UserDefaults.standard.bool(forKey: "onboarded"))
         Self.configureNavigationBarFont()
 
         let schema = Schema([
