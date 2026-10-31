@@ -245,8 +245,9 @@ struct RouteSheet: View {
             } action: { _, isScrolled in
                 scrolled = isScrolled
             }
-            // rows dissolve under the floating bar instead of running hard into it
-            .modifier(RisingFade(rise: rise, height: Self.toolbarFade))
+            // rows dissolve under the floating bar instead of running hard into
+            // it; the peek drops the fade only when it ends at the ticket tiles
+            .modifier(RisingFade(rise: rise, height: Self.toolbarFade, liftsAtPeek: showBuyTickets))
             .overlay(alignment: .bottom) {
                 RisingToolbar(rise: rise) { bottomToolbar(proxy) }
             }
@@ -289,6 +290,11 @@ struct RouteSheet: View {
     /// The toolbar follows once the sheet has risen enough to fit it under the
     /// ticket tiles, and is fully in one toolbar height later.
     private static let toolbarRise: ClosedRange<CGFloat> = toolbarFootprint ... toolbarFootprint + toolbarHeight
+    /// Below about 110 points iOS 26 re-shapes a sheet as it shrinks: first
+    /// edge-attached, then a narrower floating pill. The peek stays above that
+    /// so the sheet keeps one shape at every detent.
+    private static let steadyShapeMinHeight: CGFloat = 120
+
     /// The peek shows the line's header and, when they're on, the ticket tiles,
     /// ending one `DS.Space.l` under them: the inset the close button keeps from
     /// the top corner, so they sit concentric in the sheet. The sheet's bottom
@@ -302,7 +308,7 @@ struct RouteSheet: View {
         } else {
             content = headerHeight - DS.Space.card // the header's own bottom padding
         }
-        return (content + DS.Space.l - bottomInset).rounded(.up)
+        return max((content + DS.Space.l - bottomInset).rounded(.up), Self.steadyShapeMinHeight)
     }
 
     /// Floats above the content Flighty-style at the medium and large detents:
@@ -671,13 +677,15 @@ struct RouteSheet: View {
 }
 
 /// The bottom dissolve, as strong as the sheet has risen off its peek: none at
-/// the peek, where the ticket tiles sit on the sheet's bottom edge.
+/// the peek when the ticket tiles sit on the sheet's bottom edge, full when
+/// the peek cuts through content instead.
 private struct RisingFade: ViewModifier {
     let rise: SheetRise
     let height: CGFloat
+    let liftsAtPeek: Bool
 
     func body(content: Content) -> some View {
-        content.bottomFade(height, strength: rise.fade)
+        content.bottomFade(height, strength: liftsAtPeek ? rise.fade : 1)
     }
 }
 
