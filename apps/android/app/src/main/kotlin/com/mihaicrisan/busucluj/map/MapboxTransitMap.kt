@@ -69,8 +69,6 @@ import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.devtools.MapScaleOverlay
 import com.mihaicrisan.busucluj.devtools.rememberClusterEngine
 import com.mihaicrisan.busucluj.feature.map.sheet.clockText
-import com.mihaicrisan.busucluj.map.cluster.Projection
-import com.mihaicrisan.busucluj.map.cluster.ScreenPoint
 import com.mihaicrisan.busucluj.map.cluster.ScreenRect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -189,24 +187,23 @@ fun MapboxTransitMap(
         val map = mapView?.mapboxMap
         val size = viewport
         if (map != null && size.width > 0 && size.height > 0) {
-            val projection = Projection { lat, lon ->
-                val pixel = map.pixelForCoordinate(Point.fromLngLat(lon, lat))
-                ScreenPoint(pixel.x / density, pixel.y / density)
-            }
-            host.apply(
-                latestEngine.clusterItems(
-                    items = latestVehicles.map(::VehicleItem),
-                    projection = projection,
-                    viewport = ScreenRect(
-                        left = 0.0,
-                        top = 0.0,
-                        right = size.width / density.toDouble(),
-                        bottom = size.height / density.toDouble(),
+            val projection = map.clusterProjection(size.width, size.height, density)
+            if (projection != null) {
+                host.apply(
+                    latestEngine.clusterItems(
+                        items = latestVehicles.map(::VehicleItem),
+                        projection = projection,
+                        viewport = ScreenRect(
+                            left = 0.0,
+                            top = 0.0,
+                            right = size.width / density.toDouble(),
+                            bottom = size.height / density.toDouble(),
+                        ),
+                        selectedId = latestSelected,
+                        metersPerUnit = map.cameraState.metersPerDp(),
                     ),
-                    selectedId = latestSelected,
-                    metersPerUnit = map.cameraState.metersPerDp(),
-                ),
-            )
+                )
+            }
         }
     }
 

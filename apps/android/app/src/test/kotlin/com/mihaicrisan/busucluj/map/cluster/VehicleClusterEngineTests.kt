@@ -189,7 +189,7 @@ class VehicleClusterEngineTests {
     fun clusterSitsAtTheCentreOfItsMembers() {
         val nodes = cluster(listOf(dot("a", 100.0, 100.0), dot("b", 100.0, 140.0)))
         val centre = nodes[0] as ClusterNode.Cluster
-        val point = projection.toScreen(centre.lat, centre.lon)
+        val point = requireNotNull(projection.toScreen(centre.lat, centre.lon))
         assertEquals(100.0, point.x, 1e-6)
         // averaging happens in Mercator, so the centre drifts a hair poleward
         assertEquals(120.0, point.y, 0.05)
@@ -199,7 +199,7 @@ class VehicleClusterEngineTests {
     fun clusterRadiusIsScreenSpaceSoZoomChangesGrouping() {
         val items = listOf(dot("a", 0.0, 0.0), dot("b", 200.0, 0.0))
         val zoomedOut = Projection { lat, lon ->
-            val point = projection.toScreen(lat, lon)
+            val point = requireNotNull(projection.toScreen(lat, lon))
             ScreenPoint(point.x / 4, point.y / 4)
         }
         assertEquals(listOf("v-a", "v-b"), cluster(items).map { it.id })
@@ -277,6 +277,19 @@ class VehicleClusterEngineTests {
         val pair = listOf(bus("a"), bus("b", east = 20.0))
         assertEquals(listOf("c-a"), groundIds(pair, 400.0))
         assertEquals(listOf("v-a", "v-b"), groundIds(pair, 400.0, VehicleClusterEngine(soloBelowMetersPerUnit = 1.2)))
+    }
+
+    @Test
+    fun unprojectableItemsDoNotEnterClustersOrTheSoloTransition() {
+        val items = listOf(dot("visible", 200.0, 400.0), dot("hidden", 900.0, 400.0), dot("selected", 9000.0, 400.0))
+        val rejected = Projection { _, _ -> null }
+        val partial = Projection { lat, lon -> projection.toScreen(lat, lon)?.takeIf { it in viewport } }
+        val cutOff = VehicleClusterEngine.SOLO_BELOW_METERS_PER_UNIT
+        for (metersPerUnit in listOf(cutOff - 0.01, cutOff + 0.01)) {
+            assertEquals(listOf("v-visible", "v-selected"), engine.clusterItems(items, partial, viewport, "selected", metersPerUnit).map { it.id })
+            assertEquals(emptyList<ClusterNode<Dot>>(), engine.clusterItems(items, rejected, viewport, metersPerUnit = metersPerUnit))
+            assertEquals(listOf("v-selected"), engine.clusterItems(items, rejected, viewport, "selected", metersPerUnit).map { it.id })
+        }
     }
 
     @Test
