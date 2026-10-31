@@ -7,11 +7,22 @@ import SwiftUI
 struct SheetHeader<Leading: View, Title: View, Trailing: View>: View {
     /// Content has scrolled under the header — shows the bottom hairline.
     let scrolled: Bool
+    /// The pill form: one row, one title line, everything centred in a fixed
+    /// `pillHeight`, for a sheet that is nothing but its header.
+    var compact = false
     @ViewBuilder let leading: Leading
     @ViewBuilder let title: Title
     @ViewBuilder let trailing: Trailing
 
     var body: some View {
+        if compact {
+            pill
+        } else {
+            pinned
+        }
+    }
+
+    private var pinned: some View {
         HStack(spacing: DS.Space.card) {
             leading
             title
@@ -35,6 +46,24 @@ struct SheetHeader<Leading: View, Title: View, Trailing: View>: View {
         }
     }
 
+    private var pill: some View {
+        HStack(spacing: DS.Space.card) {
+            leading
+            title
+                .font(.title2.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+            Spacer(minLength: DS.Space.m)
+            actions
+        }
+        // text wants a touch more than a disc does from a round end
+        .padding(.leading, SheetPill.inset + DS.Space.xs)
+        .padding(.trailing, SheetPill.inset)
+        .frame(height: SheetPill.height)
+        .padding(.top, SheetPill.drawOffset)
+        .background(Color(.systemGroupedBackground))
+    }
+
     private var actions: some View {
         GlassRow {
             HStack(spacing: DS.Space.s) { trailing }
@@ -42,11 +71,26 @@ struct SheetHeader<Leading: View, Title: View, Trailing: View>: View {
     }
 }
 
+/// The pill form's metrics: the glass buttons with `inset` around them, which
+/// puts them concentric with the pill's ends.
+enum SheetPill {
+    static let inset = DS.Space.m
+    static let height = HeaderGlassButton.glassSize + 2 * inset
+    /// iOS 26 draws a floating sheet `detentSlack` shorter than its detent and
+    /// `drawOffset` lower than it lays the content out (measured on iOS 26.5):
+    /// the pill form takes that back so its row centres in what is drawn.
+    static let detentSlack: CGFloat = 10
+    static let drawOffset: CGFloat = 5
+}
+
 /// Round glass icon button for sheet headers — the native close-button feel.
 struct HeaderGlassButton: View {
     let systemImage: String
     var tint: Color = .primary
     let action: () -> Void
+
+    /// The glass circle's diameter: the glyph frame plus the style's padding.
+    static let glassSize: CGFloat = 38
 
     var body: some View {
         Button(action: action) {

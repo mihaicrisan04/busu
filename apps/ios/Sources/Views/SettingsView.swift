@@ -13,7 +13,6 @@ struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @AppStorage("appearance") private var appearance: AppAppearance = .system
     @AppStorage("onboarded") private var onboarded = false
-    @AppStorage("headerBadgeTile") private var headerBadgeTile = false
     @AppStorage("pref.showBuyTickets") private var showBuyTickets = true
     @State private var closeFeedback = false
     @State private var showSupportEmail = false
@@ -223,14 +222,6 @@ struct SettingsView: View {
                 } label: {
                     rowLabel("server.rack", "Backend")
                 }
-                .settingsRow()
-                Toggle(isOn: $headerBadgeTile) {
-                    rowLabel(
-                        "number.square.fill", "Filled line badge",
-                        "Line page header shows the number on a purple tile."
-                    )
-                }
-                .tint(Color.forRouteType(11))
                 .settingsRow()
                 Button {
                     HomeInferenceService.shared.simulateFridayDeparture()

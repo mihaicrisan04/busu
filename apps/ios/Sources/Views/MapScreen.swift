@@ -21,6 +21,13 @@ struct MapScreen: View {
     /// so the route sheet doesn't fight the station sheet's dismissal.
     @State private var pendingArrival: StopArrival?
     @State private var whatsNew = WhatsNewStore.shared
+    /// The route sheet is up and settled. Its pill peek floats where the tab
+    /// bar lives, so the bar hides while the sheet is up: after the
+    /// presentation, not inside it, or the sheet morphs in from the bar.
+    @State private var routeSheetSettled = false
+    /// The bottom safe area with the tab bar in place: the map's attribution
+    /// keeps sitting on it while the bar is hidden.
+    @State private var tabBarInset: CGFloat = 0
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -35,6 +42,7 @@ struct MapScreen: View {
                 selectedStopId: mapVM.focusedStopId ?? selectedStation?.stopId,
                 vehiclePinStyle: settings.vehiclePinStyle,
                 clusterEngine: .current,
+                attributionInset: tabBarInset,
                 region: $mapVM.region,
                 shouldCenter: $mapVM.shouldCenterOnSelection,
                 onVehicleTap: { mapVM.selectVehicle($0) },
@@ -69,8 +77,26 @@ struct MapScreen: View {
         // presented via isPresented (not item) so selecting another line from a
         // connecting chip swaps the sheet content in place instead of dismissing
         // it (an item-identity change would fire onDismiss → clearSelection).
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { inset in
+            if !routeSheetSettled {
+                tabBarInset = inset
+            }
+        }
+        .toolbarVisibility(routeSheetSettled ? .hidden : .automatic, for: .tabBar)
         .sheet(isPresented: routeSheetPresented) {
             routeSheet
+                .task {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    if !Task.isCancelled {
+                        withAnimation(.easeInOut(duration: 0.3)) { routeSheetSettled = true }
+                    }
+                }
+        }
+        // the bar comes back as the sheet starts to leave, not once it has gone
+        .onChange(of: mapVM.selection == nil) { _, cleared in
+            if cleared {
+                withAnimation(.easeInOut(duration: 0.3)) { routeSheetSettled = false }
+            }
         }
         // station tap → its arrivals; tapping an arrival defers bus selection to
         // onDismiss so the route sheet presents cleanly after this one closes

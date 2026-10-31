@@ -20,12 +20,14 @@ final class ScrollMetrics: ObservableObject {
 /// How far the route sheet has risen off its peek detent, as two 0…1
 /// progresses: the bottom fade's, then the floating toolbar's. Observable on
 /// purpose: only those two read it, so a drag doesn't re-render the sheet.
+/// `isCompact` flips once, when the sheet is too short for its full header.
 /// A drag reports the height every frame and the progresses follow it as is;
 /// a release reports one jump to the detent, and that step is animated.
 @MainActor @Observable
 final class SheetRise {
     private(set) var fade: Double = 1
     private(set) var toolbar: Double = 1
+    private(set) var isCompact = false
     @ObservationIgnored private var lastHeight: CGFloat = .infinity
     /// A height change bigger than a drag frame can produce: a snap.
     private static let jump: CGFloat = 24
@@ -40,11 +42,14 @@ final class SheetRise {
 
     @ObservationIgnored private let fadeRise: ClosedRange<CGFloat>
     @ObservationIgnored private let toolbarRise: ClosedRange<CGFloat>
+    @ObservationIgnored private let compactBelow: CGFloat
 
-    /// The ranges are points risen above the peek.
-    init(fade: ClosedRange<CGFloat>, toolbar: ClosedRange<CGFloat>) {
+    /// The ranges are points risen above the peek; `compactBelow` is a sheet
+    /// height.
+    init(fade: ClosedRange<CGFloat>, toolbar: ClosedRange<CGFloat>, compactBelow: CGFloat) {
         fadeRise = fade
         toolbarRise = toolbar
+        self.compactBelow = compactBelow
     }
 
     private func update() {
@@ -64,11 +69,15 @@ final class SheetRise {
         let rise = height - peek
         let fade = Self.progress(rise, through: fadeRise)
         let toolbar = Self.progress(rise, through: toolbarRise)
+        let compact = height < compactBelow
         if fade != self.fade {
             self.fade = fade
         }
         if toolbar != self.toolbar {
             self.toolbar = toolbar
+        }
+        if compact != isCompact {
+            isCompact = compact
         }
     }
 
@@ -116,8 +125,6 @@ struct RouteSheet: View {
     /// Which direction to open on (the schedules row's current page).
     let initialDirection: Int
 
-    /// Header badge A/B (Settings → Debug): filled purple tile vs coloured number.
-    @AppStorage("headerBadgeTile") private var headerBadgeTile = false
     @AppStorage("pref.showBuyTickets") private var showBuyTickets = true
     @State private var closeFeedback = false
     @State private var scrolled = false
@@ -125,7 +132,9 @@ struct RouteSheet: View {
     @State private var selectedStop: PlainStopWithTime?
     @State private var currentDirection: Int
     @State private var timetableDay: ServiceDay = .current
-    @State private var rise = SheetRise(fade: Self.fadeRise, toolbar: Self.toolbarRise)
+    @State private var rise = SheetRise(
+        fade: Self.fadeRise, toolbar: Self.toolbarRise, compactBelow: Self.steadyShapeMinHeight
+    )
     @State private var headerHeight: CGFloat = 0
     @State private var ticketsHeight: CGFloat = 0
     @State private var bottomInset: CGFloat = 0
@@ -205,12 +214,18 @@ struct RouteSheet: View {
         }
         // pinned opaque header in place of the nav bar — content scrolls under
         // it, never through it. Always at its ideal height, so the peek measured
-        // from it can't depend on the detent it sets
-        .safeAreaInset(edge: .top, spacing: 0) { header.fixedSize(horizontal: false, vertical: true) }
+        // from it can't depend on the detent it sets. One slab under both header
+        // forms: their crossfade never lets the rows show through
+        .safeAreaInset(edge: .top, spacing: 0) {
+            ZStack(alignment: .top) { header }
+                .fixedSize(horizontal: false, vertical: true)
+                .background(Color(.systemGroupedBackground))
+        }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rise.height = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
         .animation(.easeInOut(duration: 0.25), value: displayDirection)
         .animation(DS.Motion.snappy, value: selectedStop)
+        .animation(DS.Motion.snappy, value: rise.isCompact)
         .onChange(of: peekHeight, initial: true) { _, height in
             if let height {
                 rise.peek = height
@@ -311,24 +326,23 @@ struct RouteSheet: View {
     /// The toolbar follows once the sheet has risen enough to fit it under the
     /// ticket tiles, and is fully in one toolbar height later.
     private static let toolbarRise: ClosedRange<CGFloat> = toolbarFootprint ... toolbarFootprint + toolbarHeight
-    /// Below about 110 points iOS 26 re-shapes a sheet as it shrinks: first
-    /// edge-attached, then a narrower floating pill. The peek stays above that
-    /// so the sheet keeps one shape at every detent.
+    /// Between about 110 and 75 points iOS 26 re-shapes a sheet as it shrinks:
+    /// first edge-attached, then a floating pill 28 points in from every edge.
+    /// A peek with content stays above the band; the header-only peek sits
+    /// below it, as the pill.
     private static let steadyShapeMinHeight: CGFloat = 120
+    /// The pill's detent, so the drawn pill is exactly the compact header.
+    private static let pillDetent: CGFloat = SheetPill.height + SheetPill.detentSlack
 
-    /// The peek shows the line's header and, when they're on, the ticket tiles,
-    /// ending one `DS.Space.l` under them: the inset the close button keeps from
-    /// the top corner, so they sit concentric in the sheet. The sheet's bottom
-    /// safe area counts towards it. Nil until measured.
+    /// With the ticket tiles on, the peek shows the header and the tiles,
+    /// ending one `DS.Space.l` under them: the inset the close button keeps
+    /// from the top corner, so they sit concentric in the sheet. The sheet's
+    /// bottom safe area counts towards it. Nil until measured. With the tiles
+    /// off, the peek is the pill: just the compact header.
     private var peekHeight: CGFloat? {
-        guard headerHeight > 0 else { return nil }
-        let content: CGFloat
-        if showBuyTickets {
-            guard ticketsHeight > 0 else { return nil }
-            content = headerHeight + DS.Space.s + ticketsHeight
-        } else {
-            content = headerHeight - DS.Space.card // the header's own bottom padding
-        }
+        guard showBuyTickets else { return Self.pillDetent }
+        guard headerHeight > 0, ticketsHeight > 0 else { return nil }
+        let content = headerHeight + DS.Space.s + ticketsHeight
         return max((content + DS.Space.l - bottomInset).rounded(.up), Self.steadyShapeMinHeight)
     }
 
@@ -456,11 +470,19 @@ struct RouteSheet: View {
     @ViewBuilder
     private var header: some View {
         if let selectedStop {
-            SheetHeader(scrolled: stopScrolled) {
+            SheetHeader(scrolled: stopScrolled, compact: rise.isCompact) {
                 HeaderGlassButton(systemImage: "chevron.left") { self.selectedStop = nil }
                     .accessibilityLabel("Back to the line")
             } title: {
                 Text(selectedStop.stopName)
+            } trailing: {
+                closeButton
+            }
+        } else if rise.isCompact {
+            SheetHeader(scrolled: false, compact: true) {
+                badge
+            } title: {
+                compactTitle
             } trailing: {
                 closeButton
             }
@@ -485,22 +507,9 @@ struct RouteSheet: View {
         .accessibilityLabel("Close")
     }
 
-    @ViewBuilder
     private var badge: some View {
-        if headerBadgeTile {
-            Text(selection.shortName)
-                .font(.system(size: 18, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, DS.Space.s)
-                .frame(minWidth: 40)
-                .frame(height: 36)
-                .background(selection.color, in: .rect(cornerRadius: DS.Radii.badge))
-        } else {
-            LineNumber(shortName: selection.shortName, color: selection.color, size: 28)
-                .fixedSize()
-        }
+        LineNumber(shortName: selection.shortName, color: selection.color, size: 28)
+            .fixedSize()
     }
 
     /// The route title doubles as the direction picker for a route view with a
@@ -527,6 +536,39 @@ struct RouteSheet: View {
         } else {
             routeTitle(displayDirection, interactive: false)
         }
+    }
+
+    /// The pill's title: where this direction is headed, on one line. The
+    /// direction menu still hangs off it for a route view.
+    @ViewBuilder
+    private var compactTitle: some View {
+        if showDirectionMenu {
+            Menu {
+                Picker("Direction", selection: directionSelection) {
+                    ForEach(allDirections, id: \.self) { dir in
+                        Text(headsign(dir)).tag(dir)
+                    }
+                }
+            } label: {
+                destinationText(displayDirection)
+                    .foregroundStyle(selection.color)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .tint(selection.color)
+        } else {
+            destinationText(displayDirection)
+                .foregroundStyle(selection.color)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// "to Destination", the joining word light; the headsign alone before
+    /// the stops load.
+    private func destinationText(_ dir: Int) -> Text {
+        guard let endpoints = directionEndpoints(dir) else {
+            return Text(headsign(dir))
+        }
+        return Text("to").fontWeight(.regular) + Text(" ") + Text(endpoints.destination)
     }
 
     /// Font, line limit and scaling come from `SheetHeader`; the title takes the
