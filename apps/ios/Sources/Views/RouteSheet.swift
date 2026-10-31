@@ -143,15 +143,19 @@ struct RouteSheet: View {
             }
         }
         // pinned opaque header in place of the nav bar — content scrolls under
-        // it, never through it
-        .safeAreaInset(edge: .top, spacing: 0) { header }
+        // it, never through it. Always at its ideal height, so the peek measured
+        // from it can't depend on the detent it sets
+        .safeAreaInset(edge: .top, spacing: 0) { header.fixedSize(horizontal: false, vertical: true) }
         .onGeometryChange(for: Bool.self) { $0.size.height < Self.peekHeight } action: { isPeeking = $0 }
         .animation(.easeInOut(duration: 0.25), value: displayDirection)
         .animation(DS.Motion.snappy, value: selectedStop)
         .animation(DS.Motion.snappy, value: isPeeking)
-        .onChange(of: peekHeight, initial: true) { _, height in
-            if let height {
-                onPeekHeightChange?(height)
+        // the title can re-wrap as the line loads: the detent moves once it settles
+        .task(id: peekHeight) {
+            guard let peekHeight else { return }
+            try? await Task.sleep(for: .milliseconds(150))
+            if !Task.isCancelled {
+                onPeekHeightChange?(peekHeight)
             }
         }
         // map focus + active pin follow the viewed stop (and clear on back)
