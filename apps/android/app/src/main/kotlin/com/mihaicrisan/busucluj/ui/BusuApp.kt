@@ -27,19 +27,27 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.mihaicrisan.busucluj.AppGraph
 import com.mihaicrisan.busucluj.data.prefs.Appearance
 import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
+import com.mihaicrisan.busucluj.design.BrandTone
 import com.mihaicrisan.busucluj.design.BusuTheme
+import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.onboarding.OnboardingScreen
 import com.mihaicrisan.busucluj.feature.settings.SettingsScreen
 import com.mihaicrisan.busucluj.feature.status.AppGateView
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
+import com.mihaicrisan.busucluj.notifications.FridayTrigger
 import com.mihaicrisan.busucluj.notifications.NotificationService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.Instant
 
 @Composable
 fun BusuApp(graph: AppGraph) {
@@ -76,7 +84,7 @@ fun BusuApp(graph: AppGraph) {
         activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
-    BusuTheme(darkTheme = darkTheme) {
+    BusuTheme(darkTheme = darkTheme, tone = rememberBrandTone()) {
         // hidden from TalkBack while the app gate covers it
         Box(Modifier.fillMaxSize().then(if (gate != null) Modifier.clearAndSetSemantics {} else Modifier)) {
             AppTabHost(
@@ -127,6 +135,27 @@ fun BusuApp(graph: AppGraph) {
             }
         }
     }
+}
+
+/**
+ * Today's tone in Cluj, flipping at midnight while the app is in front, unless
+ * Settings → Developer pins one.
+ */
+@Composable
+private fun rememberBrandTone(): BrandTone {
+    val override by DebugOverrides.state.collectAsStateWithLifecycle()
+    var today by remember { mutableStateOf(BrandTone.on(Instant.now())) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val now = Instant.now()
+                today = BrandTone.on(now)
+                delay(Duration.between(now, FridayTrigger.nextDayStart(now)).toMillis())
+            }
+        }
+    }
+    return override.brandTone ?: today
 }
 
 /** Consumes every pointer event its children leave unclaimed. */

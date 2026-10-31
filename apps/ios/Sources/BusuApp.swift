@@ -17,6 +17,9 @@ struct BusuApp: App {
         Telemetry.start()
         WhatsNewStore.shared.bootstrap(onboarded: UserDefaults.standard.bool(forKey: "onboarded"))
         Self.configureNavigationBarFont()
+        #if DEBUG
+            _ = DebugOverrides.shared // a pinned brand tone applies before the first frame
+        #endif
 
         let schema = Schema([
             LocalRoute.self,
@@ -86,10 +89,12 @@ struct BusuApp: App {
             .environmentObject(settings)
             .fontDesign(.rounded)
             .preferredColorScheme(appearance.colorScheme)
+            .task { await BrandTheme.shared.followClujDays() }
         }
         .modelContainer(container)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                BrandTheme.shared.refresh()
                 ConvexService.shared.startHeartbeat()
                 Task { await repository.recover() }
                 let enabled = UserDefaults.standard.bool(forKey: NotificationService.enabledKey)

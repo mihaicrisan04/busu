@@ -309,6 +309,18 @@ struct SettingsView: View {
                     )
                 }
                 .settingsRow()
+                Picker(selection: $overrides.value.brandTone) {
+                    Text(verbatim: "Off (real day)").tag(BrandTone?.none)
+                    Text(verbatim: "Green").tag(BrandTone?.some(.green))
+                    Text(verbatim: "Purple").tag(BrandTone?.some(.purple))
+                } label: {
+                    rowLabel(
+                        "paintpalette.fill", "Force Vinerea Verde green",
+                        "The whole app turns green, or stays purple, whatever the day."
+                    )
+                }
+                .pickerStyle(.menu)
+                .settingsRow()
                 Picker(selection: $overrides.value.liveStatus) {
                     Text(verbatim: "Off (real)").tag(LiveStatus?.none)
                     Text(verbatim: "Loading").tag(LiveStatus?.some(.loading))

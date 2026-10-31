@@ -38,6 +38,7 @@ import com.mihaicrisan.busucluj.data.AppGate
 import com.mihaicrisan.busucluj.data.AppGateOverride
 import com.mihaicrisan.busucluj.data.LiveStatus
 import com.mihaicrisan.busucluj.data.StateOverride
+import com.mihaicrisan.busucluj.design.BrandTone
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.feature.settings.SettingsIcons
 import com.mihaicrisan.busucluj.feature.settings.SettingsRow
@@ -56,6 +57,13 @@ private val ForcedStatuses = listOf(
     LiveStatus.ASLEEP to "Night",
 )
 
+/** The brand tones Settings can pin, "Off" following the day. */
+private val ForcedTones = listOf(
+    null to "Off (real day)",
+    BrandTone.GREEN to "Green",
+    BrandTone.PURPLE to "Purple",
+)
+
 /** The app gate screens Settings can force, "Off" following status.json. */
 private val ForcedGates = listOf(
     null to "Off (real)",
@@ -63,7 +71,7 @@ private val ForcedGates = listOf(
     AppGateOverride.MAINTENANCE to "Maintenance",
 )
 
-/** Pins the real screens in a loading, empty, night, offline or app gate state, and opens the gallery of every state and the What's New tools. */
+/** Pins the real screens in a loading, empty, night, offline or app gate state or the Friday green, and opens the gallery of every state and the What's New tools. */
 internal fun LazyListScope.developerSection(onOpenGallery: () -> Unit, onOpenWhatsNew: () -> Unit, onClose: () -> Unit) {
     section(R.string.devtools_section) {
         row {
@@ -91,6 +99,16 @@ internal fun LazyListScope.developerSection(onOpenGallery: () -> Unit, onOpenWha
                     VinereaVerdeAnnouncement.requestPreview()
                     onClose()
                 },
+            )
+        }
+        row {
+            OverrideMenuRow(
+                icon = SettingsIcons.Leaf,
+                title = "Force Vinerea Verde green",
+                subtitle = "The whole app turns green, or stays purple, whatever the day.",
+                options = ForcedTones,
+                selected = { it.brandTone },
+                update = { override, tone -> override.copy(brandTone = tone) },
             )
         }
         row {

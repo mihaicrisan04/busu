@@ -1,13 +1,14 @@
 package com.mihaicrisan.busucluj.data
 
 import androidx.compose.runtime.Immutable
+import com.mihaicrisan.busucluj.design.BrandTone
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 /**
- * A loading, empty, night, offline or app gate state pinned in place so it can
- * be reviewed on a device. Only debug builds can set one (Settings → Developer);
+ * A loading, empty, night, offline or app gate state, or the Vinerea Verde green,
+ * pinned in place so it can be reviewed on a device. Only debug builds can set one (Settings → Developer);
  * release always reads the empty override and runs on real data.
  */
 @Immutable
@@ -22,6 +23,8 @@ data class StateOverride(
     val appGate: AppGateOverride? = null,
     /** Where the app gate reads `status.json` from. Blank reads busu-cluj.app. */
     val statusUrl: String = "",
+    /** The brand tone worn whatever the day. Null follows the day. */
+    val brandTone: BrandTone? = null,
 ) {
     val forcedStatus: LiveStatus? get() = liveStatus ?: LiveStatus.LOADING.takeIf { holdLoading }
 

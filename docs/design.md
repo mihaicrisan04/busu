@@ -15,7 +15,8 @@ Served publicly at `busu-cluj.app/design.md`.
 ## Principles
 
 - **Purple is the identity** — Cluj's colour. Every transit line renders in a
-  shade of purple; the shade encodes the mode (overriding feed colours).
+  shade of purple; the shade encodes the mode (overriding feed colours). On
+  Fridays (Vinerea Verde, free public transport) the purples turn green.
 - **Rounded & friendly** — a rounded typeface is the voice, bold included.
 - **Content-forward** — timetables, lines, and the map are the UI; chrome
   recedes. Native idiom on each platform; don't port one platform's chrome to
@@ -43,6 +44,25 @@ selected states), is the **trolleybus purple** of the active theme.
 > Contrast caveat: white text on the *dark-theme* (light) purples is
 > low-contrast. Fine for accents (dots, lines, rails); avoid for text-bearing
 > badges until resolved.
+
+### Vinerea Verde greens — Fridays
+
+All of Friday in Cluj time (00:00–23:59 Europe/Bucharest), the app wears
+green: every mode purple swaps for its green, the brand accent included, and an
+open app flips live at midnight. Same structure and rules as the purples; each
+green matches its purple's luminance, so every contrast ratio (against white,
+black and the card surfaces) stays the same. The app icon, the in-app icon art
+and the launch screen stay purple.
+
+| Mode | Light | Dark |
+|---|---|---|
+| Tram | `#154931` | `#33AF75` |
+| Trolleybus | `#1F6946` | `#41C889` |
+| Bus | `#2B9664` | `#83DBB2` |
+
+Ink on the light shades (dark text where white loses contrast): `#1B1030` in
+purple, `#0B2217` in green. Debug builds can force green on or off from
+Settings → Developer.
 
 ### Neutrals
 
@@ -122,4 +142,5 @@ One scale everywhere; don't invent values outside it.
 - **Do** test every surface in both light and dark.
 - **Don't** introduce new spacing/radius values without adding them here and
   in the platform tokens.
-- **Don't** use per-route feed colours — modes map to the purple table.
+- **Don't** use per-route feed colours — modes map to the purple table (the
+  green one on Fridays).

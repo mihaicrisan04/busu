@@ -10,6 +10,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
@@ -64,15 +65,15 @@ private val BusuShapes = Shapes(
 )
 
 /**
- * The brand accent is the trolleybus purple of the active theme. On dark the
- * purples are light, so content on top of them is ink rather than white.
+ * The brand accent is the trolleybus shade of the active theme and tone. On dark
+ * the shades are light, so content on top of them is the tone's ink rather than white.
  */
-private val LightColorScheme = lightColorScheme(
-    primary = TransitPalette.TrolleybusLight,
+private fun lightScheme(shades: ModeShades) = lightColorScheme(
+    primary = shades.trolleybus,
     onPrimary = Color.White,
-    primaryContainer = TransitPalette.BusLight,
+    primaryContainer = shades.bus,
     onPrimaryContainer = Color.White,
-    secondary = TransitPalette.TramLight,
+    secondary = shades.tram,
     onSecondary = Color.White,
     background = LightBusuColors.screen,
     onBackground = Color(0xFF111114),
@@ -84,13 +85,13 @@ private val LightColorScheme = lightColorScheme(
     outlineVariant = LightBusuColors.cardBorder,
 )
 
-private val DarkColorScheme = darkColorScheme(
-    primary = TransitPalette.TrolleybusDark,
-    onPrimary = Color(0xFF1B1030),
-    primaryContainer = TransitPalette.TramDark,
-    onPrimaryContainer = Color(0xFF1B1030),
-    secondary = TransitPalette.BusDark,
-    onSecondary = Color(0xFF1B1030),
+private fun darkScheme(shades: ModeShades, ink: Color) = darkColorScheme(
+    primary = shades.trolleybus,
+    onPrimary = ink,
+    primaryContainer = shades.tram,
+    onPrimaryContainer = ink,
+    secondary = shades.bus,
+    onSecondary = ink,
     background = DarkBusuColors.screen,
     onBackground = Color(0xFFF5F5F7),
     surface = DarkBusuColors.cardInterior,
@@ -112,13 +113,18 @@ object Busu {
 @Composable
 fun BusuTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    tone: BrandTone = BrandTone.PURPLE,
     content: @Composable () -> Unit,
 ) {
+    val colorScheme = remember(darkTheme, tone) {
+        val shades = TransitPalette.shades(tone, darkTheme)
+        if (darkTheme) darkScheme(shades, TransitPalette.ink(tone)) else lightScheme(shades)
+    }
     CompositionLocalProvider(
-        LocalBusuColors provides if (darkTheme) DarkBusuColors else LightBusuColors,
+        LocalBusuColors provides remember(darkTheme, tone) { busuColors(darkTheme, tone) },
     ) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
+            colorScheme = colorScheme,
             typography = BusuTypography,
             shapes = BusuShapes,
             content = content,

@@ -429,7 +429,7 @@ private fun RouteActionBar(
                 modifier = Modifier.height(ActionBarHeight),
                 shape = CircleShape,
                 containerColor = color,
-                contentColor = readableOn(color),
+                contentColor = readableOn(color, Busu.colors.ink),
             )
         }
     }
@@ -457,15 +457,13 @@ private val CompactRise = 48.dp
 
 private const val PEEK_SETTLE_MS = 150L
 
-private val Ink = Color(0xFF1B1030)
-
-/** White or ink, whichever contrasts more — the line purples go light in dark mode. */
-private fun readableOn(background: Color): Color {
+/** White or ink, whichever contrasts more — the line shades go light in dark mode. */
+private fun readableOn(background: Color, ink: Color): Color {
     fun contrast(foreground: Color): Float {
         val (light, dark) = listOf(foreground.luminance(), background.luminance()).sortedDescending()
         return (light + 0.05f) / (dark + 0.05f)
     }
-    return if (contrast(Color.White) >= contrast(Ink)) Color.White else Ink
+    return if (contrast(Color.White) >= contrast(ink)) Color.White else ink
 }
 
 @Composable

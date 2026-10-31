@@ -12,7 +12,7 @@ import java.time.temporal.TemporalAdjusters
 /**
  * Pure gates and schedule math for Vinerea Verde (free public transport in Cluj on
  * Fridays), in Cluj time: the reminder fires on a Friday morning, the map's pill shows
- * during Friday service hours, each only once per Friday.
+ * during Friday service hours, each only once per Friday, and the app wears green all Friday.
  */
 object FridayTrigger {
     val zone: ZoneId = ZoneId.of("Europe/Bucharest")
@@ -24,15 +24,19 @@ object FridayTrigger {
     private val stampFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
     fun shouldFire(now: Instant, lastFired: String?): Boolean {
-        val local = now.atZone(zone)
-        if (local.dayOfWeek != DayOfWeek.FRIDAY || local.hour !in morningHours) return false
+        if (!isFriday(now) || now.atZone(zone).hour !in morningHours) return false
         return lastFired != dayStamp(now)
     }
 
     fun shouldAnnounce(now: Instant, lastShown: String?): Boolean =
-        now.atZone(zone).dayOfWeek == DayOfWeek.FRIDAY &&
+        isFriday(now) &&
             LiveStatus.isServiceHours(now) &&
             lastShown != dayStamp(now)
+
+    fun isFriday(now: Instant): Boolean = now.atZone(zone).dayOfWeek == DayOfWeek.FRIDAY
+
+    /** The next midnight in Cluj after [now]. */
+    fun nextDayStart(now: Instant): Instant = now.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant()
 
     /** Once-per-Friday guard key, stamped in Cluj time. */
     fun dayStamp(instant: Instant): String = stampFormat.format(instant.atZone(zone))

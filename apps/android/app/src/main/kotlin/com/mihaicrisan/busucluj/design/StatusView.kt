@@ -210,7 +210,7 @@ fun StampedIllustration(painter: Painter, glyphSize: Dp, modifier: Modifier = Mo
     }
 }
 
-/** The stamp's colour family: neutral greys for empty states, or a trolleybus purple tint. */
+/** The stamp's colour family: neutral greys for empty states, or a trolleybus tint (purple, green on Fridays). */
 enum class StampTone { NEUTRAL, PURPLE }
 
 /**
