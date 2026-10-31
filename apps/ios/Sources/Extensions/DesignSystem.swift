@@ -36,8 +36,6 @@ enum DS {
     /// Standard animations — keep motion consistent.
     enum Motion {
         static let snappy: Animation = .snappy
-        /// Follows a live drag closely and smooths the jump when it lets go.
-        static let tracking: Animation = .interactiveSpring
     }
 }
 
@@ -205,7 +203,7 @@ extension View {
                 )
                 .frame(height: height + overhang)
                 .padding(.bottom, -overhang)
-                .animation(DS.Motion.tracking) { $0.opacity(strength) }
+                .opacity(strength)
                 .allowsHitTesting(false)
             }
     }

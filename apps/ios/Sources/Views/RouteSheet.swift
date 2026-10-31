@@ -20,10 +20,15 @@ final class ScrollMetrics: ObservableObject {
 /// How far the route sheet has risen off its peek detent, as two 0…1
 /// progresses: the bottom fade's, then the floating toolbar's. Observable on
 /// purpose: only those two read it, so a drag doesn't re-render the sheet.
+/// A drag reports the height every frame and the progresses follow it as is;
+/// a release reports one jump to the detent, and that step is animated.
 @MainActor @Observable
 final class SheetRise {
     private(set) var fade: Double = 1
     private(set) var toolbar: Double = 1
+    @ObservationIgnored private var lastHeight: CGFloat = .infinity
+    /// A height change bigger than a drag frame can produce: a snap.
+    private static let jump: CGFloat = 24
 
     @ObservationIgnored var peek: CGFloat = 0 {
         didSet { update() }
@@ -43,6 +48,19 @@ final class SheetRise {
     }
 
     private func update() {
+        let snapped = abs(height - lastHeight) > Self.jump
+        // the change belongs to the low end of the snap, where the sheet is
+        // near its peek: late on the way down, early on the way up
+        let settle: Animation = height < lastHeight ? .easeIn(duration: 0.45) : .easeOut(duration: 0.35)
+        lastHeight = height
+        if snapped {
+            withAnimation(settle) { apply() }
+        } else {
+            apply()
+        }
+    }
+
+    private func apply() {
         let rise = height - peek
         let fade = Self.progress(rise, through: fadeRise)
         let toolbar = Self.progress(rise, through: toolbarRise)
@@ -286,9 +304,10 @@ struct RouteSheet: View {
     private static let toolbarClearance: CGFloat = toolbarFade + DS.Space.s
     /// The toolbar's footprint: its height and the padding under it.
     private static let toolbarFootprint: CGFloat = toolbarHeight + DS.Space.l
-    /// The fade comes in from the first point the sheet rises off its peek and
-    /// is full by the time it has risen its own height.
-    private static let fadeRise: ClosedRange<CGFloat> = 0 ... toolbarFade
+    /// The fade is in within the first few points of rise off the peek: what
+    /// enters under the ticket tiles must already be dissolving, and a longer
+    /// ramp let the next section flash lit before it dimmed.
+    private static let fadeRise: ClosedRange<CGFloat> = 0 ... DS.Space.xs
     /// The toolbar follows once the sheet has risen enough to fit it under the
     /// ticket tiles, and is fully in one toolbar height later.
     private static let toolbarRise: ClosedRange<CGFloat> = toolbarFootprint ... toolbarFootprint + toolbarHeight
@@ -703,10 +722,8 @@ private struct RisingToolbar<Content: View>: View {
     var body: some View {
         let progress = rise.toolbar
         content
-            .animation(DS.Motion.tracking) {
-                $0.opacity(progress)
-                    .offset(y: reduceMotion ? 0 : (1 - progress) * DS.Space.m)
-            }
+            .opacity(progress)
+            .offset(y: reduceMotion ? 0 : (1 - progress) * DS.Space.m)
             .allowsHitTesting(progress > 0.5)
             .accessibilityHidden(progress == 0)
     }
