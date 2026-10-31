@@ -1,3 +1,49 @@
 {
-  "releases": []
+  "releases": [
+    {
+      "version": "1.2.0",
+      "platforms": [
+        "ios",
+        "android"
+      ],
+      "hero": "bus",
+      "items": [
+        {
+          "icon": "bus",
+          "title": {
+            "ro": "Verde în fiecare vineri",
+            "en": "Green every Friday"
+          },
+          "body": {
+            "ro": "Vinerea transportul e gratuit",
+            "așa că Busu se face verde toată ziua.": null,
+            "en": "Transport is free on Fridays, so Busu turns green all day."
+          }
+        },
+        {
+          "icon": "map",
+          "title": {
+            "ro": "Harta rămâne la vedere",
+            "en": "The map stays in view"
+          },
+          "body": {
+            "ro": "Fișa liniei se deschide doar cât să vezi linia și biletele.",
+            "en": "A line's sheet opens just enough to show the line and tickets."
+          }
+        },
+        {
+          "icon": "offline",
+          "title": {
+            "ro": "Revine singur",
+            "en": "Back on its own"
+          },
+          "body": {
+            "ro": "Fără semnal afli în câteva secunde",
+            "apoi totul se reîncarcă singur.": null,
+            "en": "Offline? You'll know within seconds, and everything reloads by itself."
+          }
+        }
+      ]
+    }
+  ]
 }
