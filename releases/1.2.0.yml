@@ -3,6 +3,7 @@ released: null
 platforms: [ios, android]
 notes:
   ro:
+    - Vinerea, când transportul public e gratuit (Vinerea Verde), Busu se face verde toată ziua. Poți opri asta din Setări.
     - Fișa unei linii se deschide doar cât să vezi linia și biletele, iar harta rămâne la vedere. Dacă ascunzi biletele din Setări, linia stă într-o pastilă mică.
     - Când tragi fișa în sus, orarul se estompează lin sub butoane, fără salturi.
     - Când pierzi semnalul, afli în câteva secunde, iar stațiile și traseele se reîncarcă singure când revine conexiunea.
@@ -10,6 +11,7 @@ notes:
     - Pagina Vinerea Verde e refăcută, cu o ilustrație nouă și setările reminderului într-un singur loc.
     - Numărătoarea inversă spune corect „20 de minute”.
   en:
+    - On Fridays, when public transport is free (Vinerea Verde), Busu turns green all day. You can turn it off in Settings.
     - A line's sheet opens just high enough to show the line and tickets, so the map stays in view. Hide tickets in Settings and the line sits in a small pill.
     - Drag the sheet up and the timetable fades smoothly under the buttons, no jumps.
     - Lose signal and you'll know within seconds; stops and routes reload on their own once you're back online.
@@ -17,14 +19,17 @@ notes:
     - The Vinerea Verde page is redone, with a new illustration and the reminder settings in one place.
 # The first Play release: the notes above describe changes since iOS 1.1.0
 play:
-  ro: Prima versiune Busu Cluj pentru Android. Autobuzele din Cluj live pe hartă, sosiri în timp real, orarul fiecărei linii, favorite și reminder de Vinerea Verde. Fără cont, gratuită.
-  en: The first Busu Cluj release for Android. Cluj buses live on the map, real-time arrivals, every line's timetable, favourites and a Vinerea Verde reminder. No account, free.
+  ro: Prima versiune Busu Cluj pentru Android. Autobuzele din Cluj live pe hartă, sosiri în timp real, orarul fiecărei linii, favorite, iar vinerea, când transportul e gratuit, Busu se face verde. Fără cont, gratuită.
+  en: The first Busu Cluj release for Android. Cluj buses live on the map, real-time arrivals, every line's timetable, favourites, and on free-transport Fridays Busu turns green. No account, free.
 testers:
-  ro: Spune-mi cum se simte fișa liniei când o tragi în sus și în jos, cu biletele pornite și oprite, și ce vezi când pierzi semnalul.
-  en: Tell me how the line sheet feels as you drag it up and down, with tickets on and off, and what you see when you lose signal.
+  ro: Spune-mi dacă verdele de vineri arată bine peste tot, cum se simte fișa liniei când o tragi în sus și în jos, cu biletele pornite și oprite, și ce vezi când pierzi semnalul.
+  en: Tell me if Friday's green looks right everywhere, how the line sheet feels as you drag it up and down, with tickets on and off, and what you see when you lose signal.
 highlights:
   hero: bus
   items:
+    - icon: bus
+      title: { ro: Verde în fiecare vineri, en: Green every Friday }
+      body: { ro: Vinerea transportul e gratuit, așa că Busu se face verde toată ziua., en: "Transport is free on Fridays, so Busu turns green all day." }
     - icon: map
       title: { ro: Harta rămâne la vedere, en: The map stays in view }
       body: { ro: Fișa liniei se deschide doar cât să vezi linia și biletele., en: "A line's sheet opens just enough to show the line and tickets." }

@@ -9,6 +9,18 @@
       "hero": "bus",
       "items": [
         {
+          "icon": "bus",
+          "title": {
+            "ro": "Verde în fiecare vineri",
+            "en": "Green every Friday"
+          },
+          "body": {
+            "ro": "Vinerea transportul e gratuit",
+            "așa că Busu se face verde toată ziua.": null,
+            "en": "Transport is free on Fridays, so Busu turns green all day."
+          }
+        },
+        {
           "icon": "map",
           "title": {
             "ro": "Harta rămâne la vedere",
