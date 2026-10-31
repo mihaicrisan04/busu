@@ -6,6 +6,8 @@ export const repo = (path: string) =>
 export const FONT_FAMILY = "Busu Rounded";
 // simctl captures in assets/app-store/raw are all this size
 export const SCREEN = { width: 1320, height: 2868 };
+// emulator captures in assets/app-store/raw-android (Pixel-class 1080 × 2400)
+export const ANDROID_SCREEN = { width: 1080, height: 2400 };
 
 const landingCss = await Bun.file(
   repo("apps/landing/src/styles/global.css"),
@@ -41,6 +43,22 @@ const baseStyles = /* css */ `
     object-fit: cover;
     border-radius: var(--screen-radius);
   }
+  .phone.android {
+    --bezel: calc(var(--width) * 0.018);
+    --screen-radius: calc(var(--width) * 0.075);
+  }
+  .phone.android img { aspect-ratio: ${ANDROID_SCREEN.width} / ${ANDROID_SCREEN.height}; }
+  /* centred on the status bar row of the capture */
+  .camera {
+    position: absolute;
+    top: calc(var(--bezel) + var(--width) * 0.044);
+    left: 50%;
+    width: 3.4%;
+    aspect-ratio: 1;
+    translate: -50%;
+    border-radius: 50%;
+    background: #000;
+  }
   .island {
     position: absolute;
     top: calc(var(--bezel) + var(--width) * 0.03);
@@ -59,9 +77,11 @@ export const toHtml = (text: string) =>
     .replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
     .replaceAll("\n", "<br>");
 
-// src is relative to the repo's assets/ directory; simctl captures mostly come without a Dynamic Island
-export const phone = (src: string, className = "", island = true) =>
-  `<div class="phone ${className}"><img src="/assets/${src}" alt="" decoding="sync">${island ? '<div class="island"></div>' : ""}</div>`;
+export type Cutout = "island" | "camera" | null;
+
+// src is relative to the repo's assets/ directory; captures mostly come without the cutout, so it's drawn
+export const phone = (src: string, className = "", cutout: Cutout = "island") =>
+  `<div class="phone ${className}"><img src="/assets/${src}" alt="" decoding="sync">${cutout ? `<div class="${cutout}"></div>` : ""}</div>`;
 
 export const page = (title: string, body: string, css: string) =>
   `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>${baseStyles}${css}</style></head><body>${body}</body></html>`;

@@ -12,6 +12,6 @@ assets -> ~/Library/Mobile Documents/com~apple~CloudDocs/Busu Media
 - Paths everywhere stay `assets/...` (the composer, docs, skills), so nothing else needs to know where the media physically lives.
 - Each library keeps its own notes next to the files (`assets/app-store/raw-1.1/INDEX.md`, `assets/app-store/README.md`, `assets/references/flighty/INDEX.md`, …). Design reference screenshots live in `assets/references/<source>/`.
 
-What stays in git: code, config, copy and docs. The store listing copy is `docs/app-store/listing.md` (check its limits with `bun docs/app-store/check-listing.ts`). Build inputs live with their app (`apps/ios/.../AppIcons`, `apps/android/.../res`, `apps/landing/public`).
+What stays in git: code, config, copy and docs. The store listing copy is `docs/app-store/listing.md` (Play: `docs/play-store/listing.md`; `bun scripts/check-listings.ts` checks both against the store limits). Build inputs live with their app (`apps/ios/.../AppIcons`, `apps/android/.../res`, `apps/landing/public`).
 
 Before 2026-10-28 the media was committed; older commits still carry it. Checking out or rebasing across one of those commits makes git replace the link with a real `assets/` folder (and remove it again on the way back). The iCloud folder is untouched; recreate the link with the `ln -s` line above.

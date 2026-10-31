@@ -1,6 +1,6 @@
 // Promo art next to the screenshots: the search-result mock (review aid),
 // the Vinerea Verde In-App Event, featuring art, headers and the Play feature
-// graphic. Output is assets/app-store/promo/<kind>/[<locale>/]<slug>.png.
+// graphic and icon. Output is assets/app-store/promo/<kind>/[<locale>/]<slug>.png.
 // Specs and sources: assets/app-store/README.md.
 
 import type { Localized } from "./slides";
@@ -39,7 +39,8 @@ export type Scene =
   | { type: "search"; withEvent: boolean }
   | { type: "art"; art: Art }
   | { type: "header"; headline: Localized; screens: [Localized, Localized] }
-  | { type: "play"; headline: Localized; art: Art };
+  | { type: "play"; headline: Localized; art: Art }
+  | { type: "icon" };
 
 export interface Promo {
   kind: "search" | "event" | "featuring" | "header" | "play";
@@ -50,6 +51,8 @@ export interface Promo {
   // textless art renders once for every locale
   localized: boolean;
   scene: Scene;
+  // keep the alpha channel (the Play icon must be a 32-bit PNG); everything else is flattened
+  alpha?: true;
 }
 
 const art = (variant: Art["variant"], overrides: Partial<Art> = {}): Art => ({
@@ -164,6 +167,16 @@ export const promos: Promo[] = [
       headline: tagline,
       art: art("network", { x: 18 }),
     },
+  },
+  // full-bleed square: Play applies its own rounded mask and shadow
+  {
+    kind: "play",
+    slug: "icon",
+    size: { width: 512, height: 512 },
+    scale: 1,
+    localized: false,
+    scene: { type: "icon" },
+    alpha: true,
   },
   {
     kind: "search",

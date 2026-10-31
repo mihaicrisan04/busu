@@ -39,7 +39,7 @@ export async function assertReady(
   );
   for (const { src, width } of images) {
     if (width === 0) throw new Error(`${label}: missing image ${src}`);
-    if (src?.includes("/raw/") && width < minScreenWidth)
+    if (src?.includes("/raw") && width < minScreenWidth)
       console.warn(`  ! ${label}: ${src} is only ${width}px wide`);
   }
 }
