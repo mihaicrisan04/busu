@@ -46,6 +46,7 @@ object DebugOverrides {
 
     fun install(context: Context) {
         appContext = context.applicationContext
+        WhatsNewDebug.install(context)
         scope.launch {
             // the forced app gate isn't stored, so it survives store updates but not a relaunch
             context.applicationContext.debugStore.data.collect {

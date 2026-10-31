@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whats_new">Ce e nou</string>
+    <string name="whats_new_title">Ce e nou în Busu</string>
+    <string name="whats_new_version">Versiunea %1$s</string>
+    <string name="whats_new_continue">Continuă</string>
+    <string name="whats_new_all_changes">Toate schimbările</string>
+</resources>

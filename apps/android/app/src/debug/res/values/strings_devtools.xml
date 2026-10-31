@@ -2,4 +2,10 @@
 <!-- developer-only tools: English in every locale -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="devtools_section">Developer</string>
+    <string name="devtools_whats_new_show">Show</string>
+    <string name="devtools_whats_new_rules">Update rules</string>
+    <string name="devtools_whats_new_hero">Hero</string>
+    <string name="devtools_whats_new_rows">Rows</string>
+    <string name="devtools_whats_new_motion">Motion</string>
+    <string name="devtools_whats_new_reset">Shipping defaults</string>
 </resources>

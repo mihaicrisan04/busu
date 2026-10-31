@@ -80,13 +80,18 @@ import com.mihaicrisan.busucluj.design.BusuIcon
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.devtools.StateGalleryPage
+import com.mihaicrisan.busucluj.devtools.WhatsNewDevPage
 import com.mihaicrisan.busucluj.devtools.developerSection
+import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewContent
+import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewIcons
+import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewSheet
+import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private enum class SettingsPage { Root, VinereaVerde, StateGallery }
+private enum class SettingsPage { Root, VinereaVerde, StateGallery, WhatsNew }
 
 /**
  * The settings destination — a plain list under a collapsing large title, with
@@ -219,6 +224,7 @@ private fun SettingsContent(
                 onShareUsageDataChange = onShareUsageDataChange,
                 onOpenVinereaVerde = { page = SettingsPage.VinereaVerde },
                 onOpenStateGallery = { page = SettingsPage.StateGallery },
+                onOpenWhatsNewTools = { page = SettingsPage.WhatsNew },
                 onReplayOnboarding = onReplayOnboarding,
                 onClose = onClose,
             )
@@ -231,6 +237,8 @@ private fun SettingsContent(
             )
 
             SettingsPage.StateGallery -> StateGalleryPage(onBack = { page = SettingsPage.Root })
+
+            SettingsPage.WhatsNew -> WhatsNewDevPage(onBack = { page = SettingsPage.Root })
         }
     }
 }
@@ -248,12 +256,15 @@ private fun RootPage(
     onShareUsageDataChange: (Boolean) -> Unit,
     onOpenVinereaVerde: () -> Unit,
     onOpenStateGallery: () -> Unit,
+    onOpenWhatsNewTools: () -> Unit,
     onReplayOnboarding: () -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
     val site = stringResource(R.string.settings_site_url)
     var showSupportEmail by remember { mutableStateOf(false) }
+    var whatsNew by remember { mutableStateOf<WhatsNewContent?>(null) }
+    val latestWhatsNew = remember { WhatsNewStore.latest }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -362,6 +373,19 @@ private fun RootPage(
                         value = appVersion(),
                     )
                 }
+                if (latestWhatsNew != null) {
+                    row {
+                        SettingsRow(
+                            icon = WhatsNewIcons.forId("new"),
+                            title = stringResource(R.string.whats_new),
+                            trailing = SettingsIcons.ChevronRight,
+                            onClick = {
+                                whatsNew = WhatsNewStore.pending ?: latestWhatsNew
+                                WhatsNewStore.markSeen()
+                            },
+                        )
+                    }
+                }
                 row {
                     SettingsRow(
                         icon = SettingsIcons.Shield,
@@ -407,7 +431,7 @@ private fun RootPage(
                 }
             }
 
-            developerSection(onOpenGallery = onOpenStateGallery, onClose = onClose)
+            developerSection(onOpenGallery = onOpenStateGallery, onOpenWhatsNew = onOpenWhatsNewTools, onClose = onClose)
 
             // one quiet line and the app icon to sign off the page
             item(key = "signature") {
@@ -426,6 +450,7 @@ private fun RootPage(
     if (showSupportEmail) {
         SupportEmailDialog(onDismiss = { showSupportEmail = false })
     }
+    whatsNew?.let { WhatsNewSheet(it, onDismiss = { whatsNew = null }) }
 }
 
 /** No mail app took the `mailto:` intent — offer the address to copy instead. */

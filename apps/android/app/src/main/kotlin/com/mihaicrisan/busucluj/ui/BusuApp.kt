@@ -35,6 +35,7 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.feature.onboarding.OnboardingScreen
 import com.mihaicrisan.busucluj.feature.settings.SettingsScreen
 import com.mihaicrisan.busucluj.feature.status.AppGateView
+import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.notifications.NotificationService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
@@ -51,6 +52,9 @@ fun BusuApp(graph: AppGraph) {
     val onboarded by remember(settings) {
         settings.onboarded.map<Boolean, Boolean?> { it }
     }.collectAsStateWithLifecycle(null)
+
+    // a fresh install starts with this version seen; someone onboarded before What's New catches up
+    LaunchedEffect(onboarded) { onboarded?.let(WhatsNewStore::bootstrap) }
 
     var showSettings by remember { mutableStateOf(false) }
     val gate by graph.appGate.screen.collectAsStateWithLifecycle()

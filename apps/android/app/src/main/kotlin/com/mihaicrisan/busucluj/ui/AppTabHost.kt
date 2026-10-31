@@ -38,7 +38,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -50,6 +53,7 @@ import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.design.Busu
+import com.mihaicrisan.busucluj.devtools.WhatsNewDebug
 import com.mihaicrisan.busucluj.feature.map.MapScreen
 import com.mihaicrisan.busucluj.feature.map.MapViewModel
 import com.mihaicrisan.busucluj.feature.map.RouteSelection
@@ -67,6 +71,8 @@ import com.mihaicrisan.busucluj.feature.schedules.SchedulesScreen
 import com.mihaicrisan.busucluj.feature.search.SearchScreen
 import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.rememberLiveStatus
+import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewSheet
+import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.delay
@@ -174,6 +180,18 @@ private fun MapTab(
     var pendingArrival by remember { mutableStateOf<StopArrival?>(null) }
     var showLocationAlert by remember { mutableStateOf(false) }
     val selection = state.selection
+    val whatsNew by WhatsNewStore.presented.collectAsStateWithLifecycle()
+    val gateChecking by graph.appGate.isChecking.collectAsStateWithLifecycle()
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+
+    // What's New waits for a calm map: nothing over it, no sheet, alert or status check
+    val isSettledForWhatsNew = !isCovered && lifecycle.isAtLeast(Lifecycle.State.RESUMED) && selection == null &&
+        station == null && !showLocationAlert && !gateChecking
+    LaunchedEffect(isSettledForWhatsNew) {
+        if (!isSettledForWhatsNew) return@LaunchedEffect
+        delay(WhatsNewDebug.tuning.value.showDelayMillis.toLong())
+        WhatsNewStore.presentPending()
+    }
 
     // back closes the topmost sheet; the route sheet's own handler pops its
     // in-place stop detail first because it registers later
@@ -184,7 +202,7 @@ private fun MapTab(
     Box(Modifier.fillMaxSize()) {
         MapScreen(
             viewModel = viewModel,
-            isCovered = isCovered,
+            isCovered = isCovered || whatsNew != null,
             onShowStationSheet = { station = it },
             onOpenSettings = onOpenSettings,
             onLocationDenied = { showLocationAlert = true },
@@ -271,6 +289,8 @@ private fun MapTab(
             if (vehicle != null) viewModel.selectVehicle(vehicle) else viewModel.selectRoute(arrival.routeId)
             pendingArrival = null
         }
+
+        whatsNew?.let { WhatsNewSheet(it, onDismiss = WhatsNewStore::dismiss) }
 
         if (showLocationAlert) {
             AlertDialog(

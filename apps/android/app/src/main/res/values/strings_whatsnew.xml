@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The once-per-update What's New sheet (BUSU-25) -->
+    <string name="whats_new">What’s new</string>
+    <string name="whats_new_title">What’s new in Busu</string>
+    <string name="whats_new_version">Version %1$s</string>
+    <string name="whats_new_continue">Continue</string>
+    <string name="whats_new_all_changes">All changes</string>
+</resources>

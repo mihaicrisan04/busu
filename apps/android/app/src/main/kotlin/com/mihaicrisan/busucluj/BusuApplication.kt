@@ -3,6 +3,7 @@ package com.mihaicrisan.busucluj
 import android.app.Application
 import com.mapbox.common.MapboxOptions
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
+import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.notifications.NotificationService
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 
@@ -17,6 +18,7 @@ class BusuApplication : Application() {
         }
         Telemetry.start(this)
         DebugOverrides.install(this)
+        WhatsNewStore.install(this)
         graph = AppGraph(this)
         NotificationService.resync(this)
     }
