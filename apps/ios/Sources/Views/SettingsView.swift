@@ -321,6 +321,15 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.menu)
                 .settingsRow()
+                Picker(selection: $overrides.darkGreenTrial) {
+                    ForEach(DarkGreenTrial.allCases, id: \.self) { trial in
+                        Text(verbatim: trial == .shipped ? "In the PR" : trial.rawValue.capitalized).tag(trial)
+                    }
+                } label: {
+                    rowLabel("swatchpalette.fill", "Dark mode greens", "Candidates for the Friday green in dark mode.")
+                }
+                .pickerStyle(.menu)
+                .settingsRow()
                 Picker(selection: $overrides.value.liveStatus) {
                     Text(verbatim: "Off (real)").tag(LiveStatus?.none)
                     Text(verbatim: "Loading").tag(LiveStatus?.some(.loading))

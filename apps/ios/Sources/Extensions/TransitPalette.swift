@@ -40,14 +40,34 @@ enum TransitPalette {
 
     /// Dark theme — lighter shades for readability on dark. Same ordering:
     /// tram strongest, bus softest.
-    static func darkHex(forRouteType type: Int, tone: BrandTone) -> String {
-        switch (tone, type) {
+    static func darkHex(forRouteType type: Int, tone: BrandTone, trial: DarkGreenTrial = .shipped) -> String {
+        if tone == .green, let hexes = trial.hexes {
+            return hexes[type == 0 ? 0 : type == 11 ? 1 : 2]
+        }
+        return switch (tone, type) {
         case (.purple, 0): "A78BEA" // tram
         case (.purple, 11): "BCA6F0" // trolleybus
         case (.purple, _): "D0C2F7" // bus
         case (.green, 0): "33AF75"
         case (.green, 11): "41C889"
         case (.green, _): "83DBB2"
+        }
+    }
+}
+
+/// Dark-theme green candidates (tram, trolleybus, bus), switched in Settings →
+/// Developer until BUSU-74 picks one. Temporary: goes once the shades are chosen.
+enum DarkGreenTrial: String, CaseIterable {
+    case shipped, twin, sage, jade, mint, eucalyptus
+
+    var hexes: [String]? {
+        switch self {
+        case .shipped: nil
+        case .twin: ["3AB880", "74CA9D", "A1DBBB"]
+        case .sage: ["79AD83", "98C19F", "B8D4BC"]
+        case .jade: ["49B49B", "62CAB1", "97DCC9"]
+        case .mint: ["58BB93", "85CDAD", "AEDFC8"]
+        case .eucalyptus: ["78AB97", "98BFAF", "B8D3C7"]
         }
     }
 }
@@ -75,11 +95,11 @@ extension UIColor {
     /// brand tone, so MapKit overlays and SwiftUI views both follow the active
     /// appearance.
     static func forRouteType(_ type: Int) -> UIColor {
-        let tone = BrandTheme.shared.tone
+        let palette = BrandTheme.shared.palette
         return UIColor { trait in
             let hex = trait.userInterfaceStyle == .dark
-                ? TransitPalette.darkHex(forRouteType: type, tone: tone)
-                : TransitPalette.lightHex(forRouteType: type, tone: tone)
+                ? TransitPalette.darkHex(forRouteType: type, tone: palette.tone, trial: palette.trial)
+                : TransitPalette.lightHex(forRouteType: type, tone: palette.tone)
             return UIColor(Color(hex: hex))
         }
     }

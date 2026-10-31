@@ -84,7 +84,8 @@ fun BusuApp(graph: AppGraph) {
         activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
-    BusuTheme(darkTheme = darkTheme, tone = rememberBrandTone()) {
+    val greenTrial = DebugOverrides.state.collectAsStateWithLifecycle().value.darkGreenTrial
+    BusuTheme(darkTheme = darkTheme, tone = rememberBrandTone(), greenTrial = greenTrial) {
         // hidden from TalkBack while the app gate covers it
         Box(Modifier.fillMaxSize().then(if (gate != null) Modifier.clearAndSetSemantics {} else Modifier)) {
             AppTabHost(

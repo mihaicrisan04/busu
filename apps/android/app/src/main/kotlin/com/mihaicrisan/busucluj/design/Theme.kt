@@ -114,14 +114,15 @@ object Busu {
 fun BusuTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     tone: BrandTone = BrandTone.PURPLE,
+    greenTrial: DarkGreenTrial = DarkGreenTrial.SHIPPED,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = remember(darkTheme, tone) {
-        val shades = TransitPalette.shades(tone, darkTheme)
+    val colorScheme = remember(darkTheme, tone, greenTrial) {
+        val shades = TransitPalette.shades(tone, darkTheme, greenTrial)
         if (darkTheme) darkScheme(shades, TransitPalette.ink(tone)) else lightScheme(shades)
     }
     CompositionLocalProvider(
-        LocalBusuColors provides remember(darkTheme, tone) { busuColors(darkTheme, tone) },
+        LocalBusuColors provides remember(darkTheme, tone, greenTrial) { busuColors(darkTheme, tone, greenTrial) },
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

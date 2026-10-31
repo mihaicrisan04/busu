@@ -41,7 +41,7 @@ struct MapScreen: View {
                 stations: repository.allStops,
                 selectedStopId: mapVM.focusedStopId ?? selectedStation?.stopId,
                 vehiclePinStyle: settings.vehiclePinStyle,
-                tone: BrandTheme.shared.tone,
+                palette: BrandTheme.shared.palette,
                 clusterEngine: .current,
                 attributionInset: tabBarInset,
                 region: $mapVM.region,

@@ -2,6 +2,7 @@ package com.mihaicrisan.busucluj.data
 
 import androidx.compose.runtime.Immutable
 import com.mihaicrisan.busucluj.design.BrandTone
+import com.mihaicrisan.busucluj.design.DarkGreenTrial
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -25,6 +26,8 @@ data class StateOverride(
     val statusUrl: String = "",
     /** The brand tone worn whatever the day. Null follows the day. */
     val brandTone: BrandTone? = null,
+    /** Which dark-theme greens the app wears (BUSU-74 trial). */
+    val darkGreenTrial: DarkGreenTrial = DarkGreenTrial.SHIPPED,
 ) {
     val forcedStatus: LiveStatus? get() = liveStatus ?: LiveStatus.LOADING.takeIf { holdLoading }
 

@@ -39,6 +39,7 @@ import com.mihaicrisan.busucluj.data.AppGateOverride
 import com.mihaicrisan.busucluj.data.LiveStatus
 import com.mihaicrisan.busucluj.data.StateOverride
 import com.mihaicrisan.busucluj.design.BrandTone
+import com.mihaicrisan.busucluj.design.DarkGreenTrial
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.feature.settings.SettingsIcons
 import com.mihaicrisan.busucluj.feature.settings.SettingsRow
@@ -109,6 +110,16 @@ internal fun LazyListScope.developerSection(onOpenGallery: () -> Unit, onOpenWha
                 options = ForcedTones,
                 selected = { it.brandTone },
                 update = { override, tone -> override.copy(brandTone = tone) },
+            )
+        }
+        row {
+            OverrideMenuRow(
+                icon = SettingsIcons.Leaf,
+                title = "Dark mode greens",
+                subtitle = "Candidates for the Friday green in dark mode.",
+                options = DarkGreenTrial.entries.map { it to it.label },
+                selected = { it.darkGreenTrial },
+                update = { override, trial -> override.copy(darkGreenTrial = trial) },
             )
         }
         row {

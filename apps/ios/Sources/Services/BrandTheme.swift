@@ -13,8 +13,16 @@ final class BrandTheme: @unchecked Sendable {
 
     private var todaysTone = BrandTone.on(.now)
 
+    /// Settings → Developer swaps the dark greens while BUSU-74 picks them.
+    var darkGreenTrial = DarkGreenTrial.shipped
+
     var tone: BrandTone {
         forcedTone ?? todaysTone
+    }
+
+    /// Everything a mode colour depends on, so UIKit surfaces can tell when to restyle.
+    var palette: BrandPalette {
+        BrandPalette(tone: tone, trial: darkGreenTrial)
     }
 
     private init() {}
@@ -34,4 +42,9 @@ final class BrandTheme: @unchecked Sendable {
             try? await Task.sleep(for: .seconds(FridayTrigger.nextDayStart(after: now).timeIntervalSince(now)))
         }
     }
+}
+
+struct BrandPalette: Equatable {
+    let tone: BrandTone
+    let trial: DarkGreenTrial
 }
