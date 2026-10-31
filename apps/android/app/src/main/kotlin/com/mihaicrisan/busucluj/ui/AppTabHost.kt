@@ -9,9 +9,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -24,19 +27,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -53,6 +61,7 @@ import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.design.Busu
+import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.devtools.WhatsNewDebug
 import com.mihaicrisan.busucluj.feature.map.MapScreen
 import com.mihaicrisan.busucluj.feature.map.MapViewModel
@@ -112,6 +121,12 @@ fun AppTabHost(
         snapshotFlow { routeSheetState.currentAnchor }.drop(1).collect(mapViewModel::sheetAnchorChanged)
     }
 
+    // the route sheet takes the bottom edge while it is up: the bar slides away
+    // with it and comes back as soon as the sheet starts to leave
+    var routeSheetUp by remember { mutableStateOf(false) }
+    var navBarHeight by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
+
     // canonical bottom-nav back behavior: secondary tabs funnel through the
     // start tab before the system takes over
     BackHandler(enabled = tab != AppTab.Map) { tab = AppTab.Map }
@@ -126,14 +141,26 @@ fun AppTabHost(
             modifier = modifier,
             contentWindowInsets = WindowInsets(0),
             bottomBar = {
-                NavigationBar(containerColor = Busu.colors.screen, tonalElevation = 0.dp) {
-                    TabItem(AppTab.Map, AppIcons.Map, R.string.tab_map, tab) { tab = it }
-                    TabItem(AppTab.Schedules, BusuIcons.Clock, R.string.tab_schedules, tab) { tab = it }
-                    TabItem(AppTab.Search, BusuIcons.Search, R.string.tab_search, tab) { tab = it }
+                AnimatedVisibility(
+                    visible = !(tab == AppTab.Map && routeSheetUp),
+                    enter = slideInVertically(DS.Motion.snappy()) { it },
+                    exit = slideOutVertically(DS.Motion.snappy()) { it },
+                ) {
+                    NavigationBar(
+                        containerColor = Busu.colors.screen,
+                        tonalElevation = 0.dp,
+                        modifier = Modifier.onSizeChanged { navBarHeight = with(density) { it.height.toDp() } },
+                    ) {
+                        TabItem(AppTab.Map, AppIcons.Map, R.string.tab_map, tab) { tab = it }
+                        TabItem(AppTab.Schedules, BusuIcons.Clock, R.string.tab_schedules, tab) { tab = it }
+                        TabItem(AppTab.Search, BusuIcons.Search, R.string.tab_search, tab) { tab = it }
+                    }
                 }
             },
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
+            // the map runs under the bar, so neither it nor its logo resizes as
+            // the bar comes and goes
+            Box(Modifier.fillMaxSize().padding(if (tab == AppTab.Map) PaddingValues() else padding)) {
                 when (tab) {
                     AppTab.Map -> MapTab(
                         viewModel = mapViewModel,
@@ -142,6 +169,8 @@ fun AppTabHost(
                         routeSheetState = routeSheetState,
                         onOpenSettings = onOpenSettings,
                         isCovered = isCovered,
+                        navBarHeight = navBarHeight,
+                        onRouteSheetUpChange = { routeSheetUp = it },
                     )
                     AppTab.Schedules -> SchedulesScreen(
                         repository = graph.repository,
@@ -167,6 +196,8 @@ private fun MapTab(
     routeSheetState: AnchoredSheetState,
     onOpenSettings: () -> Unit,
     isCovered: Boolean,
+    navBarHeight: Dp,
+    onRouteSheetUpChange: (Boolean) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selectedRoute by viewModel.selectedRoute.collectAsStateWithLifecycle()
@@ -199,10 +230,16 @@ private fun MapTab(
         if (station != null) station = null else viewModel.clearSelection()
     }
 
+    val routeSheetUp = selection != null && station == null
+    val latestRouteSheetUpChange by rememberUpdatedState(onRouteSheetUpChange)
+    LaunchedEffect(routeSheetUp) { latestRouteSheetUpChange(routeSheetUp) }
+    DisposableEffect(Unit) { onDispose { latestRouteSheetUpChange(false) } }
+
     Box(Modifier.fillMaxSize()) {
         MapScreen(
             viewModel = viewModel,
             isCovered = isCovered || whatsNew != null,
+            ornamentsBottomInset = navBarHeight,
             onShowStationSheet = { station = it },
             onOpenSettings = onOpenSettings,
             onLocationDenied = { showLocationAlert = true },
@@ -214,7 +251,7 @@ private fun MapTab(
         if (selection != null) lastSelection = selection
 
         AnimatedVisibility(
-            visible = selection != null && station == null,
+            visible = routeSheetUp,
             enter = slideInVertically { it },
             exit = slideOutVertically { it },
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -251,6 +288,7 @@ private fun MapTab(
                     onSelectArrival = { pendingArrival = it },
                     onDirectionChange = viewModel::selectDirection,
                     rise = routeSheetState,
+                    bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
                     onPeekHeightChange = {
                         routePeekHeight = it
                         viewModel.peekHeightChanged(it.value)
@@ -264,11 +302,12 @@ private fun MapTab(
         var lastStation by remember { mutableStateOf<PlainStop?>(null) }
         if (station != null) lastStation = station
 
+        // the station sheet keeps the bar under it
         AnimatedVisibility(
             visible = station != null,
             enter = slideInVertically { it },
             exit = slideOutVertically { it },
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = navBarHeight),
         ) {
             val stop = lastStation ?: return@AnimatedVisibility
             AnchoredSheet(state = rememberAnchoredSheetState()) {

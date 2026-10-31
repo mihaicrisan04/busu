@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -65,6 +66,8 @@ fun MapScreen(
     viewModel: MapViewModel,
     modifier: Modifier = Modifier,
     isCovered: Boolean = false,
+    /** The navigation bar's height when shown: the map runs under it, its ornaments stay above. */
+    ornamentsBottomInset: Dp = 0.dp,
     onShowStationSheet: (PlainStop) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onLocationDenied: () -> Unit = {},
@@ -108,6 +111,7 @@ fun MapScreen(
             region = region,
             shouldCenter = shouldCenter,
             tracking = tracking,
+            ornamentsBottomInset = ornamentsBottomInset,
             vehiclePinStyle = if (detailedMarkers) VehiclePinStyle.DETAILED else VehiclePinStyle.MINIMAL,
             onCenterHandled = viewModel::onCenterHandled,
             onVehicleTap = viewModel::selectVehicle,
