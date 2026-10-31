@@ -278,12 +278,13 @@ echo "worktree:setup done:$summary"
 '''
 
 [tasks.check]
-description = "Lint, typecheck (release notes included), tests, RO/EN strings, iOS permissions and the bundled What's New feed"
+description = "Lint, typecheck (release notes included), tests, RO/EN strings, store listing limits, iOS permissions and the bundled What's New feed"
 run = [
   "bun run lint",
   "bun run typecheck",
   "bun run test",
   "bun scripts/check-strings.ts",
+  "bun scripts/check-listings.ts",
   "bun scripts/check-permissions.ts ios",
   "bun scripts/whats-new.ts --check",
 ]

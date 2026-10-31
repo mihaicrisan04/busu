@@ -1,13 +1,14 @@
 # apps/composer — AGENTS.md
 
-Playwright WebKit image composer. `src/store`: App Store screenshots and promo art (`slides.ts`, `promo.ts`). `src/social`: social posts from manifests in `src/social/posts` (`busu-social-design` skill for layouts and QA, `busu-social-content` for what to post). Colours and type come from the landing `@theme` tokens, so they can't drift from the site.
+Playwright WebKit image composer. `src/store`: App Store and Google Play screenshots and promo art (`slides.ts`, `promo.ts`). `src/social`: social posts from manifests in `src/social/posts` (`busu-social-design` skill for layouts and QA, `busu-social-content` for what to post). Colours and type come from the landing `@theme` tokens, so they can't drift from the site.
 
 ## Verify
 
 ```bash
 bun run typecheck
 mise run store:preview          # live preview of every slide and post at http://localhost:4329
-mise run store:render           # App Store shots into assets/app-store/{ro,en}
+mise run store:render           # App Store shots into assets/app-store/{ro,en}, Play shots into assets/app-store/play/{ro,en}
+STORE=play mise run store:render     # only the Play set and Play promo art (STORE=appstore for the other)
 SLUG=<slug> mise run social:render   # one post for every platform into assets/social/<slug>/
 ```
 

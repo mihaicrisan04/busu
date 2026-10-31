@@ -1,6 +1,6 @@
 # App Store listing — Busu Cluj 1.0
 
-Source of truth for everything typed into App Store Connect. Edit here first, then paste. `bun docs/app-store/check-listing.ts` checks the length limits.
+Source of truth for everything typed into App Store Connect. Edit here first, then paste. `bun scripts/check-listings.ts` checks the length limits (also part of `mise run check`).
 
 Primary language **Romanian**, plus **English (U.S.)**. Screenshots: `ro/01–07` for Romanian, `en/01–07` for English, uploaded in file order (01–03 show in search results).
 

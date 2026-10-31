@@ -117,6 +117,7 @@ const artCss = /* css */ `
 
   .app-icon { position: relative; aspect-ratio: 1; border-radius: 22.37%; background: var(--color-trolleybus); overflow: hidden; }
   .app-icon img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .app-icon.full-bleed { width: 100%; border-radius: 0; }
 `;
 
 // ---- headers: the screenshot language in landscape ----
@@ -228,9 +229,11 @@ export function promoHtml(promo: Promo, locale: Locale) {
       ? searchHtml(scene.withEvent, locale)
       : scene.type === "header"
         ? headerHtml(promo, scene.headline, scene.screens, locale)
-        : scene.type === "play"
-          ? `<main class="canvas play">${artHtml(scene.art, { width, height })}<div class="promo-copy"><div class="name">${listing.name}</div><h1>${toHtml(scene.headline[locale])}</h1></div></main>`
-          : `<main class="canvas" style="--bg:${palettes[scene.art.variant].bg}">${artHtml(scene.art, { width, height })}</main>`;
+        : scene.type === "icon"
+          ? `<main class="canvas">${appIcon("full-bleed")}</main>`
+          : scene.type === "play"
+            ? `<main class="canvas play">${artHtml(scene.art, { width, height })}<div class="promo-copy"><div class="name">${listing.name}</div><h1>${toHtml(scene.headline[locale])}</h1></div></main>`
+            : `<main class="canvas" style="--bg:${palettes[scene.art.variant].bg}">${artHtml(scene.art, { width, height })}</main>`;
   return page(
     promo.slug,
     body,

@@ -1,6 +1,6 @@
-// The App Store set, in upload order. Edit copy, swap screens or reorder
-// entries here, then `mise run store:render`. Screens are paths under
-// assets/app-store/; output is assets/app-store/<locale>/NN-slug.png.
+// The App Store and Google Play sets, in upload order. Edit copy, swap screens or
+// reorder entries here, then `mise run store:render`. Screens are paths under
+// assets/app-store/; output is assets/app-store/[play/]<locale>/NN-slug.png.
 
 export const locales = ["ro", "en"] as const;
 export type Locale = (typeof locales)[number];
@@ -129,6 +129,64 @@ export const slides: Slide[] = [
     },
   },
 ];
+
+const rawAndroid = (name: string): Localized => ({
+  ro: `raw-android/ro/light/${name}`,
+  en: `raw-android/en/light/${name}`,
+});
+
+const androidScreens = {
+  liveMap: rawAndroid("03-live-102-low.png"),
+  arrivals: rawAndroid("07-stop-arrivals.png"),
+  line: rawAndroid("05-line-25-tickets.png"),
+  schedules: rawAndroid("08-schedules-favourites.png"),
+  search: rawAndroid("04-search-25.png"),
+  stops: rawAndroid("06-line-25-stops.png"),
+  vinereaVerde: rawAndroid("09-vinerea-verde.png"),
+};
+
+// The Play set shares the App Store copy; only the screens (and claims that differ on Android) change.
+const copy = (slug: string) => {
+  const { headline, subline, background } = slides.find(
+    (s) => s.slug === slug,
+  ) as Slide;
+  return { slug, headline, subline, background };
+};
+
+export const playSlides: Slide[] = [
+  { ...copy("live-map"), layout: "phone-low", screen: androidScreens.liveMap },
+  { ...copy("arrivals"), layout: "phone-low", screen: androidScreens.arrivals },
+  {
+    ...copy("favourites"),
+    layout: "phone-low",
+    screen: androidScreens.schedules,
+  },
+  { ...copy("line"), layout: "phone-low", screen: androidScreens.line },
+  {
+    ...copy("line-search"),
+    layout: "phone-high",
+    screen: androidScreens.search,
+  },
+  { ...copy("stops"), layout: "phone-low", screen: androidScreens.stops },
+  {
+    ...copy("vinerea-verde"),
+    layout: "phone-low",
+    screen: androidScreens.vinereaVerde,
+    // Android has no leave-home trigger: the reminder is a fixed 07:30 notification
+    subline: {
+      ro: "E Vinerea Verde. Îți trimit un reminder vineri la 7:30 să lași mașina acasă.",
+      en: "It's Vinerea Verde. I'll remind you at 7:30 on Fridays to leave the car at home.",
+    },
+  },
+];
+
+export type Store = "appstore" | "play";
+
+// dir is the output folder under assets/app-store/
+export const stores: Record<Store, { slides: Slide[]; dir: string }> = {
+  appstore: { slides, dir: "" },
+  play: { slides: playSlides, dir: "play" },
+};
 
 export const fileName = (index: number, slide: Slide) =>
   `${String(index + 1).padStart(2, "0")}-${slide.slug}.png`;
