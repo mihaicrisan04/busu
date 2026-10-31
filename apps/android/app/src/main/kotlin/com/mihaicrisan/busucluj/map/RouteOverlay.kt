@@ -205,7 +205,7 @@ internal fun StationBadges(stations: List<PlainStop>, selectedStopId: Int?, fill
             context = context,
             imageId = "busu-station-badge-${if (dark) "dark" else "light"}",
             fill = fill,
-            glyphRes = R.drawable.ic_mode_bus,
+            glyphRes = R.drawable.ic_stop,
             dark = dark,
             density = density,
         )

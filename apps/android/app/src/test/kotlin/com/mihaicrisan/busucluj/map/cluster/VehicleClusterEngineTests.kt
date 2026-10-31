@@ -288,9 +288,10 @@ class VehicleClusterEngineTests {
 
     @Test
     fun radiusTapersTowardsTheCutOff() {
-        assertEquals(44.0, engine.mergeRadius(0.8), 1e-9)
-        assertEquals(60.0, engine.mergeRadius(1.6), 1e-9)
-        assertEquals(76.0, engine.mergeRadius(3.2), 1e-9)
+        val cutOff = VehicleClusterEngine.SOLO_BELOW_METERS_PER_UNIT
+        assertEquals(44.0, engine.mergeRadius(cutOff), 1e-9)
+        assertEquals(60.0, engine.mergeRadius(cutOff * 2), 1e-9)
+        assertEquals(76.0, engine.mergeRadius(cutOff * 4), 1e-9)
         assertEquals(76.0, engine.mergeRadius(80.0), 1e-9)
         assertEquals(44.0, engine.mergeRadius(0.3), 1e-9)
     }

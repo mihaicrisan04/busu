@@ -102,7 +102,6 @@ fun MapScreen(
             routeShapes = state.routeShapes,
             routeStops = state.routeStops,
             selectionColor = selectionColor,
-            selectionMode = selectionMode,
             activeDirectionTripIds = state.activeDirectionTripIds,
             stations = stations,
             selectedStopId = state.focusedStopId,

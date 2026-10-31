@@ -46,10 +46,10 @@ import kotlin.math.roundToInt
 enum class SheetAnchor { Peek, Half, Full }
 
 /**
- * The route sheet's peek: drag handle, a two-line title, the "Buy a ticket" row
- * in full and the floating action bar under it — measured on a 411dp-wide phone.
+ * The route sheet's peek until it has measured its own (header plus the "Buy a
+ * ticket" tiles when they are on): iOS's low detent.
  */
-val RouteSheetPeekHeight = 300.dp
+val RouteSheetPeekHeight = 220.dp
 
 @Stable
 class AnchoredSheetState internal constructor(initialAnchor: SheetAnchor) {

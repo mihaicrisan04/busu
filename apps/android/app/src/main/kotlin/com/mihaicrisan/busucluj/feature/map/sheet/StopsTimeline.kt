@@ -5,12 +5,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -240,21 +243,30 @@ private fun StopTimelineRow(
             modifier = Modifier.fillMaxWidth().clickable(onClick = onSelectStop),
             verticalAlignment = Alignment.Top,
         ) {
-            // the chevron hugs the name rather than the far edge, as on iOS
+            // the chevron hugs the name rather than the far edge, as on iOS, and
+            // centres on its first line so a wrapped name doesn't drag it down
             Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.Top) {
+                val nameStyle = MaterialTheme.typography.titleMedium
+                val nameLayout = remember { TextLayoutHolder() }
                 Text(
                     text = stop.stopName,
-                    modifier = Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f, fill = false).hugLines(nameLayout),
+                    style = nameStyle,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { nameLayout.result = it },
                 )
-                Icon(
-                    painter = painterResource(R.drawable.ic_sheet_chevron_right),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier.size(14.dp).padding(top = 4.dp),
-                )
+                Box(
+                    modifier = Modifier.height(with(LocalDensity.current) { nameStyle.lineHeight.toDp() }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_sheet_chevron_right),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
             Spacer(Modifier.width(DS.Space.s))
             RollingText(trailing) {

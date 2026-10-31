@@ -179,6 +179,7 @@ private fun MapTab(
     var station by remember { mutableStateOf<PlainStop?>(null) }
     var pendingArrival by remember { mutableStateOf<StopArrival?>(null) }
     var showLocationAlert by remember { mutableStateOf(false) }
+    var routePeekHeight by remember { mutableStateOf(RouteSheetPeekHeight) }
     val selection = state.selection
     val whatsNew by WhatsNewStore.presented.collectAsStateWithLifecycle()
     val gateChecking by graph.appGate.isChecking.collectAsStateWithLifecycle()
@@ -220,7 +221,7 @@ private fun MapTab(
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             val sel = lastSelection ?: return@AnimatedVisibility
-            AnchoredSheet(state = routeSheetState, peekHeight = RouteSheetPeekHeight) {
+            AnchoredSheet(state = routeSheetState, peekHeight = routePeekHeight) {
                 RouteSheet(
                     selection = RouteSheetSelection(sel.routeId, sel.shortName, sel.routeType),
                     presentation = RoutePresentation.Map,
@@ -251,6 +252,10 @@ private fun MapTab(
                     onSelectArrival = { pendingArrival = it },
                     onDirectionChange = viewModel::selectDirection,
                     isPeeking = routeSheetState.currentAnchor == SheetAnchor.Peek,
+                    onPeekHeightChange = {
+                        routePeekHeight = it
+                        viewModel.peekHeightChanged(it.value)
+                    },
                 )
             }
         }

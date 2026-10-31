@@ -254,12 +254,13 @@ private val HeaderInset = SheetCornerRadius - 24.dp
 internal fun SheetHeader(
     scrolled: Boolean,
     onClose: () -> Unit,
+    modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
     title: @Composable RowScope.() -> Unit,
 ) {
     val hairline by animateFloatAsState(if (scrolled) 1f else 0f, tween(150), label = "hairline")
     val haptics = LocalHapticFeedback.current
-    Column {
+    Column(modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
