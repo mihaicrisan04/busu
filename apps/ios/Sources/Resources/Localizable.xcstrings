@@ -757,6 +757,9 @@
         }
       }
     },
+    "Force Vinerea Verde green" : {
+      "shouldTranslate" : false
+    },
     "Force empty" : {
       "shouldTranslate" : false
     },
@@ -1828,6 +1831,9 @@
           }
         }
       }
+    },
+    "The whole app turns green, or stays purple, whatever the day." : {
+      "shouldTranslate" : false
     },
     "Theme" : {
       "extractionState" : "manual",

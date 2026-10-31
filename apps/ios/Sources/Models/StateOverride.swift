@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// A loading, empty, night, offline or app gate state pinned in place so it
-/// can be reviewed on a device. Only Debug builds can set one (Settings →
+/// A loading, empty, night, offline or app gate state, or the Vinerea Verde
+/// green, pinned in place so it can be reviewed on a device. Only Debug builds can set one (Settings →
 /// Developer); Release always reads the empty override and runs on real data.
 struct StateOverride: Equatable {
     /// Shown instead of the real live status. Nil follows the real one.
@@ -18,6 +18,8 @@ struct StateOverride: Equatable {
     var appGate: AppGateOverride?
     /// Where the app gate reads `status.json` from. Empty reads busu-cluj.app.
     var statusURL = ""
+    /// The brand tone worn whatever the day. Nil follows the day.
+    var brandTone: BrandTone?
 
     var forcedStatus: LiveStatus? {
         liveStatus ?? (holdLoading ? .loading : nil)
@@ -76,7 +78,10 @@ enum AppGateOverride: CaseIterable {
         static let shared = DebugOverrides()
 
         var value: StateOverride {
-            didSet { save() }
+            didSet {
+                save()
+                BrandTheme.shared.forcedTone = value.brandTone
+            }
         }
 
         /// Metres per point below which every bus is its own marker; the map
@@ -100,10 +105,12 @@ enum AppGateOverride: CaseIterable {
                 holdLoading: defaults.bool(forKey: Key.holdLoading),
                 forceEmpty: defaults.bool(forKey: Key.forceEmpty),
                 illustrations: defaults.string(forKey: Key.illustrations).flatMap(IllustrationSet.init(rawValue:)) ?? .signage,
-                statusURL: defaults.string(forKey: Key.statusURL) ?? ""
+                statusURL: defaults.string(forKey: Key.statusURL) ?? "",
+                brandTone: defaults.string(forKey: Key.brandTone).flatMap(BrandTone.init(rawValue:))
             )
             soloCutoff = defaults.object(forKey: Key.soloCutoff) as? Double ?? Self.shippingSoloCutoff
             showsMapScale = defaults.bool(forKey: Key.showsMapScale)
+            BrandTheme.shared.forcedTone = value.brandTone
         }
 
         func reset() {
@@ -116,6 +123,7 @@ enum AppGateOverride: CaseIterable {
             defaults.set(value.forceEmpty, forKey: Key.forceEmpty)
             defaults.set(value.illustrations.rawValue, forKey: Key.illustrations)
             defaults.set(value.statusURL, forKey: Key.statusURL)
+            defaults.set(value.brandTone?.rawValue, forKey: Key.brandTone)
         }
 
         private enum Key {
@@ -124,6 +132,7 @@ enum AppGateOverride: CaseIterable {
             static let forceEmpty = "debug.forceEmpty"
             static let illustrations = "debug.illustrationSet"
             static let statusURL = "debug.statusURL"
+            static let brandTone = "debug.brandTone"
             static let soloCutoff = "debug.soloCutoff"
             static let showsMapScale = "debug.showsMapScale"
         }

@@ -280,7 +280,7 @@ struct Stamp<Glyph: View>: View {
 }
 
 /// The stamp's colour family: neutral greys for empty states, or a trolleybus
-/// purple tint for surfaces that should feel a little happier.
+/// tint (purple, green on Fridays) for surfaces that should feel a little happier.
 enum StampTone: String, CaseIterable, Codable {
     case neutral
     case purple
@@ -305,9 +305,18 @@ extension Color {
     static let stampShadow = stamp(light: (.black, 0.14), dark: (.black, 0.55))
     static let stampHighlight = stamp(light: (.white, 0.9), dark: (.white, 0.12))
 
-    static let purpleStampFill = stamp(light: (.trolleybus, 0.16), dark: (.trolleybus, 0.2))
-    static let purpleStampShadow = stamp(light: (.trolleybus, 0.32), dark: (.black, 0.55))
-    static let purpleStampHighlight = stamp(light: (.white, 0.9), dark: (.trolleybus, 0.34))
+    /// computed, so they follow the live brand tone
+    static var purpleStampFill: Color {
+        stamp(light: (.trolleybus, 0.16), dark: (.trolleybus, 0.2))
+    }
+
+    static var purpleStampShadow: Color {
+        stamp(light: (.trolleybus, 0.32), dark: (.black, 0.55))
+    }
+
+    static var purpleStampHighlight: Color {
+        stamp(light: (.white, 0.9), dark: (.trolleybus, 0.34))
+    }
 
     private static func stamp(light: (UIColor, CGFloat), dark: (UIColor, CGFloat)) -> Color {
         Color(UIColor { traits in
@@ -319,7 +328,9 @@ extension Color {
 }
 
 private extension UIColor {
-    static let trolleybus = UIColor.forRouteType(11)
+    static var trolleybus: UIColor {
+        .forRouteType(11)
+    }
 }
 
 private extension UIColor {

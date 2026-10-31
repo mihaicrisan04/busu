@@ -75,4 +75,26 @@ struct FridayTriggerTests {
         #expect(!FridayTrigger.shouldAnnounce(now: now, lastShown: "2026-07-31"))
         #expect(FridayTrigger.shouldAnnounce(now: now, lastShown: "2026-07-24"))
     }
+
+    // MARK: - Vinerea Verde green
+
+    @Test func greenAllOfFridayInClujTime() {
+        #expect(BrandTone.on(date("2026-11-05 23:59")) == .purple) // thursday
+        #expect(BrandTone.on(date("2026-11-06 00:00")) == .green) // friday
+        #expect(BrandTone.on(date("2026-11-06 23:59")) == .green)
+        #expect(BrandTone.on(date("2026-11-07 00:00")) == .purple) // saturday
+    }
+
+    @Test func greenFollowsClujNotTheDeviceZone() {
+        // 22:30 UTC thursday is 00:30 friday in Cluj (EET)
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let lateUTC = utc.date(from: DateComponents(year: 2026, month: 11, day: 5, hour: 22, minute: 30))!
+        #expect(BrandTone.on(lateUTC) == .green)
+    }
+
+    @Test func nextDayStartIsClujMidnight() {
+        #expect(FridayTrigger.nextDayStart(after: date("2026-11-05 23:59")) == date("2026-11-06 00:00"))
+        #expect(FridayTrigger.nextDayStart(after: date("2026-11-06 00:00")) == date("2026-11-07 00:00"))
+    }
 }
