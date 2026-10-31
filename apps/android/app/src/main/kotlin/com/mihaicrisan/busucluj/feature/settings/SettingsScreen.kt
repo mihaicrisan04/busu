@@ -225,12 +225,10 @@ private fun SettingsContent(
                 appearance = appearance,
                 detailedMarkersEnabled = detailedMarkersEnabled,
                 showBuyTickets = showBuyTickets,
-                greenOnFridays = greenOnFridays,
                 shareUsageData = shareUsageData,
                 onAppearanceChange = onAppearanceChange,
                 onDetailedMarkersChange = onDetailedMarkersChange,
                 onShowBuyTicketsChange = onShowBuyTicketsChange,
-                onGreenOnFridaysChange = onGreenOnFridaysChange,
                 onShareUsageDataChange = onShareUsageDataChange,
                 onOpenVinereaVerde = { page = SettingsPage.VinereaVerde },
                 onOpenStateGallery = { page = SettingsPage.StateGallery },
@@ -240,6 +238,8 @@ private fun SettingsContent(
             )
 
             SettingsPage.VinereaVerde -> VinereaVerdePage(
+                greenOnFridays = greenOnFridays,
+                onGreenOnFridaysChange = onGreenOnFridaysChange,
                 enabled = vinereaVerdeEnabled,
                 notificationsDenied = notificationsDenied,
                 onEnabledChange = onVinereaVerdeChange,
@@ -259,12 +259,10 @@ private fun RootPage(
     appearance: Appearance,
     detailedMarkersEnabled: Boolean,
     showBuyTickets: Boolean,
-    greenOnFridays: Boolean,
     shareUsageData: Boolean,
     onAppearanceChange: (Appearance) -> Unit,
     onDetailedMarkersChange: (Boolean) -> Unit,
     onShowBuyTicketsChange: (Boolean) -> Unit,
-    onGreenOnFridaysChange: (Boolean) -> Unit,
     onShareUsageDataChange: (Boolean) -> Unit,
     onOpenVinereaVerde: () -> Unit,
     onOpenStateGallery: () -> Unit,
@@ -321,15 +319,6 @@ private fun RootPage(
 
             section(R.string.settings_section_appearance) {
                 row { ThemeRow(selected = appearance, onSelect = onAppearanceChange) }
-                row {
-                    SwitchRow(
-                        icon = SettingsIcons.Leaf,
-                        title = stringResource(R.string.settings_green_on_fridays),
-                        subtitle = stringResource(R.string.settings_green_on_fridays_subtitle),
-                        checked = greenOnFridays,
-                        onCheckedChange = onGreenOnFridaysChange,
-                    )
-                }
                 row { LanguageRow() }
             }
 
@@ -498,6 +487,8 @@ private fun SupportEmailDialog(onDismiss: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VinereaVerdePage(
+    greenOnFridays: Boolean,
+    onGreenOnFridaysChange: (Boolean) -> Unit,
     enabled: Boolean,
     notificationsDenied: Boolean,
     onEnabledChange: (Boolean) -> Unit,
@@ -534,6 +525,17 @@ private fun VinereaVerdePage(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            Box(Modifier.padding(horizontal = DS.Space.l, vertical = DS.Space.s)) {
+                SettingsSegment(segmentShape(0, 0)) {
+                    SwitchRow(
+                        icon = SettingsIcons.Contrast,
+                        title = stringResource(R.string.settings_green_on_fridays),
+                        subtitle = stringResource(R.string.settings_green_on_fridays_subtitle),
+                        checked = greenOnFridays,
+                        onCheckedChange = onGreenOnFridaysChange,
+                    )
+                }
             }
             Box(Modifier.padding(horizontal = DS.Space.l, vertical = DS.Space.s)) {
                 SettingsSegment(segmentShape(0, 0)) {

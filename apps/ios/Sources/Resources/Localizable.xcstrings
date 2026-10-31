@@ -489,6 +489,16 @@
         }
       }
     },
+    "Busu turns green all Friday" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busu se face verde toată vinerea"
+          }
+        }
+      }
+    },
     "Buy a ticket" : {
       "localizations" : {
         "ro" : {
@@ -1336,16 +1346,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Politica de confidențialitate"
-          }
-        }
-      }
-    },
-    "Public transport is free on Fridays, so Busu turns green." : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vinerea transportul public e gratuit, așa că Busu se face verde."
           }
         }
       }

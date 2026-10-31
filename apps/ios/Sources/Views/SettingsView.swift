@@ -60,9 +60,6 @@ struct SettingsView: View {
             .onChange(of: appearance) { _, theme in
                 Telemetry.track(.settingChanged(name: "theme", value: theme.rawValue))
             }
-            .onChange(of: BrandTheme.shared.greenOnFridays) { _, on in
-                Telemetry.track(.settingChanged(name: "green_on_fridays", value: String(on)))
-            }
             // sent while tracking is on: after opting in, before opting out
             .onChange(of: shareUsageData) { _, on in
                 let event = AnalyticsEvent.settingChanged(name: "share_usage_data", value: String(on))
@@ -110,22 +107,13 @@ struct SettingsView: View {
     }
 
     private var appearanceSection: some View {
-        @Bindable var theme = BrandTheme.shared
-        return Section {
+        Section {
             Picker(selection: $appearance) {
                 ForEach(AppAppearance.allCases) { Text($0.label).tag($0) }
             } label: {
                 rowLabel("circle.lefthalf.filled", "Theme")
             }
             .pickerStyle(.menu)
-            .settingsRow()
-            Toggle(isOn: $theme.greenOnFridays) {
-                rowLabel(
-                    "leaf.fill", "Green on Fridays",
-                    "Public transport is free on Fridays, so Busu turns green."
-                )
-            }
-            .tint(Color.forRouteType(11))
             .settingsRow()
             Button {
                 open(UIApplication.openSettingsURLString)

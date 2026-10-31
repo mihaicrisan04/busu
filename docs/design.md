@@ -62,7 +62,7 @@ and the launch screen stay purple.
 
 Ink on the light shades (dark text where white loses contrast): `#1B1030` in
 purple, `#0B2217` in green. People can turn the Friday green off in Settings →
-Appearance ("Green on Fridays", on by default). Debug builds can force green on
+Vinerea Verde ("Green on Fridays", on by default). Debug builds can force green on
 or off from Settings → Developer.
 
 ### Neutrals
