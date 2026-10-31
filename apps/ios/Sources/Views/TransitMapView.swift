@@ -20,6 +20,9 @@ struct TransitMapView: UIViewRepresentable {
     let vehiclePinStyle: VehiclePinStyle
     /// Groups the buses; swapping it re-clusters right away.
     let clusterEngine: VehicleClusterEngine
+    /// Where MapKit's logo and legal link sit above the bottom edge. Pinned by
+    /// the host, so hiding the tab bar under a sheet doesn't move them.
+    let attributionInset: CGFloat
     @Binding var region: MKCoordinateRegion
     @Binding var shouldCenter: Bool
     let onVehicleTap: (Vehicle) -> Void
@@ -33,6 +36,7 @@ struct TransitMapView: UIViewRepresentable {
         map.delegate = context.coordinator
         map.showsUserLocation = true
         map.showsCompass = false // replaced by our own MKCompassButton (placement control)
+        map.insetsLayoutMarginsFromSafeArea = false
         map.setRegion(region, animated: false)
 
         map.register(VehicleAnnotationView.self, forAnnotationViewWithReuseIdentifier: VehicleAnnotationView.id)
@@ -66,6 +70,9 @@ struct TransitMapView: UIViewRepresentable {
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
+        if map.layoutMargins.bottom != attributionInset {
+            map.layoutMargins = UIEdgeInsets(top: 0, left: 0, bottom: attributionInset, right: 0)
+        }
         context.coordinator.updateData(
             on: map,
             vehicles: vehicles,

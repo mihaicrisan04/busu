@@ -725,9 +725,6 @@
         }
       }
     },
-    "Filled line badge" : {
-      "shouldTranslate" : false
-    },
     "Find buses near you" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -989,9 +986,6 @@
           }
         }
       }
-    },
-    "Line page header shows the number on a purple tile." : {
-      "shouldTranslate" : false
     },
     "Live buses still show on the map." : {
       "extractionState" : "manual",

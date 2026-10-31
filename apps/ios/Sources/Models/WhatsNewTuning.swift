@@ -15,8 +15,7 @@ struct WhatsNewTuning: Codable, Equatable {
     var reveal = true
     /// Delay between rows as they reveal, in seconds.
     var stagger: Double = 0.06
-    /// Three rows fit without scrolling on a phone; a fourth makes the sheet scroll.
-    var itemCap = 3
+    var itemCap = 4
     /// How long the map stays settled before the sheet comes up, in seconds.
     var showDelay: Double = 0.8
     var demo = WhatsNewDemo.off
