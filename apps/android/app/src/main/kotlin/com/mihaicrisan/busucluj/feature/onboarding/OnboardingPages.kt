@@ -102,17 +102,17 @@ internal fun LivePage(active: Boolean, modifier: Modifier = Modifier) {
                 number = "101",
                 mode = TransitMode.TRAM,
                 selected = true,
-                modifier = Modifier.offset(x = (-70).dp, y = (-36).dp).reveal(shown, delayMillis = 100),
+                modifier = Modifier.offset(x = (-70).dp, y = (-36).dp).reveal(shown, delayMillis = 100, shadowed = true),
             )
             VehicleChip(
                 number = "25",
                 mode = TransitMode.TROLLEYBUS,
-                modifier = Modifier.offset(x = 72.dp, y = (-62).dp).reveal(shown, delayMillis = 200),
+                modifier = Modifier.offset(x = 72.dp, y = (-62).dp).reveal(shown, delayMillis = 200, shadowed = true),
             )
             VehicleChip(
                 number = "35",
                 mode = TransitMode.BUS,
-                modifier = Modifier.offset(x = 16.dp, y = 52.dp).reveal(shown, delayMillis = 300),
+                modifier = Modifier.offset(x = 16.dp, y = 52.dp).reveal(shown, delayMillis = 300, shadowed = true),
             )
         }
     }
@@ -299,7 +299,7 @@ private fun DeparturesCard(shown: Boolean) {
     Column(
         modifier = Modifier
             .widthIn(max = 330.dp)
-            .reveal(shown, delayMillis = 100)
+            .reveal(shown, delayMillis = 100, shadowed = true)
             .shadow(6.dp, shape)
             .background(Busu.colors.cardInterior, shape)
             .litCard(),

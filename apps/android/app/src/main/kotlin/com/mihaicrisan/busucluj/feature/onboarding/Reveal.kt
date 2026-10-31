@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -20,10 +21,12 @@ private val BLUR = 5.dp
 /**
  * The onboarding entrance: fade + small rise + a touch of blur on one spring,
  * staggered by [delayMillis]. Plays once when the page becomes active; nothing
- * loops.
+ * loops. Blur and group alpha both render offscreen, clipped to the bounds, which
+ * would cut a [shadowed] element's shadow off until the reveal lands — so those
+ * skip the blur and fade per draw instead.
  */
 @Composable
-fun Modifier.reveal(shown: Boolean, delayMillis: Int = 0): Modifier {
+fun Modifier.reveal(shown: Boolean, delayMillis: Int = 0, shadowed: Boolean = false): Modifier {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(shown) {
         if (!shown) return@LaunchedEffect
@@ -34,7 +37,8 @@ fun Modifier.reveal(shown: Boolean, delayMillis: Int = 0): Modifier {
         val p = progress.value
         alpha = p
         translationY = (1f - p) * RISE.toPx()
-        renderEffect = if (p < 1f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (shadowed) compositingStrategy = CompositingStrategy.ModulateAlpha
+        renderEffect = if (!shadowed && p < 1f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val radius = (1f - p) * BLUR.toPx()
             BlurEffect(radius, radius, TileMode.Decal)
         } else {
