@@ -69,9 +69,6 @@ struct MapScreen: View {
         // presented via isPresented (not item) so selecting another line from a
         // connecting chip swaps the sheet content in place instead of dismissing
         // it (an item-identity change would fire onDismiss → clearSelection).
-        // the sheets own the bottom of the screen: no tab bar showing under or
-        // around them, even when the route sheet is down to its header
-        .toolbarVisibility(mapVM.selection == nil && selectedStation == nil ? .automatic : .hidden, for: .tabBar)
         .sheet(isPresented: routeSheetPresented) {
             routeSheet
         }
