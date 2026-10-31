@@ -10,7 +10,6 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.mihaicrisan.busucluj.data.LiveStatus
 import com.mihaicrisan.busucluj.data.StateOverride
 import com.mihaicrisan.busucluj.design.BrandTone
-import com.mihaicrisan.busucluj.design.DarkGreenTrial
 import com.mihaicrisan.busucluj.map.cluster.VehicleClusterEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +28,6 @@ private val STATUS_URL = stringPreferencesKey("statusUrl")
 private val SOLO_CUTOFF = doublePreferencesKey("soloCutoff")
 private val SHOWS_MAP_SCALE = booleanPreferencesKey("showsMapScale")
 private val BRAND_TONE = stringPreferencesKey("brandTone")
-private val DARK_GREEN_TRIAL = stringPreferencesKey("darkGreenTrial")
 
 /** Map clustering knobs tuned from Settings → Developer. */
 data class MapTuning(
@@ -71,7 +69,6 @@ object DebugOverrides {
                 prefs[FORCE_EMPTY] = next.forceEmpty
                 prefs[STATUS_URL] = next.statusUrl
                 next.brandTone?.let { prefs[BRAND_TONE] = it.name } ?: prefs.remove(BRAND_TONE)
-                prefs[DARK_GREEN_TRIAL] = next.darkGreenTrial.name
             }
         }
     }
@@ -96,8 +93,6 @@ object DebugOverrides {
         forceEmpty = this[FORCE_EMPTY] ?: false,
         statusUrl = this[STATUS_URL] ?: "",
         brandTone = this[BRAND_TONE]?.let { runCatching { BrandTone.valueOf(it) }.getOrNull() },
-        darkGreenTrial = this[DARK_GREEN_TRIAL]?.let { runCatching { DarkGreenTrial.valueOf(it) }.getOrNull() }
-            ?: DarkGreenTrial.SHIPPED,
     )
 
     private fun Preferences.toMapTuning() = MapTuning(

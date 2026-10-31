@@ -509,9 +509,6 @@
         }
       }
     },
-    "Candidates for the Friday green in dark mode." : {
-      "shouldTranslate" : false
-    },
     "Can’t reach the server" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -621,9 +618,6 @@
           }
         }
       }
-    },
-    "Dark mode greens" : {
-      "shouldTranslate" : false
     },
     "Day-by-day timetables, next departures, and your lines one tap away." : {
       "extractionState" : "manual",

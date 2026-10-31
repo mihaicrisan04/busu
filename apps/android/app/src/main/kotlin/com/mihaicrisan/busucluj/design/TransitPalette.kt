@@ -41,9 +41,9 @@ object TransitPalette {
     val GreenLight = ModeShades(tram = Color(0xFF154931), trolleybus = Color(0xFF1F6946), bus = Color(0xFF2B9664))
     val GreenDark = ModeShades(tram = Color(0xFF33AF75), trolleybus = Color(0xFF41C889), bus = Color(0xFF83DBB2))
 
-    fun shades(tone: BrandTone, dark: Boolean, trial: DarkGreenTrial = DarkGreenTrial.SHIPPED) = when (tone) {
+    fun shades(tone: BrandTone, dark: Boolean) = when (tone) {
         BrandTone.PURPLE -> if (dark) PurpleDark else PurpleLight
-        BrandTone.GREEN -> if (dark) trial.shades ?: GreenDark else GreenLight
+        BrandTone.GREEN -> if (dark) GreenDark else GreenLight
     }
 
     /** Near-black in the tone's hue, for content on the light shades. */
@@ -51,19 +51,6 @@ object TransitPalette {
         BrandTone.PURPLE -> Color(0xFF1B1030)
         BrandTone.GREEN -> Color(0xFF0B2217)
     }
-}
-
-/**
- * Dark-theme green candidates, switched in Settings → Developer until BUSU-74 picks
- * one. Temporary: goes once the shades are chosen. Twin of iOS `DarkGreenTrial`.
- */
-enum class DarkGreenTrial(val label: String, val shades: ModeShades?) {
-    SHIPPED("In the PR", null),
-    TWIN("Twin", ModeShades(Color(0xFF3AB880), Color(0xFF74CA9D), Color(0xFFA1DBBB))),
-    SAGE("Sage", ModeShades(Color(0xFF79AD83), Color(0xFF98C19F), Color(0xFFB8D4BC))),
-    JADE("Jade", ModeShades(Color(0xFF49B49B), Color(0xFF62CAB1), Color(0xFF97DCC9))),
-    MINT("Mint", ModeShades(Color(0xFF58BB93), Color(0xFF85CDAD), Color(0xFFAEDFC8))),
-    EUCALYPTUS("Eucalyptus", ModeShades(Color(0xFF78AB97), Color(0xFF98BFAF), Color(0xFFB8D3C7))),
 }
 
 /**
@@ -167,8 +154,8 @@ internal val DarkBusuColors = BusuColors(
 )
 
 /** The theme's colours in [tone]. */
-internal fun busuColors(dark: Boolean, tone: BrandTone, trial: DarkGreenTrial): BusuColors {
-    val shades = TransitPalette.shades(tone, dark, trial)
+internal fun busuColors(dark: Boolean, tone: BrandTone): BusuColors {
+    val shades = TransitPalette.shades(tone, dark)
     return (if (dark) DarkBusuColors else LightBusuColors).copy(
         tram = shades.tram,
         trolleybus = shades.trolleybus,

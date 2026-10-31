@@ -95,14 +95,6 @@ enum AppGateOverride: CaseIterable {
             didSet { defaults.set(showsMapScale, forKey: Key.showsMapScale) }
         }
 
-        /// Which dark-theme greens the app wears (BUSU-74 trial).
-        var darkGreenTrial: DarkGreenTrial {
-            didSet {
-                defaults.set(darkGreenTrial.rawValue, forKey: Key.darkGreenTrial)
-                BrandTheme.shared.darkGreenTrial = darkGreenTrial
-            }
-        }
-
         static let shippingSoloCutoff = VehicleClusterEngine().soloBelowMetersPerPoint
 
         private let defaults = UserDefaults.standard
@@ -118,9 +110,7 @@ enum AppGateOverride: CaseIterable {
             )
             soloCutoff = defaults.object(forKey: Key.soloCutoff) as? Double ?? Self.shippingSoloCutoff
             showsMapScale = defaults.bool(forKey: Key.showsMapScale)
-            darkGreenTrial = defaults.string(forKey: Key.darkGreenTrial).flatMap(DarkGreenTrial.init(rawValue:)) ?? .shipped
             BrandTheme.shared.forcedTone = value.brandTone
-            BrandTheme.shared.darkGreenTrial = darkGreenTrial
         }
 
         func reset() {
@@ -145,7 +135,6 @@ enum AppGateOverride: CaseIterable {
             static let brandTone = "debug.brandTone"
             static let soloCutoff = "debug.soloCutoff"
             static let showsMapScale = "debug.showsMapScale"
-            static let darkGreenTrial = "debug.darkGreenTrial"
         }
     }
 

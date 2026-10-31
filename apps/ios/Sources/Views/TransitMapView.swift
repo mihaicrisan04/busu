@@ -18,8 +18,8 @@ struct TransitMapView: UIViewRepresentable {
     let selectedStopId: Int?
     /// How buses are drawn (circle+number vs icon+number rounded rect).
     let vehiclePinStyle: VehiclePinStyle
-    /// The palette the markers, lines and stops are drawn in; a change restyles them.
-    let palette: BrandPalette
+    /// The brand tone the markers, lines and stops are drawn in; a flip restyles them.
+    let tone: BrandTone
     /// Groups the buses; swapping it re-clusters right away.
     let clusterEngine: VehicleClusterEngine
     /// Where MapKit's logo and legal link sit above the bottom edge. Pinned by
@@ -83,7 +83,7 @@ struct TransitMapView: UIViewRepresentable {
             activeTripIds: activeDirectionTripIds,
             pinStyle: vehiclePinStyle,
             engine: clusterEngine,
-            palette: palette
+            tone: tone
         )
         let vehicleLocation = vehicles.first { $0.id == selectedVehicleId }?.coordinate
         context.coordinator.updateOverlays(on: map, shapes: routeShapes, color: selectionColor ?? .blue, vehicle: vehicleLocation)
@@ -123,7 +123,7 @@ struct TransitMapView: UIViewRepresentable {
         private var selectedId: String?
         private var selectionColor: Color?
         private var activeTripIds: Set<String> = []
-        private var palette = BrandTheme.shared.palette
+        private var tone = BrandTheme.shared.tone
 
         // recompute cadence — we own it, so MapKit never re-clusters under us
         private var lastRecompute = Date.distantPast
@@ -243,28 +243,28 @@ struct TransitMapView: UIViewRepresentable {
             activeTripIds: Set<String>,
             pinStyle: VehiclePinStyle,
             engine: VehicleClusterEngine,
-            palette: BrandPalette
+            tone: BrandTone
         ) {
             let selectionChanged = selectedId != self.selectedId
                 || selectionColor != self.selectionColor
                 || activeTripIds != self.activeTripIds
             let engineChanged = engine != self.engine
             let styleChanged = pinStyle != vehiclePinStyle
-            let paletteChanged = palette != self.palette
+            let toneChanged = tone != self.tone
             self.engine = engine
-            self.palette = palette
+            self.tone = tone
             latestVehicles = vehicles
             self.selectedId = selectedId
             self.selectionColor = selectionColor
             self.activeTripIds = activeTripIds
             vehiclePinStyle = pinStyle
-            if styleChanged || paletteChanged {
+            if styleChanged || toneChanged {
                 restyleVehicles(on: map)
             }
-            if paletteChanged, let selectionColor {
+            if toneChanged, let selectionColor {
                 recolorRoute(on: map, color: UIColor(selectionColor))
             }
-            scheduleRecompute(on: map, immediate: selectionChanged || engineChanged || paletteChanged)
+            scheduleRecompute(on: map, immediate: selectionChanged || engineChanged || toneChanged)
         }
 
         /// Reconfigure on-screen solo pins after a live style toggle (pins added
@@ -277,7 +277,7 @@ struct TransitMapView: UIViewRepresentable {
             }
         }
 
-        /// Repaint the selected route's stops and have its lines rebuilt in the new palette.
+        /// Repaint the selected route's stops and have its lines rebuilt in the new tone.
         private func recolorRoute(on map: MKMapView, color: UIColor) {
             overlaySignature = nil
             stopColor = color
