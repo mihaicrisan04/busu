@@ -35,6 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +45,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -77,12 +83,14 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.labelRes
+import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -108,7 +116,9 @@ private typealias LazyListScopeBlock = LazyListScope.() -> Unit
  * content for that stop's arrivals in place rather than pushing a screen, and
  * reports the stop through [onFocusStop] so the host can centre the map and light
  * up its pin. [onShowMap] jumps to the live map with this line selected — offered
- * only when the sheet isn't already on the map.
+ * only when the sheet isn't already on the map. In an [AnchoredSheet], [rise]
+ * drives the bottom fade, the toolbar and the compact header, and [bottomInset]
+ * is the system bar the sheet's bottom edge sits on.
  */
 @Composable
 fun RouteSheet(
@@ -132,7 +142,8 @@ fun RouteSheet(
     onDirectionChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
     onShowMap: (() -> Unit)? = null,
-    isPeeking: Boolean = false,
+    rise: SheetRise = SheetRise.Open,
+    bottomInset: Dp = 0.dp,
     onPeekHeightChange: (Dp) -> Unit = {},
 ) {
     var selectedStop by remember(selection.routeId) { mutableStateOf<PlainStopWithTime?>(null) }
@@ -149,15 +160,23 @@ fun RouteSheet(
     var headerHeight by remember { mutableIntStateOf(0) }
     var ticketsHeight by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
-    // the peek shows the header and, when they are on, the ticket tiles — nothing more
-    LaunchedEffect(headerHeight, ticketsHeight, showBuyTickets, density) {
-        if (headerHeight == 0) return@LaunchedEffect
-        val tickets = if (showBuyTickets && ticketsHeight > 0) {
-            with(density) { ticketsHeight.toDp() } + sheetContentPadding().calculateTopPadding() + DS.Space.l
+    // the peek is the header and the ticket tiles, ending one inset under them;
+    // with the tiles off it is the compact header alone. The title can re-wrap as
+    // the line loads, so the anchor only moves once the size has settled
+    LaunchedEffect(headerHeight, ticketsHeight, showBuyTickets, bottomInset, density) {
+        val peek = if (showBuyTickets) {
+            if (headerHeight == 0 || ticketsHeight == 0) return@LaunchedEffect
+            with(density) { headerHeight.toDp() + ticketsHeight.toDp() } +
+                sheetContentPadding().calculateTopPadding() + DS.Space.l
         } else {
-            DS.Space.s
+            CompactHeaderHeight
         }
-        onPeekHeightChange(with(density) { headerHeight.toDp() } + tickets)
+        delay(PEEK_SETTLE_MS)
+        onPeekHeightChange(peek + bottomInset)
+    }
+    val compactPx = with(density) { CompactRise.toPx() }
+    val compact by remember(rise, showBuyTickets, compactPx) {
+        derivedStateOf { !showBuyTickets && rise.rise < compactPx }
     }
     val timetable = if (override.holdLoading || override.forceEmpty) emptyList() else schedule
     // a live bus follows its own direction, resolved once the bundle lands; a route
@@ -202,20 +221,25 @@ fun RouteSheet(
     BackHandler(enabled = selectedStop != null) { selectedStop = null }
 
     Column(modifier = modifier.fillMaxSize()) {
-        RouteSheetHeader(
-            shortName = selection.shortName,
-            color = color,
-            stopName = selectedStop?.stopName,
-            title = title,
-            directions = directions,
-            displayDirection = displayDirection,
-            canSwitchDirection = !isLiveBus && directions.size > 1,
-            scrolled = scrolled,
-            onBack = { selectedStop = null },
-            onClose = onClose,
-            onSelectDirection = selectDirection,
-            modifier = Modifier.onSizeChanged { headerHeight = it.height },
-        )
+        // the two forms cross over the sheet's own opaque surface, switched by
+        // how tall the sheet is right now rather than by the anchor it rests at
+        Crossfade(targetState = compact, animationSpec = DS.Motion.fade(), label = "route sheet header") { compact ->
+            RouteSheetHeader(
+                shortName = selection.shortName,
+                color = color,
+                stopName = selectedStop?.stopName,
+                title = title,
+                directions = directions,
+                displayDirection = displayDirection,
+                canSwitchDirection = !isLiveBus && directions.size > 1,
+                scrolled = scrolled,
+                compact = compact,
+                onBack = { selectedStop = null },
+                onClose = onClose,
+                onSelectDirection = selectDirection,
+                modifier = if (compact) Modifier else Modifier.onSizeChanged { headerHeight = it.height },
+            )
+        }
         Box(modifier = Modifier.weight(1f)) {
             Crossfade(
                 targetState = selectedStop to displayDirection,
@@ -233,7 +257,7 @@ fun RouteSheet(
                             selectedStop = null
                             onSelectArrival(arrival)
                         },
-                        contentPadding = sheetContentPadding(),
+                        contentPadding = sheetContentPadding(bottomInset = bottomInset),
                         onScrolledChange = { scrolled = it },
                     )
                 } else {
@@ -250,6 +274,7 @@ fun RouteSheet(
                         day = day,
                         isFavorite = isFavorite,
                         showBuyTickets = showBuyTickets,
+                        bottomInset = bottomInset,
                         nextBusRequest = nextBusRequest,
                         onDayChange = { day = it },
                         onToggleFavorite = onToggleFavorite,
@@ -260,12 +285,21 @@ fun RouteSheet(
                     )
                 }
             }
-            // qualified: the enclosing Column's scoped overload would win otherwise
-            androidx.compose.animation.AnimatedVisibility(
-                // the peek detent only has room for the header and ticket tiles
-                visible = selectedStop == null && !isPeeking,
-                enter = fadeIn(DS.Motion.fade()),
-                exit = fadeOut(DS.Motion.fade()),
+            if (selectedStop == null) {
+                // rows dissolve under the toolbar instead of running into it; at a
+                // peek that ends on the ticket tiles there is nothing to dissolve
+                val risen by rise.progress(0.dp..FadeRise)
+                BottomFade(
+                    height = ToolbarFade,
+                    bottomInset = bottomInset,
+                    strength = { if (showBuyTickets) risen else 1f },
+                    risen = { risen },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+            RisingToolbar(
+                progress = rise.progress(ToolbarRise),
+                visible = selectedStop == null,
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 RouteActionBar(
@@ -280,10 +314,68 @@ fun RouteSheet(
                     } else {
                         null
                     },
+                    bottomInset = bottomInset,
                 )
             }
         }
     }
+}
+
+/**
+ * The floating toolbar, faded and lifted in with the sheet's rise; gone at
+ * the peek, where there is no room for it under the ticket tiles.
+ */
+@Composable
+private fun RisingToolbar(
+    progress: State<Float>,
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val shown by remember(progress) { derivedStateOf { progress.value > 0f } }
+    val lift = if (rememberAnimationsEnabled()) with(LocalDensity.current) { DS.Space.m.toPx() } else 0f
+    // qualified: the enclosing Column's scoped overload would win otherwise
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(DS.Motion.fade()),
+        exit = fadeOut(DS.Motion.fade()),
+        modifier = modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * lift
+        },
+    ) {
+        if (shown) content()
+    }
+}
+
+/**
+ * A dissolve into the sheet's surface along its bottom edge, running on
+ * through the system bar's [bottomInset], at [strength] 0…1. Until the sheet
+ * has [risen] off its peek the inset is solid surface: the peek shows the
+ * header and tiles, and nothing of what waits under them. Both read at draw time.
+ */
+@Composable
+private fun BottomFade(
+    height: Dp,
+    bottomInset: Dp,
+    strength: () -> Float,
+    risen: () -> Float,
+    modifier: Modifier = Modifier,
+) {
+    val surface = Busu.colors.screen
+    val brush = remember(surface) {
+        Brush.verticalGradient(listOf(surface.copy(alpha = 0f), surface.copy(alpha = 1f - FadeFloor)))
+    }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(height + bottomInset)
+            .drawBehind {
+                drawRect(brush, alpha = strength())
+                val inset = bottomInset.toPx()
+                drawRect(surface, topLeft = Offset(0f, size.height - inset), alpha = 1f - risen())
+            },
+    )
 }
 
 /**
@@ -298,6 +390,7 @@ private fun RouteActionBar(
     onSwapDirection: (() -> Unit)?,
     onShowMap: (() -> Unit)?,
     onNextBus: (() -> Unit)?,
+    bottomInset: Dp,
 ) {
     val dark = Busu.colors.isDark
     // floats over the content like FABs; the list's bottom padding lets its
@@ -306,7 +399,7 @@ private fun RouteActionBar(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = DS.Space.l)
-            .padding(bottom = DS.Space.l),
+            .padding(bottom = DS.Space.l + bottomInset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onSwapDirection != null || onShowMap != null) {
@@ -344,6 +437,25 @@ private fun RouteActionBar(
 
 private val ActionBarHeight = 48.dp
 private val ActionBarClearance = ActionBarHeight + DS.Space.l
+
+/** How tall the bottom dissolve stands, from the sheet's bottom edge. */
+private val ToolbarFade = 56.dp
+
+/** The dissolve never fully hides a row: it stops this short of opaque. */
+private const val FadeFloor = 0.3f
+
+/** The fade is in within the first few dp of rise off the peek: what enters
+ *  under the ticket tiles is already dissolving. */
+private val FadeRise = DS.Space.xs
+
+/** The toolbar follows once the sheet has risen enough to fit it under the
+ *  ticket tiles, and is fully in one toolbar height later. */
+private val ToolbarRise = ActionBarClearance..ActionBarClearance + ActionBarHeight
+
+/** Below this much rise off a header-only peek, the header keeps its compact form. */
+private val CompactRise = 48.dp
+
+private const val PEEK_SETTLE_MS = 150L
 
 private val Ink = Color(0xFF1B1030)
 
@@ -416,6 +528,7 @@ private fun RouteContent(
     day: ServiceDay,
     isFavorite: Boolean,
     showBuyTickets: Boolean,
+    bottomInset: Dp,
     nextBusRequest: Int,
     onDayChange: (ServiceDay) -> Unit,
     onToggleFavorite: () -> Unit,
@@ -496,7 +609,7 @@ private fun RouteContent(
         if (stops.isNotEmpty() || isLoading) add(stopsBlock)
     }
 
-    val padding = sheetContentPadding(clearActionBar = true)
+    val padding = sheetContentPadding(clearActionBar = true, bottomInset = bottomInset)
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -540,6 +653,19 @@ private fun RouteTitle.text(): AnnotatedString = when (this) {
     }
 }
 
+/** "to Destination", for the compact header's single line; the headsign alone before the stops load. */
+@Composable
+private fun RouteTitle.destinationText(): AnnotatedString = when (this) {
+    is RouteTitle.Headsign -> AnnotatedString(text)
+    is RouteTitle.Endpoints -> {
+        val to = stringResource(R.string.sheet_route_to)
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append("$to ") }
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(endpoints.destination) }
+        }
+    }
+}
+
 /**
  * Line number · "Origin to Destination" · close; while a stop is open, back ·
  * stop name · close. A route view with two directions makes the whole title the
@@ -555,14 +681,17 @@ private fun RouteSheetHeader(
     displayDirection: Int,
     canSwitchDirection: Boolean,
     scrolled: Boolean,
+    compact: Boolean,
     onBack: () -> Unit,
     onClose: () -> Unit,
     onSelectDirection: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val titleLines = if (compact) 1 else 2
     SheetHeader(
         modifier = modifier,
         scrolled = scrolled,
+        compact = compact,
         onClose = onClose,
         leading = {
             if (stopName != null) {
@@ -583,13 +712,14 @@ private fun RouteSheetHeader(
         },
     ) {
         if (stopName != null) {
-            SheetTitle(stopName, Modifier.weight(1f))
+            SheetTitle(stopName, Modifier.weight(1f), maxLines = titleLines)
         } else {
             DirectionTitle(
                 title = title,
                 directions = directions,
                 displayDirection = displayDirection,
                 canSwitch = canSwitchDirection,
+                compact = compact,
                 color = color,
                 onSelectDirection = onSelectDirection,
                 modifier = Modifier.weight(1f),
@@ -604,6 +734,7 @@ private fun DirectionTitle(
     directions: List<Int>,
     displayDirection: Int,
     canSwitch: Boolean,
+    compact: Boolean,
     color: Color,
     onSelectDirection: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -620,10 +751,12 @@ private fun DirectionTitle(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val titleLayout = remember { TextLayoutHolder() }
+            val text = title(displayDirection).let { if (compact) it.destinationText() else it.text() }
             SheetTitle(
-                text = title(displayDirection).text(),
+                text = text,
                 modifier = Modifier.weight(1f, fill = false).hugLines(titleLayout),
                 color = color,
+                maxLines = if (compact) 1 else 2,
                 onTextLayout = { titleLayout.result = it },
             )
             if (canSwitch) {
@@ -684,14 +817,14 @@ private fun headsign(
 
 /**
  * The sheet's scrolling content padding — with [clearActionBar], enough room
- * under the last row for it to scroll clear of the action bar. The sheet always
- * sits above the tab bar, which already owns the navigation-bar inset.
+ * under the last row for it to scroll clear of the action bar — plus the
+ * [bottomInset] of a system bar the sheet sits on.
  */
-internal fun sheetContentPadding(clearActionBar: Boolean = false) = PaddingValues(
+internal fun sheetContentPadding(clearActionBar: Boolean = false, bottomInset: Dp = 0.dp) = PaddingValues(
     start = DS.Space.l,
     end = DS.Space.l,
     top = DS.Space.s,
-    bottom = if (clearActionBar) ActionBarClearance + DS.Space.l else DS.Space.xl,
+    bottom = bottomInset + if (clearActionBar) ActionBarClearance + DS.Space.l else DS.Space.xl,
 )
 
 @PreviewLightDark

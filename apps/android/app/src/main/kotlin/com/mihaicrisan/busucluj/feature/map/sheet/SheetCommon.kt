@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -165,12 +166,13 @@ internal fun directionEndpoints(
     }
 }
 
-/** A sheet header title: two lines at most, then an ellipsis. */
+/** A sheet header title: two lines at most (one in the compact header), then an ellipsis. */
 @Composable
 internal fun SheetTitle(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.onSurface,
+    maxLines: Int = 2,
     inlineContent: Map<String, InlineTextContent> = emptyMap(),
     onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
@@ -181,14 +183,14 @@ internal fun SheetTitle(
         onTextLayout = onTextLayout,
         style = MaterialTheme.typography.titleLarge,
         color = color,
-        maxLines = 2,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
 @Composable
-internal fun SheetTitle(text: String, modifier: Modifier = Modifier) =
-    SheetTitle(AnnotatedString(text), modifier)
+internal fun SheetTitle(text: String, modifier: Modifier = Modifier, maxLines: Int = 2) =
+    SheetTitle(AnnotatedString(text), modifier, maxLines = maxLines)
 
 /**
  * A Text's latest layout, kept as a plain field rather than state: the Text's
@@ -245,25 +247,34 @@ internal val SheetCornerRadius = 32.dp
 private val HeaderInset = SheetCornerRadius - 24.dp
 
 /**
+ * The header alone, as a sheet's peek: one row, [CompactHeaderHeight] tall,
+ * the close button still concentric with the corner.
+ */
+internal val CompactHeaderHeight = HeaderInset + 48.dp + DS.Space.s
+
+/**
  * The sheets' pinned header: optional [leading] · [title] · close. On a one-line
  * title all three share one centre line; when the title wraps the close button
  * stays in the corner. A hairline fades in underneath once the content has
- * scrolled under it.
+ * scrolled under it. [compact] is the header as the whole peek: a fixed
+ * [CompactHeaderHeight], and the title is expected to keep to one line.
  */
 @Composable
 internal fun SheetHeader(
     scrolled: Boolean,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     title: @Composable RowScope.() -> Unit,
 ) {
-    val hairline by animateFloatAsState(if (scrolled) 1f else 0f, tween(150), label = "hairline")
+    val hairline by animateFloatAsState(if (scrolled && !compact) 1f else 0f, tween(150), label = "hairline")
     val haptics = LocalHapticFeedback.current
     Column(modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (compact) Modifier.height(CompactHeaderHeight) else Modifier)
                 .padding(end = HeaderInset, top = HeaderInset, bottom = DS.Space.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(DS.Space.m),
@@ -275,7 +286,7 @@ internal fun SheetHeader(
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     onClose()
                 },
-                modifier = Modifier.align(Alignment.Top),
+                modifier = Modifier.align(if (compact) Alignment.CenterVertically else Alignment.Top),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,

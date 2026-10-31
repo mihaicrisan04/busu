@@ -63,7 +63,6 @@ import com.mihaicrisan.busucluj.feature.map.sheet.RoutePresentation
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheetPeekHeight
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheetSelection
-import com.mihaicrisan.busucluj.feature.map.sheet.SheetAnchor
 import com.mihaicrisan.busucluj.feature.map.sheet.StationSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.rememberAnchoredSheetState
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
@@ -251,7 +250,7 @@ private fun MapTab(
                     onFocusStop = viewModel::focusStop,
                     onSelectArrival = { pendingArrival = it },
                     onDirectionChange = viewModel::selectDirection,
-                    isPeeking = routeSheetState.currentAnchor == SheetAnchor.Peek,
+                    rise = routeSheetState,
                     onPeekHeightChange = {
                         routePeekHeight = it
                         viewModel.peekHeightChanged(it.value)
