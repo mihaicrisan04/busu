@@ -42,6 +42,7 @@ struct MapScreen: View {
                 onLocationDenied: { showLocationDeniedAlert = true }
             )
             .ignoresSafeArea()
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mapVM.mapHeight = $0 }
 
             // settings shares the controls' top inset (8) so they line up
             VStack(alignment: .leading, spacing: DS.Space.s) {
@@ -226,11 +227,12 @@ struct MapScreen: View {
                     }
                 },
                 onDirectionChange: { mapVM.selectDirection($0) },
+                onPeekHeightChange: { mapVM.peekHeightChanged($0) },
                 initialDirection: mapVM.activeDirection
             )
             .id(selection.routeId)
             .fontDesign(.rounded)
-            .presentationDetents([MapViewModel.lowDetent, .medium, .large], selection: $mapVM.routeDetent)
+            .presentationDetents([mapVM.lowDetent, .medium, .large], selection: $mapVM.routeDetent)
             .presentationDragIndicator(.visible)
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             // dismiss only via the sheet's X button (drag still resizes between detents)

@@ -17,6 +17,66 @@ final class ScrollMetrics: ObservableObject {
     @Published var top: CGFloat = 0
 }
 
+/// How far the route sheet has risen off its peek detent, as two 0…1
+/// progresses: the bottom fade's, then the floating toolbar's. Observable on
+/// purpose: only those two read it, so a drag doesn't re-render the sheet.
+/// A drag reports the height every frame and the progresses follow it as is;
+/// a release reports one jump to the detent, and that step is animated.
+@MainActor @Observable
+final class SheetRise {
+    private(set) var fade: Double = 1
+    private(set) var toolbar: Double = 1
+    @ObservationIgnored private var lastHeight: CGFloat = .infinity
+    /// A height change bigger than a drag frame can produce: a snap.
+    private static let jump: CGFloat = 24
+
+    @ObservationIgnored var peek: CGFloat = 0 {
+        didSet { update() }
+    }
+
+    @ObservationIgnored var height: CGFloat = .infinity {
+        didSet { update() }
+    }
+
+    @ObservationIgnored private let fadeRise: ClosedRange<CGFloat>
+    @ObservationIgnored private let toolbarRise: ClosedRange<CGFloat>
+
+    /// The ranges are points risen above the peek.
+    init(fade: ClosedRange<CGFloat>, toolbar: ClosedRange<CGFloat>) {
+        fadeRise = fade
+        toolbarRise = toolbar
+    }
+
+    private func update() {
+        let snapped = abs(height - lastHeight) > Self.jump
+        // the change belongs to the low end of the snap, where the sheet is
+        // near its peek: late on the way down, early on the way up
+        let settle: Animation = height < lastHeight ? .easeIn(duration: 0.45) : .easeOut(duration: 0.35)
+        lastHeight = height
+        if snapped {
+            withAnimation(settle) { apply() }
+        } else {
+            apply()
+        }
+    }
+
+    private func apply() {
+        let rise = height - peek
+        let fade = Self.progress(rise, through: fadeRise)
+        let toolbar = Self.progress(rise, through: toolbarRise)
+        if fade != self.fade {
+            self.fade = fade
+        }
+        if toolbar != self.toolbar {
+            self.toolbar = toolbar
+        }
+    }
+
+    private static func progress(_ rise: CGFloat, through range: ClosedRange<CGFloat>) -> Double {
+        min(max((rise - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
+    }
+}
+
 /// Shared detail sheet for a line — presented from the map (bus tap) and from the
 /// schedules tab (route tap). Shows one direction at a time; a route view flips
 /// directions via the title menu or the timetable's swap button (both directions
@@ -50,6 +110,9 @@ struct RouteSheet: View {
     let onSelectArrival: (StopArrival) -> Void
     /// The sheet flipped direction — let the host re-highlight the map.
     let onDirectionChange: (Int) -> Void
+    /// The peek this sheet needs (header, plus the ticket tiles when they're on)
+    /// — for a host that offers a peek detent.
+    let onPeekHeightChange: ((CGFloat) -> Void)?
     /// Which direction to open on (the schedules row's current page).
     let initialDirection: Int
 
@@ -62,7 +125,10 @@ struct RouteSheet: View {
     @State private var selectedStop: PlainStopWithTime?
     @State private var currentDirection: Int
     @State private var timetableDay: ServiceDay = .current
-    @State private var isPeeking = false
+    @State private var rise = SheetRise(fade: Self.fadeRise, toolbar: Self.toolbarRise)
+    @State private var headerHeight: CGFloat = 0
+    @State private var ticketsHeight: CGFloat = 0
+    @State private var bottomInset: CGFloat = 0
     /// Plain @State (not @StateObject) on purpose: only the sticky header
     /// observes it, so per-frame scroll updates don't re-render the sheet.
     @State private var scrollMetrics = ScrollMetrics()
@@ -85,6 +151,7 @@ struct RouteSheet: View {
         onFocusStop: @escaping (PlainStopWithTime?) -> Void,
         onSelectArrival: @escaping (StopArrival) -> Void,
         onDirectionChange: @escaping (Int) -> Void,
+        onPeekHeightChange: ((CGFloat) -> Void)? = nil,
         initialDirection: Int
     ) {
         self.selection = selection
@@ -105,6 +172,7 @@ struct RouteSheet: View {
         self.onFocusStop = onFocusStop
         self.onSelectArrival = onSelectArrival
         self.onDirectionChange = onDirectionChange
+        self.onPeekHeightChange = onPeekHeightChange
         self.initialDirection = initialDirection
         _currentDirection = State(initialValue: initialDirection)
     }
@@ -136,12 +204,26 @@ struct RouteSheet: View {
             }
         }
         // pinned opaque header in place of the nav bar — content scrolls under
-        // it, never through it
-        .safeAreaInset(edge: .top, spacing: 0) { header }
-        .onGeometryChange(for: Bool.self) { $0.size.height < Self.peekHeight } action: { isPeeking = $0 }
+        // it, never through it. Always at its ideal height, so the peek measured
+        // from it can't depend on the detent it sets
+        .safeAreaInset(edge: .top, spacing: 0) { header.fixedSize(horizontal: false, vertical: true) }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rise.height = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
         .animation(.easeInOut(duration: 0.25), value: displayDirection)
         .animation(DS.Motion.snappy, value: selectedStop)
-        .animation(DS.Motion.snappy, value: isPeeking)
+        .onChange(of: peekHeight, initial: true) { _, height in
+            if let height {
+                rise.peek = height
+            }
+        }
+        // the title can re-wrap as the line loads: the detent moves once it settles
+        .task(id: peekHeight) {
+            guard let peekHeight else { return }
+            try? await Task.sleep(for: .milliseconds(150))
+            if !Task.isCancelled {
+                onPeekHeightChange?(peekHeight)
+            }
+        }
         // map focus + active pin follow the viewed stop (and clear on back)
         .onChange(of: selectedStop) { _, stop in
             onFocusStop(stop)
@@ -181,13 +263,13 @@ struct RouteSheet: View {
             } action: { _, isScrolled in
                 scrolled = isScrolled
             }
-            // rows dissolve under the floating bar instead of running hard into it
-            .bottomFade(Self.toolbarFade)
+            // rows dissolve under the floating bar instead of running hard into
+            // it; the peek drops the fade only when it ends at the ticket tiles
+            .modifier(RisingFade(
+                rise: rise, height: Self.toolbarFade, overhang: bottomInset, liftsAtPeek: showBuyTickets
+            ))
             .overlay(alignment: .bottom) {
-                if !isPeeking {
-                    bottomToolbar(proxy)
-                        .transition(.opacity)
-                }
+                RisingToolbar(rise: rise) { bottomToolbar(proxy) }
             }
         }
     }
@@ -206,6 +288,7 @@ struct RouteSheet: View {
         if showBuyTickets {
             buyTicketsSection
                 .padding(.horizontal)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { ticketsHeight = $0 }
         }
         timetableSection(dir)
         stopsSection(dir)
@@ -219,9 +302,35 @@ struct RouteSheet: View {
     private static let toolbarFade = StopArrivalsView.bottomFade
     /// Content padding so the last rows can scroll clear of the bar and its fade.
     private static let toolbarClearance: CGFloat = toolbarFade + DS.Space.s
-    /// Below this the sheet is at its peek detent: header and ticket tiles only,
-    /// with no room left for the toolbar.
-    private static let peekHeight: CGFloat = 300
+    /// The toolbar's footprint: its height and the padding under it.
+    private static let toolbarFootprint: CGFloat = toolbarHeight + DS.Space.l
+    /// The fade is in within the first few points of rise off the peek: what
+    /// enters under the ticket tiles must already be dissolving, and a longer
+    /// ramp let the next section flash lit before it dimmed.
+    private static let fadeRise: ClosedRange<CGFloat> = 0 ... DS.Space.xs
+    /// The toolbar follows once the sheet has risen enough to fit it under the
+    /// ticket tiles, and is fully in one toolbar height later.
+    private static let toolbarRise: ClosedRange<CGFloat> = toolbarFootprint ... toolbarFootprint + toolbarHeight
+    /// Below about 110 points iOS 26 re-shapes a sheet as it shrinks: first
+    /// edge-attached, then a narrower floating pill. The peek stays above that
+    /// so the sheet keeps one shape at every detent.
+    private static let steadyShapeMinHeight: CGFloat = 120
+
+    /// The peek shows the line's header and, when they're on, the ticket tiles,
+    /// ending one `DS.Space.l` under them: the inset the close button keeps from
+    /// the top corner, so they sit concentric in the sheet. The sheet's bottom
+    /// safe area counts towards it. Nil until measured.
+    private var peekHeight: CGFloat? {
+        guard headerHeight > 0 else { return nil }
+        let content: CGFloat
+        if showBuyTickets {
+            guard ticketsHeight > 0 else { return nil }
+            content = headerHeight + DS.Space.s + ticketsHeight
+        } else {
+            content = headerHeight - DS.Space.card // the header's own bottom padding
+        }
+        return max((content + DS.Space.l - bottomInset).rounded(.up), Self.steadyShapeMinHeight)
+    }
 
     /// Floats above the content Flighty-style at the medium and large detents:
     /// the secondary actions as monochrome icons on one glass capsule, the one
@@ -363,6 +472,7 @@ struct RouteSheet: View {
             } trailing: {
                 closeButton
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
         }
     }
 
@@ -423,7 +533,7 @@ struct RouteSheet: View {
     /// full width so long stop names wrap instead of truncating (and the whole
     /// row is the menu's tap target).
     private func routeTitle(_ dir: Int, interactive: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: DS.Space.xs) {
+        HStack(spacing: DS.Space.xs) {
             routeText(dir)
                 .foregroundStyle(selection.color)
                 .multilineTextAlignment(.leading)
@@ -584,5 +694,37 @@ struct RouteSheet: View {
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.top, DS.Space.xs)
         }
+    }
+}
+
+/// The bottom dissolve, as strong as the sheet has risen off its peek: none at
+/// the peek when the ticket tiles sit on the sheet's bottom edge, full when
+/// the peek cuts through content instead.
+private struct RisingFade: ViewModifier {
+    let rise: SheetRise
+    let height: CGFloat
+    let overhang: CGFloat
+    let liftsAtPeek: Bool
+
+    func body(content: Content) -> some View {
+        content.bottomFade(height, overhang: overhang, strength: liftsAtPeek ? rise.fade : 1)
+    }
+}
+
+/// The floating toolbar, faded and lifted in with the sheet's rise; out of the
+/// way (no taps, no VoiceOver) at the peek.
+private struct RisingToolbar<Content: View>: View {
+    let rise: SheetRise
+    @ViewBuilder let content: Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let progress = rise.toolbar
+        content
+            .opacity(progress)
+            .offset(y: reduceMotion ? 0 : (1 - progress) * DS.Space.m)
+            .allowsHitTesting(progress > 0.5)
+            .accessibilityHidden(progress == 0)
     }
 }
