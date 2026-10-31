@@ -17,6 +17,48 @@ final class ScrollMetrics: ObservableObject {
     @Published var top: CGFloat = 0
 }
 
+/// How far the route sheet has risen off its peek detent, as two 0…1
+/// progresses: the bottom fade's, then the floating toolbar's. Observable on
+/// purpose: only those two read it, so a drag doesn't re-render the sheet.
+@MainActor @Observable
+final class SheetRise {
+    private(set) var fade: Double = 1
+    private(set) var toolbar: Double = 1
+
+    @ObservationIgnored var peek: CGFloat = 0 {
+        didSet { update() }
+    }
+
+    @ObservationIgnored var height: CGFloat = .infinity {
+        didSet { update() }
+    }
+
+    @ObservationIgnored private let fadeRise: ClosedRange<CGFloat>
+    @ObservationIgnored private let toolbarRise: ClosedRange<CGFloat>
+
+    /// The ranges are points risen above the peek.
+    init(fade: ClosedRange<CGFloat>, toolbar: ClosedRange<CGFloat>) {
+        fadeRise = fade
+        toolbarRise = toolbar
+    }
+
+    private func update() {
+        let rise = height - peek
+        let fade = Self.progress(rise, through: fadeRise)
+        let toolbar = Self.progress(rise, through: toolbarRise)
+        if fade != self.fade {
+            self.fade = fade
+        }
+        if toolbar != self.toolbar {
+            self.toolbar = toolbar
+        }
+    }
+
+    private static func progress(_ rise: CGFloat, through range: ClosedRange<CGFloat>) -> Double {
+        min(max((rise - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
+    }
+}
+
 /// Shared detail sheet for a line — presented from the map (bus tap) and from the
 /// schedules tab (route tap). Shows one direction at a time; a route view flips
 /// directions via the title menu or the timetable's swap button (both directions
@@ -65,7 +107,7 @@ struct RouteSheet: View {
     @State private var selectedStop: PlainStopWithTime?
     @State private var currentDirection: Int
     @State private var timetableDay: ServiceDay = .current
-    @State private var isPeeking = false
+    @State private var rise = SheetRise(fade: Self.fadeRise, toolbar: Self.toolbarRise)
     @State private var headerHeight: CGFloat = 0
     @State private var ticketsHeight: CGFloat = 0
     /// Plain @State (not @StateObject) on purpose: only the sticky header
@@ -146,10 +188,14 @@ struct RouteSheet: View {
         // it, never through it. Always at its ideal height, so the peek measured
         // from it can't depend on the detent it sets
         .safeAreaInset(edge: .top, spacing: 0) { header.fixedSize(horizontal: false, vertical: true) }
-        .onGeometryChange(for: Bool.self) { $0.size.height < Self.peekHeight } action: { isPeeking = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rise.height = $0 }
         .animation(.easeInOut(duration: 0.25), value: displayDirection)
         .animation(DS.Motion.snappy, value: selectedStop)
-        .animation(DS.Motion.snappy, value: isPeeking)
+        .onChange(of: peekHeight, initial: true) { _, height in
+            if let height {
+                rise.peek = height
+            }
+        }
         // the title can re-wrap as the line loads: the detent moves once it settles
         .task(id: peekHeight) {
             guard let peekHeight else { return }
@@ -198,12 +244,9 @@ struct RouteSheet: View {
                 scrolled = isScrolled
             }
             // rows dissolve under the floating bar instead of running hard into it
-            .bottomFade(Self.toolbarFade)
+            .modifier(RisingFade(rise: rise, height: Self.toolbarFade))
             .overlay(alignment: .bottom) {
-                if !isPeeking {
-                    bottomToolbar(proxy)
-                        .transition(.opacity)
-                }
+                RisingToolbar(rise: rise) { bottomToolbar(proxy) }
             }
         }
     }
@@ -236,6 +279,14 @@ struct RouteSheet: View {
     private static let toolbarFade = StopArrivalsView.bottomFade
     /// Content padding so the last rows can scroll clear of the bar and its fade.
     private static let toolbarClearance: CGFloat = toolbarFade + DS.Space.s
+    /// The toolbar's footprint: its height and the padding under it.
+    private static let toolbarFootprint: CGFloat = toolbarHeight + DS.Space.l
+    /// The fade comes in from the first point the sheet rises off its peek and
+    /// is full by the time it has risen its own height.
+    private static let fadeRise: ClosedRange<CGFloat> = 0 ... toolbarFade
+    /// The toolbar follows once the sheet has risen enough to fit it under the
+    /// ticket tiles, and is fully in one toolbar height later.
+    private static let toolbarRise: ClosedRange<CGFloat> = toolbarFootprint ... toolbarFootprint + toolbarHeight
     /// The peek shows the line's header and, when they're on, the ticket tiles
     /// with a margin under them: nothing of the timetable. Nil until measured.
     private var peekHeight: CGFloat? {
@@ -244,10 +295,6 @@ struct RouteSheet: View {
         guard ticketsHeight > 0 else { return nil }
         return (headerHeight + DS.Space.s + ticketsHeight + DS.Space.l).rounded(.up)
     }
-
-    /// Below this the sheet is at its peek detent: header and ticket tiles only,
-    /// with no room left for the toolbar.
-    private static let peekHeight: CGFloat = 300
 
     /// Floats above the content Flighty-style at the medium and large detents:
     /// the secondary actions as monochrome icons on one glass capsule, the one
@@ -611,5 +658,36 @@ struct RouteSheet: View {
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.top, DS.Space.xs)
         }
+    }
+}
+
+/// The bottom dissolve, as strong as the sheet has risen off its peek: none at
+/// the peek, where the ticket tiles sit on the sheet's bottom edge.
+private struct RisingFade: ViewModifier {
+    let rise: SheetRise
+    let height: CGFloat
+
+    func body(content: Content) -> some View {
+        content.bottomFade(height, strength: rise.fade)
+    }
+}
+
+/// The floating toolbar, faded and lifted in with the sheet's rise; out of the
+/// way (no taps, no VoiceOver) at the peek.
+private struct RisingToolbar<Content: View>: View {
+    let rise: SheetRise
+    @ViewBuilder let content: Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let progress = rise.toolbar
+        content
+            .animation(DS.Motion.tracking) {
+                $0.opacity(progress)
+                    .offset(y: reduceMotion ? 0 : (1 - progress) * DS.Space.m)
+            }
+            .allowsHitTesting(progress > 0.5)
+            .accessibilityHidden(progress == 0)
     }
 }
