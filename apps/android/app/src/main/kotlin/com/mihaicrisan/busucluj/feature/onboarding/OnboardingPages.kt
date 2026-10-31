@@ -36,8 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
@@ -102,17 +105,17 @@ internal fun LivePage(active: Boolean, modifier: Modifier = Modifier) {
                 number = "101",
                 mode = TransitMode.TRAM,
                 selected = true,
-                modifier = Modifier.offset(x = (-70).dp, y = (-36).dp).reveal(shown, delayMillis = 100, shadowed = true),
+                modifier = Modifier.offset(x = (-70).dp, y = (-36).dp).reveal(shown, delayMillis = 100, bleed = CardShadowBleed),
             )
             VehicleChip(
                 number = "25",
                 mode = TransitMode.TROLLEYBUS,
-                modifier = Modifier.offset(x = 72.dp, y = (-62).dp).reveal(shown, delayMillis = 200, shadowed = true),
+                modifier = Modifier.offset(x = 72.dp, y = (-62).dp).reveal(shown, delayMillis = 200, bleed = CardShadowBleed),
             )
             VehicleChip(
                 number = "35",
                 mode = TransitMode.BUS,
-                modifier = Modifier.offset(x = 16.dp, y = 52.dp).reveal(shown, delayMillis = 300, shadowed = true),
+                modifier = Modifier.offset(x = 16.dp, y = 52.dp).reveal(shown, delayMillis = 300, bleed = CardShadowBleed),
             )
         }
     }
@@ -280,7 +283,7 @@ private fun VehicleChip(
     val content = if (selected) Color.White else color
     Row(
         modifier = modifier
-            .shadow(4.dp, shape)
+            .cardShadow(shape)
             .background(if (selected) color else Busu.colors.cardInterior, shape)
             .litCard(15.dp)
             .height(56.dp)
@@ -293,14 +296,32 @@ private fun VehicleChip(
     }
 }
 
+private val CardShadowRadius = 5.dp
+private val CardShadowOffset = DpOffset(0.dp, 2.dp)
+
+/** How far [cardShadow] reaches past its card, so a reveal leaves it room. */
+private val CardShadowBleed = CardShadowRadius * 2 + CardShadowOffset.y
+
+/** The iOS `litCard` drop shadow: soft and neutral, pushed harder in dark where the screen swallows it. */
+@Composable
+private fun Modifier.cardShadow(shape: Shape): Modifier = dropShadow(
+    shape = shape,
+    shadow = Shadow(
+        radius = CardShadowRadius,
+        color = Color.Black,
+        offset = CardShadowOffset,
+        alpha = if (Busu.colors.isDark) 0.45f else 0.08f,
+    ),
+)
+
 @Composable
 private fun DeparturesCard(shown: Boolean) {
     val shape = RoundedCornerShape(DS.Radii.card)
     Column(
         modifier = Modifier
             .widthIn(max = 330.dp)
-            .reveal(shown, delayMillis = 100, shadowed = true)
-            .shadow(6.dp, shape)
+            .reveal(shown, delayMillis = 100, bleed = CardShadowBleed)
+            .cardShadow(shape)
             .background(Busu.colors.cardInterior, shape)
             .litCard(),
     ) {
