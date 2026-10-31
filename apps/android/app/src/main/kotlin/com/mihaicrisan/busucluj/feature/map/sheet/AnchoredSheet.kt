@@ -1,5 +1,9 @@
 package com.mihaicrisan.busucluj.feature.map.sheet
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
 import androidx.compose.foundation.gestures.AnchoredDraggableState
@@ -21,9 +25,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** The three resting heights, mirroring the iOS detents (peek / medium / large). */
 enum class SheetAnchor { Peek, Half, Full }
@@ -52,15 +61,79 @@ enum class SheetAnchor { Peek, Half, Full }
 val RouteSheetPeekHeight = 220.dp
 
 @Stable
-class AnchoredSheetState internal constructor(initialAnchor: SheetAnchor) {
+class AnchoredSheetState internal constructor(initialAnchor: SheetAnchor) : SheetRise {
     internal val draggable = AnchoredDraggableState(initialAnchor)
 
     val currentAnchor: SheetAnchor get() = draggable.settledValue
+
+    override val rise: Float
+        get() = riseAt(draggable.offset)
+
+    override val settlingTo: Float?
+        get() = if (draggable.isAnimationRunning) riseAt(draggable.anchors.positionOf(draggable.targetValue)) else null
+
+    private fun riseAt(offset: Float): Float {
+        val rise = draggable.anchors.positionOf(SheetAnchor.Peek) - offset
+        return if (rise.isNaN()) Float.POSITIVE_INFINITY else rise
+    }
 
     suspend fun moveTo(anchor: SheetAnchor) {
         draggable.animateTo(anchor)
     }
 }
+
+/**
+ * How far a sheet stands above its peek, in px: what fades and toolbars key
+ * off instead of the anchor, so they track the drag. Changes every drag frame,
+ * so read it in layout or draw, or through [progress].
+ */
+@Stable
+interface SheetRise {
+    val rise: Float
+
+    /** The [rise] a running settle (a release, a programmatic move) ends at;
+     *  null while dragging or at rest. */
+    val settlingTo: Float?
+
+    /** No peek to rise from: a sheet that is always fully open. */
+    object Open : SheetRise {
+        override val rise = Float.POSITIVE_INFINITY
+        override val settlingTo: Float? = null
+    }
+}
+
+/**
+ * The rise through [range], as 0…1. Drag frames apply as they come; a settle
+ * animates on its own curve, so a change that lives near the peek doesn't
+ * snap in the last frame: late on the way down, early on the way up.
+ */
+@Composable
+fun SheetRise.progress(range: ClosedRange<Dp>): State<Float> {
+    val density = LocalDensity.current
+    val start = with(density) { range.start.toPx() }
+    val end = with(density) { range.endInclusive.toPx() }
+    fun at(rise: Float) = ((rise - start) / (end - start)).coerceIn(0f, 1f)
+    val progress = remember(this) { Animatable(at(rise)) }
+    LaunchedEffect(this, start, end) {
+        var settle: Job? = null
+        snapshotFlow { settlingTo to rise }.collect { (target, rise) ->
+            val goal = at(target ?: rise)
+            // a settle that has already reached its anchor finishes its curve
+            if (settle?.isActive == true && progress.targetValue == goal) return@collect
+            settle?.cancel()
+            if (target == null) {
+                progress.snapTo(goal)
+            } else {
+                val spec = if (goal < progress.value) SettleDown else SettleUp
+                settle = launch { progress.animateTo(goal, spec) }
+            }
+        }
+    }
+    return progress.asState()
+}
+
+private val SettleDown = tween<Float>(450, easing = FastOutLinearInEasing)
+private val SettleUp = tween<Float>(350, easing = LinearOutSlowInEasing)
 
 @Composable
 fun rememberAnchoredSheetState(initialAnchor: SheetAnchor = SheetAnchor.Half): AnchoredSheetState =

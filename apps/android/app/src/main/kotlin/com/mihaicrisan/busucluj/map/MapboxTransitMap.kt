@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.mapbox.geojson.Point
@@ -148,6 +150,8 @@ fun MapboxTransitMap(
     shouldCenter: Boolean,
     tracking: LocationTracking,
     modifier: Modifier = Modifier,
+    /** Lifts the logo and attribution off the bottom edge, e.g. over a navigation bar. */
+    ornamentsBottomInset: Dp = 0.dp,
     vehiclePinStyle: VehiclePinStyle = VehiclePinStyle.MINIMAL,
     onCenterHandled: () -> Unit = {},
     onVehicleTap: (Vehicle) -> Unit = {},
@@ -368,8 +372,10 @@ fun MapboxTransitMap(
         mapState = mapState,
         style = style,
         onMapClickListener = stationClick,
+        logo = { Logo(modifier = Modifier.padding(bottom = ornamentsBottomInset)) },
         attribution = {
             Attribution(
+                modifier = Modifier.padding(bottom = ornamentsBottomInset),
                 // Mapbox's stock dialog minus its telemetry and geofencing opt-ins: both stay off
                 attributionDialog = { attributions, onDismiss, onClick ->
                     AttributionDialog(attributions.filterNot { it.url in MapboxOptInUrls }, onDismiss, onClick)
