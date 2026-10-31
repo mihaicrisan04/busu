@@ -37,9 +37,9 @@ data class ScreenRect(
         point.x >= left && point.x < right && point.y >= top && point.y < bottom
 }
 
-/** Projects a coordinate to screen units under the current camera. */
+/** Projects a coordinate to screen units, or null when it cannot appear under this camera. */
 fun interface Projection {
-    fun toScreen(lat: Double, lon: Double): ScreenPoint
+    fun toScreen(lat: Double, lon: Double): ScreenPoint?
 }
 
 /**
@@ -115,7 +115,7 @@ class VehicleClusterEngine(
             .asSequence()
             .filter { it.id != selectedId }
             .sortedBy { it.id }
-            .map { it to projection.toScreen(it.lat, it.lon) }
+            .mapNotNull { item -> projection.toScreen(item.lat, item.lon)?.let { item to it } }
             .filter { (_, point) -> point in visible }
             .toList()
 
