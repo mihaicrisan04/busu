@@ -110,6 +110,7 @@ struct RouteSheet: View {
     @State private var rise = SheetRise(fade: Self.fadeRise, toolbar: Self.toolbarRise)
     @State private var headerHeight: CGFloat = 0
     @State private var ticketsHeight: CGFloat = 0
+    @State private var bottomInset: CGFloat = 0
     /// Plain @State (not @StateObject) on purpose: only the sticky header
     /// observes it, so per-frame scroll updates don't re-render the sheet.
     @State private var scrollMetrics = ScrollMetrics()
@@ -189,6 +190,7 @@ struct RouteSheet: View {
         // from it can't depend on the detent it sets
         .safeAreaInset(edge: .top, spacing: 0) { header.fixedSize(horizontal: false, vertical: true) }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rise.height = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
         .animation(.easeInOut(duration: 0.25), value: displayDirection)
         .animation(DS.Motion.snappy, value: selectedStop)
         .onChange(of: peekHeight, initial: true) { _, height in
@@ -287,13 +289,20 @@ struct RouteSheet: View {
     /// The toolbar follows once the sheet has risen enough to fit it under the
     /// ticket tiles, and is fully in one toolbar height later.
     private static let toolbarRise: ClosedRange<CGFloat> = toolbarFootprint ... toolbarFootprint + toolbarHeight
-    /// The peek shows the line's header and, when they're on, the ticket tiles
-    /// with a margin under them: nothing of the timetable. Nil until measured.
+    /// The peek shows the line's header and, when they're on, the ticket tiles,
+    /// ending one `DS.Space.l` under them: the inset the close button keeps from
+    /// the top corner, so they sit concentric in the sheet. The sheet's bottom
+    /// safe area counts towards it. Nil until measured.
     private var peekHeight: CGFloat? {
         guard headerHeight > 0 else { return nil }
-        guard showBuyTickets else { return headerHeight.rounded(.up) }
-        guard ticketsHeight > 0 else { return nil }
-        return (headerHeight + DS.Space.s + ticketsHeight + DS.Space.l).rounded(.up)
+        let content: CGFloat
+        if showBuyTickets {
+            guard ticketsHeight > 0 else { return nil }
+            content = headerHeight + DS.Space.s + ticketsHeight
+        } else {
+            content = headerHeight - DS.Space.card // the header's own bottom padding
+        }
+        return (content + DS.Space.l - bottomInset).rounded(.up)
     }
 
     /// Floats above the content Flighty-style at the medium and large detents:

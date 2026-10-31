@@ -188,25 +188,23 @@ extension View {
     /// the fade starts `height` points above the scroll view's edge and keeps
     /// going through the bottom safe area, so rows are at their faintest right
     /// where they leave the sheet — the search list's top fade, mirrored.
-    /// `strength` eases it in: at 0 there's no fade, and nothing shows past the
-    /// safe-area edge either.
+    /// `strength` eases it in (0 is no fade at all).
     func bottomFade(_ height: CGFloat, floor: Double = 0.3, strength: Double = 1) -> some View {
         scrollClipDisabled()
             .mask {
                 GeometryReader { geo in
                     let overhang = geo.safeAreaInsets.bottom
-                    // the ramp's opacity where it crosses the safe-area edge
-                    let edge = 1 - (1 - floor) * height / (height + overhang)
                     VStack(spacing: 0) {
                         Color.black
-                        fadeRamp(from: 1, to: edge)
-                            .overlay {
-                                Color.black.animation(DS.Motion.tracking) { $0.opacity(1 - strength) }
-                            }
-                            .frame(height: height)
-                        fadeRamp(from: edge, to: floor)
-                            .animation(DS.Motion.tracking) { $0.opacity(strength) }
-                            .frame(height: overhang)
+                        LinearGradient(
+                            colors: [.black, .black.opacity(floor)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .overlay {
+                            Color.black.animation(DS.Motion.tracking) { $0.opacity(1 - strength) }
+                        }
+                        .frame(height: height + overhang)
                     }
                     .padding(.bottom, -overhang)
                 }
@@ -252,12 +250,4 @@ struct PressScaleStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.9 : 1)
             .animation(.snappy(duration: 0.2), value: configuration.isPressed)
     }
-}
-
-private func fadeRamp(from top: Double, to bottom: Double) -> LinearGradient {
-    LinearGradient(
-        colors: [.black.opacity(top), .black.opacity(bottom)],
-        startPoint: .top,
-        endPoint: .bottom
-    )
 }
