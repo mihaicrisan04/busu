@@ -114,6 +114,7 @@ fun SettingsScreen(
     val vinereaVerde by settings.vinereaVerdeEnabled.collectAsStateWithLifecycle(false)
     val detailedMarkers by settings.detailedBusMarkers.collectAsStateWithLifecycle(false)
     val showBuyTickets by settings.showBuyTickets.collectAsStateWithLifecycle(true)
+    val greenOnFridays by settings.greenOnFridays.collectAsStateWithLifecycle(true)
     val shareUsageData by Telemetry.enabled.collectAsStateWithLifecycle()
     var notificationsDenied by remember { mutableStateOf(false) }
 
@@ -153,6 +154,7 @@ fun SettingsScreen(
         notificationsDenied = notificationsDenied,
         detailedMarkersEnabled = detailedMarkers,
         showBuyTickets = showBuyTickets,
+        greenOnFridays = greenOnFridays,
         shareUsageData = shareUsageData,
         onAppearanceChange = {
             scope.launch { settings.setAppearance(it) }
@@ -165,6 +167,10 @@ fun SettingsScreen(
         onShowBuyTicketsChange = {
             scope.launch { settings.setShowBuyTickets(it) }
             Telemetry.track(AnalyticsEvent.SettingChanged("show_buy_tickets", it.toString()))
+        },
+        onGreenOnFridaysChange = {
+            scope.launch { settings.setGreenOnFridays(it) }
+            Telemetry.track(AnalyticsEvent.SettingChanged("green_on_fridays", it.toString()))
         },
         onShareUsageDataChange = Telemetry::changeFromSettings,
         onVinereaVerdeChange = { on ->
@@ -189,10 +195,12 @@ private fun SettingsContent(
     notificationsDenied: Boolean,
     detailedMarkersEnabled: Boolean,
     showBuyTickets: Boolean,
+    greenOnFridays: Boolean,
     shareUsageData: Boolean,
     onAppearanceChange: (Appearance) -> Unit,
     onDetailedMarkersChange: (Boolean) -> Unit,
     onShowBuyTicketsChange: (Boolean) -> Unit,
+    onGreenOnFridaysChange: (Boolean) -> Unit,
     onShareUsageDataChange: (Boolean) -> Unit,
     onVinereaVerdeChange: (Boolean) -> Unit,
     onReplayOnboarding: () -> Unit,
@@ -230,6 +238,8 @@ private fun SettingsContent(
             )
 
             SettingsPage.VinereaVerde -> VinereaVerdePage(
+                greenOnFridays = greenOnFridays,
+                onGreenOnFridaysChange = onGreenOnFridaysChange,
                 enabled = vinereaVerdeEnabled,
                 notificationsDenied = notificationsDenied,
                 onEnabledChange = onVinereaVerdeChange,
@@ -477,6 +487,8 @@ private fun SupportEmailDialog(onDismiss: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VinereaVerdePage(
+    greenOnFridays: Boolean,
+    onGreenOnFridaysChange: (Boolean) -> Unit,
     enabled: Boolean,
     notificationsDenied: Boolean,
     onEnabledChange: (Boolean) -> Unit,
@@ -513,6 +525,17 @@ private fun VinereaVerdePage(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            Box(Modifier.padding(horizontal = DS.Space.l, vertical = DS.Space.s)) {
+                SettingsSegment(segmentShape(0, 0)) {
+                    SwitchRow(
+                        icon = SettingsIcons.Contrast,
+                        title = stringResource(R.string.settings_green_on_fridays),
+                        subtitle = stringResource(R.string.settings_green_on_fridays_subtitle),
+                        checked = greenOnFridays,
+                        onCheckedChange = onGreenOnFridaysChange,
+                    )
+                }
             }
             Box(Modifier.padding(horizontal = DS.Space.l, vertical = DS.Space.s)) {
                 SettingsSegment(segmentShape(0, 0)) {
@@ -822,6 +845,7 @@ private fun SettingsScreenPreview() {
         var reminder by remember { mutableStateOf(true) }
         var detailed by remember { mutableStateOf(false) }
         var tickets by remember { mutableStateOf(true) }
+        var green by remember { mutableStateOf(true) }
         var usage by remember { mutableStateOf(true) }
         SettingsContent(
             appearance = appearance,
@@ -829,10 +853,12 @@ private fun SettingsScreenPreview() {
             notificationsDenied = false,
             detailedMarkersEnabled = detailed,
             showBuyTickets = tickets,
+            greenOnFridays = green,
             shareUsageData = usage,
             onAppearanceChange = { appearance = it },
             onDetailedMarkersChange = { detailed = it },
             onShowBuyTicketsChange = { tickets = it },
+            onGreenOnFridaysChange = { green = it },
             onShareUsageDataChange = { usage = it },
             onVinereaVerdeChange = { reminder = it },
             onReplayOnboarding = {},

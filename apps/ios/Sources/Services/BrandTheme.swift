@@ -8,16 +8,25 @@ import Observation
 final class BrandTheme: @unchecked Sendable {
     static let shared = BrandTheme()
 
-    /// Settings → Developer pins a tone; nil follows the day.
+    static let greenOnFridaysKey = "pref.greenOnFridays"
+
+    /// Settings → Developer stands in for the day; nil follows the real one.
     var forcedTone: BrandTone?
+
+    /// Settings → Appearance: off keeps the purples on Fridays too.
+    var greenOnFridays: Bool {
+        didSet { UserDefaults.standard.set(greenOnFridays, forKey: Self.greenOnFridaysKey) }
+    }
 
     private var todaysTone = BrandTone.on(.now)
 
     var tone: BrandTone {
-        forcedTone ?? todaysTone
+        BrandTone.resolve(forced: forcedTone, greenOnFridays: greenOnFridays, today: todaysTone)
     }
 
-    private init() {}
+    private init() {
+        greenOnFridays = UserDefaults.standard.object(forKey: Self.greenOnFridaysKey) as? Bool ?? true
+    }
 
     @MainActor func refresh(now: Date = .now) {
         let tone = BrandTone.on(now)

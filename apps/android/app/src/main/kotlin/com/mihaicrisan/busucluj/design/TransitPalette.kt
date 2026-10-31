@@ -20,6 +20,13 @@ enum class BrandTone {
     companion object {
         /** Green all of Friday in Cluj time, purple every other day. */
         fun on(now: Instant): BrandTone = if (FridayTrigger.isFriday(now)) GREEN else PURPLE
+
+        /**
+         * The tone worn: today's (or the Developer pin standing in for it), purple
+         * whatever the day when the Friday green is off.
+         */
+        fun resolve(forced: BrandTone?, greenOnFridays: Boolean, today: BrandTone): BrandTone =
+            if (greenOnFridays) forced ?: today else PURPLE
     }
 }
 

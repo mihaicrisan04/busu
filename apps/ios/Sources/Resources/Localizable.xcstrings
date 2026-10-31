@@ -489,6 +489,16 @@
         }
       }
     },
+    "Busu turns green all Friday" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busu se face verde toată vinerea"
+          }
+        }
+      }
+    },
     "Buy a ticket" : {
       "localizations" : {
         "ro" : {
@@ -795,6 +805,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Începe"
+          }
+        }
+      }
+    },
+    "Green on Fridays" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verde vinerea"
           }
         }
       }

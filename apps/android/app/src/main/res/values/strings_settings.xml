@@ -13,6 +13,8 @@
 
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
+    <string name="settings_green_on_fridays">Green on Fridays</string>
+    <string name="settings_green_on_fridays_subtitle">Busu turns green all Friday.</string>
     <string name="settings_appearance_system">System</string>
     <string name="settings_appearance_light">Light</string>
     <string name="settings_appearance_dark">Dark</string>

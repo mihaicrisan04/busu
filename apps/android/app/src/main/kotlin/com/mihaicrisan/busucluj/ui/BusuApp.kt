@@ -84,7 +84,8 @@ fun BusuApp(graph: AppGraph) {
         activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
-    BusuTheme(darkTheme = darkTheme, tone = rememberBrandTone()) {
+    val greenOnFridays by settings.greenOnFridays.collectAsStateWithLifecycle(true)
+    BusuTheme(darkTheme = darkTheme, tone = rememberBrandTone(greenOnFridays)) {
         // hidden from TalkBack while the app gate covers it
         Box(Modifier.fillMaxSize().then(if (gate != null) Modifier.clearAndSetSemantics {} else Modifier)) {
             AppTabHost(
@@ -138,11 +139,11 @@ fun BusuApp(graph: AppGraph) {
 }
 
 /**
- * Today's tone in Cluj, flipping at midnight while the app is in front, unless
- * Settings → Developer pins one.
+ * Today's tone in Cluj, flipping at midnight while the app is in front. Settings →
+ * Developer can stand in for the day; the Friday green switch in Settings still applies.
  */
 @Composable
-private fun rememberBrandTone(): BrandTone {
+private fun rememberBrandTone(greenOnFridays: Boolean): BrandTone {
     val override by DebugOverrides.state.collectAsStateWithLifecycle()
     var today by remember { mutableStateOf(BrandTone.on(Instant.now())) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -155,7 +156,7 @@ private fun rememberBrandTone(): BrandTone {
             }
         }
     }
-    return override.brandTone ?: today
+    return BrandTone.resolve(forced = override.brandTone, greenOnFridays = greenOnFridays, today = today)
 }
 
 /** Consumes every pointer event its children leave unclaimed. */
