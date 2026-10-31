@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -65,10 +66,18 @@ private const val Pay24StoreUrl = "https://play.google.com/store/apps/details?id
  * (CTP's 7479 with the line number prefilled) and the 24pay app. Each tile is
  * bordered in the brand colour of the app it opens, under a strong litCard rim.
  */
-internal fun LazyListScope.buyTicketsSection(shortName: String, mode: TransitMode, color: Color) {
+internal fun LazyListScope.buyTicketsSection(
+    shortName: String,
+    mode: TransitMode,
+    color: Color,
+    onHeightChange: (Int) -> Unit = {},
+) {
     item(key = "buy-tickets") {
         val context = LocalContext.current
-        Column(verticalArrangement = Arrangement.spacedBy(DS.Space.s)) {
+        Column(
+            modifier = Modifier.onSizeChanged { onHeightChange(it.height) },
+            verticalArrangement = Arrangement.spacedBy(DS.Space.s),
+        ) {
             LeadInSubtitle {
                 Text(stringResource(R.string.sheet_buy_ticket_for))
                 LineChip(shortName = shortName, mode = mode, color = color)

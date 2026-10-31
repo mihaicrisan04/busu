@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -131,6 +133,7 @@ fun RouteSheet(
     modifier: Modifier = Modifier,
     onShowMap: (() -> Unit)? = null,
     isPeeking: Boolean = false,
+    onPeekHeightChange: (Dp) -> Unit = {},
 ) {
     var selectedStop by remember(selection.routeId) { mutableStateOf<PlainStopWithTime?>(null) }
     var currentDirection by remember(selection.routeId) { mutableIntStateOf(initialDirection) }
@@ -142,6 +145,20 @@ fun RouteSheet(
     val color = Busu.colors.forMode(mode)
     val isLiveBus = vehicle != null
     val override by DebugOverrides.state.collectAsStateWithLifecycle()
+    val showBuyTickets by rememberUserSettings().showBuyTickets.collectAsStateWithLifecycle(true)
+    var headerHeight by remember { mutableIntStateOf(0) }
+    var ticketsHeight by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    // the peek shows the header and, when they are on, the ticket tiles — nothing more
+    LaunchedEffect(headerHeight, ticketsHeight, showBuyTickets, density) {
+        if (headerHeight == 0) return@LaunchedEffect
+        val tickets = if (showBuyTickets && ticketsHeight > 0) {
+            with(density) { ticketsHeight.toDp() } + sheetContentPadding().calculateTopPadding() + DS.Space.l
+        } else {
+            DS.Space.s
+        }
+        onPeekHeightChange(with(density) { headerHeight.toDp() } + tickets)
+    }
     val timetable = if (override.holdLoading || override.forceEmpty) emptyList() else schedule
     // a live bus follows its own direction, resolved once the bundle lands; a route
     // view follows the title menu
@@ -197,6 +214,7 @@ fun RouteSheet(
             onBack = { selectedStop = null },
             onClose = onClose,
             onSelectDirection = selectDirection,
+            modifier = Modifier.onSizeChanged { headerHeight = it.height },
         )
         Box(modifier = Modifier.weight(1f)) {
             Crossfade(
@@ -231,12 +249,14 @@ fun RouteSheet(
                         isLoading = isLoading || override.holdLoading,
                         day = day,
                         isFavorite = isFavorite,
+                        showBuyTickets = showBuyTickets,
                         nextBusRequest = nextBusRequest,
                         onDayChange = { day = it },
                         onToggleFavorite = onToggleFavorite,
                         onSelectConnectingRoute = onSelectConnectingRoute,
                         onSelectStop = { selectedStop = it },
                         onScrolledChange = { scrolled = it },
+                        onTicketsHeightChange = { ticketsHeight = it },
                     )
                 }
             }
@@ -395,15 +415,16 @@ private fun RouteContent(
     isLoading: Boolean,
     day: ServiceDay,
     isFavorite: Boolean,
+    showBuyTickets: Boolean,
     nextBusRequest: Int,
     onDayChange: (ServiceDay) -> Unit,
     onToggleFavorite: () -> Unit,
     onSelectConnectingRoute: (Int) -> Unit,
     onSelectStop: (PlainStopWithTime) -> Unit,
     onScrolledChange: (Boolean) -> Unit,
+    onTicketsHeightChange: (Int) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val showBuyTickets by rememberUserSettings().showBuyTickets.collectAsStateWithLifecycle(true)
     ReportScrolled(listState, onScrolledChange, dividerKey = TimetableLegendKey)
     val rowHalfHeight = with(LocalDensity.current) { 23.dp.roundToPx() }
     // resolved while the list content is emitted, so sections ahead of the
@@ -430,7 +451,12 @@ private fun RouteContent(
     }
 
     val ticketsBlock: LazyListScopeBlock = {
-        buyTicketsSection(shortName = selection.shortName, mode = mode, color = color)
+        buyTicketsSection(
+            shortName = selection.shortName,
+            mode = mode,
+            color = color,
+            onHeightChange = onTicketsHeightChange,
+        )
     }
     val stopsBlock: LazyListScopeBlock = {
         when {
@@ -532,8 +558,10 @@ private fun RouteSheetHeader(
     onBack: () -> Unit,
     onClose: () -> Unit,
     onSelectDirection: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     SheetHeader(
+        modifier = modifier,
         scrolled = scrolled,
         onClose = onClose,
         leading = {

@@ -146,12 +146,15 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
     /** Height of the map's viewport, in dp — 0 until it is first laid out. */
     private var mapHeightDp = 0f
 
+    /** The route sheet's peek height, in dp, as it last measured itself. */
+    private var peekHeightDp = RouteSheetPeekHeight.value
+
     /** Fraction of the viewport the route sheet covers at its current anchor —
      *  all centring math frames targets in the strip above it. */
     private val sheetCoverage: Double
         get() = when {
             sheetAnchor != SheetAnchor.Peek -> 0.5
-            mapHeightDp > 0f -> (RouteSheetPeekHeight.value / mapHeightDp).toDouble().coerceAtMost(0.5)
+            mapHeightDp > 0f -> (peekHeightDp / mapHeightDp).toDouble().coerceAtMost(0.5)
             else -> FALLBACK_PEEK_COVERAGE
         }
 
@@ -220,6 +223,12 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
     fun sheetAnchorChanged(anchor: SheetAnchor) {
         val before = sheetCoverage
         sheetAnchor = anchor
+        if (sheetCoverage != before && _state.value.selection != null) reframeCurrentFocus()
+    }
+
+    fun peekHeightChanged(heightDp: Float) {
+        val before = sheetCoverage
+        peekHeightDp = heightDp
         if (sheetCoverage != before && _state.value.selection != null) reframeCurrentFocus()
     }
 
