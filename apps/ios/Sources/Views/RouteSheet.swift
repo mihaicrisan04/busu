@@ -247,7 +247,9 @@ struct RouteSheet: View {
             }
             // rows dissolve under the floating bar instead of running hard into
             // it; the peek drops the fade only when it ends at the ticket tiles
-            .modifier(RisingFade(rise: rise, height: Self.toolbarFade, liftsAtPeek: showBuyTickets))
+            .modifier(RisingFade(
+                rise: rise, height: Self.toolbarFade, overhang: bottomInset, liftsAtPeek: showBuyTickets
+            ))
             .overlay(alignment: .bottom) {
                 RisingToolbar(rise: rise) { bottomToolbar(proxy) }
             }
@@ -682,10 +684,11 @@ struct RouteSheet: View {
 private struct RisingFade: ViewModifier {
     let rise: SheetRise
     let height: CGFloat
+    let overhang: CGFloat
     let liftsAtPeek: Bool
 
     func body(content: Content) -> some View {
-        content.bottomFade(height, strength: liftsAtPeek ? rise.fade : 1)
+        content.bottomFade(height, overhang: overhang, strength: liftsAtPeek ? rise.fade : 1)
     }
 }
 

@@ -184,30 +184,29 @@ extension View {
         }
     }
 
-    /// Dissolve the bottom of scroll content towards (never to) transparency:
-    /// the fade starts `height` points above the scroll view's edge and keeps
-    /// going through the bottom safe area, so rows are at their faintest right
-    /// where they leave the sheet — the search list's top fade, mirrored.
-    /// `strength` eases it in (0 is no fade at all).
-    func bottomFade(_ height: CGFloat, floor: Double = 0.3, strength: Double = 1) -> some View {
+    /// Dissolve the bottom of scroll content into the page background (never
+    /// fully): the fade starts `height` points above the scroll view's edge and
+    /// keeps going through the bottom safe area (`overhang`, the caller's
+    /// measured inset), so rows are at their faintest right where they leave
+    /// the sheet — the search list's top fade, mirrored. Painted over the rows
+    /// and anchored to the bottom edge rather than masking: a mask sized from
+    /// its own geometry lags a sheet resizing under a drag and blanks the top
+    /// rows. `strength` eases it in (0 is no fade at all).
+    func bottomFade(_ height: CGFloat, overhang: CGFloat, floor: Double = 0.3, strength: Double = 1) -> some View {
         scrollClipDisabled()
-            .mask {
-                GeometryReader { geo in
-                    let overhang = geo.safeAreaInsets.bottom
-                    VStack(spacing: 0) {
-                        Color.black
-                        LinearGradient(
-                            colors: [.black, .black.opacity(floor)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .overlay {
-                            Color.black.animation(DS.Motion.tracking) { $0.opacity(1 - strength) }
-                        }
-                        .frame(height: height + overhang)
-                    }
-                    .padding(.bottom, -overhang)
-                }
+            .overlay(alignment: .bottom) {
+                LinearGradient(
+                    colors: [
+                        Color(.systemGroupedBackground).opacity(0),
+                        Color(.systemGroupedBackground).opacity(1 - floor)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: height + overhang)
+                .padding(.bottom, -overhang)
+                .animation(DS.Motion.tracking) { $0.opacity(strength) }
+                .allowsHitTesting(false)
             }
     }
 

@@ -15,6 +15,7 @@ struct StopArrivalsView: View {
     @State private var firstDeparture: Departure?
     /// Bumped by "Try again" to restart the subscription.
     @State private var attempt = 0
+    @State private var bottomInset: CGFloat = 0
 
     /// Bottom dissolve — shared with the line sheet so the two read the same.
     static let bottomFade: CGFloat = 56
@@ -39,7 +40,8 @@ struct StopArrivalsView: View {
             .padding(.bottom, Self.bottomFade + DS.Space.s)
         }
         .scrollIndicators(.hidden)
-        .bottomFade(Self.bottomFade)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
+        .bottomFade(Self.bottomFade, overhang: bottomInset)
         .onScrollGeometryChange(for: Bool.self) { geo in
             geo.contentOffset.y + geo.contentInsets.top > 0
         } action: { _, isScrolled in
