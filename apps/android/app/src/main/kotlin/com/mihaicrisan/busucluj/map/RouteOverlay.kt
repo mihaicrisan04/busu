@@ -18,6 +18,7 @@ import com.mapbox.maps.extension.compose.style.BooleanValue
 import com.mapbox.maps.extension.compose.style.ColorValue
 import com.mapbox.maps.extension.compose.style.DoubleValue
 import com.mapbox.maps.extension.compose.style.StyleImage
+import com.mapbox.maps.extension.compose.style.Transition
 import com.mapbox.maps.extension.compose.style.layers.ImageValue
 import com.mapbox.maps.extension.compose.style.layers.generated.LineCapValue
 import com.mapbox.maps.extension.compose.style.layers.generated.LineJoinValue
@@ -32,6 +33,8 @@ import com.mapbox.maps.extension.compose.style.sources.generated.rememberGeoJson
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.design.DS
+import kotlinx.coroutines.delay
 
 /**
  * One direction's drawable polyline. `isActive` is the direction shown in the
@@ -189,13 +192,6 @@ internal fun StationBadges(stations: List<PlainStop>, selectedStopId: Int?, fill
     val source = rememberGeoJsonSourceState(sourceId = "busu-stations")
     val selectedSource = rememberGeoJsonSourceState(sourceId = "busu-station-selected")
 
-    LaunchedEffect(stations) {
-        source.setPoints(stations.map { it.coordinate })
-    }
-    LaunchedEffect(stations, selectedStopId) {
-        selectedSource.setPoints(stations.filter { it.stopId == selectedStopId }.map { it.coordinate })
-    }
-
     val context = LocalContext.current
     val density = LocalDensity.current.density
     // the id carries the theme: the style caches images by id, so a light badge
@@ -211,17 +207,35 @@ internal fun StationBadges(stations: List<PlainStop>, selectedStopId: Int?, fill
         )
     }
 
+    val layer = remember(badge) { stationBadgeState(badge, scale = 1.0, alwaysVisible = false) }
+    val selectedLayer = remember(badge) {
+        stationBadgeState(badge, scale = SELECTED_STATION_SCALE, alwaysVisible = true)
+    }
+
+    LaunchedEffect(stations, selectedStopId, layer, selectedLayer) {
+        if (stations.isEmpty()) {
+            layer.iconOpacity = DoubleValue(0.0)
+            selectedLayer.iconOpacity = DoubleValue(0.0)
+            // Keep the geometry until the native opacity transition finishes.
+            delay(DS.Motion.StandardMillis.toLong())
+        }
+        source.setPoints(stations.map { it.coordinate })
+        selectedSource.setPoints(stations.filter { it.stopId == selectedStopId }.map { it.coordinate })
+        if (stations.isNotEmpty()) {
+            layer.iconOpacity = DoubleValue(1.0)
+            selectedLayer.iconOpacity = DoubleValue(1.0)
+        }
+    }
+
     SymbolLayer(
         sourceState = source,
         layerId = "busu-stations-layer",
-        symbolLayerState = remember(badge) { stationBadgeState(badge, scale = 1.0, alwaysVisible = false) },
+        symbolLayerState = layer,
     )
     SymbolLayer(
         sourceState = selectedSource,
         layerId = "busu-station-selected-layer",
-        symbolLayerState = remember(badge) {
-            stationBadgeState(badge, scale = SELECTED_STATION_SCALE, alwaysVisible = true)
-        },
+        symbolLayerState = selectedLayer,
     )
 }
 
@@ -229,6 +243,8 @@ private fun stationBadgeState(badge: StyleImage, scale: Double, alwaysVisible: B
     SymbolLayerState().apply {
         iconImage = ImageValue(badge)
         iconSize = DoubleValue(scale)
+        iconOpacity = DoubleValue(1.0)
+        iconOpacityTransition = Transition(durationMillis = DS.Motion.StandardMillis.toLong())
         iconAllowOverlap = BooleanValue(alwaysVisible)
         iconIgnorePlacement = BooleanValue(alwaysVisible)
     }
