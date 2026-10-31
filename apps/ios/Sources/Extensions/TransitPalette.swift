@@ -12,9 +12,10 @@ enum BrandTone: String, CaseIterable {
         FridayTrigger.isFriday(date, calendar: calendar) ? .green : .purple
     }
 
-    /// The tone worn: a Developer pin wins, then today's, unless the Friday green is off.
+    /// The tone worn: today's (or the Developer pin standing in for it), purple
+    /// whatever the day when the Friday green is off.
     static func resolve(forced: BrandTone?, greenOnFridays: Bool, today: BrandTone) -> BrandTone {
-        forced ?? (greenOnFridays ? today : .purple)
+        greenOnFridays ? forced ?? today : .purple
     }
 }
 

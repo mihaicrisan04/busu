@@ -10,7 +10,7 @@ final class BrandTheme: @unchecked Sendable {
 
     static let greenOnFridaysKey = "pref.greenOnFridays"
 
-    /// Settings → Developer pins a tone; nil follows the day.
+    /// Settings → Developer stands in for the day; nil follows the real one.
     var forcedTone: BrandTone?
 
     /// Settings → Appearance: off keeps the purples on Fridays too.

@@ -139,8 +139,8 @@ fun BusuApp(graph: AppGraph) {
 }
 
 /**
- * Today's tone in Cluj, flipping at midnight while the app is in front, unless
- * the Friday green is off in Settings or Settings → Developer pins one.
+ * Today's tone in Cluj, flipping at midnight while the app is in front. Settings →
+ * Developer can stand in for the day; the Friday green switch in Settings still applies.
  */
 @Composable
 private fun rememberBrandTone(greenOnFridays: Boolean): BrandTone {

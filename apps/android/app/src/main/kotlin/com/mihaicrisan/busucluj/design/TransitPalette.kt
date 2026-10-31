@@ -21,9 +21,12 @@ enum class BrandTone {
         /** Green all of Friday in Cluj time, purple every other day. */
         fun on(now: Instant): BrandTone = if (FridayTrigger.isFriday(now)) GREEN else PURPLE
 
-        /** The tone worn: a Developer pin wins, then today's, unless the Friday green is off. */
+        /**
+         * The tone worn: today's (or the Developer pin standing in for it), purple
+         * whatever the day when the Friday green is off.
+         */
         fun resolve(forced: BrandTone?, greenOnFridays: Boolean, today: BrandTone): BrandTone =
-            forced ?: if (greenOnFridays) today else PURPLE
+            if (greenOnFridays) forced ?: today else PURPLE
     }
 }
 

@@ -101,6 +101,7 @@ struct FridayTriggerTests {
     @Test func greenSwitchOffKeepsPurple() {
         #expect(BrandTone.resolve(forced: nil, greenOnFridays: true, today: .green) == .green)
         #expect(BrandTone.resolve(forced: nil, greenOnFridays: false, today: .green) == .purple)
-        #expect(BrandTone.resolve(forced: .green, greenOnFridays: false, today: .purple) == .green) // developer pin wins
+        #expect(BrandTone.resolve(forced: .green, greenOnFridays: true, today: .purple) == .green) // developer pin stands in for the day
+        #expect(BrandTone.resolve(forced: .green, greenOnFridays: false, today: .purple) == .purple)
     }
 }

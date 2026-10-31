@@ -30,9 +30,10 @@ class BrandToneTest {
     }
 
     @Test
-    fun `green switch off keeps purple, a developer pin still wins`() {
+    fun `green switch off keeps purple, even over a developer pin`() {
         assertEquals(BrandTone.GREEN, BrandTone.resolve(forced = null, greenOnFridays = true, today = BrandTone.GREEN))
         assertEquals(BrandTone.PURPLE, BrandTone.resolve(forced = null, greenOnFridays = false, today = BrandTone.GREEN))
-        assertEquals(BrandTone.GREEN, BrandTone.resolve(forced = BrandTone.GREEN, greenOnFridays = false, today = BrandTone.PURPLE))
+        assertEquals(BrandTone.GREEN, BrandTone.resolve(forced = BrandTone.GREEN, greenOnFridays = true, today = BrandTone.PURPLE))
+        assertEquals(BrandTone.PURPLE, BrandTone.resolve(forced = BrandTone.GREEN, greenOnFridays = false, today = BrandTone.PURPLE))
     }
 }
