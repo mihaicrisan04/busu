@@ -13,13 +13,14 @@ import kotlinx.serialization.Serializable
 data class WhatsNewTuning(
     val stamp: WhatsNewStamp = WhatsNewStamp.BUS,
     val tone: StampTone = StampTone.PURPLE,
-    val heroSize: Float = 150f,
+    val heroSize: Float = 120f,
     val versionStyle: VersionStyle = VersionStyle.AUTO,
     val iconSize: Float = 30f,
     val reveal: Boolean = true,
     /** Delay between rows as they reveal, in milliseconds. */
     val staggerMillis: Int = 60,
-    val itemCap: Int = 4,
+    /** Three rows fit without scrolling on a phone; a fourth makes the sheet scroll. */
+    val itemCap: Int = 3,
     /** How long the map stays settled before the sheet comes up, in milliseconds. */
     val showDelayMillis: Int = 800,
     val demo: WhatsNewDemo = WhatsNewDemo.OFF,
