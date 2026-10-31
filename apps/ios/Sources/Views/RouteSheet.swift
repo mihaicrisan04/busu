@@ -50,6 +50,9 @@ struct RouteSheet: View {
     let onSelectArrival: (StopArrival) -> Void
     /// The sheet flipped direction — let the host re-highlight the map.
     let onDirectionChange: (Int) -> Void
+    /// The peek this sheet needs (header, plus the ticket tiles when they're on)
+    /// — for a host that offers a peek detent.
+    let onPeekHeightChange: ((CGFloat) -> Void)?
     /// Which direction to open on (the schedules row's current page).
     let initialDirection: Int
 
@@ -63,6 +66,8 @@ struct RouteSheet: View {
     @State private var currentDirection: Int
     @State private var timetableDay: ServiceDay = .current
     @State private var isPeeking = false
+    @State private var headerHeight: CGFloat = 0
+    @State private var ticketsHeight: CGFloat = 0
     /// Plain @State (not @StateObject) on purpose: only the sticky header
     /// observes it, so per-frame scroll updates don't re-render the sheet.
     @State private var scrollMetrics = ScrollMetrics()
@@ -85,6 +90,7 @@ struct RouteSheet: View {
         onFocusStop: @escaping (PlainStopWithTime?) -> Void,
         onSelectArrival: @escaping (StopArrival) -> Void,
         onDirectionChange: @escaping (Int) -> Void,
+        onPeekHeightChange: ((CGFloat) -> Void)? = nil,
         initialDirection: Int
     ) {
         self.selection = selection
@@ -105,6 +111,7 @@ struct RouteSheet: View {
         self.onFocusStop = onFocusStop
         self.onSelectArrival = onSelectArrival
         self.onDirectionChange = onDirectionChange
+        self.onPeekHeightChange = onPeekHeightChange
         self.initialDirection = initialDirection
         _currentDirection = State(initialValue: initialDirection)
     }
@@ -142,6 +149,11 @@ struct RouteSheet: View {
         .animation(.easeInOut(duration: 0.25), value: displayDirection)
         .animation(DS.Motion.snappy, value: selectedStop)
         .animation(DS.Motion.snappy, value: isPeeking)
+        .onChange(of: peekHeight, initial: true) { _, height in
+            if let height {
+                onPeekHeightChange?(height)
+            }
+        }
         // map focus + active pin follow the viewed stop (and clear on back)
         .onChange(of: selectedStop) { _, stop in
             onFocusStop(stop)
@@ -206,6 +218,7 @@ struct RouteSheet: View {
         if showBuyTickets {
             buyTicketsSection
                 .padding(.horizontal)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { ticketsHeight = $0 }
         }
         timetableSection(dir)
         stopsSection(dir)
@@ -219,6 +232,15 @@ struct RouteSheet: View {
     private static let toolbarFade = StopArrivalsView.bottomFade
     /// Content padding so the last rows can scroll clear of the bar and its fade.
     private static let toolbarClearance: CGFloat = toolbarFade + DS.Space.s
+    /// The peek shows the line's header and, when they're on, the ticket tiles
+    /// with a margin under them: nothing of the timetable. Nil until measured.
+    private var peekHeight: CGFloat? {
+        guard headerHeight > 0 else { return nil }
+        guard showBuyTickets else { return headerHeight.rounded(.up) }
+        guard ticketsHeight > 0 else { return nil }
+        return (headerHeight + DS.Space.s + ticketsHeight + DS.Space.l).rounded(.up)
+    }
+
     /// Below this the sheet is at its peek detent: header and ticket tiles only,
     /// with no room left for the toolbar.
     private static let peekHeight: CGFloat = 300
@@ -363,6 +385,7 @@ struct RouteSheet: View {
             } trailing: {
                 closeButton
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
         }
     }
 

@@ -88,8 +88,17 @@ final class MapViewModel: ObservableObject {
         span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
     )
 
+    /// Height of the route sheet's peek: its header plus the ticket tiles when
+    /// they're on, as the sheet measured them. 220 until the first measurement.
+    @Published private(set) var peekHeight: CGFloat = 220
+
     /// The route sheet's smallest detent — leaves the fitted polyline visible.
-    static let lowDetent: PresentationDetent = .height(220)
+    var lowDetent: PresentationDetent {
+        .height(peekHeight)
+    }
+
+    /// Full height of the map, for the share of it the peeking sheet covers.
+    var mapHeight: CGFloat = 0
 
     /// Detent of the map's route sheet. Owned here so "view on map" can start
     /// the sheet low instead of half-covering the route it just framed.
@@ -186,6 +195,17 @@ final class MapViewModel: ObservableObject {
 
     /// The sheet moved to another detent — the visible map strip changed size,
     /// so re-frame whatever is in focus for it.
+    /// The sheet re-measured its peek. A sheet resting there moves with it, so
+    /// the detent selection never points at a detent that's no longer offered.
+    func peekHeightChanged(_ height: CGFloat) {
+        guard abs(height - peekHeight) >= 1 else { return }
+        let wasPeeking = routeDetent == lowDetent
+        peekHeight = height
+        if wasPeeking {
+            routeDetent = lowDetent
+        }
+    }
+
     func detentChanged() {
         guard selection != nil else { return }
         reframeCurrentFocus()
@@ -450,7 +470,8 @@ final class MapViewModel: ObservableObject {
     /// Fraction of the screen the route sheet covers at its current detent —
     /// all centering math frames targets in the visible strip above it.
     private var sheetCoverage: Double {
-        routeDetent == Self.lowDetent ? 0.25 : 0.5
+        guard routeDetent == lowDetent else { return 0.5 }
+        return mapHeight > 0 ? min(peekHeight / mapHeight, 0.5) : 0.25
     }
 
     private func center(on coordinate: CLLocationCoordinate2D) {
