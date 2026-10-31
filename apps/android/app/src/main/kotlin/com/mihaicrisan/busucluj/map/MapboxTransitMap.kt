@@ -50,7 +50,6 @@ import com.mapbox.maps.extension.compose.annotation.ViewAnnotation
 import com.mapbox.maps.extension.compose.rememberMapState
 import com.mapbox.maps.extension.compose.style.MapStyle
 import com.mapbox.maps.extension.compose.style.MapboxStyleComposable
-import com.mapbox.maps.module.telemetry.MapTelemetryImpl
 import com.mapbox.maps.plugin.PuckBearing
 import com.mapbox.maps.plugin.gestures.OnMapClickListener
 import com.mapbox.maps.plugin.locationcomponent.OnIndicatorAccuracyRadiusChangedListener
@@ -348,7 +347,6 @@ fun MapboxTransitMap(
 
         DisposableMapEffect(Unit) { view ->
             mapView = view
-            MapTelemetryImpl(view.context).setUserTelemetryRequestState(false)
             view.location.updateSettings {
                 enabled = true
                 locationPuck = createDefault2DPuck(true)

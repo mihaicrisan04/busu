@@ -40,6 +40,8 @@ if (mapboxToken.isBlank()) {
 android {
     namespace = "com.mihaicrisan.busucluj"
     compileSdk = 36
+    // strips native libs and extracts their symbols for Play; AGP skips both silently without it
+    ndkVersion = "27.1.12297006"
 
     defaultConfig {
         applicationId = "com.mihaicrisan.busucluj"
@@ -101,6 +103,8 @@ android {
             // without keystore.properties the release artifacts come out unsigned
             signingConfig = signingConfigs.findByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Play symbolicates native crashes and ANRs from BUNDLE-METADATA
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }
         }
     }
 
