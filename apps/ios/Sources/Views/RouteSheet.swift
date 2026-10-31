@@ -497,7 +497,7 @@ struct RouteSheet: View {
     /// full width so long stop names wrap instead of truncating (and the whole
     /// row is the menu's tap target).
     private func routeTitle(_ dir: Int, interactive: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: DS.Space.xs) {
+        HStack(spacing: DS.Space.xs) {
             routeText(dir)
                 .foregroundStyle(selection.color)
                 .multilineTextAlignment(.leading)
