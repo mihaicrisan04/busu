@@ -28,4 +28,11 @@ class BrandToneTest {
         assertEquals(cluj("2026-11-06T00:00"), FridayTrigger.nextDayStart(cluj("2026-11-05T23:59")))
         assertEquals(cluj("2026-11-07T00:00"), FridayTrigger.nextDayStart(cluj("2026-11-06T00:00")))
     }
+
+    @Test
+    fun `green switch off keeps purple, a developer pin still wins`() {
+        assertEquals(BrandTone.GREEN, BrandTone.resolve(forced = null, greenOnFridays = true, today = BrandTone.GREEN))
+        assertEquals(BrandTone.PURPLE, BrandTone.resolve(forced = null, greenOnFridays = false, today = BrandTone.GREEN))
+        assertEquals(BrandTone.GREEN, BrandTone.resolve(forced = BrandTone.GREEN, greenOnFridays = false, today = BrandTone.PURPLE))
+    }
 }

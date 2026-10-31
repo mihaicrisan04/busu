@@ -97,4 +97,10 @@ struct FridayTriggerTests {
         #expect(FridayTrigger.nextDayStart(after: date("2026-11-05 23:59")) == date("2026-11-06 00:00"))
         #expect(FridayTrigger.nextDayStart(after: date("2026-11-06 00:00")) == date("2026-11-07 00:00"))
     }
+
+    @Test func greenSwitchOffKeepsPurple() {
+        #expect(BrandTone.resolve(forced: nil, greenOnFridays: true, today: .green) == .green)
+        #expect(BrandTone.resolve(forced: nil, greenOnFridays: false, today: .green) == .purple)
+        #expect(BrandTone.resolve(forced: .green, greenOnFridays: false, today: .purple) == .green) // developer pin wins
+    }
 }

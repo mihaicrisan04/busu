@@ -19,6 +19,7 @@ private val APPEARANCE = stringPreferencesKey("appearance")
 private val VINEREA_VERDE = booleanPreferencesKey("vinereaVerde")
 private val DETAILED_BUS_MARKERS = booleanPreferencesKey("detailedBusMarkers")
 private val SHOW_BUY_TICKETS = booleanPreferencesKey("showBuyTickets")
+private val GREEN_ON_FRIDAYS = booleanPreferencesKey("greenOnFridays")
 private val SCHEDULES_VISITS = intPreferencesKey("schedulesVisits")
 private val CAROUSEL_DISCOVERED = booleanPreferencesKey("schedulesCarouselDiscovered")
 
@@ -38,8 +39,8 @@ enum class Appearance {
 
 /**
  * Device-local preferences: whether onboarding has been seen, the theme, the
- * Vinerea Verde reminder switch, the bus marker style and the line page's
- * ticket shortcuts.
+ * Vinerea Verde reminder switch, the Friday green, the bus marker style and the
+ * line page's ticket shortcuts.
  */
 class UserSettings(private val context: Context) {
     val onboarded: Flow<Boolean> = context.settingsStore.data.map { it[ONBOARDED] ?: false }
@@ -53,6 +54,9 @@ class UserSettings(private val context: Context) {
     val detailedBusMarkers: Flow<Boolean> = context.settingsStore.data.map { it[DETAILED_BUS_MARKERS] ?: false }
 
     val showBuyTickets: Flow<Boolean> = context.settingsStore.data.map { it[SHOW_BUY_TICKETS] ?: true }
+
+    /** Off keeps the purples on Fridays too. */
+    val greenOnFridays: Flow<Boolean> = context.settingsStore.data.map { it[GREEN_ON_FRIDAYS] ?: true }
 
     suspend fun setOnboarded(value: Boolean) {
         context.settingsStore.edit { it[ONBOARDED] = value }
@@ -72,6 +76,10 @@ class UserSettings(private val context: Context) {
 
     suspend fun setShowBuyTickets(value: Boolean) {
         context.settingsStore.edit { it[SHOW_BUY_TICKETS] = value }
+    }
+
+    suspend fun setGreenOnFridays(value: Boolean) {
+        context.settingsStore.edit { it[GREEN_ON_FRIDAYS] = value }
     }
 
     /**

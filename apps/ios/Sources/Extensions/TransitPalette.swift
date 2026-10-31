@@ -11,6 +11,11 @@ enum BrandTone: String, CaseIterable {
     static func on(_ date: Date, calendar: Calendar = FridayTrigger.clujCalendar) -> BrandTone {
         FridayTrigger.isFriday(date, calendar: calendar) ? .green : .purple
     }
+
+    /// The tone worn: a Developer pin wins, then today's, unless the Friday green is off.
+    static func resolve(forced: BrandTone?, greenOnFridays: Bool, today: BrandTone) -> BrandTone {
+        forced ?? (greenOnFridays ? today : .purple)
+    }
 }
 
 /// Cluj transit palette — every mode renders in a shade of the brand tone,
