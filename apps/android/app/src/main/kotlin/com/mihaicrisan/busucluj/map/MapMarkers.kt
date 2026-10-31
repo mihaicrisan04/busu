@@ -247,7 +247,9 @@ fun ClusterBubbles(
     modifier: Modifier = Modifier,
 ) {
     val description = stringResource(R.string.map_cluster_content_description, members.size)
-    val frame = modifier.semanticLabel(description)
+    // iOS's arrangements overhang their frame by a couple of points (the pair's
+    // -2 offsets, the grid's jitter); the bleed keeps that overhang drawn
+    val frame = modifier.semanticLabel(description).padding(MARKER_BLEED)
     when (members.size) {
         2 -> Box(frame.requiredSize(52.dp, 36.dp)) {
             Bubble(members[0], activeTripIds, 28.dp, (-2).dp, 2.dp)
@@ -314,14 +316,13 @@ private val STOP_CHIP_SIZE = 18.dp
 private val STOP_GLYPH_SIZE = 12.dp
 
 /**
- * A stop on the selected route: a chip in the route colour carrying a white
- * transit glyph — the badge every native map uses to mark a stop. The focused one
+ * A stop on the selected route: a chip in the route colour carrying the white
+ * stop glyph, the same badge the city-wide station layer wears. The focused one
  * scales up, mirroring the active pin on iOS.
  */
 @Composable
 fun StopChip(
     color: Color,
-    mode: TransitMode,
     active: Boolean,
     name: String,
     modifier: Modifier = Modifier,
@@ -341,7 +342,7 @@ fun StopChip(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painter = painterResource(mode.iconRes),
+                painter = painterResource(R.drawable.ic_stop),
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.requiredSize(STOP_GLYPH_SIZE),

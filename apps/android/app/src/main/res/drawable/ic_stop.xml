@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A stop: a shelter with its door rolled up, after iOS's door.garage.open. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:fillType="evenOdd"
+        android:pathData="M12,2 L22,8 L22,22 L2,22 L2,8 Z M12,5.5 L19,9.7 L19,22 L5,22 L5,9.7 Z" />
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M7.5,11.5 H16.5 V13.5 H7.5 Z M7.5,15 H16.5 V17 H7.5 Z" />
+</vector>

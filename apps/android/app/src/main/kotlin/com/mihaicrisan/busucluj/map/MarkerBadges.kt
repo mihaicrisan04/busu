@@ -27,7 +27,7 @@ private const val BADGE_PADDING_DP = 1f
 private const val GLYPH_INSET_DP = 3f
 
 /**
- * The station badge, rasterized: a neutral rounded chip carrying a white transit
+ * The station badge, rasterized: a neutral rounded chip carrying the white stop
  * glyph — the same object the route-stop chips are, and the convention every
  * native map uses to say "this is a stop".
  *

@@ -65,7 +65,6 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.design.DS
-import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.devtools.MapScaleOverlay
 import com.mihaicrisan.busucluj.devtools.rememberClusterEngine
 import com.mihaicrisan.busucluj.feature.map.sheet.clockText
@@ -143,7 +142,6 @@ fun MapboxTransitMap(
     routeShapes: List<RouteShape>,
     routeStops: List<PlainStopWithTime>,
     selectionColor: Color?,
-    selectionMode: TransitMode?,
     /** Trips on the sheet's viewed direction — those buses' chips get the tint. */
     activeDirectionTripIds: Set<String>,
     stations: List<PlainStop>,
@@ -261,7 +259,6 @@ fun MapboxTransitMap(
     }
 
     val routeColor = selectionColor ?: MaterialTheme.colorScheme.primary
-    val routeMode = selectionMode ?: TransitMode.BUS
     val stationFill = MaterialTheme.colorScheme.onSurfaceVariant
     val onStationHit by rememberUpdatedState(onStationTap)
     // a tapped stop on the selected line names itself in a callout; the map
@@ -296,7 +293,6 @@ fun MapboxTransitMap(
                 MarkerAnnotation({ stop.coordinate }, anchor = ViewAnnotationAnchor.CENTER) {
                     StopChip(
                         color = routeColor,
-                        mode = routeMode,
                         active = stop.stopId == selectedStopId,
                         name = stop.stopName,
                         modifier = Modifier.noRippleClickable {
