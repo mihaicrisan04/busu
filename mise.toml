@@ -122,6 +122,10 @@ run = "bun scripts/release.ts submit"
 description = "Print a version's notes for one surface from releases/<version>.yml: <version> <appstore|play|testflight> <ro|en>, or <version> github"
 run = "bun scripts/release-notes.ts"
 
+[tasks."release:whats-new"]
+description = "Bundle every release's highlights into both apps' What's New feed (whats-new.json)"
+run = "bun scripts/whats-new.ts"
+
 [tasks."social:render"]
 description = "Render social posts for every platform into assets/social/<slug>/ (apps/composer/src/social/posts; SLUG=<slug> for one)"
 dir = "{{config_root}}/apps/composer"
@@ -274,11 +278,12 @@ echo "worktree:setup done:$summary"
 '''
 
 [tasks.check]
-description = "Lint, typecheck (release notes included), tests, RO/EN strings and iOS permissions"
+description = "Lint, typecheck (release notes included), tests, RO/EN strings, iOS permissions and the bundled What's New feed"
 run = [
   "bun run lint",
   "bun run typecheck",
   "bun run test",
   "bun scripts/check-strings.ts",
   "bun scripts/check-permissions.ts ios",
+  "bun scripts/whats-new.ts --check",
 ]

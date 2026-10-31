@@ -16,7 +16,7 @@ Every area has its own `AGENTS.md` with its rules, commands and verify loop. **B
 | `infra` | Self-hosted Convex on the vps (Dokploy), deploy flow, restore; rules for `.github/workflows` too | `infra/AGENTS.md` |
 | `docs` | Canonical, tool-neutral docs: `design.md` (brand contract), `copy.md` (RO/EN voice), `media.md`, `app-status.md`, `app-store/`, `compliance/` | — |
 | `releases` | One `x.y.z.yml` per version: the notes every store and the changelog read | `release` skill |
-| `scripts` | Repo-wide checks (`check-strings`, `check-permissions`) and the release CLI | — |
+| `scripts` | Repo-wide checks (`check-strings`, `check-permissions`), the release CLI and the What's New feed (`whats-new`) | — |
 | `.claude/docs` | Agent reference: `transit-data-model.md`, `design-ios.md`, `stack-decisions.md`; `shipped/` is the frozen archive of plans from before Linear | — |
 | `.agents/skills` | Repo skills (Claude sees them through `.claude/skills` symlinks) | table below |
 

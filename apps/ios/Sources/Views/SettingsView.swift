@@ -18,6 +18,7 @@ struct SettingsView: View {
     @State private var closeFeedback = false
     @State private var showSupportEmail = false
     @AppStorage(Telemetry.enabledKey) private var shareUsageData = true
+    @State private var whatsNew: WhatsNewContent?
 
     var body: some View {
         NavigationStack {
@@ -50,6 +51,7 @@ struct SettingsView: View {
                 }
             }
             .sensoryFeedback(.impact, trigger: closeFeedback)
+            .sheet(item: $whatsNew) { WhatsNewSheet(content: $0) }
             .onChange(of: settings.detailedPins) { _, on in
                 Telemetry.track(.settingChanged(name: "detailed_bus_markers", value: String(on)))
             }
@@ -187,6 +189,15 @@ struct SettingsView: View {
                 rowLabel("info.circle.fill", "Version")
             }
             .settingsRow()
+            if let latest = WhatsNewStore.shared.latest {
+                Button {
+                    whatsNew = WhatsNewStore.shared.pending ?? latest
+                    WhatsNewStore.shared.markSeen()
+                } label: {
+                    rowAction(rowLabel("sparkles", "What’s new"), accessory: "chevron.right")
+                }
+                .settingsRow()
+            }
             linkRow("hand.raised.fill", "Privacy Policy", url: AppLinks.privacy)
             linkRow("doc.text.fill", "Terms of Service", url: AppLinks.terms)
         } header: {
@@ -276,6 +287,15 @@ struct SettingsView: View {
         private var developerSection: some View {
             @Bindable var overrides = DebugOverrides.shared
             return Section {
+                NavigationLink {
+                    WhatsNewDevView()
+                } label: {
+                    rowLabel(
+                        "sparkles", "What’s New",
+                        "Show the sheet, replay the update rules and tune its look live."
+                    )
+                }
+                .settingsRow()
                 NavigationLink {
                     StateGalleryView()
                 } label: {
@@ -532,13 +552,14 @@ private struct CloseButton: View {
 
 /// Outbound links, in one place. All pages are live on busu-cluj.app, in the
 /// language the app runs in (Romanian at the root, English under /en).
-private enum AppLinks {
+enum AppLinks {
     private static let site = Bundle.main.preferredLocalizations.first == "ro"
         ? "https://busu-cluj.app"
         : "https://busu-cluj.app/en"
     static let help = "\(site)/help"
     static let privacy = "\(site)/privacy"
     static let terms = "\(site)/terms"
+    static let changelog = URL(string: "\(site)/changelog")!
     static let supportEmail = "mihai@busu-cluj.app"
 
     /// `mailto:` prefilled with a subject and the app version, so feedback
