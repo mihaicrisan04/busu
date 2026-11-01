@@ -236,8 +236,15 @@ body {
   }
 }
 
-/* both stores side by side, stacked on phones; Android visitors (data-os,
-   set before first paint in Base.astro) get Google Play first */
+/* both stores side by side, stacked on narrow screens. A phone (data-os,
+   set before first paint in Base.astro) sees only its own store, plus a
+   text link to the other one for a friend */
+.store-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+}
 .store-buttons {
   display: flex;
   flex-direction: column;
@@ -253,8 +260,25 @@ body {
 .store-buttons .download-btn {
   justify-content: center;
 }
-[data-os="android"] .store-buttons .download-btn-google-play {
-  order: -1;
+[data-os="android"] .store-buttons .download-btn-app-store,
+[data-os="ios"] .store-buttons .download-btn-google-play {
+  display: none;
+}
+.store-other {
+  display: none;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.cta-card .store-other {
+  color: color-mix(in srgb, var(--color-tram) 60%, transparent);
+}
+.store-other a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+[data-os="android"] .store-other-ios,
+[data-os="ios"] .store-other-android {
+  display: block;
 }
 
 /* the nav offers only the visitor's own store */

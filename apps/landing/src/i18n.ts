@@ -26,6 +26,10 @@ export const strings = {
     navDownload: "Descarcă",
     download: "Descarcă pentru iPhone",
     downloadAndroid: "Descarcă pentru Android",
+    otherStore: {
+      ios: { ask: "Ai iPhone?", link: "Busu e și pe App Store" },
+      android: { ask: "Ai Android?", link: "Busu e și pe Google Play" },
+    },
     laurels: [
       { top: "Cu date de la", bottom: "Tranzy" },
       { top: "Făcut pentru", bottom: "Cluj‑Napoca" },
@@ -334,6 +338,10 @@ export const strings = {
     navDownload: "Download",
     download: "Download for iPhone",
     downloadAndroid: "Download for Android",
+    otherStore: {
+      ios: { ask: "On iPhone?", link: "Busu's on the App Store too" },
+      android: { ask: "On Android?", link: "Busu's on Google Play too" },
+    },
     laurels: [
       { top: "Powered by", bottom: "Tranzy" },
       { top: "Built for", bottom: "Cluj‑Napoca" },
