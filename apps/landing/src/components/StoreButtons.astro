@@ -1,0 +1,16 @@
+---
+import type { Locale } from "../i18n";
+import DownloadButton from "./DownloadButton.astro";
+
+interface Props {
+  locale: Locale;
+  id?: string;
+  class?: string;
+}
+const { locale, id, class: className } = Astro.props;
+---
+
+<div id={id} class:list={["store-buttons", className]}>
+  <DownloadButton locale={locale} store="app-store" size="lg" />
+  <DownloadButton locale={locale} store="google-play" size="lg" />
+</div>

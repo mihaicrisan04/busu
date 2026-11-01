@@ -38,6 +38,7 @@ const website = {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>if (/android/i.test(navigator.userAgent)) document.documentElement.dataset.os = "android";</script>
     <title>{pageTitle}</title>
     <meta name="description" content={pageDescription} />
     <link rel="canonical" href={canonical} />

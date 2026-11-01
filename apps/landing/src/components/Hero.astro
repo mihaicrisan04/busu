@@ -2,8 +2,8 @@
 import type { Locale } from "../i18n";
 import { pagePath, t } from "../i18n";
 import { androidGlyph, headlineHtml, laurelLeft, laurelRight } from "../icons";
-import DownloadButton from "./DownloadButton.astro";
 import HeroRoute from "./HeroRoute.astro";
+import StoreButtons from "./StoreButtons.astro";
 
 interface Props {
   locale: Locale;
@@ -28,7 +28,7 @@ const s = t(locale);
   />
   <div class="enter relative">
     <HeroRoute />
-    <DownloadButton locale={locale} id="download" size="lg" />
+    <StoreButtons locale={locale} id="download" />
   </div>
   <div class="enter mt-4 flex flex-col items-center gap-6 text-muted sm:flex-row sm:gap-10">
     {

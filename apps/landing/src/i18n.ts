@@ -8,6 +8,8 @@ export const SITE_URL = new URL("https://busu-cluj.app");
 // placeholder until App Store Connect shows the real Apple ID
 export const APP_STORE_ID = "6826124052";
 export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
+export const PLAY_STORE_URL =
+  "https://play.google.com/store/apps/details?id=com.mihaicrisan.busucluj";
 
 // verbatim notice required by the CTP Cluj open-data terms (docs/compliance/tranzy)
 export const TRANZY_NOTICE =
@@ -21,14 +23,9 @@ export const strings = {
       "Vezi fiecare autobuz, tramvai și troleibuz din Cluj‑Napoca live pe hartă. Poziții reale, nu estimări.",
     label: "Busu Cluj",
     headline: "Aplicația Tranzy\npe care trebuia s-o primim",
-    emailPlaceholder: "emailul tău",
-    cta: "Intră pe listă",
     navDownload: "Descarcă",
     download: "Descarcă pentru iPhone",
-    joined: "Ești pe listă! Te anunț când apare Busu.",
-    already: "Ești deja pe listă, mulțumesc!",
-    invalid: "Emailul nu pare valid.",
-    error: "Ceva n-a mers. Mai încearcă.",
+    downloadAndroid: "Descarcă pentru Android",
     laurels: [
       { top: "Cu date de la", bottom: "Tranzy" },
       { top: "Făcut pentru", bottom: "Cluj‑Napoca" },
@@ -99,13 +96,12 @@ export const strings = {
       },
     },
     finalTitle: "Ia-o până nu-ți pleacă autobuzul",
-    finalMeta: "Gratuită · Fără cont · iOS 18+",
-    androidBadge: "Ai Android? Vine și acolo",
+    finalMeta: "Gratuită · Fără cont · iOS 18+ · Android 8+",
+    androidBadge: "Nou: Busu e și pe Android",
     navContact: "Contact",
     contactCopied: "Email copiat!",
     navToggle: "EN",
     footerContact: "Contact",
-    footerAppStore: "App Store",
     footerPrivacy: "Confidențialitate",
     footerTerms: "Termeni",
     footerHelp: "Ajutor",
@@ -321,10 +317,12 @@ export const strings = {
       allLines: "Toate liniile",
     },
     android: {
-      title: "Busu Cluj · în curând pe Android",
-      headline: "Busu vine [bus]\nși pe Android [tram]",
-      sub: "Aceeași hartă live, cu fiecare autobuz, tramvai și troleibuz din Cluj. Lasă-ți emailul și te anunț când apare pe Play Store.",
-      finalTitle: "Fii primul care o folosește",
+      title: "Busu Cluj pe Android · autobuzele din Cluj, live pe hartă",
+      description:
+        "Busu e pe Google Play: fiecare autobuz, tramvai și troleibuz din Cluj‑Napoca, live pe hartă. Gratuită, fără cont.",
+      headline: "Busu e [bus]\npe Android [tram]",
+      sub: "Aceeași hartă live, cu fiecare autobuz, tramvai și troleibuz din Cluj. Gratuită și fără cont, direct din Google Play.",
+      finalMeta: "Gratuită · Fără cont · Android 8+",
     },
   },
   en: {
@@ -333,14 +331,9 @@ export const strings = {
       "See every bus, tram and trolleybus in Cluj‑Napoca live on the map. Real positions, not guesses.",
     label: "Busu Cluj",
     headline: "The Tranzy app\nwe should've had",
-    emailPlaceholder: "your email",
-    cta: "Join the waitlist",
     navDownload: "Download",
     download: "Download for iPhone",
-    joined: "You're on the list! I'll let you know when it drops.",
-    already: "You're already on the list, thanks!",
-    invalid: "That email doesn't look right.",
-    error: "Something went wrong. Try again.",
+    downloadAndroid: "Download for Android",
     laurels: [
       { top: "Powered by", bottom: "Tranzy" },
       { top: "Built for", bottom: "Cluj‑Napoca" },
@@ -411,13 +404,12 @@ export const strings = {
       },
     },
     finalTitle: "Get it before your bus leaves",
-    finalMeta: "Free · No account · iOS 18+",
-    androidBadge: "On Android? It's coming too",
+    finalMeta: "Free · No account · iOS 18+ · Android 8+",
+    androidBadge: "New: Busu is on Android",
     navContact: "Contact",
     contactCopied: "Email copied!",
     navToggle: "RO",
     footerContact: "Contact",
-    footerAppStore: "App Store",
     footerPrivacy: "Privacy policy",
     footerTerms: "Terms",
     footerHelp: "Help",
@@ -632,10 +624,12 @@ export const strings = {
       allLines: "All lines",
     },
     android: {
-      title: "Busu Cluj · coming soon to Android",
-      headline: "Busu is coming [bus]\nto Android [tram]",
-      sub: "The same live map, with every bus, tram and trolleybus in Cluj. Leave your email and I'll let you know when it lands on the Play Store.",
-      finalTitle: "Be the first to ride with it",
+      title: "Busu Cluj for Android · every bus in Cluj, live on your map",
+      description:
+        "Busu is on Google Play: every bus, tram and trolleybus in Cluj‑Napoca, live on the map. Free, no account.",
+      headline: "Busu is [bus]\non Android [tram]",
+      sub: "The same live map, with every bus, tram and trolleybus in Cluj. Free, no account, right on Google Play.",
+      finalMeta: "Free · No account · Android 8+",
     },
   },
 } as const;
