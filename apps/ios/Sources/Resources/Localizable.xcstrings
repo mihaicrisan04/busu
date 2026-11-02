@@ -177,53 +177,6 @@
         }
       }
     },
-    "%lld stops away" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "1 stop away"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld stops away"
-                }
-              }
-            }
-          }
-        },
-        "ro" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "la %lld stații distanță"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "la o stație distanță"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "la %lld de stații distanță"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld vehicles" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -985,6 +938,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linia %1$@ spre %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "Line %@ to %@, scheduled at %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linia %1$@ spre %2$@, după orar la %3$@"
           }
         }
       }
@@ -2085,17 +2049,6 @@
         }
       }
     },
-    "at the stop" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "la stație"
-          }
-        }
-      }
-    },
     "departs from" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2180,6 +2133,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "acum"
+          }
+        }
+      }
+    },
+    "then %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "apoi %@"
           }
         }
       }

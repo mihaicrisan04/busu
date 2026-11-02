@@ -23,3 +23,87 @@ struct StopArrival: Decodable, Identifiable, Equatable {
         Color.forRouteType(routeType)
     }
 }
+
+/// The next scheduled pass of one line+direction at a stop, from
+/// `actions:getStopTimetable`: the terminal departure plus the estimated travel
+/// time, so as rough as `StopArrival`. `time` is on the city's clock.
+struct StopPass: Decodable, Equatable {
+    let routeId: Int
+    let routeShortName: String
+    let routeType: Int
+    let routeColor: String?
+    let tripId: String
+    let directionId: Int
+    let headsign: String
+    let time: String
+    /// Epoch milliseconds.
+    let at: Double
+
+    var date: Date {
+        Date(timeIntervalSince1970: at / 1000)
+    }
+}
+
+/// One line+direction at a station: its next live bus and the one after, or,
+/// with no bus out, its next scheduled pass. In Cluj a trip id is a
+/// line+direction (`{routeId}_{directionId}`), so it's the key.
+struct StationLine: Identifiable, Equatable {
+    let tripId: String
+    let routeShortName: String
+    let routeType: Int
+    let headsign: String
+    /// The next live bus, nil for a scheduled row.
+    let arrival: StopArrival?
+    let following: StopArrival?
+    let scheduled: StopPass?
+    let minutesAway: Int
+
+    var id: String {
+        tripId
+    }
+
+    var color: Color {
+        Color.forRouteType(routeType)
+    }
+
+    /// Live rows win; a scheduled row only for a line+direction with no live bus
+    /// and a pass still ahead. Soonest first.
+    static func merge(live: [StopArrival], timetable: [StopPass], now: Date) -> [StationLine] {
+        let buses = Dictionary(grouping: live.sorted { $0.etaMinutes < $1.etaMinutes }, by: \.tripId)
+        let liveLines = buses.values.compactMap { buses -> StationLine? in
+            guard let next = buses.first else {
+                return nil
+            }
+            return StationLine(
+                tripId: next.tripId,
+                routeShortName: next.routeShortName,
+                routeType: next.routeType,
+                headsign: next.headsign,
+                arrival: next,
+                following: buses.dropFirst().first,
+                scheduled: nil,
+                minutesAway: next.etaMinutes
+            )
+        }
+        let scheduledLines = timetable.compactMap { pass -> StationLine? in
+            let seconds = pass.date.timeIntervalSince(now)
+            guard buses[pass.tripId] == nil, seconds > -60 else {
+                return nil
+            }
+            return StationLine(
+                tripId: pass.tripId,
+                routeShortName: pass.routeShortName,
+                routeType: pass.routeType,
+                headsign: pass.headsign,
+                arrival: nil,
+                following: nil,
+                scheduled: pass,
+                minutesAway: max(Int((seconds / 60).rounded(.up)), 0)
+            )
+        }
+        return (liveLines + scheduledLines).sorted {
+            ($0.minutesAway, $0.arrival == nil ? 1 : 0, $0.routeShortName)
+                < ($1.minutesAway, $1.arrival == nil ? 1 : 0, $1.routeShortName)
+        }
+    }
+}

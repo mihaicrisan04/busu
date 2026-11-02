@@ -1,14 +1,16 @@
 import SwiftUI
 
-/// Live, ETA-ordered list of buses approaching a stop — the stop view's body.
-/// Search-tab card styling (`LineCard`-like rows): coloured line number, headsign,
-/// and the ETA in the line's colour. Reactive via `StopArrivalsModel`. Tapping a
-/// row moves to that actual bus.
+/// The lines serving a stop, soonest first — the stop view's body. One row per
+/// line+direction (`StationLineRow`): the next live bus, or the next scheduled
+/// pass when none is out. Reactive via `StopArrivalsModel`. Tapping a live row
+/// moves to that actual bus.
 struct StopArrivalsView: View {
     let stopId: Int
     let onSelect: (StopArrival) -> Void
     /// Reports whether the list has scrolled under a pinned header (for its hairline).
     var scrolled: Binding<Bool>?
+    /// Turning the phone sideways shows these lines as a board under this title.
+    var boardTitle: String?
 
     @StateObject private var model = StopArrivalsModel()
     @EnvironmentObject private var repository: TransitDataRepository
@@ -23,15 +25,15 @@ struct StopArrivalsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                if model.arrivals.isEmpty, repository.isOffline {
+                if model.lines.isEmpty, repository.isOffline {
                     offline
                 } else if !model.hasLoaded {
                     ArrivalRowsSkeleton()
-                } else if model.arrivals.isEmpty {
+                } else if model.lines.isEmpty {
                     empty
                 } else {
-                    ForEach(model.arrivals) { arrival in
-                        ArrivalRow(arrival: arrival) { onSelect(arrival) }
+                    ForEach(model.lines) { line in
+                        StationLineRow(line: line, onSelect: onSelect)
                     }
                     estimateNote
                 }
@@ -48,8 +50,11 @@ struct StopArrivalsView: View {
             scrolled?.wrappedValue = isScrolled
         }
         .task(id: "\(stopId)-\(attempt)") { await model.subscribe(stopId: stopId) }
-        .animation(.snappy, value: model.arrivals)
+        .animation(.snappy, value: model.lines)
         .animation(Skeleton.crossfade, value: model.hasLoaded)
+        .sidewaysBoard(isEnabled: boardTitle != nil) {
+            StationBoard(title: boardTitle ?? "", model: model)
+        }
     }
 
     @ViewBuilder
@@ -76,7 +81,7 @@ struct StopArrivalsView: View {
     }
 }
 
-/// `ArrivalRow`'s geometry in blocks, so nothing jumps when arrivals land.
+/// `StationLineRow`'s geometry in blocks, so nothing jumps when arrivals land.
 struct ArrivalRowsSkeleton: View {
     var count = 4
 
@@ -84,11 +89,8 @@ struct ArrivalRowsSkeleton: View {
         SkeletonRows(count: count) { index in
             HStack(spacing: DS.Space.card) {
                 SkeletonLineNumber(size: 26, index: index)
-                    .frame(width: ArrivalRow.numberColumn, alignment: .leading)
-                VStack(alignment: .leading, spacing: 2) {
-                    SkeletonText(font: .headline, height: 11, fraction: Skeleton.width(index))
-                    SkeletonText(font: .subheadline, height: 10, fraction: Skeleton.width(index, line: 1) * 0.5)
-                }
+                    .frame(width: StationLineRow.numberColumn, alignment: .leading)
+                SkeletonText(font: .headline, height: 11, fraction: Skeleton.width(index))
                 Spacer(minLength: DS.Space.s)
                 SkeletonText(
                     font: .title3.weight(.heavy),
@@ -115,7 +117,12 @@ struct StationArrivalsSheet: View {
     var body: some View {
         ZStack {
             Color(.systemGroupedBackground).ignoresSafeArea()
-            StopArrivalsView(stopId: station.stopId, onSelect: onSelect, scrolled: $scrolled)
+            StopArrivalsView(
+                stopId: station.stopId,
+                onSelect: onSelect,
+                scrolled: $scrolled,
+                boardTitle: station.stopName
+            )
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             SheetHeader(scrolled: scrolled) {
@@ -134,66 +141,98 @@ struct StationArrivalsSheet: View {
     }
 }
 
-/// One approaching bus, board-style: the coloured line number, where it's
-/// headed and how far out it is, the ETA on the right in the line colour (the
-/// same voice as the schedules countdown). Plain rows split by full-width
-/// hairlines.
-private struct ArrivalRow: View {
-    let arrival: StopArrival
-    let action: () -> Void
+/// One line+direction at a station, board-style: the coloured line number and
+/// where it's headed, then on the right the next bus big in the line colour
+/// with the one after small beneath, or the next scheduled pass as a grey clock
+/// time. Plain rows split by full-width hairlines; a live row moves to its bus.
+struct StationLineRow: View {
+    let line: StationLine
+    let onSelect: (StopArrival) -> Void
 
     @State private var tapped = false
 
     static let numberColumn: CGFloat = 52
 
     var body: some View {
-        Button {
-            tapped.toggle()
-            action()
-        } label: {
-            HStack(spacing: DS.Space.card) {
-                LineNumber(shortName: arrival.routeShortName, color: arrival.color, size: 26)
-                    .frame(width: Self.numberColumn, alignment: .leading)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(arrival.headsign)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Text(stopsAwayLabel)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: DS.Space.s)
-                eta
+        if let arrival = line.arrival {
+            Button {
+                tapped.toggle()
+                onSelect(arrival)
+            } label: {
+                row
             }
-            .padding(.vertical, DS.Space.card)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(.rect)
-            .overlay(alignment: .bottom) { Hairline() }
+            .buttonStyle(.plain)
+            .sensoryFeedback(.selection, trigger: tapped)
+        } else {
+            row
         }
-        .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: tapped)
-        .accessibilityLabel("Line \(arrival.routeShortName) to \(arrival.headsign), \(etaAccessibility)")
     }
 
-    private var stopsAwayLabel: String {
-        arrival.stopsAway == 0
-            ? String(localized: "at the stop")
-            : String(localized: "\(arrival.stopsAway) stops away")
+    private var row: some View {
+        HStack(spacing: DS.Space.card) {
+            LineNumber(shortName: line.routeShortName, color: line.color, size: 26)
+                .frame(width: Self.numberColumn, alignment: .leading)
+            Text(line.headsign)
+                .font(.headline)
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Spacer(minLength: DS.Space.s)
+            when
+        }
+        .padding(.vertical, DS.Space.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(.rect)
+        .overlay(alignment: .bottom) { Hairline() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
     }
 
-    private var eta: some View {
-        Text(arrival.etaMinutes.shortMinutes)
-            .font(.title3.weight(.heavy))
-            .monospacedDigit()
-            .foregroundStyle(arrival.color)
-            .contentTransition(.numericText(value: Double(arrival.etaMinutes)))
-            .animation(DS.Motion.snappy, value: arrival.etaMinutes)
+    @ViewBuilder
+    private var when: some View {
+        if let arrival = line.arrival {
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(arrival.etaMinutes.shortMinutes)
+                    .font(.title3.weight(.heavy))
+                    .foregroundStyle(line.color)
+                    .rollingMinutes(arrival.etaMinutes)
+                if let following = line.following {
+                    Text(following.etaMinutes.shortMinutes)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .rollingMinutes(following.etaMinutes)
+                }
+            }
+        } else if let pass = line.scheduled {
+            Text(pass.time)
+                .font(.title3.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
     }
 
-    private var etaAccessibility: String {
-        arrival.etaMinutes <= 0
+    private var accessibilityText: String {
+        if let arrival = line.arrival {
+            let next = String(localized: "Line \(line.routeShortName) to \(line.headsign), \(Self.spoken(arrival.etaMinutes))")
+            guard let following = line.following else {
+                return next
+            }
+            return next + ", " + String(localized: "then \(Self.spoken(following.etaMinutes))")
+        }
+        return String(localized: "Line \(line.routeShortName) to \(line.headsign), scheduled at \(line.scheduled?.time ?? "")")
+    }
+
+    private static func spoken(_ minutes: Int) -> String {
+        minutes <= 0
             ? String(localized: "arriving now")
-            : String(localized: "\(arrival.etaMinutes) minutes")
+            : String(localized: "\(minutes) minutes")
+    }
+}
+
+extension View {
+    /// A live minute count: tabular digits that roll between values.
+    func rollingMinutes(_ minutes: Int) -> some View {
+        monospacedDigit()
+            .contentTransition(.numericText(value: Double(minutes)))
+            .animation(DS.Motion.snappy, value: minutes)
     }
 }
