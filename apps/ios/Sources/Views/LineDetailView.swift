@@ -17,6 +17,9 @@ final class LineDetailViewModel: ObservableObject {
     /// bundle, every direction's stops, the timetable and the connections.
     func load(selection: RouteSelection, repository: TransitDataRepository) async {
         await details.run { [self] in
+            if self.schedule.isEmpty {
+                self.schedule = await repository.cachedRouteSchedule(routeShortName: selection.shortName)
+            }
             async let scheduleLoad = repository.fetchRouteSchedule(routeShortName: selection.shortName)
             let bundle = await repository.fetchRouteBundle(
                 routeId: selection.routeId,

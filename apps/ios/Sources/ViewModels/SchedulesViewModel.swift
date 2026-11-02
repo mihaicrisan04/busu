@@ -46,18 +46,28 @@ final class SchedulesViewModel: ObservableObject {
         }
     }
 
-    /// Per-line fallback (cache-first) — only fires for rows the bulk load
-    /// didn't cover, i.e. when it failed or a route has no matching row yet. A
-    /// failed fetch with nothing cached leaves the row unloaded for recovery.
+    /// Per-line fallback — only fires for rows the bulk load didn't cover, i.e.
+    /// when it failed or a route has no matching row yet. Shows the cached
+    /// timetable right away, then the current one; a failed fetch with nothing
+    /// cached leaves the row unloaded for recovery.
     func load(route: Route) async {
         let id = route.routeId
         guard !loaded.contains(id), !inFlight.contains(id), let repository else { return }
         inFlight.insert(id)
         defer { inFlight.remove(id) }
-        guard let rows = await repository.fetchRouteSchedule(routeShortName: route.shortName) else { return }
-        if let today = rows.first(where: { $0.serviceDay == ServiceDay.current.rawValue }) {
-            summaries[id] = RouteScheduleSummary(today)
+        let cached = await repository.cachedRouteSchedule(routeShortName: route.shortName)
+        if !cached.isEmpty {
+            show(cached, for: id)
         }
-        loaded.insert(id)
+        if let rows = await repository.fetchRouteSchedule(routeShortName: route.shortName) {
+            show(rows, for: id)
+        }
+    }
+
+    private func show(_ rows: [PlainSchedule], for routeId: Int) {
+        summaries[routeId] = rows
+            .first { $0.serviceDay == ServiceDay.current.rawValue }
+            .map(RouteScheduleSummary.init)
+        loaded.insert(routeId)
     }
 }

@@ -56,6 +56,8 @@ struct TimetableView: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
                 content
+                    // a refreshed timetable rolls its changed minutes into place
+                    .animation(DS.Motion.snappy, value: schedule)
             }
         }
     }
@@ -208,7 +210,8 @@ struct TimetableView: View {
                 .frame(maxHeight: .infinity)
             Rectangle().fill(color.opacity(0.2)).frame(width: 1)
             FlowLayout(spacing: 0, rowSpacing: DS.Space.xs) {
-                ForEach(minutes) { departure in
+                // keyed by position, so a changed time rolls instead of swapping cells
+                ForEach(Array(minutes.enumerated()), id: \.offset) { _, departure in
                     minute(
                         departure,
                         isPast: isToday && departure.minutesOfDay < now,
@@ -230,6 +233,7 @@ struct TimetableView: View {
         Text(String(format: "%02d", departure.minute))
             .font(.callout.weight(isNext ? .heavy : .medium))
             .monospacedDigit()
+            .contentTransition(.numericText(value: Double(departure.minute)))
             // a hierarchical style, not opacity: the map's glass sheet draws
             // .primary vibrantly and ignores an opacity on top of it
             .foregroundStyle(isNext ? AnyShapeStyle(.white) : isPast ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))

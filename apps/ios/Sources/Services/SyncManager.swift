@@ -154,22 +154,6 @@ actor SyncManager {
 
     // MARK: - Schedule Cache
 
-    /// CTP timetables change seasonally; a week-stale cache is fine and avoids
-    /// re-scraping every time a route is opened.
-    private let scheduleCacheTTL: TimeInterval = 7 * 24 * 60 * 60
-
-    func isScheduleFresh(_ routeShortName: String) async -> Bool {
-        purgeStaleScheduleCache()
-        let context = ModelContext(container)
-        let name = routeShortName
-        let descriptor = FetchDescriptor<LocalSchedule>(
-            predicate: #Predicate { $0.routeShortName == name }
-        )
-        guard let rows = try? context.fetch(descriptor),
-              let newest = rows.map(\.cachedAt).max() else { return false }
-        return Date().timeIntervalSince(newest) < scheduleCacheTTL
-    }
-
     func cacheSchedule(_ routeShortName: String, rows: [PlainSchedule]) async {
         let name = routeShortName
         do {

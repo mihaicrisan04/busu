@@ -88,6 +88,10 @@ private func renamedShapeBundleJSON(points: Bool) -> String {
     return #"{"route":\#(routeJSON),"trips":[\#(tripJSON)],"activeTrip":\#(tripJSON),"shapes":[\#(shape)],"stops":[\#(stopJSON)]}"#
 }
 
+private func scheduleJSON(firstDeparture: String) -> String {
+    #"{"_id":"sc1","routeShortName":"1","serviceDay":"lv","routeLongName":"A - B","serviceName":"Luni-Vineri","serviceStart":"02.11.2026","inStopName":"A","outStopName":"B","inDepartures":["\#(firstDeparture)"],"outDepartures":["07:45"]}"#
+}
+
 private func connectionsJSON(routeId: Int) -> String {
     #"[{"stopId":1,"routes":[{"routeId":\#(routeId),"routeShortName":"\#(routeId)","routeType":3}]}]"#
 }
@@ -394,6 +398,35 @@ struct ConvexRecoveryTests {
         #expect(reads.count("actions:getRouteBundle") == 5)
         #expect(map.directionStops[0] != nil)
         #expect(map.bundle != nil)
+    }
+
+    @Test func aCachedTimetableStaysOnScreenWhileAFailedRefreshIsRetried() async {
+        reads.immediate["actions:getRouteSchedule"] = .success("[\(scheduleJSON(firstDeparture: "07:20"))]")
+        _ = await repository.fetchRouteSchedule(routeShortName: "1")
+
+        let map = MapViewModel()
+        map.bind(to: repository)
+        reads.immediate["actions:getRouteSchedule"] = .failure(ClientError.ServerError(msg: "Server Error"))
+        reads.immediate["actions:getRouteBundle"] = .success(bundleJSON)
+        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        map.selectLine(route(1))
+        await until { !map.isLoadingDetails }
+        #expect(map.scheduleFailed)
+        #expect(map.schedule.map(\.inDepartures) == [["07:20"]])
+
+        reads.immediate["actions:getRouteSchedule"] = .success("[\(scheduleJSON(firstDeparture: "07:25"))]")
+        map.retryFailedLoads()
+        await until { !map.scheduleFailed }
+        #expect(map.schedule.map(\.inDepartures) == [["07:25"]])
+    }
+
+    @Test func anEmptyTimetableReplacesTheCachedOne() async {
+        reads.immediate["actions:getRouteSchedule"] = .success("[\(scheduleJSON(firstDeparture: "07:20"))]")
+        _ = await repository.fetchRouteSchedule(routeShortName: "1")
+
+        reads.immediate["actions:getRouteSchedule"] = .success("[]")
+        #expect(await repository.fetchRouteSchedule(routeShortName: "1")?.isEmpty == true)
+        #expect(await repository.cachedRouteSchedule(routeShortName: "1").isEmpty)
     }
 
     @Test func mapRecoveryRefetchesShapePointsThatFailed() async {
