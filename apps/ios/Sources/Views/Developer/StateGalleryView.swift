@@ -24,6 +24,7 @@
                 ("asleep", .asleep(firstDeparture: sampleDeparture)),
                 ("noArrivals", .noArrivals),
                 ("noMatch", .noMatch("99")),
+                ("noStation", .noStation("Cipa")),
                 ("noFavorites", .noFavorites),
                 ("noTimetable", .noTimetable),
                 ("dayOff", .dayOff(line: sampleRoute.shortName, day: .sunday, runsOn: [.weekday, .saturday]) { _ in }),

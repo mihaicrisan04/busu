@@ -23,7 +23,7 @@ struct AppTabView: View {
                     .tint(.accentColor)
             }
             Tab("Schedules", systemImage: "clock.fill", value: AppTab.schedules) {
-                SchedulesView(onShowMap: showOnMap)
+                SchedulesView(onShowMap: showOnMap, onShowArrival: showOnMap)
                     .tint(.accentColor)
             }
             // News tab hidden until the feature is developed.
@@ -31,7 +31,7 @@ struct AppTabView: View {
             //     NewsView()
             // }
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
-                SearchView(onShowMap: showOnMap)
+                SearchView(onShowMap: showOnMap, onShowArrival: showOnMap)
                     .tint(.accentColor)
             }
         }
@@ -51,6 +51,17 @@ struct AppTabView: View {
             mapVM.selectLine(route)
         }
         mapVM.routeDetent = mapVM.lowDetent // keep the framed route visible
+        selectedTab = .map
+    }
+
+    /// A bus tapped in a station sheet off the map: the map with that bus
+    /// selected, or its line when the bus has gone from the feed.
+    private func showOnMap(_ arrival: StopArrival) {
+        if let vehicle = repository.vehicles.first(where: { $0.id == arrival.vehicleId }) {
+            mapVM.selectVehicle(vehicle)
+        } else if let route = repository.route(for: arrival.routeId) {
+            mapVM.selectLine(route)
+        }
         selectedTab = .map
     }
 }

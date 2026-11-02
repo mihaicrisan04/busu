@@ -23,6 +23,8 @@ enum AnalyticsEvent {
     enum StopViewOrigin: String {
         case line
         case mapStation = "map_station"
+        case favorites
+        case search
     }
 
     enum TicketMethod: String {

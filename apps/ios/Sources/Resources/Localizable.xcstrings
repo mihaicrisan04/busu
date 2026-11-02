@@ -1010,6 +1010,17 @@
         }
       }
     },
+    "Lines" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linii"
+          }
+        }
+      }
+    },
     "Live buses still show on the map." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1100,6 +1111,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lun–Vin"
+          }
+        }
+      }
+    },
+    "No station “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicio stație „%@”"
           }
         }
       }
@@ -1459,6 +1481,17 @@
         }
       }
     },
+    "Search stations" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caută o stație"
+          }
+        }
+      }
+    },
     "SMS ticket" : {
       "localizations" : {
         "ro" : {
@@ -1741,6 +1774,17 @@
     },
     "State gallery" : {
       "shouldTranslate" : false
+    },
+    "Stations" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stații"
+          }
+        }
+      }
     },
     "Stops" : {
       "extractionState" : "manual",

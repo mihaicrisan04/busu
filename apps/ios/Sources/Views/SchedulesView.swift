@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Schedules tab — a Transit-style list of every line with its next scheduled
 /// departure per direction (swipe a row to flip direction). Favourites sit in
-/// their own section on top, then all other lines; lines with nothing left today
+/// their own section on top (starred stations as live cards, then lines), then
+/// all other lines; lines with nothing left today
 /// collapse behind a "Not running today" toggle. Tapping a line opens its full
 /// detail + timetable in a full-screen cover, reusing the map's `RouteSheet`.
 /// A tapped line + the direction the row was showing, so the detail opens on the
@@ -19,12 +20,16 @@ struct SchedulesView: View {
     /// "View on map" tapped inside the detail cover — the cover is already
     /// dismissed; the host switches to the map with the line selected.
     let onShowMap: (RouteSelection) -> Void
+    /// A bus tapped in a starred station's sheet — the host shows it on the map.
+    let onShowArrival: (StopArrival) -> Void
 
     @EnvironmentObject private var repository: TransitDataRepository
     @EnvironmentObject private var favorites: FavoritesManager
+    @Environment(FavoriteStationsStore.self) private var favoriteStations
     @StateObject private var vm = SchedulesViewModel()
 
     @State private var selected: LineEntry?
+    @State private var station: PlainStop?
     @State private var showNotRunning = false
     /// Bumped when the board's first row should peek its carousel.
     @State private var peekTrigger = 0
@@ -49,6 +54,7 @@ struct SchedulesView: View {
                 }
             ) { selected = nil }
         }
+        .stationSheet($station, from: .favorites, onSelectArrival: onShowArrival)
         .task(id: repository.recoveryToken) {
             vm.bind(repository: repository)
             await vm.loadAll()
@@ -81,9 +87,14 @@ struct SchedulesView: View {
     @ViewBuilder
     private func lines(running: [Route], notRunning: [Route], peeking firstRouteId: Int?) -> some View {
         header("Favorites")
+        if !favoriteStations.listed.isEmpty {
+            stationCards
+        }
         if favoriteRoutes.isEmpty {
-            StatusView.noFavorites
-                .padding(.horizontal)
+            if favoriteStations.listed.isEmpty {
+                StatusView.noFavorites
+                    .padding(.horizontal)
+            }
         } else {
             rows(favoriteRoutes, peeking: firstRouteId)
         }
@@ -95,6 +106,18 @@ struct SchedulesView: View {
                 rows(notRunning)
             }
         }
+    }
+
+    private var stationCards: some View {
+        VStack(spacing: DS.Space.s) {
+            ForEach(favoriteStations.listed) { favorite in
+                FavoriteStationCard(station: favorite) {
+                    station = PlainStop(favorite: favorite, in: repository.allStops)
+                }
+            }
+        }
+        .padding(.horizontal)
+        .padding(.bottom, DS.Space.l)
     }
 
     private var title: some View {
