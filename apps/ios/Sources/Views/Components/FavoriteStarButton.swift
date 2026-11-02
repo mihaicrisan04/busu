@@ -106,6 +106,36 @@ struct FavoriteStarButton: View {
     private static let outline: CGFloat = 1.75
 }
 
+/// The favourite star as a sheet-header glass button, beside `HeaderGlassButton`.
+struct HeaderStarButton: View {
+    let isFavorite: Bool
+    let action: () -> Void
+
+    private static let size: CGFloat = 19
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                if isFavorite {
+                    RoundedStar()
+                        .fill(Color.yellow)
+                        .transition(.scale(scale: 0.8).combined(with: .opacity))
+                } else {
+                    RoundedStar()
+                        .stroke(Color.yellow, style: StrokeStyle(lineWidth: 1.75, lineJoin: .round))
+                        .transition(.opacity)
+                }
+            }
+            .frame(width: Self.size, height: Self.size)
+            .frame(width: 30, height: 30)
+        }
+        .glassCircleButton()
+        .accessibilityLabel(isFavorite ? "Remove favourite" : "Add favourite")
+        .animation(DS.Motion.snappy, value: isFavorite)
+        .sensoryFeedback(.selection, trigger: isFavorite)
+    }
+}
+
 #Preview("Favourite star variants") {
     @Previewable @State var isFavorite = false
     VStack(alignment: .leading, spacing: DS.Space.xl) {

@@ -164,6 +164,10 @@ extension StatusView {
         )
     }
 
+    static func noStation(_ query: String) -> StatusView {
+        StatusView(illustration: .noMatch, title: "No station “\(query)”")
+    }
+
     static var noFavorites: StatusView {
         StatusView(
             illustration: .noFavorites,

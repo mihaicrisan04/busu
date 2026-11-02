@@ -5,13 +5,22 @@ import SwiftUI
 /// Matching is fuzzy and order-independent — typing "31M" finds "M31". Picking a
 /// line opens its detail cover in place (same as the Schedules tab), so closing
 /// it returns to the query; "View on map" inside the cover jumps to the map.
+/// A Lines | Stations switch on top swaps the keypad for a station name search.
 struct SearchView: View {
     @EnvironmentObject private var repository: TransitDataRepository
     @EnvironmentObject private var favorites: FavoritesManager
     /// "View on map" tapped inside the detail cover — the cover is already
     /// dismissed; the host switches to the map with the line selected.
     let onShowMap: (RouteSelection) -> Void
+    /// A bus tapped in a found station's sheet — the host shows it on the map.
+    let onShowArrival: (StopArrival) -> Void
 
+    private enum Mode {
+        case lines, stations
+    }
+
+    @State private var mode = Mode.lines
+    @State private var station: PlainStop?
     @State private var query = ""
     @State private var selected: RouteSelection?
     /// Scrolling the results tucks the dial away (keyboard-style) so the list
@@ -52,11 +61,40 @@ struct SearchView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            modePicker
+            switch mode {
+            case .lines:
+                lineSearch
+            case .stations:
+                StationSearchView { station = $0 }
+            }
+        }
+        .background(Color(.systemGroupedBackground))
+        .stationSheet($station, from: .search, onSelectArrival: onShowArrival)
+        .sensoryFeedback(.selection, trigger: mode)
+        .fontDesign(.rounded)
+    }
+
+    /// Opaque and above the results, which draw past their top edge.
+    private var modePicker: some View {
+        Picker("Search", selection: $mode) {
+            Text("Lines").tag(Mode.lines)
+            Text("Stations").tag(Mode.stations)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .padding(.horizontal)
+        .padding(.vertical, DS.Space.s)
+        .background(Color(.systemGroupedBackground).ignoresSafeArea(edges: .top))
+        .zIndex(1)
+    }
+
+    private var lineSearch: some View {
+        VStack(spacing: 0) {
             results
                 .overlay(alignment: .bottom) { queryBar }
             dialSlot
         }
-        .background(Color(.systemGroupedBackground))
         .onChange(of: query) { _, newValue in
             resultsPosition.scrollTo(edge: .top)
             if newValue.isEmpty {
@@ -88,7 +126,6 @@ struct SearchView: View {
         // commit threshold either way — but not on the post-release reset
         .sensoryFeedback(.impact(weight: .light, intensity: 0.4), trigger: dialHidden)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.3), trigger: dragPastBreakpoint) { _, _ in dialDrag > 0 }
-        .fontDesign(.rounded)
     }
 
     // MARK: - Dial slot

@@ -103,13 +103,16 @@ struct ArrivalRowsSkeleton: View {
     }
 }
 
-/// Stop arrivals presented as its own sheet — from a map station tap. Wraps
-/// `StopArrivalsView` under the same pinned header as the line sheet.
+/// Stop arrivals presented as its own sheet — from a map station tap, a
+/// starred station or a station search. Wraps `StopArrivalsView` under the
+/// same pinned header as the line sheet, with the station's star.
 struct StationArrivalsSheet: View {
     let station: PlainStop
+    var origin: AnalyticsEvent.StopViewOrigin = .mapStation
     let onSelect: (StopArrival) -> Void
     let onClose: () -> Void
 
+    @Environment(FavoriteStationsStore.self) private var favoriteStations
     @State private var scrolled = false
 
     var body: some View {
@@ -123,12 +126,15 @@ struct StationArrivalsSheet: View {
             } title: {
                 Text(station.stopName)
             } trailing: {
+                HeaderStarButton(isFavorite: favoriteStations.isFavorite(station.stopId)) {
+                    favoriteStations.toggle(stopId: station.stopId, name: station.stopName)
+                }
                 HeaderGlassButton(systemImage: "xmark", action: onClose)
                     .accessibilityLabel("Close")
             }
         }
         .fontDesign(.rounded)
-        .onAppear { Telemetry.track(.stopViewed(from: .mapStation)) }
+        .onAppear { Telemetry.track(.stopViewed(from: origin)) }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }

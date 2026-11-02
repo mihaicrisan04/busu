@@ -9,6 +9,7 @@ struct BusuApp: App {
     @StateObject private var repository: TransitDataRepository
     @StateObject private var favorites: FavoritesManager
     @StateObject private var settings = AppSettings()
+    @State private var favoriteStations = FavoriteStationsStore()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appearance") private var appearance: AppAppearance = .system
     @AppStorage("onboarded") private var onboarded = false
@@ -87,6 +88,7 @@ struct BusuApp: App {
             .environmentObject(repository)
             .environmentObject(favorites)
             .environmentObject(settings)
+            .environment(favoriteStations)
             .fontDesign(.rounded)
             .preferredColorScheme(appearance.colorScheme)
             .task { await BrandTheme.shared.followClujDays() }
