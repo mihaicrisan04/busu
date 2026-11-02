@@ -1,0 +1,83 @@
+import type { Doc } from "./_generated/dataModel";
+import type { ServiceDay } from "./ctp/lib";
+
+const DAY_MINUTES = 24 * 60;
+
+// a service day runs past midnight: night runs at 00:05 belong after 23:30
+const SERVICE_DAY_START_MINUTES = 3 * 60;
+
+// "HH:MM" → minutes into the service day (after-midnight runs past 24:00)
+export function serviceMinutes(time: string): number {
+  const [h, m] = time.split(":").map(Number);
+  const minutes = h * 60 + m;
+  return minutes < SERVICE_DAY_START_MINUTES ? minutes + DAY_MINUTES : minutes;
+}
+
+export function clockTime(serviceMinutes: number): string {
+  const minutes = serviceMinutes % DAY_MINUTES;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
+// The city's service day and the minutes into it at `now`. CTP runs the
+// Sunday timetable on public holidays, but the CSVs don't encode them.
+export function serviceClock(
+  now: number,
+  timeZone: string,
+): { serviceDay: ServiceDay; minutes: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      weekday: "short",
+      hour: "numeric",
+      minute: "numeric",
+      hourCycle: "h23",
+    })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  );
+  const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  let weekday = weekdays.indexOf(parts.weekday);
+  let minutes = Number(parts.hour) * 60 + Number(parts.minute);
+  if (minutes < SERVICE_DAY_START_MINUTES) {
+    weekday = (weekday + 6) % 7;
+    minutes += DAY_MINUTES;
+  }
+  const serviceDay = weekday === 0 ? "d" : weekday === 6 ? "s" : "lv";
+  return { serviceDay, minutes };
+}
+
+const normalized = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]/gi, "")
+    .toLowerCase();
+
+// Departures from the terminal a trip starts at. CTP's in/out columns usually
+// map to GTFS direction 0/1, but not on every line, so the trip's first stop
+// decides when its name matches a terminal.
+export function terminalDepartures(
+  schedule: Doc<"schedules">,
+  firstStopName: string,
+  directionId: number,
+): string[] {
+  const first = normalized(firstStopName);
+  const fromIn =
+    first === normalized(schedule.inStopName) ||
+    (first !== normalized(schedule.outStopName) && directionId === 0);
+  return fromIn ? schedule.inDepartures : schedule.outDepartures;
+}
+
+// Service minutes of the next pass at or after `nowMinutes`, given the travel
+// time from the terminal.
+export function nextPass(
+  departures: string[],
+  offsetMinutes: number,
+  nowMinutes: number,
+): number | undefined {
+  return departures
+    .map((time) => serviceMinutes(time) + offsetMinutes)
+    .sort((a, b) => a - b)
+    .find((pass) => pass >= nowMinutes);
+}

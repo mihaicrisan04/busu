@@ -26,6 +26,7 @@ import type * as sync from "../sync.js";
 import type * as syncHealth from "../syncHealth.js";
 import type * as syncJob from "../syncJob.js";
 import type * as syncSchedules from "../syncSchedules.js";
+import type * as timetable from "../timetable.js";
 import type * as tranzy_agencies from "../tranzy/agencies.js";
 import type * as tranzy_lib from "../tranzy/lib.js";
 import type * as tranzy_routes from "../tranzy/routes.js";
@@ -72,6 +73,7 @@ declare const fullApi: ApiFromModules<{
   syncHealth: typeof syncHealth;
   syncJob: typeof syncJob;
   syncSchedules: typeof syncSchedules;
+  timetable: typeof timetable;
   "tranzy/agencies": typeof tranzy_agencies;
   "tranzy/lib": typeof tranzy_lib;
   "tranzy/routes": typeof tranzy_routes;
