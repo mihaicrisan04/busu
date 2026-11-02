@@ -91,6 +91,28 @@ export const getStopArrivals = action({
   },
 });
 
+type StopPass = {
+  routeId: number;
+  routeShortName: string;
+  routeType: number;
+  routeColor: string | undefined;
+  tripId: string;
+  directionId: number;
+  headsign: string;
+  time: string;
+  at: number;
+};
+
+export const getStopTimetable = action({
+  args: { stopId: v.number() },
+  handler: async (ctx, { stopId }): Promise<StopPass[]> => {
+    return await ctx.runQuery(api.queries.stopTimetable, {
+      stopId,
+      now: Date.now(),
+    });
+  },
+});
+
 export const getAllStops = action({
   args: {},
   handler: async (ctx): Promise<Doc<"stops">[]> => {
