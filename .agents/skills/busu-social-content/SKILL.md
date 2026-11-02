@@ -34,6 +34,8 @@ Recurring hook: **Vinerea Verde**. Every Thursday evening or Friday morning, a "
 
 ## Copy rules
 
+Load the `copywriting` skill before writing any slide or caption; its No AI Tells rules hold in Romanian too. The rules below win where they differ.
+
 - **Minimal (Mihai, 2026-10-28).** Less text than Papanca. A title of 2–5 words per slide; body lines only when a guide truly needs them, and then one line. The visual carries the slide.
 - **Product posts are screenshot-led:** a short title and a real screen, nothing else. The screens show what the app does (live buses, routes, timetables; bonus: favourites, the Friday reminder).
 - **No motivational poetry or empathy lead-ins** ("Stai în stație. Nu știi dacă…"). Go straight to the point after the cover.
