@@ -101,39 +101,3 @@ struct FavoriteStationsStoreTests {
         #expect(reopened.stations == [FavoriteStation(stopId: 7, name: "Barieră CFR Sud")])
     }
 }
-
-struct NextPerLineTests {
-    private func arrival(_ vehicle: String, route: Int, headsign: String, eta: Int) -> StopArrival {
-        StopArrival(
-            vehicleId: vehicle,
-            label: nil,
-            routeId: route,
-            routeShortName: "\(route)",
-            routeType: 3,
-            routeColor: nil,
-            tripId: "t",
-            headsign: headsign,
-            etaMinutes: eta,
-            stopsAway: 1
-        )
-    }
-
-    @Test func keepsTheSoonestBusPerLineAndDirection() {
-        let arrivals = [
-            arrival("a", route: 25, headsign: "Bucium", eta: 2),
-            arrival("b", route: 25, headsign: "Bucium", eta: 6),
-            arrival("c", route: 25, headsign: "Unirii", eta: 4),
-            arrival("d", route: 9, headsign: "Mănăștur", eta: 3),
-            arrival("e", route: 30, headsign: "Gară", eta: 9)
-        ]
-        #expect(arrivals.nextPerLine(limit: 3).map(\.vehicleId) == ["a", "d", "c"])
-    }
-
-    @Test func sortsByEtaWhateverTheFeedOrder() {
-        let arrivals = [
-            arrival("late", route: 1, headsign: "X", eta: 8),
-            arrival("soon", route: 2, headsign: "Y", eta: 1)
-        ]
-        #expect(arrivals.nextPerLine(limit: 3).map(\.vehicleId) == ["soon", "late"])
-    }
-}

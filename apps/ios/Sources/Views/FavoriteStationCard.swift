@@ -12,8 +12,8 @@ struct FavoriteStationCard: View {
 
     static let rowLimit = 3
 
-    private var next: [StopArrival] {
-        model.arrivals.nextPerLine(limit: Self.rowLimit)
+    private var next: ArraySlice<StationLine> {
+        model.lines.prefix(Self.rowLimit)
     }
 
     var body: some View {
@@ -48,7 +48,7 @@ struct FavoriteStationCard: View {
         } else if next.isEmpty {
             note("No buses approaching right now")
         } else {
-            ForEach(next, id: \.lineKey) { StationArrivalLine(arrival: $0) }
+            ForEach(next) { StationCardLine(line: $0) }
         }
     }
 
@@ -59,43 +59,38 @@ struct FavoriteStationCard: View {
     }
 }
 
-/// One line on a station card: number, headsign, minutes out in the line colour.
-private struct StationArrivalLine: View {
-    let arrival: StopArrival
+/// One line on a station card: number, headsign, and the next live bus in the
+/// line colour, or the next scheduled pass as a grey clock time.
+private struct StationCardLine: View {
+    let line: StationLine
 
     var body: some View {
         HStack(spacing: DS.Space.m) {
-            LineNumber(shortName: arrival.routeShortName, color: arrival.color, size: 20)
+            LineNumber(shortName: line.routeShortName, color: line.color, size: 20)
                 .frame(width: 44, alignment: .leading)
-            Text(arrival.headsign)
+            Text(line.headsign)
                 .font(.subheadline)
                 .foregroundStyle(.primary)
                 .lineLimit(1)
             Spacer(minLength: DS.Space.s)
+            time
+        }
+    }
+
+    @ViewBuilder
+    private var time: some View {
+        if let arrival = line.arrival {
             Text(arrival.etaMinutes.shortMinutes)
                 .font(.subheadline.weight(.heavy))
                 .monospacedDigit()
-                .foregroundStyle(arrival.color)
+                .foregroundStyle(line.color)
                 .contentTransition(.numericText(value: Double(arrival.etaMinutes)))
                 .animation(DS.Motion.snappy, value: arrival.etaMinutes)
+        } else if let pass = line.scheduled {
+            Text(pass.time)
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
         }
-    }
-}
-
-extension StopArrival {
-    /// One line in one direction — a headsign is a direction.
-    var lineKey: String {
-        "\(routeId)|\(headsign)"
-    }
-}
-
-extension [StopArrival] {
-    /// The soonest bus of each line and direction, soonest first.
-    func nextPerLine(limit: Int) -> [StopArrival] {
-        var seen = Set<String>()
-        return sorted { $0.etaMinutes < $1.etaMinutes }
-            .filter { seen.insert($0.lineKey).inserted }
-            .prefix(limit)
-            .map(\.self)
     }
 }
