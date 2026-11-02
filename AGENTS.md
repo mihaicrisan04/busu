@@ -35,6 +35,7 @@ Load the matching skill before the work (Claude: Skill tool; Codex: read `.agent
 | `app-status` | maintenance windows and forced updates via `busu-cluj.app/status.json` |
 | `busu-design` | any design work: routes to the brand contract and the surface's guidance |
 | `busu-social-content` / `busu-social-design` | what to post / how posts look and render |
+| `copywriting` | writing or reviewing any user-facing copy, RO and EN: app strings, landing, store listings, release notes, posts |
 | `convex` (vendored) | writing Convex functions, schema or components |
 | `swiftui-expert-skill`, `mapkit` (vendored) | SwiftUI views and state, maps and location |
 
