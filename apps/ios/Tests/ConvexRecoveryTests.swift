@@ -420,6 +420,26 @@ struct ConvexRecoveryTests {
         #expect(map.schedule.map(\.inDepartures) == [["07:25"]])
     }
 
+    @Test func aSchedulesRowShowingTheCacheRetriesItsFailedRefresh() async {
+        reads.immediate["actions:getRouteSchedule"] = .success("[\(scheduleJSON(firstDeparture: "07:20"))]")
+        _ = await repository.fetchRouteSchedule(routeShortName: "1")
+
+        let schedules = SchedulesViewModel()
+        schedules.bind(repository: repository)
+        reads.immediate["actions:getRouteSchedule"] = .failure(ClientError.ServerError(msg: "Server Error"))
+        await schedules.load(route: route(1))
+        #expect(schedules.isLoaded(1))
+        let calls = reads.count("actions:getRouteSchedule")
+
+        reads.immediate["actions:getRouteSchedule"] = .success("[\(scheduleJSON(firstDeparture: "07:25"))]")
+        await schedules.load(route: route(1))
+        #expect(reads.count("actions:getRouteSchedule") == calls + 1)
+
+        // refreshed rows aren't fetched again
+        await schedules.load(route: route(1))
+        #expect(reads.count("actions:getRouteSchedule") == calls + 1)
+    }
+
     @Test func anEmptyTimetableReplacesTheCachedOne() async {
         reads.immediate["actions:getRouteSchedule"] = .success("[\(scheduleJSON(firstDeparture: "07:20"))]")
         _ = await repository.fetchRouteSchedule(routeShortName: "1")

@@ -26,6 +26,7 @@ struct TimetableView: View {
     /// pill — so the minutes line up in columns down the table and the pill never
     /// reaches into a neighbour.
     @ScaledMetric(relativeTo: .callout) private var minuteCellWidth: CGFloat = 32
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Scroll-anchor id for an hour row — the host's "Next bus" button targets
     /// the row holding the next departure.
@@ -57,7 +58,7 @@ struct TimetableView: View {
                 .padding(.horizontal)
                 content
                     // a refreshed timetable rolls its changed minutes into place
-                    .animation(DS.Motion.snappy, value: schedule)
+                    .animation(reduceMotion ? nil : DS.Motion.snappy, value: schedule)
             }
         }
     }
