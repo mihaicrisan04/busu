@@ -4,6 +4,8 @@
 <dict>
 	<key>BusuAppGroup</key>
 	<string>$(BUSU_APP_GROUP)</string>
+	<key>BusuConvexURL</key>
+	<string>$(BUSU_CONVEX_URL)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
