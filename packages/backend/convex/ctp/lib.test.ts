@@ -59,6 +59,18 @@ describe("parseScheduleCsv", () => {
     });
   });
 
+  test("a missing terminal takes the last end of a three-part long name", () => {
+    expect(
+      parseScheduleCsv(
+        [
+          "route_long_name,A - B - C",
+          "service_name,Sambata",
+          "07:00,07:30",
+        ].join("\n"),
+      ),
+    ).toMatchObject({ inStopName: "A", outStopName: "C", serviceStart: "" });
+  });
+
   test("a line that doesn't run that day parses with no departures", () => {
     expect(
       parseScheduleCsv(
