@@ -25,4 +25,4 @@ mise run check         # repo-wide lint + typecheck + strings
 - Per transaction: 32k docs read, 16k written, 15 s of system time.
 - Every write is a stored revision until the history window passes (dev 1 h, prod 6 h). Diff before writing high-churn rows (`mirrorRows`); don't add per-tick writes without checking the revision rate.
 - Crons are native in `convex/crons.ts`; never register them at runtime.
-- Transit data: read `.claude/docs/transit-data-model.md` first (tables, canonical joins, what the apps subscribe to). Cluj timetables are not in Tranzy: they come from the ctpcj.ro CSVs (`convex/ctp/`, `scripts/fetch-schedules.ts`).
+- Transit data: read `.claude/docs/transit-data-model.md` first (tables, canonical joins, what the apps subscribe to). Cluj timetables are not in Tranzy: they come from the ctpcj.ro CSVs (`convex/ctp/`, scraped hourly).

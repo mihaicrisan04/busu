@@ -30,11 +30,12 @@ export const STATIC_JOBS = {
     maxRuntimeMinutes: 5,
     failureThreshold: 1,
   },
-  // scraped from ctpcj.ro, not Tranzy; timetables change rarely (seasonal)
+  // scraped from ctpcj.ro, not Tranzy; CTP publishes changes on the day they
+  // start, often mid-day, and swaps in short-lived holiday timetables
   "sync-schedules": {
-    cronspec: "0 4 * * 1",
+    cronspec: "52 * * * *",
     maxRuntimeMinutes: 15,
-    failureThreshold: 1,
+    failureThreshold: 2,
   },
 } as const;
 

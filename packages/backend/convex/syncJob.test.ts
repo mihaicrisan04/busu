@@ -665,6 +665,11 @@ describe("fetchSchedules", () => {
       return new Response(status === 200 ? csv : "", { status });
     };
 
+  const stored = (t: TestConvex) =>
+    t.run(async (ctx) =>
+      (await ctx.db.query("schedules").collect()).map((s) => s.serviceDay),
+    );
+
   test("weekday-only line with weekday baseline is accepted", async () => {
     const t = newTest();
     await seed(t, ["lv"]);
@@ -674,46 +679,48 @@ describe("fetchSchedules", () => {
     ).toMatchObject({ outcome: "accepted", count: 1 });
   });
 
-  test("a stored timetable that now 404s is degraded but still upserts the rest", async () => {
+  test("an unchanged timetable keeps its syncedAt", async () => {
+    const t = newTest();
+    await seed(t, []);
+    stubFetch(ctp({ lv: 200 }));
+    await t.action(internal.ctp.schedules.fetchSchedules, {});
+    const syncedAt = () =>
+      t.run(
+        async (ctx) => (await ctx.db.query("schedules").unique())?.syncedAt,
+      );
+    const first = await syncedAt();
+    vi.setSystemTime(Date.now() + 3_600_000);
+    await t.action(internal.ctp.schedules.fetchSchedules, {});
+    expect(await syncedAt()).toBe(first);
+  });
+
+  test("a timetable CTP drops is deleted once the next run confirms", async () => {
     const t = newTest();
     await seed(t, ["lv", "s"]);
     stubFetch(ctp({ lv: 200, s: 404 }));
     expect(
       await t.action(internal.ctp.schedules.fetchSchedules, {}),
-    ).toMatchObject({
-      outcome: "degraded",
-      reason: "1 stored timetables missing: M43:s",
-    });
-    const lv = await t.run((ctx) =>
-      ctx.db
-        .query("schedules")
-        .withIndex("by_short_name_service", (q) =>
-          q.eq("routeShortName", "M43").eq("serviceDay", "lv"),
-        )
-        .unique(),
-    );
-    expect(lv?.inDepartures).toEqual(["05:30"]);
+    ).toMatchObject({ outcome: "degraded" });
+    expect(await stored(t)).toEqual(["lv", "s"]);
+
+    vi.setSystemTime(Date.now() + 3_600_000);
+    expect(
+      await t.action(internal.ctp.schedules.fetchSchedules, {}),
+    ).toMatchObject({ outcome: "accepted", count: 1 });
+    expect(await stored(t)).toEqual(["lv"]);
   });
 
-  test("a stored timetable that fails is degraded", async () => {
+  test("a stored timetable that fails stays served and degrades the run", async () => {
     const t = newTest();
     await seed(t, ["lv", "s"]);
     stubFetch(ctp({ lv: 200, s: 503 }));
     expect(
       await t.action(internal.ctp.schedules.fetchSchedules, {}),
-    ).toMatchObject({ outcome: "degraded" });
-  });
-
-  test("the first scrape needs every fetch to succeed", async () => {
-    const t = newTest();
-    await seed(t, []);
-    stubFetch(ctp({ lv: 200, s: 503 }));
-    expect(
-      await t.action(internal.ctp.schedules.fetchSchedules, {}),
     ).toMatchObject({
       outcome: "degraded",
-      reason: "1 timetables failed on the first scrape",
+      reason: "1 timetables failed: M43:s",
     });
+    expect(await stored(t)).toEqual(["lv", "s"]);
   });
 
   test("no timetables at all is degraded", async () => {

@@ -45,9 +45,22 @@ export async function mirrorRows<T extends TableNames>(
   return counts;
 }
 
-function hasChanges(doc: object, row: object) {
+export function hasChanges(doc: object, row: object) {
   const current = doc as Record<string, unknown>;
-  return Object.entries(row).some(([k, value]) => current[k] !== value);
+  return Object.entries(row).some(
+    ([k, value]) => !sameValue(current[k], value),
+  );
+}
+
+// arrays (scraped departure lists) compare by content
+function sameValue(a: unknown, b: unknown) {
+  return (
+    a === b ||
+    (Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((item, i) => item === b[i]))
+  );
 }
 
 // A snapshot run deleting more than this share of stored rows is held whole

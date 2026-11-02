@@ -1,48 +1,52 @@
 import { v } from "convex/values";
-import { internalMutation, internalQuery } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { internalMutation } from "./_generated/server";
+import { hasChanges, mirrorSnapshot } from "./sync";
 import { scheduleValidator } from "./validators/schedule";
 
-// Upsert by (routeShortName, serviceDay) — re-scraping a line replaces its row
-// for that day in place.
+export const scheduleKey = ({
+  routeShortName,
+  serviceDay,
+}: Pick<Doc<"schedules">, "routeShortName" | "serviceDay">) =>
+  `${routeShortName}:${serviceDay}`;
+
+// Mirrors one scrape: `schedules` are the timetables CTP serves now, `kept`
+// the keys whose fetch failed this run, which stay as stored. Every other
+// stored timetable is gone from CTP and is deleted. `syncedAt` moves only when
+// a timetable's content changes.
 export const updateSchedules = internalMutation({
   args: {
     schedules: v.array(scheduleValidator),
+    kept: v.array(v.string()),
+    runStartedAt: v.number(),
   },
-  handler: async (ctx, { schedules }) => {
+  handler: async (ctx, { schedules, kept, runStartedAt }) => {
+    const existing = await ctx.db.query("schedules").collect();
+    const byKey = new Map(existing.map((doc) => [scheduleKey(doc), doc]));
+    const keptKeys = new Set(kept);
     const syncedAt = Date.now();
-    let inserted = 0;
-    let updated = 0;
 
-    for (const schedule of schedules) {
-      const existing = await ctx.db
-        .query("schedules")
-        .withIndex("by_short_name_service", (q) =>
-          q
-            .eq("routeShortName", schedule.routeShortName)
-            .eq("serviceDay", schedule.serviceDay),
-        )
-        .first();
+    const rows = [
+      ...existing
+        .filter((doc) => keptKeys.has(scheduleKey(doc)))
+        .map(({ _id, _creationTime, ...row }) => row),
+      ...schedules.map((schedule) => {
+        const doc = byKey.get(scheduleKey(schedule));
+        const unchanged = doc && !hasChanges(doc, schedule);
+        return { ...schedule, syncedAt: unchanged ? doc.syncedAt : syncedAt };
+      }),
+    ];
 
-      if (existing) {
-        await ctx.db.patch(existing._id, { ...schedule, syncedAt });
-        updated++;
-      } else {
-        await ctx.db.insert("schedules", { ...schedule, syncedAt });
-        inserted++;
-      }
-    }
-
-    console.log(`Schedules sync: ${inserted} inserted, ${updated} updated`);
-
-    return { inserted, updated };
+    const counts = await mirrorSnapshot(
+      ctx,
+      "sync-schedules",
+      runStartedAt,
+      "schedules",
+      existing,
+      rows,
+      scheduleKey,
+    );
+    console.log("Schedules sync:", counts);
+    return counts;
   },
-});
-
-// "<routeShortName>:<serviceDay>" for every stored timetable
-export const storedKeys = internalQuery({
-  args: {},
-  handler: async (ctx): Promise<string[]> =>
-    (await ctx.db.query("schedules").collect()).map(
-      (s) => `${s.routeShortName}:${s.serviceDay}`,
-    ),
 });

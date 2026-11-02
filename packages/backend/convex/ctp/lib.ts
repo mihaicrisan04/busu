@@ -24,15 +24,21 @@ export type ParsedSchedule = {
   outDepartures: string[]; // "HH:MM", departures from terminal B
 };
 
-const HEADER_KEYS = [
+const HEADER_KEYS = new Set([
   "route_long_name",
   "service_name",
   "service_start",
   "in_stop_name",
   "out_stop_name",
-] as const;
+]);
 
-const TIME_RE = /^\d{1,2}:\d{2}/;
+// the first H:MM in a cell; CTP marks runs with notes as "*07:20" or "07:20*"
+const TIME_RE = /\d{1,2}:\d{2}/;
+
+function departureTime(cell: string | undefined): string | null {
+  const match = cell?.match(TIME_RE);
+  return match ? match[0].padStart(5, "0") : null;
+}
 
 // some files CSV-quote header values ("Disp. Clabucet"), others don't
 function unquote(value: string): string {
@@ -41,43 +47,40 @@ function unquote(value: string): string {
     : value;
 }
 
-// The CSV is 5 `key,value` header lines then one `timeA,timeB` row per
-// departure. Columns are two INDEPENDENT per-terminal departure lists (paired
-// by row only incidentally), so we collect each column separately. Splits on
-// the first comma for headers (long names may contain commas) and ignores rows
-// without a valid HH:MM time.
+// The CSV is `key,value` header lines (some files skip one) then one
+// `timeA,timeB` row per departure. Columns are two INDEPENDENT per-terminal
+// departure lists (paired by row only incidentally), so we collect each column
+// separately. Headers split on the first comma (long names may contain
+// commas). A file whose rows hold no times ("Nu circula") parses with empty
+// departures; null means it isn't a timetable file at all.
 export function parseScheduleCsv(csv: string): ParsedSchedule | null {
-  const lines = csv
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
-  if (lines.length < HEADER_KEYS.length + 1) return null;
-
   const header: Record<string, string> = {};
-  for (let i = 0; i < HEADER_KEYS.length; i++) {
-    const comma = lines[i].indexOf(",");
-    if (comma === -1) return null;
-    header[lines[i].slice(0, comma).trim()] = unquote(
-      lines[i].slice(comma + 1).trim(),
-    );
-  }
-  if (!HEADER_KEYS.every((k) => k in header)) return null;
-
   const inDepartures: string[] = [];
   const outDepartures: string[] = [];
-  for (let i = HEADER_KEYS.length; i < lines.length; i++) {
-    const [a, b] = lines[i].split(",").map((c) => c.trim());
-    if (a && TIME_RE.test(a)) inDepartures.push(a.slice(0, 5));
-    if (b && TIME_RE.test(b)) outDepartures.push(b.slice(0, 5));
-  }
-  if (inDepartures.length === 0 && outDepartures.length === 0) return null;
 
+  for (const line of csv.split(/\r?\n/).map((l) => l.trim())) {
+    const comma = line.indexOf(",");
+    const key = line.slice(0, comma).trim();
+    if (comma !== -1 && HEADER_KEYS.has(key)) {
+      header[key] = unquote(line.slice(comma + 1).trim());
+      continue;
+    }
+    const [a, b] = line.split(",");
+    const inTime = departureTime(a);
+    const outTime = departureTime(b);
+    if (inTime) inDepartures.push(inTime);
+    if (outTime) outDepartures.push(outTime);
+  }
+  if (!("route_long_name" in header && "service_name" in header)) return null;
+
+  // a missing terminal falls back to its half of "Terminal A - Terminal B"
+  const [longIn = "", longOut = ""] = header.route_long_name.split(" - ");
   return {
     routeLongName: header.route_long_name,
     serviceName: header.service_name,
-    serviceStart: header.service_start,
-    inStopName: header.in_stop_name,
-    outStopName: header.out_stop_name,
+    serviceStart: header.service_start ?? "",
+    inStopName: header.in_stop_name ?? longIn.trim(),
+    outStopName: header.out_stop_name ?? longOut.trim(),
     inDepartures,
     outDepartures,
   };
@@ -85,15 +88,15 @@ export function parseScheduleCsv(csv: string): ParsedSchedule | null {
 
 export type ScheduleFetch =
   | { kind: "ok"; schedule: ParsedSchedule }
-  | { kind: "notFound" }
+  | { kind: "noTimetable" }
   | { kind: "failed"; reason: string };
 
 // covers headers and body: the signal also aborts res.text()
 const FETCH_TIMEOUT_MS = 15_000;
 
-// Fetch + parse one (line, day) CSV. A 404 means the line has no file for that
-// service day (common for weekend files); anything else that isn't a parsable
-// timetable is a failure the caller has to weigh.
+// Fetch + parse one (line, day) CSV. A 404 or a file without times is CTP
+// saying the line doesn't run that day (common for weekend files); anything
+// else that isn't a parsable timetable is a failure the caller has to weigh.
 export async function fetchSchedule(
   code: string,
   day: ServiceDay,
@@ -102,12 +105,13 @@ export async function fetchSchedule(
     const res = await fetch(scheduleCsvUrl(code, day), {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
-    if (res.status === 404) return { kind: "notFound" };
+    if (res.status === 404) return { kind: "noTimetable" };
     if (!res.ok) return { kind: "failed", reason: `HTTP ${res.status}` };
     const schedule = parseScheduleCsv(await res.text());
-    return schedule
+    if (!schedule) return { kind: "failed", reason: "unparsable CSV" };
+    return schedule.inDepartures.length + schedule.outDepartures.length > 0
       ? { kind: "ok", schedule }
-      : { kind: "failed", reason: "unparsable CSV" };
+      : { kind: "noTimetable" };
   } catch (error) {
     return { kind: "failed", reason: String(error) };
   }
