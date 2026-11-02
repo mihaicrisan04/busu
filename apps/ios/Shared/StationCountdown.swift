@@ -2,7 +2,7 @@ import Foundation
 
 /// The station widget's rows: the next bus of each line, soonest first, counted
 /// down from one fetch.
-enum StationBoard {
+enum StationCountdown {
     struct Arrival: Equatable {
         let line: String
         let routeType: Int
