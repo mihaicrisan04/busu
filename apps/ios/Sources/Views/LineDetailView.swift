@@ -12,15 +12,19 @@ final class LineDetailViewModel: ObservableObject {
     @Published var isLoading = true
 
     private let details = SharedLoad()
+    private var hasFreshSchedule = false
 
     /// Runs on appear and on every recovery; reruns until one pass loads the
     /// bundle, every direction's stops, the timetable and the connections.
     func load(selection: RouteSelection, repository: TransitDataRepository) async {
         await details.run { [self] in
+            let needsSchedule = !hasFreshSchedule
+            async let scheduleLoad = needsSchedule
+                ? repository.fetchRouteSchedule(routeShortName: selection.shortName)
+                : nil
             if self.schedule.isEmpty {
                 self.schedule = await repository.cachedRouteSchedule(routeShortName: selection.shortName)
             }
-            async let scheduleLoad = repository.fetchRouteSchedule(routeShortName: selection.shortName)
             let bundle = await repository.fetchRouteBundle(
                 routeId: selection.routeId,
                 tripId: selection.tripId,
@@ -35,6 +39,7 @@ final class LineDetailViewModel: ObservableObject {
             }
             if let schedule {
                 self.schedule = schedule
+                hasFreshSchedule = true
             }
             isLoading = false
             guard let bundle else { return false }
@@ -51,7 +56,7 @@ final class LineDetailViewModel: ObservableObject {
             guard let connections = await repository.fetchStopRoutes(stopIds: Array(stopIds)) else { return false }
             stopRoutes = connections
             let hasEveryDirection = Set(bundle.trips.map(\.directionId)).isSubset(of: directionStops.keys)
-            return schedule != nil && hasEveryDirection
+            return hasFreshSchedule && hasEveryDirection
         }
     }
 }
