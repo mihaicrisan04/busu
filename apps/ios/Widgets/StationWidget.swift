@@ -17,7 +17,7 @@ struct StationEntry: TimelineEntry {
     let date: Date
     /// Nil until a station is picked.
     let station: String?
-    let rows: [StationBoard.Row]
+    let rows: [StationCountdown.Row]
 }
 
 /// Fetches the station's arrivals on every reload and counts them down one
@@ -55,13 +55,13 @@ struct StationProvider: AppIntentTimelineProvider {
         }
         let arrivals = await fetch(stopId: station.id)
         let now = Date()
-        let entries = StationBoard.entryDates(arrivals, from: now).map {
-            StationEntry(date: $0, station: station.name, rows: StationBoard.rows(arrivals, at: $0))
+        let entries = StationCountdown.entryDates(arrivals, from: now).map {
+            StationEntry(date: $0, station: station.name, rows: StationCountdown.rows(arrivals, at: $0))
         }
         return Timeline(entries: entries, policy: .after(now.addingTimeInterval(Self.reload)))
     }
 
-    private func fetch(stopId: Int) async -> [StationBoard.Arrival] {
+    private func fetch(stopId: Int) async -> [StationCountdown.Arrival] {
         var arrivals = await query(stopId: stopId)
         if arrivals?.isEmpty == true {
             _ = try? await ConvexHTTP.call(.mutation, "activity:heartbeat", as: String.self)

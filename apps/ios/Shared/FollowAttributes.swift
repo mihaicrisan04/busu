@@ -20,7 +20,7 @@ struct FollowAttributes: ActivityAttributes {
 
         /// Whole minutes left, rounded like the app's arrival list.
         func minutes(at date: Date) -> Int {
-            StationBoard.minutes(until: arrival, from: date)
+            StationCountdown.minutes(until: arrival, from: date)
         }
 
         /// The moment the minutes reach zero, after which the bus reads "now"

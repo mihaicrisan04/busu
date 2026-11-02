@@ -2,15 +2,15 @@ import Foundation
 import Testing
 @testable import Busu
 
-struct StationBoardTests {
+struct StationCountdownTests {
     private let start = Date(timeIntervalSinceReferenceDate: 0)
 
-    private func arrival(_ line: String, in minutes: Double) -> StationBoard.Arrival {
-        StationBoard.Arrival(line: line, routeType: 3, arrival: start.addingTimeInterval(minutes * 60))
+    private func arrival(_ line: String, in minutes: Double) -> StationCountdown.Arrival {
+        StationCountdown.Arrival(line: line, routeType: 3, arrival: start.addingTimeInterval(minutes * 60))
     }
 
-    private func rows(_ arrivals: [StationBoard.Arrival], after minutes: Double) -> [String] {
-        StationBoard.rows(arrivals, at: start.addingTimeInterval(minutes * 60)).map { "\($0.line) \($0.minutes)" }
+    private func rows(_ arrivals: [StationCountdown.Arrival], after minutes: Double) -> [String] {
+        StationCountdown.rows(arrivals, at: start.addingTimeInterval(minutes * 60)).map { "\($0.line) \($0.minutes)" }
     }
 
     @Test func showsTheNextBusOfEachLineSoonestFirst() {
@@ -31,14 +31,14 @@ struct StationBoardTests {
     }
 
     @Test func entriesRunOneMinuteApartUntilTheLastBusLeaves() {
-        let dates = StationBoard.entryDates([arrival("25", in: 3)], from: start)
+        let dates = StationCountdown.entryDates([arrival("25", in: 3)], from: start)
         #expect(dates.count == 5)
         #expect(dates[1].timeIntervalSince(dates[0]) == 60)
-        #expect(StationBoard.rows([arrival("25", in: 3)], at: dates.last!).isEmpty)
+        #expect(StationCountdown.rows([arrival("25", in: 3)], at: dates.last!).isEmpty)
     }
 
     @Test func noArrivalsIsOneEmptyEntry() {
-        #expect(StationBoard.entryDates([], from: start) == [start])
+        #expect(StationCountdown.entryDates([], from: start) == [start])
     }
 
     @Test func followedBusIsDueOnceItsMinutesRoundToZero() {
