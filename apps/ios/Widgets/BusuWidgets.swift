@@ -8,6 +8,8 @@ struct BusuWidgets: WidgetBundle {
         LineWidget()
         TwoLinesWidget()
         FourLinesWidget()
+        StationWidget()
+        FollowLiveActivity()
     }
 }
 

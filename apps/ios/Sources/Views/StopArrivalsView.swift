@@ -32,6 +32,7 @@ struct StopArrivalsView: View {
                 } else {
                     ForEach(model.arrivals) { arrival in
                         ArrivalRow(arrival: arrival) { onSelect(arrival) }
+                            .followable(arrival: arrival, stopId: stopId, stopName: repository.stopName(stopId))
                     }
                     estimateNote
                 }
