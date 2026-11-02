@@ -64,7 +64,8 @@ identity rules are in the canonical `docs/design.md`.
 | `litCard` surface | `Extensions/DesignSystem.swift` | Section surfaces in sheets (see Colour & surfaces above). |
 | `BuyTicketsSection` | `Views/Components/BuyTicketsSection.swift` | Hero ticket shortcuts atop the route sheet (SMS 7479 + 24pay tiles, brand-coloured borders). |
 | `StopsSection` + timeline | `Views/Components/StopsSection.swift`, `Views/StopsView.swift` | Transit-style stops rail (thick coloured rail, white dots, connecting-route chips). |
-| `TimetableView` | `Views/TimetableView.swift` | Day-tabbed hour/minutes grid; full day, past dimmed, next highlighted. |
+| `TimetableView` | `Views/TimetableView.swift` | The route sheet's timetable: title row with the line's tinted circle actions (swap, map, favourite), the departure wheel, then the day-tabbed hour/minutes grid for the selected direction; full day, past dimmed, next highlighted. |
+| `DepartureWheel` | `Views/Components/DepartureWheel.swift` | Today's departures as snapping wheels, one column per direction, under one shared band that settles on the next departure. Tapping a column selects its direction. |
 | `LeadInSubtitle` | `Views/Components/LeadInSubtitle.swift` | "The next [chip] leaves at:" section lead-ins. |
 | `DialPad` / `DialKey` | `Views/DialPad.swift` | Phone-style line keypad: bare 26pt glyphs on the page in 52pt cells, a `systemFill` tile only while pressed, function glyphs secondary. |
 | `StatusView` | `Views/Components/StatusView.swift` | Every empty/error state: stamped tone-on-tone illustration (`StatusIllustration` slots: `status-<set>-<slot>` asset, SF Symbol fallback) + title, message, action; `.compact` for in-list hints. Each state has a constructor (`.offline`, `.asleep`, `.noArrivals`, `.noMatch`, `.noFavorites`, `.noTimetable`, `.noDepartures`, `.dayOff`) — use it, never inline the copy. |

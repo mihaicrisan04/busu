@@ -843,17 +843,6 @@
     "Hold loading" : {
       "shouldTranslate" : false
     },
-    "Hour" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ora"
-          }
-        }
-      }
-    },
     "How I remind you" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1082,17 +1071,6 @@
     "Metres per point, metres across and whether buses cluster, under the settings button." : {
       "shouldTranslate" : false
     },
-    "Minutes" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minute"
-          }
-        }
-      }
-    },
     "Mon–Fri" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1122,16 +1100,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noutăți"
-          }
-        }
-      }
-    },
-    "Next bus" : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Următorul bus"
           }
         }
       }
@@ -1508,16 +1476,6 @@
         }
       }
     },
-    "Scroll to the next departure" : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Derulează la următoarea plecare"
-          }
-        }
-      }
-    },
     "Search" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1841,17 +1799,6 @@
     "The map pill, its buses and the station sheets follow it." : {
       "shouldTranslate" : false
     },
-    "The next" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Următorul"
-          }
-        }
-      }
-    },
     "The whole app turns green, or stays purple, whatever the day." : {
       "shouldTranslate" : false
     },
@@ -2125,17 +2072,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "în"
-          }
-        }
-      }
-    },
-    "leaves at:" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "pleacă la:"
           }
         }
       }

@@ -17,16 +17,15 @@ final class ScrollMetrics: ObservableObject {
     @Published var top: CGFloat = 0
 }
 
-/// How far the route sheet has risen off its peek detent, as two 0…1
-/// progresses: the bottom fade's, then the floating toolbar's. Observable on
-/// purpose: only those two read it, so a drag doesn't re-render the sheet.
-/// `isCompact` flips once, when the sheet is too short for its full header.
-/// A drag reports the height every frame and the progresses follow it as is;
-/// a release reports one jump to the detent, and that step is animated.
+/// How far the route sheet has risen off its peek detent, as the bottom
+/// fade's 0…1 progress. Observable on purpose: only the fade reads it, so a
+/// drag doesn't re-render the sheet. `isCompact` flips once, when the sheet is
+/// too short for its full header. A drag reports the height every frame and
+/// the progress follows it as is; a release reports one jump to the detent,
+/// and that step is animated.
 @MainActor @Observable
 final class SheetRise {
     private(set) var fade: Double = 1
-    private(set) var toolbar: Double = 1
     private(set) var isCompact = false
     @ObservationIgnored private var lastHeight: CGFloat = .infinity
     /// A height change bigger than a drag frame can produce: a snap.
@@ -41,14 +40,11 @@ final class SheetRise {
     }
 
     @ObservationIgnored private let fadeRise: ClosedRange<CGFloat>
-    @ObservationIgnored private let toolbarRise: ClosedRange<CGFloat>
     @ObservationIgnored private let compactBelow: CGFloat
 
-    /// The ranges are points risen above the peek; `compactBelow` is a sheet
-    /// height.
-    init(fade: ClosedRange<CGFloat>, toolbar: ClosedRange<CGFloat>, compactBelow: CGFloat) {
+    /// `fade` is points risen above the peek; `compactBelow` is a sheet height.
+    init(fade: ClosedRange<CGFloat>, compactBelow: CGFloat) {
         fadeRise = fade
-        toolbarRise = toolbar
         self.compactBelow = compactBelow
     }
 
@@ -68,13 +64,9 @@ final class SheetRise {
     private func apply() {
         let rise = height - peek
         let fade = Self.progress(rise, through: fadeRise)
-        let toolbar = Self.progress(rise, through: toolbarRise)
         let compact = height < compactBelow
         if fade != self.fade {
             self.fade = fade
-        }
-        if toolbar != self.toolbar {
-            self.toolbar = toolbar
         }
         if compact != isCompact {
             isCompact = compact
@@ -88,8 +80,8 @@ final class SheetRise {
 
 /// Shared detail sheet for a line — presented from the map (bus tap) and from the
 /// schedules tab (route tap). Shows one direction at a time; a route view flips
-/// directions via the title menu or the timetable's swap button (both directions
-/// are preloaded, so it's instant).
+/// directions via the title menu, the timetable's swap button or its wheel
+/// (both directions are preloaded, so it's instant).
 /// Tapping a stop replaces the sheet content with that stop's detail in place (and
 /// selects it on the map).
 struct RouteSheet: View {
@@ -132,9 +124,7 @@ struct RouteSheet: View {
     @State private var selectedStop: PlainStopWithTime?
     @State private var currentDirection: Int
     @State private var timetableDay: ServiceDay = .current
-    @State private var rise = SheetRise(
-        fade: Self.fadeRise, toolbar: Self.toolbarRise, compactBelow: Self.steadyShapeMinHeight
-    )
+    @State private var rise = SheetRise(fade: Self.fadeRise, compactBelow: Self.steadyShapeMinHeight)
     @State private var headerHeight: CGFloat = 0
     @State private var ticketsHeight: CGFloat = 0
     @State private var bottomInset: CGFloat = 0
@@ -208,7 +198,6 @@ struct RouteSheet: View {
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             } else {
                 routeContent
-                    .id(displayDirection) // crossfade the whole view on a direction change
                     .transition(.opacity)
             }
         }
@@ -254,39 +243,34 @@ struct RouteSheet: View {
     }
 
     private var routeContent: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(spacing: DS.Space.l) {
-                    sections
-                    lastUpdatedFooter
-                }
-                .padding(.top, DS.Space.s)
-                .padding(.bottom, Self.toolbarClearance)
-                .coordinateSpace(name: Self.contentSpace)
+        ScrollView {
+            VStack(spacing: DS.Space.l) {
+                sections
+                lastUpdatedFooter
             }
-            // live scroll position for the sticky timetable header: the visible
-            // top edge (below the nav bar) in content coordinates, straight from
-            // the scroll view — geometry-reader pin math went stale on rebuilds
-            .onScrollGeometryChange(for: CGFloat.self) { geo in
-                geo.contentOffset.y + geo.contentInsets.top
-            } action: { _, top in
-                scrollMetrics.top = top
-            }
-            // the header's hairline — a Bool so this only fires on the flip
-            .onScrollGeometryChange(for: Bool.self) { geo in
-                geo.contentOffset.y + geo.contentInsets.top > 0
-            } action: { _, isScrolled in
-                scrolled = isScrolled
-            }
-            // rows dissolve under the floating bar instead of running hard into
-            // it; the peek drops the fade only when it ends at the ticket tiles
-            .modifier(RisingFade(
-                rise: rise, height: Self.toolbarFade, overhang: bottomInset, liftsAtPeek: showBuyTickets
-            ))
-            .overlay(alignment: .bottom) {
-                RisingToolbar(rise: rise) { bottomToolbar(proxy) }
-            }
+            .padding(.top, DS.Space.s)
+            .padding(.bottom, Self.bottomFade + DS.Space.s)
+            .coordinateSpace(name: Self.contentSpace)
         }
+        // live scroll position for the sticky timetable header: the visible
+        // top edge (below the nav bar) in content coordinates, straight from
+        // the scroll view — geometry-reader pin math went stale on rebuilds
+        .onScrollGeometryChange(for: CGFloat.self) { geo in
+            geo.contentOffset.y + geo.contentInsets.top
+        } action: { _, top in
+            scrollMetrics.top = top
+        }
+        // the header's hairline — a Bool so this only fires on the flip
+        .onScrollGeometryChange(for: Bool.self) { geo in
+            geo.contentOffset.y + geo.contentInsets.top > 0
+        } action: { _, isScrolled in
+            scrolled = isScrolled
+        }
+        // rows dissolve into the sheet's bottom edge; the peek drops the fade
+        // only when it ends at the ticket tiles
+        .modifier(RisingFade(
+            rise: rise, height: Self.bottomFade, overhang: bottomInset, liftsAtPeek: showBuyTickets
+        ))
     }
 
     /// Coordinate space of the scroll *content* — positions measured in it are
@@ -306,26 +290,23 @@ struct RouteSheet: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { ticketsHeight = $0 }
         }
         timetableSection(dir)
-        stopsSection(dir)
-            .padding(.horizontal)
+        // crossfades on a direction flip, overlapping rather than stacking
+        ZStack(alignment: .top) {
+            stopsSection(dir)
+                .id(dir)
+                .transition(.opacity)
+        }
+        .padding(.horizontal)
     }
 
-    // MARK: - Bottom toolbar (glass icon group · solid "Next bus")
+    // MARK: - Peek
 
-    private static let toolbarHeight: CGFloat = 44
     /// Height of the bottom dissolve, measured from the sheet's bottom edge.
-    private static let toolbarFade = StopArrivalsView.bottomFade
-    /// Content padding so the last rows can scroll clear of the bar and its fade.
-    private static let toolbarClearance: CGFloat = toolbarFade + DS.Space.s
-    /// The toolbar's footprint: its height and the padding under it.
-    private static let toolbarFootprint: CGFloat = toolbarHeight + DS.Space.l
+    private static let bottomFade = StopArrivalsView.bottomFade
     /// The fade is in within the first few points of rise off the peek: what
     /// enters under the ticket tiles must already be dissolving, and a longer
     /// ramp let the next section flash lit before it dimmed.
     private static let fadeRise: ClosedRange<CGFloat> = 0 ... DS.Space.xs
-    /// The toolbar follows once the sheet has risen enough to fit it under the
-    /// ticket tiles, and is fully in one toolbar height later.
-    private static let toolbarRise: ClosedRange<CGFloat> = toolbarFootprint ... toolbarFootprint + toolbarHeight
     /// Between about 110 and 75 points iOS 26 re-shapes a sheet as it shrinks:
     /// first edge-attached, then a floating pill 28 points in from every edge.
     /// A peek with content stays above the band; the header-only peek sits
@@ -346,84 +327,9 @@ struct RouteSheet: View {
         return max((content + DS.Space.l - bottomInset).rounded(.up), Self.steadyShapeMinHeight)
     }
 
-    /// Floats above the content Flighty-style at the medium and large detents:
-    /// the secondary actions as monochrome icons on one glass capsule, the one
-    /// primary action ("Next bus" — scrolls to the timetable, which highlights
-    /// the next departure) as a solid line-coloured capsule. The header stays
-    /// identity-only.
-    private func bottomToolbar(_ proxy: ScrollViewProxy) -> some View {
-        TimelineView(.everyMinute) { context in
-            GlassRow(spacing: DS.Space.m) {
-                HStack(spacing: DS.Space.m) {
-                    if swapDirection != nil || mapAction != nil {
-                        iconGroup
-                    }
-                    Spacer(minLength: 0)
-                    if hasNextBus(at: context.date) {
-                        nextBusButton(proxy)
-                    }
-                }
-            }
-        }
-        .padding(.horizontal)
-        .padding(.bottom, DS.Space.l)
-    }
-
-    /// Only when there is a next bus to land on: a departure still to come today
-    /// in this direction, or the live bus the sheet was opened for.
-    private func hasNextBus(at date: Date) -> Bool {
-        isLiveBus || nextDepartureToday(at: date) != nil
-    }
-
-    private func nextBusButton(_ proxy: ScrollViewProxy) -> some View {
-        Button {
-            scrollToNextDeparture(proxy)
-        } label: {
-            Label("Next bus", systemImage: "clock.fill")
-                .font(.headline)
-                .foregroundStyle(.white)
-                .padding(.horizontal, DS.Space.l)
-                .frame(height: Self.toolbarHeight)
-                .background(selection.color, in: .capsule)
-        }
-        .buttonStyle(PressScaleStyle())
-        .accessibilityLabel("Scroll to the next departure")
-    }
-
     /// "View on map" — only off the map, and only when the host can show it.
     private var mapAction: (() -> Void)? {
         source == .map ? nil : onShowMap
-    }
-
-    /// Direction swap and map jump, each when it applies. The favourite star
-    /// lives on the timetable's title row.
-    private var iconGroup: some View {
-        HStack(spacing: 0) {
-            if let swapDirection {
-                toolbarIcon("arrow.up.arrow.down", "Swap direction", action: swapDirection)
-            }
-            if let mapAction {
-                toolbarIcon("map.fill", "View on map", action: mapAction)
-            }
-        }
-        .padding(.horizontal, DS.Space.xs)
-        .modifier(GlassCapsule())
-    }
-
-    private func toolbarIcon(
-        _ systemImage: String,
-        _ label: LocalizedStringKey,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.primary)
-                .frame(width: Self.toolbarHeight, height: Self.toolbarHeight)
-                .contentShape(.rect)
-        }
-        .buttonStyle(PressScaleStyle())
-        .accessibilityLabel(label)
     }
 
     // MARK: - Direction flip (tap the title → glass menu of the two directions)
@@ -650,33 +556,11 @@ struct RouteSheet: View {
 
     // MARK: - Timetable
 
-    /// Scroll anchor for the timetable section as a whole — the "Next bus"
-    /// fallback when today has no departures left.
-    private let timetableAnchor = "timetable"
-
-    /// "Next bus" tap: land the timetable on today's next departure — flip the
-    /// day tab back to today first, then centre the hour row holding it (the
-    /// row TimetableView highlights). Falls back to the section top when
-    /// today's service is done.
-    private func scrollToNextDeparture(_ proxy: ScrollViewProxy) {
-        timetableDay = .current
-        let hour = nextDepartureToday(at: .now)?.hour
-        Task { @MainActor in
-            withAnimation(DS.Motion.snappy) {
-                if let hour {
-                    proxy.scrollTo(TimetableView.hourAnchor(hour), anchor: .center)
-                } else {
-                    proxy.scrollTo(timetableAnchor, anchor: .top)
-                }
-            }
-        }
-    }
-
-    private func nextDepartureToday(at date: Date) -> Departure? {
-        schedule
-            .first { $0.serviceDay == ServiceDay.current.rawValue }?
-            .departures(directionId: displayDirection)
-            .first { $0.minutesOfDay >= date.minutesOfDay }
+    /// The wheel's columns: every direction for a route view, just its own
+    /// for a live bus.
+    private var timetableDirections: [TimetableDirection] {
+        let dirs = isLiveBus || allDirections.isEmpty ? [displayDirection] : allDirections
+        return dirs.map { TimetableDirection(id: $0, destination: directionEndpoints($0)?.destination ?? headsign($0)) }
     }
 
     private func timetableSection(_ dir: Int) -> some View {
@@ -684,15 +568,16 @@ struct RouteSheet: View {
             schedule: schedule,
             isLoading: isLoading,
             directionId: dir,
+            directions: timetableDirections,
             shortName: selection.shortName,
-            routeType: selection.routeType,
             color: selection.color,
             day: $timetableDay,
             scrollMetrics: scrollMetrics,
             isFavorite: isFavorite,
-            onToggleFavorite: onToggleFavorite
+            onToggleFavorite: onToggleFavorite,
+            onSelectDirection: { directionSelection.wrappedValue = $0 },
+            onShowMap: mapAction
         )
-        .id(timetableAnchor)
     }
 
     /// Where this direction boards and terminates — the first/last stop of the
@@ -708,13 +593,6 @@ struct RouteSheet: View {
         return dir == 1
             ? (row.outStopName, row.inStopName)
             : (row.inStopName, row.outStopName)
-    }
-
-    /// The floating "Direction" button's action — same flip as the title menu;
-    /// nil (button hidden) for a live bus or a single-direction route.
-    private var swapDirection: (() -> Void)? {
-        guard !isLiveBus, let other = otherDirection else { return nil }
-        return { directionSelection.wrappedValue = other }
     }
 
     // MARK: - Last updated footer
@@ -750,23 +628,5 @@ private struct RisingFade: ViewModifier {
 
     func body(content: Content) -> some View {
         content.bottomFade(height, overhang: overhang, strength: liftsAtPeek ? rise.fade : 1)
-    }
-}
-
-/// The floating toolbar, faded and lifted in with the sheet's rise; out of the
-/// way (no taps, no VoiceOver) at the peek.
-private struct RisingToolbar<Content: View>: View {
-    let rise: SheetRise
-    @ViewBuilder let content: Content
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let progress = rise.toolbar
-        content
-            .opacity(progress)
-            .offset(y: reduceMotion ? 0 : (1 - progress) * DS.Space.m)
-            .allowsHitTesting(progress > 0.5)
-            .accessibilityHidden(progress == 0)
     }
 }
