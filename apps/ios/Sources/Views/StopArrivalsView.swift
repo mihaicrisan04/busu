@@ -34,6 +34,7 @@ struct StopArrivalsView: View {
                 } else {
                     ForEach(model.lines) { line in
                         StationLineRow(line: line, onSelect: onSelect)
+                            .followable(arrival: line.arrival, stopId: stopId, stopName: repository.stopName(stopId))
                     }
                     estimateNote
                 }
