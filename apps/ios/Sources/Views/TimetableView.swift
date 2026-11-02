@@ -1,38 +1,40 @@
 import SwiftUI
 
-/// Full day timetable for a line + direction — an old-school printed-style table:
-/// a native segmented day switcher (Mon–Fri / Sat / Sun) over a bordered grid with
-/// a shaded hour column on the left and that hour's minutes on the right. Not
-/// internally scrollable — it lays out inline and grows the page. Today's tab
-/// shows the full day: passed departures dimmed, the next one highlighted. The
-/// title row always renders (it carries the favourite star); a line with no
-/// published timetable gets a calm note in place of the switcher and grid.
+/// The line's timetable: a title row carrying the line's actions, today's
+/// departure wheel for every direction, then a native segmented day switcher
+/// (Mon–Fri / Sat / Sun) over an old-school printed-style grid for the selected
+/// direction — a shaded hour column on the left and that hour's minutes on the
+/// right. Not internally scrollable — it lays out inline and grows the page.
+/// Today's tab shows the full day: passed departures dimmed, the next one
+/// highlighted. The title row always renders; a line with no published
+/// timetable gets a calm note in place of the wheel, switcher and grid.
 struct TimetableView: View {
     let schedule: [PlainSchedule]
     let isLoading: Bool
     let directionId: Int
+    /// The directions the wheel offers, in column order — just the bus's own
+    /// for a live bus.
+    let directions: [TimetableDirection]
     let shortName: String
-    let routeType: Int
     let color: Color
-    /// Owned by the sheet so the picked day survives a direction flip (the flip
-    /// rebuilds this view's identity).
+    /// Owned by the sheet so the picked day survives a direction flip.
     @Binding var day: ServiceDay
     /// Live scroll position from the host sheet — drives the sticky column
     /// header. Nil (previews, other hosts) renders the header in place.
     var scrollMetrics: ScrollMetrics?
     let isFavorite: Bool
     let onToggleFavorite: () -> Void
+    /// The swap button, a wheel column and the sheet's title menu all pick the
+    /// direction through here.
+    var onSelectDirection: (Int) -> Void = { _ in }
+    /// "View on map", when the host can show it.
+    var onShowMap: (() -> Void)?
     /// Every minute sits in the same fixed cell — wide enough for the next-departure
     /// pill — so the minutes line up in columns down the table and the pill never
     /// reaches into a neighbour.
     @ScaledMetric(relativeTo: .callout) private var minuteCellWidth: CGFloat = 32
+    @ScaledMetric(relativeTo: .headline) private var actionGlyph: CGFloat = 20
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// Scroll-anchor id for an hour row — the host's "Next bus" button targets
-    /// the row holding the next departure.
-    static func hourAnchor(_ hour: Int) -> String {
-        "timetable-hour-\(hour)"
-    }
 
     private func row(_ day: ServiceDay) -> PlainSchedule? {
         schedule.first { $0.serviceDay == day.rawValue }
@@ -42,6 +44,10 @@ struct TimetableView: View {
         schedule.isEmpty && !isLoading
     }
 
+    private var otherDirection: Int? {
+        directions.first { $0.id != directionId }?.id
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.card) {
             titleRow
@@ -49,6 +55,8 @@ struct TimetableView: View {
             if hasNoTimetable {
                 noTimetable
             } else if !schedule.isEmpty {
+                wheel
+                    .padding(.horizontal)
                 Picker("Service day", selection: $day) {
                     ForEach(ServiceDay.allCases) { day in
                         Text(day.shortLabel).tag(day)
@@ -56,41 +64,94 @@ struct TimetableView: View {
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
-                content
-                    // a refreshed timetable rolls its changed minutes into place
-                    .animation(reduceMotion ? nil : DS.Motion.snappy, value: schedule)
+                // crossfades on a direction flip; the wheel above stays put
+                ZStack(alignment: .top) {
+                    content
+                        .id(directionId)
+                        .transition(.opacity)
+                }
+                // a refreshed timetable rolls its changed minutes into place
+                .animation(reduceMotion ? nil : DS.Motion.snappy, value: schedule)
             }
         }
     }
 
     private var titleRow: some View {
         HStack(spacing: DS.Space.s) {
-            VStack(alignment: .leading, spacing: DS.Space.xs) {
-                Text("Timetable")
-                    .dsSectionTitle()
-                if !hasNoTimetable {
-                    leadIn
+            Text("Timetable")
+                .dsSectionTitle()
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let otherDirection {
+                actionButton("Swap direction") {
+                    onSelectDirection(otherDirection)
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down")
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            FavoriteStarButton(isFavorite: isFavorite, action: onToggleFavorite)
+            if let onShowMap {
+                actionButton("View on map", action: onShowMap) {
+                    Image(systemName: "map.fill")
+                }
+            }
+            actionButton(isFavorite ? "Remove favourite" : "Add favourite", action: onToggleFavorite) {
+                favoriteStar
+            }
+            .sensoryFeedback(.selection, trigger: isFavorite)
+            .animation(DS.Motion.snappy, value: isFavorite)
         }
+    }
+
+    private func actionButton(
+        _ label: LocalizedStringKey,
+        action: @escaping () -> Void,
+        @ViewBuilder label glyph: () -> some View
+    ) -> some View {
+        Button(action: action) {
+            glyph()
+                .frame(width: actionGlyph, height: actionGlyph)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.circle)
+        .tint(color)
+        .font(.headline)
+        .accessibilityLabel(label)
+    }
+
+    /// Filled yellow once the line is a favourite, an outline in the line
+    /// colour before.
+    @ViewBuilder
+    private var favoriteStar: some View {
+        if isFavorite {
+            RoundedStar()
+                .fill(Color.yellow)
+                .transition(.scale(scale: 0.8).combined(with: .opacity))
+        } else {
+            RoundedStar()
+                .stroke(color, style: StrokeStyle(lineWidth: 1.75, lineJoin: .round))
+                .padding(1)
+                .transition(.opacity)
+        }
+    }
+
+    private var wheel: some View {
+        let today = row(.current)
+        return DepartureWheel(
+            columns: directions.map { direction in
+                DepartureWheel.Column(
+                    direction: direction,
+                    departures: today?.departures(directionId: direction.id) ?? []
+                )
+            },
+            selected: directionId,
+            color: color,
+            onSelect: onSelectDirection
+        )
     }
 
     /// Lines without a scraped timetable (school, metropolitan, a few urban
     /// ones) still run live — say so instead of leaving the section blank.
     private var noTimetable: some View {
         StatusView.noTimetable
-    }
-
-    /// "The next ⟨line⟩ leaves at:" — the direction strip above already says
-    /// where from and to, so the lead-in stays a short single line.
-    private var leadIn: some View {
-        LeadInSubtitle {
-            Text("The next")
-            LineChip(shortName: shortName, color: color, routeType: routeType)
-            Text("leaves at:")
-        }
     }
 
     private struct StickyHeader<Header: View>: View {
@@ -146,7 +207,6 @@ struct TimetableView: View {
                         now: now,
                         nextId: nextId
                     )
-                    .id(Self.hourAnchor(group.key))
                 }
                 hairline
             }
@@ -183,22 +243,20 @@ struct TimetableView: View {
         }
     }
 
-    /// "Hour | Minutes" legend row — the table reads as hour on the left, that
-    /// hour's departure minutes on the right, which isn't obvious without it.
+    /// Where the table's direction is headed, pinned over the grid.
     private var columnHeader: some View {
-        HStack(spacing: 0) {
-            Text("Hour")
-                .frame(width: hourColumnWidth)
-            Rectangle().fill(color.opacity(0.2)).frame(width: 1)
-            Text("Minutes")
-                .padding(.horizontal, DS.Space.card)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .font(.caption2.weight(.semibold))
-        .textCase(.uppercase)
-        .foregroundStyle(.secondary)
-        .frame(height: headerHeight)
-        .fixedSize(horizontal: false, vertical: true)
+        Text(verbatim: "→ \(destination)")
+            .font(.caption.weight(.semibold))
+            .textCase(.uppercase)
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .padding(.horizontal)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: headerHeight)
+    }
+
+    private var destination: String {
+        directions.first { $0.id == directionId }?.destination ?? ""
     }
 
     private func hourRow(hour: Int, minutes: [Departure], isToday: Bool, now: Int, nextId: Int?) -> some View {
