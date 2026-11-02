@@ -24,6 +24,7 @@ struct SettingsView: View {
             List {
                 mapSection
                 linePageSection
+                widgetsSection
                 appearanceSection
                 notificationsSection
                 privacySection
@@ -124,6 +125,19 @@ struct SettingsView: View {
             .settingsRow()
         } header: {
             Text("Appearance")
+        }
+    }
+
+    private var widgetsSection: some View {
+        Section {
+            NavigationLink {
+                WidgetSettingsView()
+            } label: {
+                rowLabel("square.grid.2x2.fill", "Timetable widgets")
+            }
+            .settingsRow()
+        } header: {
+            Text("Widgets")
         }
     }
 

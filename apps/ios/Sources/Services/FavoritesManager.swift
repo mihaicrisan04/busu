@@ -19,6 +19,7 @@ final class FavoritesManager: ObservableObject {
         var descriptor = FetchDescriptor<FavoriteRoute>()
         descriptor.sortBy = [SortDescriptor(\.addedAt, order: .reverse)]
         favorites = (try? context.fetch(descriptor)) ?? []
+        WidgetTimetableSync.updateFavorites(favorites.map(\.shortName))
     }
 
     func addFavorite(
