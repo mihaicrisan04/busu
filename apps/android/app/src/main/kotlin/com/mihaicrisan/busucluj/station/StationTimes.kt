@@ -29,7 +29,7 @@ object StationTimes {
 
     /**
      * One bus heading for the station. [observedAtMillis] is when the data was
-     * true: the fetch, or the bus's position when that's older.
+     * true: the bus's position, or the fetch when the clocks disagree.
      */
     @Serializable
     data class Live(
@@ -44,18 +44,15 @@ object StationTimes {
         val observedAt: Instant get() = Instant.ofEpochMilli(observedAtMillis)
 
         companion object {
-            /** The ETA was worked out from the bus's last position, so it counts from there. */
-            fun of(arrival: StopArrival, fetchedAt: Instant): Live {
-                val positionAt = arrival.positionAt?.toLong() ?: fetchedAt.toEpochMilli()
-                return Live(
-                    line = arrival.routeShortName,
-                    routeType = arrival.routeType,
-                    vehicleId = arrival.vehicleId,
-                    arrivalMillis = positionAt + arrival.etaMinutes * 60_000L,
-                    observedAtMillis = minOf(positionAt, fetchedAt.toEpochMilli()),
-                    stopsAway = arrival.stopsAway,
-                )
-            }
+            /** The backend counts the ETA to the moment it answered; the position's age only says how fresh it is. */
+            fun of(arrival: StopArrival, fetchedAt: Instant) = Live(
+                line = arrival.routeShortName,
+                routeType = arrival.routeType,
+                vehicleId = arrival.vehicleId,
+                arrivalMillis = fetchedAt.toEpochMilli() + arrival.etaMinutes * 60_000L,
+                observedAtMillis = minOf(arrival.positionAt.toLong(), fetchedAt.toEpochMilli()),
+                stopsAway = arrival.stopsAway,
+            )
         }
     }
 

@@ -84,26 +84,24 @@ class StationTimesTest {
         assertEquals(listOf("25 21:04"), rows(emptyList(), timetable, after = 2.5))
     }
 
+    private fun arrival(etaMinutes: Int, positionAt: Instant) = StopArrival(
+        vehicleId = "v1", routeId = 25, routeShortName = "25", routeType = 3, tripId = "25_0",
+        headsign = "Unirii", etaMinutes = etaMinutes, stopsAway = 2, positionAt = positionAt.toEpochMilli().toDouble(),
+    )
+
     @Test
-    fun ageCountsFromThePositionWhenItIsOlderThanTheFetch() {
-        val arrival = StopArrival(
-            vehicleId = "v1", routeId = 25, routeShortName = "25", routeType = 3, tripId = "25_0",
-            headsign = "Unirii", etaMinutes = 4, stopsAway = 2, positionAt = at(-1.5).toEpochMilli().toDouble(),
-        )
-        val live = StationTimes.Live.of(arrival, fetched)
-        assertEquals(at(2.5), live.arrival)
+    fun theEtaCountsFromTheFetchAndThePositionOnlyAgesIt() {
+        val live = StationTimes.Live.of(arrival(etaMinutes = 4, positionAt = at(-1.5)), fetched)
+        assertEquals(at(4.0), live.arrival)
         assertEquals(at(-1.5), live.observedAt)
+        assertEquals(listOf("25 4 min"), rows(listOf(live), after = 0.0))
         assertTrue(StationTimes.liveTime(live, at(0.4)) is Time.Minutes)
         assertTrue(StationTimes.liveTime(live, at(0.6)) is Time.Estimated)
     }
 
     @Test
-    fun withoutAPositionTheFetchIsTheAnchor() {
-        val arrival = StopArrival(
-            vehicleId = "v1", routeId = 25, routeShortName = "25", routeType = 3, tripId = "25_0",
-            headsign = "Unirii", etaMinutes = 4, stopsAway = 2,
-        )
-        val live = StationTimes.Live.of(arrival, fetched)
+    fun aPositionAheadOfTheFetchIsNoFresherThanTheFetch() {
+        val live = StationTimes.Live.of(arrival(etaMinutes = 4, positionAt = at(0.5)), fetched)
         assertEquals(at(4.0), live.arrival)
         assertEquals(fetched, live.observedAt)
     }

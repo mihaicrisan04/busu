@@ -16,6 +16,7 @@ class StationLineTest {
     private fun bus(vehicleId: String, trip: String, eta: Int) = StopArrival(
         vehicleId = vehicleId, routeId = 25, routeShortName = "25", routeType = 3,
         tripId = trip, headsign = "Str. Unirii", etaMinutes = eta, stopsAway = 1,
+        positionAt = 0.0,
     )
 
     private fun pass(trip: String, inMinutes: Double, line: String = "35") = StopPass(

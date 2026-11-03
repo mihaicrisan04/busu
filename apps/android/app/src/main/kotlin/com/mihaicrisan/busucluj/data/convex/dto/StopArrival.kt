@@ -7,9 +7,8 @@ import kotlinx.serialization.Serializable
 /**
  * One bus approaching a stop, from `queries:stopArrivals` — already sorted by
  * ETA server-side. The ETA is an estimate (the Cluj GTFS has no scheduled stop
- * times): [etaSource] says whether it was learned from past runs ("learned") or
- * is distance at a flat speed ("estimate"). It was worked out from the bus's
- * position at [positionAt], epoch milliseconds. Older backends send neither.
+ * times), counted to when the backend answered, from the bus's position at
+ * [positionAt], epoch milliseconds.
  */
 @Serializable
 data class StopArrival(
@@ -23,8 +22,7 @@ data class StopArrival(
     val headsign: String,
     @Serializable(with = ConvexInt::class) val etaMinutes: Int,
     @Serializable(with = ConvexInt::class) val stopsAway: Int,
-    @Contextual val positionAt: Double? = null,
-    val etaSource: String? = null,
+    @Contextual val positionAt: Double,
 )
 
 /**

@@ -159,6 +159,7 @@ private fun previewArrival(
     headsign = headsign,
     etaMinutes = etaMinutes,
     stopsAway = stopsAway,
+    positionAt = System.currentTimeMillis().toDouble(),
 )
 
 private fun previewDepartures(startHour: Int, endHour: Int, step: Int): List<String> =
