@@ -477,12 +477,14 @@ struct RouteSheet: View {
         return Text("to").fontWeight(.regular) + Text(" ") + Text(endpoints.destination)
     }
 
-    /// Font, line limit and scaling come from `SheetHeader`; the title takes the
-    /// full width so long stop names wrap instead of truncating (and the whole
-    /// row is the menu's tap target).
+    /// Font and scaling come from `SheetHeader`; the title takes the full width
+    /// so long stop names wrap instead of truncating (and the whole row is the
+    /// menu's tap target). Always two lines tall, so flipping direction or the
+    /// stops loading never resizes the header.
     private func routeTitle(_ dir: Int, interactive: Bool) -> some View {
         HStack(spacing: DS.Space.xs) {
             routeText(dir)
+                .lineLimit(2, reservesSpace: true)
                 .foregroundStyle(selection.color)
                 .multilineTextAlignment(.leading)
             if interactive {

@@ -77,6 +77,37 @@ struct DepartureWheel: View {
     }
 }
 
+/// `DepartureWheel`'s geometry in blocks while the timetable loads: the two
+/// terminals and the next departure, with the rows around it fainter.
+struct DepartureWheelSkeleton: View {
+    let columns: Int
+
+    @ScaledMetric(relativeTo: .title) private var rowHeight: CGFloat = 44
+    @ScaledMetric(relativeTo: .title) private var wheelWidth: CGFloat = 112
+
+    var body: some View {
+        HStack(alignment: .top, spacing: DS.Space.s) {
+            ForEach(0 ..< columns, id: \.self) { column in
+                VStack(spacing: DS.Space.xs) {
+                    SkeletonText(font: .subheadline.weight(.bold), height: 10, width: column == 0 ? 96 : 80)
+                    VStack(spacing: 0) {
+                        ForEach(0 ..< Int(WheelScroll.visibleRows), id: \.self) { row in
+                            SkeletonBlock(cornerRadius: 8)
+                                .frame(width: 84, height: 22)
+                                .opacity(row == 1 ? 1 : 0.5)
+                                .frame(height: rowHeight)
+                        }
+                    }
+                    .frame(width: wheelWidth)
+                    SkeletonText(font: .subheadline.weight(.bold), height: 10, width: column == 0 ? 72 : 88)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// One direction's wheel, or a dash in the next departure's place once its
 /// day is done.
 private struct WheelColumn: View {

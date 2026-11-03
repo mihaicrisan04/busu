@@ -72,8 +72,47 @@ struct TimetableView: View {
                 }
                 // a refreshed timetable rolls its changed minutes into place
                 .animation(reduceMotion ? nil : DS.Motion.snappy, value: schedule)
+            } else {
+                loading
             }
         }
+        .animation(Skeleton.crossfade, value: schedule.isEmpty)
+    }
+
+    /// The wheel, day switcher and grid in blocks, laid out where they'll land.
+    private var loading: some View {
+        VStack(alignment: .leading, spacing: DS.Space.card) {
+            DepartureWheelSkeleton(columns: max(directions.count, 1))
+                .padding(.horizontal)
+            SkeletonBlock(cornerRadius: 9)
+                .frame(height: 32)
+                .padding(.horizontal)
+            VStack(spacing: 0) {
+                Color.clear.frame(height: headerHeight)
+                SkeletonRows(count: 6) { index in
+                    VStack(spacing: 0) {
+                        hairline
+                        HStack(spacing: 0) {
+                            SkeletonBlock(cornerRadius: 5)
+                                .frame(width: 26, height: 16)
+                                .frame(width: hourColumnWidth)
+                            Rectangle().fill(color.opacity(0.2)).frame(width: 1)
+                            HStack(spacing: minuteCellWidth - minuteDigitsWidth) {
+                                ForEach(0 ..< 3 + index % 4, id: \.self) { _ in
+                                    SkeletonBlock(cornerRadius: 4)
+                                        .frame(width: minuteDigitsWidth, height: 12)
+                                }
+                            }
+                            .padding(.leading, DS.Space.card)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(height: 46)
+                    }
+                }
+                hairline
+            }
+        }
+        .transition(.opacity)
     }
 
     private var titleRow: some View {
