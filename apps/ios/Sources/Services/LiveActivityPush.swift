@@ -4,79 +4,160 @@ import Foundation
 
 /// Hands a Live Activity's push token to the backend, which keeps the activity
 /// updated over APNs while the app is closed: registered on its first token,
-/// told about every rotation, and ended with the activity. The backend id is
-/// kept per activity, so a relaunch carries on with the same registration.
-enum LiveActivityPush {
+/// told about every rotation, and ended with the activity. A failed call is
+/// retried with the latest token until it lands or the activity ends. The
+/// backend id is kept per activity until its end lands, so a relaunch carries
+/// on with the same registration or finishes ending it.
+@MainActor
+final class LiveActivityPush {
     struct Registration {
-        let kind: String
+        enum Kind: String {
+            case bus, station
+        }
+
+        let kind: Kind
         let stopId: Int
         let stationName: String
         var vehicleId: String?
         var routeShortName: String?
         let expiresAt: Date
-
-        var args: [String: ConvexEncodable?] {
-            var args: [String: ConvexEncodable?] = [
-                "platform": "ios",
-                "kind": kind,
-                "stopId": Double(stopId),
-                "stationName": stationName,
-                "expiresAt": expiresAt.timeIntervalSince1970 * 1000
-            ]
-            // optional fields are left out: the validators reject null
-            if let vehicleId {
-                args["vehicleId"] = vehicleId
-            }
-            if let routeShortName {
-                args["routeShortName"] = routeShortName
-            }
-            return args
-        }
     }
 
-    private static let defaults = UserDefaults.standard
-    private static let idsKey = "liveActivityPush.ids"
+    protocol Backend {
+        func start(_ registration: Registration, pushToken: String) async throws -> String
+        func updateToken(id: String, pushToken: String) async throws
+        func end(id: String) async throws
+    }
 
-    /// Runs for as long as the activity hands out tokens.
-    static func keepRegistered(_ activity: Activity<some ActivityAttributes>, _ registration: Registration) async {
-        for await token in activity.pushTokenUpdates {
+    static let shared = LiveActivityPush(backend: ConvexBackend())
+
+    /// An end that keeps failing is left for the next launch (`endMissing`).
+    static let endAttempts = 3
+
+    private let backend: Backend
+    private let defaults: UserDefaults
+    private let wait: (Duration) async -> Void
+    /// Activities ended this session, so a registration still retrying stops.
+    private var ended = Set<String>()
+
+    init(
+        backend: Backend,
+        defaults: UserDefaults = .standard,
+        wait: @escaping (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+    ) {
+        self.backend = backend
+        self.defaults = defaults
+        self.wait = wait
+    }
+
+    func keepRegistered(_ activity: Activity<some ActivityAttributes>, _ registration: Registration) async {
+        await keepRegistered(activityId: activity.id, tokens: activity.pushTokenUpdates, registration)
+    }
+
+    /// Runs for as long as the activity hands out tokens. A new token takes
+    /// over from one still being retried, once its call in flight is back.
+    func keepRegistered(
+        activityId: String, tokens: some AsyncSequence<Data, Never>, _ registration: Registration
+    ) async {
+        var sending: Task<Void, Never>?
+        for await token in tokens {
+            sending?.cancel()
+            await sending?.value
             let pushToken = token.map { String(format: "%02x", $0) }.joined()
+            sending = Task { await register(activityId: activityId, pushToken: pushToken, registration) }
+        }
+        await sending?.value
+    }
+
+    private func register(activityId: String, pushToken: String, _ registration: Registration) async {
+        var retry = Resubscribe()
+        while !Task.isCancelled, !ended.contains(activityId) {
             do {
-                if let id = ids[activity.id] {
-                    try await ConvexService.shared.client.mutation(
-                        "liveActivities:updateToken", with: ["id": id, "pushToken": pushToken]
-                    )
+                if let id = ids[activityId] {
+                    try await backend.updateToken(id: id, pushToken: pushToken)
                 } else {
-                    var args = registration.args
-                    args["pushToken"] = pushToken
-                    let id: String = try await ConvexService.shared.client.mutation("liveActivities:start", with: args)
-                    ids[activity.id] = id
+                    ids[activityId] = try await backend.start(registration, pushToken: pushToken)
+                    if ended.contains(activityId) {
+                        await end(activityId: activityId)
+                    }
                 }
+                return
             } catch {
-                Telemetry.report(error, "liveActivity.register")
+                if retry.failed() {
+                    Telemetry.report(error, "liveActivity.register")
+                }
+                await wait(retry.delay)
+                retry.waited()
             }
         }
     }
 
-    static func end(activityId: String) async {
+    /// The backend id is forgotten only once the backend has deleted it.
+    func end(activityId: String) async {
+        ended.insert(activityId)
         guard let id = ids[activityId] else { return }
-        ids[activityId] = nil
-        do {
-            try await ConvexService.shared.client.mutation("liveActivities:end", with: ["id": id])
-        } catch {
-            Telemetry.report(error, "liveActivity.end")
+        var retry = Resubscribe()
+        for attempt in 1 ... Self.endAttempts {
+            do {
+                try await backend.end(id: id)
+                ids[activityId] = nil
+                return
+            } catch {
+                if attempt == Self.endAttempts {
+                    Telemetry.report(error, "liveActivity.end")
+                } else {
+                    await wait(retry.delay)
+                    retry.waited()
+                }
+            }
         }
     }
 
-    /// Ends the registrations of activities dismissed while the app was closed.
-    static func endMissing(running: Set<String>) async {
+    /// Ends the registrations of activities that ended while the app was closed,
+    /// or whose end didn't get through last time.
+    func endMissing(running: Set<String>) async {
         for activityId in ids.keys where !running.contains(activityId) {
             await end(activityId: activityId)
         }
     }
 
-    private static var ids: [String: String] {
-        get { defaults.dictionary(forKey: idsKey) as? [String: String] ?? [:] }
-        set { defaults.set(newValue, forKey: idsKey) }
+    private static let idsKey = "liveActivityPush.ids"
+
+    private var ids: [String: String] {
+        get { defaults.dictionary(forKey: Self.idsKey) as? [String: String] ?? [:] }
+        set { defaults.set(newValue, forKey: Self.idsKey) }
+    }
+}
+
+private struct ConvexBackend: LiveActivityPush.Backend {
+    private var client: ConvexClient {
+        ConvexService.shared.client
+    }
+
+    func start(_ registration: LiveActivityPush.Registration, pushToken: String) async throws -> String {
+        var args: [String: ConvexEncodable?] = [
+            "platform": "ios",
+            "kind": registration.kind.rawValue,
+            "stopId": Double(registration.stopId),
+            "stationName": registration.stationName,
+            "expiresAt": registration.expiresAt.timeIntervalSince1970 * 1000,
+            "pushToken": pushToken
+        ]
+        // optional fields are left out: the validators reject null
+        if let vehicleId = registration.vehicleId {
+            args["vehicleId"] = vehicleId
+        }
+        if let routeShortName = registration.routeShortName {
+            args["routeShortName"] = routeShortName
+        }
+        return try await client.mutation("liveActivities:start", with: args)
+    }
+
+    func updateToken(id: String, pushToken: String) async throws {
+        try await client.mutation("liveActivities:updateToken", with: ["id": id, "pushToken": pushToken])
+    }
+
+    func end(id: String) async throws {
+        try await client.mutation("liveActivities:end", with: ["id": id])
     }
 }

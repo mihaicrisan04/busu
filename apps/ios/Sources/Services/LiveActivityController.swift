@@ -109,8 +109,8 @@ final class LiveActivityController {
         if let activity = Self.running(StationWatchAttributes.self), watched?.id != activity.id {
             trackWatch(activity)
         }
-        let running = Set(Activity<FollowAttributes>.activities.map(\.id) + Activity<StationWatchAttributes>.activities.map(\.id))
-        Task { await LiveActivityPush.endMissing(running: running) }
+        let running = [Self.running(FollowAttributes.self)?.id, Self.running(StationWatchAttributes.self)?.id]
+        Task { await LiveActivityPush.shared.endMissing(running: Set(running.compactMap(\.self))) }
     }
 
     private func trackFollow(_ activity: Activity<FollowAttributes>) {
@@ -119,7 +119,7 @@ final class LiveActivityController {
             activity,
             until: target.startedAt.addingTimeInterval(Self.followDuration),
             registration: .init(
-                kind: "bus",
+                kind: .bus,
                 stopId: target.stopId,
                 stationName: target.stopName,
                 vehicleId: target.vehicleId,
@@ -137,7 +137,7 @@ final class LiveActivityController {
             activity,
             until: target.startedAt.addingTimeInterval(Self.watchDuration),
             registration: .init(
-                kind: "station",
+                kind: .station,
                 stopId: target.stopId,
                 stationName: target.stopName,
                 expiresAt: target.startedAt.addingTimeInterval(Self.watchDuration)
@@ -161,7 +161,7 @@ final class LiveActivityController {
         onEnd: @escaping () -> Void
     ) -> Tracked {
         Tracked(id: activity.id, task: Task {
-            let push = Task { await LiveActivityPush.keepRegistered(activity, registration) }
+            let push = Task { await LiveActivityPush.shared.keepRegistered(activity, registration) }
             await withTaskGroup(of: Void.self) { group in
                 group.addTask {
                     try? await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
@@ -177,7 +177,8 @@ final class LiveActivityController {
             }
             push.cancel()
             onEnd()
-            await LiveActivityPush.end(activityId: activity.id)
+            // not tied to this task: a replaced activity's registration ends too
+            Task { await LiveActivityPush.shared.end(activityId: activity.id) }
             // replaced by a newer one, which ends this itself
             guard !Task.isCancelled else { return }
             await activity.end(nil, dismissalPolicy: .after(Date().addingTimeInterval(Self.dismissal)))
