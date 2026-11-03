@@ -810,6 +810,17 @@
     "Hold loading" : {
       "shouldTranslate" : false
     },
+    "Hour" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ora"
+          }
+        }
+      }
+    },
     "How I remind you" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1062,6 +1073,17 @@
     },
     "Metres per point, metres across and whether buses cluster, under the settings button." : {
       "shouldTranslate" : false
+    },
+    "Minutes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minute"
+          }
+        }
+      }
     },
     "Mon–Fri" : {
       "extractionState" : "manual",
