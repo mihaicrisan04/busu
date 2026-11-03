@@ -13,7 +13,20 @@ enum SearchChrome {
     static let queryBarInset = DS.Space.s
     /// Rows fade in over this distance below the results' top edge, which is
     /// where the first one rests.
-    static let resultsTopInset: CGFloat = 32
+    static let resultsTopInset: CGFloat = 40
+    /// How much of a row still shows as it slides under the mode switch.
+    static let topFadeFloor = 0.25
+
+    /// Eased, so the fade has no visible line where it starts: rows dim gently
+    /// at first and are still faintly there as they pass under the switch.
+    static var topFadeStops: [Gradient.Stop] {
+        (0 ... 6).map { step in
+            let t = Double(step) / 6
+            let eased = t * t * (3 - 2 * t)
+            return .init(color: .black.opacity(topFadeFloor + (1 - topFadeFloor) * eased), location: t)
+        }
+    }
+
     /// Rows run under the query bar and dissolve over this distance, reaching
     /// nothing at the bar's middle.
     static let bottomFade: CGFloat = 72
@@ -30,14 +43,13 @@ enum SearchChrome {
 }
 
 extension View {
-    /// Rows dissolve before they reach the mode switch, so they're already
-    /// gone when the list stops drawing them under it; at the bottom they fade
-    /// out under the query bar.
+    /// Rows dim as they reach the opaque mode switch and slide under it; at
+    /// the bottom they fade out under the query bar.
     func searchResultsFade(barHeight: CGFloat) -> some View {
         scrollClipDisabled()
             .mask {
                 VStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(stops: SearchChrome.topFadeStops, startPoint: .top, endPoint: .bottom)
                         .frame(height: SearchChrome.resultsTopInset)
                     Color.black
                     LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
