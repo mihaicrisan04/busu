@@ -87,9 +87,7 @@ struct SchedulesView: View {
     @ViewBuilder
     private func lines(running: [Route], notRunning: [Route], peeking firstRouteId: Int?) -> some View {
         header("Favorites")
-        if !favoriteStations.listed.isEmpty {
-            stationCards
-        }
+        stationRows
         if favoriteRoutes.isEmpty {
             if favoriteStations.listed.isEmpty {
                 StatusView.noFavorites
@@ -108,16 +106,13 @@ struct SchedulesView: View {
         }
     }
 
-    private var stationCards: some View {
-        VStack(spacing: DS.Space.s) {
-            ForEach(favoriteStations.listed) { favorite in
-                FavoriteStationCard(station: favorite) {
-                    station = PlainStop(favorite: favorite, in: repository.allStops)
-                }
+    private var stationRows: some View {
+        ForEach(favoriteStations.listed) { favorite in
+            FavoriteStationRow(station: favorite) {
+                station = PlainStop(favorite: favorite, in: repository.allStops)
             }
+            Divider()
         }
-        .padding(.horizontal)
-        .padding(.bottom, DS.Space.l)
     }
 
     private var title: some View {
