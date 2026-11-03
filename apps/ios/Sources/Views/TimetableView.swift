@@ -133,7 +133,7 @@ struct TimetableView: View {
                 }
             }
             actionButton(isFavorite ? "Remove favourite" : "Add favourite", action: onToggleFavorite) {
-                FavoriteStarGlyph(isFavorite: isFavorite, outline: color)
+                FavoriteStarGlyph(isFavorite: isFavorite, tint: color)
             }
             .sensoryFeedback(.selection, trigger: isFavorite)
             .animation(DS.Motion.snappy, value: isFavorite)
