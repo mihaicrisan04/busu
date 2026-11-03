@@ -804,6 +804,9 @@
         }
       }
     },
+    "Hide stations on Schedules" : {
+      "shouldTranslate" : false
+    },
     "Hold loading" : {
       "shouldTranslate" : false
     },
@@ -908,6 +911,9 @@
           }
         }
       }
+    },
+    "Leaves starred stations off the board, to compare scrolling." : {
+      "shouldTranslate" : false
     },
     "Light" : {
       "extractionState" : "manual",
