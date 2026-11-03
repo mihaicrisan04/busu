@@ -56,7 +56,7 @@ class LineDetailLoader(
     val state: StateFlow<LineDetailState> = _state.asStateFlow()
 
     private val pass = SharedLoad(scope)
-    private var hasSchedule = false
+    private var hasFreshSchedule = false
 
     /** Runs on open and on every recovery, until one pass has loaded everything. */
     suspend fun load() {
@@ -64,11 +64,15 @@ class LineDetailLoader(
     }
 
     private suspend fun loadMissing(): Boolean = coroutineScope {
-        // timetable and stops load side by side
-        val pendingSchedule = if (hasSchedule) null else async { repository.fetchRouteSchedule(shortName) }
+        // timetable and stops load side by side, the cached timetable showing meanwhile
+        val pendingSchedule = if (hasFreshSchedule) null else async { repository.fetchRouteSchedule(shortName) }
+        if (_state.value.schedule.isEmpty()) {
+            val cached = repository.cachedRouteSchedule(shortName)
+            _state.update { it.copy(schedule = cached) }
+        }
         val bundle = _state.value.bundle ?: repository.fetchRouteBundle(routeId, includeShapes = false)
         val schedule = pendingSchedule?.await()
-        if (schedule != null) hasSchedule = true
+        if (schedule != null) hasFreshSchedule = true
         val activeDirection = bundle?.activeTrip?.directionId
         _state.update {
             it.copy(
@@ -97,7 +101,7 @@ class LineDetailLoader(
         val stopRoutes = repository.fetchStopRoutes(directionStops.values.flatten().map { it.stopId }.distinct())
             ?: return@coroutineScope false
         _state.update { it.copy(stopRoutes = stopRoutes) }
-        hasSchedule && bundle.trips.all { it.directionId in directionStops }
+        hasFreshSchedule && bundle.trips.all { it.directionId in directionStops }
     }
 }
 

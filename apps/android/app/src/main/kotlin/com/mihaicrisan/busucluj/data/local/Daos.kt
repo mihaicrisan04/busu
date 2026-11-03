@@ -62,9 +62,6 @@ interface ScheduleDao {
     @Query("SELECT * FROM schedules WHERE serviceDay = :serviceDay")
     suspend fun forServiceDay(serviceDay: String): List<LocalSchedule>
 
-    @Query("SELECT MAX(cachedAt) FROM schedules WHERE routeShortName = :routeShortName")
-    suspend fun newestCachedAt(routeShortName: String): Long?
-
     @Query("DELETE FROM schedules WHERE routeShortName = :routeShortName")
     suspend fun deleteForRoute(routeShortName: String)
 

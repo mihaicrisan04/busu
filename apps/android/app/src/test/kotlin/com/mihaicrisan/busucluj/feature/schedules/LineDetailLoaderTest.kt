@@ -2,6 +2,7 @@ package com.mihaicrisan.busucluj.feature.schedules
 
 import com.mihaicrisan.busucluj.data.FakeBackend
 import com.mihaicrisan.busucluj.data.bundleJson
+import com.mihaicrisan.busucluj.data.localSchedule
 import com.mihaicrisan.busucluj.data.scheduleJson
 import com.mihaicrisan.busucluj.data.stopRoutesJson
 import dev.convex.android.ClientException
@@ -82,6 +83,20 @@ class LineDetailLoaderTest {
         assertEquals(1, loader.state.value.schedule.size)
         assertEquals(setOf(10, 21), loader.state.value.stopRoutes.keys)
         assertEquals("the initial bundle loaded the first time", 1, backend.ffi.callArgs.count { it.first == bundles && "tripId" !in it.second })
+    }
+
+    @Test
+    fun `a cached timetable shows while a failed refresh retries`() = runTest {
+        scheduleDown = true
+        val (backend, loader) = loader()
+        backend.scheduleDao.rows = listOf(localSchedule("1", "lv", cachedAt = 0))
+        loader.load()
+        assertEquals(listOf("05:45"), loader.state.value.schedule.single().inDepartures)
+
+        scheduleDown = false
+        loader.load()
+        assertEquals(listOf("05:30", "06:10"), loader.state.value.schedule.single().inDepartures)
+        assertEquals(2, backend.ffi.calls(schedule))
     }
 
     @Test

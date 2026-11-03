@@ -72,13 +72,8 @@ class SyncManager(
 
     // schedules
 
-    suspend fun isScheduleFresh(routeShortName: String): Boolean {
-        purgeStaleScheduleCache()
-        val newest = scheduleDao.newestCachedAt(routeShortName) ?: return false
-        return CacheTtl.isFresh(newest, now(), CacheTtl.SCHEDULES_MS)
-    }
-
     suspend fun cacheSchedule(routeShortName: String, rows: List<PlainSchedule>) {
+        purgeStaleScheduleCache()
         val cachedAt = now()
         scheduleDao.replace(routeShortName, rows.map { it.toLocal(cachedAt) })
     }
