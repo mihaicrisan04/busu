@@ -168,7 +168,40 @@ struct StationSnapshotTests {
     }
 }
 
-struct StationLinkTests {
+/// The Live Activities' content as the backend pushes it.
+struct LiveActivityContentTests {
+    @Test func decodesTheStationPush() throws {
+        let json = """
+        {"rows":[{"line":"25","routeType":3,"arrivesAt":1793793780.5,"live":true},
+                 {"line":"101","routeType":0,"arrivesAt":1793794200,"live":false}],
+         "updatedAt":1793793600}
+        """
+        let state = try JSONDecoder().decode(StationWatchAttributes.ContentState.self, from: Data(json.utf8))
+        #expect(state.rows.map(\.line) == ["25", "101"])
+        #expect(state.rows[0].arrival == Date(timeIntervalSince1970: 1_793_793_780.5))
+        #expect(state.rows[1].live == false)
+        #expect(state.staleDate == Date(timeIntervalSince1970: 1_793_793_780))
+    }
+
+    @Test func decodesTheBusPush() throws {
+        let json = #"{"arrivesAt":1793794200,"atStation":false,"updatedAt":1793793600}"#
+        let state = try JSONDecoder().decode(FollowAttributes.ContentState.self, from: Data(json.utf8))
+        #expect(state.arrival == Date(timeIntervalSince1970: 1_793_794_200))
+        // nothing new for three minutes, well before the bus is due
+        #expect(state.staleDate == Date(timeIntervalSince1970: 1_793_793_780))
+    }
+
+    @Test func aFollowedBusIsDueOnceItsMinutesRoundToZero() {
+        let start = Date(timeIntervalSince1970: 1_793_793_600)
+        let state = FollowAttributes.ContentState(
+            arrivesAt: start.timeIntervalSince1970 + 150, atStation: false, updatedAt: start.timeIntervalSince1970
+        )
+        #expect(state.minutes(at: start) == 3)
+        #expect(state.minutes(at: state.dueDate.addingTimeInterval(-1)) == 1)
+        #expect(state.minutes(at: state.dueDate.addingTimeInterval(1)) == 0)
+        #expect(state.staleDate == state.dueDate)
+    }
+
     @Test func stationLinksRoundTrip() {
         #expect(StationLink.stopId(in: StationLink.url(stopId: 123)) == 123)
         #expect(StationLink.stopId(in: URL(string: "https://busu-cluj.app/station/123")!) == nil)

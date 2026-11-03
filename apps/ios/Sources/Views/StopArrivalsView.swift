@@ -136,6 +136,7 @@ struct StationArrivalsSheet: View {
             } title: {
                 Text(station.stopName)
             } trailing: {
+                HeaderWatchButton(station: station)
                 HeaderStarButton(isFavorite: favoriteStations.isFavorite(station.stopId)) {
                     favoriteStations.toggle(stopId: station.stopId, name: station.stopName)
                 }
@@ -147,6 +148,39 @@ struct StationArrivalsSheet: View {
         .onAppear { Telemetry.track(.stopViewed(from: origin)) }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+}
+
+/// Puts the station's next lines on the lock screen as a Live Activity, or
+/// takes them off. Hidden while Live Activities are turned off.
+private struct HeaderWatchButton: View {
+    let station: PlainStop
+
+    private var liveActivities = LiveActivityController.shared
+
+    init(station: PlainStop) {
+        self.station = station
+    }
+
+    private var isWatching: Bool {
+        liveActivities.watchedStopId == station.stopId
+    }
+
+    var body: some View {
+        if liveActivities.areEnabled {
+            HeaderGlassButton(
+                systemImage: isWatching ? "bell.fill" : "bell",
+                tint: isWatching ? .accentColor : .primary
+            ) {
+                if isWatching {
+                    liveActivities.stopWatching()
+                } else {
+                    liveActivities.watch(stopId: station.stopId, stopName: station.stopName)
+                }
+            }
+            .accessibilityLabel(isWatching ? "Remove from Lock Screen" : "Show on Lock Screen")
+            .sensoryFeedback(.selection, trigger: isWatching)
+        }
     }
 }
 

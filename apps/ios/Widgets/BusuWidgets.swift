@@ -10,6 +10,7 @@ struct BusuWidgets: WidgetBundle {
         FourLinesWidget()
         StationWidget()
         FollowLiveActivity()
+        StationWatchLiveActivity()
     }
 }
 

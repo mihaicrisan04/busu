@@ -43,6 +43,8 @@ targets:
       path: Sources/Busu.entitlements
       properties:
         com.apple.security.application-groups: [$(BUSU_APP_GROUP)]
+        # Live Activity push tokens (LiveActivityPush): APNs sandbox for dev builds
+        aps-environment: $(BUSU_APS_ENVIRONMENT)
     dependencies:
       - target: BusuWidgets
       - package: ConvexMobile
@@ -62,7 +64,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         # 24pay's registered scheme (canOpenURL needs it declared)
         LSApplicationQueriesSchemes: [payby24pay]
-        # following a bus to a station (LiveActivityController)
+        # following a bus or watching a station (LiveActivityController)
         NSSupportsLiveActivities: true
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -106,8 +108,10 @@ targets:
           INFOPLIST_KEY_CFBundleDisplayName: Busu Dev
           ASSETCATALOG_COMPILER_APPICON_NAME: AppIconDev
           BUSU_ENVIRONMENT: development
+          BUSU_APS_ENVIRONMENT: development
         release:
           BUSU_ENVIRONMENT: production
+          BUSU_APS_ENVIRONMENT: production
 
   BusuWidgets:
     type: app-extension

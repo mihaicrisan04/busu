@@ -9,9 +9,14 @@ struct FollowLiveActivity: Widget {
         ActivityConfiguration(for: FollowAttributes.self) { context in
             HStack(spacing: 12) {
                 FollowLine(attributes: context.attributes, size: 40)
-                Text(verbatim: context.attributes.headsign)
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: context.attributes.headsign)
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .lineLimit(1)
+                    if context.isStale {
+                        LiveActivityUpdatedAt(updatedAt: context.state.updatedAt)
+                    }
+                }
                 Spacer(minLength: 8)
                 FollowMinutes(context: context)
                     .font(.system(size: 24, weight: .heavy, design: .rounded))
@@ -65,15 +70,19 @@ private struct FollowLine: View {
 }
 
 /// The system counts the minutes down from the arrival on its own, so they stay
-/// right while the app is suspended; past the due date (`staleDate`) they read "now".
+/// right while the app is suspended. Stale (`staleDate`) means either the bus
+/// is due, so it reads "now", or no update came for a while, so it shows the
+/// estimated clock time instead of a countdown nobody vouches for.
 private struct FollowMinutes: View {
     let context: ActivityViewContext<FollowAttributes>
 
     var body: some View {
         let state = context.state
         Group {
-            if state.atStation || context.isStale {
+            if state.atStation || (context.isStale && state.dueDate <= Date()) {
                 Text("now")
+            } else if context.isStale {
+                Text(verbatim: "~\(StationCountdown.clock(state.arrival))")
             } else {
                 Text(.currentDate, format: SystemFormatStyle.DateOffset(
                     to: state.arrival.addingTimeInterval(30),
@@ -87,5 +96,17 @@ private struct FollowMinutes: View {
         .lineLimit(1)
         .minimumScaleFactor(0.6)
         .contentTransition(.numericText())
+    }
+}
+
+/// "Updated at 22:51", under a stale activity.
+struct LiveActivityUpdatedAt: View {
+    let updatedAt: Double
+
+    var body: some View {
+        Text("Updated at \(StationCountdown.clock(Date(timeIntervalSince1970: updatedAt)))")
+            .font(.system(size: 12, weight: .bold, design: .rounded))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
     }
 }
