@@ -35,6 +35,11 @@ enum StationMatching {
             .map(\.stop)
     }
 
+    /// Every stop, A to Z, for the list before a name is typed.
+    static func sortedByName(_ stops: [PlainStop]) -> [PlainStop] {
+        stops.sorted { $0.stopName.localizedStandardCompare($1.stopName) == .orderedAscending }
+    }
+
     /// Lower is better: the name starts with the word, then one of its words
     /// does, then it's somewhere inside.
     static func relevance(_ name: String, _ word: String) -> Int {

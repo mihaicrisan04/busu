@@ -44,21 +44,6 @@ struct SearchView: View {
     /// gesture, not trail it on a long spring.
     private let dialAnimation: Animation = .easeOut(duration: 0.2)
 
-    /// How far above the results' top edge rows stay visible while fading —
-    /// roughly the status-bar strip.
-    private let statusBarFade: CGFloat = 64
-
-    private let queryBarHeight: CGFloat = 48
-    /// The query bar floats over the list's bottom edge, this far above the pad.
-    private let queryBarInset = DS.Space.s
-    /// Rows run under the query bar and dissolve over this distance, reaching
-    /// nothing at the bar's middle — the list slides under the query and is gone.
-    private let bottomFade: CGFloat = 72
-    /// Where the fade lands: the bar's lower half plus its inset stay fully clear.
-    private var fadeTail: CGFloat {
-        queryBarHeight / 2 + queryBarInset
-    }
-
     var body: some View {
         VStack(spacing: 0) {
             modePicker
@@ -75,7 +60,8 @@ struct SearchView: View {
         .fontDesign(.rounded)
     }
 
-    /// Opaque and above the results, which draw past their top edge.
+    /// Over the results, which keep drawing past their top edge and fade out
+    /// beneath it.
     private var modePicker: some View {
         Picker("Search", selection: $mode) {
             Text("Lines").tag(Mode.lines)
@@ -85,7 +71,6 @@ struct SearchView: View {
         .labelsHidden()
         .padding(.horizontal)
         .padding(.vertical, DS.Space.s)
-        .background(Color(.systemGroupedBackground).ignoresSafeArea(edges: .top))
         .zIndex(1)
     }
 
@@ -189,7 +174,7 @@ struct SearchView: View {
                 }
             }
             .padding([.horizontal, .top])
-            .padding(.bottom, fadeTail + bottomFade + DS.Space.s)
+            .padding(.bottom, SearchChrome.resultsBottomInset)
             .animation(Skeleton.crossfade, value: repository.hasLines)
         }
         .frame(maxHeight: .infinity)
@@ -200,25 +185,7 @@ struct SearchView: View {
                 withAnimation(dialAnimation) { dialHidden = true }
             }
         }
-        .scrollClipDisabled()
-        // rows keep drawing above the top edge — under the status bar — and
-        // dissolve there instead of hard-clipping; at the bottom they fade out
-        // under the query bar and are gone by its middle
-        .mask {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                    .frame(height: statusBarFade)
-                Color.black
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: bottomFade)
-                Color.clear
-                    .frame(height: fadeTail)
-            }
-            .padding(.top, -statusBarFade)
-        }
-        // unclipped rows keep being laid out under the query bar, the pad and
-        // the tab bar; the mask hides them but doesn't stop taps — this does
-        .contentShape(.rect)
+        .searchResultsFade()
     }
 
     /// Favourites also appear under "All lines", so a bare routeId would repeat
@@ -252,34 +219,20 @@ struct SearchView: View {
 
     // MARK: - Query bar
 
-    /// The query as free text on the page — no box — floating over the list's
-    /// bottom edge, where the rows have already dissolved beneath it.
+    /// The query floating over the list's bottom edge, where the rows have
+    /// already dissolved beneath it.
     private var queryBar: some View {
-        Text(query.isEmpty ? String(localized: "Type a line") : query)
-            .font(.system(size: 24, weight: .semibold, design: .rounded))
-            .foregroundStyle(query.isEmpty ? .secondary : .primary)
-            .padding(.horizontal, 44)
-            .frame(maxWidth: .infinity)
-            .frame(height: queryBarHeight)
-            .overlay(alignment: .trailing) {
-                if !query.isEmpty {
-                    Button { query = "" } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.title3)
-                            .foregroundStyle(.secondary)
-                    }
-                    .accessibilityLabel("Clear")
-                }
-            }
-            .padding(.horizontal)
-            .padding(.bottom, queryBarInset)
-            .contentShape(.rect)
-            .onTapGesture {
-                withAnimation(dialAnimation) { dialHidden = false }
-            }
-            .gesture(dialDragGesture)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint("Shows the keypad")
+        SearchQueryBar(query: $query) {
+            Text(query.isEmpty ? String(localized: "Type a line") : query)
+                .foregroundStyle(query.isEmpty ? .secondary : .primary)
+        }
+        .contentShape(.rect)
+        .onTapGesture {
+            withAnimation(dialAnimation) { dialHidden = false }
+        }
+        .gesture(dialDragGesture)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Shows the keypad")
     }
 
     /// Drag the query bar to move the dial like the system keyboard: down past
