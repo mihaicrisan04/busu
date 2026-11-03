@@ -14,6 +14,9 @@ final class StopArrivalsModel: ObservableObject {
     @Published private var timetable: [StopPass] = []
     @Published private var received = false
     @Published private var timetableAnswered = false
+    /// The station the data above belongs to. A row scrolling back into view
+    /// resubscribes to the same one and keeps showing it meanwhile.
+    private var stopId: Int?
 
     var lines: [StationLine] {
         StateOverride.current.hidesArrivals
@@ -28,14 +31,19 @@ final class StopArrivalsModel: ObservableObject {
     }
 
     func subscribe(stopId: Int) async {
+        if stopId != self.stopId {
+            self.stopId = stopId
+            live = []
+            received = false
+            timetable = []
+            timetableAnswered = false
+        }
         async let timetable: Void = loadTimetable(stopId: stopId)
         await subscribeLive(stopId: stopId)
         await timetable
     }
 
     private func subscribeLive(stopId: Int) async {
-        live = []
-        received = false
         let convex = ConvexService.shared.client
         var resubscribe = Resubscribe()
         while !Task.isCancelled {
@@ -65,8 +73,6 @@ final class StopArrivalsModel: ObservableObject {
     }
 
     private func loadTimetable(stopId: Int) async {
-        timetable = []
-        timetableAnswered = false
         while !Task.isCancelled {
             do {
                 timetable = try await ConvexService.shared.read(
