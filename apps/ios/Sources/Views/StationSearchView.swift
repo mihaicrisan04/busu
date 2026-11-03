@@ -35,14 +35,15 @@ struct StationSearchView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: DS.Space.s) { content }
-                .padding([.horizontal, .top])
-                .padding(.bottom, SearchChrome.resultsBottomInset)
+                .padding(.horizontal)
+                .padding(.top, SearchChrome.resultsTopInset)
+                .padding(.bottom, SearchChrome.resultsBottomInset(barHeight: SearchChrome.queryBoxHeight))
                 .animation(Skeleton.crossfade, value: repository.allStops.isEmpty)
         }
         .frame(maxHeight: .infinity)
         .scrollDismissesKeyboard(.immediately)
         .scrollPosition($position)
-        .searchResultsFade()
+        .searchResultsFade(barHeight: SearchChrome.queryBoxHeight)
         .overlay(alignment: .bottom) { field }
         .onChange(of: query) { position.scrollTo(edge: .top) }
         .task(id: repository.allStops.count) {
@@ -89,37 +90,54 @@ struct StationSearchView: View {
         }
     }
 
+    /// A text field in a box, set like the line query, floating over the
+    /// list's bottom edge.
     private var field: some View {
-        SearchQueryBar(query: $query) {
+        HStack(spacing: DS.Space.s) {
             TextField("Type a station", text: $query)
+                .font(SearchChrome.queryFont)
                 .focused($focused)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .submitLabel(.search)
+            if !query.isEmpty {
+                ClearQueryButton(query: $query)
+            }
         }
+        .padding(.horizontal, DS.Space.card)
+        .frame(height: SearchChrome.queryBoxHeight)
+        .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
+        .padding(.horizontal)
+        .padding(.bottom, SearchChrome.queryBarInset)
     }
 }
 
-/// A station result: its name and the lines that stop there.
+/// A station result: its name and as many of the lines that stop there as fit
+/// one row, so every result is the same height.
 private struct StationResultRow: View {
     let result: StationResult
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: DS.Space.s) {
-                Text(result.stop.stopName)
-                    .font(.headline)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                if !result.lines.isEmpty {
-                    FlowLayout(spacing: 6) {
+            HStack(spacing: DS.Space.s) {
+                VStack(alignment: .leading, spacing: DS.Space.s) {
+                    Text(result.stop.stopName)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    FlowLayout(spacing: 6, maxRows: 1) {
                         ForEach(result.lines) { route in
                             ConnectingRouteChip(route: route) {}
                                 .allowsHitTesting(false) // the row is the button
                         }
                     }
+                    .clipped()
                 }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(.tertiary)
             }
             .padding(.horizontal, DS.Space.card)
             .padding(.vertical, DS.Space.m)

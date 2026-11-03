@@ -4,10 +4,13 @@ import SwiftUI
 /// new row when the proposed width runs out. Used for the timetable's minute
 /// cells and a stop's connection chips. Sizing and placement share one row
 /// breaker fed the same proposed width, so a subview never wraps at placement
-/// time onto a row the measured height didn't count.
+/// time onto a row the measured height didn't count. With `maxRows`, subviews
+/// past the last row go beyond the trailing edge, so a clipped layout keeps
+/// one height.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
     var rowSpacing: CGFloat?
+    var maxRows: Int?
 
     private struct Row {
         var items: [(index: Int, size: CGSize)] = []
@@ -20,7 +23,7 @@ struct FlowLayout: Layout {
         subviews: Subviews,
         cache _: inout Void
     ) -> CGSize {
-        let rows = rows(fitting: proposal.width, subviews: subviews)
+        let rows = rows(fitting: proposal.width, subviews: subviews).prefix(maxRows ?? .max)
         let height = rows.map(\.height).reduce(0, +) + CGFloat(max(rows.count - 1, 0)) * (rowSpacing ?? spacing)
         let width = rows.map(\.width).max() ?? 0
         return CGSize(width: proposal.width.map { min(width, $0) } ?? width, height: height)
@@ -33,7 +36,14 @@ struct FlowLayout: Layout {
         cache _: inout Void
     ) {
         var y = bounds.minY
-        for row in rows(fitting: proposal.width, subviews: subviews) {
+        let rows = rows(fitting: proposal.width, subviews: subviews)
+        for row in rows.dropFirst(maxRows ?? .max) {
+            for item in row.items {
+                // past the trailing edge, for the caller to clip away
+                subviews[item.index].place(at: CGPoint(x: bounds.maxX + item.size.width, y: bounds.minY), proposal: ProposedViewSize(item.size))
+            }
+        }
+        for row in rows.prefix(maxRows ?? .max) {
             var x = bounds.minX
             for item in row.items {
                 subviews[item.index].place(
