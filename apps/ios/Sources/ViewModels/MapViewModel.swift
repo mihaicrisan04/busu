@@ -73,8 +73,6 @@ struct RouteShape {
 @MainActor
 final class MapViewModel: ObservableObject {
     @Published var selection: RouteSelection?
-    /// A station a widget or Live Activity asked to open, until its sheet is up.
-    @Published var linkedStopId: Int?
     @Published var bundle: RouteBundle?
     @Published var routeShapes: [RouteShape] = []
     @Published var routeStops: [PlainStopWithTime] = []
