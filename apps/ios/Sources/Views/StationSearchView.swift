@@ -14,16 +14,15 @@ struct StationSearchView: View {
     @State private var lines: [Int: [ConnectingRoute]] = [:]
     /// Every station by name, built once per load instead of on every keystroke.
     @State private var all: [StationResult] = []
+    /// The typed name's stations, worked out when the name or the list changes:
+    /// the repository's live updates re-render this tab even while it's hidden.
+    @State private var matches: [StationResult] = []
     @FocusState private var focused: Bool
     /// A new query starts the list again from the top.
     @State private var position = ScrollPosition(edge: .top)
 
     private var isQueryEmpty: Bool {
         query.trimmingCharacters(in: .whitespaces).isEmpty
-    }
-
-    private var matches: [StationResult] {
-        StationMatching.results(StationMatching.filter(repository.allStops, query: query), lines: lines)
     }
 
     private var starred: [StationResult] {
@@ -45,7 +44,10 @@ struct StationSearchView: View {
         .scrollPosition($position)
         .searchResultsFade(barHeight: SearchChrome.queryBoxHeight)
         .overlay(alignment: .bottom) { field }
-        .onChange(of: query) { position.scrollTo(edge: .top) }
+        .onChange(of: query) {
+            position.scrollTo(edge: .top)
+            search()
+        }
         .task(id: repository.allStops.count) {
             guard !repository.allStops.isEmpty else { return }
             listAll() // names first; the lines fill in when they arrive
@@ -58,6 +60,13 @@ struct StationSearchView: View {
 
     private func listAll() {
         all = StationMatching.results(StationMatching.sortedByName(repository.allStops), lines: lines)
+        search()
+    }
+
+    private func search() {
+        matches = isQueryEmpty
+            ? []
+            : StationMatching.results(StationMatching.filter(repository.allStops, query: query), lines: lines)
     }
 
     @ViewBuilder
@@ -86,7 +95,7 @@ struct StationSearchView: View {
     /// keeps every row id in the one LazyVStack unique.
     private func rows(_ results: [StationResult], section: String) -> some View {
         ForEach(results.map { (id: "\(section)-\($0.id)", result: $0) }, id: \.id) { entry in
-            StationResultRow(result: entry.result) { onSelect(entry.result.stop) }
+            StationResultRow(result: entry.result, linesLoading: lines.isEmpty) { onSelect(entry.result.stop) }
         }
     }
 
@@ -116,6 +125,8 @@ struct StationSearchView: View {
 /// one row, so every result is the same height.
 private struct StationResultRow: View {
     let result: StationResult
+    /// The lines per station are still on their way: chips show as blocks.
+    let linesLoading: Bool
     let action: () -> Void
 
     var body: some View {
@@ -126,13 +137,17 @@ private struct StationResultRow: View {
                         .font(.headline)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    FlowLayout(spacing: 6, maxRows: 1) {
-                        ForEach(result.lines) { route in
-                            ConnectingRouteChip(route: route) {}
-                                .allowsHitTesting(false) // the row is the button
+                    if linesLoading, result.lines.isEmpty {
+                        StationChipsSkeleton(index: result.id)
+                    } else {
+                        FlowLayout(spacing: 6, maxRows: 1) {
+                            ForEach(result.lines) { route in
+                                ConnectingRouteChip(route: route) {}
+                                    .allowsHitTesting(false) // the row is the button
+                            }
                         }
+                        .clipped()
                     }
-                    .clipped()
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
@@ -156,13 +171,26 @@ private struct StationRowsSkeleton: View {
         SkeletonRows(count: 6) { index in
             VStack(alignment: .leading, spacing: DS.Space.s) {
                 SkeletonText(font: .headline, height: 11, fraction: Skeleton.width(index))
-                SkeletonText(font: .caption, height: 14, width: index.isMultiple(of: 2) ? 96 : 140, cornerRadius: 7)
+                StationChipsSkeleton(index: index)
             }
             .padding(.horizontal, DS.Space.card)
             .padding(.vertical, DS.Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
             .litCard(cornerRadius: DS.Radii.card)
+        }
+    }
+}
+
+/// A result's line chips as blocks, a few of varying width.
+private struct StationChipsSkeleton: View {
+    let index: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(0 ..< 2 + index % 3, id: \.self) { chip in
+                SkeletonText(font: .subheadline, height: 14, width: chip.isMultiple(of: 2) ? 34 : 44, cornerRadius: 7)
+            }
         }
     }
 }

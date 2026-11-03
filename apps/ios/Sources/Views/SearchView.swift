@@ -56,6 +56,11 @@ struct SearchView: View {
         }
         .background(Color(.systemGroupedBackground))
         .stationSheet($station, from: .search, onSelectArrival: onShowArrival)
+        // warms the lines per station before Stations is picked
+        .task(id: repository.allStops.count) {
+            guard !repository.allStops.isEmpty else { return }
+            _ = await repository.fetchStopRoutes(stopIds: repository.allStops.map(\.stopId))
+        }
         .sensoryFeedback(.selection, trigger: mode)
         .fontDesign(.rounded)
     }
@@ -69,7 +74,8 @@ struct SearchView: View {
         .pickerStyle(.segmented)
         .labelsHidden()
         .padding(.horizontal)
-        .padding(.vertical, DS.Space.s)
+        .padding(.top, DS.Space.s)
+        // ends at the switch's own bottom edge, so rows slide under the switch
         .background(Color(.systemGroupedBackground).ignoresSafeArea(edges: .top))
         .zIndex(1)
     }
