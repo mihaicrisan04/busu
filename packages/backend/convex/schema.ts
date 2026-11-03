@@ -197,6 +197,13 @@ export default defineSchema({
     .index("by_expires", ["expiresAt"])
     .index("by_token", ["pushToken"]),
 
+  // singleton: the APNs provider token (apns.ts), reused for ~50 minutes
+  apnsTokens: defineTable({
+    keyId: v.string(),
+    jwt: v.string(),
+    issuedAt: v.number(),
+  }),
+
   // one row per sync job: the outcome of its latest run (see syncHealth.ts)
   syncHealth: defineTable({
     job: v.string(),

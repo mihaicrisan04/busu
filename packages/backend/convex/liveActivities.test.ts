@@ -286,6 +286,32 @@ describe("push", () => {
     expect(calls).toHaveLength(1);
   });
 
+  test("every run presents the same provider token until it ages out", async () => {
+    const t = newTest();
+    await apnsEnv();
+    const calls = stubApns(400, "BadDeviceToken");
+    await t.action(internal.apns.check, {});
+    vi.setSystemTime(NOW + 49 * 60_000);
+    await t.action(internal.apns.check, {});
+    vi.setSystemTime(NOW + 51 * 60_000);
+    await t.action(internal.apns.check, {});
+    const [first, second, third] = calls.map((c) => c.headers.authorization);
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
+  });
+
+  test("a refused provider token is signed again on the next run", async () => {
+    const t = newTest();
+    await apnsEnv();
+    const calls = stubApns(403, "InvalidProviderToken");
+    await t.action(internal.apns.check, {});
+    vi.setSystemTime(NOW + 1000);
+    await t.action(internal.apns.check, {});
+    expect(calls[1].headers.authorization).not.toBe(
+      calls[0].headers.authorization,
+    );
+  });
+
   test("forgets an activity whose token APNs no longer knows", async () => {
     const t = newTest();
     await apnsEnv();

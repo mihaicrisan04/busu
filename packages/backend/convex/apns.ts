@@ -1,5 +1,12 @@
 import { v } from "convex/values";
-import { internalAction } from "./_generated/server";
+import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
+import {
+  type ActionCtx,
+  internalAction,
+  internalMutation,
+  internalQuery,
+} from "./_generated/server";
 
 // APNs with token auth (an ES256 JWT signed by the team's .p8 key). Unset env
 // leaves the sender inert: it logs once and nothing is sent.
@@ -39,10 +46,10 @@ export function apnsConfig(): ApnsConfig | null {
   return Object.fromEntries(entries) as ApnsConfig;
 }
 
-// Apple accepts a provider token for an hour and rejects refreshing it more
-// than every 20 minutes.
+// Apple accepts a provider token for an hour and answers 429
+// TooManyProviderTokenUpdates to a new one within 20 minutes. Module state
+// doesn't survive between action runs, so the token is kept in the database.
 const TOKEN_TTL_MS = 50 * 60_000;
-let cachedToken: { jwt: string; keyId: string; issuedAt: number } | null = null;
 
 const base64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
@@ -60,17 +67,10 @@ export function pemToDer(pem: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
 }
 
-export async function providerToken(
+export async function signProviderToken(
   config: ApnsConfig,
   now: number,
 ): Promise<string> {
-  if (
-    cachedToken &&
-    cachedToken.keyId === config.keyId &&
-    now - cachedToken.issuedAt < TOKEN_TTL_MS
-  ) {
-    return cachedToken.jwt;
-  }
   const key = await crypto.subtle.importKey(
     "pkcs8",
     pemToDer(config.privateKey),
@@ -90,24 +90,76 @@ export async function providerToken(
     key,
     utf8(`${header}.${claims}`),
   );
-  const jwt = `${header}.${claims}.${base64url(new Uint8Array(signature))}`;
-  cachedToken = { jwt, keyId: config.keyId, issuedAt: now };
-  return jwt;
+  return `${header}.${claims}.${base64url(new Uint8Array(signature))}`;
+}
+
+const freshToken = (
+  token: Doc<"apnsTokens"> | null,
+  keyId: string,
+  now: number,
+) =>
+  token && token.keyId === keyId && now - token.issuedAt < TOKEN_TTL_MS
+    ? token.jwt
+    : null;
+
+export const storedToken = internalQuery({
+  args: { keyId: v.string(), now: v.number() },
+  handler: async (ctx, { keyId, now }): Promise<string | null> =>
+    freshToken(await ctx.db.query("apnsTokens").first(), keyId, now),
+});
+
+// Keeps a newly signed token unless another run stored a fresh one first;
+// either way every run ends up presenting the same token.
+export const keepToken = internalMutation({
+  args: { keyId: v.string(), jwt: v.string(), issuedAt: v.number() },
+  handler: async (ctx, token): Promise<string> => {
+    const stored = await ctx.db.query("apnsTokens").first();
+    const kept = freshToken(stored, token.keyId, token.issuedAt);
+    if (kept) return kept;
+    if (stored) await ctx.db.replace(stored._id, token);
+    else await ctx.db.insert("apnsTokens", token);
+    return token.jwt;
+  },
+});
+
+export const dropToken = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const stored = await ctx.db.query("apnsTokens").first();
+    if (stored) await ctx.db.delete(stored._id);
+  },
+});
+
+export async function providerToken(
+  ctx: ActionCtx,
+  config: ApnsConfig,
+  now: number,
+): Promise<string> {
+  const stored = await ctx.runQuery(internal.apns.storedToken, {
+    keyId: config.keyId,
+    now,
+  });
+  if (stored) return stored;
+  return await ctx.runMutation(internal.apns.keepToken, {
+    keyId: config.keyId,
+    jwt: await signProviderToken(config, now),
+    issuedAt: now,
+  });
 }
 
 export type ApnsResult = { status: number; reason?: string };
 
 export async function sendLiveActivity(
   config: ApnsConfig,
+  jwt: string,
   push: { pushToken: string; priority: 5 | 10; payload: object },
-  now: number,
 ): Promise<ApnsResult> {
   const response = await fetch(
     `https://${config.host}/3/device/${push.pushToken}`,
     {
       method: "POST",
       headers: {
-        authorization: `bearer ${await providerToken(config, now)}`,
+        authorization: `bearer ${jwt}`,
         "apns-push-type": "liveactivity",
         "apns-topic": `${config.topic}.push-type.liveactivity`,
         "apns-priority": String(push.priority),
@@ -122,9 +174,11 @@ export async function sendLiveActivity(
     .json()
     .then((body: { reason?: string }) => body.reason)
     .catch(() => undefined);
-  if (response.status === 403) cachedToken = null;
   return { status: response.status, reason };
 }
+
+// the key, team or topic was refused: sign a new token next time
+export const tokenRefused = ({ status }: ApnsResult) => status === 403;
 
 // the activity is gone for good: stop pushing to it
 export const tokenIsDead = ({ status, reason }: ApnsResult) =>
@@ -136,13 +190,14 @@ export const tokenIsDead = ({ status, reason }: ApnsResult) =>
 // should come back 400 BadDeviceToken; 403 means the key, team or topic is off.
 export const check = internalAction({
   args: { pushToken: v.optional(v.string()) },
-  handler: async (_ctx, { pushToken = "00".repeat(32) }) => {
+  handler: async (ctx, { pushToken = "00".repeat(32) }) => {
     const config = apnsConfig();
     if (!config) return { inert: true };
     const now = Date.now();
     const seconds = Math.floor(now / 1000);
-    return await sendLiveActivity(
+    const result = await sendLiveActivity(
       config,
+      await providerToken(ctx, config, now),
       {
         pushToken,
         priority: 5,
@@ -154,7 +209,9 @@ export const check = internalAction({
           },
         },
       },
-      now,
     );
+    if (tokenRefused(result))
+      await ctx.runMutation(internal.apns.dropToken, {});
+    return result;
   },
 });

@@ -8,7 +8,13 @@ import {
   mutation,
   type QueryCtx,
 } from "./_generated/server";
-import { apnsConfig, sendLiveActivity, tokenIsDead } from "./apns";
+import {
+  apnsConfig,
+  providerToken,
+  sendLiveActivity,
+  tokenIsDead,
+  tokenRefused,
+} from "./apns";
 import { type ArrivalRow, stopArrivalRows } from "./arrivals";
 import { stopTimetablePasses } from "./queries";
 import { isFresh } from "./vehicles";
@@ -352,11 +358,13 @@ export const push = internalAction({
       return;
     }
 
+    if (!plans.some((p) => p.push)) return;
+    const jwt = await providerToken(ctx, config, now);
     const outcomes = await Promise.all(
       plans.flatMap(({ id, pushToken, push }) =>
         push
           ? [
-              sendLiveActivity(config, { pushToken, ...push }, now)
+              sendLiveActivity(config, jwt, { pushToken, ...push })
                 .catch((error) => {
                   console.error("APNs send failed:", error);
                   return null;
@@ -379,6 +387,9 @@ export const push = internalAction({
       } else {
         console.warn("APNs rejected a Live Activity push:", result);
       }
+    }
+    if (outcomes.some(({ result }) => result && tokenRefused(result))) {
+      await ctx.runMutation(internal.apns.dropToken, {});
     }
     await ctx.runMutation(internal.liveActivities.settle, {
       sent,
