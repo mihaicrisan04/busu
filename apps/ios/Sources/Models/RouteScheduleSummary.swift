@@ -65,11 +65,11 @@ extension Date {
 
 extension PlainSchedule {
     /// Departures for a direction. Direction→terminal column is a heuristic
-    /// (0→in, 1→out); falls back to the non-empty column.
-    func departures(directionId: Int) -> [Departure] {
+    /// (0→in, 1→out); by default falls back to the non-empty column.
+    func departures(directionId: Int, fallingBack: Bool = true) -> [Departure] {
         let outbound = directionId == 1
         let primary = outbound ? outDepartures : inDepartures
         let fallback = outbound ? inDepartures : outDepartures
-        return (primary.isEmpty ? fallback : primary).departures
+        return (primary.isEmpty && fallingBack ? fallback : primary).departures
     }
 }

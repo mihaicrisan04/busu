@@ -72,21 +72,31 @@ final class StopArrivalsModel: ObservableObject {
         }
     }
 
+    /// Read again once the soonest pass goes by, or every so often while none
+    /// is left today; a failed read retries with the same backoff as the feed.
     private func loadTimetable(stopId: Int) async {
+        var retry = Resubscribe()
         while !Task.isCancelled {
             do {
                 timetable = try await ConvexService.shared.read(
                     "actions:getStopTimetable",
                     with: ["stopId": Double(stopId)]
                 )
+                retry.received()
             } catch {
-                Telemetry.report(error, "stop.timetable")
+                timetableAnswered = true
+                if retry.failed() {
+                    Telemetry.report(error, "stop.timetable")
+                }
+                try? await Task.sleep(for: retry.delay)
+                retry.waited()
+                continue
             }
             timetableAnswered = true
-            guard let soonest = timetable.map(\.date).min() else {
-                return
-            }
-            try? await Task.sleep(for: .seconds(max(soonest.timeIntervalSinceNow + 60, 60)))
+            let wait = timetable.map(\.date).min().map { max($0.timeIntervalSinceNow + 60, 60) } ?? Self.emptyTimetableRecheck
+            try? await Task.sleep(for: .seconds(wait))
         }
     }
+
+    private static let emptyTimetableRecheck: TimeInterval = 15 * 60
 }

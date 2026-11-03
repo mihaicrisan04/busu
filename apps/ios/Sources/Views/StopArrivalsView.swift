@@ -54,7 +54,9 @@ struct StopArrivalsView: View {
         .animation(.snappy, value: model.lines)
         .animation(Skeleton.crossfade, value: model.hasLoaded)
         .sidewaysBoard(isEnabled: boardTitle != nil) {
+            // the cover takes this view off screen, and its subscription with it
             StationBoard(title: boardTitle ?? "", model: model)
+                .task(id: stopId) { await model.subscribe(stopId: stopId) }
         }
     }
 

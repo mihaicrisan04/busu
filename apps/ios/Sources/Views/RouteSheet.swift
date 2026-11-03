@@ -569,9 +569,14 @@ struct RouteSheet: View {
     /// The wheel's columns: every direction for a route view, just its own
     /// for a live bus.
     private var timetableDirections: [TimetableDirection] {
-        let dirs = isLiveBus ? [displayDirection] : allDirections.isEmpty ? scheduledDirections : allDirections
+        let dirs = isLiveBus ? [displayDirection] : allDirections.isEmpty ? [0, 1] : allDirections
+        // a line whose timetable has a single column gets a single wheel; both
+        // are assumed until it loads, so the wheels don't rearrange after
+        let timed = dirs.filter { dir in
+            schedule.contains { !$0.departures(directionId: dir, fallingBack: false).isEmpty }
+        }
         // before the stops load, a direction leaves from where the other one ends
-        return dirs.map { dir in
+        return (timed.isEmpty ? dirs : timed).map { dir in
             let endpoints = directionEndpoints(dir)
             return TimetableDirection(
                 id: dir,
@@ -579,13 +584,6 @@ struct RouteSheet: View {
                 destination: endpoints?.destination ?? headsign(dir)
             )
         }
-    }
-
-    /// A route's directions before its trips load, from the timetable: the
-    /// second one only if it has departures of its own, and both while nothing
-    /// has loaded, so the wheels don't rearrange once the stops arrive.
-    private var scheduledDirections: [Int] {
-        schedule.isEmpty || schedule.contains { !$0.outDepartures.isEmpty } ? [0, 1] : [0]
     }
 
     private func timetableSection(_ dir: Int) -> some View {
