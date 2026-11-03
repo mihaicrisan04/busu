@@ -97,6 +97,7 @@ describe("stopTimetable", () => {
         [1, "Disp. Bucium", 46.74],
         [2, "Middle", 46.755],
         [3, "Target", 46.77],
+        [4, "Str. Unirii", 46.78],
       ] as const) {
         await ctx.db.insert("stops", {
           stopId,
@@ -123,5 +124,9 @@ describe("stopTimetable", () => {
         at: Date.UTC(2026, 10, 2, 6, 11),
       }),
     ]);
+    // the trip ends at its last stop, so nothing departs from there
+    expect(
+      await t.query(api.queries.stopTimetable, { stopId: 4, now }),
+    ).toEqual([]);
   });
 });

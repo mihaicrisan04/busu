@@ -283,7 +283,8 @@ export const stopTimetable = query({
 
         const stops = await orderedStops(ctx, tripId);
         const targetIdx = stops.findIndex((s) => s.stopId === stopId);
-        if (targetIdx === -1) return null;
+        // at its last stop a trip only ends; that's no departure to show
+        if (targetIdx === -1 || targetIdx === stops.length - 1) return null;
         const departures = terminalDepartures(
           schedule,
           stops[0].name,
