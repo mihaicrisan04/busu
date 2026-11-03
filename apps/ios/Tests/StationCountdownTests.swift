@@ -146,7 +146,7 @@ struct StationSnapshotTests {
         #expect(try JSONDecoder().decode(StationSnapshot.self, from: data) == saved)
     }
 
-    @Test func liveRowsAnchorOnTheirPositionTimestamp() throws {
+    @Test func liveRowsArriveTheirEtaAfterTheFetchAndAgeFromTheirPosition() throws {
         let json = """
         [{"routeShortName":"25","routeType":3,"etaMinutes":4,"positionAt":1793793540000,"etaSource":"learned","extra":1},
          {"routeShortName":"35","routeType":3,"etaMinutes":2}]
@@ -154,9 +154,16 @@ struct StationSnapshotTests {
         let rows = try JSONDecoder().decode([StationFeed.LiveRow].self, from: Data(json.utf8))
         let arrivals = rows.map { $0.arrival(fetchedAt: noon) }
         #expect(arrivals[0].seenAt == noon.addingTimeInterval(-60))
-        #expect(arrivals[0].arrival == noon.addingTimeInterval(3 * 60))
+        #expect(arrivals[0].arrival == noon.addingTimeInterval(4 * 60))
         #expect(arrivals[1].seenAt == noon)
         #expect(arrivals[1].arrival == noon.addingTimeInterval(2 * 60))
+    }
+
+    @Test func aFourMinuteEtaFromAMinuteOldPositionStillShowsFourMinutes() throws {
+        let json = #"[{"routeShortName":"25","routeType":3,"etaMinutes":4,"positionAt":1793793540000}]"#
+        let row = try JSONDecoder().decode([StationFeed.LiveRow].self, from: Data(json.utf8))[0]
+        let arrival = row.arrival(fetchedAt: noon)
+        #expect(StationCountdown.rows(live: [arrival], scheduled: [], at: noon).map(\.when) == [.minutes(4)])
     }
 
     @Test func dayRowsFlattenIntoPasses() throws {

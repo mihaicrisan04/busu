@@ -27,8 +27,10 @@ struct StationSnapshot: Codable, Equatable {
 
 /// The backend's rows, as the widget fetches them.
 enum StationFeed {
-    /// `queries:stopArrivals`. `positionAt` is when the bus was where its ETA was
-    /// worked out from; rows from before the backend sent it fall back on the fetch.
+    /// `queries:stopArrivals`. `etaMinutes` already counts from when the backend
+    /// answered, so the arrival is anchored on the fetch; `positionAt`, when the
+    /// bus was seen, only says how far that estimate can be trusted. Rows from
+    /// before the backend sent it count as seen at the fetch.
     struct LiveRow: Decodable {
         let routeShortName: String
         let routeType: Int
@@ -36,12 +38,11 @@ enum StationFeed {
         let positionAt: Double?
 
         func arrival(fetchedAt: Date) -> StationCountdown.Arrival {
-            let seenAt = positionAt.map { min(fetchedAt, Date(epochMilliseconds: $0)) } ?? fetchedAt
-            return .init(
+            .init(
                 line: routeShortName,
                 routeType: routeType,
-                arrival: seenAt.addingTimeInterval(Double(etaMinutes) * 60),
-                seenAt: seenAt
+                arrival: fetchedAt.addingTimeInterval(Double(etaMinutes) * 60),
+                seenAt: positionAt.map { min(fetchedAt, Date(epochMilliseconds: $0)) } ?? fetchedAt
             )
         }
     }
