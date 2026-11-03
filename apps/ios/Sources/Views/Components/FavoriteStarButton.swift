@@ -106,6 +106,26 @@ struct FavoriteStarButton: View {
     private static let outline: CGFloat = 1.75
 }
 
+/// The star the line and station sheets share: outlined in the sheet's tint,
+/// filled yellow once starred.
+struct FavoriteStarGlyph: View {
+    let isFavorite: Bool
+    let outline: Color
+
+    var body: some View {
+        if isFavorite {
+            RoundedStar()
+                .fill(Color.yellow)
+                .transition(.scale(scale: 0.8).combined(with: .opacity))
+        } else {
+            RoundedStar()
+                .stroke(outline, style: StrokeStyle(lineWidth: 1.75, lineJoin: .round))
+                .padding(1)
+                .transition(.opacity)
+        }
+    }
+}
+
 /// The favourite star as a sheet-header glass button, beside `HeaderGlassButton`.
 struct HeaderStarButton: View {
     let isFavorite: Bool
@@ -115,19 +135,9 @@ struct HeaderStarButton: View {
 
     var body: some View {
         Button(action: action) {
-            ZStack {
-                if isFavorite {
-                    RoundedStar()
-                        .fill(Color.yellow)
-                        .transition(.scale(scale: 0.8).combined(with: .opacity))
-                } else {
-                    RoundedStar()
-                        .stroke(Color.yellow, style: StrokeStyle(lineWidth: 1.75, lineJoin: .round))
-                        .transition(.opacity)
-                }
-            }
-            .frame(width: Self.size, height: Self.size)
-            .frame(width: 30, height: 30)
+            FavoriteStarGlyph(isFavorite: isFavorite, outline: .primary)
+                .frame(width: Self.size, height: Self.size)
+                .frame(width: 30, height: 30)
         }
         .glassCircleButton()
         .accessibilityLabel(isFavorite ? "Remove favourite" : "Add favourite")

@@ -94,7 +94,7 @@ struct TimetableView: View {
                 }
             }
             actionButton(isFavorite ? "Remove favourite" : "Add favourite", action: onToggleFavorite) {
-                favoriteStar
+                FavoriteStarGlyph(isFavorite: isFavorite, outline: color)
             }
             .sensoryFeedback(.selection, trigger: isFavorite)
             .animation(DS.Motion.snappy, value: isFavorite)
@@ -115,22 +115,6 @@ struct TimetableView: View {
         .tint(color)
         .font(.headline)
         .accessibilityLabel(label)
-    }
-
-    /// Filled yellow once the line is a favourite, an outline in the line
-    /// colour before.
-    @ViewBuilder
-    private var favoriteStar: some View {
-        if isFavorite {
-            RoundedStar()
-                .fill(Color.yellow)
-                .transition(.scale(scale: 0.8).combined(with: .opacity))
-        } else {
-            RoundedStar()
-                .stroke(color, style: StrokeStyle(lineWidth: 1.75, lineJoin: .round))
-                .padding(1)
-                .transition(.opacity)
-        }
     }
 
     private var wheel: some View {
