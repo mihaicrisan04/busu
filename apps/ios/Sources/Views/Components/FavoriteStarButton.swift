@@ -107,19 +107,20 @@ struct FavoriteStarButton: View {
 }
 
 /// The star the line and station sheets share: outlined in the sheet's tint,
-/// filled in the same tint once starred, so it never clashes with the line.
+/// filled yellow once starred. It sits on neutral grey, never on the line's
+/// colour, so the yellow doesn't clash.
 struct FavoriteStarGlyph: View {
     let isFavorite: Bool
-    let tint: Color
+    let outline: Color
 
     var body: some View {
         if isFavorite {
             RoundedStar()
-                .fill(tint)
+                .fill(Color.yellow)
                 .transition(.scale(scale: 0.8).combined(with: .opacity))
         } else {
             RoundedStar()
-                .stroke(tint, style: StrokeStyle(lineWidth: 1.75, lineJoin: .round))
+                .stroke(outline, style: StrokeStyle(lineWidth: 1.75, lineJoin: .round))
                 .padding(1)
                 .transition(.opacity)
         }
@@ -135,7 +136,7 @@ struct HeaderStarButton: View {
 
     var body: some View {
         Button(action: action) {
-            FavoriteStarGlyph(isFavorite: isFavorite, tint: .primary)
+            FavoriteStarGlyph(isFavorite: isFavorite, outline: .primary)
                 .frame(width: Self.size, height: Self.size)
                 .frame(width: 30, height: 30)
         }
