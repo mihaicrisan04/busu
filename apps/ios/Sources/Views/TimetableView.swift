@@ -165,7 +165,9 @@ struct TimetableView: View {
             columns: directions.map { direction in
                 DepartureWheel.Column(
                     direction: direction,
-                    departures: today?.departures(directionId: direction.id) ?? []
+                    // side by side, each wheel shows only its own column, never
+                    // the other direction's times under its terminals
+                    departures: today?.departures(directionId: direction.id, fallingBack: directions.count == 1) ?? []
                 )
             },
             selected: directionId,

@@ -17,6 +17,8 @@ final class LiveActivityController {
     static let missingGrace: TimeInterval = 60
 
     private var tracked: (id: String, task: Task<Void, Never>)?
+    /// The follow being started, so a quick second follow can't leave two.
+    private var starting: Task<Void, Never>?
 
     func follow(arrival: StopArrival, stopId: Int, stopName: String) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
@@ -33,10 +35,12 @@ final class LiveActivityController {
         )
         tracked?.task.cancel()
         tracked = nil
-        Task {
+        starting?.cancel()
+        starting = Task {
             for activity in Activity<FollowAttributes>.activities {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
+            guard !Task.isCancelled else { return }
             do {
                 let activity = try Activity.request(
                     attributes: attributes,
@@ -50,15 +54,19 @@ final class LiveActivityController {
     }
 
     /// Picks a running activity back up after the app was relaunched, or ends it
-    /// if its time ran out meanwhile.
+    /// if its time ran out meanwhile. A stale one (its countdown reached "now"
+    /// while the app was away) is picked up too, or it would sit there for hours.
     func resume() {
-        guard let activity = Activity<FollowAttributes>.activities.first(where: { $0.activityState == .active }),
-              tracked?.id != activity.id
+        guard let activity = Activity<FollowAttributes>.activities.first(where: {
+            $0.activityState == .active || $0.activityState == .stale
+        }),
+            tracked?.id != activity.id
         else { return }
         track(activity)
     }
 
     private func track(_ activity: Activity<FollowAttributes>) {
+        tracked?.task.cancel()
         tracked = (activity.id, Task {
             await withTaskGroup(of: Void.self) { group in
                 group.addTask {
@@ -66,8 +74,10 @@ final class LiveActivityController {
                     try? await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
                 }
                 group.addTask { await Self.watch(activity) }
+                // stale only means the countdown reached "now": the bus may
+                // still be on its way, so keep watching until it really ends
                 group.addTask {
-                    for await state in activity.activityStateUpdates where state != .active {
+                    for await state in activity.activityStateUpdates where state == .ended || state == .dismissed {
                         return
                     }
                 }

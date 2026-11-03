@@ -31,9 +31,12 @@ struct StationBoard: View {
             .font(.system(size: Self.headerSize, weight: .bold, design: .rounded))
 
             ScrollView {
-                VStack(spacing: DS.Space.l) {
-                    ForEach(model.lines) { line in
-                        StationBoardRow(line: line)
+                // scheduled rows count down from the clock, so they tick too
+                TimelineView(.everyMinute) { _ in
+                    VStack(spacing: DS.Space.l) {
+                        ForEach(model.lines) { line in
+                            StationBoardRow(line: line)
+                        }
                     }
                 }
             }
