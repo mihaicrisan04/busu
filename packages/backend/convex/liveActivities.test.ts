@@ -138,6 +138,23 @@ describe("decide", () => {
     ).toMatchObject({ event: "update" });
   });
 
+  test("a station goes stale before its first live bus is due", () => {
+    const soon = [
+      { line: "35", routeType: 3, arrivesAt: S(NOW) + 50, live: false },
+      { line: "25", routeType: 3, arrivesAt: S(NOW) + 90, live: true },
+      { line: "M43", routeType: 3, arrivesAt: S(NOW) + 120, live: true },
+    ];
+    const push = decide(row, { kind: "station", rows: soon }, NOW);
+    expect(push?.payload.aps["stale-date"]).toBe(S(NOW) + 60);
+    // scheduled rows alone keep the usual three minutes
+    const scheduledOnly = decide(
+      row,
+      { kind: "station", rows: [soon[0]] },
+      NOW,
+    );
+    expect(scheduledOnly?.payload.aps["stale-date"]).toBe(S(NOW) + 180);
+  });
+
   test("ends at expiry with a dismissal date, throttle or not", () => {
     const sent = { expiresAt: NOW, lastSentAt: NOW - 1000 };
     const end = decide(sent, stationView, NOW);
