@@ -18,6 +18,48 @@
         )
         private let sampleRoute = Route(routeId: 25, shortName: "25", longName: "Bucium – Piața Mihai Viteazu", routeType: 3)
 
+        private let sampleDirections = [
+            TimetableDirection(id: 0, origin: "Bucium", destination: "P-ța Mihai Viteazu"),
+            TimetableDirection(id: 1, origin: "P-ța Mihai Viteazu", destination: "Bucium")
+        ]
+
+        /// Today's timetable for the sample line, a bus every 12 minutes from
+        /// each end, decoded the way the backend's rows are.
+        private var sampleSchedule: [PlainSchedule] {
+            func times(from start: Int) -> [String] {
+                stride(from: start, through: 23 * 60, by: 12).map { String(format: "%02d:%02d", $0 / 60, $0 % 60) }
+            }
+            let row: [String: Any] = [
+                "_id": "25_\(ServiceDay.current.rawValue)",
+                "routeShortName": sampleRoute.shortName,
+                "serviceDay": ServiceDay.current.rawValue,
+                "routeLongName": sampleRoute.longName,
+                "serviceName": "",
+                "serviceStart": "01.11.2026",
+                "inStopName": "Bucium",
+                "outStopName": "P-ța Mihai Viteazu",
+                "inDepartures": times(from: 5 * 60),
+                "outDepartures": times(from: 5 * 60 + 25)
+            ]
+            let data = (try? JSONSerialization.data(withJSONObject: [row])) ?? Data()
+            return (try? JSONDecoder().decode([PlainSchedule].self, from: data)) ?? []
+        }
+
+        private func timetable(_ schedule: [PlainSchedule], isLoading: Bool, directions: [TimetableDirection]) -> some View {
+            TimetableView(
+                schedule: schedule,
+                isLoading: isLoading,
+                directionId: 0,
+                directions: directions,
+                shortName: sampleRoute.shortName,
+                color: sampleRoute.color,
+                day: .constant(.current),
+                isFavorite: false,
+                onToggleFavorite: {},
+                onShowMap: {}
+            )
+        }
+
         private var states: [(name: String, view: StatusView)] {
             [
                 ("offline", .offline {}),
@@ -86,6 +128,32 @@
                         item("LineCardsSkeleton · Search") {
                             VStack(spacing: DS.Space.s) { LineCardsSkeleton(count: 3) }
                                 .padding(.horizontal)
+                        }
+                    }
+                    group("Timetable") {
+                        item("TimetableView · loading, two directions") {
+                            timetable([], isLoading: true, directions: sampleDirections)
+                        }
+                        item("DepartureWheelSkeleton · one direction (live bus)") {
+                            DepartureWheelSkeleton(columns: 1).padding(.horizontal)
+                        }
+                        item("TimetableView · today") {
+                            timetable(sampleSchedule, isLoading: false, directions: sampleDirections)
+                        }
+                    }
+                    group("Stations") {
+                        item("StationRowsSkeleton · station search") {
+                            VStack(spacing: DS.Space.s) { StationRowsSkeleton() }
+                                .padding(.horizontal)
+                        }
+                        item("FavoriteStationRow · loading") {
+                            VStack(spacing: 0) {
+                                FavoriteStationRow(
+                                    station: FavoriteStation(stopId: 0, name: "P-ța Mihai Viteazu"),
+                                    model: StopArrivalsModel()
+                                ) {}
+                                Divider()
+                            }
                         }
                     }
                     group("Empty in context") {
