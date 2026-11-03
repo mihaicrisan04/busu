@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ProduceStateScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -163,12 +164,17 @@ object BusuWidgets {
     }
 }
 
-/** A widget's data: [initial] from opening the session, then [read] again on every redraw while it stays open. */
+/**
+ * A widget's data: [initial] from opening the session, then [produce] on the
+ * session's first draw ([justOpened]) and again on every redraw while it stays open.
+ */
+// [produce] is what assigns the value
+@Suppress("ProduceStateDoesNotAssignValue")
 @Composable
-internal fun <T> rememberWidgetData(initial: T, read: suspend () -> T): T {
+internal fun <T> rememberWidgetData(initial: T, produce: suspend ProduceStateScope<T>.(justOpened: Boolean) -> Unit): T {
     val revision by BusuWidgets.revision.collectAsState()
     val opened = remember { revision }
-    return produceState(initial, revision) { if (revision != opened) value = read() }.value
+    return produceState(initial, revision) { produce(revision == opened) }.value
 }
 
 val Context.widgetTimetables: WidgetTimetables

@@ -112,6 +112,17 @@ object Telemetry {
         errors.report(error, context)
     }
 
+    /** [block]'s result, or null once its failure is reported under [context]; cancellation still goes through. */
+    inline fun <T> attempt(context: String, block: () -> T): T? =
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            report(e, context)
+            null
+        }
+
     /** A read left running in the background can stall on a frozen socket, so its timeout says nothing about the backend. */
     private fun isVisible(): Boolean =
         RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance <=

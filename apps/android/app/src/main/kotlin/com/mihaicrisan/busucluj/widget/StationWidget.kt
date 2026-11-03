@@ -4,12 +4,6 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.PowerManager
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
@@ -28,7 +22,6 @@ import com.mihaicrisan.busucluj.station.stationTime
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import java.time.Duration
 import java.time.Instant
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -47,19 +40,16 @@ class StationWidget : BusuGlanceWidget() {
         fun read() = store.station(appWidgetId) to store.snapshot(appWidgetId)
         val first = read()
         provideContent {
-            var data by remember { mutableStateOf(first) }
-            val revision by BusuWidgets.revision.collectAsState()
             // drawn from what's saved first, then again once a due fetch lands
-            LaunchedEffect(revision) {
-                data = read()
-                val station = data.first ?: return@LaunchedEffect
-                if (isFetchDue(data.second, Instant.now()) && context.isInteractive) {
+            val (station, snapshot) = rememberWidgetData(first) {
+                value = read()
+                val station = value.first ?: return@rememberWidgetData
+                if (isFetchDue(value.second, Instant.now()) && context.isInteractive) {
                     refresh(store, appWidgetId, station)
-                    data = read()
+                    value = read()
                     WidgetClock.rearm(context)
                 }
             }
-            val (station, snapshot) = data
             StationView(
                 station = station?.name,
                 rows = StationTimes.rows(snapshot?.live.orEmpty(), snapshot?.timetable?.lines.orEmpty(), Instant.now()),
@@ -99,10 +89,10 @@ class StationWidget : BusuGlanceWidget() {
         val (timetable, live) = coroutineScope {
             val timetable = async {
                 previous.timetable.takeUnless { StationTimes.isTimetableDue(it, now) }
-                    ?: attempt("widget.station.timetable") { StationFeed.timetable(station.stopId, now) }
+                    ?: Telemetry.attempt("widget.station.timetable") { StationFeed.timetable(station.stopId, now) }
                     ?: previous.timetable
             }
-            val live = attempt("widget.station") {
+            val live = Telemetry.attempt("widget.station") {
                 StationFeed.wake()
                 StationFeed.arrivals(station.stopId)
             }
@@ -119,16 +109,6 @@ class StationWidget : BusuGlanceWidget() {
             ),
         )
     }
-
-    private suspend fun <T> attempt(context: String, block: suspend () -> T): T? =
-        try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Telemetry.report(e, context)
-            null
-        }
 
     private companion object {
         /** Live minutes go stale in two, so a looked-at widget fetches every minute. */

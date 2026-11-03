@@ -29,7 +29,7 @@ abstract class BoardWidget(private val kind: BoardKind) : BusuGlanceWidget() {
         suspend fun read() = Board(context.widgetTimetables.load(), store.slots(appWidgetId, kind), Instant.now())
         val first = read()
         provideContent {
-            val board = rememberWidgetData(first) { read() }
+            val board = rememberWidgetData(first) { justOpened -> if (!justOpened) value = read() }
             BoardCard(kind, appWidgetId) { rows -> kind.content(board.timetable, board.picked, board.time, rows) }
         }
     }
