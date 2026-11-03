@@ -10,7 +10,6 @@
     <string name="sheet_buy_ticket_for">Cumpără bilet pentru</string>
     <string name="sheet_sms_ticket">Bilet prin SMS</string>
     <string name="sheet_send_to_7479">Trimite %1$s la 7479</string>
-    <string name="sheet_next_bus">Următorul bus</string>
     <string name="sheet_swap_direction">Schimbă direcția</string>
     <string name="sheet_view_on_map">Vezi pe hartă</string>
 
@@ -30,8 +29,6 @@
     </plurals>
 
     <string name="sheet_timetable">Orar</string>
-    <string name="sheet_the_next">Următorul</string>
-    <string name="sheet_leaves_at">pleacă la:</string>
     <string name="sheet_service_day">Zi de circulație</string>
     <string name="sheet_day_weekday">Lun–Vin</string>
     <string name="sheet_day_saturday">Sâmbătă</string>

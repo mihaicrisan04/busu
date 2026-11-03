@@ -94,7 +94,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Where the route detail was opened from. Away from the map the action bar
+ * Where the route detail was opened from. Away from the map the timetable
  * offers a "View on map" shortcut back to the live view.
  */
 enum class RoutePresentation { Map, Schedules }
@@ -112,12 +112,12 @@ private typealias LazyListScopeBlock = LazyListScope.() -> Unit
 /**
  * The shared line detail — raised by a bus tap on the map and by a route tap in the
  * schedules tab. Shows one direction at a time; a route view (no live bus) flips
- * directions via the title menu or the action bar's swap. Tapping a stop swaps the
+ * directions via the title menu, the timetable's swap or its wheel. Tapping a stop swaps the
  * content for that stop's arrivals in place rather than pushing a screen, and
  * reports the stop through [onFocusStop] so the host can centre the map and light
  * up its pin. [onShowMap] jumps to the live map with this line selected — offered
  * only when the sheet isn't already on the map. In an [AnchoredSheet], [rise]
- * drives the bottom fade, the toolbar and the compact header, and [bottomInset]
+ * drives the bottom fade and the compact header, and [bottomInset]
  * is the system bar the sheet's bottom edge sits on.
  */
 @Composable
@@ -149,7 +149,6 @@ fun RouteSheet(
     var selectedStop by remember(selection.routeId) { mutableStateOf<PlainStopWithTime?>(null) }
     var currentDirection by remember(selection.routeId) { mutableIntStateOf(initialDirection) }
     var day by remember(selection.routeId) { mutableStateOf(ServiceDay.current()) }
-    var nextBusRequest by remember(selection.routeId) { mutableIntStateOf(0) }
     var scrolled by remember(selection.routeId) { mutableStateOf(false) }
 
     val mode = transitModeOf(selection.routeType)
@@ -200,14 +199,12 @@ fun RouteSheet(
         currentDirection = it
         onDirectionChange(it)
     }
-    val swapDirection: (() -> Unit)? = directions.firstOrNull { it != currentDirection }
-        ?.takeIf { !isLiveBus }
-        ?.let { other -> { selectDirection(other) } }
-    // "Next bus" only when there is one to land on: a departure still to come
-    // today in this direction, or the live bus the sheet was opened for
-    val now = rememberMinuteOfDay()
-    val hasNextBus = isLiveBus ||
-        timetable.forDay(ServiceDay.current())?.departures(displayDirection).orEmpty().any { it.minutesOfDay >= now }
+    val timetableDirections = timetableDirections(
+        directions = if (isLiveBus) listOf(displayDirection) else directions.ifEmpty { listOf(0, 1) },
+        schedule = schedule,
+        endpoints = { dir -> directionEndpoints(dir, directionStops[dir].orEmpty(), schedule) },
+        headsign = { dir -> headsign(dir, bundle, directionStops, route) ?: fallbackHeadsign },
+    )
 
     LaunchedEffect(selection.routeId) {
         Telemetry.track(AnalyticsEvent.LineViewed(selection.shortName, presentation.name.lowercase(), liveBus = isLiveBus))
@@ -241,12 +238,14 @@ fun RouteSheet(
             )
         }
         Box(modifier = Modifier.weight(1f)) {
+            // a direction flip crossfades the rows inside the list (they're keyed
+            // by direction), so the wheel and the scroll position stay put
             Crossfade(
-                targetState = selectedStop to displayDirection,
+                targetState = selectedStop,
                 modifier = Modifier.fillMaxSize(),
                 animationSpec = DS.Motion.fade(),
                 label = "route sheet content",
-            ) { (stop, direction) ->
+            ) { stop ->
                 if (stop != null) {
                     StopArrivalsView(
                         stopId = stop.stopId,
@@ -265,8 +264,9 @@ fun RouteSheet(
                         selection = selection,
                         mode = mode,
                         color = color,
-                        direction = direction,
-                        stops = if (override.holdLoading) emptyList() else directionStops[direction].orEmpty(),
+                        direction = displayDirection,
+                        directions = timetableDirections,
+                        stops = if (override.holdLoading) emptyList() else directionStops[displayDirection].orEmpty(),
                         stopRoutes = stopRoutes,
                         schedule = timetable,
                         vehicle = vehicle,
@@ -275,9 +275,10 @@ fun RouteSheet(
                         isFavorite = isFavorite,
                         showBuyTickets = showBuyTickets,
                         bottomInset = bottomInset,
-                        nextBusRequest = nextBusRequest,
                         onDayChange = { day = it },
                         onToggleFavorite = onToggleFavorite,
+                        onSelectDirection = selectDirection,
+                        onShowMap = onShowMap?.takeIf { presentation != RoutePresentation.Map },
                         onSelectConnectingRoute = onSelectConnectingRoute,
                         onSelectStop = { selectedStop = it },
                         onScrolledChange = { scrolled = it },
@@ -286,65 +287,18 @@ fun RouteSheet(
                 }
             }
             if (selectedStop == null) {
-                // rows dissolve under the toolbar instead of running into it; at a
-                // peek that ends on the ticket tiles there is nothing to dissolve
+                // rows dissolve into the sheet's bottom edge; at a peek that ends
+                // on the ticket tiles there is nothing to dissolve
                 val risen by rise.progress(0.dp..FadeRise)
                 BottomFade(
-                    height = ToolbarFade,
+                    height = BottomFadeHeight,
                     bottomInset = bottomInset,
                     strength = { if (showBuyTickets) risen else 1f },
                     risen = { risen },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
-            RisingToolbar(
-                progress = rise.progress(ToolbarRise),
-                visible = selectedStop == null,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            ) {
-                RouteActionBar(
-                    color = color,
-                    onSwapDirection = swapDirection,
-                    onShowMap = onShowMap?.takeIf { presentation != RoutePresentation.Map },
-                    onNextBus = if (hasNextBus) {
-                        {
-                            day = ServiceDay.current()
-                            nextBusRequest++
-                        }
-                    } else {
-                        null
-                    },
-                    bottomInset = bottomInset,
-                )
-            }
         }
-    }
-}
-
-/**
- * The floating toolbar, faded and lifted in with the sheet's rise; gone at
- * the peek, where there is no room for it under the ticket tiles.
- */
-@Composable
-private fun RisingToolbar(
-    progress: State<Float>,
-    visible: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val shown by remember(progress) { derivedStateOf { progress.value > 0f } }
-    val lift = if (rememberAnimationsEnabled()) with(LocalDensity.current) { DS.Space.m.toPx() } else 0f
-    // qualified: the enclosing Column's scoped overload would win otherwise
-    androidx.compose.animation.AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(DS.Motion.fade()),
-        exit = fadeOut(DS.Motion.fade()),
-        modifier = modifier.graphicsLayer {
-            alpha = progress.value
-            translationY = (1f - progress.value) * lift
-        },
-    ) {
-        if (shown) content()
     }
 }
 
@@ -378,68 +332,8 @@ private fun BottomFade(
     )
 }
 
-/**
- * The sheet's actions, floating over the content: a toolbar of icon actions
- * (swap, map — each only when it applies) and "Next bus" as the line-coloured
- * primary action whenever there is a next bus to jump to. The favourite star
- * lives on the timetable's title row.
- */
-@Composable
-private fun RouteActionBar(
-    color: Color,
-    onSwapDirection: (() -> Unit)?,
-    onShowMap: (() -> Unit)?,
-    onNextBus: (() -> Unit)?,
-    bottomInset: Dp,
-) {
-    val dark = Busu.colors.isDark
-    // floats over the content like FABs; the list's bottom padding lets its
-    // last rows scroll clear of the buttons
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = DS.Space.l)
-            .padding(bottom = DS.Space.l + bottomInset),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (onSwapDirection != null || onShowMap != null) {
-            Surface(
-                shape = CircleShape,
-                color = if (dark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                shadowElevation = 6.dp,
-                border = if (dark) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
-            ) {
-                Row(modifier = Modifier.padding(horizontal = DS.Space.xs)) {
-                    if (onSwapDirection != null) {
-                        ToolbarAction(R.drawable.ic_sheet_swap_vertical, R.string.sheet_swap_direction, onSwapDirection)
-                    }
-                    if (onShowMap != null) {
-                        ToolbarAction(R.drawable.ic_sheet_map, R.string.sheet_view_on_map, onShowMap)
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        if (onNextBus != null) {
-            ExtendedFloatingActionButton(
-                text = { Text(stringResource(R.string.sheet_next_bus)) },
-                icon = { Icon(painterResource(R.drawable.ic_sheet_clock), contentDescription = null) },
-                onClick = onNextBus,
-                modifier = Modifier.height(ActionBarHeight),
-                shape = CircleShape,
-                containerColor = color,
-                contentColor = readableOn(color, Busu.colors.ink),
-            )
-        }
-    }
-}
-
-private val ActionBarHeight = 48.dp
-private val ActionBarClearance = ActionBarHeight + DS.Space.l
-
 /** How tall the bottom dissolve stands, from the sheet's bottom edge. */
-private val ToolbarFade = 56.dp
+private val BottomFadeHeight = 56.dp
 
 /** The dissolve never fully hides a row: it stops this short of opaque. */
 private const val FadeFloor = 0.3f
@@ -448,30 +342,10 @@ private const val FadeFloor = 0.3f
  *  under the ticket tiles is already dissolving. */
 private val FadeRise = DS.Space.xs
 
-/** The toolbar follows once the sheet has risen enough to fit it under the
- *  ticket tiles, and is fully in one toolbar height later. */
-private val ToolbarRise = ActionBarClearance..ActionBarClearance + ActionBarHeight
-
 /** Below this much rise off a header-only peek, the header keeps its compact form. */
 private val CompactRise = 48.dp
 
 private const val PEEK_SETTLE_MS = 150L
-
-/** White or ink, whichever contrasts more — the line shades go light in dark mode. */
-private fun readableOn(background: Color, ink: Color): Color {
-    fun contrast(foreground: Color): Float {
-        val (light, dark) = listOf(foreground.luminance(), background.luminance()).sortedDescending()
-        return (light + 0.05f) / (dark + 0.05f)
-    }
-    return if (contrast(Color.White) >= contrast(ink)) Color.White else ink
-}
-
-@Composable
-private fun ToolbarAction(iconRes: Int, descriptionRes: Int, onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
-        Icon(painter = painterResource(iconRes), contentDescription = stringResource(descriptionRes))
-    }
-}
 
 /**
  * A lazy scope that counts the items emitted through it and, while [inset] is on,
@@ -507,9 +381,14 @@ private class SheetLazyListScope(private val scope: LazyListScope) : LazyListSco
     }
 }
 
+/** Every row fades in and out as it comes and goes — a direction flip crossfades the rows keyed by it. */
 @Composable
-private fun SheetInset(inset: Boolean, content: @Composable () -> Unit) {
-    if (inset) Box(Modifier.padding(horizontal = DS.Space.l)) { content() } else content()
+private fun LazyItemScope.SheetInset(inset: Boolean, content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .animateItem(fadeInSpec = DS.Motion.fade(), placementSpec = null, fadeOutSpec = DS.Motion.fade())
+            .then(if (inset) Modifier.padding(horizontal = DS.Space.l) else Modifier),
+    ) { content() }
 }
 
 @Composable
@@ -527,9 +406,11 @@ private fun RouteContent(
     isFavorite: Boolean,
     showBuyTickets: Boolean,
     bottomInset: Dp,
-    nextBusRequest: Int,
+    directions: List<TimetableDirection>,
     onDayChange: (ServiceDay) -> Unit,
     onToggleFavorite: () -> Unit,
+    onSelectDirection: (Int) -> Unit,
+    onShowMap: (() -> Unit)?,
     onSelectConnectingRoute: (Int) -> Unit,
     onSelectStop: (PlainStopWithTime) -> Unit,
     onScrolledChange: (Boolean) -> Unit,
@@ -537,30 +418,6 @@ private fun RouteContent(
 ) {
     val listState = rememberLazyListState()
     ReportScrolled(listState, onScrolledChange, dividerKey = TimetableLegendKey)
-    val rowHalfHeight = with(LocalDensity.current) { 23.dp.roundToPx() }
-    // resolved while the list content is emitted, so sections ahead of the
-    // timetable can come and go without moving the scroll target
-    var timetableHeaderIndex by remember { mutableIntStateOf(0) }
-    // "Next bus": the host has already flipped the day tab to today; centre the
-    // hour row holding today's next departure, or land on the timetable title
-    // when today's service is done. Only a fresh tap scrolls — a crossfade
-    // re-creating this content must not replay the last request
-    var handledRequest by remember { mutableIntStateOf(nextBusRequest) }
-    LaunchedEffect(nextBusRequest) {
-        if (nextBusRequest == handledRequest) return@LaunchedEffect
-        handledRequest = nextBusRequest
-        val today = schedule.forDay(ServiceDay.current())?.departures(direction).orEmpty()
-        val now = minuteOfDayNow()
-        val hours = today.map { it.hour }.distinct().sorted()
-        val position = today.firstOrNull { it.minutesOfDay >= now }?.let { hours.indexOf(it.hour) }
-        if (position == null) {
-            listState.animateScrollToItem(timetableHeaderIndex)
-        } else {
-            val centre = listState.layoutInfo.viewportSize.height / 2 - rowHalfHeight
-            listState.animateScrollToItem(timetableHeaderIndex + TimetableHourRowsOffset + position, -centre)
-        }
-    }
-
     val ticketsBlock: LazyListScopeBlock = {
         buyTicketsSection(
             shortName = selection.shortName,
@@ -589,13 +446,15 @@ private fun RouteContent(
             schedule = schedule,
             isLoading = isLoading,
             directionId = direction,
+            directions = directions,
             shortName = selection.shortName,
-            mode = mode,
             color = color,
             day = day,
             isFavorite = isFavorite,
             onDayChange = onDayChange,
             onToggleFavorite = onToggleFavorite,
+            onSelectDirection = onSelectDirection,
+            onShowMap = onShowMap,
         )
     }
 
@@ -607,7 +466,7 @@ private fun RouteContent(
         if (stops.isNotEmpty() || isLoading) add(stopsBlock)
     }
 
-    val padding = sheetContentPadding(clearActionBar = true, bottomInset = bottomInset)
+    val padding = sheetContentPadding(clearFade = true, bottomInset = bottomInset)
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -615,7 +474,6 @@ private fun RouteContent(
     ) {
         val sheet = SheetLazyListScope(this)
         blocks.forEachIndexed { index, block ->
-            if (block === timetableBlock) timetableHeaderIndex = sheet.count
             sheet.inset = block !== timetableBlock
             sheet.block()
             sheet.inset = true
@@ -755,6 +613,7 @@ private fun DirectionTitle(
                 modifier = Modifier.weight(1f, fill = false).hugLines(titleLayout),
                 color = color,
                 maxLines = if (compact) 1 else 2,
+                minLines = if (compact) 1 else 2,
                 onTextLayout = { titleLayout.result = it },
             )
             if (canSwitch) {
@@ -814,16 +673,38 @@ private fun headsign(
     ?: route?.longName
 
 /**
- * The sheet's scrolling content padding — with [clearActionBar], enough room
- * under the last row for it to scroll clear of the action bar — plus the
+ * The sheet's scrolling content padding — with [clearFade], enough room under
+ * the last row for it to scroll clear of the bottom dissolve — plus the
  * [bottomInset] of a system bar the sheet sits on.
  */
-internal fun sheetContentPadding(clearActionBar: Boolean = false, bottomInset: Dp = 0.dp) = PaddingValues(
+internal fun sheetContentPadding(clearFade: Boolean = false, bottomInset: Dp = 0.dp) = PaddingValues(
     start = DS.Space.l,
     end = DS.Space.l,
     top = DS.Space.s,
-    bottom = bottomInset + if (clearActionBar) ActionBarClearance + DS.Space.l else DS.Space.xl,
+    bottom = bottomInset + if (clearFade) BottomFadeHeight + DS.Space.s else DS.Space.xl,
 )
+
+/**
+ * The wheel's columns. A line whose timetable has a single column gets a single
+ * wheel; both are assumed until it loads, so the wheels don't rearrange after.
+ * Before the stops load, a direction leaves from where the other one ends.
+ */
+private fun timetableDirections(
+    directions: List<Int>,
+    schedule: List<PlainSchedule>,
+    endpoints: (Int) -> DirectionEndpoints?,
+    headsign: (Int) -> String,
+): List<TimetableDirection> {
+    val timed = directions.filter { dir -> schedule.any { it.departures(dir, fallingBack = false).isNotEmpty() } }
+    return timed.ifEmpty { directions }.map { dir ->
+        val ends = endpoints(dir)
+        TimetableDirection(
+            id = dir,
+            origin = ends?.origin ?: headsign(if (dir == 0) 1 else 0),
+            destination = ends?.destination ?: headsign(dir),
+        )
+    }
+}
 
 @PreviewLightDark
 @Composable

@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
 import kotlin.math.PI
@@ -37,37 +39,69 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Favourite toggle: a rounded star, outlined when off and filled yellow when on.
- * Same geometry as iOS's `RoundedStar`.
+ * A neutral grey circle around a glyph, like the sheets' close button: the
+ * glyph carries the colour, so a line's actions wear the line colour and the
+ * favourite's yellow never sits on it.
  */
 @Composable
-fun FavoriteStarButton(isFavorite: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+fun CircleButton(
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    content: @Composable () -> Unit,
+) {
     val haptics = LocalHapticFeedback.current
-    val description = stringResource(
-        if (isFavorite) R.string.sheet_remove_favourite else R.string.sheet_add_favourite,
+    FilledTonalIconButton(
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            onClick()
+        },
+        modifier = modifier.semantics { this.contentDescription = contentDescription },
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+            contentColor = contentColor,
+        ),
+        content = content,
     )
+}
+
+/** The favourite toggle as a [CircleButton]: outlined in [outline] when off, filled yellow when on. */
+@Composable
+fun FavoriteStarButton(
+    isFavorite: Boolean,
+    outline: Color,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    CircleButton(
+        onClick = onToggle,
+        contentDescription = stringResource(
+            if (isFavorite) R.string.sheet_remove_favourite else R.string.sheet_add_favourite,
+        ),
+        modifier = modifier,
+    ) {
+        FavoriteStarGlyph(isFavorite = isFavorite, outline = outline)
+    }
+}
+
+/** A rounded star, outlined in [outline] when off and filled yellow when on. Same geometry as iOS's `RoundedStar`. */
+@Composable
+fun FavoriteStarGlyph(isFavorite: Boolean, outline: Color, modifier: Modifier = Modifier, size: Dp = 20.dp) {
     val fill by animateColorAsState(
         if (isFavorite) Busu.colors.favorite else Color.Transparent,
         DS.Motion.snappy(),
         label = "favourite fill",
     )
-    val outline by animateColorAsState(
-        if (isFavorite) Busu.colors.favorite else MaterialTheme.colorScheme.onSurfaceVariant,
+    val stroke by animateColorAsState(
+        if (isFavorite) Busu.colors.favorite else outline,
         DS.Motion.snappy(),
         label = "favourite outline",
     )
-    IconButton(
-        onClick = {
-            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-            onToggle()
-        },
-        modifier = modifier.semantics { contentDescription = description },
-    ) {
-        Canvas(Modifier.size(24.dp)) {
-            val star = roundedStarPath(size)
-            drawPath(star, fill)
-            drawPath(star, outline, style = Stroke(width = 1.75.dp.toPx(), join = StrokeJoin.Round))
-        }
+    Canvas(modifier.size(size)) {
+        val star = roundedStarPath(this.size)
+        drawPath(star, fill)
+        drawPath(star, stroke, style = Stroke(width = 1.75.dp.toPx(), join = StrokeJoin.Round))
     }
 }
 
@@ -109,8 +143,8 @@ private fun FavoriteStarButtonPreview() {
             horizontalArrangement = Arrangement.spacedBy(DS.Space.l),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FavoriteStarButton(isFavorite = isFavorite, onToggle = { isFavorite = !isFavorite })
-            FavoriteStarButton(isFavorite = true, onToggle = {})
+            FavoriteStarButton(isFavorite, Busu.colors.trolleybus, onToggle = { isFavorite = !isFavorite })
+            FavoriteStarButton(isFavorite = true, outline = Busu.colors.trolleybus, onToggle = {})
         }
     }
 }

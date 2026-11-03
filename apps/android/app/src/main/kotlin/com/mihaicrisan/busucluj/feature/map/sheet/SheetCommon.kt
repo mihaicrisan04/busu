@@ -21,10 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,9 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -52,6 +48,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.data.model.parseDeparture
+import com.mihaicrisan.busucluj.design.CircleButton
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.TransitMode
 import kotlinx.coroutines.delay
@@ -173,6 +170,7 @@ internal fun SheetTitle(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.onSurface,
     maxLines: Int = 2,
+    minLines: Int = 1,
     inlineContent: Map<String, InlineTextContent> = emptyMap(),
     onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
@@ -184,6 +182,7 @@ internal fun SheetTitle(
         style = MaterialTheme.typography.titleLarge,
         color = color,
         maxLines = maxLines,
+        minLines = minLines,
         overflow = TextOverflow.Ellipsis,
     )
 }
@@ -269,7 +268,6 @@ internal fun SheetHeader(
     title: @Composable RowScope.() -> Unit,
 ) {
     val hairline by animateFloatAsState(if (scrolled && !compact) 1f else 0f, tween(150), label = "hairline")
-    val haptics = LocalHapticFeedback.current
     Column(modifier) {
         Row(
             modifier = Modifier
@@ -281,20 +279,14 @@ internal fun SheetHeader(
         ) {
             if (leading != null) leading() else Spacer(Modifier.width(DS.Space.xs))
             title()
-            FilledTonalIconButton(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    onClose()
-                },
+            CircleButton(
+                onClick = onClose,
+                contentDescription = stringResource(R.string.sheet_close),
                 modifier = Modifier.align(if (compact) Alignment.CenterVertically else Alignment.Top),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_sheet_close),
-                    contentDescription = stringResource(R.string.sheet_close),
+                    contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )
             }

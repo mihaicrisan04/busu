@@ -42,6 +42,11 @@ internal val previewStopRoutes = mapOf(
     5 to listOf(ConnectingRoute(1, "1", 0), ConnectingRoute(6, "6", 3)),
 )
 
+internal val previewDirections = listOf(
+    TimetableDirection(0, origin = "Piața Unirii", destination = "Bulevardul Muncii"),
+    TimetableDirection(1, origin = "Bulevardul Muncii", destination = "Piața Unirii"),
+)
+
 internal val previewSchedule = listOf(
     PlainSchedule(
         id = "schedule-lv",

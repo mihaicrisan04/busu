@@ -26,12 +26,13 @@ data class PlainSchedule(
 ) {
     /**
      * Departures for a direction. Direction→terminal column is a heuristic
-     * (0→in, 1→out); falls back to the non-empty column.
+     * (0→in, 1→out); unless [fallingBack] is off, an empty column falls back
+     * to the other one.
      */
-    fun departures(directionId: Int): List<Departure> {
+    fun departures(directionId: Int, fallingBack: Boolean = true): List<Departure> {
         val outbound = directionId == 1
         val primary = if (outbound) outDepartures else inDepartures
         val fallback = if (outbound) inDepartures else outDepartures
-        return (if (primary.isEmpty()) fallback else primary).toDepartures()
+        return (if (primary.isEmpty() && fallingBack) fallback else primary).toDepartures()
     }
 }
