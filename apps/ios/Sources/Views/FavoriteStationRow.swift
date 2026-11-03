@@ -3,12 +3,12 @@ import SwiftUI
 /// A starred station on the Schedules board, laid out like the line rows
 /// around it: the station, the soonest bus through it, and its countdown, in
 /// the line colour when live and grey when only scheduled. Tapping it opens the
-/// station sheet.
+/// station sheet. The board keeps the station subscribed (`FavoriteStationsFeed`).
 struct FavoriteStationRow: View {
     let station: FavoriteStation
+    @ObservedObject var model: StopArrivalsModel
     let action: () -> Void
 
-    @StateObject private var model = StopArrivalsModel()
     @EnvironmentObject private var repository: TransitDataRepository
 
     var body: some View {
@@ -43,7 +43,6 @@ struct FavoriteStationRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .task(id: station.stopId) { await model.subscribe(stopId: station.stopId) }
         .animation(Skeleton.crossfade, value: model.hasLoaded)
     }
 
