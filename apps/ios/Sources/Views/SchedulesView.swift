@@ -27,6 +27,7 @@ struct SchedulesView: View {
     @EnvironmentObject private var favorites: FavoritesManager
     @Environment(FavoriteStationsStore.self) private var favoriteStations
     @StateObject private var vm = SchedulesViewModel()
+    @StateObject private var stationFeed = FavoriteStationsFeed()
 
     @State private var selected: LineEntry?
     @State private var station: PlainStop?
@@ -55,6 +56,7 @@ struct SchedulesView: View {
             ) { selected = nil }
         }
         .stationSheet($station, from: .favorites, onSelectArrival: onShowArrival)
+        .task(id: listedStations.map(\.stopId)) { await stationFeed.follow(listedStations.map(\.stopId)) }
         .task(id: repository.recoveryToken) {
             vm.bind(repository: repository)
             await vm.loadAll()
@@ -117,7 +119,7 @@ struct SchedulesView: View {
 
     private var stationRows: some View {
         ForEach(listedStations) { favorite in
-            FavoriteStationRow(station: favorite) {
+            FavoriteStationRow(station: favorite, model: stationFeed.model(for: favorite.stopId)) {
                 station = PlainStop(favorite: favorite, in: repository.allStops)
             }
             Divider()
