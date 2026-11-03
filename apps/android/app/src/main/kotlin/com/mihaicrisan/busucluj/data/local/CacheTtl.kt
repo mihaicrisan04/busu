@@ -8,10 +8,6 @@ object CacheTtl {
      *  show a stale polyline forever. */
     const val SHAPES_MS = 30L * 24 * 60 * 60 * 1000
 
-    /** CTP timetables change seasonally; a week-stale cache is fine and avoids
-     *  re-scraping every time a route is opened. */
-    const val SCHEDULES_MS = 7L * 24 * 60 * 60 * 1000
-
     fun isFresh(cachedAt: Long, now: Long, ttlMs: Long): Boolean = now - cachedAt < ttlMs
 }
 

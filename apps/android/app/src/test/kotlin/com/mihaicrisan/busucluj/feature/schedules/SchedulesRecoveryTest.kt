@@ -128,6 +128,37 @@ class SchedulesRecoveryTest {
     }
 
     @Test
+    fun `a row showing the cache retries its failed refresh, then stops fetching`() = runTest {
+        val backend = loadedBackend()
+        backend.scheduleDao.rows = listOf(localSchedule("1", today, cachedAt = 0))
+        val vm = schedules(backend)
+        vm.load(localRoute(1))
+        runCurrent()
+        assertTrue(vm.row(1).isLoaded)
+
+        backend.ffi.action(line) { "[${scheduleJson("1", today)}]" }
+        backend.repository.recover()
+        runCurrent()
+        vm.load(localRoute(1))
+        runCurrent()
+        assertEquals(2, backend.ffi.calls(line))
+        assertEquals(listOf("05:30", "06:10"), backend.scheduleDao.rows.single().inDepartures)
+    }
+
+    @Test
+    fun `an empty timetable replaces the cached one`() = runTest {
+        val backend = loadedBackend()
+        backend.scheduleDao.rows = listOf(localSchedule("1", today, cachedAt = 0))
+        backend.ffi.action(line) { "[]" }
+        val vm = schedules(backend)
+        vm.load(localRoute(1))
+        runCurrent()
+        assertTrue(vm.row(1).isLoaded)
+        assertNull(vm.row(1).summary)
+        assertTrue(backend.scheduleDao.rows.isEmpty())
+    }
+
+    @Test
     fun `a day load that lands before the routes still covers them once they arrive`() = runTest {
         val backend = FakeBackend(backgroundScope)
         val routesGate = CompletableDeferred<Unit>()

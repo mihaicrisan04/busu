@@ -61,8 +61,6 @@ class FakeScheduleDao : ScheduleDao {
 
     override suspend fun forServiceDay(serviceDay: String) = rows.filter { it.serviceDay == serviceDay }
 
-    override suspend fun newestCachedAt(routeShortName: String) = forRoute(routeShortName).maxOfOrNull { it.cachedAt }
-
     override suspend fun deleteForRoute(routeShortName: String) {
         rows = rows.filter { it.routeShortName != routeShortName }
     }

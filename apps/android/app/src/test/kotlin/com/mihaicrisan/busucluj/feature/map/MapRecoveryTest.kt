@@ -10,6 +10,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.ShapeCacheMetadata
 import com.mihaicrisan.busucluj.data.localRoute
+import com.mihaicrisan.busucluj.data.localSchedule
 import com.mihaicrisan.busucluj.data.scheduleJson
 import com.mihaicrisan.busucluj.data.stopRoutesJson
 import com.mihaicrisan.busucluj.data.tripShapeJson
@@ -140,6 +141,21 @@ class MapRecoveryTest {
         runCurrent()
         assertEquals(1, vm.state.value.schedule.size)
         assertEquals(1, backend.initialBundleCalls())
+    }
+
+    @Test
+    fun `a cached timetable stays on screen while a failed refresh is retried`() = runTest {
+        val outage = Outage().apply { schedule = true }
+        val (backend, vm) = mapOver(outage)
+        backend.scheduleDao.rows = listOf(localSchedule("1", "lv", cachedAt = 0))
+        vm.selectFavorite(favorite(1))
+        runCurrent()
+        assertEquals(listOf("05:45"), vm.state.value.schedule.single().inDepartures)
+
+        outage.schedule = false
+        backend.repository.recover()
+        runCurrent()
+        assertEquals(listOf("05:30", "06:10"), vm.state.value.schedule.single().inDepartures)
     }
 
     @Test

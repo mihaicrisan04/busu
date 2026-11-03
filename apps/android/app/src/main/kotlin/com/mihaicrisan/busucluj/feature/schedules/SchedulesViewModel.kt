@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mihaicrisan.busucluj.data.LoadState
 import com.mihaicrisan.busucluj.data.SharedLoad
 import com.mihaicrisan.busucluj.data.TransitDataRepository
+import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
@@ -64,7 +65,10 @@ class SchedulesViewModel(
     private val bulkLoad = SharedLoad(viewModelScope)
     private val inFlight = mutableSetOf<Int>()
 
-    /** Rows whose fallback failed with nothing cached. */
+    /** Rows showing the backend's timetable, not just the cached one. */
+    private val refreshed = mutableSetOf<Int>()
+
+    /** Rows whose fallback fetch failed, retried on recovery. */
     private val failedRows = mutableMapOf<Int, LocalRoute>()
 
     init {
@@ -138,26 +142,34 @@ class SchedulesViewModel(
     }
 
     /**
-     * Per-line fallback (cache-first) — only fires while the bulk load hasn't
-     * succeeded. A failed fetch with nothing cached leaves the row unloaded.
+     * Per-line fallback — only fires while the bulk load hasn't succeeded. Shows
+     * the cached timetable right away, then the current one; a failed fetch is
+     * retried on recovery, and with nothing cached leaves the row unloaded until then.
      */
     fun load(route: LocalRoute) {
         val id = route.routeId
-        if (daySummaries.value != null || id in lineSummaries.value || !inFlight.add(id)) return
+        if (daySummaries.value != null || id in refreshed || !inFlight.add(id)) return
         viewModelScope.launch {
             try {
+                val cached = repository.cachedRouteSchedule(route.shortName)
+                if (cached.isNotEmpty()) show(cached, id)
                 val rows = repository.fetchRouteSchedule(route.shortName)
                 if (rows == null) {
                     failedRows[id] = route
                 } else {
                     failedRows.remove(id)
-                    val today = rows.firstOrNull { it.serviceDay == ServiceDay.current().raw }
-                    lineSummaries.update { it + (id to today?.toSummary()) }
+                    show(rows, id)
+                    refreshed += id
                 }
             } finally {
                 inFlight.remove(id)
             }
         }
+    }
+
+    private fun show(rows: List<PlainSchedule>, routeId: Int) {
+        val today = rows.firstOrNull { it.serviceDay == ServiceDay.current().raw }
+        lineSummaries.update { it + (routeId to today?.toSummary()) }
     }
 
     fun toggleFavorite(route: LocalRoute, shapeId: String? = null) {
