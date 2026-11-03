@@ -165,6 +165,9 @@ class TransitDataRepository(
         }
     }
 
+    /** A stop's live arrivals as they change, resubscribed on failure: the lock screen's watch. */
+    fun stopArrivals(stopId: Int): Flow<List<StopArrival>> = convex.stopArrivals(stopId).resubscribing("live.arrivals")
+
     /**
      * A station's lines, one per line+direction ([StationLine.merge]): the live
      * arrivals, resubscribed on failure like the vehicle stream, plus the next

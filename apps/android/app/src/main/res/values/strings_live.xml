@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the station sheet -->
+    <string name="live_watch_station">Watch this station</string>
+    <string name="live_follow">Follow</string>
+    <string name="live_notifications_denied_title">Notifications are off</string>
+    <string name="live_notifications_denied_body">Turn on notifications for Busu in Settings to see the buses on your lock screen.</string>
+
+    <!-- the ongoing notification -->
+    <string name="live_channel_name">Live on the lock screen</string>
+    <string name="live_channel_description">The station or bus you\'re watching, live for up to 30 minutes.</string>
+    <string name="live_station_row">%1$s  %2$s</string>
+    <string name="live_station_empty">No buses heading here right now.</string>
+    <string name="live_waiting">Waiting for live data</string>
+    <string name="live_bus_title">%1$s to %2$s</string>
+    <string name="live_bus_minutes">%1$d min to %2$s</string>
+    <string name="live_bus_estimated">Around %1$s at %2$s</string>
+    <string name="live_bus_at_station">At %1$s now</string>
+    <string name="live_bus_lost">No live position for a while. I\'ll keep checking.</string>
+    <string name="live_stop_watching">Stop watching</string>
+    <string name="live_stop_following">Stop following</string>
+
+    <!-- once it ends -->
+    <string name="live_watch_ended">Stopped after 30 minutes.</string>
+    <string name="live_watch_again">Watch again</string>
+    <string name="live_bus_arrived">%1$s reached %2$s.</string>
+    <string name="live_follow_ended">Stopped following %1$s after 30 minutes.</string>
+</resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the station sheet -->
+    <string name="live_watch_station">Urmărește stația</string>
+    <string name="live_follow">Urmărește</string>
+    <string name="live_notifications_denied_title">Notificările sunt oprite</string>
+    <string name="live_notifications_denied_body">Pornește notificările pentru Busu din Setări ca să vezi autobuzele pe ecranul de blocare.</string>
+
+    <!-- the ongoing notification -->
+    <string name="live_channel_name">Live pe ecranul de blocare</string>
+    <string name="live_channel_description">Stația sau autobuzul pe care îl urmărești, live până la 30 de minute.</string>
+    <string name="live_station_row">%1$s  %2$s</string>
+    <string name="live_station_empty">Acum nu vine niciun autobuz spre stație.</string>
+    <string name="live_waiting">Aștept datele live</string>
+    <string name="live_bus_title">%1$s spre %2$s</string>
+    <string name="live_bus_minutes">%1$d min până la %2$s</string>
+    <string name="live_bus_estimated">Pe la %1$s la %2$s</string>
+    <string name="live_bus_at_station">Acum la %1$s</string>
+    <string name="live_bus_lost">N-am poziția live de ceva vreme. Mai verific.</string>
+    <string name="live_stop_watching">Oprește urmărirea</string>
+    <string name="live_stop_following">Oprește urmărirea</string>
+
+    <!-- once it ends -->
+    <string name="live_watch_ended">M-am oprit după 30 de minute.</string>
+    <string name="live_watch_again">Urmărește din nou</string>
+    <string name="live_bus_arrived">%1$s a ajuns la %2$s.</string>
+    <string name="live_follow_ended">Nu mai urmăresc %1$s, au trecut 30 de minute.</string>
+</resources>

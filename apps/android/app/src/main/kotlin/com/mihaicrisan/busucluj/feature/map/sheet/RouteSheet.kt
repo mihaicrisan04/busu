@@ -250,6 +250,7 @@ fun RouteSheet(
                 if (stop != null) {
                     StopArrivalsView(
                         stopId = stop.stopId,
+                        stopName = stop.stopName,
                         linesFor = linesFor,
                         onSelectArrival = { arrival ->
                             // clearing matters when the bus is on this same line: the sheet

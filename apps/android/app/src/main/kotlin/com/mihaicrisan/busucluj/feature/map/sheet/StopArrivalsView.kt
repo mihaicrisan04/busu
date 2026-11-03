@@ -1,7 +1,20 @@
 package com.mihaicrisan.busucluj.feature.map.sheet
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mihaicrisan.busucluj.live.LiveWatch
+import com.mihaicrisan.busucluj.live.LiveWatchService
+import com.mihaicrisan.busucluj.notifications.rememberNotificationGate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -63,12 +76,14 @@ import kotlinx.coroutines.flow.Flow
  * ([StationLineRow]), the next live bus or the next scheduled pass when none is
  * out. Subscribes for as long as it is on screen — [linesFor] is the host's
  * `TransitDataRepository::stationLines`. Tapping a live row hands its bus back so
- * the host can move to it. With a [boardTitle], turning the phone sideways shows
- * the lines as a [StationBoard] under that title.
+ * the host can move to it; touching and holding it follows that bus to [stopName]
+ * on the lock screen. With a [boardTitle], turning the phone sideways shows the
+ * lines as a [StationBoard] under that title.
  */
 @Composable
 internal fun StopArrivalsView(
     stopId: Int,
+    stopName: String,
     linesFor: (Int) -> Flow<List<StationLine>?>,
     onSelectArrival: (StopArrival) -> Unit,
     modifier: Modifier = Modifier,
@@ -87,6 +102,10 @@ internal fun StopArrivalsView(
     val live = LocalLiveStatus.current
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val watching by LiveWatchService.current.collectAsStateWithLifecycle()
+    val followed = (watching as? LiveWatch.Bus)?.takeIf { it.stopId == stopId }?.vehicleId
+    val whenAllowed = rememberNotificationGate()
     ReportScrolled(listState, onScrolledChange)
     if (boardTitle != null) SidewaysBoard { StationBoard(boardTitle, stopId, linesFor) }
     LazyColumn(
@@ -116,6 +135,16 @@ internal fun StopArrivalsView(
                                 {
                                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                     onSelectArrival(arrival)
+                                }
+                            },
+                            isFollowed = line.arrival != null && line.arrival.vehicleId == followed,
+                            onToggleFollow = line.arrival?.let { arrival ->
+                                {
+                                    if (arrival.vehicleId == followed) {
+                                        LiveWatchService.stop(context)
+                                    } else {
+                                        whenAllowed { LiveWatchService.start(context, arrival.followed(stopId, stopName)) }
+                                    }
                                 }
                             },
                         )
@@ -168,21 +197,52 @@ internal fun LazyListScope.arrivalsSkeleton(count: Int = 4) {
 
 private val NumberColumn = 52.dp
 
+private fun StopArrival.followed(stopId: Int, stopName: String) =
+    LiveWatch.Bus(stopId, stopName, vehicleId, routeShortName, routeType, headsign)
+
 /**
  * One line+direction at a station, board-style: the coloured line number and
  * where it's headed, then on the right the next bus big in the line colour with
  * the one after small beneath, or the next scheduled pass as a grey clock time.
- * A live row ([onSelect] set) moves to its bus.
+ * A live row ([onSelect] set) moves to its bus; touching and holding it offers
+ * to follow that bus, or to stop following it, marked with a bell.
  */
 @Composable
-private fun StationLineRow(line: StationLine, onSelect: (() -> Unit)?) {
+private fun StationLineRow(
+    line: StationLine,
+    onSelect: (() -> Unit)?,
+    isFollowed: Boolean = false,
+    onToggleFollow: (() -> Unit)? = null,
+) {
     val color = Busu.colors.forLine(transitModeOf(line.routeType), line.routeShortName)
     val label = line.accessibilityText()
+    val haptics = LocalHapticFeedback.current
+    var menu by remember { mutableStateOf(false) }
+    val followLabel = stringResource(if (isFollowed) R.string.live_stop_following else R.string.live_follow)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clearAndSetSemantics { contentDescription = label }
-            .then(if (onSelect != null) Modifier.clickable(onClick = onSelect) else Modifier)
+            .clearAndSetSemantics {
+                contentDescription = label
+                if (onToggleFollow != null) {
+                    customActions = listOf(CustomAccessibilityAction(followLabel) { onToggleFollow(); true })
+                }
+            }
+            .then(
+                if (onSelect != null) {
+                    Modifier.combinedClickable(
+                        onClick = onSelect,
+                        onLongClick = onToggleFollow?.let {
+                            {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                menu = true
+                            }
+                        },
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .padding(vertical = DS.Space.card),
         horizontalArrangement = Arrangement.spacedBy(DS.Space.card),
         verticalAlignment = Alignment.CenterVertically,
@@ -200,8 +260,34 @@ private fun StationLineRow(line: StationLine, onSelect: (() -> Unit)?) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (isFollowed) {
+            Icon(
+                painter = painterResource(R.drawable.ic_sheet_bell_active),
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(16.dp),
+            )
+        }
         val arrival = line.arrival
         val pass = line.scheduled
+        if (onToggleFollow != null) {
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(followLabel) },
+                    onClick = {
+                        menu = false
+                        onToggleFollow()
+                    },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(if (isFollowed) R.drawable.ic_sheet_bell_active else R.drawable.ic_sheet_bell),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                )
+            }
+        }
         when {
             arrival != null -> Column(horizontalAlignment = Alignment.End) {
                 RollingText(shortMinutes(arrival.etaMinutes)) {
@@ -250,6 +336,7 @@ private fun StopArrivalsPreview() {
     BusuTheme {
         StopArrivalsView(
             stopId = 1,
+            stopName = "Piața Mihai Viteazu",
             linesFor = { previewLinesFlow },
             onSelectArrival = {},
             modifier = Modifier.background(Busu.colors.screen),

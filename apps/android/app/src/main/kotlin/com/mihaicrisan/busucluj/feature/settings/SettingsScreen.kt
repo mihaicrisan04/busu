@@ -66,12 +66,13 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.BuildConfig
 import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.notifications.canPostNotifications
+import com.mihaicrisan.busucluj.notifications.openNotificationSettings
 import com.mihaicrisan.busucluj.data.prefs.Appearance
 import com.mihaicrisan.busucluj.data.prefs.UserSettings
 import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
@@ -837,20 +838,11 @@ private fun Context.sendFeedback(): Boolean {
     return runCatching { startActivity(intent) }.isSuccess
 }
 
-private fun Context.openNotificationSettings() {
-    runCatching {
-        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
-    }
-}
-
 private fun Context.openAppSettings() {
     runCatching {
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
 }
-
-/** The runtime permission on 13+, and the app-level switch in system settings everywhere. */
-private fun Context.canPostNotifications() = NotificationManagerCompat.from(this).areNotificationsEnabled()
 
 @PreviewLightDark
 @Composable
