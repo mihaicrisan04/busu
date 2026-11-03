@@ -190,15 +190,23 @@ struct RouteSheet: View {
     var body: some View {
         ZStack {
             Color(.systemGroupedBackground).ignoresSafeArea()
-            if let selectedStop {
-                // a tapped stop takes over the sheet in place, under the same
-                // header (back chevron leading) — no nav bar to fight
-                StopArrivalsView(stopId: selectedStop.stopId, onSelect: selectArrival, scrolled: $stopScrolled)
-                    .id(selectedStop.stopId)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
-            } else {
-                routeContent
-                    .transition(.opacity)
+            Group {
+                if let selectedStop {
+                    // a tapped stop takes over the sheet in place, under the same
+                    // header (back chevron leading) — no nav bar to fight
+                    StopArrivalsView(stopId: selectedStop.stopId, onSelect: selectArrival, scrolled: $stopScrolled)
+                        .id(selectedStop.stopId)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                } else {
+                    routeContent
+                        .transition(.opacity)
+                }
+            }
+            // the rows draw past the bottom edge to fade there, but stop at the
+            // top: rows scrolled off it would otherwise ride a closing
+            // full-screen cover down over the page beneath
+            .mask(alignment: .top) {
+                Rectangle().padding(.bottom, -bottomInset)
             }
         }
         // pinned opaque header in place of the nav bar — content scrolls under
