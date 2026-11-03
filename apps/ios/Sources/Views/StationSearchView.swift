@@ -40,7 +40,13 @@ struct StationSearchView: View {
                 .animation(Skeleton.crossfade, value: repository.allStops.isEmpty)
         }
         .frame(maxHeight: .infinity)
-        .scrollDismissesKeyboard(.immediately)
+        // unfocusing slides the keyboard down; the built-in dismiss drops it at once
+        .scrollDismissesKeyboard(.never)
+        .onScrollPhaseChange { _, phase in
+            if phase == .interacting {
+                focused = false
+            }
+        }
         .scrollPosition($position)
         .searchResultsFade(barHeight: SearchChrome.queryBoxHeight)
         .overlay(alignment: .bottom) { field }
