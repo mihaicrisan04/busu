@@ -173,8 +173,9 @@ struct SearchView: View {
                     cards(matches, section: "results")
                 }
             }
-            .padding([.horizontal, .top])
-            .padding(.bottom, SearchChrome.resultsBottomInset)
+            .padding(.horizontal)
+            .padding(.top, SearchChrome.resultsTopInset)
+            .padding(.bottom, SearchChrome.resultsBottomInset(barHeight: SearchChrome.queryBarHeight))
             .animation(Skeleton.crossfade, value: repository.hasLines)
         }
         .frame(maxHeight: .infinity)
@@ -185,7 +186,7 @@ struct SearchView: View {
                 withAnimation(dialAnimation) { dialHidden = true }
             }
         }
-        .searchResultsFade()
+        .searchResultsFade(barHeight: SearchChrome.queryBarHeight)
     }
 
     /// Favourites also appear under "All lines", so a bare routeId would repeat
@@ -219,20 +220,29 @@ struct SearchView: View {
 
     // MARK: - Query bar
 
-    /// The query floating over the list's bottom edge, where the rows have
-    /// already dissolved beneath it.
+    /// The query as free text on the page — no box — floating over the list's
+    /// bottom edge, where the rows have already dissolved beneath it.
     private var queryBar: some View {
-        SearchQueryBar(query: $query) {
-            Text(query.isEmpty ? String(localized: "Type a line") : query)
-                .foregroundStyle(query.isEmpty ? .secondary : .primary)
-        }
-        .contentShape(.rect)
-        .onTapGesture {
-            withAnimation(dialAnimation) { dialHidden = false }
-        }
-        .gesture(dialDragGesture)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Shows the keypad")
+        Text(query.isEmpty ? String(localized: "Type a line") : query)
+            .font(SearchChrome.queryFont)
+            .foregroundStyle(query.isEmpty ? .secondary : .primary)
+            .padding(.horizontal, 44)
+            .frame(maxWidth: .infinity)
+            .frame(height: SearchChrome.queryBarHeight)
+            .overlay(alignment: .trailing) {
+                if !query.isEmpty {
+                    ClearQueryButton(query: $query)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.bottom, SearchChrome.queryBarInset)
+            .contentShape(.rect)
+            .onTapGesture {
+                withAnimation(dialAnimation) { dialHidden = false }
+            }
+            .gesture(dialDragGesture)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Shows the keypad")
     }
 
     /// Drag the query bar to move the dial like the system keyboard: down past
