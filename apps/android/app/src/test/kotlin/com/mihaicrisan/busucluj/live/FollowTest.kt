@@ -1,6 +1,6 @@
 package com.mihaicrisan.busucluj.live
 
-import com.mihaicrisan.busucluj.widget.StationBoard
+import com.mihaicrisan.busucluj.station.StationTimes
 import java.time.Instant
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,7 +14,7 @@ class FollowTest {
     private fun at(seconds: Long): Instant = start.plusSeconds(seconds)
 
     private fun bus(arrivesAt: Instant, stopsAway: Int = 2) =
-        StationBoard.Live("35", 3, "v35", arrivesAt.toEpochMilli(), start.toEpochMilli(), stopsAway)
+        StationTimes.Live("35", 3, "v35", arrivesAt.toEpochMilli(), start.toEpochMilli(), stopsAway)
 
     @Test
     fun aBusOnItsWayIsNotArrived() {
@@ -50,7 +50,7 @@ class FollowTest {
     @Test
     fun otherBusesDontCount() {
         val follow = Follow().next(listOf(bus(at(300))), "v35", at(0))
-        val other = StationBoard.Live("35", 3, "v99", at(120).toEpochMilli(), start.toEpochMilli())
+        val other = StationTimes.Live("35", 3, "v99", at(120).toEpochMilli(), start.toEpochMilli())
         assertTrue(follow.next(listOf(other), "v35", at(10)).missingSince != null)
     }
 }

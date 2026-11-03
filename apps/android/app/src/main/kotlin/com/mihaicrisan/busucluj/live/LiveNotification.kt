@@ -11,8 +11,8 @@ import androidx.core.app.NotificationCompat
 import com.mihaicrisan.busucluj.MainActivity
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
-import com.mihaicrisan.busucluj.widget.StationBoard
-import com.mihaicrisan.busucluj.widget.stationTime
+import com.mihaicrisan.busucluj.station.StationTimes
+import com.mihaicrisan.busucluj.station.stationTime
 import java.time.Duration
 import java.time.Instant
 
@@ -32,7 +32,7 @@ data class LiveContent(
     data class Progress(val done: Int, val total: Int)
 
     companion object {
-        fun station(context: Context, watch: LiveWatch.Station, rows: List<StationBoard.Row>, updatedAt: Instant?): LiveContent {
+        fun station(context: Context, watch: LiveWatch.Station, rows: List<StationTimes.Row>, updatedAt: Instant?): LiveContent {
             val lines = rows.map { context.getString(R.string.live_station_row, it.line, context.stationTime(it.time)) }
             return LiveContent(
                 title = watch.stopName,
@@ -44,13 +44,13 @@ data class LiveContent(
         }
 
         fun bus(context: Context, watch: LiveWatch.Bus, follow: Follow, startedAt: Instant, updatedAt: Instant?, now: Instant): LiveContent {
-            val time = follow.bus?.let { StationBoard.liveTime(it, now) }
+            val time = follow.bus?.let { StationTimes.liveTime(it, now) }
             val text = when {
                 follow.wasAtStation -> context.getString(R.string.live_bus_at_station, watch.stopName)
-                time is StationBoard.Time.Minutes && time.minutes > 0 ->
+                time is StationTimes.Time.Minutes && time.minutes > 0 ->
                     context.getString(R.string.live_bus_minutes, time.minutes, watch.stopName)
-                time is StationBoard.Time.Minutes -> context.getString(R.string.live_bus_at_station, watch.stopName)
-                time != null -> context.getString(R.string.live_bus_estimated, StationBoard.clockTime(time.at), watch.stopName)
+                time is StationTimes.Time.Minutes -> context.getString(R.string.live_bus_at_station, watch.stopName)
+                time != null -> context.getString(R.string.live_bus_estimated, StationTimes.clockTime(time.at), watch.stopName)
                 follow.bus == null -> context.getString(R.string.live_waiting)
                 else -> context.getString(R.string.live_bus_lost)
             }
@@ -69,7 +69,7 @@ data class LiveContent(
         }
 
         private fun Context.updatedText(at: Instant?): String =
-            at?.let { getString(R.string.station_updated_at, StationBoard.clockTime(it)) } ?: getString(R.string.live_waiting)
+            at?.let { getString(R.string.station_updated_at, StationTimes.clockTime(it)) } ?: getString(R.string.live_waiting)
     }
 }
 

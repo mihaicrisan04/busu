@@ -3,6 +3,7 @@ package com.mihaicrisan.busucluj.widget
 import android.content.Context
 import androidx.core.content.edit
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
+import com.mihaicrisan.busucluj.station.StationTimes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -12,10 +13,10 @@ import kotlinx.serialization.json.Json
  */
 @Serializable
 data class StationSnapshot(
-    val live: List<StationBoard.Live> = emptyList(),
+    val live: List<StationTimes.Live> = emptyList(),
     val fetchedAtMillis: Long? = null,
     val checkedAtMillis: Long = 0,
-    val timetable: StationBoard.Timetable? = null,
+    val timetable: StationTimes.Timetable? = null,
 )
 
 /**

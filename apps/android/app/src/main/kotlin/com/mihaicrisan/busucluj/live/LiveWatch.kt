@@ -1,6 +1,6 @@
 package com.mihaicrisan.busucluj.live
 
-import com.mihaicrisan.busucluj.widget.StationBoard
+import com.mihaicrisan.busucluj.station.StationTimes
 import java.time.Duration
 import java.time.Instant
 
@@ -37,12 +37,12 @@ sealed interface LiveWatch {
  * Live Activity's watch loop.
  */
 data class Follow(
-    val bus: StationBoard.Live? = null,
+    val bus: StationTimes.Live? = null,
     val wasAtStation: Boolean = false,
     val missingSince: Instant? = null,
 ) {
     /** A new arrivals list: the bus moves on, or goes missing. */
-    fun next(arrivals: List<StationBoard.Live>, vehicleId: String, now: Instant): Follow {
+    fun next(arrivals: List<StationTimes.Live>, vehicleId: String, now: Instant): Follow {
         val sighted = arrivals.firstOrNull { it.vehicleId == vehicleId }
             ?: return copy(missingSince = missingSince ?: now)
         return Follow(sighted, wasAtStation || sighted.stopsAway == 0, missingSince = null)

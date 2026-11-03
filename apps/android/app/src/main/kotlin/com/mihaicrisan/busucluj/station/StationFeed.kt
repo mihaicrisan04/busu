@@ -1,4 +1,4 @@
-package com.mihaicrisan.busucluj.widget
+package com.mihaicrisan.busucluj.station
 
 import com.mihaicrisan.busucluj.data.convex.ConvexHttp
 import java.time.Duration
@@ -25,30 +25,30 @@ object StationFeed {
         if (wasIdle) delay(SYNC_TICK.toMillis())
     }
 
-    suspend fun arrivals(stopId: Int): List<StationBoard.Live> {
+    suspend fun arrivals(stopId: Int): List<StationTimes.Live> {
         val arrivals = ConvexHttp.stopArrivals(stopId)
         val fetchedAt = Instant.now()
-        return arrivals.map { StationBoard.Live.of(it, fetchedAt) }
+        return arrivals.map { StationTimes.Live.of(it, fetchedAt) }
     }
 
     /** Every pass of the day, or each line's next pass from a backend without the day's list. */
-    suspend fun timetable(stopId: Int, now: Instant): StationBoard.Timetable {
+    suspend fun timetable(stopId: Int, now: Instant): StationTimes.Timetable {
         val lines = fallingBack({
             ConvexHttp.stopDayTimetable(stopId, now.toEpochMilli()).map { line ->
-                StationBoard.Scheduled(line.routeShortName, line.routeType, line.passes.map(Double::toLong))
+                StationTimes.Scheduled(line.routeShortName, line.routeType, line.passes.map(Double::toLong))
             }
         }) {
             ConvexHttp.stopTimetable(stopId, now.toEpochMilli()).map {
-                StationBoard.Scheduled(it.routeShortName, it.routeType, listOf(it.at.toLong()))
+                StationTimes.Scheduled(it.routeShortName, it.routeType, listOf(it.at.toLong()))
             }
         }
-        return StationBoard.Timetable(lines.merged(), now.toEpochMilli())
+        return StationTimes.Timetable(lines.merged(), now.toEpochMilli())
     }
 
     /** A line's directions as one: the widget shows a line once. */
-    private fun List<StationBoard.Scheduled>.merged(): List<StationBoard.Scheduled> =
+    private fun List<StationTimes.Scheduled>.merged(): List<StationTimes.Scheduled> =
         groupBy { it.line }.map { (line, directions) ->
-            StationBoard.Scheduled(line, directions.first().routeType, directions.flatMap { it.passesMillis }.sorted())
+            StationTimes.Scheduled(line, directions.first().routeType, directions.flatMap { it.passesMillis }.sorted())
         }
 
     private suspend fun <T> fallingBack(newer: suspend () -> T, older: suspend () -> T): T =

@@ -1,4 +1,4 @@
-package com.mihaicrisan.busucluj.widget
+package com.mihaicrisan.busucluj.station
 
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.notifications.FridayTrigger
@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
  * time, then the timetable again. Drives the station widget and the watched
  * station on the lock screen. Twin of iOS `StationBoard`.
  */
-object StationBoard {
+object StationTimes {
     /** Live minutes show only while the data is this young. */
     val LIVE_FOR: Duration = Duration.ofMinutes(2)
 

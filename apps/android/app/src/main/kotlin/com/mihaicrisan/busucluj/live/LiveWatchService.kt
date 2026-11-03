@@ -14,8 +14,8 @@ import com.mihaicrisan.busucluj.BusuApplication
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.ConvexHttp
 import com.mihaicrisan.busucluj.telemetry.Telemetry
-import com.mihaicrisan.busucluj.widget.StationBoard
-import com.mihaicrisan.busucluj.widget.StationFeed
+import com.mihaicrisan.busucluj.station.StationTimes
+import com.mihaicrisan.busucluj.station.StationFeed
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -89,7 +89,7 @@ class LiveWatchService : Service() {
 
     private suspend fun run(watch: LiveWatch, startedAt: Instant) = coroutineScope {
         val arrivals = MutableStateFlow<Arrivals?>(null)
-        val timetable = MutableStateFlow<StationBoard.Timetable?>(null)
+        val timetable = MutableStateFlow<StationTimes.Timetable?>(null)
         launch { keepBackendAwake() }
         launch { subscribe(watch.stopId, arrivals) }
         if (watch is LiveWatch.Station) launch { keepTimetable(watch.stopId, timetable) }
@@ -99,14 +99,14 @@ class LiveWatchService : Service() {
     }
 
     /** One station's arrivals and when they came in, which is how fresh they are. */
-    private data class Arrivals(val buses: List<StationBoard.Live>, val at: Instant)
+    private data class Arrivals(val buses: List<StationTimes.Live>, val at: Instant)
 
     /** Redraws until the time is up (true) or the followed bus arrived (false). */
     private suspend fun redrawUntilDone(
         watch: LiveWatch,
         startedAt: Instant,
         arrivals: StateFlow<Arrivals?>,
-        timetable: StateFlow<StationBoard.Timetable?>,
+        timetable: StateFlow<StationTimes.Timetable?>,
     ): Boolean {
         val endsAt = startedAt.plus(LiveWatch.MAX_DURATION)
         var follow = Follow()
@@ -118,7 +118,7 @@ class LiveWatchService : Service() {
             val latest = arrivals.value
             val content = when (watch) {
                 is LiveWatch.Station -> {
-                    val rows = StationBoard.rows(latest?.buses.orEmpty(), timetable.value?.lines.orEmpty(), now)
+                    val rows = StationTimes.rows(latest?.buses.orEmpty(), timetable.value?.lines.orEmpty(), now)
                     LiveContent.station(this, watch, rows, latest?.at)
                 }
                 is LiveWatch.Bus -> {
@@ -141,7 +141,7 @@ class LiveWatchService : Service() {
     private suspend fun subscribe(stopId: Int, into: MutableStateFlow<Arrivals?>) {
         (application as BusuApplication).graph.repository.stopArrivals(stopId).collect { list ->
             val now = Instant.now()
-            into.value = Arrivals(list.map { StationBoard.Live.of(it, now) }, now)
+            into.value = Arrivals(list.map { StationTimes.Live.of(it, now) }, now)
         }
     }
 
@@ -153,10 +153,10 @@ class LiveWatchService : Service() {
         }
     }
 
-    private suspend fun keepTimetable(stopId: Int, into: MutableStateFlow<StationBoard.Timetable?>) {
+    private suspend fun keepTimetable(stopId: Int, into: MutableStateFlow<StationTimes.Timetable?>) {
         while (true) {
             val now = Instant.now()
-            if (StationBoard.isTimetableDue(into.value, now)) {
+            if (StationTimes.isTimetableDue(into.value, now)) {
                 try {
                     into.value = StationFeed.timetable(stopId, now)
                 } catch (e: CancellationException) {
