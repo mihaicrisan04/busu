@@ -1,15 +1,17 @@
 import SwiftUI
 
-/// A direction of the line as the timetable shows it: where it's headed.
+/// A direction of the line as the timetable shows it: the terminal its
+/// departures leave from, the way Cluj's printed timetables label them.
 struct TimetableDirection: Identifiable, Equatable {
     let id: Int
-    let destination: String
+    let origin: String
 }
 
-/// Today's departures as side-by-side wheels, one column per direction. One
-/// shared band marks the centre row, which settles on each direction's next
-/// departure: one past departure above it, two upcoming below. Tapping a column
-/// or its header selects that direction.
+/// Today's departures as side-by-side wheels, one per direction, each settled
+/// on that direction's next departure: one past departure above it, two
+/// upcoming below. The wheels are narrow and centred so the page still scrolls
+/// from the space around them. Tapping a wheel or its header selects that
+/// direction.
 struct DepartureWheel: View {
     struct Column: Identifiable, Equatable {
         let direction: TimetableDirection
@@ -26,28 +28,21 @@ struct DepartureWheel: View {
     let onSelect: (Int) -> Void
 
     @ScaledMetric(relativeTo: .title) private var rowHeight: CGFloat = 44
+    @ScaledMetric(relativeTo: .title) private var wheelWidth: CGFloat = 112
 
     var body: some View {
-        VStack(spacing: DS.Space.xs) {
-            HStack(spacing: DS.Space.s) {
+        TimelineView(.everyMinute) { context in
+            let now = context.date.minutesOfDay
+            HStack(alignment: .top, spacing: DS.Space.s) {
                 ForEach(columns) { column in
-                    header(column.direction)
-                }
-            }
-            TimelineView(.everyMinute) { context in
-                let now = context.date.minutesOfDay
-                HStack(spacing: DS.Space.s) {
-                    ForEach(columns) { column in
-                        WheelColumn(departures: column.departures, now: now, rowHeight: rowHeight, color: color)
+                    VStack(spacing: DS.Space.xs) {
+                        header(column.direction)
+                        WheelColumn(departures: column.departures, now: now, rowHeight: rowHeight)
+                            .frame(width: wheelWidth)
                             .contentShape(.rect)
                             .onTapGesture { onSelect(column.id) }
                     }
-                }
-                .background(alignment: .top) {
-                    RoundedRectangle(cornerRadius: DS.Radii.badge)
-                        .fill(Color(.tertiarySystemFill))
-                        .frame(height: rowHeight)
-                        .offset(y: rowHeight)
+                    .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -59,12 +54,11 @@ struct DepartureWheel: View {
         return Button {
             onSelect(direction.id)
         } label: {
-            Text(verbatim: "→ \(direction.destination)")
+            Text(verbatim: "\(direction.origin) →")
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(isSelected ? AnyShapeStyle(color) : AnyShapeStyle(.tertiary))
                 .lineLimit(1)
-                .padding(.horizontal, DS.Space.m)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -72,22 +66,21 @@ struct DepartureWheel: View {
     }
 }
 
-/// One direction's wheel, or a dash in the band once its day is done.
+/// One direction's wheel, or a dash in the next departure's place once its
+/// day is done.
 private struct WheelColumn: View {
     let departures: [Departure]
     let now: Int
     let rowHeight: CGFloat
-    let color: Color
 
     var body: some View {
         if let next = departures.firstIndex(where: { $0.minutesOfDay >= now }) {
-            WheelScroll(departures: departures, now: now, next: next, rowHeight: rowHeight, color: color)
+            WheelScroll(departures: departures, now: now, next: next, rowHeight: rowHeight)
         } else {
             Text(verbatim: "–")
                 .font(.title.weight(.heavy))
                 .foregroundStyle(.tertiary)
-                .padding(.horizontal, DS.Space.m)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity)
                 .frame(height: rowHeight)
                 .padding(.top, rowHeight)
                 .frame(height: rowHeight * WheelScroll.visibleRows, alignment: .top)
@@ -96,7 +89,8 @@ private struct WheelColumn: View {
 }
 
 /// Rows of equal height between a one-row spacer above and a two-row spacer
-/// below, so a content offset of `i` rows puts departure `i` in the band.
+/// below, so a content offset of `i` rows puts departure `i` second from the
+/// top, where the next departure rests.
 private struct WheelScroll: View {
     static let visibleRows: CGFloat = 4
 
@@ -104,19 +98,17 @@ private struct WheelScroll: View {
     let now: Int
     let next: Int
     let rowHeight: CGFloat
-    let color: Color
 
     @State private var position: ScrollPosition
     @State private var centred: Int
     @State private var phase: ScrollPhase = .idle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(departures: [Departure], now: Int, next: Int, rowHeight: CGFloat, color: Color) {
+    init(departures: [Departure], now: Int, next: Int, rowHeight: CGFloat) {
         self.departures = departures
         self.now = now
         self.next = next
         self.rowHeight = rowHeight
-        self.color = color
         _position = State(initialValue: ScrollPosition(y: CGFloat(next) * rowHeight))
         _centred = State(initialValue: next)
     }
@@ -130,8 +122,8 @@ private struct WheelScroll: View {
             LazyVStack(spacing: 0) {
                 Color.clear.frame(height: rowHeight)
                 // keyed by position, so a changed time rolls instead of swapping rows
-                ForEach(Array(departures.enumerated()), id: \.offset) { index, departure in
-                    row(departure, isCentred: index == centred)
+                ForEach(Array(departures.enumerated()), id: \.offset) { _, departure in
+                    row(departure)
                 }
                 Color.clear.frame(height: rowHeight * (Self.visibleRows - 2))
             }
@@ -156,49 +148,35 @@ private struct WheelScroll: View {
             }
         }
         .animation(reduceMotion ? nil : DS.Motion.snappy, value: departures)
-        .animation(reduceMotion ? nil : DS.Motion.snappy, value: centred)
     }
 
-    private func row(_ departure: Departure, isCentred: Bool) -> some View {
-        let isPast = departure.minutesOfDay < now
-        let wait = departure.minutesOfDay - now
-        return HStack(alignment: .firstTextBaseline, spacing: DS.Space.s) {
-            Text(departure.text)
-                .font(.title.weight(.heavy))
-                .monospacedDigit()
-                .contentTransition(.numericText(value: Double(departure.minutesOfDay)))
-                .foregroundStyle(isPast ? .tertiary : .primary)
-            if isCentred, !isPast {
-                Text(wait.shortMinutes)
-                    .font(.subheadline.weight(.bold))
-                    .monospacedDigit()
-                    .contentTransition(.numericText(value: Double(wait)))
-                    .foregroundStyle(color)
-                    .transition(.opacity)
+    private func row(_ departure: Departure) -> some View {
+        Text(departure.text)
+            .font(.title.weight(.heavy))
+            .monospacedDigit()
+            .contentTransition(.numericText(value: Double(departure.minutesOfDay)))
+            .foregroundStyle(departure.minutesOfDay < now ? .tertiary : .primary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(maxWidth: .infinity)
+            .frame(height: rowHeight)
+            .visualEffect { [rowHeight, reduceMotion] content, proxy in
+                // rows turn away from the next departure like a drum: smaller, tilted, fainter
+                let distance = (proxy.frame(in: .scrollView).midY - rowHeight * 1.5) / rowHeight
+                let falloff = min(abs(distance), 3)
+                return content
+                    .scaleEffect(reduceMotion ? 1 : 1 - falloff * 0.08)
+                    .rotation3DEffect(
+                        .degrees(reduceMotion ? 0 : -distance * 18),
+                        axis: (x: 1, y: 0, z: 0),
+                        perspective: 0.5
+                    )
+                    .opacity(1 - falloff * 0.3)
             }
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
-        .padding(.horizontal, DS.Space.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: rowHeight)
-        .visualEffect { [rowHeight, reduceMotion] content, proxy in
-            // rows turn away from the band like a drum: smaller, tilted, fainter
-            let distance = (proxy.frame(in: .scrollView).midY - rowHeight * 1.5) / rowHeight
-            let falloff = min(abs(distance), 3)
-            return content
-                .scaleEffect(reduceMotion ? 1 : 1 - falloff * 0.08, anchor: .leading)
-                .rotation3DEffect(
-                    .degrees(reduceMotion ? 0 : -distance * 18),
-                    axis: (x: 1, y: 0, z: 0),
-                    perspective: 0.5
-                )
-                .opacity(1 - falloff * 0.3)
-        }
     }
 }
 
-/// Snaps the wheel so a whole row always rests in the band.
+/// Snaps the wheel so a whole row always rests in the next departure's place.
 private struct RowSnap: ScrollTargetBehavior {
     let rowHeight: CGFloat
 
