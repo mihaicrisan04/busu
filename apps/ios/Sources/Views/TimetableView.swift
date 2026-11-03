@@ -133,7 +133,7 @@ struct TimetableView: View {
                 }
             }
             actionButton(isFavorite ? "Remove favourite" : "Add favourite", action: onToggleFavorite) {
-                FavoriteStarGlyph(isFavorite: isFavorite, tint: color)
+                FavoriteStarGlyph(isFavorite: isFavorite, outline: color)
             }
             .sensoryFeedback(.selection, trigger: isFavorite)
             .animation(DS.Motion.snappy, value: isFavorite)
@@ -147,11 +147,14 @@ struct TimetableView: View {
     ) -> some View {
         Button(action: action) {
             glyph()
+                .foregroundStyle(color)
                 .frame(width: actionGlyph, height: actionGlyph)
         }
+        // neutral grey circles, like the sheet's close button: the glyphs carry
+        // the line colour, and the favourite's yellow never sits on it
         .buttonStyle(.bordered)
         .buttonBorderShape(.circle)
-        .tint(color)
+        .tint(Color(.systemGray))
         .font(.headline)
         .accessibilityLabel(label)
     }
