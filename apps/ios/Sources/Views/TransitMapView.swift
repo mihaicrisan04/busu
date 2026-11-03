@@ -647,8 +647,11 @@ struct TransitMapView: UIViewRepresentable {
                 let annotation: MKAnnotation
                 switch item {
                 case let .station(stop):
+                    // one leaving a group starts where the group stood
                     let station = StationAnnotation(stop: stop)
-                    station.arrivesFrom = was[stop.stopId]
+                    if let origin = was[stop.stopId] {
+                        station.coordinate = origin
+                    }
                     annotation = station
                 case let .cluster(_, coordinate, members):
                     annotation = StationClusterAnnotation(coordinate: coordinate, members: members)
@@ -663,6 +666,21 @@ struct TransitMapView: UIViewRepresentable {
                 guard let map else { return }
                 if !arriving.isEmpty {
                     map.addAnnotations(arriving)
+                    // stations leaving a group slide out once their markers
+                    // exist: moving one while MapKit makes its view orphans it
+                    let sliding = arriving.compactMap { $0 as? StationAnnotation }.filter {
+                        $0.coordinate.latitude != $0.stop.coordinate.latitude
+                            || $0.coordinate.longitude != $0.stop.coordinate.longitude
+                    }
+                    if !sliding.isEmpty {
+                        DispatchQueue.main.async {
+                            UIView.animate(withDuration: Self.stationMotion) {
+                                for station in sliding {
+                                    station.coordinate = station.stop.coordinate
+                                }
+                            }
+                        }
+                    }
                 }
                 for (annotation, destination) in leaving {
                     let view = map.view(for: annotation)
@@ -717,16 +735,10 @@ struct TransitMapView: UIViewRepresentable {
                     ?? StationAnnotationView(annotation: station, reuseIdentifier: StationAnnotationView.reuseId)
                 view.configure(color: .secondaryLabel)
                 view.setActive(station.stop.stopId == selectedStopId, animated: false)
-                // fades in where it lands, or slides out of the group it left
+                // fades in; one leaving a group also slides out (`applyStations`)
                 view.alpha = 0
-                let origin = station.arrivesFrom
-                station.arrivesFrom = nil
-                if let origin {
-                    station.coordinate = origin
-                }
                 UIView.animate(withDuration: Self.stationMotion) {
                     view.alpha = 1
-                    station.coordinate = station.stop.coordinate
                 }
                 return view
             }
@@ -963,8 +975,6 @@ class StopAnnotationView: MKAnnotationView {
 /// selected route's stops) so the two never collide and taps can be told apart.
 class StationAnnotation: MKPointAnnotation {
     let stop: PlainStop
-    /// The group it just left: its marker slides out from there.
-    var arrivesFrom: CLLocationCoordinate2D?
 
     init(stop: PlainStop) {
         self.stop = stop
