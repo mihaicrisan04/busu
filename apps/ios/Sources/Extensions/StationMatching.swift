@@ -25,10 +25,10 @@ enum StationMatching {
         return stops
             .map { (stop: $0, name: fold($0.stopName)) }
             .filter { entry in words.allSatisfy { entry.name.contains($0) } }
+            .map { (stop: $0.stop, rank: relevance($0.name, first)) }
             .sorted { a, b in
-                let (ra, rb) = (relevance(a.name, first), relevance(b.name, first))
-                if ra != rb {
-                    return ra < rb
+                if a.rank != b.rank {
+                    return a.rank < b.rank
                 }
                 return a.stop.stopName.localizedStandardCompare(b.stop.stopName) == .orderedAscending
             }
