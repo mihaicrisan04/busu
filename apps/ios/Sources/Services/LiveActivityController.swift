@@ -238,10 +238,16 @@ final class LiveActivityController {
     /// what the activity shows would change.
     private static func updateWatch(_ activity: Activity<StationWatchAttributes>) async {
         let model = StopArrivalsModel()
+        // not `objectWillChange.values`: its AsyncPublisher traps on a change
+        // sent while the loop is busy updating the activity
+        let changes = AsyncStream<Void>(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let watch = model.objectWillChange.sink { continuation.yield() }
+            continuation.onTermination = { _ in watch.cancel() }
+        }
         let feed = Task { await model.subscribe(stopId: activity.attributes.stopId) }
         defer { feed.cancel() }
         var current = activity.content.state
-        for await _ in model.objectWillChange.values {
+        for await _ in changes {
             // objectWillChange fires before the change lands
             await Task.yield()
             guard model.hasLoaded else { continue }
