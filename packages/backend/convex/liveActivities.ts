@@ -23,9 +23,6 @@ import { isFresh } from "./vehicles";
 const MAX_DURATION_MS = 8 * 60 * 60_000;
 const MIN_PUSH_INTERVAL_MS = 30_000;
 const STALE_AFTER_S = 180;
-// a live countdown goes stale this long before it reaches zero, so it never
-// counts back up
-const DUE_MARGIN_S = 30;
 const DISMISS_AFTER_S = 60;
 // a followed bus this close gets high-priority pushes
 const URGENT_MS = 2 * 60_000;
@@ -184,9 +181,6 @@ function payload(
   };
 }
 
-const staleBefore = (fresh: number, arrivesAt: number | undefined) =>
-  arrivesAt === undefined ? fresh : Math.min(fresh, arrivesAt - DUE_MARGIN_S);
-
 // What to send an activity this tick, if anything: an update when what it
 // shows changed (and the last push is 30 s old), an end at expiry or when the
 // followed bus reaches or passes the stop.
@@ -199,8 +193,6 @@ export function decide(row: Sent, view: View, now: number): Push | null {
 
   if (view.kind === "station") {
     const content = { rows: view.rows, updatedAt };
-    const firstLive = view.rows.find((r) => r.live)?.arrivesAt;
-    const staleDate = staleBefore(fresh, firstLive);
     const hash = view.rows
       .map(
         (r) =>
@@ -212,7 +204,7 @@ export function decide(row: Sent, view: View, now: number): Push | null {
         event: "end",
         priority: 5,
         hash,
-        payload: payload("end", content, now, staleDate),
+        payload: payload("end", content, now, fresh),
       };
     }
     if (hash === row.lastSentHash || throttled) return null;
@@ -220,7 +212,7 @@ export function decide(row: Sent, view: View, now: number): Push | null {
       event: "update",
       priority: 5,
       hash,
-      payload: payload("update", content, now, staleDate),
+      payload: payload("update", content, now, fresh),
     };
   }
 
@@ -255,7 +247,8 @@ export function decide(row: Sent, view: View, now: number): Push | null {
     atStation: false,
     updatedAt,
   };
-  const staleDate = staleBefore(fresh, seconds(bus.arrivesAt));
+  // once the countdown hits zero only the stale flag stops it counting up
+  const staleDate = Math.min(fresh, seconds(bus.arrivesAt) - 30);
   const hash = String(minute(bus.arrivesAt));
   if (expired) {
     return {
