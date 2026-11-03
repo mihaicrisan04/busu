@@ -14,11 +14,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
@@ -28,8 +26,7 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.CircleButton
 import com.mihaicrisan.busucluj.design.FavoriteStarButton
 import com.mihaicrisan.busucluj.live.LiveWatch
-import com.mihaicrisan.busucluj.live.LiveWatchService
-import com.mihaicrisan.busucluj.notifications.rememberNotificationGate
+import com.mihaicrisan.busucluj.live.rememberLiveWatchToggle
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.flow.Flow
@@ -91,21 +88,14 @@ fun StationSheet(
     }
 }
 
-/** Starts watching this station on the lock screen, or stops whatever is watched here. */
+/** Starts or stops watching this station on the lock screen; following a bus to it is a different watch. */
 @Composable
 private fun WatchStationButton(stopId: Int, stationName: String, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val watching by LiveWatchService.current.collectAsStateWithLifecycle()
-    val active = watching?.stopId == stopId
-    val whenAllowed = rememberNotificationGate()
+    val live = rememberLiveWatchToggle()
+    val watch = LiveWatch.Station(stopId, stationName)
+    val active = live.isOn(watch)
     CircleButton(
-        onClick = {
-            if (active) {
-                LiveWatchService.stop(context)
-            } else {
-                whenAllowed { LiveWatchService.start(context, LiveWatch.Station(stopId, stationName)) }
-            }
-        },
+        onClick = { live.toggle(watch) },
         contentDescription = stringResource(if (active) R.string.live_stop_watching else R.string.live_watch_station),
         contentColor = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,

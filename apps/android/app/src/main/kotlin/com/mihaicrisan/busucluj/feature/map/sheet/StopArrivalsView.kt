@@ -7,15 +7,13 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.live.LiveWatch
-import com.mihaicrisan.busucluj.live.LiveWatchService
-import com.mihaicrisan.busucluj.notifications.rememberNotificationGate
+import com.mihaicrisan.busucluj.live.rememberLiveWatchToggle
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -102,10 +100,7 @@ internal fun StopArrivalsView(
     val live = LocalLiveStatus.current
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
-    val context = LocalContext.current
-    val watching by LiveWatchService.current.collectAsStateWithLifecycle()
-    val followed = (watching as? LiveWatch.Bus)?.takeIf { it.stopId == stopId }?.vehicleId
-    val whenAllowed = rememberNotificationGate()
+    val watches = rememberLiveWatchToggle()
     ReportScrolled(listState, onScrolledChange)
     if (boardTitle != null) SidewaysBoard { StationBoard(boardTitle, stopId, linesFor) }
     LazyColumn(
@@ -131,22 +126,12 @@ internal fun StopArrivalsView(
                     Column(Modifier.animateItem()) {
                         StationLineRow(
                             line = line,
-                            onSelect = line.arrival?.let { arrival ->
-                                {
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    onSelectArrival(arrival)
-                                }
+                            onSelect = { arrival ->
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                onSelectArrival(arrival)
                             },
-                            isFollowed = line.arrival != null && line.arrival.vehicleId == followed,
-                            onToggleFollow = line.arrival?.let { arrival ->
-                                {
-                                    if (arrival.vehicleId == followed) {
-                                        LiveWatchService.stop(context)
-                                    } else {
-                                        whenAllowed { LiveWatchService.start(context, arrival.followed(stopId, stopName)) }
-                                    }
-                                }
-                            },
+                            isFollowed = line.arrival?.let { watches.isOn(it.followed(stopId, stopName)) } == true,
+                            onToggleFollow = { watches.toggle(it.followed(stopId, stopName)) },
                         )
                         HorizontalDivider(thickness = Dp.Hairline, color = MaterialTheme.colorScheme.outline)
                     }
@@ -204,79 +189,102 @@ private fun StopArrival.followed(stopId: Int, stopName: String) =
  * One line+direction at a station, board-style: the coloured line number and
  * where it's headed, then on the right the next bus big in the line colour with
  * the one after small beneath, or the next scheduled pass as a grey clock time.
- * A live row ([onSelect] set) moves to its bus; touching and holding it offers
- * to follow that bus, or to stop following it, marked with a bell.
+ * A live row moves to its bus; touching and holding it offers to follow that
+ * bus, or to stop following it, marked with a bell.
  */
 @Composable
 private fun StationLineRow(
     line: StationLine,
-    onSelect: (() -> Unit)?,
-    isFollowed: Boolean = false,
-    onToggleFollow: (() -> Unit)? = null,
+    onSelect: (StopArrival) -> Unit,
+    isFollowed: Boolean,
+    onToggleFollow: (StopArrival) -> Unit,
 ) {
     val color = Busu.colors.forLine(transitModeOf(line.routeType), line.routeShortName)
     val label = line.accessibilityText()
     val haptics = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
     val followLabel = stringResource(if (isFollowed) R.string.live_stop_following else R.string.live_follow)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clearAndSetSemantics {
-                contentDescription = label
-                if (onToggleFollow != null) {
-                    customActions = listOf(CustomAccessibilityAction(followLabel) { onToggleFollow(); true })
+    val arrival = line.arrival
+    val pass = line.scheduled
+    Box {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clearAndSetSemantics {
+                    contentDescription = label
+                    if (arrival != null) {
+                        customActions = listOf(CustomAccessibilityAction(followLabel) { onToggleFollow(arrival); true })
+                    }
                 }
-            }
-            .then(
-                if (onSelect != null) {
-                    Modifier.combinedClickable(
-                        onClick = onSelect,
-                        onLongClick = onToggleFollow?.let {
-                            {
+                .then(
+                    if (arrival != null) {
+                        Modifier.combinedClickable(
+                            onClick = { onSelect(arrival) },
+                            onLongClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 menu = true
-                            }
-                        },
-                    )
-                } else {
-                    Modifier
-                },
+                            },
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(vertical = DS.Space.card),
+            horizontalArrangement = Arrangement.spacedBy(DS.Space.card),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LineNumber(
+                shortName = line.routeShortName,
+                color = color,
+                size = 26.sp,
+                modifier = Modifier.width(NumberColumn),
             )
-            .padding(vertical = DS.Space.card),
-        horizontalArrangement = Arrangement.spacedBy(DS.Space.card),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LineNumber(
-            shortName = line.routeShortName,
-            color = color,
-            size = 26.sp,
-            modifier = Modifier.width(NumberColumn),
-        )
-        Text(
-            text = line.headsign,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (isFollowed) {
-            Icon(
-                painter = painterResource(R.drawable.ic_sheet_bell_active),
-                contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(16.dp),
+            Text(
+                text = line.headsign,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            if (isFollowed) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_sheet_bell_active),
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            when {
+                arrival != null -> Column(horizontalAlignment = Alignment.End) {
+                    RollingText(shortMinutes(arrival.etaMinutes)) {
+                        Text(text = it, color = color, style = lineNumberStyle(20.sp))
+                    }
+                    line.following?.let { following ->
+                        RollingText(shortMinutes(following.etaMinutes)) {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                            )
+                        }
+                    }
+                }
+
+                pass != null -> Text(
+                    text = pass.time,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-        val arrival = line.arrival
-        val pass = line.scheduled
-        if (onToggleFollow != null) {
+        if (arrival != null) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
                     text = { Text(followLabel) },
                     onClick = {
                         menu = false
-                        onToggleFollow()
+                        onToggleFollow(arrival)
                     },
                     leadingIcon = {
                         Icon(
@@ -287,29 +295,6 @@ private fun StationLineRow(
                     },
                 )
             }
-        }
-        when {
-            arrival != null -> Column(horizontalAlignment = Alignment.End) {
-                RollingText(shortMinutes(arrival.etaMinutes)) {
-                    Text(text = it, color = color, style = lineNumberStyle(20.sp))
-                }
-                line.following?.let { following ->
-                    RollingText(shortMinutes(following.etaMinutes)) {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                        )
-                    }
-                }
-            }
-
-            pass != null -> Text(
-                text = pass.time,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
