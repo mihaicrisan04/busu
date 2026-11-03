@@ -60,7 +60,7 @@ struct LiveActivityUpdatedAt: View {
     let updatedAt: Double
 
     var body: some View {
-        Text("Updated at \(StationCountdown.clock(Date(timeIntervalSince1970: updatedAt)))")
+        Text("Updated at \(CityClock.string(Date(timeIntervalSince1970: updatedAt)))")
             .font(.system(size: 12, weight: .bold, design: .rounded))
             .foregroundStyle(.secondary)
             .lineLimit(1)

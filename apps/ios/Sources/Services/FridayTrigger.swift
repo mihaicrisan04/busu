@@ -4,8 +4,6 @@ import Foundation
 /// Friday morning, the map's Vinerea Verde pill shows during Friday service
 /// hours, each only once per Friday, and the app wears green all Friday.
 enum FridayTrigger {
-    static let timeZone = TimeZone(identifier: "Europe/Bucharest")!
-
     static func shouldFire(
         now: Date,
         calendar: Calendar = clujCalendar,
@@ -38,7 +36,7 @@ enum FridayTrigger {
 
     static var clujCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
+        calendar.timeZone = CityClock.timeZone
         return calendar
     }
 }

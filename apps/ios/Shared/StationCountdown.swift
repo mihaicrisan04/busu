@@ -46,16 +46,11 @@ enum StationCountdown {
         let when: When
     }
 
-    /// Minutes are shown only while the bus was seen this recently.
-    static let countdownAge: TimeInterval = 2 * 60
-    /// Past this, a live bus is forgotten and its line falls back on the timetable.
-    static let estimateAge: TimeInterval = 10 * 60
-
     /// Up to `limit` lines at `date`, one row each: its soonest live bus still
     /// worth showing, otherwise its next scheduled pass.
     static func rows(live: [Arrival], scheduled: [Pass], at date: Date, limit: Int = 3) -> [Row] {
         let liveRows = live
-            .filter { date.timeIntervalSince($0.seenAt) <= estimateAge && minutes(until: $0.arrival, from: date) >= 0 }
+            .filter { date.timeIntervalSince($0.seenAt) <= Freshness.estimate && minutes(until: $0.arrival, from: date) >= 0 }
             .sorted { $0.arrival < $1.arrival }
             .map { (sortKey: $0.arrival, row: Row(line: $0.line, routeType: $0.routeType, when: when($0, at: date))) }
         let liveLines = Set(liveRows.map(\.row.line))
@@ -72,7 +67,7 @@ enum StationCountdown {
     }
 
     private static func when(_ arrival: Arrival, at date: Date) -> When {
-        date.timeIntervalSince(arrival.seenAt) <= countdownAge
+        date.timeIntervalSince(arrival.seenAt) <= Freshness.countdown
             ? .minutes(minutes(until: arrival.arrival, from: date))
             : .estimated(arrival.arrival)
     }
@@ -86,16 +81,4 @@ enum StationCountdown {
     static func minutes(until arrival: Date, from date: Date) -> Int {
         Int((arrival.timeIntervalSince(date) / 60).rounded())
     }
-
-    /// "22:58": the 24-hour clock the timetables use, whatever the phone's setting.
-    static func clock(_ date: Date) -> String {
-        clockFormatter.string(from: date)
-    }
-
-    private static let clockFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "HH:mm"
-        return formatter
-    }()
 }

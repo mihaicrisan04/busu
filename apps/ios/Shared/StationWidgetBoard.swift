@@ -17,7 +17,7 @@ struct StationWidgetBoard<Accessory: View>: View {
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 if let updatedAt {
-                    Text("Updated at \(StationCountdown.clock(updatedAt))")
+                    Text("Updated at \(CityClock.string(updatedAt))")
                         .font(.system(size: 11, weight: .bold, design: .rounded))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -69,9 +69,9 @@ struct WhenText: View {
             case let .countdown(arrival):
                 countdown(to: arrival)
             case let .estimated(date):
-                Text(verbatim: "~\(StationCountdown.clock(date))")
+                Text(verbatim: "~\(CityClock.string(date))")
             case let .scheduled(date):
-                Text(verbatim: StationCountdown.clock(date))
+                Text(verbatim: CityClock.string(date))
                     .foregroundStyle(.secondary)
             }
         }

@@ -37,7 +37,7 @@ struct FollowAttributes: ActivityAttributes {
         /// Stale once due, so it reads "now", or once no update came for a
         /// while, so an old estimate doesn't pass as live.
         var staleDate: Date? {
-            atStation ? nil : min(dueDate, LiveActivityStaleness.staleDate(updatedAt: updatedAt))
+            atStation ? nil : min(dueDate, Freshness.activityStaleDate(updatedAt: updatedAt))
         }
 
         /// "now" once due, the estimated clock time once stale, a countdown otherwise.
@@ -80,7 +80,7 @@ struct StationWatchAttributes: ActivityAttributes {
         let updatedAt: Double
 
         var staleDate: Date {
-            LiveActivityStaleness.staleDate(updatedAt: updatedAt)
+            Freshness.activityStaleDate(updatedAt: updatedAt)
         }
 
         /// The board at `date`, whenever the system draws it: a bus 30 s past
@@ -102,15 +102,5 @@ struct StationWatchAttributes: ActivityAttributes {
                 return .init(line: row.line, routeType: row.routeType, when: when)
             }
         }
-    }
-}
-
-enum LiveActivityStaleness {
-    /// Without an update for this long, an activity shows clock times and when
-    /// it was last updated instead of a countdown. The backend uses the same.
-    static let after: TimeInterval = 3 * 60
-
-    static func staleDate(updatedAt: Double) -> Date {
-        Date(timeIntervalSince1970: updatedAt + after)
     }
 }

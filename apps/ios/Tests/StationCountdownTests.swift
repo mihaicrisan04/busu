@@ -95,11 +95,11 @@ struct StationCountdownTests {
         #expect(dates[1].timeIntervalSince(dates[0]) == 60)
     }
 
-    @Test func clockTimesUseTheTwentyFourHourClock() {
+    @Test func clockTimesUseClujsTwentyFourHourClock() {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .current
+        calendar.timeZone = CityClock.timeZone
         let evening = calendar.date(from: DateComponents(year: 2026, month: 11, day: 3, hour: 22, minute: 58))!
-        #expect(StationCountdown.clock(evening) == "22:58")
+        #expect(CityClock.string(evening) == "22:58")
     }
 }
 

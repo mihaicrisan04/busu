@@ -20,9 +20,6 @@ final class LiveActivityController {
     static let dismissal: TimeInterval = 60
     /// A bus missing from the list this long has passed, even if it wasn't due.
     static let missingGrace: TimeInterval = 60
-    /// Sent again this often even when nothing changed, so a bus that's simply
-    /// not moving doesn't go stale while the app runs.
-    static let refreshEvery: TimeInterval = 2 * 60
 
     /// The station on the lock screen, for its sheet's watch button.
     private(set) var watchedStopId: Int?
@@ -262,7 +259,7 @@ final class LiveActivityController {
     }
 
     private static func isDue(_ updatedAt: Double, at date: Date) -> Bool {
-        date.timeIntervalSince1970 - updatedAt >= refreshEvery
+        date.timeIntervalSince1970 - updatedAt >= Freshness.activityRefresh
     }
 
     /// With a push token when the app may receive pushes; without one otherwise
