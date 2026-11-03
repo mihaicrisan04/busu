@@ -147,50 +147,15 @@ struct StationWidgetView: View {
     @ViewBuilder
     private var content: some View {
         if let station = entry.station {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(verbatim: station.name)
-                        .font(.system(size: 15, weight: .heavy, design: .rounded))
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
-                    if let updatedAt = entry.updatedAt {
-                        Text("Updated at \(StationCountdown.clock(updatedAt))")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    Button(intent: RefreshStationIntent()) {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 12, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Refresh")
+            StationWidgetBoard(name: station.name, rows: entry.rows, updatedAt: entry.updatedAt) {
+                Button(intent: RefreshStationIntent()) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 12, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 8)
-                HStack(alignment: .bottom, spacing: 12) {
-                    if entry.rows.isEmpty {
-                        Text(verbatim: "—")
-                            .font(.system(size: 28, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.tertiary)
-                    }
-                    ForEach(entry.rows, id: \.line) { row in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: row.line)
-                                .font(.system(size: 28, weight: .heavy, design: .rounded))
-                                .foregroundStyle(Color(TransitPalette.color(
-                                    .forLine(routeType: row.routeType, shortName: row.line), tone: .purple
-                                )))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.6)
-                            StationWhen(row: row)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-                .invalidatableContent()
+                .buttonStyle(.plain)
+                .accessibilityLabel("Refresh")
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
             VStack(spacing: 4) {
                 Text("Choose a station")
@@ -201,34 +166,5 @@ struct StationWidgetView: View {
             }
             .multilineTextAlignment(.center)
         }
-    }
-}
-
-/// When a row's bus comes: live minutes with a live mark, "~22:58" for an
-/// aging estimate, or the scheduled time in grey.
-private struct StationWhen: View {
-    let row: StationCountdown.Row
-
-    var body: some View {
-        Group {
-            switch row.when {
-            case let .minutes(minutes):
-                HStack(spacing: 3) {
-                    Text(minutes > 0 ? "\(minutes) min" : "now")
-                        .contentTransition(.numericText(value: Double(minutes)))
-                    Image(systemName: "dot.radiowaves.up.forward")
-                        .font(.system(size: 10, weight: .heavy))
-                        .foregroundStyle(Color(TransitPalette.color(forRouteType: row.routeType, tone: .purple)))
-                        .accessibilityLabel("Live")
-                }
-            case let .estimated(date):
-                Text(verbatim: "~\(StationCountdown.clock(date))")
-            case let .scheduled(date):
-                Text(verbatim: StationCountdown.clock(date))
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
-        .lineLimit(1)
     }
 }
