@@ -6,9 +6,17 @@ import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** The last stop arrivals a station widget fetched, and when it last tried. */
+/**
+ * What a station widget last fetched: the live buses and when that fetch
+ * succeeded, when it last tried, and the station's timetable underneath.
+ */
 @Serializable
-data class StationSnapshot(val arrivals: List<StationCountdown.Arrival>, val checkedAtMillis: Long)
+data class StationSnapshot(
+    val live: List<StationBoard.Live> = emptyList(),
+    val fetchedAtMillis: Long? = null,
+    val checkedAtMillis: Long = 0,
+    val timetable: StationBoard.Timetable? = null,
+)
 
 /**
  * What each placed widget shows, by app widget id: the picked lines of a board

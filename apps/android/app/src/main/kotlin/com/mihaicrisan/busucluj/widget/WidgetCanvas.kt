@@ -74,16 +74,45 @@ class WidgetCanvas(private val context: Context, val size: DpSize) {
         }
     }
 
+    /** How wide one line of [text] is drawn, in dp. */
+    fun textWidth(text: String, style: WidgetType): Float = paint(style).measureText(text) / pxPerDp
+
+    /**
+     * The live mark, like iOS's `dot.radiowaves.up.forward`: a dot at the
+     * bottom left of a [size]-dp square with two waves rising to the right.
+     */
+    fun liveMark(x: Float, y: Float, size: Float, color: DayNight) {
+        val canvas = Canvas(layer(color))
+        val unit = size * pxPerDp
+        val left = x * pxPerDp
+        val bottom = (y + size) * pxPerDp
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        canvas.drawCircle(left + unit * 0.18f, bottom - unit * 0.18f, unit * 0.16f, fill)
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = unit * 0.13f
+            strokeCap = Paint.Cap.ROUND
+        }
+        listOf(0.5f, 0.85f).forEach { radius ->
+            val r = unit * radius
+            val cx = left + unit * 0.18f
+            val cy = bottom - unit * 0.18f
+            canvas.drawArc(cx - r, cy - r, cx + r, cy + r, -80f, 70f, false, stroke)
+        }
+    }
+
     private fun layer(color: DayNight): Bitmap = layers.getOrPut(color) {
         createBitmap((width * pxPerDp).toInt().coerceAtLeast(1), (height * pxPerDp).toInt().coerceAtLeast(1), Bitmap.Config.ALPHA_8)
     }
 
+    private fun paint(style: WidgetType) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = typeface(context, style.heavy)
+        textSize = style.size * pxPerDp * fontScale
+        fontFeatureSettings = "tnum"
+    }
+
     private fun layout(text: String, width: Float, style: WidgetType, lines: Int, alignment: Layout.Alignment): StaticLayout {
-        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = typeface(context, style.heavy)
-            textSize = style.size * pxPerDp * fontScale
-            fontFeatureSettings = "tnum"
-        }
+        val paint = paint(style)
         val px = (width * pxPerDp).toInt().coerceAtLeast(1)
         return StaticLayout.Builder.obtain(text, 0, text.length, paint, px)
             .setAlignment(alignment)

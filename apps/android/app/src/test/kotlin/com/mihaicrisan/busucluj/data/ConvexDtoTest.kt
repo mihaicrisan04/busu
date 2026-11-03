@@ -3,6 +3,7 @@ package com.mihaicrisan.busucluj.data
 import com.mihaicrisan.busucluj.data.convex.dto.PlainRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
+import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -81,5 +82,28 @@ class ConvexDtoTest {
         assertEquals(7, arrival.etaMinutes)
         assertEquals(3, arrival.stopsAway)
         assertNull(arrival.label)
+    }
+
+    @Test
+    fun `stop arrival reads the position time and eta source, and ignores keys it doesn't know`() {
+        val json = """
+            {"vehicleId":"k57a","routeId":29.0,"routeShortName":"35","routeType":3.0,
+             "tripId":"t1","headsign":"Gara","etaMinutes":7.0,"stopsAway":3.0,
+             "positionAt":1762199400000.0,"etaSource":"learned","confidence":0.8}
+        """.trimIndent()
+        val arrival = jsonApi.decodeFromString<StopArrival>(json)
+        assertEquals(1762199400000.0, arrival.positionAt!!, 0.0)
+        assertEquals("learned", arrival.etaSource)
+    }
+
+    @Test
+    fun `stop day timetable decodes each line's passes`() {
+        val json = """
+            [{"routeShortName":"25","routeType":3.0,"directionId":0.0,"headsign":"Unirii",
+              "passes":[1762199400000.0,1762200300000.0],"routeId":12.0}]
+        """.trimIndent()
+        val lines = jsonApi.decodeFromString<List<StopDayLine>>(json)
+        assertEquals(listOf(1762199400000.0, 1762200300000.0), lines.single().passes)
+        assertEquals(0, lines.single().directionId)
     }
 }
