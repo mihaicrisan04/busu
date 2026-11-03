@@ -73,6 +73,9 @@ struct SchedulesView: View {
                 if repository.hasLines {
                     lines(board)
                 } else {
+                    // the favourites are known on the phone, so the section above
+                    // "All lines" already has its final shape while lines sync
+                    favoritesSection { ScheduleRowsSkeleton(count: favorites.listed.count) }
                     header("All lines")
                     ScheduleRowsSkeleton()
                 }
@@ -88,16 +91,7 @@ struct SchedulesView: View {
     @ViewBuilder
     private func lines(_ board: Board) -> some View {
         let firstRouteId = (board.favorites.first ?? board.running.first)?.routeId
-        header("Favorites")
-        stationRows
-        if board.favorites.isEmpty {
-            if listedStations.isEmpty {
-                StatusView.noFavorites
-                    .padding(.horizontal)
-            }
-        } else {
-            rows(board.favorites, peeking: firstRouteId)
-        }
+        favoritesSection { rows(board.favorites, peeking: firstRouteId) }
         header("All lines")
         rows(board.running, peeking: firstRouteId)
         if !board.notRunning.isEmpty {
@@ -105,6 +99,22 @@ struct SchedulesView: View {
             if showNotRunning {
                 rows(board.notRunning)
             }
+        }
+    }
+
+    /// Starred stations, then the favourite lines, or the hint when nothing is
+    /// starred: the same shape whether the lines have synced or not.
+    @ViewBuilder
+    private func favoritesSection(@ViewBuilder lines: () -> some View) -> some View {
+        header("Favorites")
+        stationRows
+        if favorites.listed.isEmpty {
+            if listedStations.isEmpty {
+                StatusView.noFavorites
+                    .padding(.horizontal)
+            }
+        } else {
+            lines()
         }
     }
 

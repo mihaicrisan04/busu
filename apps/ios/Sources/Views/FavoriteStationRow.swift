@@ -23,14 +23,24 @@ struct FavoriteStationRow: View {
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
-                        bus(next)
+                        // the bus line's height in every state, so loading,
+                        // empty and live rows are all the same size
+                        ZStack(alignment: .leading) {
+                            LineNumber(shortName: "0", color: .clear, size: 17).hidden()
+                            bus(next)
+                        }
                     }
                     Spacer(minLength: DS.Space.s)
-                    if let next {
-                        BoardCountdown(
-                            minutes: next.minutesAway,
-                            color: next.arrival == nil ? .secondary : next.color
-                        )
+                    ZStack(alignment: .trailing) {
+                        BoardCountdown(minutes: 10, color: .clear).hidden()
+                        if let next {
+                            BoardCountdown(
+                                minutes: next.minutesAway,
+                                color: next.arrival == nil ? .secondary : next.color
+                            )
+                        } else if !model.hasLoaded, !repository.isOffline {
+                            SkeletonBlock(cornerRadius: 8).frame(width: 36, height: 34)
+                        }
                     }
                 }
                 .animation(DS.Motion.snappy, value: next?.tripId)
