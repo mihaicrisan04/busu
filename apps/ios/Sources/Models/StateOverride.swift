@@ -95,6 +95,11 @@ enum AppGateOverride: CaseIterable {
             didSet { defaults.set(showsMapScale, forKey: Key.showsMapScale) }
         }
 
+        /// Schedules leaves the starred stations out, to compare its scrolling.
+        var hidesScheduleStations: Bool {
+            didSet { defaults.set(hidesScheduleStations, forKey: Key.hidesScheduleStations) }
+        }
+
         static let shippingSoloCutoff = VehicleClusterEngine().soloBelowMetersPerPoint
 
         private let defaults = UserDefaults.standard
@@ -110,6 +115,7 @@ enum AppGateOverride: CaseIterable {
             )
             soloCutoff = defaults.object(forKey: Key.soloCutoff) as? Double ?? Self.shippingSoloCutoff
             showsMapScale = defaults.bool(forKey: Key.showsMapScale)
+            hidesScheduleStations = defaults.bool(forKey: Key.hidesScheduleStations)
             BrandTheme.shared.forcedTone = value.brandTone
         }
 
@@ -135,6 +141,7 @@ enum AppGateOverride: CaseIterable {
             static let brandTone = "debug.brandTone"
             static let soloCutoff = "debug.soloCutoff"
             static let showsMapScale = "debug.showsMapScale"
+            static let hidesScheduleStations = "debug.hidesScheduleStations"
         }
     }
 
