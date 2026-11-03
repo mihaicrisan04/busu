@@ -5,6 +5,7 @@
     <string name="live_follow">Follow</string>
     <string name="live_notifications_denied_title">Notifications are off</string>
     <string name="live_notifications_denied_body">Turn on notifications for Busu in Settings to see the buses on your lock screen.</string>
+    <string name="live_channel_off_body">Turn on “Live on the lock screen” in Busu\'s notification settings to see the buses on your lock screen.</string>
 
     <!-- the ongoing notification -->
     <string name="live_channel_name">Live on the lock screen</string>

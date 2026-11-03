@@ -1,10 +1,8 @@
 package com.mihaicrisan.busucluj.feature.settings
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -71,7 +69,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.BuildConfig
 import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.notifications.NotificationAccess
+import com.mihaicrisan.busucluj.notifications.askForNotifications
 import com.mihaicrisan.busucluj.notifications.canPostNotifications
+import com.mihaicrisan.busucluj.notifications.notificationAccess
 import com.mihaicrisan.busucluj.notifications.openNotificationSettings
 import com.mihaicrisan.busucluj.data.prefs.Appearance
 import com.mihaicrisan.busucluj.data.prefs.UserSettings
@@ -175,11 +176,12 @@ fun SettingsScreen(
         },
         onShareUsageDataChange = Telemetry::changeFromSettings,
         onVinereaVerdeChange = { on ->
+            val access = context.notificationAccess()
             when {
                 !on -> enable(false)
-                context.canPostNotifications() -> enable(true)
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationsDenied ->
-                    requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                access == NotificationAccess.ALLOWED -> enable(true)
+                access == NotificationAccess.ASK && !notificationsDenied ->
+                    requestNotifications.askForNotifications()
                 else -> notificationsDenied = true
             }
         },

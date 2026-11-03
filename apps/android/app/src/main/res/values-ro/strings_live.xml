@@ -5,6 +5,7 @@
     <string name="live_follow">Urmărește</string>
     <string name="live_notifications_denied_title">Notificările sunt oprite</string>
     <string name="live_notifications_denied_body">Pornește notificările pentru Busu din Setări ca să vezi autobuzele pe ecranul de blocare.</string>
+    <string name="live_channel_off_body">Pornește „Live pe ecranul de blocare” în setările de notificări ale Busu ca să vezi autobuzele pe ecranul de blocare.</string>
 
     <!-- the ongoing notification -->
     <string name="live_channel_name">Live pe ecranul de blocare</string>
