@@ -60,8 +60,7 @@ struct SearchView: View {
         .fontDesign(.rounded)
     }
 
-    /// Over the results, which keep drawing past their top edge and fade out
-    /// beneath it.
+    /// Opaque, so rows the list stops drawing under it never show through.
     private var modePicker: some View {
         Picker("Search", selection: $mode) {
             Text("Lines").tag(Mode.lines)
@@ -71,6 +70,7 @@ struct SearchView: View {
         .labelsHidden()
         .padding(.horizontal)
         .padding(.vertical, DS.Space.s)
+        .background(Color(.systemGroupedBackground).ignoresSafeArea(edges: .top))
         .zIndex(1)
     }
 
