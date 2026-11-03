@@ -561,7 +561,14 @@ struct RouteSheet: View {
     private var timetableDirections: [TimetableDirection] {
         let dirs = isLiveBus || allDirections.isEmpty ? [displayDirection] : allDirections
         // before the stops load, a direction leaves from where the other one ends
-        return dirs.map { TimetableDirection(id: $0, origin: directionEndpoints($0)?.origin ?? headsign($0 == 0 ? 1 : 0)) }
+        return dirs.map { dir in
+            let endpoints = directionEndpoints(dir)
+            return TimetableDirection(
+                id: dir,
+                origin: endpoints?.origin ?? headsign(dir == 0 ? 1 : 0),
+                destination: endpoints?.destination ?? headsign(dir)
+            )
+        }
     }
 
     private func timetableSection(_ dir: Int) -> some View {

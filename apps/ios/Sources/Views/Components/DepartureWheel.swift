@@ -1,17 +1,20 @@
 import SwiftUI
 
 /// A direction of the line as the timetable shows it: the terminal its
-/// departures leave from, the way Cluj's printed timetables label them.
+/// departures leave from, the way Cluj's printed timetables label them, and
+/// where it ends.
 struct TimetableDirection: Identifiable, Equatable {
     let id: Int
     let origin: String
+    let destination: String
 }
 
 /// Today's departures as side-by-side wheels, one per direction, each settled
 /// on that direction's next departure: one past departure above it, two
-/// upcoming below. The wheels are narrow and centred so the page still scrolls
-/// from the space around them. Tapping a wheel or its header selects that
-/// direction.
+/// upcoming below. Each wheel hangs between the terminal its times leave from
+/// and the one the direction ends at. The wheels are narrow and centred so the
+/// page still scrolls from the space around them. Tapping a wheel or its
+/// terminals selects that direction.
 struct DepartureWheel: View {
     struct Column: Identifiable, Equatable {
         let direction: TimetableDirection
@@ -36,11 +39,12 @@ struct DepartureWheel: View {
             HStack(alignment: .top, spacing: DS.Space.s) {
                 ForEach(columns) { column in
                     VStack(spacing: DS.Space.xs) {
-                        header(column.direction)
+                        terminal(column.direction, origin: true)
                         WheelColumn(departures: column.departures, now: now, rowHeight: rowHeight)
                             .frame(width: wheelWidth)
                             .contentShape(.rect)
                             .onTapGesture { onSelect(column.id) }
+                        terminal(column.direction, origin: false)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -49,20 +53,27 @@ struct DepartureWheel: View {
         .animation(DS.Motion.snappy, value: selected)
     }
 
-    private func header(_ direction: TimetableDirection) -> some View {
+    /// The selected direction's origin in the line colour and its destination
+    /// in grey beneath the wheel; the other direction's both fainter.
+    private func terminal(_ direction: TimetableDirection, origin: Bool) -> some View {
         let isSelected = direction.id == selected
+        let style = switch (isSelected, origin) {
+        case (true, true): AnyShapeStyle(color)
+        case (true, false): AnyShapeStyle(.secondary)
+        case (false, _): AnyShapeStyle(.tertiary)
+        }
         return Button {
             onSelect(direction.id)
         } label: {
-            Text(verbatim: "\(direction.origin) →")
+            Text(verbatim: origin ? "\(direction.origin) →" : direction.destination)
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(isSelected ? AnyShapeStyle(color) : AnyShapeStyle(.tertiary))
+                .foregroundStyle(style)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAddTraits(origin && isSelected ? .isSelected : [])
     }
 }
 
@@ -129,6 +140,19 @@ private struct WheelScroll: View {
             }
         }
         .frame(height: rowHeight * Self.visibleRows)
+        // rows dissolve at both ends instead of cutting off at the wheel's edge
+        .mask {
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black, location: 0.25),
+                    .init(color: .black, location: 0.6),
+                    .init(color: .clear, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
         .scrollIndicators(.hidden)
         .scrollPosition($position)
         .scrollTargetBehavior(RowSnap(rowHeight: rowHeight))
