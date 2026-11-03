@@ -304,6 +304,17 @@
         }
       }
     },
+    "All stations" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toate stațiile"
+          }
+        }
+      }
+    },
     "Appearance" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1413,17 +1424,6 @@
         }
       }
     },
-    "Search stations" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Caută o stație"
-          }
-        }
-      }
-    },
     "SMS ticket" : {
       "localizations" : {
         "ro" : {
@@ -1905,6 +1905,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tastează o linie"
+          }
+        }
+      }
+    },
+    "Type a station" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastează o stație"
           }
         }
       }
