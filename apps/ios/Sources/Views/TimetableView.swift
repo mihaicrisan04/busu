@@ -266,16 +266,26 @@ struct TimetableView: View {
         }
     }
 
-    /// Where the table's departures leave from, pinned over the grid.
+    /// "Hour | Minutes" legend, with where the departures leave from on the
+    /// right: the table reads as hour on the left, that hour's minutes on the
+    /// right, which isn't obvious without it.
     private var columnHeader: some View {
-        Text(verbatim: "\(origin) →")
-            .font(.caption.weight(.semibold))
-            .textCase(.uppercase)
-            .foregroundStyle(color)
-            .lineLimit(1)
-            .padding(.horizontal)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: headerHeight)
+        HStack(spacing: 0) {
+            Text("Hour")
+                .frame(width: hourColumnWidth)
+            Rectangle().fill(color.opacity(0.2)).frame(width: 1)
+            Text("Minutes")
+                .padding(.horizontal, DS.Space.card)
+            Spacer(minLength: DS.Space.s)
+            Text(verbatim: "\(origin) →")
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .padding(.trailing)
+        }
+        .font(.caption2.weight(.semibold))
+        .textCase(.uppercase)
+        .foregroundStyle(.secondary)
+        .frame(height: headerHeight)
     }
 
     private var origin: String {
