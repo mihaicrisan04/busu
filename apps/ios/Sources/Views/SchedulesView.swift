@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Schedules tab — a Transit-style list of every line with its next scheduled
 /// departure per direction (swipe a row to flip direction). Favourites sit in
-/// their own section on top (starred stations as live cards, then lines), then
+/// their own section on top (starred stations as live rows, then lines), then
 /// all other lines; lines with nothing left today
 /// collapse behind a "Not running today" toggle. Tapping a line opens its full
 /// detail + timetable in a full-screen cover, reusing the map's `RouteSheet`.

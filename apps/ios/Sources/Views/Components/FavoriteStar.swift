@@ -39,73 +39,6 @@ struct RoundedStar: Shape {
     }
 }
 
-/// Favourite toggle: a rounded star, outlined when off and filled yellow when
-/// on. `.bare` ships; `.chip` and `.capsule` stay for comparing on device.
-struct FavoriteStarButton: View {
-    enum Style { case bare, chip, capsule }
-
-    let isFavorite: Bool
-    var style: Style = .bare
-    let action: () -> Void
-
-    private static let hitTarget: CGFloat = 44
-
-    var body: some View {
-        Button(action: action) {
-            label
-                .frame(minWidth: Self.hitTarget, minHeight: Self.hitTarget)
-                .contentShape(.rect)
-        }
-        .buttonStyle(PressScaleStyle())
-        .accessibilityLabel(isFavorite ? "Remove favourite" : "Add favourite")
-        .animation(DS.Motion.snappy, value: isFavorite)
-        .sensoryFeedback(.selection, trigger: isFavorite)
-    }
-
-    @ViewBuilder
-    private var label: some View {
-        switch style {
-        case .bare:
-            star(size: 24)
-        case .chip:
-            star(size: 20)
-                .frame(width: 36, height: 36)
-                .background(Color(.tertiarySystemFill), in: .circle)
-        case .capsule:
-            HStack(spacing: DS.Space.xs) {
-                star(size: 16)
-                Text("Favourite")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(isFavorite ? .primary : .secondary)
-            }
-            .padding(.horizontal, DS.Space.m)
-            .frame(height: 32)
-            .background(Color(.tertiarySystemFill), in: .capsule)
-        }
-    }
-
-    /// Filled and outlined are two separate single-layer shapes (never a fill
-    /// plus a stroke on one), so the star can't show a seam on a glass detent.
-    private func star(size: CGFloat) -> some View {
-        ZStack {
-            if isFavorite {
-                RoundedStar()
-                    .fill(Color.yellow)
-                    .frame(width: size + Self.outline, height: size + Self.outline)
-                    .transition(.scale(scale: 0.8).combined(with: .opacity))
-            } else {
-                RoundedStar()
-                    .stroke(Color(.systemGray), style: StrokeStyle(lineWidth: Self.outline, lineJoin: .round))
-                    .frame(width: size, height: size)
-                    .transition(.opacity)
-            }
-        }
-        .frame(width: size + Self.outline, height: size + Self.outline)
-    }
-
-    private static let outline: CGFloat = 1.75
-}
-
 /// The star the line and station sheets share: outlined in the sheet's tint,
 /// filled yellow once starred. It sits on neutral grey, never on the line's
 /// colour, so the yellow doesn't clash.
@@ -145,31 +78,4 @@ struct HeaderStarButton: View {
         .animation(DS.Motion.snappy, value: isFavorite)
         .sensoryFeedback(.selection, trigger: isFavorite)
     }
-}
-
-#Preview("Favourite star variants") {
-    @Previewable @State var isFavorite = false
-    VStack(alignment: .leading, spacing: DS.Space.xl) {
-        ForEach([FavoriteStarButton.Style.bare, .chip, .capsule], id: \.self) { style in
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: DS.Space.xs) {
-                    Text("Timetable").dsSectionTitle()
-                    Text(verbatim: "The next 25 leaves at:")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                FavoriteStarButton(isFavorite: isFavorite, style: style) { isFavorite.toggle() }
-            }
-        }
-        HStack(spacing: DS.Space.l) {
-            RoundedStar().fill(.yellow).frame(width: 64, height: 64)
-            RoundedStar().stroke(.secondary, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
-                .frame(width: 64, height: 64)
-            Image(systemName: "star.fill").font(.system(size: 54)).foregroundStyle(.yellow)
-        }
-    }
-    .padding()
-    .background(Color(.systemGroupedBackground))
-    .fontDesign(.rounded)
 }

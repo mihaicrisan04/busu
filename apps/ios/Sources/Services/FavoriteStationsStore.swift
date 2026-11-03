@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// A starred station, with the name it had when starred so its card draws
+/// A starred station, with the name it had when starred so its row draws
 /// before the stop list loads.
 struct FavoriteStation: Codable, Equatable, Identifiable {
     let stopId: Int

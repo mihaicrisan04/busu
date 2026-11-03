@@ -735,17 +735,6 @@
         }
       }
     },
-    "Favourite" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Favorit"
-          }
-        }
-      }
-    },
     "Find buses near you" : {
       "extractionState" : "manual",
       "localizations" : {
