@@ -68,4 +68,14 @@ crons.interval(
   scheduled,
 );
 
+// ends Live Activities at expiry even while the vehicles sync is idle; the
+// sync pushes their updates on its own ticks
+crons.interval(
+  "live-activities",
+  { minutes: 1 },
+  internal.liveActivities.push,
+  {},
+);
+crons.cron("eta-cleanup", "30 2 * * *", internal.etaLearning.cleanup, {});
+
 export default crons;

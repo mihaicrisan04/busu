@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
+import type { Move } from "./etaLearning";
 import { mirrorRows } from "./sync";
 import { currentRun } from "./syncHealth";
 import { vehicleApiValidator } from "./validators/vehicle";
@@ -68,21 +69,65 @@ export const updateVehicles = internalMutation({
     );
     const rows = [...new Map(labeled.map((row) => [row.label, row])).values()];
 
+    const before = await ctx.db.query("vehicles").collect();
+    const now = Date.now();
+    const moves = vehicleMoves(before, rows, now);
     const counts = await mirrorRows(
       ctx,
       "vehicles",
-      await ctx.db.query("vehicles").collect(),
+      before,
       rows,
       (row) => row.label,
     );
     const routeIds = new Set(
       (await ctx.db.query("routes").collect()).map((r) => r.routeId),
     );
-    const now = Date.now();
     const onMap = rows.filter(
       (row) => isLive(row, now) && routeIds.has(row.routeId),
     ).length;
-    console.log("Vehicles sync:", { ...counts, onMap });
-    return { ...counts, onMap };
+    console.log("Vehicles sync:", { ...counts, onMap, moves: moves.length });
+    return { ...counts, onMap, moves };
   },
 });
+
+// fixes further apart than this are a gap in tracking, not one movement
+const MAX_MOVE_MS = 3 * 60_000;
+
+type Fix = StoredPosition & { label?: string; tripId?: string };
+
+// Each vehicle's step since the last sync, while it stays on the same trip:
+// what etaLearning learns from.
+export function vehicleMoves(before: Fix[], after: Fix[], now: number): Move[] {
+  const previous = new Map(before.map((fix) => [fix.label, fix]));
+  return after.flatMap((to) => {
+    const from = previous.get(to.label);
+    if (
+      !from ||
+      to.label === undefined ||
+      to.tripId === undefined ||
+      from.tripId !== to.tripId ||
+      !isFresh(to.timestamp, now)
+    ) {
+      return [];
+    }
+    const fromFix = fixOf(from);
+    const toFix = fixOf(to);
+    if (
+      !fromFix ||
+      !toFix ||
+      toFix.at <= fromFix.at ||
+      toFix.at - fromFix.at > MAX_MOVE_MS
+    ) {
+      return [];
+    }
+    return [{ label: to.label, tripId: to.tripId, from: fromFix, to: toFix }];
+  });
+}
+
+function fixOf({ latitude, longitude, timestamp }: StoredPosition) {
+  const at = timestamp === undefined ? Number.NaN : Date.parse(timestamp);
+  if (latitude === undefined || longitude === undefined || Number.isNaN(at)) {
+    return null;
+  }
+  return { lat: latitude, lon: longitude, at };
+}

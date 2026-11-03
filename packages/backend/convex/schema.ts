@@ -138,6 +138,65 @@ export default defineSchema({
     activatedAt: v.optional(v.number()),
   }),
 
+  // Learned travel time between consecutive stops of a shape (etaLearning.ts):
+  // per hour bucket (etaModel.hourBucket) and once across all hours (-1)
+  segmentStats: defineTable({
+    routeId: v.number(),
+    shapeId: v.string(),
+    fromStopId: v.number(),
+    toStopId: v.number(),
+    bucket: v.number(),
+    seconds: v.number(),
+    samples: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_shape_bucket", ["shapeId", "bucket"])
+    .index("by_updated", ["updatedAt"]),
+
+  // per vehicle (fleet label): the last stop it was seen passing on its trip,
+  // and at most one pending prediction checked when it passes that stop
+  etaProgress: defineTable({
+    label: v.string(),
+    tripId: v.string(),
+    passedIdx: v.optional(v.number()),
+    passedAt: v.optional(v.number()),
+    prediction: v.optional(
+      v.object({
+        stopIdx: v.number(),
+        madeAt: v.number(),
+        arrivesAt: v.number(),
+        source: v.union(v.literal("learned"), v.literal("estimate")),
+      }),
+    ),
+    updatedAt: v.number(),
+  })
+    .index("by_label", ["label"])
+    .index("by_updated", ["updatedAt"]),
+
+  // a resolved prediction: predicted vs observed pass, for etaAccuracy
+  etaErrors: defineTable({
+    source: v.union(v.literal("learned"), v.literal("estimate")),
+    horizonSeconds: v.number(),
+    errorSeconds: v.number(), // observed − predicted
+    at: v.number(),
+  }).index("by_at", ["at"]),
+
+  // push-updated Live Activities (liveActivities.ts); deleted when they end
+  liveActivities: defineTable({
+    platform: v.literal("ios"),
+    pushToken: v.string(),
+    kind: v.union(v.literal("station"), v.literal("bus")),
+    stopId: v.number(),
+    stationName: v.string(),
+    vehicleId: v.optional(v.string()),
+    routeShortName: v.optional(v.string()),
+    expiresAt: v.number(),
+    lastSentHash: v.optional(v.string()),
+    lastSentAt: v.optional(v.number()),
+  })
+    .index("by_expires", ["expiresAt"])
+    .index("by_token", ["pushToken"]),
+
   // one row per sync job: the outcome of its latest run (see syncHealth.ts)
   syncHealth: defineTable({
     job: v.string(),

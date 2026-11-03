@@ -69,50 +69,54 @@ describe("nextPass", () => {
   });
 });
 
+async function seedLine25(t: ReturnType<typeof convexTest>) {
+  await t.run(async (ctx) => {
+    await ctx.db.insert("agencies", {
+      agencyId: 2,
+      agencyName: "CTP Cluj",
+      agencyTimezone: "Europe/Bucharest",
+    });
+    await ctx.db.insert("routes", {
+      routeId: 25,
+      agencyId: 2,
+      routeShortName: "25",
+      routeLongName: "",
+      routeType: 3,
+    });
+    await ctx.db.insert("trips", {
+      routeId: 25,
+      tripId: "25_0",
+      tripHeadsign: "Str. Unirii",
+      directionId: 0,
+      shapeId: "25_0",
+    });
+    // 0.03° of latitude ≈ 3.3 km ≈ 11 min at 18 km/h
+    for (const [stopId, stopName, stopLat] of [
+      [1, "Disp. Bucium", 46.74],
+      [2, "Middle", 46.755],
+      [3, "Target", 46.77],
+      [4, "Str. Unirii", 46.78],
+    ] as const) {
+      await ctx.db.insert("stops", {
+        stopId,
+        stopName,
+        stopLat,
+        stopLon: 23.6,
+      });
+      await ctx.db.insert("stopTimes", {
+        tripId: "25_0",
+        stopId,
+        stopSequence: stopId,
+      });
+    }
+    await ctx.db.insert("schedules", schedule);
+  });
+}
+
 describe("stopTimetable", () => {
   test("times the next pass from the terminal departure plus travel", async () => {
     const t = convexTest(schema, modules);
-    await t.run(async (ctx) => {
-      await ctx.db.insert("agencies", {
-        agencyId: 2,
-        agencyName: "CTP Cluj",
-        agencyTimezone: "Europe/Bucharest",
-      });
-      await ctx.db.insert("routes", {
-        routeId: 25,
-        agencyId: 2,
-        routeShortName: "25",
-        routeLongName: "",
-        routeType: 3,
-      });
-      await ctx.db.insert("trips", {
-        routeId: 25,
-        tripId: "25_0",
-        tripHeadsign: "Str. Unirii",
-        directionId: 0,
-        shapeId: "25_0",
-      });
-      // 0.03° of latitude ≈ 3.3 km ≈ 11 min at 18 km/h
-      for (const [stopId, stopName, stopLat] of [
-        [1, "Disp. Bucium", 46.74],
-        [2, "Middle", 46.755],
-        [3, "Target", 46.77],
-        [4, "Str. Unirii", 46.78],
-      ] as const) {
-        await ctx.db.insert("stops", {
-          stopId,
-          stopName,
-          stopLat,
-          stopLon: 23.6,
-        });
-        await ctx.db.insert("stopTimes", {
-          tripId: "25_0",
-          stopId,
-          stopSequence: stopId,
-        });
-      }
-      await ctx.db.insert("schedules", schedule);
-    });
+    await seedLine25(t);
 
     const now = Date.UTC(2026, 10, 2, 5, 15); // Monday 07:15 in Bucharest
     const passes = await t.query(api.queries.stopTimetable, { stopId: 3, now });
@@ -128,5 +132,44 @@ describe("stopTimetable", () => {
     expect(
       await t.query(api.queries.stopTimetable, { stopId: 4, now }),
     ).toEqual([]);
+  });
+});
+
+describe("stopDayTimetable", () => {
+  test("lists every pass of the service day per line and direction", async () => {
+    const t = convexTest(schema, modules);
+    await seedLine25(t);
+    // a variant of the same direction with the same timetable
+    await t.run(async (ctx) => {
+      await ctx.db.insert("trips", {
+        routeId: 25,
+        tripId: "25_0b",
+        tripHeadsign: "Str. Unirii",
+        directionId: 0,
+        shapeId: "25_0b",
+      });
+      for (const stopId of [1, 2, 3, 4]) {
+        await ctx.db.insert("stopTimes", {
+          tripId: "25_0b",
+          stopId,
+          stopSequence: stopId,
+        });
+      }
+    });
+
+    const now = Date.UTC(2026, 10, 2, 5, 15); // Monday 07:15 in Bucharest
+    const at = (hour: number, minute: number) =>
+      Date.UTC(2026, 10, 2, hour - 2, minute);
+    expect(
+      await t.query(api.queries.stopDayTimetable, { stopId: 3, now }),
+    ).toEqual([
+      {
+        routeShortName: "25",
+        routeType: 3,
+        directionId: 0,
+        headsign: "Str. Unirii",
+        passes: [at(7, 11), at(8, 11), at(24, 1), at(24, 31)],
+      },
+    ]);
   });
 });
