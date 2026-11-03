@@ -58,29 +58,29 @@ export function parseScheduleCsv(csv: string): ParsedSchedule | null {
   const inDepartures: string[] = [];
   const outDepartures: string[] = [];
 
-  for (const line of csv.split(/\r?\n/).map((l) => l.trim())) {
-    const comma = line.indexOf(",");
-    const key = line.slice(0, comma).trim();
-    if (comma !== -1 && HEADER_KEYS.has(key)) {
-      header[key] = unquote(line.slice(comma + 1).trim());
+  for (const line of csv.split(/\r?\n/)) {
+    const [first, ...rest] = line.split(",");
+    const key = first.trim();
+    if (HEADER_KEYS.has(key)) {
+      header[key] = unquote(rest.join(",").trim());
       continue;
     }
-    const [a, b] = line.split(",");
-    const inTime = departureTime(a);
-    const outTime = departureTime(b);
+    const inTime = departureTime(first);
+    const outTime = departureTime(rest[0]);
     if (inTime) inDepartures.push(inTime);
     if (outTime) outDepartures.push(outTime);
   }
   if (!("route_long_name" in header && "service_name" in header)) return null;
 
-  // a missing terminal falls back to its half of "Terminal A - Terminal B"
-  const [longIn = "", longOut = ""] = header.route_long_name.split(" - ");
+  // a missing terminal falls back to its end of "Terminal A - … - Terminal B"
+  const ends = header.route_long_name.split(" - ").map((end) => end.trim());
   return {
     routeLongName: header.route_long_name,
     serviceName: header.service_name,
     serviceStart: header.service_start ?? "",
-    inStopName: header.in_stop_name ?? longIn.trim(),
-    outStopName: header.out_stop_name ?? longOut.trim(),
+    inStopName: header.in_stop_name ?? ends[0],
+    outStopName:
+      header.out_stop_name ?? (ends.length > 1 ? ends[ends.length - 1] : ""),
     inDepartures,
     outDepartures,
   };

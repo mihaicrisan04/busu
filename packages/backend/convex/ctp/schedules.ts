@@ -49,11 +49,11 @@ export const fetchSchedules = internalAction({
             ? [{ routeShortName, serviceDay, ...result.schedule }]
             : [],
       );
-      const failed = results.filter(({ result }) => result.kind === "failed");
+      const failed = results.flatMap(({ result, ...task }) =>
+        result.kind === "failed" ? [{ ...task, reason: result.reason }] : [],
+      );
       for (const task of failed) {
-        if (task.result.kind === "failed") {
-          console.warn(`${scheduleKey(task)} failed: ${task.result.reason}`);
-        }
+        console.warn(`${scheduleKey(task)} failed: ${task.reason}`);
       }
       if (schedules.length === 0) {
         return { outcome: "degraded", reason: "no timetables" };
