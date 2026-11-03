@@ -2,6 +2,7 @@ package com.mihaicrisan.busucluj.live
 
 import com.mihaicrisan.busucluj.station.StationTimes
 import java.time.Instant
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -52,5 +53,28 @@ class FollowTest {
         val follow = Follow().next(listOf(bus(at(300))), "v35", at(0))
         val other = StationTimes.Live("35", 3, "v99", at(120).toEpochMilli(), start.toEpochMilli())
         assertTrue(follow.next(listOf(other), "v35", at(10)).missingSince != null)
+    }
+
+    @Test
+    fun atTheStationReadsNowOnlyWhileTheDataIsFresh() {
+        val atStation = Follow().next(listOf(bus(at(0), stopsAway = 0)), "v35", at(0))
+        assertEquals(Follow.Reading.AtStation, atStation.reading(at(20)))
+        // the socket dropped: no new list, and the last one is too old to say it's there now
+        assertEquals(Follow.Reading.Lost, atStation.reading(at(150)))
+        assertFalse(atStation.hasArrived(at(150)))
+    }
+
+    @Test
+    fun aFreshBusOnItsWayReadsItsMinutesThenItsEstimate() {
+        val follow = Follow().next(listOf(bus(at(360))), "v35", at(0))
+        assertEquals(Follow.Reading.Due(StationTimes.Time.Minutes(6, at(360))), follow.reading(at(0)))
+        assertEquals(Follow.Reading.Due(StationTimes.Time.Estimated(at(360))), follow.reading(at(150)))
+        assertEquals(Follow.Reading.Waiting, Follow().reading(at(0)))
+    }
+
+    @Test
+    fun aMissingBusChangesAtItsGraceOrItsTime() {
+        val missing = Follow().next(listOf(bus(at(600))), "v35", at(0)).next(emptyList(), "v35", at(30))
+        assertEquals(at(90), missing.nextChange(at(31)))
     }
 }
