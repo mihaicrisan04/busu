@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +54,7 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.design.Nunito
+import com.mihaicrisan.busucluj.design.PageDots
 import com.mihaicrisan.busucluj.design.Skeleton
 import com.mihaicrisan.busucluj.design.SkeletonLineNumber
 import com.mihaicrisan.busucluj.design.SkeletonText
@@ -152,6 +152,8 @@ fun ScheduleRouteRow(
                 count = directions.size,
                 current = pagerState.currentPage,
                 color = color,
+                size = 5.dp,
+                restAlpha = 0.3f,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp),
             )
         }
@@ -323,19 +325,6 @@ private fun LoadingStateRow(
         }
         Spacer(Modifier.width(DS.Space.m))
         trailing()
-    }
-}
-
-@Composable
-private fun PageDots(count: Int, current: Int, color: Color, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        repeat(count) { index ->
-            Box(
-                Modifier
-                    .size(5.dp)
-                    .background(if (index == current) color else color.copy(alpha = 0.3f), CircleShape),
-            )
-        }
     }
 }
 

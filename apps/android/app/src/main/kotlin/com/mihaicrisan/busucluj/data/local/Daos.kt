@@ -62,6 +62,9 @@ interface ScheduleDao {
     @Query("SELECT * FROM schedules WHERE serviceDay = :serviceDay")
     suspend fun forServiceDay(serviceDay: String): List<LocalSchedule>
 
+    @Query("SELECT * FROM schedules")
+    suspend fun all(): List<LocalSchedule>
+
     @Query("DELETE FROM schedules WHERE routeShortName = :routeShortName")
     suspend fun deleteForRoute(routeShortName: String)
 
@@ -74,6 +77,13 @@ interface ScheduleDao {
     @Transaction
     suspend fun replace(routeShortName: String, rows: List<LocalSchedule>) {
         deleteForRoute(routeShortName)
+        insert(rows)
+    }
+
+    /** Mirror every line's timetable: lines the backend no longer lists are dropped. */
+    @Transaction
+    suspend fun replaceAll(rows: List<LocalSchedule>) {
+        deleteAll()
         insert(rows)
     }
 }

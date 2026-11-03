@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.mihaicrisan.busucluj.AppGraph
 import com.mihaicrisan.busucluj.data.prefs.Appearance
+import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.BrandTone
 import com.mihaicrisan.busucluj.design.BusuTheme
@@ -50,7 +51,7 @@ import java.time.Duration
 import java.time.Instant
 
 @Composable
-fun BusuApp(graph: AppGraph) {
+fun BusuApp(graph: AppGraph, stationToOpen: FavoriteStation? = null, onStationOpened: () -> Unit = {}) {
     val settings = rememberUserSettings()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -91,6 +92,8 @@ fun BusuApp(graph: AppGraph) {
             AppTabHost(
                 graph = graph,
                 onOpenSettings = { showSettings = true },
+                stationToOpen = stationToOpen,
+                onStationOpened = onStationOpened,
                 isCovered = showSettings || onboarded != true || gate != null,
             )
 

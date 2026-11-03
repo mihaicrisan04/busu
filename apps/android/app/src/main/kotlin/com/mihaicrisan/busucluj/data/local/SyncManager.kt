@@ -6,6 +6,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainShapePoint
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -29,8 +30,13 @@ class SyncManager(
      */
     private val scheduleCacheVersion = 2
     private val scheduleCacheVersionKey = "scheduleCacheVersion"
+    private val allSchedulesCachedAtKey = "allSchedulesCachedAt"
     private val purgeLock = Mutex()
     private var checkedScheduleCacheVersion = false
+    private val scheduleWrites = AtomicLong()
+
+    /** Changes on every write to the schedules cache, so a copy built from it can tell it's stale. */
+    val schedulesRevision: Long get() = scheduleWrites.get()
 
     /** Runs before any schedule-cache read; does work at most once per process. */
     private suspend fun purgeStaleScheduleCache() = purgeLock.withLock {
@@ -38,7 +44,11 @@ class SyncManager(
         checkedScheduleCacheVersion = true
         if (prefs.getInt(scheduleCacheVersionKey, 0) >= scheduleCacheVersion) return
         scheduleDao.deleteAll()
-        prefs.edit { putInt(scheduleCacheVersionKey, scheduleCacheVersion) }
+        scheduleWrites.incrementAndGet()
+        prefs.edit {
+            putInt(scheduleCacheVersionKey, scheduleCacheVersion)
+            remove(allSchedulesCachedAtKey)
+        }
     }
 
     // routes
@@ -76,11 +86,32 @@ class SyncManager(
         purgeStaleScheduleCache()
         val cachedAt = now()
         scheduleDao.replace(routeShortName, rows.map { it.toLocal(cachedAt) })
+        scheduleWrites.incrementAndGet()
     }
 
     suspend fun getCachedSchedule(routeShortName: String): List<PlainSchedule> {
         purgeStaleScheduleCache()
         return scheduleDao.forRoute(routeShortName).map { it.toDto() }
+    }
+
+    /**
+     * Every line's three service days in one go, the copy the widgets read offline.
+     * Line pages keep refreshing their own line in the same table.
+     */
+    suspend fun cacheAllSchedules(rows: List<PlainSchedule>) {
+        purgeStaleScheduleCache()
+        val cachedAt = now()
+        scheduleDao.replaceAll(rows.map { it.toLocal(cachedAt) })
+        scheduleWrites.incrementAndGet()
+        prefs.edit { putLong(allSchedulesCachedAtKey, cachedAt) }
+    }
+
+    /** When [cacheAllSchedules] last ran, in epoch milliseconds. */
+    fun allSchedulesCachedAt(): Long? = prefs.getLong(allSchedulesCachedAtKey, 0).takeIf { it > 0 }
+
+    suspend fun getAllCachedSchedules(): List<PlainSchedule> {
+        purgeStaleScheduleCache()
+        return scheduleDao.all().map { it.toDto() }
     }
 
     /** Every cached line's timetable for one service day. */

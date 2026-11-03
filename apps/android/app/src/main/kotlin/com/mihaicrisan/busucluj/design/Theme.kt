@@ -68,7 +68,7 @@ private val BusuShapes = Shapes(
  * The brand accent is the mid shade of the active theme and tone. On dark
  * the shades are light, so content on top of them is the tone's ink rather than white.
  */
-private fun lightScheme(shades: TransitShades) = lightColorScheme(
+internal fun lightScheme(shades: TransitShades) = lightColorScheme(
     primary = shades.mid,
     onPrimary = Color.White,
     primaryContainer = shades.soft,
@@ -85,7 +85,7 @@ private fun lightScheme(shades: TransitShades) = lightColorScheme(
     outlineVariant = LightBusuColors.cardBorder,
 )
 
-private fun darkScheme(shades: TransitShades, ink: Color) = darkColorScheme(
+internal fun darkScheme(shades: TransitShades, ink: Color) = darkColorScheme(
     primary = shades.mid,
     onPrimary = ink,
     primaryContainer = shades.deep,

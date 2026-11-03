@@ -20,10 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,8 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
@@ -49,10 +44,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,7 +55,6 @@ import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.ListSectionHeader
-import com.mihaicrisan.busucluj.design.Nunito
 import com.mihaicrisan.busucluj.design.Skeleton
 import com.mihaicrisan.busucluj.design.SkeletonRow
 import com.mihaicrisan.busucluj.design.SkeletonText
@@ -144,82 +134,19 @@ internal fun StationSearch(
                 else -> stationRows(matches, "results", linesLoading, onSelect)
             }
         }
-        StationQueryField(
+        QueryBox(
             query = query,
             onQueryChange = {
                 if (it != query) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 query = it
             },
+            placeholder = stringResource(R.string.search_station_placeholder),
             focus = focus,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = DS.Space.l)
+                .padding(bottom = SearchChrome.QueryBarInset),
         )
-    }
-}
-
-/** A text field in a box, set like the line query, floating over the list's bottom edge. */
-@Composable
-private fun StationQueryField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    focus: FocusRequester,
-    modifier: Modifier = Modifier,
-) {
-    val style = TextStyle(
-        fontFamily = Nunito,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = SearchChrome.QueryFontSize,
-        color = MaterialTheme.colorScheme.onSurface,
-    )
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = DS.Space.l)
-            .padding(bottom = SearchChrome.QueryBarInset)
-            .height(SearchChrome.QueryBoxHeight)
-            .clip(RoundedCornerShape(DS.Radii.card))
-            .background(Busu.colors.cardInterior)
-            .padding(horizontal = DS.Space.card),
-        horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            modifier = Modifier.weight(1f).focusRequester(focus),
-            textStyle = style,
-            singleLine = true,
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.None,
-                autoCorrectEnabled = false,
-                imeAction = ImeAction.Search,
-            ),
-            decorationBox = { field ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.search_station_placeholder),
-                            style = style,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                    field()
-                }
-            },
-        )
-        if (query.isNotEmpty()) {
-            Icon(
-                imageVector = BusuIcons.ClearCircle,
-                contentDescription = stringResource(R.string.search_clear),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable { onQueryChange("") }
-                    .padding(DS.Space.xs)
-                    .size(24.dp),
-            )
-        }
     }
 }
 

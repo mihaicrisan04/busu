@@ -9,6 +9,8 @@ import com.mihaicrisan.busucluj.data.local.BusuDatabase
 import com.mihaicrisan.busucluj.data.local.SyncManager
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStationsStore
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
+import com.mihaicrisan.busucluj.widget.BusuWidgets
+import com.mihaicrisan.busucluj.widget.WidgetTimetables
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,5 +29,8 @@ class AppGraph(context: Context) {
     private val network = NetworkMonitor(context)
     val repository = TransitDataRepository(convex, syncManager, scope, network.isUsable)
     val favoriteStations = FavoriteStationsStore(context)
+    val widgetTimetables = WidgetTimetables(repository, syncManager, database.favoriteRouteDao(), scope, redraw = {
+        BusuWidgets.updateAll(context)
+    })
     val appGate = AppGate(BuildConfig.VERSION_NAME, DebugOverrides.state, repository.isOffline, scope)
 }
