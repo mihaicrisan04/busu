@@ -112,11 +112,10 @@ struct StationSnapshotTests {
         return calendar
     }
 
-    private func snapshot(savedAt: Date?, wholeDay: Bool = true, lastPassIn hours: Double = 6) -> StationSnapshot {
+    private func snapshot(savedAt: Date?, lastPassIn hours: Double = 6) -> StationSnapshot {
         StationSnapshot(
             passes: [.init(line: "25", routeType: 3, at: noon.addingTimeInterval(hours * 3600))],
-            passesSavedAt: savedAt,
-            passesAreWholeDay: wholeDay
+            passesSavedAt: savedAt
         )
     }
 
@@ -131,15 +130,10 @@ struct StationSnapshotTests {
         #expect(ranOut.needsTimetable(at: noon, calendar: utc))
     }
 
-    @Test func nextPassesOnlyAreFetchedOnEveryReload() {
-        #expect(snapshot(savedAt: noon, wholeDay: false).needsTimetable(at: noon, calendar: utc))
-    }
-
     @Test func roundTripsThroughTheAppGroupFile() throws {
         let saved = StationSnapshot(
             passes: [.init(line: "25", routeType: 3, at: noon)],
             passesSavedAt: noon,
-            passesAreWholeDay: true,
             live: [.init(line: "35", routeType: 3, arrival: noon, seenAt: noon)],
             fetchedAt: noon
         )
@@ -150,12 +144,13 @@ struct StationSnapshotTests {
     @Test func liveRowsArriveTheirEtaAfterTheFetchAndAgeFromTheirPosition() throws {
         let json = """
         [{"routeShortName":"25","routeType":3,"etaMinutes":4,"positionAt":1793793540000,"etaSource":"learned","extra":1},
-         {"routeShortName":"35","routeType":3,"etaMinutes":2}]
+         {"routeShortName":"35","routeType":3,"etaMinutes":2,"positionAt":1793793660000}]
         """
         let rows = try JSONDecoder().decode([StationFeed.LiveRow].self, from: Data(json.utf8))
         let arrivals = rows.map { $0.arrival(fetchedAt: noon) }
         #expect(arrivals[0].seenAt == noon.addingTimeInterval(-60))
         #expect(arrivals[0].arrival == noon.addingTimeInterval(4 * 60))
+        // a position stamped after the fetch (clock skew) counts as seen at the fetch
         #expect(arrivals[1].seenAt == noon)
         #expect(arrivals[1].arrival == noon.addingTimeInterval(2 * 60))
     }

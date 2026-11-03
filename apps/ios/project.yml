@@ -42,6 +42,8 @@ targets:
     sources:
       - path: Sources
       - path: Shared
+      # widget-only, built into the app too so BusuTests can reach it
+      - path: Widgets/StationSnapshot.swift
     entitlements:
       path: Sources/Busu.entitlements
       properties:

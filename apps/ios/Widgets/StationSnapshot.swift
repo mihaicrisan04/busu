@@ -6,17 +6,13 @@ import Foundation
 struct StationSnapshot: Codable, Equatable {
     var passes: [StationCountdown.Pass] = []
     var passesSavedAt: Date?
-    /// False while the passes are only each line's next one (`stopTimetable`),
-    /// not the whole day: those run out, so they're fetched on every reload.
-    var passesAreWholeDay = false
     var live: [StationCountdown.Arrival] = []
     var fetchedAt: Date?
 
-    /// The day's timetable is fetched again on a new day, once its passes have
-    /// run out (past midnight it may still have been the day before's service),
-    /// or when it never was the whole day.
+    /// The day's timetable is fetched again on a new day, or once its passes
+    /// have run out (past midnight it may still have been the day before's service).
     func needsTimetable(at date: Date, calendar: Calendar = .current) -> Bool {
-        guard let passesSavedAt, passesAreWholeDay else { return true }
+        guard let passesSavedAt else { return true }
         return !calendar.isDate(passesSavedAt, inSameDayAs: date) || !passes.contains { $0.at > date }
     }
 
@@ -29,20 +25,19 @@ struct StationSnapshot: Codable, Equatable {
 enum StationFeed {
     /// `queries:stopArrivals`. `etaMinutes` already counts from when the backend
     /// answered, so the arrival is anchored on the fetch; `positionAt`, when the
-    /// bus was seen, only says how far that estimate can be trusted. Rows from
-    /// before the backend sent it count as seen at the fetch.
+    /// bus was seen, only says how far that estimate can be trusted.
     struct LiveRow: Decodable {
         let routeShortName: String
         let routeType: Int
         let etaMinutes: Int
-        let positionAt: Double?
+        let positionAt: Double
 
         func arrival(fetchedAt: Date) -> StationCountdown.Arrival {
             .init(
                 line: routeShortName,
                 routeType: routeType,
                 arrival: fetchedAt.addingTimeInterval(Double(etaMinutes) * 60),
-                seenAt: positionAt.map { min(fetchedAt, Date(epochMilliseconds: $0)) } ?? fetchedAt
+                seenAt: min(fetchedAt, Date(epochMilliseconds: positionAt))
             )
         }
     }
@@ -55,17 +50,6 @@ enum StationFeed {
 
         var stationPasses: [StationCountdown.Pass] {
             passes.map { .init(line: routeShortName, routeType: routeType, at: Date(epochMilliseconds: $0)) }
-        }
-    }
-
-    /// `queries:stopTimetable`: the next pass of one line+direction.
-    struct NextPassRow: Decodable {
-        let routeShortName: String
-        let routeType: Int
-        let at: Double
-
-        var stationPass: StationCountdown.Pass {
-            .init(line: routeShortName, routeType: routeType, at: Date(epochMilliseconds: at))
         }
     }
 }
@@ -86,11 +70,5 @@ enum StationSnapshotStore {
     static func save(_ snapshot: StationSnapshot, stopId: Int) {
         guard let url = fileURL(stopId: stopId), let data = try? JSONEncoder().encode(snapshot) else { return }
         try? data.write(to: url, options: .atomic)
-    }
-}
-
-extension Date {
-    init(epochMilliseconds: Double) {
-        self.init(timeIntervalSince1970: epochMilliseconds / 1000)
     }
 }

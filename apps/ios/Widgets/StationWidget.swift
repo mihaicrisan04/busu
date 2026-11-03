@@ -75,9 +75,8 @@ struct StationProvider: AppIntentTimelineProvider {
             snapshot.live = arrivals
             snapshot.fetchedAt = fetchedAt
         }
-        if let (passes, wholeDay) = await passes {
+        if let passes = await passes {
             snapshot.passes = passes
-            snapshot.passesAreWholeDay = wholeDay
             snapshot.passesSavedAt = Date()
         }
         return snapshot
@@ -97,30 +96,14 @@ struct StationProvider: AppIntentTimelineProvider {
     /// Wakes the backend's live sync, and says whether it was asleep: its
     /// positions are then up to five minutes old until the next sync tick.
     private func wake() async -> Bool {
-        do {
-            return try await ConvexHTTP.call(.mutation, "activity:wake", as: Wake.self)?.wasIdle ?? true
-        } catch is ConvexHTTP.Failure {
-            // a backend from before `activity:wake`
-            _ = try? await ConvexHTTP.call(.mutation, "activity:heartbeat", as: String.self)
-            return true
-        } catch {
-            return false
-        }
+        let wake = try? await ConvexHTTP.call(.mutation, "activity:wake", as: Wake.self)
+        return wake?.wasIdle == true
     }
 
-    /// The whole day's passes, or only each line's next one from a backend
-    /// without `stopDayTimetable`.
-    private func fetchPasses(stopId: Int) async -> ([StationCountdown.Pass], Bool)? {
+    private func fetchPasses(stopId: Int) async -> [StationCountdown.Pass]? {
         let args = ["stopId": Double(stopId), "now": Date().timeIntervalSince1970 * 1000]
-        do {
-            let rows = try await ConvexHTTP.call(.query, "queries:stopDayTimetable", args: args, as: [StationFeed.DayRow].self)
-            return (rows?.flatMap(\.stationPasses) ?? [], true)
-        } catch is ConvexHTTP.Failure {
-            let rows = try? await ConvexHTTP.call(.query, "queries:stopTimetable", args: args, as: [StationFeed.NextPassRow].self)
-            return rows.map { ($0.map(\.stationPass), false) }
-        } catch {
-            return nil
-        }
+        let rows = try? await ConvexHTTP.call(.query, "queries:stopDayTimetable", args: args, as: [StationFeed.DayRow].self)
+        return rows?.flatMap(\.stationPasses)
     }
 }
 
