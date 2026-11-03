@@ -61,13 +61,12 @@ struct StationProvider: AppIntentTimelineProvider {
         return Timeline(entries: entries, policy: .after(now.addingTimeInterval(Self.reload)))
     }
 
+    /// While idle the backend still serves positions up to five minutes old, so
+    /// every fetch wakes it first and reads the list one sync tick later.
     private func fetch(stopId: Int) async -> [StationCountdown.Arrival] {
-        var arrivals = await query(stopId: stopId)
-        if arrivals?.isEmpty == true {
-            _ = try? await ConvexHTTP.call(.mutation, "activity:heartbeat", as: String.self)
-            try? await Task.sleep(for: Self.syncTick)
-            arrivals = await query(stopId: stopId)
-        }
+        _ = try? await ConvexHTTP.call(.mutation, "activity:heartbeat", as: String.self)
+        try? await Task.sleep(for: Self.syncTick)
+        let arrivals = await query(stopId: stopId)
         let fetchedAt = Date()
         return (arrivals ?? []).map {
             let arrival = fetchedAt.addingTimeInterval(Double($0.etaMinutes) * 60)
