@@ -234,6 +234,22 @@ struct LiveActivityContentTests {
         #expect(state.when(at: state.arrivesAt.date.addingTimeInterval(120), isStale: true) == .minutes(0))
     }
 
+    @Test func aWatchedStationFollowsTheWidgetsFreshnessRules() {
+        let now = Date(timeIntervalSince1970: 1_793_793_600)
+        let live: [StationCountdown.Arrival] = [
+            .init(line: "25", routeType: 3, arrival: now.addingTimeInterval(240), seenAt: now),
+            .init(line: "35", routeType: 3, arrival: now.addingTimeInterval(360), seenAt: now.addingTimeInterval(-300)),
+            .init(line: "9", routeType: 3, arrival: now.addingTimeInterval(420), seenAt: now.addingTimeInterval(-900))
+        ]
+        let scheduled = [StationCountdown.Pass(line: "9", routeType: 3, at: now.addingTimeInterval(600))]
+        let rows = StationCountdown.rows(live: live, scheduled: scheduled, at: now, countsDown: true)
+        let state = StationWatchAttributes.ContentState(rows, at: now)
+        #expect(state.rows.map(\.line) == ["25", "35", "9"])
+        #expect(state.rows.map(\.live) == [true, false, false])
+        #expect(state.rows.map(\.arrivesAt.date) == [240, 360, 600].map { now.addingTimeInterval($0) })
+        #expect(state.updatedAt.date == now)
+    }
+
     @Test func stationLinksRoundTrip() {
         #expect(StationLink.stopId(in: StationLink.url(stopId: 123)) == 123)
         #expect(StationLink.stopId(in: URL(string: "https://busu-cluj.app/station/123")!) == nil)

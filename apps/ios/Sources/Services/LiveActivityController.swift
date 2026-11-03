@@ -1,5 +1,5 @@
 import ActivityKit
-import Combine
+import ConvexMobile
 import Foundation
 import Observation
 
@@ -21,22 +21,29 @@ final class LiveActivityController {
     /// A bus missing from the list this long has passed, even if it wasn't due.
     static let missingGrace: TimeInterval = 60
 
-    /// The station on the lock screen, for its sheet's watch button.
-    private(set) var watchedStopId: Int?
+    private(set) var areEnabled = ActivityAuthorizationInfo().areActivitiesEnabled
 
+    /// The station on the lock screen, for its sheet's watch button: set from
+    /// the tap, before the activity is up.
+    var watchedStopId: Int? {
+        watched?.stopId
+    }
+
+    /// An activity from the moment it's asked for until it ends.
     private struct Tracked {
-        let id: String
+        let stopId: Int
         let task: Task<Void, Never>
     }
 
+    private var watched: Tracked?
     @ObservationIgnored private var followed: Tracked?
-    @ObservationIgnored private var watched: Tracked?
-    /// The activity being started, so a quick second tap can't leave two.
-    @ObservationIgnored private var startingFollow: Task<Void, Never>?
-    @ObservationIgnored private var startingWatch: Task<Void, Never>?
 
-    var areEnabled: Bool {
-        ActivityAuthorizationInfo().areActivitiesEnabled
+    private init() {
+        Task { [weak self] in
+            for await enabled in ActivityAuthorizationInfo().activityEnablementUpdates {
+                self?.areEnabled = enabled
+            }
+        }
     }
 
     func follow(arrival: StopArrival, stopId: Int, stopName: String) {
@@ -52,19 +59,18 @@ final class LiveActivityController {
             vehicleId: arrival.vehicleId,
             startedAt: now
         )
+        let state = FollowAttributes.ContentState(arrival, at: now)
         followed?.task.cancel()
-        followed = nil
-        startingFollow?.cancel()
-        startingFollow = Task {
+        followed = Tracked(stopId: stopId, task: Task { [weak self] in
             await Self.endAll(FollowAttributes.self)
             guard !Task.isCancelled else { return }
             do {
-                let state = FollowAttributes.ContentState(arrival, at: now)
-                try trackFollow(Self.request(attributes, Self.content(state)))
+                try await Self.trackFollow(Self.request(attributes, Self.content(state)))
             } catch {
                 Telemetry.report(error, "follow.start")
             }
-        }
+            self?.finished(\.followed)
+        })
     }
 
     func watch(stopId: Int, stopName: String) {
@@ -72,114 +78,106 @@ final class LiveActivityController {
         let attributes = StationWatchAttributes(
             stopId: stopId, stopName: stopName, tone: BrandTheme.shared.tone, startedAt: Date()
         )
+        let state = StationWatchAttributes.ContentState(rows: [], updatedAt: UnixTime(Date()))
         watched?.task.cancel()
-        watched = nil
-        watchedStopId = stopId
-        startingWatch?.cancel()
-        startingWatch = Task {
+        watched = Tracked(stopId: stopId, task: Task { [weak self] in
             await Self.endAll(StationWatchAttributes.self)
             guard !Task.isCancelled else { return }
             do {
-                let state = StationWatchAttributes.ContentState(rows: [], updatedAt: UnixTime(Date()))
-                try trackWatch(Self.request(attributes, Self.content(state)))
+                try await Self.trackWatch(Self.request(attributes, Self.content(state)))
             } catch {
-                watchedStopId = nil
                 Telemetry.report(error, "watch.start")
             }
-        }
+            self?.finished(\.watched)
+        })
     }
 
     func stopWatching() {
-        startingWatch?.cancel()
-        watchedStopId = nil
+        watched?.task.cancel()
+        watched = nil
         Task { await Self.endAll(StationWatchAttributes.self) }
     }
 
     /// Picks running activities back up after the app was relaunched, or ends
-    /// them if their time ran out meanwhile, and drops the push registrations
-    /// of those dismissed while it was closed. A stale one (no update for a
+    /// them if their time ran out meanwhile, and ends the push registrations of
+    /// those that ended while it was closed. A stale one (no update for a
     /// while) is picked up too, or it would sit there for hours.
     func resume() {
-        if let activity = Self.running(FollowAttributes.self), followed?.id != activity.id {
-            trackFollow(activity)
+        let follow = Self.running(FollowAttributes.self)
+        let watch = Self.running(StationWatchAttributes.self)
+        if followed == nil, let follow {
+            followed = Tracked(stopId: follow.attributes.stopId, task: Task { [weak self] in
+                await Self.trackFollow(follow)
+                self?.finished(\.followed)
+            })
         }
-        if let activity = Self.running(StationWatchAttributes.self), watched?.id != activity.id {
-            trackWatch(activity)
+        if watched == nil, let watch {
+            watched = Tracked(stopId: watch.attributes.stopId, task: Task { [weak self] in
+                await Self.trackWatch(watch)
+                self?.finished(\.watched)
+            })
         }
-        let running = [Self.running(FollowAttributes.self)?.id, Self.running(StationWatchAttributes.self)?.id]
-        Task { await LiveActivityPush.shared.endMissing(running: Set(running.compactMap(\.self))) }
+        let running = Set([follow?.id, watch?.id].compactMap(\.self))
+        Task { await LiveActivityPush.shared.endMissing(running: running) }
     }
 
-    private func trackFollow(_ activity: Activity<FollowAttributes>) {
-        let target = activity.attributes
-        followed = track(
-            activity,
-            until: target.startedAt.addingTimeInterval(Self.followDuration),
-            registration: .init(
-                kind: .bus,
-                stopId: target.stopId,
-                stationName: target.stopName,
-                vehicleId: target.vehicleId,
-                routeShortName: target.line,
-                expiresAt: target.startedAt.addingTimeInterval(Self.followDuration)
-            ),
-            update: Self.updateFollow
-        ) {}
+    /// An activity that ended on its own frees its slot; a cancelled one was
+    /// replaced or stopped, and its slot already moved on.
+    private func finished(_ slot: ReferenceWritableKeyPath<LiveActivityController, Tracked?>) {
+        guard !Task.isCancelled else { return }
+        self[keyPath: slot] = nil
     }
 
-    private func trackWatch(_ activity: Activity<StationWatchAttributes>) {
+    private static func trackFollow(_ activity: Activity<FollowAttributes>) async {
         let target = activity.attributes
-        watchedStopId = target.stopId
-        watched = track(
-            activity,
-            until: target.startedAt.addingTimeInterval(Self.watchDuration),
-            registration: .init(
-                kind: .station,
-                stopId: target.stopId,
-                stationName: target.stopName,
-                expiresAt: target.startedAt.addingTimeInterval(Self.watchDuration)
-            ),
-            update: Self.updateWatch
-        ) { [weak self] in
-            if self?.watched?.id == activity.id {
-                self?.watched = nil
-                self?.watchedStopId = nil
-            }
-        }
+        await track(activity, registration: .init(
+            kind: .bus,
+            stopId: target.stopId,
+            stationName: target.stopName,
+            vehicleId: target.vehicleId,
+            routeShortName: target.line,
+            expiresAt: target.startedAt.addingTimeInterval(followDuration)
+        ), update: updateFollow)
+    }
+
+    private static func trackWatch(_ activity: Activity<StationWatchAttributes>) async {
+        let target = activity.attributes
+        await track(activity, registration: .init(
+            kind: .station,
+            stopId: target.stopId,
+            stationName: target.stopName,
+            expiresAt: target.startedAt.addingTimeInterval(watchDuration)
+        ), update: updateWatch)
     }
 
     /// Keeps the activity registered for pushes and updated by the app until
-    /// its time is up, `update` returns, or it's ended or dismissed elsewhere.
-    private func track<A: ActivityAttributes>(
+    /// its registration expires, `update` returns, or it's ended or dismissed
+    /// elsewhere.
+    private static func track<A: ActivityAttributes>(
         _ activity: Activity<A>,
-        until deadline: Date,
         registration: LiveActivityPush.Registration,
-        update: @escaping (Activity<A>) async -> Void,
-        onEnd: @escaping () -> Void
-    ) -> Tracked {
-        Tracked(id: activity.id, task: Task {
-            let push = Task { await LiveActivityPush.shared.keepRegistered(activity, registration) }
-            await withTaskGroup(of: Void.self) { group in
-                group.addTask {
-                    try? await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
-                }
-                group.addTask { await update(activity) }
-                group.addTask {
-                    for await state in activity.activityStateUpdates where state == .ended || state == .dismissed {
-                        return
-                    }
-                }
-                await group.next()
-                group.cancelAll()
+        update: @escaping (Activity<A>) async -> Void
+    ) async {
+        let push = Task { await LiveActivityPush.shared.keepRegistered(activity, registration) }
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask {
+                try? await Task.sleep(for: .seconds(max(0, registration.expiresAt.timeIntervalSinceNow)))
             }
-            push.cancel()
-            onEnd()
-            // not tied to this task: a replaced activity's registration ends too
-            Task { await LiveActivityPush.shared.end(activityId: activity.id) }
-            // replaced by a newer one, which ends this itself
-            guard !Task.isCancelled else { return }
-            await activity.end(nil, dismissalPolicy: .after(Date().addingTimeInterval(Self.dismissal)))
-        })
+            group.addTask { await update(activity) }
+            group.addTask {
+                for await state in activity.activityStateUpdates where state == .ended || state == .dismissed {
+                    return
+                }
+            }
+            await group.next()
+            group.cancelAll()
+        }
+        push.cancel()
+        // not tied to this task: a replaced activity's registration ends too
+        Task { await LiveActivityPush.shared.end(activityId: activity.id) }
+        // replaced by a newer one, which ends this itself
+        guard !Task.isCancelled else { return }
+        await activity.end(nil, dismissalPolicy: .after(Date().addingTimeInterval(dismissal)))
     }
 
     /// Returns once the bus has reached or passed the station: gone from the list
@@ -189,39 +187,65 @@ final class LiveActivityController {
         var current = activity.content.state
         var wasAtStation = current.atStation
         var missingSince: Date?
+        await subscribeArrivals(stopId: target.stopId, as: StopArrival.self, failure: "follow.arrivals") { arrivals in
+            let now = Date()
+            guard let bus = arrivals.first(where: { $0.vehicleId == target.vehicleId }) else {
+                let missing = missingSince ?? now
+                missingSince = missing
+                return !(wasAtStation || current.dueDate <= now || now.timeIntervalSince(missing) >= missingGrace)
+            }
+            missingSince = nil
+            let state = FollowAttributes.ContentState(bus, at: now)
+            wasAtStation = wasAtStation || state.atStation
+            if state.atStation != current.atStation
+                || state.minutes(at: now) != current.minutes(at: now)
+                || isDue(current.updatedAt, at: now) {
+                current = state
+                await activity.update(content(state))
+            }
+            return true
+        }
+    }
+
+    /// The station's live buses over its day's timetable, by the station
+    /// widget's rules, sent on whenever what the activity shows would change.
+    /// The backend re-sends the buses on every sync tick, so a bus that's due
+    /// or gone is redrawn within one.
+    private static func updateWatch(_ activity: Activity<StationWatchAttributes>) async {
+        let stopId = activity.attributes.stopId
+        let passes = await dayPasses(stopId: stopId)
+        var current = activity.content.state
+        await subscribeArrivals(stopId: stopId, as: StationFeed.LiveRow.self, failure: "watch.arrivals") { rows in
+            let now = Date()
+            let live = rows.map { $0.arrival(fetchedAt: now) }
+            let state = StationWatchAttributes.ContentState(
+                StationCountdown.rows(live: live, scheduled: passes, at: now, countsDown: true), at: now
+            )
+            if state.shown(at: now) != current.shown(at: now) || isDue(current.updatedAt, at: now) {
+                current = state
+                await activity.update(content(state))
+            }
+            return true
+        }
+    }
+
+    /// `queries:stopArrivals` for as long as `handle` says to go on, resubscribing
+    /// after a dropped connection.
+    private static func subscribeArrivals<Row: Decodable>(
+        stopId: Int, as _: Row.Type, failure: String, handle: ([Row]) async -> Bool
+    ) async {
         var resubscribe = Resubscribe()
         while !Task.isCancelled {
             do {
-                for try await arrivals in ConvexService.shared.client
-                    .subscribe(
-                        to: "queries:stopArrivals",
-                        with: ["stopId": Double(target.stopId)],
-                        yielding: [StopArrival].self
-                    )
+                for try await rows in ConvexService.shared.client
+                    .subscribe(to: "queries:stopArrivals", with: ["stopId": Double(stopId)], yielding: [Row].self)
                     .values {
                     resubscribe.received()
-                    let now = Date()
-                    guard let bus = arrivals.first(where: { $0.vehicleId == target.vehicleId }) else {
-                        let missing = missingSince ?? now
-                        missingSince = missing
-                        if wasAtStation || current.dueDate <= now || now.timeIntervalSince(missing) >= missingGrace {
-                            return
-                        }
-                        continue
-                    }
-                    missingSince = nil
-                    let state = FollowAttributes.ContentState(bus, at: now)
-                    wasAtStation = wasAtStation || state.atStation
-                    if state.atStation != current.atStation
-                        || state.minutes(at: now) != current.minutes(at: now)
-                        || isDue(current.updatedAt.date, at: now) {
-                        current = state
-                        await activity.update(content(state))
-                    }
+                    guard await handle(rows) else { return }
                 }
             } catch {
                 if resubscribe.failed() {
-                    Telemetry.report(error, "follow.arrivals")
+                    Telemetry.report(error, failure)
                 }
             }
             if Task.isCancelled {
@@ -232,34 +256,25 @@ final class LiveActivityController {
         }
     }
 
-    /// The station sheet's own feed, live buses and timetable, sent on whenever
-    /// what the activity shows would change.
-    private static func updateWatch(_ activity: Activity<StationWatchAttributes>) async {
-        let model = StopArrivalsModel()
-        // not `objectWillChange.values`: its AsyncPublisher traps on a change
-        // sent while the loop is busy updating the activity
-        let changes = AsyncStream<Void>(bufferingPolicy: .bufferingNewest(1)) { continuation in
-            let watch = model.objectWillChange.sink { continuation.yield() }
-            continuation.onTermination = { _ in watch.cancel() }
-        }
-        let feed = Task { await model.subscribe(stopId: activity.attributes.stopId) }
-        defer { feed.cancel() }
-        var current = activity.content.state
-        for await _ in changes {
-            // objectWillChange fires before the change lands
-            await Task.yield()
-            guard model.hasLoaded else { continue }
-            let now = Date()
-            let state = StationWatchAttributes.ContentState(lines: model.lines, at: now)
-            if state.shown(at: now) != current.shown(at: now) || isDue(current.updatedAt.date, at: now) {
-                current = state
-                await activity.update(content(state))
+    /// The station's whole day of passes, read once: a watch lasts half an hour.
+    /// Without them the activity still shows live buses.
+    private static func dayPasses(stopId: Int) async -> [StationCountdown.Pass] {
+        let args: [String: ConvexEncodable?] = ["stopId": Double(stopId), "now": Date().timeIntervalSince1970 * 1000]
+        do {
+            for try await rows in ConvexService.shared.client
+                .subscribe(to: "queries:stopDayTimetable", with: args, yielding: [StationFeed.DayRow].self)
+                .values {
+                return rows.flatMap(\.stationPasses)
             }
+        } catch {
+            Telemetry.report(error, "watch.timetable")
         }
+        return []
     }
 
-    private static func isDue(_ updatedAt: Date, at date: Date) -> Bool {
-        date.timeIntervalSince(updatedAt) >= Freshness.activityRefresh
+    /// Sent again even when nothing changed, so it doesn't go stale while the app runs.
+    private static func isDue(_ updatedAt: UnixTime, at date: Date) -> Bool {
+        date.timeIntervalSince(updatedAt.date) >= Freshness.activityRefresh
     }
 
     /// With a push token when the app may receive pushes; without one otherwise
@@ -306,28 +321,29 @@ private extension FollowAttributes.ContentState {
 }
 
 extension StationWatchAttributes.ContentState {
-    /// The station's next three lines, one row each: a live bus or the
-    /// timetable's next pass, as the station sheet lists them.
-    init(lines: [StationLine], at date: Date) {
-        var seen = Set<String>()
-        let rows = lines
-            .filter { seen.insert($0.routeShortName).inserted }
-            .prefix(3)
-            .compactMap { line -> Row? in
-                let arrival = line.arrival.map { date.addingTimeInterval(Double($0.etaMinutes) * 60) } ?? line.scheduled?.date
-                guard let arrival else { return nil }
-                return Row(
-                    line: line.routeShortName,
-                    routeType: line.routeType,
-                    arrivesAt: UnixTime(arrival),
-                    live: line.arrival != nil
-                )
+    /// The station widget's rows as the activity's content. Only a fresh bus
+    /// is live and counts down; an aging one is its estimated time, like a pass.
+    init(_ rows: [StationCountdown.Row], at date: Date) {
+        self.init(rows: rows.map { row in
+            switch row.when {
+            case let .countdown(arrival):
+                Row(line: row.line, routeType: row.routeType, arrivesAt: UnixTime(arrival), live: true)
+            case let .minutes(minutes):
+                Row(line: row.line, routeType: row.routeType, arrivesAt: UnixTime(date + Double(minutes) * 60), live: true)
+            case let .estimated(arrival), let .scheduled(arrival):
+                Row(line: row.line, routeType: row.routeType, arrivesAt: UnixTime(arrival), live: false)
             }
-        self.init(rows: Array(rows), updatedAt: UnixTime(date))
+        }, updatedAt: UnixTime(date))
     }
 
-    /// What the lock screen would show at `date`: lines and their minutes.
-    func shown(at date: Date) -> [String] {
-        rows.map { "\($0.line) \($0.live) \(StationCountdown.minutes(until: $0.arrivesAt.date, from: date))" }
+    struct Shown: Equatable {
+        let line: String
+        let live: Bool
+        let minutes: Int
+    }
+
+    /// What the lock screen would show at `date`.
+    func shown(at date: Date) -> [Shown] {
+        rows.map { Shown(line: $0.line, live: $0.live, minutes: StationCountdown.minutes(until: $0.arrivesAt.date, from: date)) }
     }
 }

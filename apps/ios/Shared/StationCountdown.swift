@@ -47,12 +47,18 @@ enum StationCountdown {
     }
 
     /// Up to `limit` lines at `date`, one row each: its soonest live bus still
-    /// worth showing, otherwise its next scheduled pass.
-    static func rows(live: [Arrival], scheduled: [Pass], at date: Date, limit: Int = 3) -> [Row] {
+    /// worth showing, otherwise its next scheduled pass. A fresh bus is whole
+    /// minutes, or a `countdown` for a Live Activity, which the system runs.
+    static func rows(
+        live: [Arrival], scheduled: [Pass], at date: Date, limit: Int = 3, countsDown: Bool = false
+    ) -> [Row] {
         let liveRows = live
             .filter { date.timeIntervalSince($0.seenAt) <= Freshness.estimate && minutes(until: $0.arrival, from: date) >= 0 }
             .sorted { $0.arrival < $1.arrival }
-            .map { (sortKey: $0.arrival, row: Row(line: $0.line, routeType: $0.routeType, when: when($0, at: date))) }
+            .map { arrival in
+                let when = when(arrival, at: date, countsDown: countsDown)
+                return (sortKey: arrival.arrival, row: Row(line: arrival.line, routeType: arrival.routeType, when: when))
+            }
         let liveLines = Set(liveRows.map(\.row.line))
         let scheduledRows = scheduled
             .filter { !liveLines.contains($0.line) && minutes(until: $0.at, from: date) >= 0 }
@@ -66,10 +72,14 @@ enum StationCountdown {
         return Array(soonestPerLine.prefix(limit))
     }
 
-    private static func when(_ arrival: Arrival, at date: Date) -> When {
-        date.timeIntervalSince(arrival.seenAt) <= Freshness.countdown
-            ? .minutes(minutes(until: arrival.arrival, from: date))
-            : .estimated(arrival.arrival)
+    private static func when(_ arrival: Arrival, at date: Date, countsDown: Bool) -> When {
+        if date.timeIntervalSince(arrival.seenAt) > Freshness.countdown {
+            .estimated(arrival.arrival)
+        } else if countsDown {
+            .countdown(to: arrival.arrival)
+        } else {
+            .minutes(minutes(until: arrival.arrival, from: date))
+        }
     }
 
     /// One date per minute from `start`, so minutes turn into clock times and

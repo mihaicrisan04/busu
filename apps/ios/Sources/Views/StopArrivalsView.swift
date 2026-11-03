@@ -156,10 +156,8 @@ struct StationArrivalsSheet: View {
 private struct HeaderWatchButton: View {
     let station: PlainStop
 
-    private var liveActivities = LiveActivityController.shared
-
-    init(station: PlainStop) {
-        self.station = station
+    private var liveActivities: LiveActivityController {
+        .shared
     }
 
     private var isWatching: Bool {
