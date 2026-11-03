@@ -18,9 +18,9 @@ enum ClusterItem: Identifiable {
 }
 
 /// Pure, view-free clustering. Distance-based (the canonical Google-Maps-Utils
-/// `NonHierarchicalDistanceBasedAlgorithm`): walk the vehicles in a fixed order,
-/// and for each one not yet taken, start a cluster and absorb every other vehicle
-/// within `clusterRadius` *screen points*. Because the radius is screen-space
+/// `NonHierarchicalDistanceBasedAlgorithm`, in `ScreenClustering`): walk the
+/// vehicles in a fixed order, and for each one not yet taken, start a cluster
+/// and absorb every other vehicle within `clusterRadius` *screen points*. Because the radius is screen-space
 /// (converted through the current zoom), the same patch of screen always groups
 /// the same way — dense areas collapse when zoomed out, resolve into individuals
 /// when zoomed in. Unlike a grid, this guarantees cluster seeds end up more than
@@ -101,24 +101,7 @@ struct VehicleClusterEngine: Equatable {
         // merge distance in map points: a screen distance ÷ the current zoom
         let radius = mergeRadius(atMetersPerPoint: metersPerPoint) / zoomScale
         guard radius > 0 else { return vehicles.map { .vehicle($0) } }
-        let radiusSq = radius * radius
-
-        var taken = [Bool](repeating: false, count: points.count)
-
-        for i in points.indices where !taken[i] {
-            taken[i] = true
-            let seed = points[i].point
-            var members = [points[i].vehicle]
-
-            for j in points.indices where j > i && !taken[j] {
-                let dx = points[j].point.x - seed.x
-                let dy = points[j].point.y - seed.y
-                if dx * dx + dy * dy <= radiusSq {
-                    taken[j] = true
-                    members.append(points[j].vehicle)
-                }
-            }
-
+        for members in ScreenClustering.groups(points.map { (item: $0.vehicle, point: $0.point) }, radius: radius) {
             if members.count == 1 {
                 items.append(.vehicle(members[0]))
             } else {
@@ -126,7 +109,7 @@ struct VehicleClusterEngine: Equatable {
                 // across clusters, since each vehicle joins exactly one)
                 items.append(.cluster(
                     id: "c-\(members[0].id)",
-                    coordinate: Self.centroid(of: members),
+                    coordinate: ScreenClustering.centroid(of: members.map(\.coordinate)),
                     members: members
                 ))
             }
@@ -157,18 +140,6 @@ struct VehicleClusterEngine: Equatable {
         let levelsOut = log2(metersPerPoint / soloBelowMetersPerPoint)
         let progress = min(max(levelsOut / radiusTaperZoomLevels, 0), 1)
         return streetClusterRadius + (clusterRadius - streetClusterRadius) * progress
-    }
-
-    private static func centroid(of vehicles: [Vehicle]) -> CLLocationCoordinate2D {
-        // average in projected map space so the point sits visually centered
-        var x = 0.0, y = 0.0
-        for vehicle in vehicles {
-            let point = MKMapPoint(vehicle.coordinate)
-            x += point.x
-            y += point.y
-        }
-        let count = Double(vehicles.count)
-        return MKMapPoint(x: x / count, y: y / count).coordinate
     }
 }
 
