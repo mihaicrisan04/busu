@@ -40,6 +40,11 @@ struct AppTabView: View {
         .tint(Color.brandAccent)
         .sensoryFeedback(.selection, trigger: selectedTab)
         .onChange(of: selectedTab) { _, tab in Telemetry.track(.tabViewed(tab)) }
+        .onOpenURL { url in
+            guard let stopId = StationLink.stopId(in: url) else { return }
+            mapVM.linkedStopId = stopId
+            selectedTab = .map
+        }
         .task {
             mapVM.bind(to: repository)
             repository.start()

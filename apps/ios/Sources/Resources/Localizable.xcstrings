@@ -2635,6 +2635,50 @@
         }
       }
     },
+    "Refresh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizează"
+          }
+        }
+      }
+    },
+    "Live" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live"
+          }
+        }
+      }
+    },
+    "Show on Lock Screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arată pe ecranul blocat"
+          }
+        }
+      }
+    },
+    "Remove from Lock Screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scoate de pe ecranul blocat"
+          }
+        }
+      }
+    },
     "Choose a station" : {
       "extractionState" : "manual",
       "localizations" : {

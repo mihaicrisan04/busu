@@ -17,6 +17,7 @@ struct MapScreen: View {
     @State private var location = LocationService()
     @State private var showLocationDeniedAlert = false
     @State private var selectedStation: PlainStop?
+    @State private var stationOrigin: AnalyticsEvent.StopViewOrigin = .mapStation
     /// An arrival tapped in the station sheet — selected once the sheet dismisses,
     /// so the route sheet doesn't fight the station sheet's dismissal.
     @State private var pendingArrival: StopArrival?
@@ -47,7 +48,10 @@ struct MapScreen: View {
                 region: $mapVM.region,
                 shouldCenter: $mapVM.shouldCenterOnSelection,
                 onVehicleTap: { mapVM.selectVehicle($0) },
-                onStationTap: { selectedStation = $0 },
+                onStationTap: {
+                    stationOrigin = .mapStation
+                    selectedStation = $0
+                },
                 onLocationDenied: { showLocationDeniedAlert = true }
             )
             .ignoresSafeArea()
@@ -104,6 +108,7 @@ struct MapScreen: View {
         .sheet(item: $selectedStation, onDismiss: selectPendingArrival) { station in
             StationArrivalsSheet(
                 station: station,
+                origin: stationOrigin,
                 onSelect: { arrival in
                     pendingArrival = arrival
                     selectedStation = nil
@@ -111,6 +116,8 @@ struct MapScreen: View {
                 onClose: { selectedStation = nil }
             )
         }
+        // a widget's station, once the stops have loaded on a cold launch
+        .task(id: "\(mapVM.linkedStopId ?? 0)-\(repository.allStops.count)") { await openLinkedStation() }
         // dragging the sheet to another detent re-frames the focus for the
         // strip of map it leaves visible
         .onChange(of: mapVM.routeDetent) { _, _ in mapVM.detentChanged() }
@@ -183,6 +190,21 @@ struct MapScreen: View {
         } else if let route = repository.route(for: arrival.routeId) {
             mapVM.selectLine(route)
         }
+    }
+
+    /// Closes whatever sheet is up first: one view can't present two.
+    private func openLinkedStation() async {
+        guard let stopId = mapVM.linkedStopId,
+              let station = repository.allStops.first(where: { $0.stopId == stopId })
+        else { return }
+        mapVM.linkedStopId = nil
+        if mapVM.selection != nil || showSettings {
+            mapVM.clearSelection()
+            showSettings = false
+            try? await Task.sleep(for: .milliseconds(600))
+        }
+        stationOrigin = .widget
+        selectedStation = station
     }
 
     private var isSettledForWhatsNew: Bool {

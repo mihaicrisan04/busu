@@ -25,6 +25,8 @@ enum AnalyticsEvent {
         case mapStation = "map_station"
         case favorites
         case search
+        /// a station widget or Live Activity
+        case widget
     }
 
     enum TicketMethod: String {

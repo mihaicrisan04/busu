@@ -2,49 +2,175 @@ import Foundation
 import Testing
 @testable import Busu
 
+/// The station widget's honest overlay. Android runs the same cases
+/// (`StationBoardTest.kt`).
 struct StationCountdownTests {
     private let start = Date(timeIntervalSinceReferenceDate: 0)
 
-    private func arrival(_ line: String, in minutes: Double) -> StationCountdown.Arrival {
-        StationCountdown.Arrival(line: line, routeType: 3, arrival: start.addingTimeInterval(minutes * 60))
+    private func at(_ minutes: Double) -> Date {
+        start.addingTimeInterval(minutes * 60)
     }
 
-    private func rows(_ arrivals: [StationCountdown.Arrival], after minutes: Double) -> [String] {
-        StationCountdown.rows(arrivals, at: start.addingTimeInterval(minutes * 60)).map { "\($0.line) \($0.minutes)" }
+    private func live(_ line: String, in minutes: Double, seenAt seen: Double = 0) -> StationCountdown.Arrival {
+        StationCountdown.Arrival(line: line, routeType: 3, arrival: at(minutes), seenAt: at(seen))
     }
 
-    @Test func showsTheNextBusOfEachLineSoonestFirst() {
-        let arrivals = [arrival("35", in: 6), arrival("25", in: 2), arrival("25", in: 9), arrival("9", in: 4)]
-        #expect(rows(arrivals, after: 0) == ["25 2", "9 4", "35 6"])
+    private func pass(_ line: String, at minutes: Double) -> StationCountdown.Pass {
+        StationCountdown.Pass(line: line, routeType: 3, at: at(minutes))
+    }
+
+    private func rows(
+        live: [StationCountdown.Arrival] = [],
+        scheduled: [StationCountdown.Pass] = [],
+        after minutes: Double
+    ) -> [String] {
+        StationCountdown.rows(live: live, scheduled: scheduled, at: at(minutes)).map { row in
+            switch row.when {
+            case let .minutes(minutes): "\(row.line) \(minutes) min"
+            case let .estimated(date): "\(row.line) ~\(Int(date.timeIntervalSince(start) / 60))"
+            case let .scheduled(date): "\(row.line) @\(Int(date.timeIntervalSince(start) / 60))"
+            }
+        }
+    }
+
+    @Test func freshLiveBusesCountDownSoonestFirst() {
+        let buses = [live("35", in: 6), live("25", in: 2), live("25", in: 9), live("9", in: 4)]
+        #expect(rows(live: buses, after: 0) == ["25 2 min", "9 4 min", "35 6 min"])
     }
 
     @Test func keepsThreeLines() {
-        let arrivals = [arrival("1", in: 1), arrival("2", in: 2), arrival("3", in: 3), arrival("4", in: 4)]
-        #expect(rows(arrivals, after: 0) == ["1 1", "2 2", "3 3"])
+        let buses = [live("1", in: 1), live("2", in: 2), live("3", in: 3), live("4", in: 4)]
+        #expect(rows(live: buses, after: 0) == ["1 1 min", "2 2 min", "3 3 min"])
     }
 
-    @Test func countsDownThenDropsAnArrivedBusForTheLinesNext() {
-        let arrivals = [arrival("25", in: 2), arrival("25", in: 9)]
-        #expect(rows(arrivals, after: 1) == ["25 1"])
-        #expect(rows(arrivals, after: 2) == ["25 0"])
-        #expect(rows(arrivals, after: 3) == ["25 6"])
+    @Test func minutesShowOnlyWhileTheFetchIsAtMostTwoMinutesOld() {
+        let buses = [live("25", in: 8)]
+        #expect(rows(live: buses, after: 2) == ["25 6 min"])
+        #expect(rows(live: buses, after: 2.1) == ["25 ~8"])
     }
 
-    @Test func entriesRunOneMinuteApartUntilTheLastBusLeaves() {
-        let dates = StationCountdown.entryDates([arrival("25", in: 3)], from: start)
-        #expect(dates.count == 5)
+    @Test func agingLiveShowsItsEstimatedClockTimeUntilTenMinutes() {
+        let buses = [live("25", in: 14)]
+        #expect(rows(live: buses, after: 5) == ["25 ~14"])
+        #expect(rows(live: buses, after: 10) == ["25 ~14"])
+    }
+
+    @Test func liveOlderThanTenMinutesFallsBackOnTheTimetable() {
+        let buses = [live("25", in: 14)]
+        let timetable = [pass("25", at: 12), pass("25", at: 24)]
+        #expect(rows(live: buses, scheduled: timetable, after: 10.1) == ["25 @12"])
+        #expect(rows(live: buses, after: 10.1).isEmpty)
+    }
+
+    @Test func aBusWhoseEstimatedTimeHasPassedDrops() {
+        let buses = [live("25", in: 4), live("25", in: 9)]
+        #expect(rows(live: buses, after: 1) == ["25 3 min"])
+        #expect(rows(live: buses, after: 4) == ["25 ~4"])
+        #expect(rows(live: buses, after: 5) == ["25 ~9"])
+        #expect(rows(live: [live("25", in: 4)], scheduled: [pass("25", at: 20)], after: 5) == ["25 @20"])
+    }
+
+    @Test func ageCountsFromWhereTheBusWasSeenNotTheFetch() {
+        let buses = [live("25", in: 6, seenAt: -1.5)]
+        #expect(rows(live: buses, after: 0) == ["25 6 min"])
+        #expect(rows(live: buses, after: 1) == ["25 ~6"])
+    }
+
+    @Test func aLiveBusWinsOverItsLinesTimetable() {
+        let buses = [live("25", in: 7)]
+        let timetable = [pass("25", at: 3), pass("35", at: 5)]
+        #expect(rows(live: buses, scheduled: timetable, after: 0) == ["35 @5", "25 7 min"])
+    }
+
+    @Test func linesWithoutABusShowTheirNextScheduledPass() {
+        let timetable = [pass("25", at: 3), pass("25", at: 13), pass("101", at: 8)]
+        #expect(rows(scheduled: timetable, after: 0) == ["25 @3", "101 @8"])
+        #expect(rows(scheduled: timetable, after: 4) == ["101 @8", "25 @13"])
+    }
+
+    @Test func entriesRunOneMinuteApartForTwoHours() {
+        let dates = StationCountdown.entryDates(from: start)
+        #expect(dates.count == 120)
         #expect(dates[1].timeIntervalSince(dates[0]) == 60)
-        #expect(StationCountdown.rows([arrival("25", in: 3)], at: dates.last!).isEmpty)
     }
 
-    @Test func noArrivalsIsOneEmptyEntry() {
-        #expect(StationCountdown.entryDates([], from: start) == [start])
+    @Test func clockTimesUseTheTwentyFourHourClock() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let evening = calendar.date(from: DateComponents(year: 2026, month: 11, day: 3, hour: 22, minute: 58))!
+        #expect(StationCountdown.clock(evening) == "22:58")
+    }
+}
+
+/// The station widget's saved snapshot and what it decodes from the backend.
+struct StationSnapshotTests {
+    private let noon = Date(timeIntervalSince1970: 1_793_793_600) // 2026-11-04 12:00 UTC
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
     }
 
-    @Test func followedBusIsDueOnceItsMinutesRoundToZero() {
-        let state = FollowAttributes.ContentState(arrival: start.addingTimeInterval(150), atStation: false)
-        #expect(state.minutes(at: start) == 3)
-        #expect(state.minutes(at: state.dueDate.addingTimeInterval(-1)) == 1)
-        #expect(state.minutes(at: state.dueDate.addingTimeInterval(1)) == 0)
+    private func snapshot(savedAt: Date?, wholeDay: Bool = true, lastPassIn hours: Double = 6) -> StationSnapshot {
+        StationSnapshot(
+            passes: [.init(line: "25", routeType: 3, at: noon.addingTimeInterval(hours * 3600))],
+            passesSavedAt: savedAt,
+            passesAreWholeDay: wholeDay
+        )
+    }
+
+    @Test func theDaysTimetableIsFetchedOncePerDay() {
+        #expect(snapshot(savedAt: nil).needsTimetable(at: noon, calendar: utc))
+        #expect(!snapshot(savedAt: noon.addingTimeInterval(-3 * 3600)).needsTimetable(at: noon, calendar: utc))
+        #expect(snapshot(savedAt: noon.addingTimeInterval(-13 * 3600)).needsTimetable(at: noon, calendar: utc))
+    }
+
+    @Test func aTimetableWithNoPassLeftIsFetchedAgain() {
+        let ranOut = snapshot(savedAt: noon.addingTimeInterval(-3600), lastPassIn: -1)
+        #expect(ranOut.needsTimetable(at: noon, calendar: utc))
+    }
+
+    @Test func nextPassesOnlyAreFetchedOnEveryReload() {
+        #expect(snapshot(savedAt: noon, wholeDay: false).needsTimetable(at: noon, calendar: utc))
+    }
+
+    @Test func roundTripsThroughTheAppGroupFile() throws {
+        let saved = StationSnapshot(
+            passes: [.init(line: "25", routeType: 3, at: noon)],
+            passesSavedAt: noon,
+            passesAreWholeDay: true,
+            live: [.init(line: "35", routeType: 3, arrival: noon, seenAt: noon)],
+            fetchedAt: noon
+        )
+        let data = try JSONEncoder().encode(saved)
+        #expect(try JSONDecoder().decode(StationSnapshot.self, from: data) == saved)
+    }
+
+    @Test func liveRowsAnchorOnTheirPositionTimestamp() throws {
+        let json = """
+        [{"routeShortName":"25","routeType":3,"etaMinutes":4,"positionAt":1793793540000,"etaSource":"learned","extra":1},
+         {"routeShortName":"35","routeType":3,"etaMinutes":2}]
+        """
+        let rows = try JSONDecoder().decode([StationFeed.LiveRow].self, from: Data(json.utf8))
+        let arrivals = rows.map { $0.arrival(fetchedAt: noon) }
+        #expect(arrivals[0].seenAt == noon.addingTimeInterval(-60))
+        #expect(arrivals[0].arrival == noon.addingTimeInterval(3 * 60))
+        #expect(arrivals[1].seenAt == noon)
+        #expect(arrivals[1].arrival == noon.addingTimeInterval(2 * 60))
+    }
+
+    @Test func dayRowsFlattenIntoPasses() throws {
+        let json = """
+        [{"routeShortName":"25","routeType":3,"directionId":0,"headsign":"Unirii","passes":[1793793600000,1793794200000]}]
+        """
+        let rows = try JSONDecoder().decode([StationFeed.DayRow].self, from: Data(json.utf8))
+        #expect(rows.flatMap(\.stationPasses).map(\.at) == [noon, noon.addingTimeInterval(600)])
+    }
+}
+
+struct StationLinkTests {
+    @Test func stationLinksRoundTrip() {
+        #expect(StationLink.stopId(in: StationLink.url(stopId: 123)) == 123)
+        #expect(StationLink.stopId(in: URL(string: "https://busu-cluj.app/station/123")!) == nil)
     }
 }

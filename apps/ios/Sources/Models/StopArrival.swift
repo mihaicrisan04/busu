@@ -40,7 +40,7 @@ struct StopPass: Decodable, Equatable {
     let at: Double
 
     var date: Date {
-        Date(timeIntervalSince1970: at / 1000)
+        Date(epochMilliseconds: at)
     }
 }
 
