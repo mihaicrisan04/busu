@@ -11,10 +11,7 @@ enum SearchChrome {
     /// The query bar floats over the list's bottom edge, this far above whatever
     /// is below it: the dial, the keyboard or the tab bar.
     static let queryBarInset = DS.Space.s
-    /// Rows keep drawing this far above the results' top edge, up to the
-    /// middle of the mode switch, where they're gone.
-    static let topOverflow: CGFloat = 24
-    /// Rows are back to full strength this far below the top edge, which is
+    /// Rows fade in over this distance below the results' top edge, which is
     /// where the first one rests.
     static let resultsTopInset: CGFloat = 32
     /// Rows run under the query bar and dissolve over this distance, reaching
@@ -33,21 +30,21 @@ enum SearchChrome {
 }
 
 extension View {
-    /// Rows dissolve as they reach the mode switch, and are gone under its
-    /// middle; at the bottom they fade out under the query bar.
+    /// Rows dissolve before they reach the mode switch, so they're already
+    /// gone when the list stops drawing them under it; at the bottom they fade
+    /// out under the query bar.
     func searchResultsFade(barHeight: CGFloat) -> some View {
         scrollClipDisabled()
             .mask {
                 VStack(spacing: 0) {
                     LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                        .frame(height: SearchChrome.topOverflow + SearchChrome.resultsTopInset)
+                        .frame(height: SearchChrome.resultsTopInset)
                     Color.black
                     LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
                         .frame(height: SearchChrome.bottomFade)
                     Color.clear
                         .frame(height: SearchChrome.fadeTail(barHeight: barHeight))
                 }
-                .padding(.top, -SearchChrome.topOverflow)
             }
             // unclipped rows keep being laid out under the query bar and the tab
             // bar; the mask hides them but doesn't stop taps — this does
