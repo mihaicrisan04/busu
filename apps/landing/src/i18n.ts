@@ -142,7 +142,7 @@ export const strings = {
         },
         {
           h: "Notificări",
-          p: "Reminder-ul e o notificare locală, programată pe telefon. Busu nu folosește notificări push și nu are un server care să-ți trimită mesaje. Îl poți opri oricând din setările aplicației.",
+          p: "Reminder-ul e o notificare locală, programată pe telefon, și îl poți opri oricând din setările aplicației. Busu nu-ți trimite mesaje push. Singura excepție e pe iPhone, cât timp ai pornită o Activitate live (un autobuz urmărit sau o stație pe ecranul blocat): iOS îi dă aplicației un token de push pentru ea, aplicația îl trimite serverului Busu, iar serverul îl folosește, prin serviciul de push Apple, doar ca să actualizeze minutele de pe ecranul blocat. Tokenul nu te identifică și îl șterg când Activitatea live se termină.",
         },
         {
           h: "Ce rămâne pe telefon",
@@ -150,7 +150,7 @@ export const strings = {
         },
         {
           h: "Ce ajunge la serverul Busu",
-          p: "Ca să-ți arate datele live, aplicația se conectează la serverul Busu (api.busu-cluj.app), găzduit la Hetzner în Germania, în UE. Cererile conțin doar ce ai deschis — o linie, o stație, un orar — plus un semnal anonim „aplicația e deschisă”, care pornește actualizările live. Aplicația nu trimite locația ta, identificatori de dispozitiv sau alte date despre tine. Ca la orice conexiune la internet, serverul vede adresa IP. N-o salvez în baza de date; poate apărea doar în loguri tehnice temporare, folosite pentru funcționare și securitate.",
+          p: "Ca să-ți arate datele live, aplicația se conectează la serverul Busu (api.busu-cluj.app), găzduit la Hetzner în Germania, în UE. Cererile conțin doar ce ai deschis — o linie, o stație, un orar — plus un semnal anonim „aplicația e deschisă”, care pornește actualizările live. Aplicația nu trimite locația ta, identificatori de dispozitiv sau alte date despre tine, în afară de tokenul unei Activități live, descris la Notificări. Ca la orice conexiune la internet, serverul vede adresa IP. N-o salvez în baza de date; poate apărea doar în loguri tehnice temporare, folosite pentru funcționare și securitate.",
         },
         {
           h: "Harta",
@@ -170,7 +170,7 @@ export const strings = {
         },
         {
           h: "Cu cine lucrez",
-          p: "Hetzner Online (serverul, Germania), Vercel (site-ul și statisticile lui de vizite), Mapbox (harta pe Android), Apple (harta pe iPhone), PostHog (statistici anonime, servere în UE), Sentry (rapoarte de crash, servere în UE) și Resend (emailurile pe care ți le trimit și cele pe care mi le scrii la mihai@busu-cluj.app). Vercel, Mapbox, PostHog, Sentry și Resend sunt companii din SUA; transferurile de date se fac cu garanțiile cerute de GDPR (EU‑US Data Privacy Framework sau clauze contractuale standard). Datele despre transport vin de la Tranzy și CTP Cluj‑Napoca, dar lor nu le trimit nimic despre tine.",
+          p: "Hetzner Online (serverul, Germania), Vercel (site-ul și statisticile lui de vizite), Mapbox (harta pe Android), Apple (harta și Activitățile live pe iPhone), PostHog (statistici anonime, servere în UE), Sentry (rapoarte de crash, servere în UE) și Resend (emailurile pe care ți le trimit și cele pe care mi le scrii la mihai@busu-cluj.app). Vercel, Mapbox, PostHog, Sentry și Resend sunt companii din SUA; transferurile de date se fac cu garanțiile cerute de GDPR (EU‑US Data Privacy Framework sau clauze contractuale standard). Datele despre transport vin de la Tranzy și CTP Cluj‑Napoca, dar lor nu le trimit nimic despre tine.",
         },
         {
           h: "Cât timp păstrez datele",
@@ -248,6 +248,10 @@ export const strings = {
         {
           h: "Ce e reminder-ul Vinerea Verde?",
           p: "În fiecare vineri, transportul public din Cluj‑Napoca e gratuit prin programul Vinerea Verde. Busu îți poate aminti vinerea dimineața să lași mașina acasă — la 7:30 sau, pe iPhone cu locația „Întotdeauna”, când pleci de acasă. Poți opri reminder-ul din setările aplicației.",
+        },
+        {
+          h: "Cum țin o stație sau un autobuz pe ecranul blocat?",
+          p: "Pe iPhone, apasă clopoțelul de sus în foaia unei stații și următoarele trei linii apar pe ecranul blocat și în Dynamic Island, timp de 30 de minute. Ca să urmărești un autobuz anume, ține apăsat pe el în listă și alege Urmărește. Minutele se actualizează și cu aplicația închisă. Dacă n-au mai venit date de câteva minute, vezi ora estimată (~22:58) și când s-a actualizat ultima dată, nu o numărătoare inversă.",
         },
         {
           h: "Contact",
@@ -454,7 +458,7 @@ export const strings = {
         },
         {
           h: "Notifications",
-          p: "The reminder is a local notification, scheduled on your phone. Busu doesn't use push notifications and has no server that sends you messages. You can turn it off any time in the app's settings.",
+          p: "The reminder is a local notification, scheduled on your phone, and you can turn it off any time in the app's settings. Busu doesn't send you push messages. The one exception is on iPhone, while a Live Activity is running (a bus you follow or a stop on your Lock Screen): iOS gives the app a push token for it, the app sends it to the Busu server, and the server uses it, through Apple's push service, only to update the minutes on your Lock Screen. The token doesn't identify you, and I delete it when the Live Activity ends.",
         },
         {
           h: "What stays on your phone",
@@ -462,7 +466,7 @@ export const strings = {
         },
         {
           h: "What reaches the Busu server",
-          p: "To show live data, the app connects to the Busu server (api.busu-cluj.app), hosted by Hetzner in Germany, in the EU. Requests only contain what you opened — a line, a stop, a schedule — plus an anonymous “app is open” signal that starts the live updates. The app doesn't send your location, device identifiers or anything else about you. As with any internet connection, the server sees your IP address. I don't store it in the database; it may only show up in short-lived technical logs, used to keep things running and secure.",
+          p: "To show live data, the app connects to the Busu server (api.busu-cluj.app), hosted by Hetzner in Germany, in the EU. Requests only contain what you opened — a line, a stop, a schedule — plus an anonymous “app is open” signal that starts the live updates. The app doesn't send your location, device identifiers or anything else about you, apart from a Live Activity's token, described under Notifications. As with any internet connection, the server sees your IP address. I don't store it in the database; it may only show up in short-lived technical logs, used to keep things running and secure.",
         },
         {
           h: "The map",
@@ -482,7 +486,7 @@ export const strings = {
         },
         {
           h: "Who I work with",
-          p: "Hetzner Online (the server, Germany), Vercel (the website and its visit stats), Mapbox (the map on Android), Apple (the map on iPhone), PostHog (anonymous usage stats, EU servers), Sentry (crash reports, EU servers) and Resend (the emails I send you and the ones you write to mihai@busu-cluj.app). Vercel, Mapbox, PostHog, Sentry and Resend are US companies; data transfers rely on the safeguards GDPR requires (the EU‑US Data Privacy Framework or standard contractual clauses). Transit data comes from Tranzy and CTP Cluj‑Napoca, but I never send them anything about you.",
+          p: "Hetzner Online (the server, Germany), Vercel (the website and its visit stats), Mapbox (the map on Android), Apple (the map and Live Activities on iPhone), PostHog (anonymous usage stats, EU servers), Sentry (crash reports, EU servers) and Resend (the emails I send you and the ones you write to mihai@busu-cluj.app). Vercel, Mapbox, PostHog, Sentry and Resend are US companies; data transfers rely on the safeguards GDPR requires (the EU‑US Data Privacy Framework or standard contractual clauses). Transit data comes from Tranzy and CTP Cluj‑Napoca, but I never send them anything about you.",
         },
         {
           h: "How long I keep data",
@@ -560,6 +564,10 @@ export const strings = {
         {
           h: "What's the Vinerea Verde reminder?",
           p: "Every Friday, public transport in Cluj‑Napoca is free through the Vinerea Verde (Green Friday) program. Busu can remind you on Friday mornings to leave the car at home — at 7:30 or, on iPhone with “Always” location, as you leave home. You can turn the reminder off in the app's settings.",
+        },
+        {
+          h: "How do I keep a stop or a bus on my Lock Screen?",
+          p: "On iPhone, tap the bell at the top of a stop's sheet and its next three lines show on your Lock Screen and in the Dynamic Island for 30 minutes. To follow one bus, touch and hold it in the list and pick Follow. The minutes keep updating with the app closed. If no new data came in for a few minutes, you see the estimated time (~22:58) and when it last updated, not a countdown.",
         },
         {
           h: "Contact",
