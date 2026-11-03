@@ -39,6 +39,11 @@ struct TransitMapView: UIViewRepresentable {
         map.showsUserLocation = true
         map.showsCompass = false // replaced by our own MKCompassButton (placement control)
         map.insetsLayoutMarginsFromSafeArea = false
+        // streets and their names only: shops, restaurants and Apple's own
+        // transit stops would compete with our buses and stations
+        let configuration = MKStandardMapConfiguration()
+        configuration.pointOfInterestFilter = .excludingAll
+        map.preferredConfiguration = configuration
         map.setRegion(region, animated: false)
 
         map.register(VehicleAnnotationView.self, forAnnotationViewWithReuseIdentifier: VehicleAnnotationView.id)
