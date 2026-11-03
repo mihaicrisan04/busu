@@ -53,13 +53,9 @@
 
     <string name="sheet_no_buses">Niciun autobuz nu se apropie acum</string>
     <string name="sheet_estimates_note">Orele de sosire sunt estimative</string>
-    <string name="sheet_at_the_stop">la stație</string>
-    <plurals name="sheet_stops_away">
-        <item quantity="one">la o stație distanță</item>
-        <item quantity="few">la %1$d stații distanță</item>
-        <item quantity="other">la %1$d de stații distanță</item>
-    </plurals>
     <string name="sheet_arrival_content_description">Linia %1$s spre %2$s, %3$s</string>
+    <string name="sheet_line_then">apoi %1$s</string>
+    <string name="sheet_line_scheduled_description">Linia %1$s spre %2$s, după orar la %3$s</string>
     <string name="sheet_arriving_now">sosește acum</string>
     <plurals name="sheet_minutes_accessibility">
         <item quantity="one">un minut</item>

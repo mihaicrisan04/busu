@@ -73,6 +73,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
+import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.model.ServiceDay
@@ -133,7 +134,7 @@ fun RouteSheet(
     isLoading: Boolean,
     isFavorite: Boolean,
     initialDirection: Int,
-    arrivalsFor: (Int) -> Flow<List<StopArrival>>,
+    linesFor: (Int) -> Flow<List<StationLine>?>,
     onToggleFavorite: () -> Unit,
     onClose: () -> Unit,
     onSelectConnectingRoute: (Int) -> Unit,
@@ -249,7 +250,7 @@ fun RouteSheet(
                 if (stop != null) {
                     StopArrivalsView(
                         stopId = stop.stopId,
-                        arrivalsFor = arrivalsFor,
+                        linesFor = linesFor,
                         onSelectArrival = { arrival ->
                             // clearing matters when the bus is on this same line: the sheet
                             // isn't re-presented, so it has to swap back to route content here
@@ -722,7 +723,7 @@ private fun RouteSheetMapPreview() {
             isLoading = false,
             isFavorite = true,
             initialDirection = 0,
-            arrivalsFor = { previewArrivalsFlow },
+            linesFor = { previewLinesFlow },
             onToggleFavorite = {},
             onClose = {},
             onSelectConnectingRoute = {},
@@ -750,7 +751,7 @@ private fun RouteSheetSchedulesPreview() {
             isLoading = false,
             isFavorite = false,
             initialDirection = 0,
-            arrivalsFor = { previewArrivalsFlow },
+            linesFor = { previewLinesFlow },
             onToggleFavorite = {},
             onClose = {},
             onSelectConnectingRoute = {},

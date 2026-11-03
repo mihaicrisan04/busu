@@ -53,12 +53,9 @@
 
     <string name="sheet_no_buses">No buses approaching right now</string>
     <string name="sheet_estimates_note">Arrival times are estimates</string>
-    <string name="sheet_at_the_stop">at the stop</string>
-    <plurals name="sheet_stops_away">
-        <item quantity="one">%1$d stop away</item>
-        <item quantity="other">%1$d stops away</item>
-    </plurals>
     <string name="sheet_arrival_content_description">Line %1$s to %2$s, %3$s</string>
+    <string name="sheet_line_then">then %1$s</string>
+    <string name="sheet_line_scheduled_description">Line %1$s to %2$s, scheduled at %3$s</string>
     <string name="sheet_arriving_now">arriving now</string>
     <plurals name="sheet_minutes_accessibility">
         <item quantity="one">%1$d minute</item>

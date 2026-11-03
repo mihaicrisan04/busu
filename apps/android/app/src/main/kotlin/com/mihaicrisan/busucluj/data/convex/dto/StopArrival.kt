@@ -1,6 +1,7 @@
 package com.mihaicrisan.busucluj.data.convex.dto
 
 import com.mihaicrisan.busucluj.data.convex.ConvexInt
+import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 
 /**
@@ -20,4 +21,23 @@ data class StopArrival(
     val headsign: String,
     @Serializable(with = ConvexInt::class) val etaMinutes: Int,
     @Serializable(with = ConvexInt::class) val stopsAway: Int,
+)
+
+/**
+ * The next scheduled pass of one line+direction at a stop, from
+ * `actions:getStopTimetable`: the terminal departure plus the estimated travel
+ * time, so as rough as [StopArrival]. [time] is on the city's clock, [at] in
+ * epoch milliseconds.
+ */
+@Serializable
+data class StopPass(
+    @Serializable(with = ConvexInt::class) val routeId: Int,
+    val routeShortName: String,
+    @Serializable(with = ConvexInt::class) val routeType: Int,
+    val routeColor: String? = null,
+    val tripId: String,
+    @Serializable(with = ConvexInt::class) val directionId: Int,
+    val headsign: String,
+    val time: String,
+    @Contextual val at: Double,
 )

@@ -1,7 +1,9 @@
 package com.mihaicrisan.busucluj.data
 
+import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.telemetry.ErrorCategory
 import com.mihaicrisan.busucluj.telemetry.errorCategory
+import dev.convex.android.ClientException
 import dev.convex.android.InternalError
 import dev.convex.android.QuerySubscriber
 import dev.convex.android.ServerError
@@ -146,14 +148,14 @@ class ConvexSubscriptionRecoveryTest {
     }
 
     @Test
-    fun `stop arrivals resubscribe on a decode failure and stop with their collector`() = runTest {
+    fun `station lines resubscribe on a decode failure and stop with their collector`() = runTest {
         val backend = backend()
         val arrival = """{"vehicleId":"v1","routeId":1.0,"routeShortName":"1","routeType":3.0,"tripId":"t","headsign":"H","etaMinutes":4.0,"stopsAway":2.0}"""
         val at = recordSubscribes(backend) { attempt, subscriber ->
             subscriber.onUpdate(if (attempt == 1) "{}" else "[$arrival]")
         }
         var received = emptyList<Any>()
-        val collector = launch { backend.repository.stopArrivals(42).collect { received = it } }
+        val collector = launch { backend.repository.stationLines(42).collect { received = it.orEmpty() } }
         runCurrent()
         advanceTimeBy(2_001)
         assertEquals(1, received.size)
@@ -165,6 +167,25 @@ class ConvexSubscriptionRecoveryTest {
         assertEquals(2, at.size)
         assertEquals(0, backend.ffi.openSubscriptions)
         assertEquals(emptyList<Throwable>(), backend.reports)
+    }
+
+    @Test
+    fun `station lines retry a failed timetable read and show its passes`() = runTest {
+        val backend = backend()
+        val pass = """{"routeId":35.0,"routeShortName":"35","routeType":3.0,"tripId":"35_0","directionId":0.0,""" +
+            """"headsign":"Zorilor","time":"08:41","at":${System.currentTimeMillis() + 10 * 60_000}.0}"""
+        backend.ffi.action("actions:getStopTimetable") {
+            if (backend.ffi.calls("actions:getStopTimetable") == 1) throw ClientException.ServerException("down") else "[$pass]"
+        }
+        recordSubscribes(backend) { _, subscriber -> subscriber.onUpdate("[]") }
+        var received: List<StationLine>? = null
+        val collector = launch { backend.repository.stationLines(42).collect { received = it } }
+        runCurrent()
+        assertEquals(emptyList<StationLine>(), received)
+        advanceTimeBy(2_001)
+        assertEquals(listOf("35_0"), received?.map { it.tripId })
+        assertEquals(2, backend.ffi.calls("actions:getStopTimetable"))
+        collector.cancel()
     }
 
     @Test

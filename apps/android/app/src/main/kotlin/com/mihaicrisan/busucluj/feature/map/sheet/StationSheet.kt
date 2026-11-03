@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
+import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
@@ -31,7 +32,7 @@ import kotlinx.coroutines.flow.Flow
 fun StationSheet(
     stationName: String,
     stopId: Int,
-    arrivalsFor: (Int) -> Flow<List<StopArrival>>,
+    linesFor: (Int) -> Flow<List<StationLine>?>,
     onArrivalPicked: (StopArrival) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -44,9 +45,10 @@ fun StationSheet(
         }
         StopArrivalsView(
             stopId = stopId,
-            arrivalsFor = arrivalsFor,
+            linesFor = linesFor,
             onSelectArrival = onArrivalPicked,
             contentPadding = sheetContentPadding(),
+            boardTitle = stationName,
             onScrolledChange = { scrolled = it },
         )
     }
@@ -59,7 +61,7 @@ private fun StationSheetPreview() {
         StationSheet(
             stationName = "Piața Mihai Viteazu",
             stopId = 1,
-            arrivalsFor = { previewArrivalsFlow },
+            linesFor = { previewLinesFlow },
             onArrivalPicked = {},
             onClose = {},
             modifier = Modifier.background(Busu.colors.screen),

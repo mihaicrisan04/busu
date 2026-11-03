@@ -150,7 +150,7 @@ fun LineDetailScreen(
         isLoading = state.isLoading,
         isFavorite = isFavorite,
         initialDirection = initialDirection,
-        arrivalsFor = repository::stopArrivals,
+        linesFor = repository::stationLines,
         onToggleFavorite = { onToggleFavorite(state.bundle?.activeTrip?.shapeId) },
         onClose = onClose,
         onSelectConnectingRoute = onSelectRoute,

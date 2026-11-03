@@ -270,7 +270,7 @@ private fun MapTab(
                     isLoading = state.isLoadingDetails,
                     isFavorite = favorites.any { it.routeId == sel.routeId },
                     initialDirection = state.activeDirection,
-                    arrivalsFor = graph.repository::stopArrivals,
+                    linesFor = graph.repository::stationLines,
                     onToggleFavorite = {
                         val favorite = FavoriteRoute(
                             routeId = sel.routeId,
@@ -314,7 +314,7 @@ private fun MapTab(
                 StationSheet(
                     stationName = stop.stopName,
                     stopId = stop.stopId,
-                    arrivalsFor = graph.repository::stopArrivals,
+                    linesFor = graph.repository::stationLines,
                     onArrivalPicked = { arrival ->
                         pendingArrival = arrival
                         station = null
