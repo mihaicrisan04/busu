@@ -124,36 +124,37 @@ struct StopTimelineRow: View {
     static let minHeight: CGFloat = 46
 
     var body: some View {
-        HStack(alignment: .top, spacing: DS.Space.card) {
-            rail
-            VStack(alignment: .leading, spacing: DS.Space.s) {
-                Button(action: onSelectStop) {
-                    HStack(alignment: .firstTextBaseline, spacing: DS.Space.s) {
-                        // name + chevron sit together; the chevron hugs the name,
-                        // not the far edge
-                        HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text(stop.stopName)
-                                .font(.headline)
-                                .foregroundStyle(.primary)
-                                .lineLimit(2)
-                                .minimumScaleFactor(0.85)
-                            Image(systemName: "chevron.right")
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        Spacer(minLength: DS.Space.s)
-                        Text(trailing)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
+        // the content alone sets the row's height and the rail fills it from
+        // behind: a stretchy rail beside it left expanded chips short of room
+        VStack(alignment: .leading, spacing: DS.Space.s) {
+            Button(action: onSelectStop) {
+                HStack(alignment: .firstTextBaseline, spacing: DS.Space.s) {
+                    // name + chevron sit together; the chevron hugs the name,
+                    // not the far edge
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        Text(stop.stopName)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.85)
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.tertiary)
                     }
+                    Spacer(minLength: DS.Space.s)
+                    Text(trailing)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
                 }
-                .buttonStyle(.plain)
-                connectionChips
             }
-            .padding(.bottom, DS.Space.m)
+            .buttonStyle(.plain)
+            connectionChips
         }
-        .frame(minHeight: Self.minHeight, alignment: .top)
+        .padding(.bottom, DS.Space.m)
+        .padding(.leading, Self.dotSize + DS.Space.card)
+        .frame(maxWidth: .infinity, minHeight: Self.minHeight, alignment: .topLeading)
+        .background(alignment: .topLeading) { rail }
     }
 
     @ViewBuilder
