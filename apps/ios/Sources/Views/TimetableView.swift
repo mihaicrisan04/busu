@@ -243,9 +243,9 @@ struct TimetableView: View {
         }
     }
 
-    /// Where the table's direction is headed, pinned over the grid.
+    /// Where the table's departures leave from, pinned over the grid.
     private var columnHeader: some View {
-        Text(verbatim: "→ \(destination)")
+        Text(verbatim: "\(origin) →")
             .font(.caption.weight(.semibold))
             .textCase(.uppercase)
             .foregroundStyle(color)
@@ -255,8 +255,8 @@ struct TimetableView: View {
             .frame(height: headerHeight)
     }
 
-    private var destination: String {
-        directions.first { $0.id == directionId }?.destination ?? ""
+    private var origin: String {
+        directions.first { $0.id == directionId }?.origin ?? ""
     }
 
     private func hourRow(hour: Int, minutes: [Departure], isToday: Bool, now: Int, nextId: Int?) -> some View {
