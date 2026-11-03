@@ -181,15 +181,17 @@ struct LiveActivityContentTests {
         """
         let state = try JSONDecoder().decode(StationWatchAttributes.ContentState.self, from: Data(json.utf8))
         #expect(state.rows.map(\.line) == ["25", "101"])
-        #expect(state.rows[0].arrival == Date(timeIntervalSince1970: 1_793_793_780.5))
+        #expect(state.rows[0].arrivesAt.date == Date(timeIntervalSince1970: 1_793_793_780.5))
         #expect(state.rows[1].live == false)
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any]
+        #expect(encoded?["updatedAt"] as? Double == 1_793_793_600)
         #expect(state.staleDate == Date(timeIntervalSince1970: 1_793_793_780))
     }
 
     @Test func decodesTheBusPush() throws {
         let json = #"{"arrivesAt":1793794200,"atStation":false,"updatedAt":1793793600}"#
         let state = try JSONDecoder().decode(FollowAttributes.ContentState.self, from: Data(json.utf8))
-        #expect(state.arrival == Date(timeIntervalSince1970: 1_793_794_200))
+        #expect(state.arrivesAt.date == Date(timeIntervalSince1970: 1_793_794_200))
         // nothing new for three minutes, well before the bus is due
         #expect(state.staleDate == Date(timeIntervalSince1970: 1_793_793_780))
     }
@@ -197,7 +199,7 @@ struct LiveActivityContentTests {
     @Test func aFollowedBusIsDueOnceItsMinutesRoundToZero() {
         let start = Date(timeIntervalSince1970: 1_793_793_600)
         let state = FollowAttributes.ContentState(
-            arrivesAt: start.timeIntervalSince1970 + 150, atStation: false, updatedAt: start.timeIntervalSince1970
+            arrivesAt: UnixTime(start.addingTimeInterval(150)), atStation: false, updatedAt: UnixTime(start)
         )
         #expect(state.minutes(at: start) == 3)
         #expect(state.minutes(at: state.dueDate.addingTimeInterval(-1)) == 1)
@@ -209,9 +211,9 @@ struct LiveActivityContentTests {
         let start = Date(timeIntervalSince1970: 1_793_793_600)
         let arrival = start.addingTimeInterval(4 * 60)
         let state = StationWatchAttributes.ContentState(rows: [
-            .init(line: "25", routeType: 3, arrivesAt: arrival.timeIntervalSince1970, live: true),
-            .init(line: "101", routeType: 0, arrivesAt: arrival.timeIntervalSince1970, live: false)
-        ], updatedAt: start.timeIntervalSince1970)
+            .init(line: "25", routeType: 3, arrivesAt: UnixTime(arrival), live: true),
+            .init(line: "101", routeType: 0, arrivesAt: UnixTime(arrival), live: false)
+        ], updatedAt: UnixTime(start))
         let board = { (date: Date, isStale: Bool) in state.board(at: date, isStale: isStale).map(\.when) }
         #expect(board(start, false) == [.countdown(to: arrival), .scheduled(arrival)])
         #expect(board(arrival.addingTimeInterval(-29), false) == [.minutes(0), .scheduled(arrival)])
@@ -224,12 +226,12 @@ struct LiveActivityContentTests {
     @Test func aFollowedBusReadsNowOnceDueWhateverTheStaleness() {
         let start = Date(timeIntervalSince1970: 1_793_793_600)
         let state = FollowAttributes.ContentState(
-            arrivesAt: start.timeIntervalSince1970 + 240, atStation: false, updatedAt: start.timeIntervalSince1970
+            arrivesAt: UnixTime(start.addingTimeInterval(240)), atStation: false, updatedAt: UnixTime(start)
         )
-        #expect(state.when(at: start, isStale: false) == .countdown(to: state.arrival))
-        #expect(state.when(at: start, isStale: true) == .estimated(state.arrival))
+        #expect(state.when(at: start, isStale: false) == .countdown(to: state.arrivesAt.date))
+        #expect(state.when(at: start, isStale: true) == .estimated(state.arrivesAt.date))
         #expect(state.when(at: state.dueDate, isStale: false) == .minutes(0))
-        #expect(state.when(at: state.arrival.addingTimeInterval(120), isStale: true) == .minutes(0))
+        #expect(state.when(at: state.arrivesAt.date.addingTimeInterval(120), isStale: true) == .minutes(0))
     }
 
     @Test func stationLinksRoundTrip() {

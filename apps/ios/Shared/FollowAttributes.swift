@@ -1,6 +1,24 @@
 import ActivityKit
 import Foundation
 
+/// A time as the backend's Live Activity pushes carry it: unix seconds.
+struct UnixTime: Codable, Hashable {
+    let date: Date
+
+    init(_ date: Date) {
+        self.date = date
+    }
+
+    init(from decoder: Decoder) throws {
+        date = try Date(timeIntervalSince1970: decoder.singleValueContainer().decode(Double.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(date.timeIntervalSince1970)
+    }
+}
+
 /// One bus followed to one station: the Live Activity the app starts and the
 /// widget extension draws. The backend pushes the same `ContentState` JSON.
 struct FollowAttributes: ActivityAttributes {
@@ -13,31 +31,25 @@ struct FollowAttributes: ActivityAttributes {
     let vehicleId: String
     let startedAt: Date
 
-    /// Times are unix seconds, as the backend's pushes carry them.
     struct ContentState: Codable, Hashable {
-        /// When the bus is expected at the station.
-        let arrivesAt: Double
+        let arrivesAt: UnixTime
         let atStation: Bool
-        let updatedAt: Double
-
-        var arrival: Date {
-            Date(timeIntervalSince1970: arrivesAt)
-        }
+        let updatedAt: UnixTime
 
         /// Whole minutes left, rounded like the app's arrival list.
         func minutes(at date: Date) -> Int {
-            StationCountdown.minutes(until: arrival, from: date)
+            StationCountdown.minutes(until: arrivesAt.date, from: date)
         }
 
         /// The moment the minutes reach zero, after which the bus reads "now".
         var dueDate: Date {
-            arrival.addingTimeInterval(-30)
+            arrivesAt.date.addingTimeInterval(-30)
         }
 
         /// Stale once due, so it reads "now", or once no update came for a
         /// while, so an old estimate doesn't pass as live.
         var staleDate: Date? {
-            atStation ? nil : min(dueDate, Freshness.activityStaleDate(updatedAt: updatedAt))
+            atStation ? nil : min(dueDate, Freshness.activityStaleDate(updatedAt: updatedAt.date))
         }
 
         /// "now" once due, the estimated clock time once stale, a countdown otherwise.
@@ -45,9 +57,9 @@ struct FollowAttributes: ActivityAttributes {
             if atStation || dueDate <= date {
                 .minutes(0)
             } else if isStale {
-                .estimated(arrival)
+                .estimated(arrivesAt.date)
             } else {
-                .countdown(to: arrival)
+                .countdown(to: arrivesAt.date)
             }
         }
     }
@@ -65,22 +77,16 @@ struct StationWatchAttributes: ActivityAttributes {
         struct Row: Codable, Hashable {
             let line: String
             let routeType: Int
-            /// Unix seconds.
-            let arrivesAt: Double
+            let arrivesAt: UnixTime
             /// A live bus; false for the timetable's next pass.
             let live: Bool
-
-            var arrival: Date {
-                Date(timeIntervalSince1970: arrivesAt)
-            }
         }
 
         let rows: [Row]
-        /// Unix seconds.
-        let updatedAt: Double
+        let updatedAt: UnixTime
 
         var staleDate: Date {
-            Freshness.activityStaleDate(updatedAt: updatedAt)
+            Freshness.activityStaleDate(updatedAt: updatedAt.date)
         }
 
         /// The board at `date`, whenever the system draws it: a bus 30 s past
@@ -88,16 +94,17 @@ struct StationWatchAttributes: ActivityAttributes {
         /// its estimated clock time rather than a countdown nobody vouches for.
         func board(at date: Date, isStale: Bool) -> [StationCountdown.Row] {
             rows.compactMap { row in
-                let minutes = StationCountdown.minutes(until: row.arrival, from: date)
+                let arrival = row.arrivesAt.date
+                let minutes = StationCountdown.minutes(until: arrival, from: date)
                 guard minutes >= 0 else { return nil }
                 let when: StationCountdown.When = if !row.live {
-                    .scheduled(row.arrival)
+                    .scheduled(arrival)
                 } else if minutes == 0 {
                     .minutes(0)
                 } else if isStale {
-                    .estimated(row.arrival)
+                    .estimated(arrival)
                 } else {
-                    .countdown(to: row.arrival)
+                    .countdown(to: arrival)
                 }
                 return .init(line: row.line, routeType: row.routeType, when: when)
             }

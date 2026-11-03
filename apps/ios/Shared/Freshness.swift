@@ -15,7 +15,7 @@ enum Freshness {
     /// it doesn't go stale for nothing.
     static let activityRefresh = activity - 60
 
-    static func activityStaleDate(updatedAt: Double) -> Date {
-        Date(timeIntervalSince1970: updatedAt + activity)
+    static func activityStaleDate(updatedAt: Date) -> Date {
+        updatedAt.addingTimeInterval(activity)
     }
 }

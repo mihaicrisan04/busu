@@ -161,7 +161,7 @@
                         item("StationWidget · aging: estimated clock times") { stationWidget(seenMinutesAgo: 5) }
                         item("StationWidget · stale: timetable only") { stationWidget(seenMinutesAgo: 12) }
                         item("StationWidget · nothing coming") {
-                            widgetFrame { StationWidgetBoard(name: "Unirii", rows: [], updatedAt: .now) { EmptyView() } }
+                            widgetFrame { StationColumnsBoard(name: "Unirii", rows: [], updatedAt: .now, fillsHeight: true) { StationRefreshGlyph() } }
                         }
                     }
                     group("Live Activities") {
@@ -263,14 +263,13 @@
                 .init(line: "101", routeType: 0, at: now.addingTimeInterval(9 * 60))
             ]
             return widgetFrame {
-                StationWidgetBoard(
+                StationColumnsBoard(
                     name: "Unirii",
                     rows: StationCountdown.rows(live: live, scheduled: scheduled, at: now),
-                    updatedAt: seenAt
+                    updatedAt: seenAt,
+                    fillsHeight: true
                 ) {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.secondary)
+                    StationRefreshGlyph()
                 }
             }
         }
@@ -293,12 +292,12 @@
         }
 
         private func stationWatch(isStale: Bool) -> some View {
-            let now = Date.now.timeIntervalSince1970
+            let now = Date.now
             let state = StationWatchAttributes.ContentState(rows: [
-                .init(line: "25", routeType: 3, arrivesAt: now + 4 * 60, live: true),
-                .init(line: "101", routeType: 0, arrivesAt: now + 9 * 60, live: false),
-                .init(line: "35", routeType: 3, arrivesAt: now + 13 * 60, live: true)
-            ], updatedAt: now - (isStale ? 4 * 60 : 0))
+                .init(line: "25", routeType: 3, arrivesAt: UnixTime(now.addingTimeInterval(4 * 60)), live: true),
+                .init(line: "101", routeType: 0, arrivesAt: UnixTime(now.addingTimeInterval(9 * 60)), live: false),
+                .init(line: "35", routeType: 3, arrivesAt: UnixTime(now.addingTimeInterval(13 * 60)), live: true)
+            ], updatedAt: UnixTime(now.addingTimeInterval(isStale ? -4 * 60 : 0)))
             let attributes = StationWatchAttributes(stopId: 155, stopName: "Unirii", tone: .purple, startedAt: .now)
             return StationWatchBoard(attributes: attributes, state: state, isStale: isStale)
                 .padding(.horizontal, 20)
@@ -306,13 +305,15 @@
         }
 
         private func follow(isStale: Bool) -> some View {
-            let now = Date.now.timeIntervalSince1970
+            let now = Date.now
             let attributes = FollowAttributes(
                 line: "25", routeType: 3, tone: .purple, headsign: "Bucium", stopId: 155,
                 stopName: "Unirii", vehicleId: "0", startedAt: .now
             )
             let state = FollowAttributes.ContentState(
-                arrivesAt: now + 6 * 60, atStation: false, updatedAt: now - (isStale ? 4 * 60 : 0)
+                arrivesAt: UnixTime(now.addingTimeInterval(6 * 60)),
+                atStation: false,
+                updatedAt: UnixTime(now.addingTimeInterval(isStale ? -4 * 60 : 0))
             )
             return FollowLockScreen(attributes: attributes, state: state, isStale: isStale)
         }

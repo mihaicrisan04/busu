@@ -11,13 +11,13 @@ struct FollowLockScreen: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            FollowLine(attributes: attributes, size: 40)
+            LineNumberText(following: attributes, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: attributes.headsign)
                     .font(.system(size: 17, weight: .bold, design: .rounded))
                     .lineLimit(1)
                 if isStale {
-                    LiveActivityUpdatedAt(updatedAt: state.updatedAt)
+                    UpdatedAtText(date: state.updatedAt.date)
                 }
             }
             Spacer(minLength: 8)
@@ -29,16 +29,9 @@ struct FollowLockScreen: View {
     }
 }
 
-struct FollowLine: View {
-    let attributes: FollowAttributes
-    let size: CGFloat
-
-    var body: some View {
-        Text(verbatim: attributes.line)
-            .font(.system(size: size, weight: .heavy, design: .rounded))
-            .foregroundStyle(Color(TransitPalette.color(forRouteType: attributes.routeType, tone: attributes.tone)))
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
+extension LineNumberText {
+    init(following attributes: FollowAttributes, size: CGFloat) {
+        self.init(line: attributes.line, routeType: attributes.routeType, tone: attributes.tone, size: size)
     }
 }
 
@@ -55,19 +48,7 @@ struct FollowMinutes: View {
     }
 }
 
-/// "Updated at 22:51", on a stale activity.
-struct LiveActivityUpdatedAt: View {
-    let updatedAt: Double
-
-    var body: some View {
-        Text("Updated at \(CityClock.string(Date(timeIntervalSince1970: updatedAt)))")
-            .font(.system(size: 12, weight: .bold, design: .rounded))
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-    }
-}
-
-/// A watched station: its name, then its next three lines in columns.
+/// A watched station: the station board, saying when it was last updated once stale.
 struct StationWatchBoard: View {
     let attributes: StationWatchAttributes
     let state: StationWatchAttributes.ContentState
@@ -76,74 +57,13 @@ struct StationWatchBoard: View {
     var timeSize: CGFloat = 15
 
     var body: some View {
-        VStack(alignment: .leading, spacing: numberSize / 3) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(verbatim: attributes.stopName)
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                if isStale {
-                    LiveActivityUpdatedAt(updatedAt: state.updatedAt)
-                }
-            }
-            let rows = state.board(at: .now, isStale: isStale)
-            HStack(alignment: .bottom, spacing: 12) {
-                if rows.isEmpty {
-                    Text(verbatim: "—")
-                        .font(.system(size: numberSize, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(rows, id: \.line) { row in
-                    VStack(alignment: .leading, spacing: 2) {
-                        StationWatchLine(row: row, tone: attributes.tone, size: numberSize)
-                        StationWatchTime(row: row, tone: attributes.tone)
-                            .font(.system(size: timeSize, weight: .bold, design: .rounded))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-        }
-    }
-}
-
-struct StationWatchLine: View {
-    let row: StationCountdown.Row
-    let tone: BrandTone
-    let size: CGFloat
-
-    var body: some View {
-        Text(verbatim: row.line)
-            .font(.system(size: size, weight: .heavy, design: .rounded))
-            .foregroundStyle(Color(TransitPalette.color(forRouteType: row.routeType, tone: tone)))
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-    }
-}
-
-/// A row's time, with a live mark while it counts down.
-struct StationWatchTime: View {
-    let row: StationCountdown.Row
-    let tone: BrandTone
-
-    var body: some View {
-        HStack(spacing: 3) {
-            WhenText(when: row.when)
-            if row.when.isLive {
-                LiveMark(routeType: row.routeType, tone: tone)
-            }
-        }
-    }
-}
-
-/// The small radio-waves glyph after a live minute, in the line's colour.
-struct LiveMark: View {
-    let routeType: Int
-    var tone: BrandTone = .purple
-
-    var body: some View {
-        Image(systemName: "dot.radiowaves.up.forward")
-            .font(.system(size: 10, weight: .heavy))
-            .foregroundStyle(Color(TransitPalette.color(forRouteType: routeType, tone: tone)))
-            .accessibilityLabel("Live")
+        StationColumnsBoard(
+            name: attributes.stopName,
+            rows: state.board(at: .now, isStale: isStale),
+            updatedAt: isStale ? state.updatedAt.date : nil,
+            tone: attributes.tone,
+            numberSize: numberSize,
+            timeSize: timeSize
+        )
     }
 }

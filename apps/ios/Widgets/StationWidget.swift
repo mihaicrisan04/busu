@@ -130,11 +130,9 @@ struct StationWidgetView: View {
     @ViewBuilder
     private var content: some View {
         if let station = entry.station {
-            StationWidgetBoard(name: station.name, rows: entry.rows, updatedAt: entry.updatedAt) {
+            StationColumnsBoard(name: station.name, rows: entry.rows, updatedAt: entry.updatedAt, fillsHeight: true) {
                 Button(intent: RefreshStationIntent()) {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.secondary)
+                    StationRefreshGlyph()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Refresh")

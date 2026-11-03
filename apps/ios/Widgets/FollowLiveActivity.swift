@@ -12,7 +12,7 @@ struct FollowLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    FollowLine(attributes: context.attributes, size: 34)
+                    LineNumberText(following: context.attributes, size: 34)
                         .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
@@ -26,20 +26,20 @@ struct FollowLiveActivity: Widget {
                             .font(.system(size: 17, weight: .bold, design: .rounded))
                             .lineLimit(1)
                         if context.isStale {
-                            LiveActivityUpdatedAt(updatedAt: context.state.updatedAt)
+                            UpdatedAtText(date: context.state.updatedAt.date)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 4)
                 }
             } compactLeading: {
-                FollowLine(attributes: context.attributes, size: 16)
+                LineNumberText(following: context.attributes, size: 16)
             } compactTrailing: {
                 FollowMinutes(state: context.state, isStale: context.isStale)
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .frame(maxWidth: 64)
             } minimal: {
-                FollowLine(attributes: context.attributes, size: 15)
+                LineNumberText(following: context.attributes, size: 15)
             }
             .widgetURL(StationLink.url(stopId: context.attributes.stopId))
         }

@@ -80,7 +80,7 @@ final class LiveActivityController {
             await Self.endAll(StationWatchAttributes.self)
             guard !Task.isCancelled else { return }
             do {
-                let state = StationWatchAttributes.ContentState(rows: [], updatedAt: Date().timeIntervalSince1970)
+                let state = StationWatchAttributes.ContentState(rows: [], updatedAt: UnixTime(Date()))
                 try trackWatch(Self.request(attributes, Self.content(state)))
             } catch {
                 watchedStopId = nil
@@ -214,7 +214,7 @@ final class LiveActivityController {
                     wasAtStation = wasAtStation || state.atStation
                     if state.atStation != current.atStation
                         || state.minutes(at: now) != current.minutes(at: now)
-                        || isDue(current.updatedAt, at: now) {
+                        || isDue(current.updatedAt.date, at: now) {
                         current = state
                         await activity.update(content(state))
                     }
@@ -251,15 +251,15 @@ final class LiveActivityController {
             guard model.hasLoaded else { continue }
             let now = Date()
             let state = StationWatchAttributes.ContentState(lines: model.lines, at: now)
-            if state.shown(at: now) != current.shown(at: now) || isDue(current.updatedAt, at: now) {
+            if state.shown(at: now) != current.shown(at: now) || isDue(current.updatedAt.date, at: now) {
                 current = state
                 await activity.update(content(state))
             }
         }
     }
 
-    private static func isDue(_ updatedAt: Double, at date: Date) -> Bool {
-        date.timeIntervalSince1970 - updatedAt >= Freshness.activityRefresh
+    private static func isDue(_ updatedAt: Date, at date: Date) -> Bool {
+        date.timeIntervalSince(updatedAt) >= Freshness.activityRefresh
     }
 
     /// With a push token when the app may receive pushes; without one otherwise
@@ -298,9 +298,9 @@ final class LiveActivityController {
 private extension FollowAttributes.ContentState {
     init(_ arrival: StopArrival, at date: Date) {
         self.init(
-            arrivesAt: date.addingTimeInterval(Double(arrival.etaMinutes) * 60).timeIntervalSince1970,
+            arrivesAt: UnixTime(date.addingTimeInterval(Double(arrival.etaMinutes) * 60)),
             atStation: arrival.stopsAway == 0,
-            updatedAt: date.timeIntervalSince1970
+            updatedAt: UnixTime(date)
         )
     }
 }
@@ -319,15 +319,15 @@ extension StationWatchAttributes.ContentState {
                 return Row(
                     line: line.routeShortName,
                     routeType: line.routeType,
-                    arrivesAt: arrival.timeIntervalSince1970,
+                    arrivesAt: UnixTime(arrival),
                     live: line.arrival != nil
                 )
             }
-        self.init(rows: Array(rows), updatedAt: date.timeIntervalSince1970)
+        self.init(rows: Array(rows), updatedAt: UnixTime(date))
     }
 
     /// What the lock screen would show at `date`: lines and their minutes.
     func shown(at date: Date) -> [String] {
-        rows.map { "\($0.line) \($0.live) \(StationCountdown.minutes(until: $0.arrival, from: date))" }
+        rows.map { "\($0.line) \($0.live) \(StationCountdown.minutes(until: $0.arrivesAt.date, from: date))" }
     }
 }
