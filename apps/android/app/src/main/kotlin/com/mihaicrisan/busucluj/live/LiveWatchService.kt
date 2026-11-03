@@ -12,7 +12,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.mihaicrisan.busucluj.BusuApplication
 import com.mihaicrisan.busucluj.R
-import com.mihaicrisan.busucluj.data.convex.ConvexHttp
+import com.mihaicrisan.busucluj.data.convex.HeartbeatHolder
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.station.StationFeed
@@ -77,6 +77,7 @@ class LiveWatchService : Service() {
     }
 
     override fun onDestroy() {
+        graph.convex.stopHeartbeat(HeartbeatHolder.LIVE_WATCH)
         scope.cancel()
         _current.value = null
         super.onDestroy()
@@ -87,10 +88,17 @@ class LiveWatchService : Service() {
         is LiveWatch.Bus -> LiveContent.bus(this, watch, Follow(), Instant.now(), null, Instant.now())
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        // the backend syncs live vehicles only while some client checks in, and a closed app has stopped checking in
+        graph.convex.startHeartbeat(HeartbeatHolder.LIVE_WATCH)
+    }
+
+    private val graph get() = (application as BusuApplication).graph
+
     private suspend fun run(watch: LiveWatch, startedAt: Instant) = coroutineScope {
         val arrivals = MutableStateFlow<Arrivals?>(null)
         val timetable = MutableStateFlow<StationTimes.Timetable?>(null)
-        launch { keepBackendAwake() }
         launch { subscribe(watch.stopId, arrivals) }
         if (watch is LiveWatch.Station) launch { keepTimetable(watch.stopId, timetable) }
         val timeUp = redrawUntilDone(watch, startedAt, arrivals, timetable)
@@ -139,17 +147,9 @@ class LiveWatchService : Service() {
     }
 
     private suspend fun subscribe(stopId: Int, into: MutableStateFlow<Arrivals?>) {
-        (application as BusuApplication).graph.repository.stopArrivals(stopId).collect { list ->
+        graph.repository.stopArrivals(stopId).collect { list ->
             val now = Instant.now()
             into.value = Arrivals(list.map { StationTimes.Live.of(it, now) }, now)
-        }
-    }
-
-    /** The backend syncs live vehicles only while some client checks in, and a closed app has stopped checking in. */
-    private suspend fun keepBackendAwake() {
-        while (true) {
-            runCatching { ConvexHttp.heartbeat() }
-            delay(HEARTBEAT.toMillis())
         }
     }
 
@@ -165,7 +165,7 @@ class LiveWatchService : Service() {
                     Telemetry.report(e, "live.timetable")
                 }
             }
-            delay(HEARTBEAT.toMillis())
+            delay(TIMETABLE_CHECK.toMillis())
         }
     }
 
@@ -201,7 +201,8 @@ class LiveWatchService : Service() {
         /** Redraws often enough that a minute or an age threshold never shows late. */
         private val REDRAW: Duration = Duration.ofSeconds(5)
 
-        private val HEARTBEAT: Duration = Duration.ofSeconds(60)
+        /** How often the day's timetable is checked for being due again. */
+        private val TIMETABLE_CHECK: Duration = Duration.ofMinutes(1)
 
         private const val ACTION_STOP = "com.mihaicrisan.busucluj.live.STOP"
         private const val EXTRA_STOP_ID = "stopId"

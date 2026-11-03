@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
+import com.mihaicrisan.busucluj.data.convex.HeartbeatHolder
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.notifications.NotificationService
@@ -62,7 +63,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         graph.repository.start()
-        graph.convex.startHeartbeat()
+        graph.convex.startHeartbeat(HeartbeatHolder.APP)
         graph.appGate.start()
         lifecycleScope.launch {
             graph.widgetTimetables.refresh()
@@ -72,7 +73,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         graph.appGate.stop()
-        graph.convex.stopHeartbeat()
+        graph.convex.stopHeartbeat(HeartbeatHolder.APP)
         graph.repository.stop()
         super.onStop()
     }

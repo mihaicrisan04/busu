@@ -76,7 +76,7 @@ class ConvexDtoTest {
     fun `stop arrival decodes eta counters`() {
         val json = """
             {"vehicleId":"k57a","routeId":29.0,"routeShortName":"35","routeType":3.0,
-             "tripId":"t1","headsign":"Gara","etaMinutes":7.0,"stopsAway":3.0}
+             "tripId":"t1","headsign":"Gara","etaMinutes":7.0,"stopsAway":3.0,"positionAt":1762199400000.0}
         """.trimIndent()
         val arrival = jsonApi.decodeFromString<StopArrival>(json)
         assertEquals(7, arrival.etaMinutes)
@@ -85,15 +85,14 @@ class ConvexDtoTest {
     }
 
     @Test
-    fun `stop arrival reads the position time and eta source, and ignores keys it doesn't know`() {
+    fun `stop arrival reads the position time, and ignores keys it doesn't know`() {
         val json = """
             {"vehicleId":"k57a","routeId":29.0,"routeShortName":"35","routeType":3.0,
              "tripId":"t1","headsign":"Gara","etaMinutes":7.0,"stopsAway":3.0,
              "positionAt":1762199400000.0,"etaSource":"learned","confidence":0.8}
         """.trimIndent()
         val arrival = jsonApi.decodeFromString<StopArrival>(json)
-        assertEquals(1762199400000.0, arrival.positionAt!!, 0.0)
-        assertEquals("learned", arrival.etaSource)
+        assertEquals(1762199400000.0, arrival.positionAt, 0.0)
     }
 
     @Test
@@ -105,5 +104,15 @@ class ConvexDtoTest {
         val lines = jsonApi.decodeFromString<List<StopDayLine>>(json)
         assertEquals(listOf(1762199400000.0, 1762200300000.0), lines.single().passes)
         assertEquals(0, lines.single().directionId)
+    }
+
+    @Test
+    fun `contextual doubles decode without a registered serializer, as the widgets' plain HTTP reads them`() {
+        val json = """
+            {"vehicleId":"k57a","routeId":29.0,"routeShortName":"35","routeType":3.0,
+             "tripId":"t1","headsign":"Gara","etaMinutes":7.0,"stopsAway":3.0,"positionAt":1762199400000.0}
+        """.trimIndent()
+        val arrival = Json { ignoreUnknownKeys = true }.decodeFromString<StopArrival>(json)
+        assertEquals(1762199400000.0, arrival.positionAt, 0.0)
     }
 }
