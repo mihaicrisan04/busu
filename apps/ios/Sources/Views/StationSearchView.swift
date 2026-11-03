@@ -172,7 +172,7 @@ private struct StationResultRow: View {
 }
 
 /// `StationResultRow`'s geometry in blocks, until the stop list loads.
-private struct StationRowsSkeleton: View {
+struct StationRowsSkeleton: View {
     var body: some View {
         SkeletonRows(count: 6) { index in
             VStack(alignment: .leading, spacing: DS.Space.s) {
