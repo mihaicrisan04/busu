@@ -657,11 +657,16 @@ describe("fetchSchedules", () => {
         });
       }
     });
+  const notRunning = [
+    ...csv.split("\n").slice(0, 5),
+    "Nu circula,Nu circula",
+  ].join("\n");
   const ctp =
-    (byDay: Record<string, number>) =>
+    (byDay: Record<string, number | "notRunning">) =>
     (url: string): Response => {
       const day = url.match(/orar_M43_(\w+)\.csv$/)?.[1] ?? "";
       const status = byDay[day] ?? 404;
+      if (status === "notRunning") return new Response(notRunning);
       return new Response(status === 200 ? csv : "", { status });
     };
 
@@ -703,6 +708,18 @@ describe("fetchSchedules", () => {
     ).toMatchObject({ outcome: "degraded" });
     expect(await stored(t)).toEqual(["lv", "s"]);
 
+    vi.setSystemTime(Date.now() + 3_600_000);
+    expect(
+      await t.action(internal.ctp.schedules.fetchSchedules, {}),
+    ).toMatchObject({ outcome: "accepted", count: 1 });
+    expect(await stored(t)).toEqual(["lv"]);
+  });
+
+  test("a day CTP marks as not running is deleted like a missing file", async () => {
+    const t = newTest();
+    await seed(t, ["lv", "s"]);
+    stubFetch(ctp({ lv: 200, s: "notRunning" }));
+    await t.action(internal.ctp.schedules.fetchSchedules, {});
     vi.setSystemTime(Date.now() + 3_600_000);
     expect(
       await t.action(internal.ctp.schedules.fetchSchedules, {}),

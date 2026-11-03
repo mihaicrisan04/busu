@@ -256,23 +256,25 @@ class TransitDataRepository(
 
     // schedules
 
+    /** The line's last fetched timetable, to show while the current one loads and when it can't. */
+    suspend fun cachedRouteSchedule(routeShortName: String): List<PlainSchedule> =
+        sync.getCachedSchedule(routeShortName)
+
     /**
-     * Day-split timetable for a line. Cache-first with a weekly TTL; on a network
-     * failure or empty result, falls back to whatever is cached (possibly stale,
-     * possibly empty for lines CTP doesn't publish). null only when the fetch
-     * failed with nothing cached, so callers can retry it.
+     * The line's current day-split timetable, cached for later. CTP changes
+     * timetables without notice, so this always asks the backend; an empty result
+     * (no published timetable) replaces the cache too. null when the fetch failed,
+     * so callers keep what they show and retry.
      */
     suspend fun fetchRouteSchedule(routeShortName: String): List<PlainSchedule>? {
-        if (sync.isScheduleFresh(routeShortName)) return sync.getCachedSchedule(routeShortName)
         val rows = try {
             convex.getRouteSchedule(routeShortName)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             report(e, "route.schedule")
-            return sync.getCachedSchedule(routeShortName).ifEmpty { null }
+            return null
         }
-        if (rows.isEmpty()) return sync.getCachedSchedule(routeShortName)
         sync.cacheSchedule(routeShortName, rows)
         return rows
     }

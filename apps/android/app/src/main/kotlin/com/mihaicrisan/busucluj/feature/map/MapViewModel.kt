@@ -350,9 +350,14 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
         _state.update { if (it.selection == selection) transform(it) else it }
     }
 
-    /** Prefetches the line's timetable alongside the bundle, independently of it
-     *  so it still loads when the bundle fails. */
+    /** Loads the line's timetable alongside the bundle, independently of it so it
+     *  still loads when the bundle fails: the cached one first, then the current
+     *  one. A failed fetch keeps the cached rows on screen and stays retryable. */
     private suspend fun loadSchedule(selection: RouteSelection) {
+        if (_state.value.schedule.isEmpty()) {
+            val cached = repository.cachedRouteSchedule(selection.shortName)
+            updateIfCurrent(selection) { it.copy(schedule = cached) }
+        }
         val rows = repository.fetchRouteSchedule(selection.shortName)
         if (_state.value.selection == selection) scheduleFailed = rows == null
         updateIfCurrent(selection) { it.copy(schedule = rows ?: it.schedule) }

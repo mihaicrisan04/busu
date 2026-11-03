@@ -45,6 +45,5 @@ class CacheTtlTest {
     fun `ttls match the ios sync manager`() {
         assertTrue(CacheTtl.ROUTES_MS == 120_000L)
         assertTrue(CacheTtl.SHAPES_MS == 30L * 24 * 60 * 60 * 1000)
-        assertTrue(CacheTtl.SCHEDULES_MS == 7L * 24 * 60 * 60 * 1000)
     }
 }

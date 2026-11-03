@@ -35,8 +35,8 @@ data class ShapeCacheMetadata(
 )
 
 /**
- * Cached timetable row for one (line, service day). The cache replaces all rows
- * for a line on refresh; `cachedAt` drives the TTL.
+ * Cached timetable row for one (line, service day), shown while the current
+ * timetable loads and when it can't. Every fetch replaces all rows for a line.
  */
 @Entity(tableName = "schedules", primaryKeys = ["routeShortName", "serviceDay"])
 data class LocalSchedule(

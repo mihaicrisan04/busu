@@ -263,18 +263,24 @@ private fun HourRow(
     }
 }
 
+/** Cells are keyed by position in the hour row, so a changed time rolls in place
+ *  when the fresh timetable replaces the cached one. */
 @Composable
 private fun MinuteCell(departure: Departure, color: Color, isPast: Boolean, isNext: Boolean) {
-    Text(
-        text = "%02d".format(departure.minute),
+    RollingNumber(
+        value = departure.minute,
         modifier = Modifier
             .alpha(if (isPast) 0.3f else 1f)
             .then(if (isNext) Modifier.background(color, CircleShape) else Modifier)
             .padding(horizontal = if (isNext) 8.dp else 0.dp, vertical = 3.dp),
-        style = MaterialTheme.typography.bodyLarge,
-        fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.Medium,
-        color = if (isNext) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-    )
+    ) { minute ->
+        Text(
+            text = "%02d".format(minute),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.Medium,
+            color = if (isNext) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        )
+    }
 }
 
 /**
