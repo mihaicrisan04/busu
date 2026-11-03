@@ -38,6 +38,7 @@ import com.mapbox.maps.EdgeInsets
 import com.mapbox.maps.MapView
 import com.mapbox.maps.MapboxDelicateApi
 import com.mapbox.maps.ScreenCoordinate
+import com.mapbox.bindgen.Value
 import com.mapbox.maps.Style
 import com.mapbox.maps.ViewAnnotationAnchor
 import com.mapbox.maps.extension.compose.DisposableMapEffect
@@ -70,6 +71,7 @@ import com.mihaicrisan.busucluj.devtools.MapScaleOverlay
 import com.mihaicrisan.busucluj.devtools.rememberClusterEngine
 import com.mihaicrisan.busucluj.feature.map.sheet.clockText
 import com.mihaicrisan.busucluj.map.cluster.ScreenRect
+import com.mihaicrisan.busucluj.map.cluster.StationClusterEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -165,13 +167,13 @@ fun MapboxTransitMap(
 
     val mapViewportState = rememberMapViewportState()
     val mapState = rememberMapState()
-    val host = remember(scope) { VehicleMarkerHost(scope) }
+    val host = remember(scope) { MarkerHost<VehicleItem>(scope) }
+    val stationHost = remember(scope) { MarkerHost<StationItem>(scope) }
     val engine = rememberClusterEngine()
     val camera = remember { CameraBridge() }
 
     var mapView by remember { mutableStateOf<MapView?>(null) }
     var viewport by remember { mutableStateOf(IntSize.Zero) }
-    var visibleStations by remember { mutableStateOf<List<PlainStop>>(emptyList()) }
     var cameraPlaced by remember { mutableStateOf(false) }
 
     // read from callbacks that outlive the composition that created them
@@ -180,6 +182,7 @@ fun MapboxTransitMap(
     val latestStations by rememberUpdatedState(stations)
     val latestRegion by rememberUpdatedState(region)
     val latestEngine by rememberUpdatedState(engine)
+    val latestSelectedStop by rememberUpdatedState(selectedStopId)
     val stationsAllowed by rememberUpdatedState(selectionColor == null)
 
     SideEffect { camera.bind(mapView, mapViewportState, viewport, density) }
@@ -208,13 +211,25 @@ fun MapboxTransitMap(
         }
     }
 
+    // stations that would touch on screen group up, with the bus layer's solo cut-off
     val refreshStations = {
         val current = camera.currentRegion()
-        visibleStations = when {
-            !stationsAllowed || latestStations.isEmpty() -> emptyList()
-            current == null || current.latitudeSpan >= STATION_ZOOM_THRESHOLD -> emptyList()
-            else -> latestStations.cullTo(current, STATION_CULL_MARGIN)
-        }
+        val map = mapView?.mapboxMap
+        val projection = map?.clusterProjection(viewport.width, viewport.height, density)
+        val shown = stationsAllowed && latestStations.isNotEmpty() &&
+            current != null && current.latitudeSpan < STATION_ZOOM_THRESHOLD && projection != null
+        stationHost.apply(
+            if (shown) {
+                StationClusterEngine(soloBelowMetersPerUnit = latestEngine.soloBelowMetersPerUnit).items(
+                    stations = latestStations.cullTo(current, STATION_CULL_MARGIN).map(::StationItem),
+                    projection = projection,
+                    metersPerUnit = map.cameraState.metersPerDp(),
+                    keepingSolo = latestSelectedStop?.toString(),
+                )
+            } else {
+                emptyList()
+            },
+        )
     }
 
     val throttle = remember(scope) { RecomputeThrottle(scope) }
@@ -224,7 +239,7 @@ fun MapboxTransitMap(
     // plain data ticks coalesce so a burst of updates cannot thrash the map
     LaunchedEffect(vehicles) { throttle.schedule(MIN_RECOMPUTE_INTERVAL_MS, recluster) }
     LaunchedEffect(selectedVehicleId, mapView, viewport, engine) { throttle.now(recluster) }
-    LaunchedEffect(stations, selectionColor, mapView) { refreshStations() }
+    LaunchedEffect(stations, selectionColor, selectedStopId, mapView, viewport, engine) { refreshStations() }
 
     LaunchedEffect(viewport) {
         if (!cameraPlaced && viewport.width > 0) {
@@ -268,8 +283,9 @@ fun MapboxTransitMap(
         object : OnMapClickListener {
             override fun onMapClick(point: Point): Boolean {
                 calloutStop = null
-                val hit = visibleStations.nearestTo(point.toCoordinate(), camera, density) ?: return false
-                onStationHit(hit)
+                val hit = stationHost.markers.nearestTo(point.toCoordinate(), camera, density) ?: return false
+                val stop = hit.item?.stop
+                if (stop != null) onStationHit(stop) else camera.zoomToFit(hit.members.map { it.stop.coordinate })
                 return true
             }
         }
@@ -284,7 +300,7 @@ fun MapboxTransitMap(
             color = routeColor,
             splitIndex = splitIndexFor(routeShapes, vehicles, selectedVehicleId),
         )
-        StationBadges(visibleStations, selectedStopId, stationFill, darkTheme)
+        StationBadges(stationHost.markers, selectedStopId, stationFill, darkTheme)
 
         routeStops.forEach { stop ->
             key(stop.stopId) {
@@ -321,7 +337,7 @@ fun MapboxTransitMap(
         host.markers.forEach { marker ->
             key(marker.id) {
                 MarkerAnnotation({ marker.position }, priority = marker.drawPriority(selectedVehicleId)) {
-                    val solo = marker.vehicle
+                    val solo = marker.item?.vehicle
                     val fade = Modifier.alpha(marker.opacity)
                     if (solo != null) {
                         VehicleChip(
@@ -332,7 +348,7 @@ fun MapboxTransitMap(
                             modifier = fade.noRippleClickable { onVehicleTap(solo) },
                         )
                     } else {
-                        val members = marker.members
+                        val members = marker.members.map { it.vehicle }
                         ClusterBubbles(
                             members = members,
                             activeTripIds = activeDirectionTripIds,
@@ -356,7 +372,11 @@ fun MapboxTransitMap(
             val fixes = UserFixListener(onUserFix)
             view.location.addOnIndicatorPositionChangedListener(fixes)
             view.location.addOnIndicatorAccuracyRadiusChangedListener(fixes)
+            // every style load (the theme switches it) comes back with them on
+            view.mapboxMap.style?.hidePointsOfInterest()
+            val styleLoads = view.mapboxMap.subscribeStyleLoaded { view.mapboxMap.style?.hidePointsOfInterest() }
             onDispose {
+                styleLoads.cancel()
                 view.location.removeOnIndicatorPositionChangedListener(fixes)
                 view.location.removeOnIndicatorAccuracyRadiusChangedListener(fixes)
                 mapView = null
@@ -406,6 +426,14 @@ private fun TransitMapStyle(dark: Boolean) {
     MapStyle(if (dark) Style.DARK else Style.LIGHT)
 }
 
+/** The classic styles' shops, restaurants and Mapbox's own transit stops, which
+ *  would compete with our buses and stations; streets keep their names. */
+private val PointOfInterestLayers = listOf("poi-label", "transit-label")
+
+private fun Style.hidePointsOfInterest() {
+    PointOfInterestLayers.filter(::styleLayerExists).forEach { setStyleLayerProperty(it, "visibility", Value("none")) }
+}
+
 /**
  * A view annotation anchored so its bottom edge sits on the coordinate, matching
  * the centre offset iOS gives its annotation views. The position arrives as a
@@ -441,8 +469,8 @@ private fun MarkerAnnotation(
 private const val CALLOUT_PRIORITY = 200L
 
 /** The selected bus draws above every other marker, as it does on iOS. */
-private fun VehicleMarker.drawPriority(selectedVehicleId: String?): Long =
-    if (selectedVehicleId != null && vehicle?.id == selectedVehicleId) 100 else 0
+private fun MapMarker<VehicleItem>.drawPriority(selectedVehicleId: String?): Long =
+    if (selectedVehicleId != null && item?.vehicle?.id == selectedVehicleId) 100 else 0
 
 @Composable
 private fun Modifier.noRippleClickable(onClick: () -> Unit): Modifier {
@@ -470,16 +498,17 @@ private fun List<PlainStop>.cullTo(region: MapRegion, margin: Double): List<Plai
     return filter { it.stopLat in latitudes && it.stopLon in longitudes }
 }
 
-/** Hit-tests the station layer ourselves — the dots are style features, and the
+/** Hit-tests the station layer ourselves — the badges are style features, and the
  *  projection the cluster engine runs against answers this for free. */
-private fun List<PlainStop>.nearestTo(tap: Coordinate, camera: CameraBridge, density: Float): PlainStop? {
+private fun List<MapMarker<StationItem>>.nearestTo(tap: Coordinate, camera: CameraBridge, density: Float): MapMarker<StationItem>? {
     val map = camera.map ?: return null
     if (isEmpty()) return null
     val origin = map.pixelForCoordinate(tap.toPoint())
-    var best: PlainStop? = null
+    var best: MapMarker<StationItem>? = null
     var bestDistance = Double.MAX_VALUE
     forEach { stop ->
-        val pixel = map.pixelForCoordinate(stop.coordinate.toPoint())
+        if (stop.exit != null) return@forEach
+        val pixel = map.pixelForCoordinate(stop.position.toPoint())
         val dx = (pixel.x - origin.x) / density
         val dy = (pixel.y - origin.y) / density
         val distance = dx * dx + dy * dy

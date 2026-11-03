@@ -69,6 +69,8 @@ fun MapScreen(
     /** The navigation bar's height when shown: the map runs under it, its ornaments stay above. */
     ornamentsBottomInset: Dp = 0.dp,
     onShowStationSheet: (PlainStop) -> Unit = {},
+    /** The station whose sheet is open: highlighted, and never inside a group. */
+    openStationId: Int? = null,
     onOpenSettings: () -> Unit = {},
     onLocationDenied: () -> Unit = {},
 ) {
@@ -106,7 +108,7 @@ fun MapScreen(
             selectionColor = selectionColor,
             activeDirectionTripIds = state.activeDirectionTripIds,
             stations = stations,
-            selectedStopId = state.focusedStopId,
+            selectedStopId = state.focusedStopId ?: openStationId,
             region = region,
             shouldCenter = shouldCenter,
             tracking = tracking,

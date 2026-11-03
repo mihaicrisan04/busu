@@ -1,11 +1,6 @@
 package com.mihaicrisan.busucluj.map.cluster
 
-import kotlin.math.PI
-import kotlin.math.atan
-import kotlin.math.exp
-import kotlin.math.ln
 import kotlin.math.log2
-import kotlin.math.tan
 
 /** Anything the map draws as a dot. Kept minimal so the engine stays map-SDK free. */
 interface ClusterItem {
@@ -64,7 +59,7 @@ sealed interface ClusterNode<T : ClusterItem> {
 
 /**
  * Pure, view-free clustering (the canonical Google-Maps-Utils
- * `NonHierarchicalDistanceBasedAlgorithm`): walk items in a fixed order and, for each
+ * `NonHierarchicalDistanceBasedAlgorithm`, in [ScreenClustering]): walk items in a fixed order and, for each
  * one not yet taken, start a cluster and absorb every other item within [clusterRadius]
  * *screen units*. Because the radius is screen-space, the same patch of screen always
  * groups the same way — dense areas collapse when zoomed out and resolve when zoomed in.
@@ -86,7 +81,7 @@ class VehicleClusterEngine(
     private val cullMargin: Double = 0.5,
     /** Ground metres per screen unit below which nothing clusters: at street level
      *  every bus reads on its own. */
-    private val soloBelowMetersPerUnit: Double = SOLO_BELOW_METERS_PER_UNIT,
+    val soloBelowMetersPerUnit: Double = SOLO_BELOW_METERS_PER_UNIT,
 ) {
     /**
      * @param viewport the visible screen rect.
@@ -125,35 +120,16 @@ class VehicleClusterEngine(
         }
 
         val radius = metersPerUnit?.let(::mergeRadius) ?: clusterRadius
-        val radiusSq = radius * radius
-        val taken = BooleanArray(points.size)
-        val nodes = mutableListOf<ClusterNode<T>>()
-
-        for (i in points.indices) {
-            if (taken[i]) continue
-            taken[i] = true
-            val seed = points[i].second
-            val members = mutableListOf(points[i].first)
-
-            for (j in i + 1 until points.size) {
-                if (taken[j]) continue
-                val dx = points[j].second.x - seed.x
-                val dy = points[j].second.y - seed.y
-                if (dx * dx + dy * dy <= radiusSq) {
-                    taken[j] = true
-                    members += points[j].first
-                }
-            }
-
-            nodes += if (members.size == 1) {
+        val nodes = ScreenClustering.groups(points, radius).map { members ->
+            if (members.size == 1) {
                 ClusterNode.Solo(members[0])
             } else {
                 // members are already in id order; the lowest is unique across
                 // clusters, since each item joins exactly one
-                val center = centroid(members)
-                ClusterNode.Cluster("c-${members[0].id}", center.lat, center.lon, members)
+                val (lat, lon) = ScreenClustering.centroid(members)
+                ClusterNode.Cluster("c-${members[0].id}", lat, lon, members)
             }
-        }
+        }.toMutableList()
 
         if (selected != null) nodes += ClusterNode.Solo(selected)
         return nodes
@@ -176,31 +152,3 @@ class VehicleClusterEngine(
         const val SOLO_BELOW_METERS_PER_UNIT = 0.9
     }
 }
-
-private data class Coordinate(val lat: Double, val lon: Double)
-
-/** Averaged in projected (Web Mercator) space, so the point sits visually centered. */
-private fun centroid(items: List<ClusterItem>): Coordinate {
-    var x = 0.0
-    var y = 0.0
-    for (item in items) {
-        x += mercatorX(item.lon)
-        y += mercatorY(item.lat)
-    }
-    val count = items.size
-    return Coordinate(latFromMercator(y / count), lonFromMercator(x / count))
-}
-
-private const val MAX_MERCATOR_LAT = 85.05112878
-
-private fun mercatorX(lon: Double) = (lon + 180.0) / 360.0
-
-private fun mercatorY(lat: Double): Double {
-    val radians = Math.toRadians(lat.coerceIn(-MAX_MERCATOR_LAT, MAX_MERCATOR_LAT))
-    return 0.5 - ln(tan(PI / 4 + radians / 2)) / (2 * PI)
-}
-
-private fun lonFromMercator(x: Double) = x * 360.0 - 180.0
-
-private fun latFromMercator(y: Double) =
-    Math.toDegrees(2 * atan(exp((0.5 - y) * 2 * PI)) - PI / 2)

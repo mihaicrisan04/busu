@@ -278,6 +278,7 @@ private fun MapTab(
             isCovered = isCovered || whatsNew != null,
             ornamentsBottomInset = navBarHeight,
             onShowStationSheet = { station = it },
+            openStationId = station?.stopId,
             onOpenSettings = onOpenSettings,
             onLocationDenied = { showLocationAlert = true },
         )

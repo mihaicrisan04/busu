@@ -11,9 +11,11 @@ import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import com.mapbox.bindgen.DataRef
 import com.mapbox.maps.Image
 import com.mapbox.maps.extension.compose.style.StyleImage
+import com.mihaicrisan.busucluj.R
 
 /** Chip edge length in dp — the same 18 dp square the route-stop chips wear. */
 private const val BADGE_DP = 18f
@@ -75,6 +77,38 @@ internal fun stationBadge(
 
     return bitmap.asStyleImage(imageId, density)
 }
+
+/**
+ * A group of close stations, rasterized: the station chip widened to hold how
+ * many stations it stands for, in white rounded type. One image per count.
+ */
+internal fun stationGroupBadge(context: Context, count: Int, fill: Color, dark: Boolean, density: Float): StyleImage {
+    val text = count.toString()
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        textSize = GROUP_TEXT_SP * density
+        typeface = ResourcesCompat.getFont(context, R.font.nunito_extrabold)
+        textAlign = Paint.Align.CENTER
+    }
+    val chipHeight = GROUP_HEIGHT_DP * density
+    val chipWidth = maxOf(chipHeight, paint.measureText(text) + GROUP_TEXT_PADDING_DP * 2 * density)
+    val pad = BADGE_PADDING_DP * density
+    val bitmap = Bitmap.createBitmap((chipWidth + pad * 2).toInt(), (chipHeight + pad * 2).toInt(), Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val chip = RectF(pad, pad, pad + chipWidth, pad + chipHeight)
+    val radius = GROUP_RADIUS_DP * density
+    canvas.drawRoundRect(chip, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill.toArgb() })
+    canvas.drawLitRim(chip, radius, density, dark)
+    val baseline = chip.centerY() - (paint.descent() + paint.ascent()) / 2
+    canvas.drawText(text, chip.centerX(), baseline, paint)
+    return bitmap.asStyleImage("busu-station-group-$count-${if (dark) "dark" else "light"}", density)
+}
+
+/** The group chip, as on iOS: a touch taller than the station chip, wide enough for its count. */
+private const val GROUP_HEIGHT_DP = 20f
+private const val GROUP_RADIUS_DP = 6f
+private const val GROUP_TEXT_SP = 11f
+private const val GROUP_TEXT_PADDING_DP = 6f
 
 /** The painted twin of `DotStyle.litRim`: bright at the top, faint dark at the
  *  bottom, so a badge reads as a lit object over the map rather than a sticker. */
