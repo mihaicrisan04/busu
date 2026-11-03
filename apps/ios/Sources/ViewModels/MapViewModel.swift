@@ -333,16 +333,22 @@ final class MapViewModel: ObservableObject {
         !Task.isCancelled && self.selection == selection
     }
 
-    /// Prefetches + caches the line's timetable alongside the bundle (independent
-    /// of it, so it still loads if the bundle fails). The sheet UI consumes
-    /// `schedule` later.
+    /// Loads the line's timetable alongside the bundle (independent of it, so it
+    /// still loads if the bundle fails): the cached one first, then the current
+    /// one. A failed fetch keeps the cached rows on screen and stays retryable.
     private func loadSchedule(for selection: RouteSelection) async {
         guard let repository else { return }
-        let rows = await repository.fetchRouteSchedule(routeShortName: selection.shortName)
-        if isCurrent(selection) {
-            schedule = rows ?? []
-            scheduleFailed = rows == nil
+        if schedule.isEmpty {
+            let cached = await repository.cachedRouteSchedule(routeShortName: selection.shortName)
+            guard isCurrent(selection) else { return }
+            schedule = cached
         }
+        let rows = await repository.fetchRouteSchedule(routeShortName: selection.shortName)
+        guard isCurrent(selection) else { return }
+        if let rows {
+            schedule = rows
+        }
+        scheduleFailed = rows == nil
     }
 
     private func loadDetails(for selection: RouteSelection) async {

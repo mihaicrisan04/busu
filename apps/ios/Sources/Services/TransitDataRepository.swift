@@ -298,30 +298,29 @@ final class TransitDataRepository: ObservableObject {
 
     // MARK: - Schedule (Cached, Like Shapes)
 
-    /// Day-split timetable for a line. Cache-first with a weekly TTL; on a
-    /// network failure or empty result, falls back to whatever is cached
-    /// (possibly stale, possibly empty for lines CTP doesn't publish). nil only
-    /// when the fetch failed with nothing cached, so callers can retry it.
+    /// The line's last fetched timetable, to show while the current one loads
+    /// and when it can't.
+    func cachedRouteSchedule(routeShortName: String) async -> [PlainSchedule] {
+        await syncManager.getCachedSchedule(routeShortName)
+    }
+
+    /// The line's current day-split timetable, cached for later. CTP changes
+    /// timetables without notice, so this always asks the backend; an empty
+    /// result (no published timetable) replaces the cache too. nil when the
+    /// fetch failed, so callers keep what they show and retry.
     func fetchRouteSchedule(routeShortName: String) async -> [PlainSchedule]? {
-        if await syncManager.isScheduleFresh(routeShortName) {
-            return await syncManager.getCachedSchedule(routeShortName)
-        }
         do {
             let rows: [PlainSchedule] = try await reader.read(
                 "actions:getRouteSchedule",
                 with: ["routeShortName": routeShortName]
             )
-            if rows.isEmpty {
-                return await syncManager.getCachedSchedule(routeShortName)
-            }
             if !Task.isCancelled {
                 await syncManager.cacheSchedule(routeShortName, rows: rows)
             }
             return rows
         } catch {
             report(error, "route.schedule")
-            let cached = await syncManager.getCachedSchedule(routeShortName)
-            return cached.isEmpty ? nil : cached
+            return nil
         }
     }
 

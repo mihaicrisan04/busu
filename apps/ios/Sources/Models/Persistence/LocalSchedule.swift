@@ -3,7 +3,8 @@ import SwiftData
 
 /// Cached timetable row for one (line, service day). Keyed logically by
 /// (routeShortName, serviceDay); the cache replaces all rows for a line on
-/// refresh, so no unique constraint is needed. `cachedAt` drives the TTL.
+/// refresh, so no unique constraint is needed. `cachedAt` is informational:
+/// every line open refetches, so nothing expires by age.
 @Model
 final class LocalSchedule {
     var routeShortName: String

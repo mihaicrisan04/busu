@@ -4,7 +4,7 @@ import Foundation
 /// (originally scraped from ctpcj.ro). `inDepartures` / `outDepartures` are two
 /// independent per-terminal lists of "HH:MM" departures. Cached per line in
 /// SwiftData (`LocalSchedule`), like shapes.
-struct PlainSchedule: Decodable, Identifiable {
+struct PlainSchedule: Decodable, Identifiable, Equatable {
     let _id: String
     let routeShortName: String
     let serviceDay: String // "lv" | "s" | "d"

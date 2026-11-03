@@ -7,6 +7,8 @@ import Foundation
 final class SchedulesViewModel: ObservableObject {
     @Published private var summaries: [Int: RouteScheduleSummary] = [:]
     @Published private(set) var loaded: Set<Int> = []
+    /// Rows showing the backend's timetable, not just the cached one.
+    private var refreshed: Set<Int> = []
 
     private weak var repository: TransitDataRepository?
     private var inFlight: Set<Int> = []
@@ -41,23 +43,35 @@ final class SchedulesViewModel: ObservableObject {
                     summaries[route.routeId] = RouteScheduleSummary(today)
                 }
                 loaded.insert(route.routeId)
+                refreshed.insert(route.routeId)
             }
             return true
         }
     }
 
-    /// Per-line fallback (cache-first) — only fires for rows the bulk load
-    /// didn't cover, i.e. when it failed or a route has no matching row yet. A
-    /// failed fetch with nothing cached leaves the row unloaded for recovery.
+    /// Per-line fallback — only fires for rows the bulk load didn't cover, i.e.
+    /// when it failed or a route has no matching row yet. Shows the cached
+    /// timetable right away, then the current one; a failed fetch is retried on
+    /// recovery, and with nothing cached leaves the row unloaded until then.
     func load(route: Route) async {
         let id = route.routeId
-        guard !loaded.contains(id), !inFlight.contains(id), let repository else { return }
+        guard !refreshed.contains(id), !inFlight.contains(id), let repository else { return }
         inFlight.insert(id)
         defer { inFlight.remove(id) }
-        guard let rows = await repository.fetchRouteSchedule(routeShortName: route.shortName) else { return }
-        if let today = rows.first(where: { $0.serviceDay == ServiceDay.current.rawValue }) {
-            summaries[id] = RouteScheduleSummary(today)
+        let cached = await repository.cachedRouteSchedule(routeShortName: route.shortName)
+        if !cached.isEmpty {
+            show(cached, for: id)
         }
-        loaded.insert(id)
+        if let rows = await repository.fetchRouteSchedule(routeShortName: route.shortName) {
+            show(rows, for: id)
+            refreshed.insert(id)
+        }
+    }
+
+    private func show(_ rows: [PlainSchedule], for routeId: Int) {
+        summaries[routeId] = rows
+            .first { $0.serviceDay == ServiceDay.current.rawValue }
+            .map(RouteScheduleSummary.init)
+        loaded.insert(routeId)
     }
 }
