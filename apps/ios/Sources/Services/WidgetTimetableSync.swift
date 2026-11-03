@@ -2,12 +2,12 @@ import Foundation
 import WidgetKit
 
 /// Keeps the widgets' copy of every line's timetable in the App Group: rebuilt
-/// from the backend at most once a day (or on demand from Settings), with the
+/// from the backend at most twice a day (or on demand from Settings), with the
 /// favourites order rewritten whenever it changes. The widgets never call the
 /// network for schedules.
 @MainActor
 enum WidgetTimetableSync {
-    static let maxAge: TimeInterval = 24 * 60 * 60
+    static let maxAge: TimeInterval = 12 * 60 * 60
 
     /// Rebuilds when the saved copy is missing, older than `maxAge`, or `force`d.
     /// Returns false when a fetch failed; the previous copy stays in place.
