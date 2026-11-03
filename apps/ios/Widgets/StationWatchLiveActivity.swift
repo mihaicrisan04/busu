@@ -26,17 +26,17 @@ struct StationWatchLiveActivity: Widget {
                     .padding(.horizontal, 4)
                 }
             } compactLeading: {
-                if let row = context.state.rows.first {
+                if let row = context.state.board(at: .now, isStale: context.isStale).first {
                     StationWatchLine(row: row, tone: context.attributes.tone, size: 16)
                 }
             } compactTrailing: {
-                if let row = context.state.rows.first {
-                    StationWatchTime(row: row, tone: context.attributes.tone, isStale: context.isStale)
+                if let row = context.state.board(at: .now, isStale: context.isStale).first {
+                    StationWatchTime(row: row, tone: context.attributes.tone)
                         .font(.system(size: 14, weight: .heavy, design: .rounded))
                         .frame(maxWidth: 64)
                 }
             } minimal: {
-                if let row = context.state.rows.first {
+                if let row = context.state.board(at: .now, isStale: context.isStale).first {
                     StationWatchLine(row: row, tone: context.attributes.tone, size: 15)
                 } else {
                     Image(systemName: "bus.fill")

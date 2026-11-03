@@ -34,10 +34,21 @@ struct FollowAttributes: ActivityAttributes {
             arrival.addingTimeInterval(-30)
         }
 
-        /// Stale once due, so the countdown never runs back up, or once no
-        /// update came for a while, so an old estimate doesn't pass as live.
+        /// Stale once due, so it reads "now", or once no update came for a
+        /// while, so an old estimate doesn't pass as live.
         var staleDate: Date? {
             atStation ? nil : min(dueDate, LiveActivityStaleness.staleDate(updatedAt: updatedAt))
+        }
+
+        /// "now" once due, the estimated clock time once stale, a countdown otherwise.
+        func when(at date: Date, isStale: Bool) -> StationCountdown.When {
+            if atStation || dueDate <= date {
+                .minutes(0)
+            } else if isStale {
+                .estimated(arrival)
+            } else {
+                .countdown(to: arrival)
+            }
         }
     }
 }
@@ -70,6 +81,26 @@ struct StationWatchAttributes: ActivityAttributes {
 
         var staleDate: Date {
             LiveActivityStaleness.staleDate(updatedAt: updatedAt)
+        }
+
+        /// The board at `date`, whenever the system draws it: a bus 30 s past
+        /// its time drops, a due one reads "now", and once stale a live bus is
+        /// its estimated clock time rather than a countdown nobody vouches for.
+        func board(at date: Date, isStale: Bool) -> [StationCountdown.Row] {
+            rows.compactMap { row in
+                let minutes = StationCountdown.minutes(until: row.arrival, from: date)
+                guard minutes >= 0 else { return nil }
+                let when: StationCountdown.When = if !row.live {
+                    .scheduled(row.arrival)
+                } else if minutes == 0 {
+                    .minutes(0)
+                } else if isStale {
+                    .estimated(row.arrival)
+                } else {
+                    .countdown(to: row.arrival)
+                }
+                return .init(line: row.line, routeType: row.routeType, when: when)
+            }
         }
     }
 }

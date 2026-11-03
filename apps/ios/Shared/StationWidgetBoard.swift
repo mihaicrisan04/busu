@@ -38,7 +38,13 @@ struct StationWidgetBoard<Accessory: View>: View {
                             .foregroundStyle(Color(TransitPalette.color(forRouteType: row.routeType, tone: .purple)))
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
-                        StationWhen(row: row)
+                        HStack(spacing: 3) {
+                            WhenText(when: row.when)
+                            if row.when.isLive {
+                                LiveMark(routeType: row.routeType)
+                            }
+                        }
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -49,20 +55,19 @@ struct StationWidgetBoard<Accessory: View>: View {
     }
 }
 
-/// When a row's bus comes: live minutes with a live mark, "~22:58" for an
-/// aging estimate, or the scheduled time in grey.
-private struct StationWhen: View {
-    let row: StationCountdown.Row
+/// When a row's bus comes: minutes ("now" at zero), a system countdown that
+/// stops at zero, "~22:58" for an aging estimate, or the scheduled time in grey.
+struct WhenText: View {
+    let when: StationCountdown.When
 
     var body: some View {
         Group {
-            switch row.when {
+            switch when {
             case let .minutes(minutes):
-                HStack(spacing: 3) {
-                    Text(minutes > 0 ? "\(minutes) min" : "now")
-                        .contentTransition(.numericText(value: Double(minutes)))
-                    LiveMark(routeType: row.routeType)
-                }
+                Text(minutes > 0 ? "\(minutes) min" : "now")
+                    .contentTransition(.numericText(value: Double(minutes)))
+            case let .countdown(arrival):
+                countdown(to: arrival)
             case let .estimated(date):
                 Text(verbatim: "~\(StationCountdown.clock(date))")
             case let .scheduled(date):
@@ -70,7 +75,20 @@ private struct StationWhen: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
+        .monospacedDigit()
         .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+
+    /// Rounded like `StationCountdown.minutes`: zero from 30 s before the bus is due.
+    private func countdown(to arrival: Date) -> some View {
+        let now = Date.now
+        return Text(.currentDate, format: SystemFormatStyle.Timer(
+            countingDownIn: now ..< max(now, arrival.addingTimeInterval(30)),
+            showsHours: false,
+            maxFieldCount: 1,
+            maxPrecision: .seconds(60)
+        ))
+        .contentTransition(.numericText())
     }
 }

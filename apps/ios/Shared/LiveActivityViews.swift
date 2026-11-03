@@ -43,32 +43,15 @@ struct FollowLine: View {
 }
 
 /// The system counts the minutes down from the arrival on its own, so they stay
-/// right while the app is suspended. Stale (`staleDate`) means either the bus
-/// is due, so it reads "now", or no update came for a while, so it shows the
-/// estimated clock time instead of a countdown nobody vouches for.
+/// right while the app is suspended, and stops at zero. Stale (`staleDate`)
+/// means either the bus is due, so it reads "now", or no update came for a
+/// while, so it shows the estimated clock time instead.
 struct FollowMinutes: View {
     let state: FollowAttributes.ContentState
     let isStale: Bool
 
     var body: some View {
-        Group {
-            if state.atStation || (isStale && state.dueDate <= Date()) {
-                Text("now")
-            } else if isStale {
-                Text(verbatim: "~\(StationCountdown.clock(state.arrival))")
-            } else {
-                Text(.currentDate, format: SystemFormatStyle.DateOffset(
-                    to: state.arrival.addingTimeInterval(30),
-                    allowedFields: [.minute],
-                    maxFieldCount: 1,
-                    sign: .never
-                ))
-            }
-        }
-        .monospacedDigit()
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
-        .contentTransition(.numericText())
+        WhenText(when: state.when(at: .now, isStale: isStale))
     }
 }
 
@@ -103,16 +86,17 @@ struct StationWatchBoard: View {
                     LiveActivityUpdatedAt(updatedAt: state.updatedAt)
                 }
             }
+            let rows = state.board(at: .now, isStale: isStale)
             HStack(alignment: .bottom, spacing: 12) {
-                if state.rows.isEmpty {
+                if rows.isEmpty {
                     Text(verbatim: "—")
                         .font(.system(size: numberSize, weight: .heavy, design: .rounded))
                         .foregroundStyle(.secondary)
                 }
-                ForEach(state.rows, id: \.line) { row in
+                ForEach(rows, id: \.line) { row in
                     VStack(alignment: .leading, spacing: 2) {
                         StationWatchLine(row: row, tone: attributes.tone, size: numberSize)
-                        StationWatchTime(row: row, tone: attributes.tone, isStale: isStale)
+                        StationWatchTime(row: row, tone: attributes.tone)
                             .font(.system(size: timeSize, weight: .bold, design: .rounded))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -123,7 +107,7 @@ struct StationWatchBoard: View {
 }
 
 struct StationWatchLine: View {
-    let row: StationWatchAttributes.ContentState.Row
+    let row: StationCountdown.Row
     let tone: BrandTone
     let size: CGFloat
 
@@ -136,36 +120,18 @@ struct StationWatchLine: View {
     }
 }
 
-/// A live bus counts down with a live mark while fresh and reads "~22:58" once
-/// stale; a timetable pass is always its clock time, in grey.
+/// A row's time, with a live mark while it counts down.
 struct StationWatchTime: View {
-    let row: StationWatchAttributes.ContentState.Row
+    let row: StationCountdown.Row
     let tone: BrandTone
-    let isStale: Bool
 
     var body: some View {
-        Group {
-            if !row.live {
-                Text(verbatim: StationCountdown.clock(row.arrival))
-                    .foregroundStyle(.secondary)
-            } else if isStale {
-                Text(verbatim: "~\(StationCountdown.clock(row.arrival))")
-            } else {
-                HStack(spacing: 3) {
-                    Text(.currentDate, format: SystemFormatStyle.DateOffset(
-                        to: row.arrival.addingTimeInterval(30),
-                        allowedFields: [.minute],
-                        maxFieldCount: 1,
-                        sign: .never
-                    ))
-                    .contentTransition(.numericText())
-                    LiveMark(routeType: row.routeType, tone: tone)
-                }
+        HStack(spacing: 3) {
+            WhenText(when: row.when)
+            if row.when.isLive {
+                LiveMark(routeType: row.routeType, tone: tone)
             }
         }
-        .monospacedDigit()
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
     }
 }
 

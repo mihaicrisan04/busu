@@ -24,10 +24,20 @@ enum StationCountdown {
     enum When: Equatable {
         /// Live and fresh: whole minutes to go.
         case minutes(Int)
+        /// Live and fresh, counted down by the system between updates (Live
+        /// Activities); it stops at zero, never counting back up.
+        case countdown(to: Date)
         /// Live but aging: the clock time it should arrive ("~22:58").
         case estimated(Date)
         /// No trustworthy bus: the timetable's next pass.
         case scheduled(Date)
+
+        var isLive: Bool {
+            switch self {
+            case .minutes, .countdown: true
+            case .estimated, .scheduled: false
+            }
+        }
     }
 
     struct Row: Equatable {

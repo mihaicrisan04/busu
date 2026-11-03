@@ -27,6 +27,7 @@ struct StationCountdownTests {
         StationCountdown.rows(live: live, scheduled: scheduled, at: at(minutes)).map { row in
             switch row.when {
             case let .minutes(minutes): "\(row.line) \(minutes) min"
+            case let .countdown(date): "\(row.line) ↓\(Int(date.timeIntervalSince(start) / 60))"
             case let .estimated(date): "\(row.line) ~\(Int(date.timeIntervalSince(start) / 60))"
             case let .scheduled(date): "\(row.line) @\(Int(date.timeIntervalSince(start) / 60))"
             }
@@ -207,6 +208,33 @@ struct LiveActivityContentTests {
         #expect(state.minutes(at: state.dueDate.addingTimeInterval(-1)) == 1)
         #expect(state.minutes(at: state.dueDate.addingTimeInterval(1)) == 0)
         #expect(state.staleDate == state.dueDate)
+    }
+
+    @Test func aStationBoardNeverCountsAPassedBusBackUp() {
+        let start = Date(timeIntervalSince1970: 1_793_793_600)
+        let arrival = start.addingTimeInterval(4 * 60)
+        let state = StationWatchAttributes.ContentState(rows: [
+            .init(line: "25", routeType: 3, arrivesAt: arrival.timeIntervalSince1970, live: true),
+            .init(line: "101", routeType: 0, arrivesAt: arrival.timeIntervalSince1970, live: false)
+        ], updatedAt: start.timeIntervalSince1970)
+        let board = { (date: Date, isStale: Bool) in state.board(at: date, isStale: isStale).map(\.when) }
+        #expect(board(start, false) == [.countdown(to: arrival), .scheduled(arrival)])
+        #expect(board(arrival.addingTimeInterval(-29), false) == [.minutes(0), .scheduled(arrival)])
+        #expect(board(arrival.addingTimeInterval(29), false) == [.minutes(0), .scheduled(arrival)])
+        #expect(board(arrival.addingTimeInterval(31), false).isEmpty)
+        #expect(board(start, true) == [.estimated(arrival), .scheduled(arrival)])
+        #expect(board(arrival, true) == [.minutes(0), .scheduled(arrival)])
+    }
+
+    @Test func aFollowedBusReadsNowOnceDueWhateverTheStaleness() {
+        let start = Date(timeIntervalSince1970: 1_793_793_600)
+        let state = FollowAttributes.ContentState(
+            arrivesAt: start.timeIntervalSince1970 + 240, atStation: false, updatedAt: start.timeIntervalSince1970
+        )
+        #expect(state.when(at: start, isStale: false) == .countdown(to: state.arrival))
+        #expect(state.when(at: start, isStale: true) == .estimated(state.arrival))
+        #expect(state.when(at: state.dueDate, isStale: false) == .minutes(0))
+        #expect(state.when(at: state.arrival.addingTimeInterval(120), isStale: true) == .minutes(0))
     }
 
     @Test func stationLinksRoundTrip() {
