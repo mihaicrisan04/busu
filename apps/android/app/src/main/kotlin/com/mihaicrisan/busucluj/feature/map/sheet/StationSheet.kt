@@ -9,18 +9,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
+import com.mihaicrisan.busucluj.design.FavoriteStarButton
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.flow.Flow
 
 /**
- * A station's live arrivals, raised by tapping a stop pin on the map.
+ * A station's lines, raised by tapping a stop pin on the map, a starred station
+ * or a station search result. The header carries the station's star.
  *
  * Picking an arrival only reports it — the host must stash it (iOS calls this
  * `pendingArrival`) and select the vehicle *after* this sheet has finished
@@ -33,14 +37,28 @@ fun StationSheet(
     stationName: String,
     stopId: Int,
     linesFor: (Int) -> Flow<List<StationLine>?>,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     onArrivalPicked: (StopArrival) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    origin: AnalyticsEvent.StopViewOrigin = AnalyticsEvent.StopViewOrigin.MapStation,
 ) {
     var scrolled by remember(stopId) { mutableStateOf(false) }
-    LaunchedEffect(stopId) { Telemetry.track(AnalyticsEvent.StopViewed(AnalyticsEvent.StopViewOrigin.MapStation)) }
+    LaunchedEffect(stopId) { Telemetry.track(AnalyticsEvent.StopViewed(origin)) }
     Column(modifier = modifier.fillMaxSize()) {
-        SheetHeader(scrolled = scrolled, onClose = onClose) {
+        SheetHeader(
+            scrolled = scrolled,
+            onClose = onClose,
+            actions = {
+                FavoriteStarButton(
+                    isFavorite = isFavorite,
+                    outline = MaterialTheme.colorScheme.onSurfaceVariant,
+                    onToggle = onToggleFavorite,
+                    modifier = Modifier.align(Alignment.Top),
+                )
+            },
+        ) {
             SheetTitle(stationName, Modifier.weight(1f))
         }
         StopArrivalsView(
@@ -62,6 +80,8 @@ private fun StationSheetPreview() {
             stationName = "Piața Mihai Viteazu",
             stopId = 1,
             linesFor = { previewLinesFlow },
+            isFavorite = true,
+            onToggleFavorite = {},
             onArrivalPicked = {},
             onClose = {},
             modifier = Modifier.background(Busu.colors.screen),

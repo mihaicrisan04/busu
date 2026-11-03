@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -30,7 +31,8 @@ import com.mihaicrisan.busucluj.R
 
 /**
  * The route identity: the line's short name as a large coloured extra-bold
- * number. The loudest thing on any surface it appears in.
+ * number. The loudest thing on any surface it appears in. A long name ("M31",
+ * "39L") in a fixed column shrinks to fit rather than cutting off.
  */
 @Composable
 fun LineNumber(
@@ -46,6 +48,7 @@ fun LineNumber(
         style = lineNumberStyle(size),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = size * 0.6f, maxFontSize = size),
     )
 }
 

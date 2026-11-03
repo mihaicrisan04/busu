@@ -8,6 +8,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
+import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.LocalRoute
@@ -206,6 +207,12 @@ class MapViewModel(private val repository: TransitDataRepository) : ViewModel() 
 
     fun selectRoute(routeId: Int) {
         repository.route(routeId)?.let(::selectLine)
+    }
+
+    /** A bus picked in a station sheet: that bus, or its line when it just left the feed. */
+    fun selectArrival(arrival: StopArrival, vehicles: List<Vehicle>) {
+        val vehicle = vehicles.firstOrNull { it.id == arrival.vehicleId }
+        if (vehicle != null) selectVehicle(vehicle) else selectRoute(arrival.routeId)
     }
 
     /** The sheet's stop view opened (centre and activate its pin) or closed

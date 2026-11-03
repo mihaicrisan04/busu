@@ -7,6 +7,7 @@ import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import com.mihaicrisan.busucluj.data.local.BusuDatabase
 import com.mihaicrisan.busucluj.data.local.SyncManager
+import com.mihaicrisan.busucluj.data.prefs.FavoriteStationsStore
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,5 +26,6 @@ class AppGraph(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val network = NetworkMonitor(context)
     val repository = TransitDataRepository(convex, syncManager, scope, network.isUsable)
+    val favoriteStations = FavoriteStationsStore(context)
     val appGate = AppGate(BuildConfig.VERSION_NAME, DebugOverrides.state, repository.isOffline, scope)
 }

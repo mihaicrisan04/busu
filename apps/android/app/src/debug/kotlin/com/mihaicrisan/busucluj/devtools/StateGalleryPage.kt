@@ -64,6 +64,9 @@ import com.mihaicrisan.busucluj.feature.map.sheet.transitModeOf
 import com.mihaicrisan.busucluj.feature.schedules.ScheduleRouteRow
 import com.mihaicrisan.busucluj.feature.schedules.scheduleRowsSkeleton
 import com.mihaicrisan.busucluj.feature.search.lineCardsSkeleton
+import com.mihaicrisan.busucluj.feature.search.stationRowsSkeleton
+import com.mihaicrisan.busucluj.feature.schedules.FavoriteStationRow
+import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.feature.settings.BackButton
 import com.mihaicrisan.busucluj.feature.status.AppGateView
 import com.mihaicrisan.busucluj.feature.status.AsleepStatus
@@ -74,6 +77,7 @@ import com.mihaicrisan.busucluj.feature.status.NoArrivalsStatus
 import com.mihaicrisan.busucluj.feature.status.NoDeparturesStatus
 import com.mihaicrisan.busucluj.feature.status.NoFavoritesStatus
 import com.mihaicrisan.busucluj.feature.status.NoMatchStatus
+import com.mihaicrisan.busucluj.feature.status.NoStationStatus
 import com.mihaicrisan.busucluj.feature.status.NoTimetableStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.feature.status.VinereaVerdePillLabel
@@ -118,6 +122,7 @@ private val States: List<Pair<String, @Composable (StatusStyle) -> Unit>> = list
     "asleep" to { style -> AsleepStatus(SAMPLE_DEPARTURE, style = style) },
     "noArrivals" to { style -> NoArrivalsStatus(style = style) },
     "noMatch" to { style -> NoMatchStatus("99", style = style) },
+    "noStation" to { style -> NoStationStatus("Cipa", style = style) },
     "noFavorites" to { style -> NoFavoritesStatus(style = style) },
     "noTimetable" to { style -> NoTimetableStatus(style = style) },
     "dayOff" to { style ->
@@ -216,6 +221,15 @@ private fun LazyListScope.galleryItems() {
         DepartureWheelSkeleton(columns = 1, modifier = Modifier.padding(horizontal = DS.Space.l))
     }
     labeled("timetableSection · today") { SampleTimetable(SampleSchedule, isLoading = false) }
+
+    group("Stations")
+    labeled("stationRowsSkeleton · station search") { MiniList(inset = true) { stationRowsSkeleton(count = 3) } }
+    labeled("FavoriteStationRow · loading") {
+        FavoriteStationRow(FavoriteStation(0, "P-ța Mihai Viteazu"), lines = null, onSelect = {})
+    }
+    labeled("FavoriteStationRow · nothing coming") {
+        FavoriteStationRow(FavoriteStation(0, "P-ța Mihai Viteazu"), lines = emptyList(), onSelect = {})
+    }
 
     group("Empty in context")
     labeled("timetableSection · no timetable") { SampleTimetable(emptyList(), isLoading = false, directions = emptyList()) }

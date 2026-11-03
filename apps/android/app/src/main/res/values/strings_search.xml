@@ -8,4 +8,10 @@
     <string name="line_card_content_description">Line %1$s, %2$s</string>
     <string name="dial_pad_delete">Delete</string>
     <string name="dial_pad_hide">Hide keypad</string>
+    <string name="search_mode_lines">Lines</string>
+    <string name="search_mode_stations">Stations</string>
+    <string name="search_all_stations">All stations</string>
+    <string name="search_station_placeholder">Type a station</string>
+    <string name="search_no_station">No station “%1$s”</string>
+    <string name="station_result_content_description">Station %1$s, lines %2$s</string>
 </resources>

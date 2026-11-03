@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +59,8 @@ import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.model.Departure
+import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
+import com.mihaicrisan.busucluj.data.prefs.FavoriteStationsStore
 import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
@@ -77,19 +80,25 @@ private data class LineEntry(val route: LocalRoute, val direction: Int)
 /**
  * Schedules tab — a Transit-style list of every line with its next scheduled
  * departure per direction (swipe a row to flip direction). Favourites sit in
- * their own section on top, then all other lines; lines with nothing left today
- * fold behind a toggle. Tapping a line opens its full detail + timetable over the
- * list, from where [onShowMap] jumps to the live map.
+ * their own section on top (starred stations as live rows, then lines), then all
+ * other lines; lines with nothing left today fold behind a toggle. Tapping a line
+ * opens its full detail + timetable over the list, from where [onShowMap] jumps
+ * to the live map; tapping a station hands it to [onOpenStation].
  */
 @Composable
 fun SchedulesScreen(
     repository: TransitDataRepository,
     favorites: FavoriteRouteDao,
+    favoriteStations: FavoriteStationsStore,
     onShowMap: (LocalRoute) -> Unit,
+    onOpenStation: (FavoriteStation) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: SchedulesViewModel = viewModel(factory = SchedulesViewModel.factory(repository, favorites)),
+    viewModel: SchedulesViewModel = viewModel(
+        factory = SchedulesViewModel.factory(repository, favorites, favoriteStations.stations),
+    ),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val stations by viewModel.stations.collectAsStateWithLifecycle()
     val routesState by repository.routesState.collectAsStateWithLifecycle()
     val nowMinutes by viewModel.nowMinutes.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
@@ -121,6 +130,7 @@ fun SchedulesScreen(
         } else {
             SchedulesList(
                 state = state,
+                stations = stations,
                 nowMinutes = nowMinutes,
                 showNotRunning = showNotRunning,
                 onToggleNotRunning = {
@@ -135,6 +145,10 @@ fun SchedulesScreen(
                 onSelect = { route, direction ->
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     stack = stack + LineEntry(route, direction)
+                },
+                onSelectStation = {
+                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onOpenStation(it)
                 },
             )
         }
@@ -167,11 +181,13 @@ fun SchedulesScreen(
 @Composable
 private fun SchedulesList(
     state: SchedulesUiState,
+    stations: List<StationRow>,
     nowMinutes: Int,
     showNotRunning: Boolean,
     onToggleNotRunning: () -> Unit,
     onRowAppear: (LocalRoute) -> Unit,
     onSelect: (LocalRoute, Int) -> Unit,
+    onSelectStation: (FavoriteStation) -> Unit = {},
     peekRequest: Int? = null,
     onPeekPlayed: () -> Unit = {},
     onReplayPeek: () -> Unit = {},
@@ -190,16 +206,16 @@ private fun SchedulesList(
     ) {
         item(key = "title") { SchedulesTitle(onReplayPeek) }
         if (state.isLoadingRoutes) {
+            // the favourites are known on the phone, so the section above "All
+            // lines" already has its final shape while lines sync
+            favoritesSection(stations, hasLines = state.favoriteIds.isNotEmpty(), onSelectStation) {
+                scheduleRowsSkeleton(count = state.favoriteIds.size, section = "fav")
+            }
             sectionHeader("all", R.string.schedules_all_lines)
             scheduleRowsSkeleton()
             return@LazyColumn
         }
-        sectionHeader("favorites", R.string.schedules_favorites)
-        if (state.favorites.isEmpty()) {
-            item(key = "favorites-hint") {
-                NoFavoritesStatus(Modifier.padding(horizontal = DS.Space.l).animateItem())
-            }
-        } else {
+        favoritesSection(stations, hasLines = state.favorites.isNotEmpty(), onSelectStation) {
             scheduleRows(state.favorites, "fav", nowMinutes, onRowAppear, onSelect, peek)
         }
         sectionHeader("all", R.string.schedules_all_lines)
@@ -237,9 +253,34 @@ private fun SchedulesTitle(onReplayPeek: () -> Unit) {
     }
 }
 
+/**
+ * Starred stations, then the favourite [lines], or the hint when nothing is
+ * starred: the same shape whether the lines have synced or not.
+ */
+private fun LazyListScope.favoritesSection(
+    stations: List<StationRow>,
+    hasLines: Boolean,
+    onSelectStation: (FavoriteStation) -> Unit,
+    lines: LazyListScope.() -> Unit,
+) {
+    sectionHeader("favorites", R.string.schedules_favorites)
+    items(stations, key = { "station-${it.station.stopId}" }) { row ->
+        Column(Modifier.animateItem()) {
+            FavoriteStationRow(row.station, row.lines, onSelect = { onSelectStation(row.station) })
+            HorizontalDivider(color = Busu.colors.cardBorder)
+        }
+    }
+    when {
+        hasLines -> lines()
+        stations.isEmpty() -> item(key = "favorites-hint") {
+            NoFavoritesStatus(Modifier.padding(horizontal = DS.Space.l).animateItem())
+        }
+    }
+}
+
 /** The board's rows before the lines sync: enough to overflow the screen, so the page scrolls as it will. */
-internal fun LazyListScope.scheduleRowsSkeleton(count: Int = 12) {
-    items(count, key = { "skeleton-$it" }) { index ->
+internal fun LazyListScope.scheduleRowsSkeleton(count: Int = 12, section: String = "all") {
+    items(count, key = { "skeleton-$section-$it" }) { index ->
         SkeletonRow(index, Modifier.animateItem()) {
             Column {
                 ScheduleRowSkeleton(index)
@@ -359,6 +400,7 @@ private fun SchedulesListPreview() {
         Box(Modifier.background(Busu.colors.screen)) {
             SchedulesList(
                 state = state,
+                stations = emptyList(),
                 nowMinutes = 9 * 60,
                 showNotRunning = true,
                 onToggleNotRunning = {},

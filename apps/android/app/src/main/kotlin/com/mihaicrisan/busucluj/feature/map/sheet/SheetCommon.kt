@@ -252,7 +252,7 @@ private val HeaderInset = SheetCornerRadius - 24.dp
 internal val CompactHeaderHeight = HeaderInset + 48.dp + DS.Space.s
 
 /**
- * The sheets' pinned header: optional [leading] · [title] · close. On a one-line
+ * The sheets' pinned header: optional [leading] · [title] · [actions] · close. On a one-line
  * title all three share one centre line; when the title wraps the close button
  * stays in the corner. A hairline fades in underneath once the content has
  * scrolled under it. [compact] is the header as the whole peek: a fixed
@@ -265,6 +265,7 @@ internal fun SheetHeader(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
     title: @Composable RowScope.() -> Unit,
 ) {
     val hairline by animateFloatAsState(if (scrolled && !compact) 1f else 0f, tween(150), label = "hairline")
@@ -279,6 +280,7 @@ internal fun SheetHeader(
         ) {
             if (leading != null) leading() else Spacer(Modifier.width(DS.Space.xs))
             title()
+            actions()
             CircleButton(
                 onClick = onClose,
                 contentDescription = stringResource(R.string.sheet_close),

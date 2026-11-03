@@ -60,6 +60,16 @@ fun NoMatchStatus(query: String, modifier: Modifier = Modifier, style: StatusSty
 }
 
 @Composable
+fun NoStationStatus(query: String, modifier: Modifier = Modifier, style: StatusStyle = StatusStyle.REGULAR) {
+    StatusView(
+        illustration = StatusIllustration.NO_MATCH,
+        title = stringResource(R.string.search_no_station, query),
+        style = style,
+        modifier = modifier,
+    )
+}
+
+@Composable
 fun NoFavoritesStatus(modifier: Modifier = Modifier, style: StatusStyle = StatusStyle.COMPACT) {
     StatusView(
         illustration = StatusIllustration.NO_FAVORITES,
