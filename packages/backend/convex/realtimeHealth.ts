@@ -1,14 +1,20 @@
 import { internal } from "./_generated/api";
-import { internalAction, internalQuery } from "./_generated/server";
-import { CLIENT_IDLE_MS } from "./activity";
+import {
+  internalAction,
+  internalQuery,
+  type QueryCtx,
+} from "./_generated/server";
+import { CLIENT_IDLE_MS, collectsAlways } from "./activity";
+import { serviceHoursStart } from "./calendar";
 import { newId, sendCheckIn } from "./sentry";
 import { healthRow } from "./syncHealth";
 import { syncArgs } from "./syncJob";
 import type { RealtimeJob } from "./syncSchedules";
+import { storedThrottle } from "./tranzy/usage";
 
-// Owns "the realtime jobs aren't running": while clients are active, a job
-// with no accepted run within its allowance (counted from when clients came
-// back) and no recently failing incident means its cron stopped. Failing runs
+// Owns "the realtime jobs aren't running": while they should run, a job with
+// no accepted run within its allowance (counted from when they should have
+// started) and no recently failing incident means its cron stopped. Failing runs
 // are left to the job's own incident. Checks in ok while idle too, so a dead
 // checker still shows up as a missed check-in.
 const ALLOWANCE_MS: Record<RealtimeJob, number> = {
@@ -29,13 +35,27 @@ async function pingHeartbeat() {
   }
 }
 
+// Since when the realtime jobs should be running, or null while they may
+// idle: since clients came back, or since service hours began on a deployment
+// that collects always and hasn't run out of Tranzy budget.
+async function expectedSince(ctx: QueryCtx, now: number) {
+  const starts: number[] = [];
+  const activity = await ctx.db.query("clientActivity").first();
+  if (activity && now - activity.lastSeenAt < CLIENT_IDLE_MS) {
+    starts.push(activity.activatedAt ?? activity.lastSeenAt);
+  }
+  if (collectsAlways(now) && (await storedThrottle(ctx, now)) !== "off") {
+    starts.push(serviceHoursStart(now));
+  }
+  return starts.length > 0 ? Math.min(...starts) : null;
+}
+
 export const staleJobs = internalQuery({
   args: {},
   handler: async (ctx): Promise<string[]> => {
     const now = Date.now();
-    const activity = await ctx.db.query("clientActivity").first();
-    if (!activity || now - activity.lastSeenAt >= CLIENT_IDLE_MS) return [];
-    const activatedAt = activity.activatedAt ?? activity.lastSeenAt;
+    const since = await expectedSince(ctx, now);
+    if (since === null) return [];
 
     const stale: string[] = [];
     for (const job of Object.keys(ALLOWANCE_MS) as RealtimeJob[]) {
@@ -44,7 +64,7 @@ export const staleJobs = internalQuery({
         health?.incidentOpen === true &&
         health.lastOutcome !== "accepted" &&
         now - (health.lastOutcomeAt ?? 0) < RECENT_FAILURE_MS;
-      const freshSince = Math.max(health?.lastAcceptedAt ?? 0, activatedAt);
+      const freshSince = Math.max(health?.lastAcceptedAt ?? 0, since);
       if (!failingNow && now - freshSince > ALLOWANCE_MS[job]) stale.push(job);
     }
     return stale;
