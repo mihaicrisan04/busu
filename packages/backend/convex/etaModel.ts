@@ -19,6 +19,9 @@ export const RUN_GAP_MS = 10 * 60_000;
 const JITTER_KM = AT_STOP_KM;
 // legs a position fits this close to equally are the same street, both ways
 const OVERLAP_KM = 0.05;
+// a bus turns around within the at-stop radius of the turnaround stop, so it
+// may never drive up to twice that much of the chain
+const TURN_KM = 2 * AT_STOP_RADIUS_KM;
 
 export type ChainStop = {
   stopId: number;
@@ -103,14 +106,48 @@ export function project(
   return projectRange(chain, lat, lon, start, segments - 1);
 }
 
-// Where the bus went from `from`: of the legs ahead the new position fits
-// about equally well, the nearest one forward. A bus coming back along the
-// street it went out on turns at the far end instead of reversing.
+// The point `km` along the chain.
+function pointAt(chain: Chain, km: number) {
+  let i = 0;
+  while (i < chain.stops.length - 2 && chain.cumKm[i + 1] < km) i++;
+  const length = segmentKm(chain, i);
+  const fraction =
+    length === 0 ? 0 : Math.min(1, Math.max(0, (km - chain.cumKm[i]) / length));
+  const a = chain.stops[i];
+  const b = chain.stops[i + 1];
+  return {
+    lat: a.lat + fraction * (b.lat - a.lat),
+    lon: a.lon + fraction * (b.lon - a.lon),
+  };
+}
+
+// How much more chain lies between `km` and `to` than the bus covered from
+// there to its fix: none when it drove that stretch, the stretch it cut short
+// when it turned around before the end of a leg.
+function cutKm(
+  chain: Chain,
+  km: number,
+  to: Projection,
+  fix: { lat: number; lon: number },
+) {
+  const point = pointAt(chain, km);
+  return (
+    Math.abs(to.progressKm - km) -
+    haversineKm(point.lat, point.lon, fix.lat, fix.lon)
+  );
+}
+
+// Where the bus went from `from`, having got as far as `reachedKm` on its run.
+// Of the legs ahead the new position lies alongside about equally, only those
+// its travel from there explains: a later leg back along the same street takes
+// a turn, made near the turnaround stop and not halfway down the leg. Of
+// those, the nearest one forward of where it got to, else the one it drove.
 export function advance(
   chain: Chain,
   from: Projection,
   lat: number,
   lon: number,
+  reachedKm = from.progressKm,
 ): Projection | null {
   const best = project(chain, lat, lon, from.segIdx);
   if (!best) return null;
@@ -118,24 +155,67 @@ export function advance(
     best.segIdx,
     Math.min(chain.stops.length - 2, from.segIdx + 9),
   );
-  let forward: Projection | null = null;
+  const fits: { fit: Projection; cut: number }[] = [];
   for (let i = from.segIdx; i <= last; i++) {
     const fit = projectRange(chain, lat, lon, i, i);
+    const alongside = fit.fraction > 0 && fit.fraction < 1;
     if (
-      fit.offKm <= best.offKm + OVERLAP_KM &&
-      fit.progressKm >= from.progressKm - JITTER_KM &&
-      (!forward || fit.progressKm < forward.progressKm)
+      i === best.segIdx ||
+      (alongside && fit.offKm <= best.offKm + OVERLAP_KM)
     ) {
-      forward = fit;
+      fits.push({ fit, cut: cutKm(chain, reachedKm, fit, { lat, lon }) });
     }
   }
-  return forward ?? best;
+  const plain = fits.reduce((a, b) => (b.cut < a.cut ? b : a));
+  const forward = fits.find(
+    (f) =>
+      f.cut <= plain.cut + TURN_KM && f.fit.progressKm >= reachedKm - JITTER_KM,
+  );
+  return (forward ?? plain).fit;
+}
+
+// The farthest a run got along its chain, and when.
+export type Reached = { progressKm: number; at: number };
+
+// One move of a bus along its run: where the fix puts it, the stops it passed
+// and when, and how far it got if it's now back from there near a stop, where
+// it may be turning around. A bus that came back from the farthest point it
+// reached turned there, and passed the stops of the turn as it did.
+export function follow(
+  chain: Chain,
+  from: Projection,
+  fromAt: number,
+  reached: Reached | undefined,
+  fix: { lat: number; lon: number; at: number },
+) {
+  const farthest =
+    reached && reached.progressKm > from.progressKm
+      ? reached
+      : { progressKm: from.progressKm, at: fromAt };
+  const to = advance(chain, from, fix.lat, fix.lon, farthest.progressKm);
+  if (!to) return null;
+  const turnKm = cutKm(chain, farthest.progressKm, to, fix);
+  const turned = cutKm(chain, from.progressKm, to, fix) > turnKm + JITTER_KM;
+  const passes = stopPasses(
+    chain,
+    turned
+      ? { ...farthest, turnKm }
+      : { progressKm: from.progressKm, at: fromAt },
+    { progressKm: to.progressKm, at: fix.at },
+  );
+  const nextStopKm =
+    chain.cumKm.find((km) => km >= farthest.progressKm) ?? Infinity;
+  const turning =
+    to.progressKm < farthest.progressKm &&
+    nextStopKm - farthest.progressKm <= AT_STOP_RADIUS_KM;
+  return { to, passes, reached: turning ? farthest : undefined };
 }
 
 export type RunProgress = {
   passedIdx?: number;
   passedAt?: number;
   prediction?: { stopIdx: number; madeAt: number };
+  reached?: Reached;
   fixAt?: number;
 };
 
@@ -154,29 +234,43 @@ export function currentRun<P extends RunProgress>(
   tripId: string,
   chain: Chain,
   at: number,
-): Pick<P, "passedIdx" | "passedAt" | "prediction"> {
+): Pick<P, "passedIdx" | "passedAt" | "prediction" | "reached"> {
   if (!stored || stored.tripId !== tripId) return {};
-  const { passedIdx, passedAt, prediction } = stored;
+  const { passedIdx, passedAt, prediction, reached } = stored;
   if (
     passedIdx === chain.stops.length - 1 ||
     at - lastFixAt(stored) > RUN_GAP_MS
   ) {
     return {};
   }
-  return { passedIdx, passedAt, prediction };
+  return { passedIdx, passedAt, prediction, reached };
 }
 
-// Where a bus is on its run, never behind the stop it last passed, unless the
-// position only fits behind it: then it started the run over.
+// Where a bus is on its run: never behind the stop it last passed, and on a
+// later leg along the same street only once it got to turn (`advance`), unless
+// the position only fits behind it: then it started the run over.
 export function locate(
   chain: Chain,
   lat: number,
   lon: number,
   passedIdx?: number,
+  reached?: Reached,
 ): { position: Projection; restarted: boolean } | null {
   const anywhere = project(chain, lat, lon);
   if (passedIdx !== undefined) {
-    const ahead = project(chain, lat, lon, passedIdx);
+    const passedKm = chain.cumKm[passedIdx];
+    const ahead = advance(
+      chain,
+      {
+        segIdx: Math.min(passedIdx, chain.stops.length - 2),
+        fraction: 0,
+        progressKm: passedKm,
+        offKm: 0,
+      },
+      lat,
+      lon,
+      Math.max(passedKm, reached?.progressKm ?? passedKm),
+    );
     const behind =
       anywhere &&
       (ahead?.offKm ?? Infinity) > 0.25 &&
@@ -232,15 +326,22 @@ function projectRange(
 // The stops a bus went past between two fixes, each with the moment it
 // passed, interpolated along the route. The first stop counts when the bus
 // leaves it, timed back at the bus's pace so a layover there doesn't count.
+// Stops in the `turnKm` a bus cut short turning at `from` count as it turned.
 export function stopPasses(
   chain: Chain,
-  from: { progressKm: number; at: number },
+  from: { progressKm: number; at: number; turnKm?: number },
   to: { progressKm: number; at: number },
 ): { stopIdx: number; at: number }[] {
   const km = to.progressKm - from.progressKm;
   if (km <= 0 || to.at <= from.at) return [];
+  const turnKm = Math.max(0, from.turnKm ?? 0);
+  const drivenKm = km - turnKm;
   const passedAt = (stopKm: number) =>
-    from.at + ((stopKm - from.progressKm) / km) * (to.at - from.at);
+    drivenKm <= 0
+      ? from.at
+      : from.at +
+        (Math.max(0, stopKm - from.progressKm - turnKm) / drivenKm) *
+          (to.at - from.at);
   const passes = [];
   if (from.progressKm <= AT_STOP_KM && to.progressKm > AT_STOP_KM) {
     passes.push({ stopIdx: 0, at: passedAt(0) });

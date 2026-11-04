@@ -73,7 +73,7 @@ export async function placeVehicle(
           .first();
   const run = currentRun(progress, tripId, model.chain, positionAt);
   const { latitude: lat, longitude: lon } = vehicle;
-  const located = locate(model.chain, lat, lon, run.passedIdx);
+  const located = locate(model.chain, lat, lon, run.passedIdx, run.reached);
   return located && { model, position: located.position, positionAt, lat, lon };
 }
 

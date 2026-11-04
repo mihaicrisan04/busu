@@ -7,8 +7,10 @@ import { summarizeErrors } from "./etaLearning";
 import {
   ALL_HOURS,
   addSample,
+  advance,
   buildChain,
   hourBucket,
+  lastFixAt,
   predictSeconds,
   project,
   segmentSamples,
@@ -92,6 +94,69 @@ const insertVehicle = (
     }),
   );
 
+// line 25 calling these stops in order, stop 10i placed at `place(i)`:
+// along the equator 0.005° (≈ 556 m) apart unless said otherwise
+async function seedCalls(
+  t: TestConvex,
+  calls: number[],
+  place = (i: number): [number, number] => [0, i * 0.005],
+) {
+  await seedLine(t);
+  await t.run(async (ctx) => {
+    for (const row of await ctx.db.query("stops").collect()) {
+      const [stopLat, stopLon] = place(row.stopId - 100);
+      await ctx.db.patch(row._id, { stopLat, stopLon });
+    }
+    for (const row of await ctx.db.query("stopTimes").collect()) {
+      await ctx.db.delete(row._id);
+    }
+    for (const [i, stopId] of calls.entries()) {
+      await ctx.db.insert("stopTimes", {
+        tripId: "25_0",
+        stopId,
+        stopSequence: i,
+      });
+    }
+  });
+}
+
+// bus 851 fixed at these [lat, lon] points, one every `stepMs`; the last
+// fix's time
+async function learnPath(
+  t: TestConvex,
+  points: [number, number][],
+  stepMs = 20_000,
+) {
+  for (let i = 1; i < points.length; i++) {
+    const [fromLat, fromLon] = points[i - 1];
+    const [toLat, toLon] = points[i];
+    vi.setSystemTime(NOW + i * stepMs);
+    await t.mutation(internal.etaLearning.learn, {
+      moves: [
+        {
+          label: "851",
+          tripId: "25_0",
+          from: { lat: fromLat, lon: fromLon, at: NOW + (i - 1) * stepMs },
+          to: { lat: toLat, lon: toLon, at: NOW + i * stepMs },
+        },
+      ],
+    });
+  }
+  return NOW + (points.length - 1) * stepMs;
+}
+
+const progress = (t: TestConvex) =>
+  t.run((ctx) => ctx.db.query("etaProgress").first());
+
+const learnedSeconds = (t: TestConvex) =>
+  t.run(async (ctx) =>
+    Object.fromEntries(
+      (await ctx.db.query("segmentStats").collect())
+        .filter((s) => s.bucket === ALL_HOURS)
+        .map((s) => [`${s.fromStopId}-${s.toStopId}`, s.seconds]),
+    ),
+  );
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
@@ -165,6 +230,21 @@ describe("etaModel", () => {
       from === 101 ? 40 : undefined,
     );
     expect(partly.source).toBe("estimate");
+  });
+
+  test("follows a circular route onto its closing leg", () => {
+    const loop = buildChain(
+      [
+        [0, 0],
+        [0, 0.01],
+        [0.01, 0.01],
+        [0, 0],
+      ].map(([lat, lon], i) => ({ stopId: i, name: `${i}`, lat, lon })),
+    );
+    const from = project(loop, 0.005, 0.005, 2);
+    const to = from && advance(loop, from, 0.001, 0.001);
+    expect(to?.segIdx).toBe(2);
+    expect(to?.progressKm).toBeGreaterThan(from?.progressKm ?? Infinity);
   });
 
   test("buckets share weekday hours and split weekends", () => {
@@ -525,49 +605,16 @@ describe("stopArrivals", () => {
 });
 
 describe("a trip out and back along the same street", () => {
-  // stops 0.005° (≈ 556 m) apart along the equator, called 100 101 102 101 100
-  async function seedOutAndBack(t: TestConvex) {
-    await seedLine(t);
-    await t.run(async (ctx) => {
-      for (const row of await ctx.db.query("stops").collect()) {
-        await ctx.db.patch(row._id, {
-          stopLat: 0,
-          stopLon: (row.stopId - 100) * 0.005,
-        });
-      }
-      for (const row of await ctx.db.query("stopTimes").collect()) {
-        await ctx.db.delete(row._id);
-      }
-      for (const [i, stopId] of [100, 101, 102, 101, 100].entries()) {
-        await ctx.db.insert("stopTimes", {
-          tripId: "25_0",
-          stopId,
-          stopSequence: i,
-        });
-      }
-    });
-  }
+  // called 100 101 102 101 100
+  const seedOutAndBack = (t: TestConvex) =>
+    seedCalls(t, [100, 101, 102, 101, 100]);
 
   // a fix every 20 s at these longitudes
-  const learnAlong = async (t: TestConvex, lons: number[]) => {
-    for (let i = 1; i < lons.length; i++) {
-      vi.setSystemTime(NOW + i * 20_000);
-      await t.mutation(internal.etaLearning.learn, {
-        moves: [
-          {
-            label: "851",
-            tripId: "25_0",
-            from: { lat: 0, lon: lons[i - 1], at: NOW + (i - 1) * 20_000 },
-            to: { lat: 0, lon: lons[i], at: NOW + i * 20_000 },
-          },
-        ],
-      });
-    }
-    return NOW + (lons.length - 1) * 20_000;
-  };
-
-  const progress = (t: TestConvex) =>
-    t.run((ctx) => ctx.db.query("etaProgress").first());
+  const learnAlong = (t: TestConvex, lons: number[]) =>
+    learnPath(
+      t,
+      lons.map((lon) => [0, lon]),
+    );
 
   test("turns at the far end without a fix right at it", async () => {
     const t = newTest();
@@ -611,10 +658,12 @@ describe("a trip out and back along the same street", () => {
         updatedAt: NOW,
       }),
     );
-    // 11 minutes just past the far end, on the way back
-    const at = await learnAlong(t, Array(34).fill(0.0095));
+    // an hour just past the far end, on the way back
+    const at = await learnAlong(t, Array(181).fill(0.0095));
 
-    expect(await progress(t)).toMatchObject({ passedIdx: 2 });
+    const run = await progress(t);
+    expect(run).toMatchObject({ passedIdx: 2 });
+    expect(at - lastFixAt(run ?? {})).toBeLessThan(5 * 60_000);
     await insertVehicle(t, "851", 0, at, 0.0095);
     expect(await t.query(api.queries.stopArrivals, { stopId: 102 })).toEqual(
       [],
@@ -622,6 +671,135 @@ describe("a trip out and back along the same street", () => {
     expect(await t.query(api.queries.stopArrivals, { stopId: 101 })).toEqual([
       expect.objectContaining({ label: "851", stopsAway: 1 }),
     ]);
+  });
+
+  test("turns after a slow turnaround short of the far end", async () => {
+    const t = newTest();
+    await seedOutAndBack(t);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    // 11 m short of stop 102 at 80 s, then back 22 m every fix
+    const back = Array.from({ length: 15 }, (_, i) => 0.0099 - (i + 1) * 2e-4);
+    const at = await learnAlong(t, [
+      0,
+      0.0025,
+      0.0051,
+      0.0075,
+      0.0099,
+      ...back,
+    ]);
+
+    expect(await progress(t)).toMatchObject({ passedIdx: 2 });
+    // passed 101 at 39.2 s and turned at 102 when it got closest, at 80 s
+    expect((await learnedSeconds(t))["101-102"]).toBeCloseTo(80 - 39.23, 1);
+    await insertVehicle(t, "851", 0, at, back[back.length - 1]);
+    expect(await t.query(api.queries.stopArrivals, { stopId: 102 })).toEqual(
+      [],
+    );
+    expect(await t.query(api.queries.stopArrivals, { stopId: 101 })).toEqual([
+      expect.objectContaining({ label: "851", stopsAway: 0 }),
+    ]);
+  });
+
+  test("backing up halfway out isn't a turn", async () => {
+    const t = newTest();
+    await seedOutAndBack(t);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    // 111 m back along the way out, then on again
+    const at = await learnAlong(t, [0, 0.0025, 0.0051, 0.0075, 0.0065, 0.0075]);
+
+    expect(await progress(t)).toMatchObject({ passedIdx: 1 });
+    await insertVehicle(t, "851", 0, at, 0.0075);
+    expect(await t.query(api.queries.stopArrivals, { stopId: 102 })).toEqual([
+      expect.objectContaining({ label: "851", etaMinutes: 1 }),
+    ]);
+  });
+});
+
+describe("a bus along other routes", () => {
+  test("backs up before a stop, drives on and passes it when it gets there", async () => {
+    const t = newTest();
+    await seedLine(t);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    // past 101 at 25 s, 55 m short of 102 at 80 s, back 333 m, then on
+    // through 102 at 153 s
+    const lats = [
+      46.7425, 46.7445, 46.7465, 46.748, 46.7495, 46.748, 46.7465, 46.748,
+      46.751,
+    ];
+    await learnPath(
+      t,
+      lats.map((lat) => [lat, 23.6]),
+    );
+
+    expect(await progress(t)).toMatchObject({ passedIdx: 2 });
+    expect((await learnedSeconds(t))["101-102"]).toBeCloseTo(153.33 - 25, 1);
+  });
+
+  test("learns every leg of a circular route, the closing one too", async () => {
+    const t = newTest();
+    const corners: [number, number][] = [
+      [0, 0],
+      [0, 0.005],
+      [0.005, 0.005],
+      [0.005, 0],
+      [0, 0.02],
+    ];
+    await seedCalls(t, [100, 101, 102, 103, 100], (i) => corners[i]);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    await learnPath(
+      t,
+      [
+        [0, 0.0001],
+        [0, 0.0025],
+        [0.0025, 0.005],
+        [0.005, 0.0025],
+        [0.0025, 0],
+        [-0.0003, 0],
+      ],
+      60_000,
+    );
+
+    expect(await progress(t)).toMatchObject({ passedIdx: 4 });
+    expect(Object.keys(await learnedSeconds(t)).sort()).toEqual([
+      "100-101",
+      "101-102",
+      "102-103",
+      "103-100",
+    ]);
+  });
+
+  test("learns each of a run of short segments it crosses", async () => {
+    const t = newTest();
+    // stops 30 m apart
+    await seedCalls(t, [100, 101, 102, 103, 104], (i) => [0, i * 2.7e-4]);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    await learnPath(
+      t,
+      [
+        [0, 9e-5],
+        [0, 6.75e-4],
+        [0, 9.45e-4],
+      ],
+      10_000,
+    );
+
+    expect(await progress(t)).toMatchObject({ passedIdx: 3 });
+    expect(Object.keys(await learnedSeconds(t)).sort()).toEqual([
+      "100-101",
+      "101-102",
+      "102-103",
+    ]);
+  });
+
+  test("moves that share their boundary fix each count", async () => {
+    const t = newTest();
+    await seedCalls(t, [100, 101, 102, 103, 104]);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    await learnPath(
+      t,
+      [0, 0.0025, 0.0051, 0.0075, 0.0101].map((lon) => [0, lon]),
+    );
+    expect(await progress(t)).toMatchObject({ passedIdx: 2 });
   });
 });
 

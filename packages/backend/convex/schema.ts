@@ -181,6 +181,9 @@ export default defineSchema({
         source: v.union(v.literal("learned"), v.literal("estimate")),
       }),
     ),
+    // the farthest the run got, kept while the bus is back from it near a
+    // stop: it may be turning around there
+    reached: v.optional(v.object({ progressKm: v.number(), at: v.number() })),
     // the latest position learned from: older moves are already stale
     fixAt: v.optional(v.number()),
     updatedAt: v.number(),

@@ -587,6 +587,45 @@ describe("push", () => {
     expect(await activities(t)).toEqual([]);
   });
 
+  test("an end that failed is retried once, and a re-registered token outlives the old deadline", async () => {
+    const t = newTest();
+    await seedStop(t);
+    const args = { ...station, expiresAt: NOW + 60 * 60_000 };
+    const id = await t.mutation(api.liveActivities.start, args);
+    const plan = {
+      id: id as Id<"liveActivities">,
+      pushToken: args.pushToken,
+      event: "end" as const,
+    };
+    await t.mutation(internal.liveActivities.claim, {
+      lease: "first",
+      plans: [plan],
+    });
+    await t.mutation(internal.liveActivities.settle, {
+      lease: "first",
+      sentAt: NOW,
+      outcomes: [{ ...plan, hash: "end", outcome: "failed" }],
+    });
+    vi.setSystemTime(NOW + 40_000);
+    await t.mutation(internal.liveActivities.claim, {
+      lease: "second",
+      plans: [plan],
+    });
+    expect(
+      await t.run((ctx) =>
+        ctx.db.system.query("_scheduled_functions").collect(),
+      ),
+    ).toHaveLength(1);
+
+    const replacement = await t.mutation(api.liveActivities.start, args);
+    expect(replacement).not.toBe(id);
+    vi.setSystemTime(NOW + 5 * 60_000);
+    await t.mutation(internal.liveActivities.endOverdue, { id: plan.id });
+    expect(
+      await t.run((ctx) => ctx.db.get(replacement as Id<"liveActivities">)),
+    ).not.toBeNull();
+  });
+
   test("two runs at once send each push once", async () => {
     const t = newTest();
     await apnsEnv();

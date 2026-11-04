@@ -10,8 +10,8 @@ import {
 import {
   ALL_HOURS,
   addSample,
-  advance,
   currentRun,
+  follow,
   lastFixAt,
   locate,
   MIN_SAMPLES,
@@ -19,7 +19,6 @@ import {
   predictSeconds,
   RUN_GAP_MS,
   segmentSamples,
-  stopPasses,
 } from "./etaModel";
 import {
   loadNetwork,
@@ -152,18 +151,22 @@ async function learnMoves(ctx: MutationCtx, moves: Move[], now: number) {
       move.from.lat,
       move.from.lon,
       state.passedIdx,
+      state.reached,
     );
     if (!located) continue;
     if (located.restarted) state = {};
-    const from = located.position;
-    const to = advance(chain, from, move.to.lat, move.to.lon);
-    if (!to || to.offKm > OFF_ROUTE_KM) continue;
-
-    for (const pass of stopPasses(
+    const moved = follow(
       chain,
-      { progressKm: from.progressKm, at: move.from.at },
-      { progressKm: to.progressKm, at: move.to.at },
-    )) {
+      located.position,
+      move.from.at,
+      state.reached,
+      move.to,
+    );
+    if (!moved || moved.to.offKm > OFF_ROUTE_KM) continue;
+    const { to } = moved;
+    state.reached = moved.reached;
+
+    for (const pass of moved.passes) {
       // GPS jitter crossing a stop backwards and forwards again
       if (state.passedIdx !== undefined && pass.stopIdx <= state.passedIdx) {
         continue;
@@ -238,15 +241,24 @@ async function learnMoves(ctx: MutationCtx, moves: Move[], now: number) {
 
 type ProgressState = Pick<
   Doc<"etaProgress">,
-  "label" | "tripId" | "passedIdx" | "passedAt" | "prediction"
+  "label" | "tripId" | "passedIdx" | "passedAt" | "prediction" | "reached"
 > & { fixAt: number };
 
-// written when a stop was passed, a prediction changed, or the bus has been
-// in sight long enough since the last write; not per fix
+// written when a stop was passed, a prediction changed, a turn may have
+// begun, or the bus has been in sight long enough since the last write; not
+// per fix
 async function saveProgress(
   ctx: MutationCtx,
   stored: Doc<"etaProgress"> | undefined,
-  { label, tripId, passedIdx, passedAt, prediction, fixAt }: ProgressState,
+  {
+    label,
+    tripId,
+    passedIdx,
+    passedAt,
+    prediction,
+    reached,
+    fixAt,
+  }: ProgressState,
   now: number,
 ) {
   const next = {
@@ -255,6 +267,7 @@ async function saveProgress(
     passedIdx,
     passedAt,
     prediction,
+    reached,
     fixAt,
     updatedAt: now,
   };
@@ -269,6 +282,7 @@ async function saveProgress(
     stored.passedAt === passedAt &&
     stored.prediction?.stopIdx === prediction?.stopIdx &&
     stored.prediction?.madeAt === prediction?.madeAt &&
+    stored.reached?.at === reached?.at &&
     fixAt - lastFixAt(stored) < FIX_REFRESH_MS;
   if (!unchanged) await ctx.db.replace(stored._id, next);
   return !unchanged;
