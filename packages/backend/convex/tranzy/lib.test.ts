@@ -68,6 +68,14 @@ describe("tranzyFetch", () => {
     expect(counted).toHaveBeenCalledTimes(2);
   });
 
+  test("a failed count fails the fetch as itself, before any request", async () => {
+    const calls = stubTranzy(ok);
+    const broken = new Error("convex write failed");
+    counted.mockRejectedValueOnce(broken);
+    await expect(fetchRoutes()).rejects.toBe(broken);
+    expect(calls).toHaveLength(0);
+  });
+
   test("gives up after its retries with an upstream error", async () => {
     const calls = stubTranzy(status(500));
     await expect(fetchRoutes(5_000, 1)).rejects.toBeInstanceOf(

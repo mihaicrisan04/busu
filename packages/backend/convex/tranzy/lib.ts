@@ -251,8 +251,8 @@ export async function tranzyFetch({
 
   const deadline = Date.now() + deadlineMs;
   for (let attempt = 0; ; attempt++) {
+    await ctx.runMutation(internal.tranzy.usage.countRequest, {});
     try {
-      await ctx.runMutation(internal.tranzy.usage.countRequest, {});
       return await request(endpoint, url, headers, deadline);
     } catch (error) {
       if (
