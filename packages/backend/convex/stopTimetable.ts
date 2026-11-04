@@ -40,6 +40,7 @@ export async function stopTripPlans(
         clock,
         departures: terminalDepartures(day, stops[0].name, trip.directionId),
         offset: travelMinutes(chain.cumKm[targetIdx]),
+        exact: targetIdx === 0,
         at: (pass: number) => startOfMinute + (pass - clock.minutes) * 60_000,
       };
     }),
@@ -55,7 +56,7 @@ export async function stopTimetablePasses(
 ) {
   const plans = await stopTripPlans(ctx, network, stopId);
   return plans
-    .flatMap(({ route, trip, departures, offset, clock, at }) => {
+    .flatMap(({ route, trip, departures, offset, exact, clock, at }) => {
       const pass = nextPass(departures, offset, clock.minutes);
       if (pass === undefined) return [];
       return [
@@ -69,6 +70,7 @@ export async function stopTimetablePasses(
           headsign: trip.tripHeadsign,
           time: clockTime(pass),
           at: at(pass),
+          exact,
         },
       ];
     })

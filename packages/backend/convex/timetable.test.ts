@@ -168,6 +168,7 @@ describe("stopDayTimetable", () => {
         routeType: 3,
         directionId: 0,
         headsign: "Str. Unirii",
+        exact: false,
         passes: [at(7, 11), at(8, 11), at(24, 1), at(24, 31)],
       },
     ]);

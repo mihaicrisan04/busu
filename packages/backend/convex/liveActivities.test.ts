@@ -185,10 +185,11 @@ describe("stationRows", () => {
     arrivesAt: NOW + inMin * 60_000,
     positionAt: NOW - seenAgoS * 1000,
   });
-  const scheduled = (line: string, inMin: number) => ({
+  const scheduled = (line: string, inMin: number, exact = false) => ({
     routeShortName: line,
     routeType: 0,
     at: NOW + inMin * 60_000,
+    exact,
   });
 
   test("one row per line, live first, three soonest, until 30 s past", () => {
@@ -199,18 +200,26 @@ describe("stationRows", () => {
         NOW,
       ),
     ).toEqual([
-      { line: "25", routeType: 3, arrivesAt: S(NOW + 120_000), source: "live" },
+      {
+        line: "25",
+        routeType: 3,
+        arrivesAt: S(NOW + 120_000),
+        source: "live",
+        exact: false,
+      },
       {
         line: "35",
         routeType: 0,
         arrivesAt: S(NOW + 240_000),
         source: "scheduled",
+        exact: false,
       },
       {
         line: "M43",
         routeType: 3,
         arrivesAt: S(NOW + 540_000),
         source: "live",
+        exact: false,
       },
     ]);
     // a bus at its time reads "now" until half a minute past it
@@ -221,6 +230,7 @@ describe("stationRows", () => {
         routeType: 0,
         arrivesAt: S(NOW + 240_000),
         source: "scheduled",
+        exact: false,
       },
     ]);
   });
@@ -236,6 +246,13 @@ describe("stationRows", () => {
       ["35", "estimated", S(NOW + 300_000)],
       ["M43", "scheduled", S(NOW + 420_000)],
     ]);
+    // only a timetable row at the line's first stop is exact
+    expect(
+      stationRows([], [scheduled("25", 3, true), scheduled("35", 4)], NOW),
+    ).toMatchObject([
+      { line: "25", exact: true },
+      { line: "35", exact: false },
+    ]);
     // a live bus beats an estimated one, wherever they are
     expect(
       stationRows([bus("25", 9, 30), bus("25", 2, 300)], [], NOW),
@@ -246,7 +263,13 @@ describe("stationRows", () => {
 describe("decide", () => {
   const row = { expiresAt: NOW + 60 * 60_000 };
   const rows = [
-    { line: "25", routeType: 3, arrivesAt: S(NOW) + 300, source: "live" },
+    {
+      line: "25",
+      routeType: 3,
+      arrivesAt: S(NOW) + 300,
+      source: "live",
+      exact: false,
+    },
   ] satisfies StationRow[];
   const stationView = { kind: "station" as const, rows };
   const bus = (view: BusView) => ({ kind: "bus" as const, bus: view });

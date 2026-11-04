@@ -170,6 +170,7 @@ export const stopDayTimetable = query({
         routeType: number;
         directionId: number;
         headsign: string;
+        exact: boolean;
         passes: Set<number>;
       }
     >();
@@ -180,8 +181,10 @@ export const stopDayTimetable = query({
         routeType: plan.route.routeType,
         directionId: plan.trip.directionId,
         headsign: plan.trip.tripHeadsign,
+        exact: plan.exact,
         passes: new Set<number>(),
       };
+      line.exact &&= plan.exact;
       for (const time of plan.departures) {
         line.passes.add(plan.at(serviceMinutes(time) + plan.offset));
       }

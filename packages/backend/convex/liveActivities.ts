@@ -160,6 +160,8 @@ export type StationRow = {
   routeType: number;
   arrivesAt: number;
   source: RowSource;
+  // a scheduled row at the line's first stop: the published departure itself
+  exact: boolean;
 };
 
 const RANK: Record<RowSource, number> = { live: 2, estimated: 1, scheduled: 0 };
@@ -172,7 +174,12 @@ export function stationRows(
     ArrivalRow,
     "routeShortName" | "routeType" | "arrivesAt" | "positionAt"
   >[],
-  scheduled: { routeShortName: string; routeType: number; at: number }[],
+  scheduled: {
+    routeShortName: string;
+    routeType: number;
+    at: number;
+    exact: boolean;
+  }[],
   now: number,
 ): StationRow[] {
   const lines = new Map<string, StationRow>();
@@ -196,6 +203,7 @@ export function stationRows(
         routeType: a.routeType,
         arrivesAt: seconds(a.arrivesAt),
         source: age <= COUNTDOWN_MS ? "live" : "estimated",
+        exact: false,
       },
       a.arrivesAt,
     );
@@ -207,6 +215,7 @@ export function stationRows(
         routeType: s.routeType,
         arrivesAt: seconds(s.at),
         source: "scheduled",
+        exact: s.exact,
       },
       s.at,
     );
