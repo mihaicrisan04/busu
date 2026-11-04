@@ -447,34 +447,65 @@ export const purge = internalMutation({
   },
 });
 
-// Takes each planned push for this run unless another run holds it or sent
-// something since it was planned.
+const eventValidator = v.union(v.literal("update"), v.literal("end"));
+
+// Takes each planned push for this run unless another run holds it, sent
+// something or got a new token since it was planned. The first end claimed
+// starts the deadline: the token is deleted by then, sent or not.
 export const claim = internalMutation({
   args: {
     lease: v.string(),
     plans: v.array(
       v.object({
         id: v.id("liveActivities"),
+        pushToken: v.string(),
         lastSentAt: v.optional(v.number()),
+        event: eventValidator,
       }),
     ),
   },
   handler: async (ctx, { lease, plans }): Promise<Id<"liveActivities">[]> => {
     const now = Date.now();
     const claimed: Id<"liveActivities">[] = [];
-    for (const { id, lastSentAt } of plans) {
+    for (const { id, pushToken, lastSentAt, event } of plans) {
       const row = await ctx.db.get(id);
       if (
         !row ||
         (row.leaseUntil ?? 0) > now ||
+        row.pushToken !== pushToken ||
         row.lastSentAt !== lastSentAt
       ) {
         continue;
       }
-      await ctx.db.patch(id, { leaseId: lease, leaseUntil: now + LEASE_MS });
+      const ending = event === "end" && row.endingSince === undefined;
+      await ctx.db.patch(id, {
+        leaseId: lease,
+        leaseUntil: now + LEASE_MS,
+        ...(ending && { endingSince: now }),
+      });
+      if (ending) {
+        await ctx.scheduler.runAt(
+          now + END_DEADLINE_MS,
+          internal.liveActivities.endOverdue,
+          { id },
+        );
+      }
       claimed.push(id);
     }
     return claimed;
+  },
+});
+
+export const endOverdue = internalMutation({
+  args: { id: v.id("liveActivities") },
+  handler: async (ctx, { id }) => {
+    const row = await ctx.db.get(id);
+    if (
+      row?.endingSince !== undefined &&
+      Date.now() >= row.endingSince + END_DEADLINE_MS
+    ) {
+      await ctx.db.delete(id);
+    }
   },
 });
 
@@ -486,7 +517,8 @@ const outcomeValidator = v.union(
 
 // Records what this run's sends did, for the activities it still holds: an
 // end is deleted once delivered, an undelivered one retried until its
-// deadline; a dead token is deleted either way.
+// deadline; a dead token is deleted either way. A send to a token the app
+// has since replaced says nothing about the new one.
 export const settle = internalMutation({
   args: {
     lease: v.string(),
@@ -494,32 +526,28 @@ export const settle = internalMutation({
     outcomes: v.array(
       v.object({
         id: v.id("liveActivities"),
-        event: v.union(v.literal("update"), v.literal("end")),
+        pushToken: v.string(),
+        event: eventValidator,
         hash: v.string(),
         outcome: outcomeValidator,
       }),
     ),
   },
   handler: async (ctx, { lease, sentAt, outcomes }) => {
-    for (const { id, event, hash, outcome } of outcomes) {
+    for (const { id, pushToken, event, hash, outcome } of outcomes) {
       const row = await ctx.db.get(id);
       if (!row || row.leaseId !== lease) continue;
       const released = { leaseId: undefined, leaseUntil: undefined };
-      if (outcome === "dead" || (outcome === "sent" && event === "end")) {
+      if (row.pushToken !== pushToken || outcome === "failed") {
+        await ctx.db.patch(id, released);
+      } else if (outcome === "dead" || event === "end") {
         await ctx.db.delete(id);
-      } else if (outcome === "sent") {
+      } else {
         await ctx.db.patch(id, {
           ...released,
           lastSentHash: hash,
           lastSentAt: sentAt,
         });
-      } else if (event === "end") {
-        await ctx.db.patch(id, {
-          ...released,
-          endingSince: row.endingSince ?? sentAt,
-        });
-      } else {
-        await ctx.db.patch(id, released);
       }
     }
   },
@@ -559,7 +587,12 @@ export const push = internalAction({
       const claimed = new Set(
         await ctx.runMutation(internal.liveActivities.claim, {
           lease,
-          plans: plans.map(({ id, lastSentAt }) => ({ id, lastSentAt })),
+          plans: plans.map(({ id, pushToken, lastSentAt, push }) => ({
+            id,
+            pushToken,
+            lastSentAt,
+            event: push.event,
+          })),
         }),
       );
       const mine = plans.filter((p) => claimed.has(p.id));
@@ -584,8 +617,9 @@ export const push = internalAction({
       await ctx.runMutation(internal.liveActivities.settle, {
         lease,
         sentAt: now,
-        outcomes: mine.map(({ id, push }, k) => ({
+        outcomes: mine.map(({ id, pushToken, push }, k) => ({
           id,
+          pushToken,
           event: push.event,
           hash: push.hash,
           outcome: outcomeOf(results[k]),

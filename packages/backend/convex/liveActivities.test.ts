@@ -614,6 +614,44 @@ describe("push", () => {
     ]);
   });
 
+  test("a late answer for a replaced token leaves the new token alone", async () => {
+    const t = newTest();
+    await apnsEnv();
+    await seedStop(t);
+    const id = await t.mutation(api.liveActivities.start, station);
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      calls.push(url);
+      await gate;
+      return new Response(JSON.stringify({ reason: "Unregistered" }), {
+        status: 410,
+      });
+    });
+    const first = t.action(internal.liveActivities.push, {});
+    // the app rotates the token while the push to the old one is in flight
+    while (calls.length === 0) await new Promise((r) => setTimeout(r, 1));
+    await t.mutation(api.liveActivities.updateToken, {
+      id,
+      pushToken: token(2),
+    });
+    release();
+    await first;
+    const [row] = await activities(t);
+    expect(row).toMatchObject({ pushToken: token(2) });
+    expect(row).not.toHaveProperty("leaseId");
+    expect(row).not.toHaveProperty("lastSentAt");
+
+    const next = stubApns();
+    await t.action(internal.liveActivities.push, {});
+    expect(next.map((c) => c.url)).toEqual([
+      `https://api.sandbox.push.apple.com/3/device/${token(2)}`,
+    ]);
+  });
+
   test("a lease nobody settled runs out", async () => {
     const t = newTest();
     await apnsEnv();

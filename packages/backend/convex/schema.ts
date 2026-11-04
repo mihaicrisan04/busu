@@ -181,6 +181,8 @@ export default defineSchema({
         source: v.union(v.literal("learned"), v.literal("estimate")),
       }),
     ),
+    // the latest position learned from: older moves are already stale
+    fixAt: v.optional(v.number()),
     updatedAt: v.number(),
   })
     .index("by_label", ["label"])
@@ -195,8 +197,8 @@ export default defineSchema({
   }).index("by_at", ["at"]),
 
   // push-updated Live Activities (liveActivities.ts); deleted when they end.
-  // A push is claimed with a lease before it's sent; an end that didn't get
-  // through is retried from `endingSince` until a deadline.
+  // A push is claimed with a lease before it's sent; an end is retried from
+  // its first claim (`endingSince`) until a deadline, then deleted.
   liveActivities: defineTable(
     v.union(
       v.object({

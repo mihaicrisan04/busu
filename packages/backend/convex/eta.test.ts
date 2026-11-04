@@ -357,6 +357,35 @@ describe("learn", () => {
     // the 40 s of layover at the terminal don't count
     expect(first.seconds).toBeCloseTo(60, 0);
   });
+
+  test("a learn job that runs late doesn't undo newer progress", async () => {
+    const t = newTest();
+    await seedLine(t);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    const latAt = (i: number) => 46.7425 + (i * 0.005) / 3;
+    const move = (i: number) => ({
+      label: "851",
+      tripId: "25_0",
+      from: { lat: latAt(i), lon: 23.6, at: NOW + i * 20_000 },
+      to: { lat: latAt(i + 1), lon: 23.6, at: NOW + (i + 1) * 20_000 },
+    });
+    vi.setSystemTime(NOW + 200_000);
+    const learn = (i: number) =>
+      t.mutation(internal.etaLearning.learn, { moves: [move(i)] });
+    // the sync after stop 3 is learned before the one leading up to it
+    for (const i of [0, 1, 2, 3, 4, 5, 7]) await learn(i);
+    const progress = () => t.run((ctx) => ctx.db.query("etaProgress").first());
+    const passedStop3 = await progress();
+    expect(passedStop3).toMatchObject({ passedIdx: 3 });
+
+    expect(await learn(6)).toMatchObject({ outOfOrder: 1 });
+    expect(await learn(2)).toMatchObject({ outOfOrder: 1 });
+    expect(await progress()).toEqual(passedStop3);
+    expect(await segmentRows(t)).toEqual([
+      [101, 102, 1],
+      [102, 103, 1],
+    ]);
+  });
 });
 
 describe("summarizeErrors", () => {
@@ -495,6 +524,107 @@ describe("stopArrivals", () => {
   });
 });
 
+describe("a trip out and back along the same street", () => {
+  // stops 0.005° (≈ 556 m) apart along the equator, called 100 101 102 101 100
+  async function seedOutAndBack(t: TestConvex) {
+    await seedLine(t);
+    await t.run(async (ctx) => {
+      for (const row of await ctx.db.query("stops").collect()) {
+        await ctx.db.patch(row._id, {
+          stopLat: 0,
+          stopLon: (row.stopId - 100) * 0.005,
+        });
+      }
+      for (const row of await ctx.db.query("stopTimes").collect()) {
+        await ctx.db.delete(row._id);
+      }
+      for (const [i, stopId] of [100, 101, 102, 101, 100].entries()) {
+        await ctx.db.insert("stopTimes", {
+          tripId: "25_0",
+          stopId,
+          stopSequence: i,
+        });
+      }
+    });
+  }
+
+  // a fix every 20 s at these longitudes
+  const learnAlong = async (t: TestConvex, lons: number[]) => {
+    for (let i = 1; i < lons.length; i++) {
+      vi.setSystemTime(NOW + i * 20_000);
+      await t.mutation(internal.etaLearning.learn, {
+        moves: [
+          {
+            label: "851",
+            tripId: "25_0",
+            from: { lat: 0, lon: lons[i - 1], at: NOW + (i - 1) * 20_000 },
+            to: { lat: 0, lon: lons[i], at: NOW + i * 20_000 },
+          },
+        ],
+      });
+    }
+    return NOW + (lons.length - 1) * 20_000;
+  };
+
+  const progress = (t: TestConvex) =>
+    t.run((ctx) => ctx.db.query("etaProgress").first());
+
+  test("turns at the far end without a fix right at it", async () => {
+    const t = newTest();
+    await seedOutAndBack(t);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    const lons = [0, 0.0025, 0.0051, 0.0075, 0.0099, 0.008, 0.007, 0.006];
+    const at = await learnAlong(t, lons);
+
+    expect(await progress(t)).toMatchObject({ passedIdx: 2 });
+    const learned = await t.run(async (ctx) =>
+      (await ctx.db.query("segmentStats").collect())
+        .filter((s) => s.bucket === ALL_HOURS)
+        .map((s) => [s.fromStopId, s.toStopId])
+        .sort(),
+    );
+    expect(learned).toEqual([
+      [100, 101],
+      [101, 102],
+    ]);
+
+    await insertVehicle(t, "851", 0, at, 0.006);
+    expect(await t.query(api.queries.stopArrivals, { stopId: 102 })).toEqual(
+      [],
+    );
+    expect(await t.query(api.queries.stopArrivals, { stopId: 101 })).toEqual([
+      expect.objectContaining({ label: "851", stopsAway: 0 }),
+    ]);
+  });
+
+  test("keeps its run through a long layover in sight", async () => {
+    const t = newTest();
+    await seedOutAndBack(t);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    await t.run((ctx) =>
+      ctx.db.insert("etaProgress", {
+        label: "851",
+        tripId: "25_0",
+        passedIdx: 2,
+        passedAt: NOW,
+        fixAt: NOW,
+        updatedAt: NOW,
+      }),
+    );
+    // 11 minutes just past the far end, on the way back
+    const at = await learnAlong(t, Array(34).fill(0.0095));
+
+    expect(await progress(t)).toMatchObject({ passedIdx: 2 });
+    await insertVehicle(t, "851", 0, at, 0.0095);
+    expect(await t.query(api.queries.stopArrivals, { stopId: 102 })).toEqual(
+      [],
+    );
+    expect(await t.query(api.queries.stopArrivals, { stopId: 101 })).toEqual([
+      expect.objectContaining({ label: "851", stopsAway: 1 }),
+    ]);
+  });
+});
+
 describe("wake", () => {
   const vehiclesAcceptedAt = (t: TestConvex, at: number) =>
     t.run((ctx) =>
@@ -541,5 +671,50 @@ describe("wake", () => {
       expiresAt: NOW + 30 * 60_000,
     });
     expect(await t.query(internal.activity.isClientActive, {})).toBe(true);
+  });
+});
+
+describe("a Live Activity following a bus", () => {
+  test("its end is deleted by the deadline even when signing fails", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const t = newTest();
+    await seedLine(t);
+    // the bus is at the stop it's followed to: the activity is done
+    const vehicleId = await insertVehicle(t, "851", 46.755);
+    await t.mutation(api.liveActivities.start, {
+      platform: "ios",
+      pushToken: "ab".repeat(32),
+      kind: "bus",
+      vehicleId,
+      stopId: 103,
+      stationName: "Stop 3",
+      expiresAt: NOW + 8 * 3600_000,
+    });
+    for (const name of [
+      "APNS_KEY_ID",
+      "APNS_TEAM_ID",
+      "APNS_PRIVATE_KEY",
+      "APNS_TOPIC",
+      "APNS_HOST",
+    ]) {
+      vi.stubEnv(name, "not a key");
+    }
+    try {
+      await expect(
+        t.action(internal.liveActivities.push, {}),
+      ).rejects.toThrow();
+      expect(
+        await t.run((ctx) => ctx.db.query("liveActivities").collect()),
+      ).toEqual([expect.objectContaining({ endingSince: NOW })]);
+
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      expect(Date.now()).toBe(NOW + 5 * 60_000);
+      expect(
+        await t.run((ctx) => ctx.db.query("liveActivities").collect()),
+      ).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

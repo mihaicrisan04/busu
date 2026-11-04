@@ -13,8 +13,12 @@ export const AT_STOP_RADIUS_KM = 0.1;
 export const OFF_ROUTE_KM = 0.4;
 // a position fitting this much better behind the run's progress is a new run
 const RESTART_MARGIN_KM = 0.15;
-// a run with no stop pass or prediction for this long lost track of its bus
+// a run with no position learned from for this long lost track of its bus
 export const RUN_GAP_MS = 10 * 60_000;
+// GPS noise of a bus standing still, along the route
+const JITTER_KM = AT_STOP_KM;
+// legs a position fits this close to equally are the same street, both ways
+const OVERLAP_KM = 0.05;
 
 export type ChainStop = {
   stopId: number;
@@ -99,11 +103,49 @@ export function project(
   return projectRange(chain, lat, lon, start, segments - 1);
 }
 
+// Where the bus went from `from`: of the legs ahead the new position fits
+// about equally well, the nearest one forward. A bus coming back along the
+// street it went out on turns at the far end instead of reversing.
+export function advance(
+  chain: Chain,
+  from: Projection,
+  lat: number,
+  lon: number,
+): Projection | null {
+  const best = project(chain, lat, lon, from.segIdx);
+  if (!best) return null;
+  const last = Math.max(
+    best.segIdx,
+    Math.min(chain.stops.length - 2, from.segIdx + 9),
+  );
+  let forward: Projection | null = null;
+  for (let i = from.segIdx; i <= last; i++) {
+    const fit = projectRange(chain, lat, lon, i, i);
+    if (
+      fit.offKm <= best.offKm + OVERLAP_KM &&
+      fit.progressKm >= from.progressKm - JITTER_KM &&
+      (!forward || fit.progressKm < forward.progressKm)
+    ) {
+      forward = fit;
+    }
+  }
+  return forward ?? best;
+}
+
 export type RunProgress = {
   passedIdx?: number;
   passedAt?: number;
   prediction?: { stopIdx: number; madeAt: number };
+  fixAt?: number;
 };
+
+// the latest position a run was learned from
+export const lastFixAt = ({ passedAt, prediction, fixAt }: RunProgress) =>
+  Math.max(
+    passedAt ?? -Infinity,
+    prediction?.madeAt ?? -Infinity,
+    fixAt ?? -Infinity,
+  );
 
 // What a stored run still says about a bus fixed at `at` on `tripId`:
 // nothing once it changed trip, finished the run, or went untracked.
@@ -112,14 +154,13 @@ export function currentRun<P extends RunProgress>(
   tripId: string,
   chain: Chain,
   at: number,
-): Pick<P, keyof RunProgress> {
+): Pick<P, "passedIdx" | "passedAt" | "prediction"> {
   if (!stored || stored.tripId !== tripId) return {};
   const { passedIdx, passedAt, prediction } = stored;
-  const lastAt = Math.max(
-    passedAt ?? -Infinity,
-    prediction?.madeAt ?? -Infinity,
-  );
-  if (passedIdx === chain.stops.length - 1 || at - lastAt > RUN_GAP_MS) {
+  if (
+    passedIdx === chain.stops.length - 1 ||
+    at - lastFixAt(stored) > RUN_GAP_MS
+  ) {
     return {};
   }
   return { passedIdx, passedAt, prediction };

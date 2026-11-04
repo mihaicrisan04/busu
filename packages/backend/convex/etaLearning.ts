@@ -10,12 +10,14 @@ import {
 import {
   ALL_HOURS,
   addSample,
+  advance,
   currentRun,
+  lastFixAt,
   locate,
   MIN_SAMPLES,
   OFF_ROUTE_KM,
   predictSeconds,
-  project,
+  RUN_GAP_MS,
   segmentSamples,
   stopPasses,
 } from "./etaModel";
@@ -34,6 +36,9 @@ import {
 // stop: enough for accuracy stats, few writes
 const PREDICTION_RATE = 0.2;
 const PREDICTION_MAX_STOPS_AHEAD = 12;
+// a bus seen but not passing stops is written down this often, so a long
+// layover in sight doesn't read as lost track
+const FIX_REFRESH_MS = RUN_GAP_MS / 2;
 
 const DAY_MS = 24 * 60 * 60_000;
 const KEEP_ERRORS_MS = 14 * DAY_MS;
@@ -129,12 +134,18 @@ async function learnMoves(ctx: MutationCtx, moves: Move[], now: number) {
   let samples = 0;
   let resolved = 0;
   let progressWritten = 0;
+  let outOfOrder = 0;
 
   for (const move of moves) {
+    const stored = progressByLabel.get(move.label);
+    // learn jobs of consecutive syncs can run in either order
+    if (stored && move.from.at < lastFixAt(stored)) {
+      outOfOrder++;
+      continue;
+    }
     const model = await tripModel(ctx, move.tripId, network);
     if (!model) continue;
     const { chain } = model;
-    const stored = progressByLabel.get(move.label);
     let state = currentRun(stored, move.tripId, chain, move.from.at);
     const located = locate(
       chain,
@@ -145,7 +156,7 @@ async function learnMoves(ctx: MutationCtx, moves: Move[], now: number) {
     if (!located) continue;
     if (located.restarted) state = {};
     const from = located.position;
-    const to = project(chain, move.to.lat, move.to.lon, from.segIdx);
+    const to = advance(chain, from, move.to.lat, move.to.lon);
     if (!to || to.offKm > OFF_ROUTE_KM) continue;
 
     for (const pass of stopPasses(
@@ -210,7 +221,8 @@ async function learnMoves(ctx: MutationCtx, moves: Move[], now: number) {
       }
     }
 
-    if (await saveProgress(ctx, stored, { ...move, ...state }, now)) {
+    const next = { ...move, ...state, fixAt: move.to.at };
+    if (await saveProgress(ctx, stored, next, now)) {
       progressWritten++;
     }
   }
@@ -220,19 +232,21 @@ async function learnMoves(ctx: MutationCtx, moves: Move[], now: number) {
     resolved,
     segmentsWritten: await store.flush(),
     progressWritten,
+    outOfOrder,
   };
 }
 
 type ProgressState = Pick<
   Doc<"etaProgress">,
   "label" | "tripId" | "passedIdx" | "passedAt" | "prediction"
->;
+> & { fixAt: number };
 
-// written only when a stop was passed or a prediction changed, not per fix
+// written when a stop was passed, a prediction changed, or the bus has been
+// in sight long enough since the last write; not per fix
 async function saveProgress(
   ctx: MutationCtx,
   stored: Doc<"etaProgress"> | undefined,
-  { label, tripId, passedIdx, passedAt, prediction }: ProgressState,
+  { label, tripId, passedIdx, passedAt, prediction, fixAt }: ProgressState,
   now: number,
 ) {
   const next = {
@@ -241,6 +255,7 @@ async function saveProgress(
     passedIdx,
     passedAt,
     prediction,
+    fixAt,
     updatedAt: now,
   };
   if (!stored) {
@@ -253,7 +268,8 @@ async function saveProgress(
     stored.passedIdx === passedIdx &&
     stored.passedAt === passedAt &&
     stored.prediction?.stopIdx === prediction?.stopIdx &&
-    stored.prediction?.madeAt === prediction?.madeAt;
+    stored.prediction?.madeAt === prediction?.madeAt &&
+    fixAt - lastFixAt(stored) < FIX_REFRESH_MS;
   if (!unchanged) await ctx.db.replace(stored._id, next);
   return !unchanged;
 }
