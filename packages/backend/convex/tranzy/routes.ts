@@ -13,7 +13,7 @@ export const fetchRoutes = internalAction({
     async (ctx, { startedAt }): Promise<SyncResult> => {
       const routes = mapFeed(
         "routes",
-        await tranzyFetch({ endpoint: "routes", ...STATIC_FETCH }),
+        await tranzyFetch({ ctx, endpoint: "routes", ...STATIC_FETCH }),
         (r) => ({
           route_id: int(r.route_id, "route_id"),
           agency_id: int(r.agency_id, "agency_id"),

@@ -1,6 +1,25 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { dayKindValidator } from "./calendar";
+import { etaSourceValidator } from "./etaModel";
 import { syncOutcomeValidator } from "./validators/syncOutcome";
+
+// a stop a run passed: its index in the trip's stop chain and the seconds
+// since the run's first pass
+const passValidator = v.object({ i: v.number(), t: v.number() });
+
+// a push-updated Live Activity, whatever it follows
+const liveActivityFields = {
+  platform: v.literal("ios"),
+  pushToken: v.string(),
+  stopId: v.number(),
+  expiresAt: v.number(),
+  lastSentHash: v.optional(v.string()),
+  lastSentAt: v.optional(v.number()),
+  leaseId: v.optional(v.string()),
+  leaseUntil: v.optional(v.number()),
+  endingSince: v.optional(v.number()),
+};
 
 // GTFS-shaped transit data synced from the Tranzy API.
 // Ported from crud-project-mihaicrisan04 (history: .claude/docs/shipped/port-transit-backend.md).
@@ -138,6 +157,126 @@ export default defineSchema({
     activatedAt: v.optional(v.number()),
   }),
 
+  // Learned travel time between consecutive stops of a shape (etaLearning.ts):
+  // per hour bucket (etaModel.hourBucket) and once across all hours (-1)
+  segmentStats: defineTable({
+    routeId: v.number(),
+    shapeId: v.string(),
+    fromStopId: v.number(),
+    toStopId: v.number(),
+    bucket: v.number(),
+    seconds: v.number(),
+    samples: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_shape_bucket", ["shapeId", "bucket"])
+    .index("by_updated", ["updatedAt"]),
+
+  // per vehicle (fleet label): the last stop it was seen passing on its trip,
+  // and at most one pending prediction checked when it passes that stop
+  etaProgress: defineTable({
+    label: v.string(),
+    tripId: v.string(),
+    passedIdx: v.optional(v.number()),
+    passedAt: v.optional(v.number()),
+    prediction: v.optional(
+      v.object({
+        stopIdx: v.number(),
+        madeAt: v.number(),
+        arrivesAt: v.number(),
+        source: etaSourceValidator,
+      }),
+    ),
+    // the farthest the run got, kept while the bus is back from it near a
+    // stop: it may be turning around there
+    reached: v.optional(v.object({ progressKm: v.number(), at: v.number() })),
+    // the latest position learned from: older moves are already stale
+    fixAt: v.optional(v.number()),
+    // the stops this run passed so far, written to tripRuns when it ends
+    run: v.optional(
+      v.object({
+        startedAt: v.number(),
+        routeId: v.number(),
+        shapeId: v.string(),
+        passes: v.array(passValidator),
+      }),
+    ),
+    updatedAt: v.number(),
+  })
+    .index("by_label", ["label"])
+    .index("by_updated", ["updatedAt"]),
+
+  // a resolved prediction: predicted vs observed pass, for etaAccuracy
+  etaErrors: defineTable({
+    source: etaSourceValidator,
+    horizonSeconds: v.number(),
+    errorSeconds: v.number(), // observed − predicted
+    at: v.number(),
+    routeId: v.optional(v.number()),
+    stopId: v.optional(v.number()),
+    // the predicted arrival's service day and half-hour (calendar.slotOf)
+    serviceDate: v.optional(v.string()),
+    slot: v.optional(v.number()),
+  })
+    .index("by_at", ["at"])
+    .index("by_date", ["serviceDate"]),
+
+  // a service day's prediction accuracy (etaAccuracy.ts), kept for months
+  // while raw etaErrors go after 14 days
+  etaAccuracyDaily: defineTable({
+    serviceDate: v.string(),
+    dayKind: dayKindValidator,
+    source: etaSourceValidator,
+    horizon: v.string(),
+    samples: v.number(),
+    maeSeconds: v.number(),
+    p80Seconds: v.number(),
+    biasSeconds: v.number(),
+  }).index("by_date", ["serviceDate"]),
+
+  // one finished vehicle run (tripRuns.ts): when it passed each stop. A run
+  // belongs to the service day it started in; `scheduledDeparture` is the
+  // ctpcj.ro departure it was matched to, when it was seen leaving its first
+  // stop
+  tripRuns: defineTable({
+    serviceDate: v.string(),
+    dayKind: dayKindValidator,
+    routeId: v.number(),
+    shapeId: v.string(),
+    tripId: v.string(),
+    label: v.string(),
+    startedAt: v.number(),
+    scheduledDeparture: v.optional(v.number()),
+    passes: v.array(passValidator),
+  }).index("by_shape_date", ["shapeId", "serviceDate"]),
+
+  // push-updated Live Activities (liveActivities.ts); deleted when they end.
+  // A push is claimed with a lease before it's sent; an end is retried from
+  // its first claim (`endingSince`) until a deadline, then deleted.
+  liveActivities: defineTable(
+    v.union(
+      v.object({
+        kind: v.literal("station"),
+        ...liveActivityFields,
+      }),
+      v.object({
+        kind: v.literal("bus"),
+        vehicleId: v.string(),
+        ...liveActivityFields,
+      }),
+    ),
+  )
+    .index("by_expires", ["expiresAt"])
+    .index("by_token", ["pushToken"])
+    .index("by_stop", ["stopId"]),
+
+  // singleton: the APNs provider token (apns.ts), reused for ~50 minutes
+  apnsTokens: defineTable({
+    keyId: v.string(),
+    jwt: v.string(),
+    issuedAt: v.number(),
+  }),
+
   // one row per sync job: the outcome of its latest run (see syncHealth.ts)
   syncHealth: defineTable({
     job: v.string(),
@@ -160,6 +299,16 @@ export default defineSchema({
     incidentFingerprint: v.optional(v.array(v.string())),
     lastNotifiedAt: v.optional(v.number()),
   }).index("by_job", ["job"]),
+
+  // Tranzy requests per service day (tranzy/usage.ts) and how far the
+  // always-on syncs were throttled to stay in budget
+  tranzyUsage: defineTable({
+    serviceDate: v.string(),
+    requests: v.number(),
+    throttle: v.optional(
+      v.union(v.literal("full"), v.literal("slow"), v.literal("off")),
+    ),
+  }).index("by_date", ["serviceDate"]),
 
   // landing page email waitlist (apps/landing); missing platform = "ios"
   waitlist: defineTable({

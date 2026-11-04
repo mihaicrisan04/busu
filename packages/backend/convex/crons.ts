@@ -1,16 +1,22 @@
 import { cronJobs } from "convex/server";
 import { internal } from "./_generated/api";
-import { STATIC_JOBS } from "./syncSchedules";
+import {
+  STATIC_JOBS,
+  TRIPS_EVERY_SECONDS,
+  VEHICLES_EVERY_SECONDS,
+} from "./syncSchedules";
 
 // Intervals are bounded by the Tranzy quota of 5000 requests/day per key, not
 // by what the UI could use: vehicles at 20s alone is 4320/day. The realtime
-// jobs skip the fetch while no client is active (see activity.ts).
+// jobs skip the fetch while no client is active, except through service hours
+// on a deployment that collects always, within a daily request budget (see
+// activity.ts and tranzy/usage.ts).
 const crons = cronJobs();
 const scheduled = { scheduled: true };
 
 crons.interval(
   "sync-vehicles",
-  { seconds: 20 },
+  { seconds: VEHICLES_EVERY_SECONDS },
   internal.tranzy.vehicles.fetchVehicles,
   scheduled,
 );
@@ -18,7 +24,7 @@ crons.interval(
 // vehicle appearing in arrivals, so vehicle cadence here would buy nothing
 crons.interval(
   "sync-trips",
-  { minutes: 5 },
+  { seconds: TRIPS_EVERY_SECONDS },
   internal.tranzy.trips.fetchTrips,
   scheduled,
 );
@@ -67,5 +73,17 @@ crons.interval(
   internal.realtimeHealth.check,
   scheduled,
 );
+
+// ends Live Activities at expiry even while the vehicles sync is idle; the
+// sync pushes their updates on its own ticks
+crons.interval(
+  "live-activities",
+  { minutes: 1 },
+  internal.liveActivities.push,
+  {},
+);
+crons.cron("eta-cleanup", "30 2 * * *", internal.etaLearning.cleanup, {});
+// 03:15 or 04:15 in Cluj, after the service day it rolls up has ended
+crons.cron("eta-accuracy", "15 1 * * *", internal.etaAccuracy.rollupDay, {});
 
 export default crons;

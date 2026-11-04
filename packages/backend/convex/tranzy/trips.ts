@@ -18,7 +18,7 @@ export const fetchTrips = internalAction({
     async (ctx, { startedAt }): Promise<SyncResult> => {
       const trips = mapFeed(
         "trips",
-        await tranzyFetch({ endpoint: "trips", ...TRIPS_FETCH }),
+        await tranzyFetch({ ctx, endpoint: "trips", ...TRIPS_FETCH }),
         (t) => ({
           route_id: int(t.route_id, "route_id"),
           trip_id: str(t.trip_id, "trip_id"),

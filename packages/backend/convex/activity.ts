@@ -1,38 +1,71 @@
-import { internalQuery, mutation } from "./_generated/server";
+import { internalQuery, type MutationCtx, mutation } from "./_generated/server";
+import { inServiceHours } from "./calendar";
+import { hasLiveActivities } from "./liveActivities";
+import { healthRow } from "./syncHealth";
 
 // how long after the last heartbeat the realtime sync jobs keep fetching
 export const CLIENT_IDLE_MS = 5 * 60_000;
+
+// vehicles sync every 20s while anyone is active; older than this, positions
+// are from before the sync went idle
+const POSITIONS_STALE_MS = 60_000;
+
+async function recordHeartbeat(ctx: MutationCtx, now: number) {
+  const existing = await ctx.db.query("clientActivity").first();
+  if (!existing) {
+    await ctx.db.insert("clientActivity", {
+      lastSeenAt: now,
+      activatedAt: now,
+    });
+    return;
+  }
+  const wasIdle = now - existing.lastSeenAt >= CLIENT_IDLE_MS;
+  await ctx.db.patch(existing._id, {
+    lastSeenAt: now,
+    activatedAt: wasIdle ? now : (existing.activatedAt ?? existing.lastSeenAt),
+  });
+}
 
 // clients call this on app-foreground and every ~60s while active
 export const heartbeat = mutation({
   args: {},
   handler: async (ctx): Promise<null> => {
-    const now = Date.now();
-    const existing = await ctx.db.query("clientActivity").first();
-    if (!existing) {
-      await ctx.db.insert("clientActivity", {
-        lastSeenAt: now,
-        activatedAt: now,
-      });
-      return null;
-    }
-    const wasIdle = now - existing.lastSeenAt >= CLIENT_IDLE_MS;
-    await ctx.db.patch(existing._id, {
-      lastSeenAt: now,
-      activatedAt: wasIdle
-        ? now
-        : (existing.activatedAt ?? existing.lastSeenAt),
-    });
+    await recordHeartbeat(ctx, Date.now());
     return null;
   },
 });
 
+// A heartbeat that also says whether positions were stale, so a widget knows
+// to wait one sync tick before reading arrivals.
+export const wake = mutation({
+  args: {},
+  handler: async (ctx): Promise<{ wasIdle: boolean }> => {
+    const now = Date.now();
+    const vehicles = await healthRow(ctx, "sync-vehicles");
+    const lastAcceptedAt = vehicles?.lastAcceptedAt;
+    await recordHeartbeat(ctx, now);
+    return {
+      wasIdle:
+        lastAcceptedAt === undefined ||
+        now - lastAcceptedAt > POSITIONS_STALE_MS,
+    };
+  },
+});
+
+// A deployment collecting trip history (env ETA_COLLECT_ALWAYS=1) runs the
+// realtime jobs all through service hours, client or not.
+export const collectsAlways = (now: number) =>
+  process.env.ETA_COLLECT_ALWAYS === "1" && inServiceHours(now);
+
+// Live Activities count as clients: their pushes need the vehicles sync.
 export const isClientActive = internalQuery({
   args: {},
   handler: async (ctx): Promise<boolean> => {
+    const now = Date.now();
     const activity = await ctx.db.query("clientActivity").first();
     return (
-      activity !== null && Date.now() - activity.lastSeenAt < CLIENT_IDLE_MS
+      (activity !== null && now - activity.lastSeenAt < CLIENT_IDLE_MS) ||
+      (await hasLiveActivities(ctx, now))
     );
   },
 });
