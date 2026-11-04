@@ -210,22 +210,47 @@ final class LiveActivityController {
     /// The station's live buses over its day's timetable, by the station
     /// widget's rules, sent on whenever what the activity shows would change.
     /// The backend re-sends the buses on every sync tick, so a bus that's due
-    /// or gone is redrawn within one.
+    /// or gone is redrawn within one. The timetable doesn't hold the buses up.
     private static func updateWatch(_ activity: Activity<StationWatchAttributes>) async {
+        let board = WatchedBoard(activity)
         let stopId = activity.attributes.stopId
-        let passes = await dayPasses(stopId: stopId)
-        var current = activity.content.state
-        await subscribeArrivals(stopId: stopId, as: StationFeed.LiveRow.self, failure: "watch.arrivals") { rows in
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { @MainActor in
+                board.passes = await dayPasses(stopId: stopId)
+                await board.redraw()
+            }
+            group.addTask { @MainActor in
+                await subscribeArrivals(stopId: stopId, as: StationFeed.LiveRow.self, failure: "watch.arrivals") { rows in
+                    let now = Date()
+                    board.live = rows.map { $0.arrival(fetchedAt: now) }
+                    await board.redraw()
+                    return true
+                }
+            }
+        }
+    }
+
+    /// A watched station's latest buses and passes, and what its activity shows.
+    @MainActor
+    private final class WatchedBoard {
+        let activity: Activity<StationWatchAttributes>
+        var live: [StationCountdown.Arrival] = []
+        var passes: [StationCountdown.Pass] = []
+        private var current: StationWatchAttributes.ContentState
+
+        init(_ activity: Activity<StationWatchAttributes>) {
+            self.activity = activity
+            current = activity.content.state
+        }
+
+        func redraw() async {
             let now = Date()
-            let live = rows.map { $0.arrival(fetchedAt: now) }
             let state = StationWatchAttributes.ContentState(
                 StationCountdown.rows(live: live, scheduled: passes, at: now, countsDown: true), at: now
             )
-            if state.shown(at: now) != current.shown(at: now) || isDue(current.updatedAt, at: now) {
-                current = state
-                await activity.update(content(state))
-            }
-            return true
+            guard state.shown(at: now) != current.shown(at: now) || isDue(current.updatedAt, at: now) else { return }
+            current = state
+            await activity.update(content(state))
         }
     }
 
@@ -257,17 +282,28 @@ final class LiveActivityController {
     }
 
     /// The station's whole day of passes, read once: a watch lasts half an hour.
-    /// Without them the activity still shows live buses.
+    /// A failed read retries with the feed's backoff; meanwhile the activity
+    /// shows live buses alone.
     private static func dayPasses(stopId: Int) async -> [StationCountdown.Pass] {
-        let args: [String: ConvexEncodable?] = ["stopId": Double(stopId), "now": Date().timeIntervalSince1970 * 1000]
-        do {
-            for try await rows in ConvexService.shared.client
-                .subscribe(to: "queries:stopDayTimetable", with: args, yielding: [StationFeed.DayRow].self)
-                .values {
-                return rows.flatMap(\.stationPasses)
+        var retry = Resubscribe()
+        while !Task.isCancelled {
+            let args: [String: ConvexEncodable?] = ["stopId": Double(stopId), "now": Date().timeIntervalSince1970 * 1000]
+            do {
+                for try await rows in ConvexService.shared.client
+                    .subscribe(to: "queries:stopDayTimetable", with: args, yielding: [StationFeed.DayRow].self)
+                    .values {
+                    return rows.flatMap(\.stationPasses)
+                }
+            } catch {
+                if retry.failed() {
+                    Telemetry.report(error, "watch.timetable")
+                }
             }
-        } catch {
-            Telemetry.report(error, "watch.timetable")
+            if Task.isCancelled {
+                break
+            }
+            try? await Task.sleep(for: retry.delay)
+            retry.waited()
         }
         return []
     }
