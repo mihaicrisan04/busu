@@ -61,7 +61,7 @@ class LiveWatchService : Service() {
         ServiceCompat.startForeground(
             this,
             LiveNotification.ID,
-            LiveNotification.build(this, watch, checkNotNull(LiveContent.of(this, watch, LiveFrame.initial(watch)))),
+            LiveNotification.build(this, watch, checkNotNull(LiveContent.of(resources, watch, LiveFrame.initial(watch)))),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
         )
         LiveWatches.shown(watch)
@@ -108,7 +108,7 @@ class LiveWatchService : Service() {
             val restart = if (watch is LiveWatch.Station) restartIntent(this, watch) else null
             notifyIfAllowed(LiveNotification.ENDED_ID, LiveNotification.ended(this, watch, text, restart))
         } else {
-            val content = LiveContent.of(this, watch, frame) ?: return
+            val content = LiveContent.of(resources, watch, frame) ?: return
             notifyIfAllowed(LiveNotification.ID, LiveNotification.build(this, watch, content))
         }
     }

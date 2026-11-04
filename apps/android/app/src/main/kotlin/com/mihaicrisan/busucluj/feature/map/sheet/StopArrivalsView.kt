@@ -67,6 +67,7 @@ import com.mihaicrisan.busucluj.feature.status.AsleepStatus
 import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.NoArrivalsStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
+import com.mihaicrisan.busucluj.station.StationTimes
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -188,8 +189,9 @@ private fun StopArrival.followed(stopId: Int, stopName: String) =
 /**
  * One line+direction at a station, board-style: the coloured line number and
  * where it's headed, then on the right the next bus big in the line colour with
- * the one after small beneath, or the next scheduled pass as a grey clock time,
- * "~" unless it's the published departure.
+ * the one after small beneath, minutes while fresh and "~22:58" as it ages, or
+ * the next scheduled pass as a grey clock time, "~" unless it's the published
+ * departure.
  * A live row moves to its bus; touching and holding it offers to follow that
  * bus, or to stop following it, marked with a bell.
  */
@@ -206,7 +208,6 @@ private fun StationLineRow(
     var menu by remember { mutableStateOf(false) }
     val followLabel = stringResource(if (isFollowed) R.string.live_stop_following else R.string.live_follow)
     val arrival = line.arrival
-    val pass = line.scheduled
     Box {
         Row(
             modifier = Modifier
@@ -255,13 +256,13 @@ private fun StationLineRow(
                     modifier = Modifier.size(16.dp),
                 )
             }
-            when {
-                arrival != null -> Column(horizontalAlignment = Alignment.End) {
-                    RollingText(shortMinutes(arrival.etaMinutes)) {
+            if (arrival != null) {
+                Column(horizontalAlignment = Alignment.End) {
+                    RollingText(stationRowTime(line.time)) {
                         Text(text = it, color = color, style = lineNumberStyle(20.sp))
                     }
                     line.following?.let { following ->
-                        RollingText(shortMinutes(following.etaMinutes)) {
+                        RollingText(stationRowTime(following)) {
                             Text(
                                 text = it,
                                 style = MaterialTheme.typography.labelMedium,
@@ -271,9 +272,9 @@ private fun StationLineRow(
                         }
                     }
                 }
-
-                pass != null -> Text(
-                    text = passTime(pass),
+            } else {
+                Text(
+                    text = stationRowTime(line.time),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -302,22 +303,25 @@ private fun StationLineRow(
 
 @Composable
 private fun StationLine.accessibilityText(): String {
-    val arrival = arrival ?: return stringResource(
-        if (scheduled?.exact == true) R.string.sheet_line_scheduled_description else R.string.sheet_line_scheduled_approximate_description,
-        routeShortName,
-        headsign,
-        scheduled?.time.orEmpty(),
-    )
-    val next = stringResource(R.string.sheet_arrival_content_description, routeShortName, headsign, spokenMinutes(arrival.etaMinutes))
+    if (arrival == null) {
+        return stringResource(
+            if (time.isApproximate) R.string.sheet_line_scheduled_approximate_description else R.string.sheet_line_scheduled_description,
+            routeShortName,
+            headsign,
+            StationTimes.clockTime(time.at),
+        )
+    }
+    val next = stringResource(R.string.sheet_arrival_content_description, routeShortName, headsign, spokenTime(time))
     val following = following ?: return next
-    return next + ", " + stringResource(R.string.sheet_line_then, spokenMinutes(following.etaMinutes))
+    return next + ", " + stringResource(R.string.sheet_line_then, spokenTime(following))
 }
 
+/** A live bus as TalkBack says it: "6 minutes" while fresh, "at about 22:58" once it ages. */
 @Composable
-private fun spokenMinutes(minutes: Int): String = if (minutes <= 0) {
-    stringResource(R.string.sheet_arriving_now)
-} else {
-    pluralStringResource(R.plurals.sheet_minutes_accessibility, minutes, minutes)
+private fun spokenTime(time: StationTimes.Time): String = when {
+    time !is StationTimes.Time.Minutes -> stringResource(R.string.sheet_at_about, StationTimes.clockTime(time.at))
+    time.minutes <= 0 -> stringResource(R.string.sheet_arriving_now)
+    else -> pluralStringResource(R.plurals.sheet_minutes_accessibility, time.minutes, time.minutes)
 }
 
 @PreviewLightDark

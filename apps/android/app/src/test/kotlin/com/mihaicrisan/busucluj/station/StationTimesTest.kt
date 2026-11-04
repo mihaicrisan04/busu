@@ -1,6 +1,7 @@
 package com.mihaicrisan.busucluj.station
 
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
+import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
 import com.mihaicrisan.busucluj.station.StationTimes.Time
 import java.time.Instant
 import java.time.ZoneId
@@ -100,6 +101,35 @@ class StationTimesTest {
         assertEquals(exact, Json.decodeFromString<StationTimes.Timetable>(Json.encodeToString(exact)))
     }
 
+    @Test
+    fun aLinesDirectionsStayApartAndTheSoonestPassSetsExact() {
+        // the line starts here one way (exact) and passes through the other way
+        val timetable = listOf(scheduled("25", 4.0, 20.0), scheduled("25", 2.0, 10.0, exact = true))
+        assertEquals(listOf("25 20:52 timetable"), rows(emptyList(), timetable, after = 0.0))
+        assertEquals(listOf("25 ~20:54 timetable"), rows(emptyList(), timetable, after = 2.5))
+        assertEquals(listOf("25 21:00 timetable"), rows(emptyList(), timetable, after = 4.5))
+    }
+
+    @Test
+    fun aDayTimetableKeepsEachDirectionWithItsOwnExact() {
+        val directions = listOf(
+            StopDayLine("25", routeType = 3, directionId = 0, headsign = "Unirii", passes = listOf(at(4.0).toEpochMilli().toDouble())),
+            StopDayLine("25", routeType = 3, directionId = 1, headsign = "Mănăștur", passes = listOf(at(2.0).toEpochMilli().toDouble()), exact = true),
+        )
+        assertEquals(
+            listOf(scheduled("25", 4.0), scheduled("25", 2.0, exact = true)),
+            directions.map(StationTimes.Scheduled::of),
+        )
+    }
+
+    @Test
+    fun onlyAnAgingBusOrAnInexactPassReadsApproximate() {
+        assertFalse(Time.Minutes(4, fetched).isApproximate)
+        assertTrue(Time.Estimated(fetched).isApproximate)
+        assertTrue(Time.Scheduled(fetched, exact = false).isApproximate)
+        assertFalse(Time.Scheduled(fetched, exact = true).isApproximate)
+    }
+
     private fun arrival(etaMinutes: Int, positionAt: Instant) = StopArrival(
         vehicleId = "v1", routeId = 25, routeShortName = "25", routeType = 3, tripId = "25_0",
         headsign = "Unirii", etaMinutes = etaMinutes, stopsAway = 2, positionAt = positionAt.toEpochMilli().toDouble(),
@@ -145,6 +175,9 @@ class StationTimesTest {
         val nextOnly = StationTimes.Timetable(listOf(scheduled("25", 2.0)), fetched.toEpochMilli())
         assertFalse(StationTimes.isTimetableDue(nextOnly, at(4.0), zone))
         assertTrue(StationTimes.isTimetableDue(nextOnly, at(5.0), zone))
+        // a line runs out only once every direction has
+        val oneWayDone = StationTimes.Timetable(listOf(scheduled("25", 2.0), scheduled("25", 30.0)), fetched.toEpochMilli())
+        assertFalse(StationTimes.isTimetableDue(oneWayDone, at(10.0), zone))
     }
 
     @Test

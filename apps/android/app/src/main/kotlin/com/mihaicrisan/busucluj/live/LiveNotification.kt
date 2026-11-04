@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.res.Resources
 import androidx.core.app.NotificationCompat
 import com.mihaicrisan.busucluj.MainActivity
 import com.mihaicrisan.busucluj.R
@@ -28,49 +29,49 @@ data class LiveContent(
     val progress: LiveFrame.Progress? = null,
 ) {
     companion object {
-        fun of(context: Context, watch: LiveWatch, frame: LiveFrame): LiveContent? = when {
-            watch is LiveWatch.Station && frame is LiveFrame.Station -> station(context, watch, frame)
-            watch is LiveWatch.Bus && frame is LiveFrame.Bus -> bus(context, watch, frame)
+        fun of(resources: Resources, watch: LiveWatch, frame: LiveFrame): LiveContent? = when {
+            watch is LiveWatch.Station && frame is LiveFrame.Station -> station(resources, watch, frame)
+            watch is LiveWatch.Bus && frame is LiveFrame.Bus -> bus(resources, watch, frame)
             else -> null
         }
 
-        private fun station(context: Context, watch: LiveWatch.Station, frame: LiveFrame.Station): LiveContent {
-            val lines = frame.rows.map { context.getString(R.string.live_station_row, it.line, context.stationTime(it.time)) }
+        private fun station(resources: Resources, watch: LiveWatch.Station, frame: LiveFrame.Station): LiveContent {
+            val lines = frame.rows.map { resources.getString(R.string.live_station_row, it.line, resources.stationTime(it.time)) }
             return LiveContent(
                 title = watch.stopName,
-                text = lines.joinToString("  ·  ").ifEmpty { context.getString(R.string.live_station_empty) },
+                text = lines.joinToString("  ·  ").ifEmpty { resources.getString(R.string.live_station_empty) },
                 rows = lines,
-                chip = frame.rows.firstOrNull()?.let { context.stationTime(it.time) },
-                updated = context.updatedText(frame.updatedAt),
+                chip = frame.rows.firstOrNull()?.let { resources.stationTime(it.time) },
+                updated = resources.updatedText(frame.updatedAt),
             )
         }
 
-        private fun bus(context: Context, watch: LiveWatch.Bus, frame: LiveFrame.Bus): LiveContent {
+        private fun bus(resources: Resources, watch: LiveWatch.Bus, frame: LiveFrame.Bus): LiveContent {
             val reading = frame.reading
             val text = when (reading) {
-                Follow.Reading.Waiting -> context.getString(R.string.live_waiting)
-                Follow.Reading.Lost -> context.getString(R.string.live_bus_lost)
-                Follow.Reading.AtStation -> context.getString(R.string.live_bus_at_station, watch.stopName)
+                Follow.Reading.Waiting -> resources.getString(R.string.live_waiting)
+                Follow.Reading.Lost -> resources.getString(R.string.live_bus_lost)
+                Follow.Reading.AtStation -> resources.getString(R.string.live_bus_at_station, watch.stopName)
                 is Follow.Reading.Due -> when (val time = reading.time) {
-                    is StationTimes.Time.Minutes -> context.getString(R.string.live_bus_minutes, time.minutes, watch.stopName)
-                    else -> context.getString(R.string.live_bus_estimated, StationTimes.clockTime(time.at), watch.stopName)
+                    is StationTimes.Time.Minutes -> resources.getString(R.string.live_bus_minutes, time.minutes, watch.stopName)
+                    else -> resources.getString(R.string.live_bus_estimated, StationTimes.clockTime(time.at), watch.stopName)
                 }
             }
             return LiveContent(
-                title = context.getString(R.string.live_bus_title, watch.line, watch.headsign),
+                title = resources.getString(R.string.live_bus_title, watch.line, watch.headsign),
                 text = text,
                 rows = listOf(text),
                 chip = when (reading) {
-                    Follow.Reading.AtStation -> context.getString(R.string.sheet_now)
-                    is Follow.Reading.Due -> context.stationTime(reading.time)
+                    Follow.Reading.AtStation -> resources.getString(R.string.sheet_now)
+                    is Follow.Reading.Due -> resources.stationTime(reading.time)
                     else -> null
                 },
-                updated = context.updatedText(frame.updatedAt),
+                updated = resources.updatedText(frame.updatedAt),
                 progress = frame.progress,
             )
         }
 
-        private fun Context.updatedText(at: Instant?): String =
+        private fun Resources.updatedText(at: Instant?): String =
             at?.let { getString(R.string.station_updated_at, StationTimes.clockTime(it)) } ?: getString(R.string.live_waiting)
     }
 }

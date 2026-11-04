@@ -132,7 +132,7 @@ object StationSample {
     fun rows(now: Instant) = listOf(
         StationTimes.Row("25", routeType = 3, StationTimes.Time.Minutes(2, now.plusSeconds(120))),
         StationTimes.Row("35", routeType = 3, StationTimes.Time.Minutes(6, now.plusSeconds(360))),
-        StationTimes.Row("101", routeType = 0, StationTimes.Time.Scheduled(now.plusSeconds(840))),
+        StationTimes.Row("101", routeType = 0, StationTimes.Time.Scheduled(now.plusSeconds(840), exact = false)),
     )
 }
 
@@ -173,7 +173,7 @@ private fun WidgetCanvas.drawStation(context: Context, station: String, rows: Li
     rows.forEachIndexed { index, row ->
         val x = index * (columnWidth + gap)
         val y = bottom + text(row.line, x, bottom, columnWidth, StationLine, WidgetColors.line(row.routeType, row.line), centered = false) + 2f
-        val label = context.stationTime(row.time)
+        val label = context.resources.stationTime(row.time)
         val color = if (row.time is StationTimes.Time.Scheduled) WidgetColors.secondary else WidgetColors.primary
         if (row.time is StationTimes.Time.Minutes) {
             val textWidth = minOf(textWidth(label, StationMinutes), columnWidth - LIVE_MARK - 3f)
@@ -184,5 +184,5 @@ private fun WidgetCanvas.drawStation(context: Context, station: String, rows: Li
             text(label, x, y, columnWidth, StationMinutes, color, centered = false)
         }
     }
-    return (spoken + rows.map { context.stationRowDescription(it) }).joinToString(". ")
+    return (spoken + rows.map { context.resources.stationRowDescription(it) }).joinToString(". ")
 }

@@ -1,6 +1,7 @@
 package com.mihaicrisan.busucluj.station
 
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
+import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
 import com.mihaicrisan.busucluj.notifications.FridayTrigger
 import java.math.RoundingMode
 import java.time.Duration
@@ -12,8 +13,9 @@ import kotlinx.serialization.Serializable
 /**
  * A station's next buses, honest about how old the live data is: the timetable
  * underneath, live minutes only while they're fresh, then an estimated clock
- * time, then the timetable again. Drives the station widget and the watched
- * station on the lock screen. Twin of iOS `StationBoard`.
+ * time, then the timetable again. Drives every station surface: the sheet, the
+ * sideways board, starred stations, the widget and the watched station on the
+ * lock screen. Twin of iOS `StationCountdown`.
  */
 object StationTimes {
     /** Live minutes show only while the data is this young. */
@@ -57,12 +59,19 @@ object StationTimes {
     }
 
     /**
-     * One line's scheduled passes at the station today, in epoch milliseconds.
-     * [exact] only at the line's first stop, where they are the published
-     * departures; a timetable saved before it existed reads as approximate.
+     * One line+direction's scheduled passes at the station today, in epoch
+     * milliseconds. [exact] only at the line's first stop, where they are the
+     * published departures; a timetable saved before it existed reads as
+     * approximate. A line's directions stay apart, so a row is exact only when
+     * its own pass is.
      */
     @Serializable
-    data class Scheduled(val line: String, val routeType: Int, val passesMillis: List<Long>, val exact: Boolean = false)
+    data class Scheduled(val line: String, val routeType: Int, val passesMillis: List<Long>, val exact: Boolean = false) {
+        companion object {
+            fun of(direction: StopDayLine) =
+                Scheduled(direction.routeShortName, direction.routeType, direction.passes.map(Double::toLong), direction.exact)
+        }
+    }
 
     /** A station's scheduled passes and when they were saved. */
     @Serializable
@@ -71,6 +80,9 @@ object StationTimes {
     sealed interface Time {
         val at: Instant
 
+        /** Read with a "~": an aging bus, or a pass that adds an estimated ride to the published departure. */
+        val isApproximate: Boolean get() = this is Estimated || this is Scheduled && !exact
+
         /** Fresh live data: minutes to go. */
         data class Minutes(val minutes: Int, override val at: Instant) : Time
 
@@ -78,12 +90,12 @@ object StationTimes {
         data class Estimated(override val at: Instant) : Time
 
         /** From the timetable: "22:58" when it's the published departure, else "~22:58". */
-        data class Scheduled(override val at: Instant, val exact: Boolean = false) : Time
+        data class Scheduled(override val at: Instant, val exact: Boolean) : Time
     }
 
     data class Row(val line: String, val routeType: Int, val time: Time)
 
-    /** The soonest [limit] lines at [now], one row each: a live bus when one is still trustworthy, else the line's next pass. */
+    /** The soonest [limit] lines at [now], one row each: a live bus when one is still trustworthy, else the line's soonest pass in any direction. */
     fun rows(live: List<Live>, scheduled: List<Scheduled>, now: Instant, limit: Int = 3): List<Row> {
         val liveRows = live
             .mapNotNull { bus -> liveTime(bus, now)?.let { Row(bus.line, bus.routeType, it) } }
@@ -93,6 +105,7 @@ object StationTimes {
         val scheduledRows = scheduled
             .filter { it.line !in liveLines }
             .mapNotNull { line -> nextPass(line, now)?.let { Row(line.line, line.routeType, Time.Scheduled(it, line.exact)) } }
+            .sortedBy { it.time.at }
             .distinctBy { it.line }
         return (liveRows + scheduledRows)
             .sortedWith(compareBy<Row>({ it.time.at }, { it.line }))
@@ -127,12 +140,13 @@ object StationTimes {
         return (liveChanges + passChanges).filter { it.isAfter(now) }.minOrNull()
     }
 
-    /** True when the saved timetable is missing, from another day in Cluj, or has a line with no pass left. */
+    /** True when the saved timetable is missing, from another day in Cluj, or has a line with no pass left in any direction. */
     fun isTimetableDue(saved: Timetable?, now: Instant, zone: ZoneId = FridayTrigger.zone): Boolean {
         saved ?: return true
         val savedAt = Instant.ofEpochMilli(saved.savedAtMillis)
         if (savedAt.atZone(zone).toLocalDate() != now.atZone(zone).toLocalDate()) return true
-        val exhausted = saved.lines.isEmpty() || saved.lines.any { nextPass(it, now) == null }
+        val exhausted = saved.lines.isEmpty() ||
+            saved.lines.groupBy { it.line }.values.any { directions -> directions.all { nextPass(it, now) == null } }
         return exhausted && Duration.between(savedAt, now) >= EXHAUSTED_RETRY
     }
 
