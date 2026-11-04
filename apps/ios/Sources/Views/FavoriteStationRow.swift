@@ -36,7 +36,8 @@ struct FavoriteStationRow: View {
                         if let next {
                             BoardCountdown(
                                 minutes: next.minutesAway,
-                                color: next.arrival == nil ? .secondary : next.color
+                                color: next.arrival == nil ? .secondary : next.color,
+                                approximate: next.scheduled.map { !$0.exact } ?? false
                             )
                         } else if !model.hasLoaded, !repository.isOffline {
                             SkeletonBlock(cornerRadius: 8).frame(width: 36, height: 34)

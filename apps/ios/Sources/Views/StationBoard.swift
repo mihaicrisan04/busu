@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A station's lines as a departure board, for a phone turned sideways: the
 /// station and the clock on top, then one row per line+direction with minutes
-/// to the next bus, or the scheduled clock time when none is out. Always dark,
+/// to the next bus, or the scheduled clock time ("~22:58" unless it's the
+/// published departure) when none is out. Always dark,
 /// big rounded type, nothing else.
 struct StationBoard: View {
     let title: String
@@ -82,7 +83,7 @@ private struct StationBoardRow: View {
                 .fontWeight(.heavy)
                 .rollingMinutes(arrival.etaMinutes)
         } else if let pass = line.scheduled {
-            Text(pass.time)
+            TimeText(pass.time, approximate: !pass.exact)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         }

@@ -318,6 +318,17 @@
         }
       }
     },
+    "about %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aproximativ %@"
+          }
+        }
+      }
+    },
     "Add favourite" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1002,6 +1013,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linia %1$@ spre %2$@, după orar la %3$@"
+          }
+        }
+      }
+    },
+    "Line %@ to %@, scheduled at about %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linia %1$@ spre %2$@, după orar la aproximativ %3$@"
           }
         }
       }

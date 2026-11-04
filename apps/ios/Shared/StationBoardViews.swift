@@ -100,7 +100,8 @@ struct StationTimeText: View {
 }
 
 /// When a row's bus comes: minutes ("now" at zero), a system countdown that
-/// stops at zero, "~22:58" for an aging estimate, or the scheduled time in grey.
+/// stops at zero, "~22:58" for an aging estimate, or the scheduled time in grey,
+/// with a "~" too unless it's the line's published departure.
 struct WhenText: View {
     let when: StationCountdown.When
 
@@ -113,9 +114,9 @@ struct WhenText: View {
             case let .countdown(arrival):
                 countdown(to: arrival)
             case let .estimated(date):
-                Text(verbatim: "~\(CityClock.string(date))")
-            case let .scheduled(date):
-                Text(verbatim: CityClock.string(date))
+                TimeText(CityClock.string(date), approximate: true)
+            case let .scheduled(date, exact):
+                TimeText(CityClock.string(date), approximate: !exact)
                     .foregroundStyle(.secondary)
             }
         }
@@ -134,6 +135,27 @@ struct WhenText: View {
             maxPrecision: .seconds(60)
         ))
         .contentTransition(.numericText())
+    }
+}
+
+/// When a bus comes, as a clock time or minutes: "~22:58" or "~5" when it's
+/// only roughly then, which VoiceOver reads as "about 22:58".
+struct TimeText: View {
+    let time: String
+    let approximate: Bool
+
+    init(_ time: String, approximate: Bool) {
+        self.time = time
+        self.approximate = approximate
+    }
+
+    var body: some View {
+        if approximate {
+            Text(verbatim: "~\(time)")
+                .accessibilityLabel(Text("about \(time)"))
+        } else {
+            Text(verbatim: time)
+        }
     }
 }
 

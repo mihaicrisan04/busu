@@ -14,11 +14,14 @@ enum StationCountdown {
         let seenAt: Date
     }
 
-    /// A scheduled pass at the station.
+    /// A scheduled pass at the station: the line's published departure when
+    /// the station is its first stop (`exact`), otherwise that departure plus
+    /// an estimated ride, so only roughly when the bus comes.
     struct Pass: Codable, Equatable {
         let line: String
         let routeType: Int
         let at: Date
+        @FalseIfMissing var exact: Bool = false
     }
 
     enum When: Equatable {
@@ -29,8 +32,9 @@ enum StationCountdown {
         case countdown(to: Date)
         /// Live but aging: the clock time it should arrive ("~22:58").
         case estimated(Date)
-        /// No trustworthy bus: the timetable's next pass.
-        case scheduled(Date)
+        /// No trustworthy bus: the timetable's next pass, "22:58" when it's the
+        /// published departure, "~22:58" when the ride to here is estimated.
+        case scheduled(Date, exact: Bool)
 
         var isLive: Bool {
             switch self {
@@ -63,7 +67,7 @@ enum StationCountdown {
         let scheduledRows = scheduled
             .filter { !liveLines.contains($0.line) && minutes(until: $0.at, from: date) >= 0 }
             .sorted { $0.at < $1.at }
-            .map { (sortKey: $0.at, row: Row(line: $0.line, routeType: $0.routeType, when: .scheduled($0.at))) }
+            .map { (sortKey: $0.at, row: Row(line: $0.line, routeType: $0.routeType, when: .scheduled($0.at, exact: $0.exact))) }
         var seen = Set<String>()
         let soonestPerLine = (liveRows + scheduledRows)
             .sorted { $0.sortKey < $1.sortKey }

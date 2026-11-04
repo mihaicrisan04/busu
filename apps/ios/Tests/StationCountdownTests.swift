@@ -15,8 +15,8 @@ struct StationCountdownTests {
         StationCountdown.Arrival(line: line, routeType: 3, arrival: at(minutes), seenAt: at(seen))
     }
 
-    private func pass(_ line: String, at minutes: Double) -> StationCountdown.Pass {
-        StationCountdown.Pass(line: line, routeType: 3, at: at(minutes))
+    private func pass(_ line: String, at minutes: Double, exact: Bool = false) -> StationCountdown.Pass {
+        StationCountdown.Pass(line: line, routeType: 3, at: at(minutes), exact: exact)
     }
 
     private func rows(
@@ -29,7 +29,7 @@ struct StationCountdownTests {
             case let .minutes(minutes): "\(row.line) \(minutes) min"
             case let .countdown(date): "\(row.line) ↓\(Int(date.timeIntervalSince(start) / 60))"
             case let .estimated(date): "\(row.line) ~\(Int(date.timeIntervalSince(start) / 60))"
-            case let .scheduled(date): "\(row.line) @\(Int(date.timeIntervalSince(start) / 60))"
+            case let .scheduled(date, exact): "\(row.line) \(exact ? "" : "~")@\(Int(date.timeIntervalSince(start) / 60))"
             }
         }
     }
@@ -59,7 +59,7 @@ struct StationCountdownTests {
     @Test func liveOlderThanTenMinutesFallsBackOnTheTimetable() {
         let buses = [live("25", in: 14)]
         let timetable = [pass("25", at: 12), pass("25", at: 24)]
-        #expect(rows(live: buses, scheduled: timetable, after: 10.1) == ["25 @12"])
+        #expect(rows(live: buses, scheduled: timetable, after: 10.1) == ["25 ~@12"])
         #expect(rows(live: buses, after: 10.1).isEmpty)
     }
 
@@ -68,7 +68,7 @@ struct StationCountdownTests {
         #expect(rows(live: buses, after: 1) == ["25 3 min"])
         #expect(rows(live: buses, after: 4) == ["25 ~4"])
         #expect(rows(live: buses, after: 5) == ["25 ~9"])
-        #expect(rows(live: [live("25", in: 4)], scheduled: [pass("25", at: 20)], after: 5) == ["25 @20"])
+        #expect(rows(live: [live("25", in: 4)], scheduled: [pass("25", at: 20)], after: 5) == ["25 ~@20"])
     }
 
     @Test func ageCountsFromWhereTheBusWasSeenNotTheFetch() {
@@ -80,13 +80,18 @@ struct StationCountdownTests {
     @Test func aLiveBusWinsOverItsLinesTimetable() {
         let buses = [live("25", in: 7)]
         let timetable = [pass("25", at: 3), pass("35", at: 5)]
-        #expect(rows(live: buses, scheduled: timetable, after: 0) == ["35 @5", "25 7 min"])
+        #expect(rows(live: buses, scheduled: timetable, after: 0) == ["35 ~@5", "25 7 min"])
     }
 
     @Test func linesWithoutABusShowTheirNextScheduledPass() {
         let timetable = [pass("25", at: 3), pass("25", at: 13), pass("101", at: 8)]
-        #expect(rows(scheduled: timetable, after: 0) == ["25 @3", "101 @8"])
-        #expect(rows(scheduled: timetable, after: 4) == ["101 @8", "25 @13"])
+        #expect(rows(scheduled: timetable, after: 0) == ["25 ~@3", "101 ~@8"])
+        #expect(rows(scheduled: timetable, after: 4) == ["101 ~@8", "25 ~@13"])
+    }
+
+    @Test func aPassIsApproximateUnlessItIsTheLinesPublishedDeparture() {
+        let timetable = [pass("25", at: 3), pass("101", at: 8, exact: true)]
+        #expect(rows(scheduled: timetable, after: 0) == ["25 ~@3", "101 @8"])
     }
 
     @Test func entriesRunOneMinuteApartForTwoHours() {
@@ -114,7 +119,7 @@ struct StationSnapshotTests {
 
     private func snapshot(savedAt: Date?, lastPassIn hours: Double = 6) -> StationSnapshot {
         StationSnapshot(
-            passes: [.init(line: "25", routeType: 3, at: noon.addingTimeInterval(hours * 3600))],
+            passes: [.init(line: "25", routeType: 3, at: noon.addingTimeInterval(hours * 3600), exact: false)],
             passesSavedAt: savedAt
         )
     }
@@ -132,7 +137,7 @@ struct StationSnapshotTests {
 
     @Test func roundTripsThroughTheAppGroupFile() throws {
         let saved = StationSnapshot(
-            passes: [.init(line: "25", routeType: 3, at: noon)],
+            passes: [.init(line: "25", routeType: 3, at: noon, exact: true)],
             passesSavedAt: noon,
             live: [.init(line: "35", routeType: 3, arrival: noon, seenAt: noon)],
             fetchedAt: noon
@@ -179,10 +184,26 @@ struct StationSnapshotTests {
 
     @Test func dayRowsFlattenIntoPasses() throws {
         let json = """
-        [{"routeShortName":"25","routeType":3,"directionId":0,"headsign":"Unirii","passes":[1793793600000,1793794200000]}]
+        [{"routeShortName":"25","routeType":3,"directionId":0,"headsign":"Unirii","exact":true,"passes":[1793793600000,1793794200000]}]
         """
         let rows = try JSONDecoder().decode([StationFeed.DayRow].self, from: Data(json.utf8))
         #expect(rows.flatMap(\.stationPasses).map(\.at) == [noon, noon.addingTimeInterval(600)])
+        #expect(rows.flatMap(\.stationPasses).map(\.exact) == [true, true])
+    }
+
+    @Test func aDayRowWithoutExactIsApproximate() throws {
+        let json = #"[{"routeShortName":"25","routeType":3,"passes":[1793793600000]}]"#
+        let rows = try JSONDecoder().decode([StationFeed.DayRow].self, from: Data(json.utf8))
+        #expect(rows.flatMap(\.stationPasses).map(\.exact) == [false])
+    }
+
+    @Test func aSnapshotSavedBeforeExactStillDecodesAsApproximate() throws {
+        let json = #"{"passes":[{"line":"25","routeType":3,"at":815400000}],"live":[]}"#
+        let snapshot = try JSONDecoder().decode(StationSnapshot.self, from: Data(json.utf8))
+        #expect(snapshot.passes.map(\.exact) == [false])
+        #expect(snapshot.rows(at: Date(timeIntervalSinceReferenceDate: 815_399_700)).map(\.when) == [
+            .scheduled(Date(timeIntervalSinceReferenceDate: 815_400_000), exact: false)
+        ])
     }
 }
 
@@ -203,11 +224,28 @@ struct LiveActivityContentTests {
         #expect(state.board(at: pushedAt, isStale: false).map(\.when) == [
             .countdown(to: state.rows[0].arrivesAt.date),
             .estimated(Date(timeIntervalSince1970: 1_793_793_960)),
-            .scheduled(Date(timeIntervalSince1970: 1_793_794_200))
+            .scheduled(Date(timeIntervalSince1970: 1_793_794_200), exact: false)
         ])
         let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any]
         #expect(encoded?["updatedAt"] as? Double == 1_793_793_600)
         #expect(state.staleDate == Date(timeIntervalSince1970: 1_793_793_780))
+    }
+
+    @Test func aStationPushSaysWhichPassIsThePublishedDeparture() throws {
+        let json = """
+        {"rows":[{"line":"101","routeType":0,"arrivesAt":1793794200,"source":"scheduled","exact":true},
+                 {"line":"25","routeType":3,"arrivesAt":1793794500,"source":"scheduled","exact":false}],
+         "updatedAt":1793793600}
+        """
+        let state = try JSONDecoder().decode(StationWatchAttributes.ContentState.self, from: Data(json.utf8))
+        #expect(state.board(at: Date(timeIntervalSince1970: 1_793_793_600), isStale: false).map(\.when) == [
+            .scheduled(Date(timeIntervalSince1970: 1_793_794_200), exact: true),
+            .scheduled(Date(timeIntervalSince1970: 1_793_794_500), exact: false)
+        ])
+        let roundTripped = try JSONDecoder().decode(
+            StationWatchAttributes.ContentState.self, from: JSONEncoder().encode(state)
+        )
+        #expect(roundTripped == state)
     }
 
     @Test func decodesTheBusPush() throws {
@@ -238,12 +276,12 @@ struct LiveActivityContentTests {
             .init(line: "101", routeType: 0, arrivesAt: UnixTime(arrival), source: .scheduled)
         ], updatedAt: UnixTime(start))
         let board = { (date: Date, isStale: Bool) in state.board(at: date, isStale: isStale).map(\.when) }
-        #expect(board(start, false) == [.countdown(to: arrival), .estimated(arrival), .scheduled(arrival)])
-        #expect(board(arrival.addingTimeInterval(-29), false) == [.minutes(0), .estimated(arrival), .scheduled(arrival)])
-        #expect(board(arrival.addingTimeInterval(29), false) == [.minutes(0), .estimated(arrival), .scheduled(arrival)])
+        #expect(board(start, false) == [.countdown(to: arrival), .estimated(arrival), .scheduled(arrival, exact: false)])
+        #expect(board(arrival.addingTimeInterval(-29), false) == [.minutes(0), .estimated(arrival), .scheduled(arrival, exact: false)])
+        #expect(board(arrival.addingTimeInterval(29), false) == [.minutes(0), .estimated(arrival), .scheduled(arrival, exact: false)])
         #expect(board(arrival.addingTimeInterval(31), false).isEmpty)
-        #expect(board(start, true) == [.estimated(arrival), .estimated(arrival), .scheduled(arrival)])
-        #expect(board(arrival, true) == [.minutes(0), .estimated(arrival), .scheduled(arrival)])
+        #expect(board(start, true) == [.estimated(arrival), .estimated(arrival), .scheduled(arrival, exact: false)])
+        #expect(board(arrival, true) == [.minutes(0), .estimated(arrival), .scheduled(arrival, exact: false)])
     }
 
     @Test func aFollowedBusReadsNowOnceDueWhateverTheStaleness() {
@@ -264,11 +302,12 @@ struct LiveActivityContentTests {
             .init(line: "35", routeType: 3, arrival: now.addingTimeInterval(360), seenAt: now.addingTimeInterval(-300)),
             .init(line: "9", routeType: 3, arrival: now.addingTimeInterval(420), seenAt: now.addingTimeInterval(-900))
         ]
-        let scheduled = [StationCountdown.Pass(line: "9", routeType: 3, at: now.addingTimeInterval(600))]
+        let scheduled = [StationCountdown.Pass(line: "9", routeType: 3, at: now.addingTimeInterval(600), exact: true)]
         let rows = StationCountdown.rows(live: live, scheduled: scheduled, at: now, countsDown: true)
         let state = StationWatchAttributes.ContentState(rows, at: now)
         #expect(state.rows.map(\.line) == ["25", "35", "9"])
         #expect(state.rows.map(\.source) == [.live, .estimated, .scheduled])
+        #expect(state.rows.map(\.exact) == [false, false, true])
         #expect(state.rows.map(\.arrivesAt.date) == [240, 360, 600].map { now.addingTimeInterval($0) })
         #expect(state.updatedAt.date == now)
     }

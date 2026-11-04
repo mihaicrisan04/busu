@@ -362,24 +362,34 @@ extension StationWatchAttributes.ContentState {
     /// estimated time, a pass its scheduled one.
     init(_ rows: [StationCountdown.Row], at date: Date) {
         self.init(rows: rows.map { row in
-            let (arrival, source): (Date, Row.Source) = switch row.when {
-            case let .countdown(arrival): (arrival, .live)
-            case let .minutes(minutes): (date + Double(minutes) * 60, .live)
-            case let .estimated(arrival): (arrival, .estimated)
-            case let .scheduled(arrival): (arrival, .scheduled)
+            let (arrival, source, exact): (Date, Row.Source, Bool) = switch row.when {
+            case let .countdown(arrival): (arrival, .live, false)
+            case let .minutes(minutes): (date + Double(minutes) * 60, .live, false)
+            case let .estimated(arrival): (arrival, .estimated, false)
+            case let .scheduled(arrival, exact): (arrival, .scheduled, exact)
             }
-            return Row(line: row.line, routeType: row.routeType, arrivesAt: UnixTime(arrival), source: source)
+            return Row(
+                line: row.line, routeType: row.routeType, arrivesAt: UnixTime(arrival), source: source, exact: exact
+            )
         }, updatedAt: UnixTime(date))
     }
 
     struct Shown: Equatable {
         let line: String
         let source: Row.Source
+        let exact: Bool
         let minutes: Int
     }
 
     /// What the lock screen would show at `date`.
     func shown(at date: Date) -> [Shown] {
-        rows.map { Shown(line: $0.line, source: $0.source, minutes: StationCountdown.minutes(until: $0.arrivesAt.date, from: date)) }
+        rows.map {
+            Shown(
+                line: $0.line,
+                source: $0.source,
+                exact: $0.exact,
+                minutes: StationCountdown.minutes(until: $0.arrivesAt.date, from: date)
+            )
+        }
     }
 }

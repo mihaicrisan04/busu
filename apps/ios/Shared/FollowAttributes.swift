@@ -79,6 +79,8 @@ struct StationWatchAttributes: ActivityAttributes {
             let routeType: Int
             let arrivesAt: UnixTime
             let source: Source
+            /// A scheduled row at the line's first stop: the published departure.
+            @FalseIfMissing var exact: Bool = false
 
             /// How far the time can be trusted, by the widget's freshness rules.
             enum Source: String, Codable, Hashable {
@@ -86,7 +88,7 @@ struct StationWatchAttributes: ActivityAttributes {
                 case live
                 /// A bus seen longer ago, up to `Freshness.estimate`: "~22:58".
                 case estimated
-                /// The timetable's next pass: "22:58".
+                /// The timetable's next pass: "~22:58", or "22:58" when `exact`.
                 case scheduled
             }
         }
@@ -108,7 +110,7 @@ struct StationWatchAttributes: ActivityAttributes {
                 let minutes = StationCountdown.minutes(until: arrival, from: date)
                 guard minutes >= 0 else { return nil }
                 let when: StationCountdown.When = switch row.source {
-                case .scheduled: .scheduled(arrival)
+                case .scheduled: .scheduled(arrival, exact: row.exact)
                 case .estimated: .estimated(arrival)
                 case .live where minutes == 0: .minutes(0)
                 case .live where isStale: .estimated(arrival)

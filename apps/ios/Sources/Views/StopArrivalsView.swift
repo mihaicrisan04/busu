@@ -185,7 +185,8 @@ private struct HeaderWatchButton: View {
 /// One line+direction at a station, board-style: the coloured line number and
 /// where it's headed, then on the right the next bus big in the line colour
 /// with the one after small beneath, or the next scheduled pass as a grey clock
-/// time. Plain rows split by full-width hairlines; a live row moves to its bus.
+/// time ("~22:58" unless it's the published departure). Plain rows split by
+/// full-width hairlines; a live row moves to its bus.
 struct StationLineRow: View {
     let line: StationLine
     let onSelect: (StopArrival) -> Void
@@ -244,7 +245,7 @@ struct StationLineRow: View {
                 }
             }
         } else if let pass = line.scheduled {
-            Text(pass.time)
+            TimeText(pass.time, approximate: !pass.exact)
                 .font(.title3.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
@@ -259,7 +260,12 @@ struct StationLineRow: View {
             }
             return next + ", " + String(localized: "then \(Self.spoken(following.etaMinutes))")
         }
-        return String(localized: "Line \(line.routeShortName) to \(line.headsign), scheduled at \(line.scheduled?.time ?? "")")
+        guard let pass = line.scheduled else {
+            return ""
+        }
+        return pass.exact
+            ? String(localized: "Line \(line.routeShortName) to \(line.headsign), scheduled at \(pass.time)")
+            : String(localized: "Line \(line.routeShortName) to \(line.headsign), scheduled at about \(pass.time)")
     }
 
     private static func spoken(_ minutes: Int) -> String {

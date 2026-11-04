@@ -42,7 +42,7 @@ struct StationProvider: AppIntentTimelineProvider {
         return StationEntry(date: now, station: StationEntity(id: 0, name: "Unirii"), rows: [
             .init(line: "25", routeType: 3, when: .minutes(2)),
             .init(line: "35", routeType: 3, when: .estimated(now.addingTimeInterval(6 * 60))),
-            .init(line: "101", routeType: 0, when: .scheduled(now.addingTimeInterval(9 * 60)))
+            .init(line: "101", routeType: 0, when: .scheduled(now.addingTimeInterval(9 * 60), exact: false))
         ], updatedAt: now)
     }
 

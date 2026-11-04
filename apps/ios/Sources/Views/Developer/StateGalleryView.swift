@@ -159,7 +159,9 @@
                     group("Station widget") {
                         item("StationWidget · fresh: minutes with a live mark") { stationWidget(seenMinutesAgo: 0) }
                         item("StationWidget · aging: estimated clock times") { stationWidget(seenMinutesAgo: 5) }
-                        item("StationWidget · stale: timetable only") { stationWidget(seenMinutesAgo: 12) }
+                        item("StationWidget · stale: timetable, ~ estimated, plain at the first stop") {
+                            stationWidget(seenMinutesAgo: 12)
+                        }
                         item("StationWidget · nothing coming") {
                             widgetFrame { StationColumnsBoard(name: "Unirii", rows: [], updatedAt: .now, fillsHeight: true) { StationRefreshGlyph() } }
                         }
@@ -167,6 +169,9 @@
                     group("Live Activities") {
                         item("StationWatch · lock screen, live") { lockScreen { stationWatch(isStale: false) } }
                         item("StationWatch · lock screen, stale") { lockScreen { stationWatch(isStale: true) } }
+                        item("StationWatch · lock screen, timetable: ~ estimated, plain at the first stop") {
+                            lockScreen { stationWatchTimetable }
+                        }
                         item("Follow · lock screen, live") { lockScreen { follow(isStale: false) } }
                         item("Follow · lock screen, stale") { lockScreen { follow(isStale: true) } }
                     }
@@ -249,7 +254,7 @@
         }
 
         /// The widget's rows from the real overlay rules: buses seen this many
-        /// minutes ago, over a timetable.
+        /// minutes ago, over a timetable where 101 starts at this station.
         private func stationWidget(seenMinutesAgo: Double) -> some View {
             let now = Date.now
             let seenAt = now.addingTimeInterval(-seenMinutesAgo * 60)
@@ -258,9 +263,9 @@
                 .init(line: "35", routeType: 3, arrival: seenAt.addingTimeInterval(13 * 60), seenAt: seenAt)
             ]
             let scheduled: [StationCountdown.Pass] = [
-                .init(line: "25", routeType: 3, at: now.addingTimeInterval(4 * 60)),
-                .init(line: "35", routeType: 3, at: now.addingTimeInterval(11 * 60)),
-                .init(line: "101", routeType: 0, at: now.addingTimeInterval(9 * 60))
+                .init(line: "25", routeType: 3, at: now.addingTimeInterval(4 * 60), exact: false),
+                .init(line: "35", routeType: 3, at: now.addingTimeInterval(11 * 60), exact: false),
+                .init(line: "101", routeType: 0, at: now.addingTimeInterval(9 * 60), exact: true)
             ]
             return widgetFrame {
                 StationColumnsBoard(
@@ -296,8 +301,29 @@
             let state = StationWatchAttributes.ContentState(rows: [
                 .init(line: "25", routeType: 3, arrivesAt: UnixTime(now.addingTimeInterval(4 * 60)), source: .live),
                 .init(line: "35", routeType: 3, arrivesAt: UnixTime(now.addingTimeInterval(7 * 60)), source: .estimated),
-                .init(line: "101", routeType: 0, arrivesAt: UnixTime(now.addingTimeInterval(9 * 60)), source: .scheduled)
+                .init(line: "101", routeType: 0, arrivesAt: UnixTime(now.addingTimeInterval(9 * 60)), source: .scheduled, exact: false)
             ], updatedAt: UnixTime(now.addingTimeInterval(isStale ? -4 * 60 : 0)))
+            return stationWatchBoard(state, isStale: isStale)
+        }
+
+        /// No bus out: two passes worked out from their terminals, and 101's
+        /// published departure, since it starts here.
+        private var stationWatchTimetable: some View {
+            let now = Date.now
+            let pass = { (line: String, routeType: Int, minutes: Double, exact: Bool) in
+                StationWatchAttributes.ContentState.Row(
+                    line: line, routeType: routeType, arrivesAt: UnixTime(now.addingTimeInterval(minutes * 60)),
+                    source: .scheduled, exact: exact
+                )
+            }
+            let state = StationWatchAttributes.ContentState(
+                rows: [pass("25", 3, 4, false), pass("101", 0, 9, true), pass("35", 3, 11, false)],
+                updatedAt: UnixTime(now)
+            )
+            return stationWatchBoard(state, isStale: false)
+        }
+
+        private func stationWatchBoard(_ state: StationWatchAttributes.ContentState, isStale: Bool) -> some View {
             let attributes = StationWatchAttributes(stopId: 155, stopName: "Unirii", tone: .purple, startedAt: .now)
             return StationWatchBoard(attributes: attributes, state: state, isStale: isStale)
                 .padding(.horizontal, 20)

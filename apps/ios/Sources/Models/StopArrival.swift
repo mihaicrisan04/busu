@@ -26,7 +26,8 @@ struct StopArrival: Decodable, Identifiable, Equatable {
 
 /// The next scheduled pass of one line+direction at a stop, from
 /// `actions:getStopTimetable`: the terminal departure plus the estimated travel
-/// time, so as rough as `StopArrival`. `time` is on the city's clock.
+/// time, so as rough as `StopArrival`, except at the line's first stop, where
+/// it's the published departure itself (`exact`). `time` is on the city's clock.
 struct StopPass: Decodable, Equatable {
     let routeId: Int
     let routeShortName: String
@@ -38,6 +39,7 @@ struct StopPass: Decodable, Equatable {
     let time: String
     /// Epoch milliseconds.
     let at: Double
+    @FalseIfMissing var exact: Bool = false
 
     var date: Date {
         Date(epochMilliseconds: at)

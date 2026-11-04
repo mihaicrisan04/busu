@@ -21,14 +21,18 @@ enum StationFeed {
         }
     }
 
-    /// `queries:stopDayTimetable`: every pass of one line+direction today.
+    /// `queries:stopDayTimetable`: every pass of one line+direction today,
+    /// `exact` at the line's first stop.
     struct DayRow: Decodable {
         let routeShortName: String
         let routeType: Int
         let passes: [Double]
+        @FalseIfMissing var exact: Bool = false
 
         var stationPasses: [StationCountdown.Pass] {
-            passes.map { .init(line: routeShortName, routeType: routeType, at: Date(epochMilliseconds: $0)) }
+            passes.map {
+                .init(line: routeShortName, routeType: routeType, at: Date(epochMilliseconds: $0), exact: exact)
+            }
         }
     }
 }
