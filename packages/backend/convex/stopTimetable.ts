@@ -34,13 +34,18 @@ export async function stopTripPlans(
       if (!day || targetIdx === -1 || targetIdx === stops.length - 1) {
         return null;
       }
+      const { departures, matched } = terminalDepartures(
+        day,
+        stops[0].name,
+        trip.directionId,
+      );
       return {
         route,
         trip,
         clock,
-        departures: terminalDepartures(day, stops[0].name, trip.directionId),
+        departures,
         offset: travelMinutes(chain.cumKm[targetIdx]),
-        exact: targetIdx === 0,
+        exact: matched && targetIdx === 0,
         at: (pass: number) => startOfMinute + (pass - clock.minutes) * 60_000,
       };
     }),

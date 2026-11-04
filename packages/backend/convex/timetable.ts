@@ -55,17 +55,21 @@ const normalized = (name: string) =>
 
 // Departures from the terminal a trip starts at. CTP's in/out columns usually
 // map to GTFS direction 0/1, but not on every line, so the trip's first stop
-// decides when its name matches a terminal.
+// decides when its name matches a terminal. `matched` says it did: only then
+// are the departures known to be this stop's.
 export function terminalDepartures(
   schedule: Doc<"schedules">,
   firstStopName: string,
   directionId: number,
-): string[] {
+): { departures: string[]; matched: boolean } {
   const first = normalized(firstStopName);
-  const fromIn =
-    first === normalized(schedule.inStopName) ||
-    (first !== normalized(schedule.outStopName) && directionId === 0);
-  return fromIn ? schedule.inDepartures : schedule.outDepartures;
+  const atIn = first === normalized(schedule.inStopName);
+  const atOut = first === normalized(schedule.outStopName);
+  const fromIn = atIn || (!atOut && directionId === 0);
+  return {
+    departures: fromIn ? schedule.inDepartures : schedule.outDepartures,
+    matched: atIn || atOut,
+  };
 }
 
 // Service minutes of the next pass at or after `nowMinutes`, given the travel

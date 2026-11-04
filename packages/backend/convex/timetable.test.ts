@@ -44,17 +44,22 @@ describe("serviceClock", () => {
 describe("terminalDepartures", () => {
   const row = { ...schedule, _id: "x" as Id<"schedules">, _creationTime: 0 };
 
-  test("follows direction 0 to the in terminal by default", () => {
-    expect(terminalDepartures(row, "Somewhere", 0)).toBe(schedule.inDepartures);
+  test("follows direction 0 to the in terminal by default, unmatched", () => {
+    expect(terminalDepartures(row, "Somewhere", 0)).toEqual({
+      departures: schedule.inDepartures,
+      matched: false,
+    });
   });
 
   test("lets the first stop's name override the direction", () => {
-    expect(terminalDepartures(row, "Str. Unirii", 0)).toBe(
-      schedule.outDepartures,
-    );
-    expect(terminalDepartures(row, "Disp Bucium", 1)).toBe(
-      schedule.inDepartures,
-    );
+    expect(terminalDepartures(row, "Str. Unirii", 0)).toEqual({
+      departures: schedule.outDepartures,
+      matched: true,
+    });
+    expect(terminalDepartures(row, "Disp Bucium", 1)).toEqual({
+      departures: schedule.inDepartures,
+      matched: true,
+    });
   });
 });
 
