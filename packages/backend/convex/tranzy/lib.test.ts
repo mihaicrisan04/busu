@@ -35,8 +35,14 @@ const stalledBody: Reply = (signal) =>
     }),
   );
 
+const counted = vi.fn(async () => null);
 const fetchRoutes = (deadlineMs = 5_000, retries = 2) =>
-  tranzyFetch({ endpoint: "routes", deadlineMs, retries });
+  tranzyFetch({
+    ctx: { runMutation: counted },
+    endpoint: "routes",
+    deadlineMs,
+    retries,
+  });
 
 beforeEach(() => {
   vi.stubEnv("TRANZY_API_BASE_URL", "https://tranzy.test");
@@ -44,6 +50,7 @@ beforeEach(() => {
   vi.stubEnv("TRANZY_AGENCY_ID", "2");
 });
 afterEach(() => {
+  counted.mockClear();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -53,6 +60,20 @@ describe("tranzyFetch", () => {
     const calls = stubTranzy(status(503), ok);
     expect(await fetchRoutes()).toEqual([1]);
     expect(calls).toHaveLength(2);
+  });
+
+  test("counts every attempt against the daily quota", async () => {
+    stubTranzy(status(503), ok);
+    await fetchRoutes();
+    expect(counted).toHaveBeenCalledTimes(2);
+  });
+
+  test("a failed count fails the fetch as itself, before any request", async () => {
+    const calls = stubTranzy(ok);
+    const broken = new Error("convex write failed");
+    counted.mockRejectedValueOnce(broken);
+    await expect(fetchRoutes()).rejects.toBe(broken);
+    expect(calls).toHaveLength(0);
   });
 
   test("gives up after its retries with an upstream error", async () => {

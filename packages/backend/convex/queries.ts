@@ -1,6 +1,10 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
-import { isFresh, isLive } from "./vehicles";
+import { stopArrivalRows } from "./arrivals";
+import { loadNetwork } from "./network";
+import { stopTimetablePasses, stopTripPlans } from "./stopTimetable";
+import { serviceMinutes } from "./timetable";
+import { isLive } from "./vehicles";
 
 // Map subscription: only displayable vehicles (in service, resolvable route,
 // has coordinates, recent fix), enriched with route identity so the client
@@ -131,145 +135,73 @@ export const stopRoutes = query({
 
 // Live, ETA-ordered list of buses approaching a stop. Reads `vehicles`, so as a
 // Convex query it re-runs on every realtime sync → subscribers get live updates.
-// The Cluj GTFS `stopTimes` carry no scheduled times (arrival/departure are
-// empty), so ETA is distance-based: for each live bus on a trip serving the
-// stop, find its nearest stop by GPS, sum the along-route distance from there to
-// the target, and divide by an assumed average transit speed. Buses past the
-// stop are dropped. Tranzy gives positions, not predictions — it's an estimate.
-const AVG_SPEED_KMH = 18;
-
+// Tranzy gives positions, not predictions: see arrivals.ts for the model.
 export const stopArrivals = query({
   args: { stopId: v.number() },
   handler: async (ctx, { stopId }) => {
-    // 1. Trips serving this stop → the target stop's sequence on each.
-    const serving = await ctx.db
-      .query("stopTimes")
-      .withIndex("by_stop", (q) => q.eq("stopId", stopId))
-      .collect();
-    const targetSeq = new Map<string, number>();
-    for (const st of serving) targetSeq.set(st.tripId, st.stopSequence);
-    if (targetSeq.size === 0) return [];
-
-    // 2. Live vehicles on a serving trip, with route + coordinates.
-    const now = Date.now();
-    const vehicles = (await ctx.db.query("vehicles").collect()).filter(
-      (vh) =>
-        vh.tripId !== undefined &&
-        targetSeq.has(vh.tripId) &&
-        vh.routeId !== undefined &&
-        vh.latitude !== undefined &&
-        vh.longitude !== undefined &&
-        isFresh(vh.timestamp, now),
-    );
-    if (vehicles.length === 0) return [];
-
-    // 3. Ordered stops (with coords) for each trip that has a live vehicle.
-    const tripIds = [...new Set(vehicles.map((vh) => vh.tripId as string))];
-    const tripStops = new Map<string, { lat: number; lon: number }[]>();
-    await Promise.all(
-      tripIds.map(async (tripId) => {
-        const times = await ctx.db
-          .query("stopTimes")
-          .withIndex("by_trip_sequence", (q) => q.eq("tripId", tripId))
-          .collect();
-        const withCoords = await Promise.all(
-          times.map(async (st) => {
-            const stop = await ctx.db
-              .query("stops")
-              .withIndex("by_stop_id", (q) => q.eq("stopId", st.stopId))
-              .first();
-            return stop ? { lat: stop.stopLat, lon: stop.stopLon } : null;
-          }),
-        );
-        tripStops.set(
-          tripId,
-          withCoords.filter((s) => s !== null),
-        );
-      }),
-    );
-
-    // 4–6. Per vehicle: nearest stop → along-route ETA; drop those past the stop.
-    const [routes, trips] = await Promise.all([
-      ctx.db.query("routes").collect(),
-      ctx.db.query("trips").collect(),
-    ]);
-    const routesById = new Map(routes.map((r) => [r.routeId, r]));
-    const tripsById = new Map(trips.map((t) => [t.tripId, t]));
-
-    const arrivals = vehicles.flatMap((vh) => {
-      const tripId = vh.tripId as string;
-      const stops = tripStops.get(tripId);
-      const tIdx = targetSeq.get(tripId);
-      const route = routesById.get(vh.routeId as number);
-      if (!stops || stops.length === 0 || tIdx === undefined || !route)
-        return [];
-      // by_trip_sequence is ordered, so the array index is the stop sequence.
-      const targetIdx = Math.min(tIdx, stops.length - 1);
-
-      const lat = vh.latitude as number;
-      const lon = vh.longitude as number;
-      let nearestIdx = 0;
-      let best = Infinity;
-      for (let i = 0; i < stops.length; i++) {
-        const d = haversineKm(lat, lon, stops[i].lat, stops[i].lon);
-        if (d < best) {
-          best = d;
-          nearestIdx = i;
-        }
-      }
-      // Already passed the target stop on this run.
-      if (nearestIdx > targetIdx) return [];
-
-      let distKm = best; // bus → its nearest stop
-      for (let i = nearestIdx; i < targetIdx; i++) {
-        distKm += haversineKm(
-          stops[i].lat,
-          stops[i].lon,
-          stops[i + 1].lat,
-          stops[i + 1].lon,
-        );
-      }
-      const etaMinutes = Math.round((distKm / AVG_SPEED_KMH) * 60);
-
-      return [
-        {
-          vehicleId: vh._id,
-          label: vh.label,
-          routeId: vh.routeId as number,
-          routeShortName: route.routeShortName,
-          routeType: route.routeType,
-          routeColor: route.routeColor,
-          tripId,
-          headsign: tripsById.get(tripId)?.tripHeadsign ?? "",
-          etaMinutes,
-          stopsAway: targetIdx - nearestIdx,
-        },
-      ];
-    });
-
-    arrivals.sort(
-      (a, b) => a.etaMinutes - b.etaMinutes || a.stopsAway - b.stopsAway,
-    );
-    return arrivals;
+    const network = await loadNetwork(ctx, Date.now());
+    const rows = await stopArrivalRows(ctx, network, stopId);
+    return rows.map(({ arrivesAt, atStop, ...row }) => row);
   },
 });
 
-// Great-circle distance in km between two lat/lon points.
-function haversineKm(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-): number {
-  const R = 6371;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
-}
+// The next scheduled pass at a stop for every line+direction serving it, for
+// lines without a live bus. The time from the trip's first stop to this one at
+// the flat estimated speed, added to the next terminal departure in today's
+// ctpcj.ro timetable, on the city's clock. `now` is an argument so a cached
+// result never answers for another minute.
+export const stopTimetable = query({
+  args: { stopId: v.number(), now: v.number() },
+  handler: async (ctx, { stopId, now }) =>
+    stopTimetablePasses(ctx, await loadNetwork(ctx, now), stopId),
+});
+
+// Every scheduled pass at a stop during the service day containing `now`, one
+// row per line+direction (trip variants merged), for widgets that keep a
+// day's timetable offline. Same model as stopTimetable.
+export const stopDayTimetable = query({
+  args: { stopId: v.number(), now: v.number() },
+  handler: async (ctx, { stopId, now }) => {
+    const plans = await stopTripPlans(ctx, await loadNetwork(ctx, now), stopId);
+    const lines = new Map<
+      string,
+      {
+        routeShortName: string;
+        routeType: number;
+        directionId: number;
+        headsign: string;
+        exact: boolean;
+        passes: Set<number>;
+      }
+    >();
+    for (const plan of plans) {
+      const key = `${plan.route.routeShortName}:${plan.trip.directionId}`;
+      const line = lines.get(key) ?? {
+        routeShortName: plan.route.routeShortName,
+        routeType: plan.route.routeType,
+        directionId: plan.trip.directionId,
+        headsign: plan.trip.tripHeadsign,
+        exact: plan.exact,
+        passes: new Set<number>(),
+      };
+      line.exact &&= plan.exact;
+      for (const time of plan.departures) {
+        line.passes.add(plan.at(serviceMinutes(time) + plan.offset));
+      }
+      lines.set(key, line);
+    }
+    return [...lines.values()]
+      .map(({ passes, ...line }) => ({
+        ...line,
+        passes: [...passes].sort((a, b) => a - b),
+      }))
+      .sort(
+        (a, b) =>
+          a.routeShortName.localeCompare(b.routeShortName) ||
+          a.directionId - b.directionId,
+      );
+  },
+});
 
 // Everything the route sheet needs in one read: route + trips + the trip to
 // render at full opacity (tapped vehicle's tripId if known, else direction 0) +

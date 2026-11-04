@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { ActionCtx } from "./_generated/server";
+import { collectsAlways } from "./activity";
 import { type MonitorConfig, newId, sendCheckIn, sendEvent } from "./sentry";
 import { isSuperseded, type Notify } from "./syncHealth";
 import { isStaticJob, STATIC_JOBS, type SyncJob } from "./syncSchedules";
@@ -142,7 +143,8 @@ function report(
 }
 
 /** Wraps a sync action's handler. Scheduled realtime runs skip everything
- * while no client is active. Every other run marks its start, persists its
+ * while no client is active, unless the deployment collects always and the
+ * day's Tranzy budget allows it. Every other run marks its start, persists its
  * outcome first, then reports it per the ownership above; failures still
  * throw. A run replaced by a newer one mid-way writes nothing and reports
  * nothing. */
@@ -154,7 +156,11 @@ export function syncJob(
     if (
       scheduled &&
       !isStaticJob(job) &&
-      !(await ctx.runQuery(internal.activity.isClientActive, {}))
+      !(await ctx.runQuery(internal.activity.isClientActive, {})) &&
+      !(
+        collectsAlways(Date.now()) &&
+        (await ctx.runMutation(internal.tranzy.usage.alwaysOnAllowed, { job }))
+      )
     ) {
       return { outcome: "idle" };
     }

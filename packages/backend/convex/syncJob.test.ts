@@ -76,6 +76,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -567,6 +568,53 @@ describe("realtime gate", () => {
     expect(
       await t.action(internal.tranzy.trips.fetchTrips, { scheduled: true }),
     ).toEqual({ outcome: "degraded", reason: "empty feed" });
+  });
+
+  describe("on a deployment that collects always", () => {
+    // Wednesday 2026-11-04 12:00 in Cluj
+    const noon = Date.UTC(2026, 10, 4, 10);
+    const usage = (t: TestConvex, requests: number) =>
+      t.run((ctx) =>
+        ctx.db.insert("tranzyUsage", { serviceDate: "2026-11-04", requests }),
+      );
+    const fetchVehicles = (t: TestConvex) =>
+      t.action(internal.tranzy.vehicles.fetchVehicles, { scheduled: true });
+
+    beforeEach(() => {
+      vi.stubEnv("ETA_COLLECT_ALWAYS", "1");
+      vi.setSystemTime(noon);
+    });
+
+    test("runs with no client and counts the request", async () => {
+      const t = newTest();
+      const sentry = stubFetch(() => json([]));
+      await fetchVehicles(t);
+      expect(sentry.upstreamCalls).toEqual(["https://tranzy.test/vehicles"]);
+      expect(await t.query(internal.tranzy.usage.today, {})).toMatchObject({
+        requests: 1,
+      });
+    });
+
+    test("stops past the budget, but a client still syncs", async () => {
+      const t = newTest();
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const sentry = stubFetch(() => json([]));
+      await usage(t, 4000);
+      expect(await fetchVehicles(t)).toEqual({ outcome: "idle" });
+      expect(sentry.upstreamCalls).toEqual([]);
+
+      await t.mutation(api.activity.heartbeat, {});
+      await fetchVehicles(t);
+      expect(sentry.upstreamCalls).toEqual(["https://tranzy.test/vehicles"]);
+    });
+
+    test("sleeps outside service hours", async () => {
+      const t = newTest();
+      const sentry = stubFetch(() => json([]));
+      vi.setSystemTime(Date.UTC(2026, 10, 4, 0)); // 02:00 in Cluj
+      expect(await fetchVehicles(t)).toEqual({ outcome: "idle" });
+      expect(sentry.upstreamCalls).toEqual([]);
+    });
   });
 });
 

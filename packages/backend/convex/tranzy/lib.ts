@@ -3,6 +3,9 @@
 // rows through these readers, so mutations only ever receive the declared keys
 // in their declared types, and anything that can't be coerced fails loudly.
 
+import { internal } from "../_generated/api";
+import type { ActionCtx } from "../_generated/server";
+
 export type FeedRow = Record<string, unknown>;
 
 export class TranzyContractError extends Error {
@@ -156,6 +159,8 @@ export class TranzyConfigError extends Error {
 }
 
 type TranzyFetchOptions = {
+  // counts each request against the daily quota (usage.ts)
+  ctx: Pick<ActionCtx, "runMutation">;
   endpoint: string;
   requiresAgency?: boolean;
   // total budget across attempts, body reads included
@@ -229,6 +234,7 @@ async function request(
 }
 
 export async function tranzyFetch({
+  ctx,
   endpoint,
   requiresAgency = true,
   deadlineMs,
@@ -245,6 +251,7 @@ export async function tranzyFetch({
 
   const deadline = Date.now() + deadlineMs;
   for (let attempt = 0; ; attempt++) {
+    await ctx.runMutation(internal.tranzy.usage.countRequest, {});
     try {
       return await request(endpoint, url, headers, deadline);
     } catch (error) {
