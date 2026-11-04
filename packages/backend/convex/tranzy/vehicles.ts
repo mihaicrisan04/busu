@@ -1,5 +1,6 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
+import { inBusyHours } from "../calendar";
 import { type SyncResult, syncArgs, syncJob } from "../syncJob";
 import {
   intOrNull,
@@ -9,12 +10,6 @@ import {
   tranzyFetch,
   VEHICLES_FETCH,
 } from "./lib";
-
-// 03:00–20:00 UTC sits inside Cluj service hours in both summer and winter time.
-function inServiceHours(now: Date) {
-  const hour = now.getUTCHours();
-  return hour >= 3 && hour < 20;
-}
 
 export const fetchVehicles = internalAction({
   args: syncArgs,
@@ -42,9 +37,9 @@ export const fetchVehicles = internalAction({
         }),
       );
 
-      const now = new Date();
+      const now = Date.now();
       if (vehicles.length === 0) {
-        return inServiceHours(now)
+        return inBusyHours(now)
           ? { outcome: "degraded", reason: "empty feed" }
           : { outcome: "accepted", count: 0 };
       }
@@ -56,7 +51,7 @@ export const fetchVehicles = internalAction({
 
       // Tranzy can keep answering 200 with frozen, unlabeled or unrouted
       // positions: nothing reaches the map, yet no request failed
-      if (inServiceHours(now) && written.onMap === 0) {
+      if (inBusyHours(now) && written.onMap === 0) {
         return { outcome: "degraded", reason: "no vehicle on the map" };
       }
 

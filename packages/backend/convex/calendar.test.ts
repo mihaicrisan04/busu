@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { collectsAlways } from "./activity";
-import { addDays, cityTime, dayKind, inServiceHours, slotOf } from "./calendar";
+import {
+  addDays,
+  cityTime,
+  dayKind,
+  inBusyHours,
+  inServiceHours,
+  orthodoxEaster,
+  slotOf,
+} from "./calendar";
 import { matchDeparture } from "./tripRuns";
 
 // a Cluj wall-clock time in November (UTC+2)
@@ -22,18 +30,24 @@ describe("dayKind", () => {
     ).toEqual(["weekday", "weekday", "friday", "saturday", "sunday"]);
   });
 
-  test("Romanian public holidays, Orthodox Easter included", () => {
-    for (const date of [
-      "2026-04-10",
+  test("Orthodox Easter", () => {
+    expect([2026, 2027, 2028].map(orthodoxEaster)).toEqual([
       "2026-04-12",
-      "2026-04-13",
-      "2026-06-01",
-      "2026-12-01",
       "2027-05-02",
-      "2027-05-03",
-      "2027-06-21",
-    ]) {
-      expect(dayKind(date)).toBe("holiday");
+      "2028-04-16",
+    ]);
+  });
+
+  test("Romanian public holidays, the Easter ones in any year", () => {
+    const holidays = [
+      ["2026-01-01", "2026-01-24", "2026-04-10", "2026-04-12", "2026-04-13"],
+      ["2026-05-31", "2026-06-01", "2026-08-15", "2026-12-01", "2026-12-26"],
+      ["2027-04-30", "2027-05-02", "2027-05-03", "2027-06-20", "2027-06-21"],
+      ["2028-04-14", "2028-04-16", "2028-04-17", "2028-06-04", "2028-06-05"],
+    ].flat();
+    for (const date of holidays) expect(dayKind(date)).toBe("holiday");
+    for (const date of ["2026-04-11", "2027-04-09", "2028-04-21"]) {
+      expect(dayKind(date)).not.toBe("holiday");
     }
   });
 });
@@ -76,6 +90,12 @@ describe("service hours", () => {
     expect(inServiceHours(cluj(2, 4, 30))).toBe(true);
     expect(inServiceHours(cluj(3, 0, 29))).toBe(true);
     expect(inServiceHours(cluj(3, 0, 30))).toBe(false);
+  });
+
+  test("busy from 06:00 to 22:00", () => {
+    expect(inBusyHours(cluj(2, 5, 59))).toBe(false);
+    expect(inBusyHours(cluj(2, 6))).toBe(true);
+    expect(inBusyHours(cluj(2, 22))).toBe(false);
   });
 
   test("only a deployment that collects always ignores clients", () => {
