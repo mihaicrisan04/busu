@@ -44,7 +44,8 @@ const PREDICTION_MAX_STOPS_AHEAD = 12;
 const FIX_REFRESH_MS = RUN_GAP_MS / 2;
 
 const DAY_MS = 24 * 60 * 60_000;
-const KEEP_ERRORS_MS = 14 * DAY_MS;
+export const KEEP_ERRORS_DAYS = 14;
+const KEEP_ERRORS_MS = KEEP_ERRORS_DAYS * DAY_MS;
 const KEEP_PROGRESS_MS = DAY_MS;
 // segments nobody drove for this long left the network (re-routed lines)
 const KEEP_SEGMENTS_MS = 60 * DAY_MS;

@@ -7,7 +7,7 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { addDays, cityTime, dayKind } from "./calendar";
-import { summarizeErrors } from "./etaLearning";
+import { KEEP_ERRORS_DAYS, summarizeErrors } from "./etaLearning";
 import { etaSourceValidator } from "./etaModel";
 
 const PAGE = 4000;
@@ -69,12 +69,19 @@ export const replaceDay = internalMutation({
 });
 
 // Rolls a service day's prediction errors (yesterday's by default) into
-// etaAccuracyDaily, replacing whatever that day had.
+// etaAccuracyDaily, replacing whatever that day had. Only days whose errors
+// are all still kept, and never with nothing: a rerun can't erase history.
 export const rollupDay = internalAction({
   args: { serviceDate: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const serviceDate =
-      args.serviceDate ?? addDays(cityTime(Date.now()).date, -1);
+    const today = cityTime(Date.now()).date;
+    const serviceDate = args.serviceDate ?? addDays(today, -1);
+    const oldest = addDays(today, 1 - KEEP_ERRORS_DAYS);
+    if (serviceDate < oldest) {
+      throw new Error(
+        `ETA accuracy rollup: ${serviceDate} is past the ${KEEP_ERRORS_DAYS} days of kept errors (oldest ${oldest})`,
+      );
+    }
     const errors: DayError[] = [];
     let cursor: string | null = null;
     for (;;) {
@@ -91,6 +98,12 @@ export const rollupDay = internalAction({
       );
       if (page.isDone) break;
       cursor = page.continueCursor;
+    }
+    if (errors.length === 0) {
+      console.log("ETA accuracy rollup: no errors, kept as is", {
+        serviceDate,
+      });
+      return { serviceDate, rows: [] };
     }
     const rows = summarizeErrors(errors);
     await ctx.runMutation(internal.etaAccuracy.replaceDay, {

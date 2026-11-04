@@ -1091,6 +1091,42 @@ describe("trip runs", () => {
     }
   });
 
+  test("a run that switches trip at the terminal keeps its last pass", async () => {
+    const t = newTest();
+    await seedLine(t);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    // 185 m short of stop 4, then shown on the next trip 33 m short of it
+    const at = await learnPath(t, northFrom(0, 11));
+    await switchTrip(t, [46.7583, 23.6], [46.7597, 23.6], at);
+    expect((await progress(t))?.run?.passes.map((p) => p.i)).toEqual([
+      0, 1, 2, 3, 4,
+    ]);
+  });
+
+  test("a departure another run already claimed stays unmatched", async () => {
+    const t = newTest();
+    await seedLine(t);
+    await seedTimetable(t, ["11:40", "11:50", "12:00", "12:10"]);
+    await t.run((ctx) =>
+      ctx.db.insert("tripRuns", {
+        serviceDate: "2026-11-02",
+        dayKind: "weekday",
+        routeId: 25,
+        shapeId: "S25",
+        tripId: "25_0",
+        label: "105",
+        startedAt: NOW - 2 * 60_000,
+        scheduledDeparture: NOW,
+        passes: [],
+      }),
+    );
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    await learnPath(t, [...northFrom(0, 13), [46.7617, 23.6]]);
+    const run = (await runs(t)).find((r) => r.label === "851");
+    expect(run).toMatchObject({ startedAt: NOW });
+    expect(run?.scheduledDeparture).toBeUndefined();
+  });
+
   test("a bus that goes quiet mid-run is written down once", async () => {
     const t = newTest();
     await seedLine(t);
@@ -1252,5 +1288,27 @@ describe("accuracy rollup", () => {
         biasSeconds: 22,
       },
     ]);
+  });
+
+  test("a rerun with no errors left keeps the day, past retention it refuses", async () => {
+    const t = newTest();
+    await insertError(t, "2026-11-01", "learned", 120, 10);
+    await t.action(internal.etaAccuracy.rollupDay, {});
+    await t.run(async (ctx) => {
+      for (const row of await ctx.db.query("etaErrors").collect()) {
+        await ctx.db.delete(row._id);
+      }
+    });
+    await t.action(internal.etaAccuracy.rollupDay, {});
+    expect(await t.query(internal.etaAccuracy.accuracyTrend, {})).toEqual([
+      expect.objectContaining({ serviceDate: "2026-11-01", samples: 1 }),
+    ]);
+
+    await t.action(internal.etaAccuracy.rollupDay, {
+      serviceDate: "2026-10-20",
+    });
+    await expect(
+      t.action(internal.etaAccuracy.rollupDay, { serviceDate: "2026-10-19" }),
+    ).rejects.toThrow("past the 14 days");
   });
 });

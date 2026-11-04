@@ -84,6 +84,23 @@ async function scheduledDeparture(
     : run.startedAt - (seconds - departure * 60) * 1000;
 }
 
+// A departure one run of the shape already claimed that day stays its own:
+// on short headways two buses can leave near the same timetable time.
+async function claimed(
+  ctx: MutationCtx,
+  shapeId: string,
+  serviceDate: string,
+  departure: number,
+) {
+  const runs = await ctx.db
+    .query("tripRuns")
+    .withIndex("by_shape_date", (q) =>
+      q.eq("shapeId", shapeId).eq("serviceDate", serviceDate),
+    )
+    .collect();
+  return runs.some((run) => run.scheduledDeparture === departure);
+}
+
 // Writes down a run that ended; false when it's too short to keep.
 export async function saveRun(
   ctx: MutationCtx,
@@ -93,6 +110,7 @@ export async function saveRun(
   if (run.passes.length < MIN_RUN_PASSES) return false;
   const serviceDate = cityTime(run.startedAt).date;
   const kind = dayKind(serviceDate);
+  const departure = await scheduledDeparture(ctx, network, tripId, run, kind);
   await ctx.db.insert("tripRuns", {
     serviceDate,
     dayKind: kind,
@@ -101,13 +119,11 @@ export async function saveRun(
     tripId,
     label,
     startedAt: run.startedAt,
-    scheduledDeparture: await scheduledDeparture(
-      ctx,
-      network,
-      tripId,
-      run,
-      kind,
-    ),
+    scheduledDeparture:
+      departure !== undefined &&
+      (await claimed(ctx, run.shapeId, serviceDate, departure))
+        ? undefined
+        : departure,
     passes: run.passes,
   });
   return true;
