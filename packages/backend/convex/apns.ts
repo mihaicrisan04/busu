@@ -8,8 +8,9 @@ import {
   internalQuery,
 } from "./_generated/server";
 
-// APNs with token auth (an ES256 JWT signed by the team's .p8 key). Unset env
-// leaves the sender inert: it logs once and nothing is sent.
+// APNs with token auth (an ES256 JWT signed by the team's .p8 key). With any
+// env var unset the sender is inert: nothing is sent, and the push action
+// warns on each run that has activities to push to.
 export type ApnsConfig = {
   keyId: string;
   teamId: string;
@@ -18,32 +19,14 @@ export type ApnsConfig = {
   host: string;
 };
 
-const ENV = {
-  keyId: "APNS_KEY_ID",
-  teamId: "APNS_TEAM_ID",
-  privateKey: "APNS_PRIVATE_KEY",
-  topic: "APNS_TOPIC",
-  host: "APNS_HOST",
-} as const;
-
-let warnedInert = false;
-
 export function apnsConfig(): ApnsConfig | null {
-  const entries = Object.entries(ENV).map(
-    ([field, name]) => [field, process.env[name]] as const,
-  );
-  const missing = entries.filter(([, value]) => !value).map(([f]) => f);
-  if (missing.length > 0) {
-    if (!warnedInert) {
-      console.warn(
-        "APNs sender inert, env missing:",
-        missing.map((f) => ENV[f as keyof typeof ENV]),
-      );
-      warnedInert = true;
-    }
-    return null;
-  }
-  return Object.fromEntries(entries) as ApnsConfig;
+  const keyId = process.env.APNS_KEY_ID;
+  const teamId = process.env.APNS_TEAM_ID;
+  const privateKey = process.env.APNS_PRIVATE_KEY;
+  const topic = process.env.APNS_TOPIC;
+  const host = process.env.APNS_HOST;
+  if (!keyId || !teamId || !privateKey || !topic || !host) return null;
+  return { keyId, teamId, privateKey, topic, host };
 }
 
 // Apple accepts a provider token for an hour and answers 429

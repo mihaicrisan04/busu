@@ -2,8 +2,14 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { pemToDer } from "./apns";
-import { type BusView, decide, stationRows } from "./liveActivities";
+import {
+  type BusView,
+  decide,
+  type StationRow,
+  stationRows,
+} from "./liveActivities";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
@@ -24,9 +30,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const token = (n: number) => n.toString(16).padStart(2, "0").repeat(32);
+
 const station = {
   platform: "ios" as const,
-  pushToken: "aa11",
+  pushToken: token(1),
   kind: "station" as const,
   stopId: 103,
   stationName: "Piața Unirii",
@@ -36,14 +44,50 @@ const station = {
 const activities = (t: TestConvex) =>
   t.run((ctx) => ctx.db.query("liveActivities").collect());
 
+const seedStop = (t: TestConvex, stopId = 103) =>
+  t.run((ctx) =>
+    ctx.db.insert("stops", {
+      stopId,
+      stopName: `Stop ${stopId}`,
+      stopLat: 46.77,
+      stopLon: 23.59,
+    }),
+  );
+
+const seedVehicle = (t: TestConvex) =>
+  t.run((ctx) =>
+    ctx.db.insert("vehicles", {
+      label: "851",
+      latitude: 46.76,
+      longitude: 23.59,
+      timestamp: new Date(NOW).toISOString(),
+    }),
+  );
+
+// the stored row: what start keeps of a registration
+const stored = (args: typeof station) => ({
+  platform: args.platform,
+  pushToken: args.pushToken,
+  kind: args.kind,
+  stopId: args.stopId,
+  expiresAt: args.expiresAt,
+});
+
 describe("registration", () => {
   test("start, rotate the token, end", async () => {
     const t = newTest();
+    await seedStop(t);
     const id = await t.mutation(api.liveActivities.start, station);
-    expect(await activities(t)).toEqual([expect.objectContaining(station)]);
+    const [row] = await activities(t);
+    expect(row).toMatchObject(stored(station));
+    // the names are for the app: nothing reads them here
+    expect(row).not.toHaveProperty("stationName");
 
-    await t.mutation(api.liveActivities.updateToken, { id, pushToken: "bb22" });
-    expect((await activities(t))[0].pushToken).toBe("bb22");
+    await t.mutation(api.liveActivities.updateToken, {
+      id,
+      pushToken: token(2),
+    });
+    expect((await activities(t))[0].pushToken).toBe(token(2));
 
     await t.mutation(api.liveActivities.end, { id });
     expect(await activities(t)).toEqual([]);
@@ -54,56 +98,160 @@ describe("registration", () => {
 
   test("caps the duration at 8 hours and replaces a re-registered token", async () => {
     const t = newTest();
+    await seedStop(t);
+    const vehicleId = await seedVehicle(t);
     await t.mutation(api.liveActivities.start, station);
     await t.mutation(api.liveActivities.start, {
       ...station,
       kind: "bus",
-      vehicleId: "k123",
+      vehicleId,
       routeShortName: "25",
-      expiresAt: NOW + 24 * 60 * 60_000,
+      expiresAt: NOW + 8 * 3600_000 + 60_000,
     });
     expect(await activities(t)).toEqual([
-      expect.objectContaining({ kind: "bus", expiresAt: NOW + 8 * 3600_000 }),
+      expect.objectContaining({
+        kind: "bus",
+        vehicleId,
+        expiresAt: NOW + 8 * 3600_000,
+      }),
     ]);
+  });
+
+  test("rejects what it can't push to", async () => {
+    const t = newTest();
+    await seedStop(t);
+    const vehicleId = await seedVehicle(t);
+    const start = (args: Record<string, unknown>) =>
+      t.mutation(api.liveActivities.start, { ...station, ...args } as never);
+
+    await expect(start({ pushToken: "aa11" })).rejects.toThrow("push token");
+    await expect(start({ pushToken: `${token(1)}zz` })).rejects.toThrow(
+      "push token",
+    );
+    await expect(start({ pushToken: "ab".repeat(300) })).rejects.toThrow(
+      "push token",
+    );
+    await expect(start({ expiresAt: NOW - 1 })).rejects.toThrow("in the past");
+    await expect(start({ expiresAt: Number.NaN })).rejects.toThrow(
+      "in the past",
+    );
+    await expect(start({ expiresAt: NOW + 24 * 3600_000 })).rejects.toThrow(
+      "8 hours",
+    );
+    await expect(start({ stopId: 999 })).rejects.toThrow("unknown stop");
+    // a bus needs a vehicle, and one that exists
+    await expect(start({ kind: "bus" })).rejects.toThrow();
+    await expect(start({ kind: "bus", vehicleId: "nope" })).rejects.toThrow(
+      "unknown vehicle",
+    );
+    await t.run((ctx) => ctx.db.delete(vehicleId));
+    await expect(start({ kind: "bus", vehicleId })).rejects.toThrow(
+      "unknown vehicle",
+    );
     await expect(
-      t.mutation(api.liveActivities.start, { ...station, expiresAt: NOW - 1 }),
-    ).rejects.toThrow("in the past");
+      t.mutation(api.liveActivities.updateToken, {
+        id: "whatever",
+        pushToken: "../evil",
+      }),
+    ).rejects.toThrow("push token");
+    expect(await activities(t)).toEqual([]);
+  });
+
+  test("caps the activities per stop", async () => {
+    const t = newTest();
+    await seedStop(t);
+    for (let i = 0; i < 50; i++) {
+      await t.mutation(api.liveActivities.start, {
+        ...station,
+        pushToken: token(i),
+      });
+    }
+    await expect(
+      t.mutation(api.liveActivities.start, {
+        ...station,
+        pushToken: token(50),
+      }),
+    ).rejects.toThrow("too many");
+    // a re-registration replaces its own row, so it still fits
+    await t.mutation(api.liveActivities.start, station);
+    expect(await activities(t)).toHaveLength(50);
   });
 });
 
 describe("stationRows", () => {
-  test("one row per line, live first, only times still ahead, three soonest", () => {
-    const live = (line: string, inMin: number) => ({
-      routeShortName: line,
-      routeType: 3,
-      arrivesAt: NOW + inMin * 60_000,
-    });
-    const scheduled = (line: string, inMin: number) => ({
-      routeShortName: line,
-      routeType: 0,
-      at: NOW + inMin * 60_000,
-    });
+  const bus = (line: string, inMin: number, seenAgoS = 10) => ({
+    routeShortName: line,
+    routeType: 3,
+    arrivesAt: NOW + inMin * 60_000,
+    positionAt: NOW - seenAgoS * 1000,
+  });
+  const scheduled = (line: string, inMin: number) => ({
+    routeShortName: line,
+    routeType: 0,
+    at: NOW + inMin * 60_000,
+  });
+
+  test("one row per line, live first, three soonest, until 30 s past", () => {
     expect(
       stationRows(
-        [live("25", 6), live("25", 2), live("35", -1), live("M43", 9)],
+        [bus("25", 6), bus("25", 2), bus("35", -1), bus("M43", 9)],
         [scheduled("25", 1), scheduled("35", 4), scheduled("101", 20)],
         NOW,
       ),
     ).toEqual([
-      { line: "25", routeType: 3, arrivesAt: S(NOW + 120_000), live: true },
-      { line: "35", routeType: 0, arrivesAt: S(NOW + 240_000), live: false },
-      { line: "M43", routeType: 3, arrivesAt: S(NOW + 540_000), live: true },
+      { line: "25", routeType: 3, arrivesAt: S(NOW + 120_000), source: "live" },
+      {
+        line: "35",
+        routeType: 0,
+        arrivesAt: S(NOW + 240_000),
+        source: "scheduled",
+      },
+      {
+        line: "M43",
+        routeType: 3,
+        arrivesAt: S(NOW + 540_000),
+        source: "live",
+      },
     ]);
+    // a bus at its time reads "now" until half a minute past it
+    expect(stationRows([bus("35", -0.4)], [], NOW)).toHaveLength(1);
+    expect(stationRows([bus("35", -0.5)], [scheduled("35", 4)], NOW)).toEqual([
+      {
+        line: "35",
+        routeType: 0,
+        arrivesAt: S(NOW + 240_000),
+        source: "scheduled",
+      },
+    ]);
+  });
+
+  test("live under two minutes old, an estimate up to ten, then the timetable", () => {
+    const rows = stationRows(
+      [bus("25", 5, 119), bus("35", 5, 121), bus("M43", 5, 601)],
+      [scheduled("25", 3), scheduled("35", 3), scheduled("M43", 7)],
+      NOW,
+    );
+    expect(rows.map((r) => [r.line, r.source, r.arrivesAt])).toEqual([
+      ["25", "live", S(NOW + 300_000)],
+      ["35", "estimated", S(NOW + 300_000)],
+      ["M43", "scheduled", S(NOW + 420_000)],
+    ]);
+    // a live bus beats an estimated one, wherever they are
+    expect(
+      stationRows([bus("25", 9, 30), bus("25", 2, 300)], [], NOW),
+    ).toMatchObject([{ source: "live", arrivesAt: S(NOW + 540_000) }]);
   });
 });
 
 describe("decide", () => {
-  const row = { expiresAt: NOW + 30 * 60_000 };
+  const row = { expiresAt: NOW + 60 * 60_000 };
   const rows = [
-    { line: "25", routeType: 3, arrivesAt: S(NOW) + 300, live: true },
-  ];
+    { line: "25", routeType: 3, arrivesAt: S(NOW) + 300, source: "live" },
+  ] satisfies StationRow[];
   const stationView = { kind: "station" as const, rows };
   const bus = (view: BusView) => ({ kind: "bus" as const, bus: view });
+  const approaching = (inMs: number, fresh = true) =>
+    bus({ status: "approaching", arrivesAt: NOW + inMs, atStop: false, fresh });
 
   test("sends a station update when what it shows changes, at most every 30 s", () => {
     const first = decide(row, stationView, NOW);
@@ -136,6 +284,47 @@ describe("decide", () => {
     expect(
       decide(sent, { kind: "station", rows: [] }, NOW + 30_000),
     ).toMatchObject({ event: "update" });
+    // a bus going from live to estimated changes what the row says
+    const estimated = [{ ...rows[0], source: "estimated" as const }];
+    expect(
+      decide(sent, { kind: "station", rows: estimated }, NOW + 30_000),
+    ).toMatchObject({ event: "update" });
+  });
+
+  test("refreshes an unchanged station before it goes stale", () => {
+    const sent = {
+      ...row,
+      lastSentHash: decide(row, stationView, NOW)?.hash,
+      lastSentAt: NOW,
+    };
+    expect(decide(sent, stationView, NOW + 119_000)).toBeNull();
+    const refresh = decide(sent, stationView, NOW + 120_000);
+    expect(refresh).toMatchObject({ event: "update" });
+    expect(refresh?.payload.aps["stale-date"]).toBe(S(NOW + 120_000) + 180);
+  });
+
+  test("pushes when a row becomes due, so the phone reads it as now", () => {
+    // last refreshed at 3:55, 5 min out at NOW: due from 4:30 on
+    const sent = {
+      ...row,
+      lastSentHash: decide(row, stationView, NOW)?.hash,
+      lastSentAt: NOW + 235_000,
+    };
+    expect(decide(sent, stationView, NOW + 269_000)).toBeNull();
+    const due = decide(sent, stationView, NOW + 271_000);
+    expect(due).toMatchObject({ event: "update" });
+
+    const bus5 = approaching(300_000);
+    const busSent = {
+      ...row,
+      lastSentHash: decide(row, bus5, NOW)?.hash,
+      lastSentAt: NOW + 235_000,
+    };
+    expect(decide(busSent, bus5, NOW + 269_000)).toBeNull();
+    expect(decide(busSent, bus5, NOW + 271_000)).toMatchObject({
+      event: "update",
+      priority: 10,
+    });
   });
 
   test("ends at expiry with a dismissal date, throttle or not", () => {
@@ -145,12 +334,17 @@ describe("decide", () => {
     expect(end?.payload.aps["dismissal-date"]).toBe(S(NOW) + 60);
   });
 
+  test("keeps sending an end that didn't get through", () => {
+    const ending = { ...row, endingSince: NOW - 20_000, lastSentAt: NOW };
+    expect(decide(ending, stationView, NOW)).toMatchObject({ event: "end" });
+    expect(decide(ending, bus({ status: "lost" }), NOW)).toMatchObject({
+      event: "end",
+      hash: "lost",
+    });
+  });
+
   test("follows a bus: urgent when close, stale before it's due", () => {
-    const far = decide(
-      row,
-      bus({ status: "approaching", arrivesAt: NOW + 600_000, atStop: false }),
-      NOW,
-    );
+    const far = decide(row, approaching(600_000), NOW);
     expect(far).toMatchObject({ event: "update", priority: 5 });
     expect(far?.payload.aps["content-state"]).toEqual({
       arrivesAt: S(NOW) + 600,
@@ -159,19 +353,35 @@ describe("decide", () => {
     });
     expect(far?.payload.aps["stale-date"]).toBe(S(NOW) + 180);
 
-    const close = decide(
-      row,
-      bus({ status: "approaching", arrivesAt: NOW + 90_000, atStop: false }),
-      NOW,
-    );
+    const close = decide(row, approaching(90_000), NOW);
     expect(close).toMatchObject({ priority: 10 });
     expect(close?.payload.aps["stale-date"]).toBe(S(NOW) + 60);
+
+    // fresh: refreshed before it goes stale
+    const sent = { ...row, lastSentHash: far?.hash, lastSentAt: NOW };
+    expect(decide(sent, approaching(600_000), NOW + 60_000)).toBeNull();
+    expect(decide(sent, approaching(600_000), NOW + 120_000)).toMatchObject({
+      event: "update",
+    });
+  });
+
+  test("a bus not seen for two minutes goes out stale and isn't refreshed", () => {
+    const fresh = decide(row, approaching(600_000), NOW);
+    const sent = { ...row, lastSentHash: fresh?.hash, lastSentAt: NOW };
+    const old = decide(sent, approaching(600_000, false), NOW + 30_000);
+    expect(old).toMatchObject({ event: "update" });
+    expect(old?.payload.aps["stale-date"]).toBe(S(NOW + 30_000));
+
+    const oldSent = { ...row, lastSentHash: old?.hash, lastSentAt: NOW };
+    expect(
+      decide(oldSent, approaching(600_000, false), NOW + 300_000),
+    ).toBeNull();
   });
 
   test("ends when the bus reaches or passes the stop, waits when it's lost", () => {
     const at = decide(
       row,
-      bus({ status: "approaching", arrivesAt: NOW, atStop: true }),
+      bus({ status: "approaching", arrivesAt: NOW, atStop: true, fresh: true }),
       NOW,
     );
     expect(at).toMatchObject({ event: "end", priority: 10 });
@@ -229,28 +439,32 @@ describe("push", () => {
   test("an inert sender sends nothing and still clears expired activities", async () => {
     const t = newTest();
     const calls = stubApns();
+    await seedStop(t);
     await t.mutation(api.liveActivities.start, station);
     await t.mutation(api.liveActivities.start, {
       ...station,
-      pushToken: "old",
+      pushToken: token(9),
       expiresAt: NOW + 1000,
     });
     vi.setSystemTime(NOW + 2000);
     await t.action(internal.liveActivities.push, {});
     expect(calls).toEqual([]);
-    expect((await activities(t)).map((a) => a.pushToken)).toEqual(["aa11"]);
+    expect((await activities(t)).map((a) => a.pushToken)).toEqual([token(1)]);
   });
 
   test("signs, addresses and records a push, then holds the same content back", async () => {
     const t = newTest();
     const publicKey = await apnsEnv();
     const calls = stubApns();
+    await seedStop(t);
     await t.mutation(api.liveActivities.start, station);
 
     await t.action(internal.liveActivities.push, {});
     expect(calls).toHaveLength(1);
     const [call] = calls;
-    expect(call.url).toBe("https://api.sandbox.push.apple.com/3/device/aa11");
+    expect(call.url).toBe(
+      `https://api.sandbox.push.apple.com/3/device/${token(1)}`,
+    );
     expect(call.headers).toMatchObject({
       "apns-push-type": "liveactivity",
       "apns-topic": "com.mihaicrisan.busucluj.dev.push-type.liveactivity",
@@ -279,11 +493,17 @@ describe("push", () => {
         new TextEncoder().encode(`${header}.${claims}`),
       ),
     ).toBe(true);
-    expect((await activities(t))[0]).toMatchObject({ lastSentAt: NOW });
+    const [row] = await activities(t);
+    expect(row).toMatchObject({ lastSentAt: NOW });
+    expect(row).not.toHaveProperty("leaseId");
 
     vi.setSystemTime(NOW + 60_000);
     await t.action(internal.liveActivities.push, {});
     expect(calls).toHaveLength(1);
+    // before it goes stale, the same content is sent again
+    vi.setSystemTime(NOW + 120_000);
+    await t.action(internal.liveActivities.push, {});
+    expect(calls).toHaveLength(2);
   });
 
   test("every run presents the same provider token until it ages out", async () => {
@@ -316,9 +536,120 @@ describe("push", () => {
     const t = newTest();
     await apnsEnv();
     stubApns(410, "Unregistered");
+    await seedStop(t);
     await t.mutation(api.liveActivities.start, station);
     await t.action(internal.liveActivities.push, {});
     expect(await activities(t)).toEqual([]);
+  });
+
+  test("retries an end that didn't get through, and gives up at the deadline", async () => {
+    const t = newTest();
+    await apnsEnv();
+    await seedStop(t);
+    await t.mutation(api.liveActivities.start, {
+      ...station,
+      expiresAt: NOW + 1000,
+    });
+    vi.setSystemTime(NOW + 2000);
+
+    const busy = stubApns(429, "TooManyRequests");
+    await t.action(internal.liveActivities.push, {});
+    expect(busy.map((c) => c.body.aps.event)).toEqual(["end"]);
+    expect(await activities(t)).toEqual([
+      expect.objectContaining({ endingSince: NOW + 2000 }),
+    ]);
+
+    vi.setSystemTime(NOW + 22_000);
+    const down = stubApns(503);
+    await t.action(internal.liveActivities.push, {});
+    expect(down.map((c) => c.body.aps.event)).toEqual(["end"]);
+    expect(await activities(t)).toHaveLength(1);
+
+    vi.setSystemTime(NOW + 42_000);
+    const ok = stubApns();
+    await t.action(internal.liveActivities.push, {});
+    expect(ok.map((c) => c.body.aps.event)).toEqual(["end"]);
+    expect(await activities(t)).toEqual([]);
+
+    // never delivered: the token goes at the deadline anyway
+    await t.mutation(api.liveActivities.start, {
+      ...station,
+      expiresAt: NOW + 60_000,
+    });
+    vi.setSystemTime(NOW + 61_000);
+    stubApns(500);
+    await t.action(internal.liveActivities.push, {});
+    expect(await activities(t)).toHaveLength(1);
+    vi.setSystemTime(NOW + 61_000 + 5 * 60_000);
+    const late = stubApns(500);
+    await t.action(internal.liveActivities.push, {});
+    expect(late).toEqual([]);
+    expect(await activities(t)).toEqual([]);
+  });
+
+  test("two runs at once send each push once", async () => {
+    const t = newTest();
+    await apnsEnv();
+    await seedStop(t);
+    await t.mutation(api.liveActivities.start, station);
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      calls.push(url);
+      await gate;
+      return new Response(null, { status: 200 });
+    });
+    const first = t.action(internal.liveActivities.push, {});
+    // the second run plans while the first one's send is in flight
+    while (calls.length === 0) await new Promise((r) => setTimeout(r, 1));
+    await t.action(internal.liveActivities.push, {});
+    release();
+    await first;
+    expect(calls).toHaveLength(1);
+    expect(await activities(t)).toEqual([
+      expect.objectContaining({ lastSentAt: NOW }),
+    ]);
+  });
+
+  test("a lease nobody settled runs out", async () => {
+    const t = newTest();
+    await apnsEnv();
+    const calls = stubApns();
+    await seedStop(t);
+    const id = await t.mutation(api.liveActivities.start, station);
+    await t.run((ctx) =>
+      ctx.db.patch(id as Id<"liveActivities">, {
+        leaseId: "crashed",
+        leaseUntil: NOW + 30_000,
+      }),
+    );
+    await t.action(internal.liveActivities.push, {});
+    expect(calls).toEqual([]);
+    vi.setSystemTime(NOW + 30_000);
+    await t.action(internal.liveActivities.push, {});
+    expect(calls).toHaveLength(1);
+  });
+
+  test("plans many stops in batches, each activity once", async () => {
+    const t = newTest();
+    await apnsEnv();
+    const calls = stubApns();
+    for (let stop = 0; stop < 20; stop++) {
+      await seedStop(t, 200 + stop);
+      for (let k = 0; k < 2; k++) {
+        await t.mutation(api.liveActivities.start, {
+          ...station,
+          stopId: 200 + stop,
+          pushToken: token(stop * 2 + k),
+        });
+      }
+    }
+    await t.action(internal.liveActivities.push, {});
+    expect(new Set(calls.map((c) => c.url)).size).toBe(40);
+    expect(calls).toHaveLength(40);
   });
 });
 

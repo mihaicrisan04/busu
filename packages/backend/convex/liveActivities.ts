@@ -9,24 +9,46 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import {
+  type ApnsResult,
   apnsConfig,
   providerToken,
   sendLiveActivity,
   tokenIsDead,
   tokenRefused,
 } from "./apns";
-import { type ArrivalRow, stopArrivalRows } from "./arrivals";
-import { stopTimetablePasses } from "./queries";
-import { isFresh } from "./vehicles";
+import { type ArrivalRow, placeVehicle, stopArrivalRows } from "./arrivals";
+import { loadNetwork, type Network } from "./network";
+import { stopTimetablePasses } from "./stopTimetable";
 
 // iOS ends a Live Activity after 8 hours whatever we ask
 const MAX_DURATION_MS = 8 * 60 * 60_000;
+// a device clock this far ahead still registers
+const CLOCK_SKEW_MS = 10 * 60_000;
+// hex, as the app formats ActivityKit's push token
+const PUSH_TOKEN = /^(?:[0-9a-f]{2}){32,256}$/i;
+const MAX_ACTIVITIES = 1000;
+const MAX_PER_STOP = 50;
+
 const MIN_PUSH_INTERVAL_MS = 30_000;
+// an unchanged activity is sent again this often, before it goes stale
+const REFRESH_AFTER_MS = 120_000;
 const STALE_AFTER_S = 180;
 const DISMISS_AFTER_S = 60;
 // a followed bus this close gets high-priority pushes
 const URGENT_MS = 2 * 60_000;
 const STATION_LINES = 3;
+// the app reads a bus this close as "now", and drops it this long past
+const DUE_MS = 30_000;
+// a position this recent counts down live; up to ESTIMATE_MS it's an
+// estimated clock time; older, the line falls back on the timetable
+const COUNTDOWN_MS = 2 * 60_000;
+const ESTIMATE_MS = 10 * 60_000;
+
+// longer than an APNs request may take (apns.ts times out at 10 s)
+const LEASE_MS = 30_000;
+// an end that doesn't get through by then is given up and the token deleted
+const END_DEADLINE_MS = 5 * 60_000;
+const PLAN_BATCH_STOPS = 8;
 
 export async function hasLiveActivities(ctx: QueryCtx, now: number) {
   const next = await ctx.db
@@ -36,36 +58,78 @@ export async function hasLiveActivities(ctx: QueryCtx, now: number) {
   return next !== null;
 }
 
+// Convex wants object args, so the bus-needs-a-vehicle rule is checked here
+// rather than by a union; the table itself is one.
 export const start = mutation({
   args: {
     platform: v.literal("ios"),
     pushToken: v.string(),
     kind: v.union(v.literal("station"), v.literal("bus")),
     stopId: v.number(),
-    stationName: v.string(),
     vehicleId: v.optional(v.string()),
+    // shown by the app, not needed here
+    stationName: v.string(),
     routeShortName: v.optional(v.string()),
     expiresAt: v.number(),
   },
   handler: async (ctx, args): Promise<string> => {
     const now = Date.now();
-    if (args.expiresAt <= now) throw new Error("expiresAt is in the past");
+    if (!PUSH_TOKEN.test(args.pushToken)) throw new Error("bad push token");
+    if (!Number.isFinite(args.expiresAt) || args.expiresAt <= now) {
+      throw new Error("expiresAt is in the past");
+    }
+    if (args.expiresAt > now + MAX_DURATION_MS + CLOCK_SKEW_MS) {
+      throw new Error("expiresAt is more than 8 hours away");
+    }
+    const stop = await ctx.db
+      .query("stops")
+      .withIndex("by_stop_id", (q) => q.eq("stopId", args.stopId))
+      .first();
+    if (!stop) throw new Error("unknown stop");
+    const vehicleId =
+      args.kind === "bus" && args.vehicleId !== undefined
+        ? ctx.db.normalizeId("vehicles", args.vehicleId)
+        : null;
+    if (args.kind === "bus" && !(vehicleId && (await ctx.db.get(vehicleId)))) {
+      throw new Error("unknown vehicle");
+    }
+
     // one activity per token: a re-registration replaces the old row
     const sameToken = await ctx.db
       .query("liveActivities")
       .withIndex("by_token", (q) => q.eq("pushToken", args.pushToken))
       .collect();
     for (const row of sameToken) await ctx.db.delete(row._id);
-    return await ctx.db.insert("liveActivities", {
-      ...args,
+    const [atStop, all] = await Promise.all([
+      ctx.db
+        .query("liveActivities")
+        .withIndex("by_stop", (q) => q.eq("stopId", args.stopId))
+        .take(MAX_PER_STOP),
+      ctx.db.query("liveActivities").take(MAX_ACTIVITIES),
+    ]);
+    if (atStop.length >= MAX_PER_STOP || all.length >= MAX_ACTIVITIES) {
+      throw new Error("too many live activities");
+    }
+
+    const row = {
+      platform: args.platform,
+      pushToken: args.pushToken,
+      stopId: args.stopId,
       expiresAt: Math.min(args.expiresAt, now + MAX_DURATION_MS),
-    });
+    };
+    return await ctx.db.insert(
+      "liveActivities",
+      vehicleId
+        ? { ...row, kind: "bus", vehicleId }
+        : { ...row, kind: "station" },
+    );
   },
 });
 
 export const updateToken = mutation({
   args: { id: v.string(), pushToken: v.string() },
   handler: async (ctx, { id, pushToken }): Promise<null> => {
+    if (!PUSH_TOKEN.test(pushToken)) throw new Error("bad push token");
     const rowId = ctx.db.normalizeId("liveActivities", id);
     if (rowId && (await ctx.db.get(rowId))) {
       await ctx.db.patch(rowId, { pushToken });
@@ -87,40 +151,51 @@ export const end = mutation({
 
 const seconds = (ms: number) => Math.round(ms / 1000);
 const minute = (ms: number) => Math.round(ms / 60_000);
+const isDue = (arrivesAt: number, now: number) => arrivesAt - now < DUE_MS;
+
+export type RowSource = "live" | "estimated" | "scheduled";
 
 export type StationRow = {
   line: string;
   routeType: number;
   arrivesAt: number;
-  live: boolean;
+  source: RowSource;
 };
 
-// The next bus of each line, live where one is on its way, else the
-// timetable's next pass; only times still ahead, soonest first.
+const RANK: Record<RowSource, number> = { live: 2, estimated: 1, scheduled: 0 };
+
+// The next bus of each line: live while its position is under two minutes
+// old, an estimate up to ten, else the timetable's next pass. Rows stay until
+// 30 s past their time, soonest first.
 export function stationRows(
-  arrivals: Pick<ArrivalRow, "routeShortName" | "routeType" | "arrivesAt">[],
+  arrivals: Pick<
+    ArrivalRow,
+    "routeShortName" | "routeType" | "arrivesAt" | "positionAt"
+  >[],
   scheduled: { routeShortName: string; routeType: number; at: number }[],
   now: number,
 ): StationRow[] {
   const lines = new Map<string, StationRow>();
   const consider = (row: StationRow, at: number) => {
+    if (now - at >= DUE_MS) return;
     const current = lines.get(row.line);
-    if (at <= now) return;
     if (
       !current ||
-      (row.live && !current.live) ||
-      (row.live === current.live && row.arrivesAt < current.arrivesAt)
+      RANK[row.source] > RANK[current.source] ||
+      (row.source === current.source && row.arrivesAt < current.arrivesAt)
     ) {
       lines.set(row.line, row);
     }
   };
   for (const a of arrivals) {
+    const age = now - a.positionAt;
+    if (age > ESTIMATE_MS) continue;
     consider(
       {
         line: a.routeShortName,
         routeType: a.routeType,
         arrivesAt: seconds(a.arrivesAt),
-        live: true,
+        source: age <= COUNTDOWN_MS ? "live" : "estimated",
       },
       a.arrivesAt,
     );
@@ -131,7 +206,7 @@ export function stationRows(
         line: s.routeShortName,
         routeType: s.routeType,
         arrivesAt: seconds(s.at),
-        live: false,
+        source: "scheduled",
       },
       s.at,
     );
@@ -142,7 +217,12 @@ export function stationRows(
 }
 
 export type BusView =
-  | { status: "approaching"; arrivesAt: number; atStop: boolean }
+  | {
+      status: "approaching";
+      arrivesAt: number;
+      atStop: boolean;
+      fresh: boolean;
+    }
   | { status: "passed" }
   | { status: "lost" };
 
@@ -159,21 +239,78 @@ export type Push = {
 
 type Sent = Pick<
   Doc<"liveActivities">,
-  "expiresAt" | "lastSentHash" | "lastSentAt"
+  "expiresAt" | "lastSentHash" | "lastSentAt" | "endingSince"
 >;
+
+// What an activity shows now, and how it ages on the phone.
+type Shown = {
+  content: object;
+  hash: string;
+  staleDate: number;
+  priority: 5 | 10;
+  // a followed bus at or past the stop: the activity is done
+  arrived: boolean;
+  // sent again unchanged so it doesn't go stale while still true
+  refresh: boolean;
+};
+
+function show(view: View, now: number): Shown | null {
+  const updatedAt = seconds(now);
+  const staleDate = updatedAt + STALE_AFTER_S;
+  if (view.kind === "station") {
+    return {
+      content: { rows: view.rows, updatedAt },
+      hash: view.rows
+        .map(
+          (r) =>
+            `${r.line}:${r.routeType}:${minute(r.arrivesAt * 1000)}:${r.source}:${isDue(r.arrivesAt * 1000, now)}`,
+        )
+        .join("|"),
+      staleDate,
+      priority: 5,
+      arrived: false,
+      refresh: true,
+    };
+  }
+
+  const { bus } = view;
+  if (bus.status === "lost") return null;
+  if (bus.status === "passed" || bus.atStop) {
+    const arrivesAt = bus.status === "approaching" ? bus.arrivesAt : now;
+    return {
+      content: { arrivesAt: seconds(arrivesAt), atStation: true, updatedAt },
+      hash: "arrived",
+      staleDate,
+      priority: 10,
+      arrived: true,
+      refresh: false,
+    };
+  }
+  return {
+    content: { arrivesAt: seconds(bus.arrivesAt), atStation: false, updatedAt },
+    hash: `${minute(bus.arrivesAt)}:${isDue(bus.arrivesAt, now)}:${bus.fresh}`,
+    // once the countdown hits zero only the stale flag stops it counting up,
+    // and a position over two minutes old is no countdown to vouch for
+    staleDate: bus.fresh
+      ? Math.min(staleDate, seconds(bus.arrivesAt) - 30)
+      : updatedAt,
+    priority: bus.arrivesAt - now <= URGENT_MS ? 10 : 5,
+    arrived: false,
+    refresh: bus.fresh,
+  };
+}
 
 function payload(
   event: "update" | "end",
-  contentState: object,
+  shown: Pick<Shown, "content" | "staleDate">,
   now: number,
-  staleDate: number,
 ) {
   return {
     aps: {
       timestamp: seconds(now),
       event,
-      "content-state": contentState,
-      "stale-date": staleDate,
+      "content-state": shown.content,
+      "stale-date": shown.staleDate,
       ...(event === "end" && {
         "dismissal-date": seconds(now) + DISMISS_AFTER_S,
       }),
@@ -181,238 +318,279 @@ function payload(
   };
 }
 
-// What to send an activity this tick, if anything: an update when what it
-// shows changed (and the last push is 30 s old), an end at expiry or when the
-// followed bus reaches or passes the stop.
+// What to send an activity this tick, if anything. An end when the followed
+// bus arrives, at expiry, or again while an earlier end didn't get through.
+// Otherwise an update when what it shows changed or it's about to go stale,
+// at most every 30 s.
 export function decide(row: Sent, view: View, now: number): Push | null {
-  const updatedAt = seconds(now);
-  const fresh = updatedAt + STALE_AFTER_S;
-  const expired = now >= row.expiresAt;
-  const throttled =
-    row.lastSentAt !== undefined && now - row.lastSentAt < MIN_PUSH_INTERVAL_MS;
-
-  if (view.kind === "station") {
-    const content = { rows: view.rows, updatedAt };
-    const hash = view.rows
-      .map(
-        (r) =>
-          `${r.line}:${r.routeType}:${minute(r.arrivesAt * 1000)}:${r.live}`,
-      )
-      .join("|");
-    if (expired) {
-      return {
-        event: "end",
-        priority: 5,
-        hash,
-        payload: payload("end", content, now, fresh),
-      };
-    }
-    if (hash === row.lastSentHash || throttled) return null;
-    return {
-      event: "update",
-      priority: 5,
-      hash,
-      payload: payload("update", content, now, fresh),
-    };
-  }
-
-  const { bus } = view;
-  if (bus.status === "passed" || (bus.status === "approaching" && bus.atStop)) {
-    const arrivesAt = bus.status === "approaching" ? bus.arrivesAt : now;
-    const content = {
-      arrivesAt: seconds(arrivesAt),
-      atStation: true,
-      updatedAt,
-    };
-    return {
-      event: "end",
-      priority: 10,
-      hash: "arrived",
-      payload: payload("end", content, now, fresh),
-    };
-  }
-  if (bus.status === "lost") {
-    if (!expired) return null;
-    const content = { arrivesAt: updatedAt, atStation: false, updatedAt };
-    return {
-      event: "end",
-      priority: 5,
+  const shown = show(view, now);
+  if (shown?.arrived || row.endingSince !== undefined || now >= row.expiresAt) {
+    const updatedAt = seconds(now);
+    const last = shown ?? {
+      content: { arrivesAt: updatedAt, atStation: false, updatedAt },
       hash: "lost",
-      payload: payload("end", content, now, fresh),
+      staleDate: updatedAt + STALE_AFTER_S,
     };
-  }
-
-  const content = {
-    arrivesAt: seconds(bus.arrivesAt),
-    atStation: false,
-    updatedAt,
-  };
-  // once the countdown hits zero only the stale flag stops it counting up
-  const staleDate = Math.min(fresh, seconds(bus.arrivesAt) - 30);
-  const hash = String(minute(bus.arrivesAt));
-  if (expired) {
     return {
       event: "end",
-      priority: 5,
-      hash,
-      payload: payload("end", content, now, staleDate),
+      priority: shown?.arrived ? 10 : 5,
+      hash: last.hash,
+      payload: payload("end", last, now),
     };
   }
-  if (hash === row.lastSentHash || throttled) return null;
-  const priority = bus.arrivesAt - now <= URGENT_MS ? 10 : 5;
+  if (!shown) return null;
+  const sinceSent =
+    row.lastSentAt === undefined ? Infinity : now - row.lastSentAt;
+  if (sinceSent < MIN_PUSH_INTERVAL_MS) return null;
+  const changed = shown.hash !== row.lastSentHash;
+  if (!changed && !(shown.refresh && sinceSent >= REFRESH_AFTER_MS)) {
+    return null;
+  }
   return {
     event: "update",
-    priority,
-    hash,
-    payload: payload("update", content, now, staleDate),
+    priority: shown.priority,
+    hash: shown.hash,
+    payload: payload("update", shown, now),
   };
 }
 
 async function busView(
   ctx: QueryCtx,
-  row: Doc<"liveActivities">,
+  network: Network,
+  vehicleId: string,
   arrivals: ArrivalRow[],
-  now: number,
 ): Promise<BusView> {
-  const arrival = arrivals.find((a) => a.vehicleId === row.vehicleId);
+  const arrival = arrivals.find((a) => a.vehicleId === vehicleId);
   if (arrival) {
     return {
       status: "approaching",
       arrivesAt: arrival.arrivesAt,
       atStop: arrival.atStop,
+      fresh: network.now - arrival.positionAt <= COUNTDOWN_MS,
     };
   }
-  const vehicleId =
-    row.vehicleId && ctx.db.normalizeId("vehicles", row.vehicleId);
-  const vehicle = vehicleId ? await ctx.db.get(vehicleId) : null;
-  // still reporting, yet no longer headed here: it went past
-  return vehicle && isFresh(vehicle.timestamp, now)
-    ? { status: "passed" }
-    : { status: "lost" };
+  const id = ctx.db.normalizeId("vehicles", vehicleId);
+  const vehicle = id && (await ctx.db.get(id));
+  // seen just now on its route, yet no longer headed here: it went past
+  const placed =
+    vehicle && (await placeVehicle(ctx, network, vehicle, COUNTDOWN_MS));
+  return placed ? { status: "passed" } : { status: "lost" };
 }
 
 type Plan = {
   id: Id<"liveActivities">;
   pushToken: string;
-  expired: boolean;
-  push: Push | null;
+  lastSentAt?: number;
+  push: Push;
 };
 
-// Every activity with the push it's due, arrivals computed once per stop.
+// The pushes due to the activities at these stops, arrivals and timetable
+// computed once per stop. Leased activities are someone else's this tick.
 export const plan = internalQuery({
-  args: { now: v.number() },
-  handler: async (ctx, { now }): Promise<Plan[]> => {
-    const rows = await ctx.db.query("liveActivities").collect();
-    const arrivalsByStop = new Map<number, Promise<ArrivalRow[]>>();
-    const stopArrivals = (stopId: number) => {
-      let arrivals = arrivalsByStop.get(stopId);
-      if (!arrivals) {
-        arrivals = stopArrivalRows(ctx, stopId, now);
-        arrivalsByStop.set(stopId, arrivals);
-      }
-      return arrivals;
-    };
-
-    return await Promise.all(
-      rows.map(async (row) => {
-        const arrivals = await stopArrivals(row.stopId);
+  args: { stopIds: v.array(v.number()), now: v.number() },
+  handler: async (ctx, { stopIds, now }): Promise<Plan[]> => {
+    const network = await loadNetwork(ctx, now);
+    const plans: Plan[] = [];
+    for (const stopId of stopIds) {
+      const rows = (
+        await ctx.db
+          .query("liveActivities")
+          .withIndex("by_stop", (q) => q.eq("stopId", stopId))
+          .collect()
+      ).filter((row) => (row.leaseUntil ?? 0) <= now);
+      if (rows.length === 0) continue;
+      const arrivals = await stopArrivalRows(ctx, network, stopId, ESTIMATE_MS);
+      const scheduled = rows.some((row) => row.kind === "station")
+        ? await stopTimetablePasses(ctx, network, stopId)
+        : [];
+      for (const row of rows) {
         const view: View =
           row.kind === "station"
-            ? {
-                kind: "station",
-                rows: stationRows(
-                  arrivals,
-                  await stopTimetablePasses(ctx, row.stopId, now),
-                  now,
-                ),
-              }
-            : { kind: "bus", bus: await busView(ctx, row, arrivals, now) };
-        return {
-          id: row._id,
-          pushToken: row.pushToken,
-          expired: now >= row.expiresAt,
-          push: decide(row, view, now),
-        };
-      }),
-    );
+            ? { kind: "station", rows: stationRows(arrivals, scheduled, now) }
+            : {
+                kind: "bus",
+                bus: await busView(ctx, network, row.vehicleId, arrivals),
+              };
+        const push = decide(row, view, now);
+        if (push) {
+          plans.push({
+            id: row._id,
+            pushToken: row.pushToken,
+            lastSentAt: row.lastSentAt,
+            push,
+          });
+        }
+      }
+    }
+    return plans;
   },
 });
+
+// Deletes activities whose end is overdue, delivered or not (and, with no
+// sender, every expired one), so a token never outlives its activity by more
+// than the end deadline. Returns the stops still being watched.
+export const purge = internalMutation({
+  args: { inert: v.boolean() },
+  handler: async (ctx, { inert }): Promise<number[]> => {
+    const now = Date.now();
+    const rows = await ctx.db.query("liveActivities").take(MAX_ACTIVITIES);
+    const stopIds = new Set<number>();
+    for (const row of rows) {
+      const endBy = Math.min(
+        row.expiresAt + (inert ? 0 : END_DEADLINE_MS),
+        (row.endingSince ?? Infinity) + END_DEADLINE_MS,
+      );
+      if (now >= endBy) await ctx.db.delete(row._id);
+      else stopIds.add(row.stopId);
+    }
+    return [...stopIds];
+  },
+});
+
+// Takes each planned push for this run unless another run holds it or sent
+// something since it was planned.
+export const claim = internalMutation({
+  args: {
+    lease: v.string(),
+    plans: v.array(
+      v.object({
+        id: v.id("liveActivities"),
+        lastSentAt: v.optional(v.number()),
+      }),
+    ),
+  },
+  handler: async (ctx, { lease, plans }): Promise<Id<"liveActivities">[]> => {
+    const now = Date.now();
+    const claimed: Id<"liveActivities">[] = [];
+    for (const { id, lastSentAt } of plans) {
+      const row = await ctx.db.get(id);
+      if (
+        !row ||
+        (row.leaseUntil ?? 0) > now ||
+        row.lastSentAt !== lastSentAt
+      ) {
+        continue;
+      }
+      await ctx.db.patch(id, { leaseId: lease, leaseUntil: now + LEASE_MS });
+      claimed.push(id);
+    }
+    return claimed;
+  },
+});
+
+const outcomeValidator = v.union(
+  v.literal("sent"),
+  v.literal("dead"),
+  v.literal("failed"),
+);
+
+// Records what this run's sends did, for the activities it still holds: an
+// end is deleted once delivered, an undelivered one retried until its
+// deadline; a dead token is deleted either way.
+export const settle = internalMutation({
+  args: {
+    lease: v.string(),
+    sentAt: v.number(),
+    outcomes: v.array(
+      v.object({
+        id: v.id("liveActivities"),
+        event: v.union(v.literal("update"), v.literal("end")),
+        hash: v.string(),
+        outcome: outcomeValidator,
+      }),
+    ),
+  },
+  handler: async (ctx, { lease, sentAt, outcomes }) => {
+    for (const { id, event, hash, outcome } of outcomes) {
+      const row = await ctx.db.get(id);
+      if (!row || row.leaseId !== lease) continue;
+      const released = { leaseId: undefined, leaseUntil: undefined };
+      if (outcome === "dead" || (outcome === "sent" && event === "end")) {
+        await ctx.db.delete(id);
+      } else if (outcome === "sent") {
+        await ctx.db.patch(id, {
+          ...released,
+          lastSentHash: hash,
+          lastSentAt: sentAt,
+        });
+      } else if (event === "end") {
+        await ctx.db.patch(id, {
+          ...released,
+          endingSince: row.endingSince ?? sentAt,
+        });
+      } else {
+        await ctx.db.patch(id, released);
+      }
+    }
+  },
+});
+
+function outcomeOf(result: ApnsResult | null) {
+  if (result?.status === 200) return "sent" as const;
+  if (result && tokenIsDead(result)) return "dead" as const;
+  if (result) console.warn("APNs rejected a Live Activity push:", result);
+  return "failed" as const;
+}
 
 // Runs after every vehicles sync while activities exist, and every minute
 // from cron so expiries end even while the sync is idle.
 export const push = internalAction({
   args: {},
   handler: async (ctx): Promise<void> => {
-    const now = Date.now();
-    const plans: Plan[] = await ctx.runQuery(internal.liveActivities.plan, {
-      now,
-    });
-    if (plans.length === 0) return;
     const config = apnsConfig();
+    const stopIds = await ctx.runMutation(internal.liveActivities.purge, {
+      inert: !config,
+    });
+    if (stopIds.length === 0) return;
     if (!config) {
-      const expired = plans.filter((p) => p.expired).map((p) => p.id);
-      await ctx.runMutation(internal.liveActivities.settle, {
-        sent: [],
-        remove: expired,
-      });
+      console.warn("APNs sender inert: an APNS_* env var is missing");
       return;
     }
 
-    if (!plans.some((p) => p.push)) return;
-    const jwt = await providerToken(ctx, config, now);
-    const outcomes = await Promise.all(
-      plans.flatMap(({ id, pushToken, push }) =>
-        push
-          ? [
-              sendLiveActivity(config, jwt, { pushToken, ...push })
-                .catch((error) => {
-                  console.error("APNs send failed:", error);
-                  return null;
-                })
-                .then((result) => ({ id, push, result })),
-            ]
-          : [],
-      ),
-    );
-    // an end is sent once, delivered or not
-    const sent: { id: Id<"liveActivities">; hash: string }[] = [];
-    const remove: Id<"liveActivities">[] = [];
-    for (const { id, push, result } of outcomes) {
-      if (push.event === "end") remove.push(id);
-      if (!result) continue;
-      if (result.status === 200) {
-        if (push.event === "update") sent.push({ id, hash: push.hash });
-      } else if (tokenIsDead(result)) {
-        remove.push(id);
-      } else {
-        console.warn("APNs rejected a Live Activity push:", result);
-      }
-    }
-    if (outcomes.some(({ result }) => result && tokenRefused(result))) {
-      await ctx.runMutation(internal.apns.dropToken, {});
-    }
-    await ctx.runMutation(internal.liveActivities.settle, {
-      sent,
-      remove,
-      sentAt: now,
-    });
-  },
-});
+    const now = Date.now();
+    const lease = crypto.randomUUID();
+    let jwt: string | undefined;
+    for (let i = 0; i < stopIds.length; i += PLAN_BATCH_STOPS) {
+      const plans: Plan[] = await ctx.runQuery(internal.liveActivities.plan, {
+        stopIds: stopIds.slice(i, i + PLAN_BATCH_STOPS),
+        now,
+      });
+      if (plans.length === 0) continue;
+      const claimed = new Set(
+        await ctx.runMutation(internal.liveActivities.claim, {
+          lease,
+          plans: plans.map(({ id, lastSentAt }) => ({ id, lastSentAt })),
+        }),
+      );
+      const mine = plans.filter((p) => claimed.has(p.id));
+      if (mine.length === 0) continue;
 
-export const settle = internalMutation({
-  args: {
-    sent: v.array(v.object({ id: v.id("liveActivities"), hash: v.string() })),
-    remove: v.array(v.id("liveActivities")),
-    sentAt: v.optional(v.number()),
-  },
-  handler: async (ctx, { sent, remove, sentAt = Date.now() }) => {
-    for (const { id, hash } of sent) {
-      if (await ctx.db.get(id)) {
-        await ctx.db.patch(id, { lastSentHash: hash, lastSentAt: sentAt });
+      jwt ??= await providerToken(ctx, config, now);
+      const token = jwt;
+      const results = await Promise.all(
+        mine.map(({ pushToken, push }) =>
+          sendLiveActivity(config, token, { pushToken, ...push }).catch(
+            (error) => {
+              console.error("APNs send failed:", error);
+              return null;
+            },
+          ),
+        ),
+      );
+      if (results.some((result) => result && tokenRefused(result))) {
+        await ctx.runMutation(internal.apns.dropToken, {});
+        jwt = undefined;
       }
-    }
-    for (const id of remove) {
-      if (await ctx.db.get(id)) await ctx.db.delete(id);
+      await ctx.runMutation(internal.liveActivities.settle, {
+        lease,
+        sentAt: now,
+        outcomes: mine.map(({ id, push }, k) => ({
+          id,
+          event: push.event,
+          hash: push.hash,
+          outcome: outcomeOf(results[k]),
+        })),
+      });
     }
   },
 });

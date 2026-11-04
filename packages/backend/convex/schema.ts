@@ -2,6 +2,19 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { syncOutcomeValidator } from "./validators/syncOutcome";
 
+// a push-updated Live Activity, whatever it follows
+const liveActivityFields = {
+  platform: v.literal("ios"),
+  pushToken: v.string(),
+  stopId: v.number(),
+  expiresAt: v.number(),
+  lastSentHash: v.optional(v.string()),
+  lastSentAt: v.optional(v.number()),
+  leaseId: v.optional(v.string()),
+  leaseUntil: v.optional(v.number()),
+  endingSince: v.optional(v.number()),
+};
+
 // GTFS-shaped transit data synced from the Tranzy API.
 // Ported from crud-project-mihaicrisan04 (history: .claude/docs/shipped/port-transit-backend.md).
 export default defineSchema({
@@ -181,21 +194,25 @@ export default defineSchema({
     at: v.number(),
   }).index("by_at", ["at"]),
 
-  // push-updated Live Activities (liveActivities.ts); deleted when they end
-  liveActivities: defineTable({
-    platform: v.literal("ios"),
-    pushToken: v.string(),
-    kind: v.union(v.literal("station"), v.literal("bus")),
-    stopId: v.number(),
-    stationName: v.string(),
-    vehicleId: v.optional(v.string()),
-    routeShortName: v.optional(v.string()),
-    expiresAt: v.number(),
-    lastSentHash: v.optional(v.string()),
-    lastSentAt: v.optional(v.number()),
-  })
+  // push-updated Live Activities (liveActivities.ts); deleted when they end.
+  // A push is claimed with a lease before it's sent; an end that didn't get
+  // through is retried from `endingSince` until a deadline.
+  liveActivities: defineTable(
+    v.union(
+      v.object({
+        kind: v.literal("station"),
+        ...liveActivityFields,
+      }),
+      v.object({
+        kind: v.literal("bus"),
+        vehicleId: v.string(),
+        ...liveActivityFields,
+      }),
+    ),
+  )
     .index("by_expires", ["expiresAt"])
-    .index("by_token", ["pushToken"]),
+    .index("by_token", ["pushToken"])
+    .index("by_stop", ["stopId"]),
 
   // singleton: the APNs provider token (apns.ts), reused for ~50 minutes
   apnsTokens: defineTable({
