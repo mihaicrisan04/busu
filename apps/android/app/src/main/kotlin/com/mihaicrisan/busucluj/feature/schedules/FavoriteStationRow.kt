@@ -38,7 +38,8 @@ import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
 /**
  * A starred station on the Schedules board, laid out like the line rows around
  * it: the station, the soonest bus through it, and its countdown, in the line
- * colour when live and grey when only scheduled. One height in every state.
+ * colour when live and grey when only scheduled, "~" unless that's the
+ * published departure. One height in every state.
  * Tapping it opens the station sheet. The screen's view model keeps the station
  * subscribed. Twin of iOS `FavoriteStationRow`.
  */
@@ -91,6 +92,7 @@ internal fun FavoriteStationRow(
             when {
                 next != null -> BoardCountdown(
                     minutes = next.minutesAway,
+                    approximate = next.scheduled?.exact == false,
                     color = if (next.arrival == null) {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {

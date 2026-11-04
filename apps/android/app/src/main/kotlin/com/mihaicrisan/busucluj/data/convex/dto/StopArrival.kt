@@ -28,8 +28,9 @@ data class StopArrival(
 /**
  * The next scheduled pass of one line+direction at a stop, from
  * `actions:getStopTimetable`: the terminal departure plus the estimated travel
- * time, so as rough as [StopArrival]. [time] is on the city's clock, [at] in
- * epoch milliseconds.
+ * time, so as rough as [StopArrival]. Only at the line's first stop is it the
+ * published departure itself, [exact]; unknown reads as approximate. [time] is
+ * on the city's clock, [at] in epoch milliseconds.
  */
 @Serializable
 data class StopPass(
@@ -42,11 +43,12 @@ data class StopPass(
     val headsign: String,
     val time: String,
     @Contextual val at: Double,
+    val exact: Boolean = false,
 )
 
 /**
  * One line+direction's scheduled passes at a stop over the service day, from
- * `queries:stopDayTimetable`, in epoch milliseconds.
+ * `queries:stopDayTimetable`, in epoch milliseconds. [exact] as on [StopPass].
  */
 @Serializable
 data class StopDayLine(
@@ -55,4 +57,5 @@ data class StopDayLine(
     @Serializable(with = ConvexInt::class) val directionId: Int,
     val headsign: String,
     val passes: List<@Contextual Double>,
+    val exact: Boolean = false,
 )

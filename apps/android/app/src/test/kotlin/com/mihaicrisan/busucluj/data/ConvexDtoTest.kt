@@ -4,6 +4,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
+import com.mihaicrisan.busucluj.data.convex.dto.StopPass
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -104,6 +105,21 @@ class ConvexDtoTest {
         val lines = jsonApi.decodeFromString<List<StopDayLine>>(json)
         assertEquals(listOf(1762199400000.0, 1762200300000.0), lines.single().passes)
         assertEquals(0, lines.single().directionId)
+    }
+
+    @Test
+    fun `a timetable time is approximate unless the backend says it's the published departure`() {
+        val day = """
+            [{"routeShortName":"25","routeType":3.0,"directionId":0.0,"headsign":"Unirii","passes":[1762199400000.0]},
+             {"routeShortName":"35","routeType":3.0,"directionId":1.0,"headsign":"Gara","passes":[1762199400000.0],"exact":true}]
+        """.trimIndent()
+        assertEquals(listOf(false, true), jsonApi.decodeFromString<List<StopDayLine>>(day).map { it.exact })
+        val pass = """
+            {"routeId":12.0,"routeShortName":"25","routeType":3.0,"tripId":"12_0","directionId":0.0,
+             "headsign":"Unirii","time":"23:05","at":1762199400000.0}
+        """.trimIndent()
+        assertFalse(jsonApi.decodeFromString<StopPass>(pass).exact)
+        assertTrue(jsonApi.decodeFromString<StopPass>(pass.replace("}", ""","exact":true}""")).exact)
     }
 
     @Test

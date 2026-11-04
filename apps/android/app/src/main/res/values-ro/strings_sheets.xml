@@ -56,6 +56,8 @@
     <string name="sheet_arrival_content_description">Linia %1$s spre %2$s, %3$s</string>
     <string name="sheet_line_then">apoi %1$s</string>
     <string name="sheet_line_scheduled_description">Linia %1$s spre %2$s, după orar la %3$s</string>
+    <string name="sheet_line_scheduled_approximate_description">Linia %1$s spre %2$s, după orar la aproximativ %3$s</string>
+    <string name="sheet_approximately">aproximativ %1$s</string>
     <string name="sheet_arriving_now">sosește acum</string>
     <plurals name="sheet_minutes_accessibility">
         <item quantity="one">un minut</item>

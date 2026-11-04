@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
+import com.mihaicrisan.busucluj.data.convex.dto.StopPass
 import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.data.model.parseDeparture
 import com.mihaicrisan.busucluj.design.CircleButton
@@ -83,6 +84,11 @@ internal fun List<PlainSchedule>.forDay(day: ServiceDay): PlainSchedule? =
 internal fun minutesOfDay(time: String?): Int? = time?.let(::parseDeparture)?.minutesOfDay
 
 internal fun clockText(time: String?): String = time?.let(::parseDeparture)?.text.orEmpty()
+
+/** A scheduled pass as it reads: "22:58" when it's the published departure, "~22:58" when it adds an estimated ride. */
+@Composable
+internal fun passTime(pass: StopPass): String =
+    if (pass.exact) pass.time else stringResource(R.string.station_approximate_time, pass.time)
 
 /**
  * Every live number rolls: the outgoing value slides away and the incoming one

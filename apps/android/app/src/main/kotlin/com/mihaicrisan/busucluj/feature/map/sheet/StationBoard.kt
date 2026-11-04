@@ -194,7 +194,7 @@ private fun BoardRow(line: StationLine, color: Color, modifier: Modifier = Modif
                 }
             }
 
-            pass != null -> Text(text = pass.time, style = BoardRowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            pass != null -> Text(text = passTime(pass), style = BoardRowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

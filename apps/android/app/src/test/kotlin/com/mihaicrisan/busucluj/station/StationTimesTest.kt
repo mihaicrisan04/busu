@@ -4,6 +4,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.station.StationTimes.Time
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,15 +26,15 @@ class StationTimesTest {
         observedAtMillis = observedAt.toEpochMilli(),
     )
 
-    private fun scheduled(line: String, vararg inMinutes: Double) =
-        StationTimes.Scheduled(line, routeType = 3, passesMillis = inMinutes.map { at(it).toEpochMilli() })
+    private fun scheduled(line: String, vararg inMinutes: Double, exact: Boolean = false) =
+        StationTimes.Scheduled(line, routeType = 3, passesMillis = inMinutes.map { at(it).toEpochMilli() }, exact = exact)
 
     private fun rows(live: List<StationTimes.Live>, timetable: List<StationTimes.Scheduled> = emptyList(), after: Double) =
         StationTimes.rows(live, timetable, at(after)).map { row ->
             when (val time = row.time) {
                 is Time.Minutes -> "${row.line} ${time.minutes} min"
                 is Time.Estimated -> "${row.line} ~${StationTimes.clockTime(time.at, utc)}"
-                is Time.Scheduled -> "${row.line} ${StationTimes.clockTime(time.at, utc)}"
+                is Time.Scheduled -> "${row.line} ${if (time.exact) "" else "~"}${StationTimes.clockTime(time.at, utc)} timetable"
             }
         }
 
@@ -61,27 +62,42 @@ class StationTimesTest {
         val live = listOf(bus("25", 15.0))
         val timetable = listOf(scheduled("25", 12.0, 30.0))
         assertEquals(listOf("25 ~21:05"), rows(live, timetable, after = 10.0))
-        assertEquals(listOf("25 21:02"), rows(live, timetable, after = 10.1))
+        assertEquals(listOf("25 ~21:02 timetable"), rows(live, timetable, after = 10.1))
     }
 
     @Test
     fun aLiveBusWinsOverTheTimetableForItsLine() {
         val timetable = listOf(scheduled("25", 3.0), scheduled("35", 8.0))
-        assertEquals(listOf("25 5 min", "35 20:58"), rows(listOf(bus("25", 5.0)), timetable, after = 0.0))
+        assertEquals(listOf("25 5 min", "35 ~20:58 timetable"), rows(listOf(bus("25", 5.0)), timetable, after = 0.0))
     }
 
     @Test
     fun oneRowPerLineSoonestFirstAndThreeAtMost() {
         val live = listOf(bus("25", 9.0), bus("25", 2.0), bus("35", 6.0))
         val timetable = listOf(scheduled("9", 4.0), scheduled("101", 1.0))
-        assertEquals(listOf("101 20:51", "25 2 min", "9 20:54"), rows(live, timetable, after = 0.0))
+        assertEquals(listOf("101 ~20:51 timetable", "25 2 min", "9 ~20:54 timetable"), rows(live, timetable, after = 0.0))
     }
 
     @Test
     fun aScheduledPassDropsHalfAMinuteAfterItsTimeLikeABus() {
         val timetable = listOf(scheduled("25", 2.0, 14.0))
-        assertEquals(listOf("25 20:52"), rows(emptyList(), timetable, after = 2.4))
-        assertEquals(listOf("25 21:04"), rows(emptyList(), timetable, after = 2.5))
+        assertEquals(listOf("25 ~20:52 timetable"), rows(emptyList(), timetable, after = 2.4))
+        assertEquals(listOf("25 ~21:04 timetable"), rows(emptyList(), timetable, after = 2.5))
+    }
+
+    @Test
+    fun aScheduledTimeIsExactOnlyAtTheLinesFirstStop() {
+        val timetable = listOf(scheduled("25", 4.0), scheduled("35", 6.0, exact = true))
+        assertEquals(listOf("25 ~20:54 timetable", "35 20:56 timetable"), rows(emptyList(), timetable, after = 0.0))
+    }
+
+    @Test
+    fun aTimetableSavedBeforeExactExistedStillLoadsAsApproximate() {
+        val old = """{"lines":[{"line":"25","routeType":3,"passesMillis":[${at(4.0).toEpochMilli()}]}],"savedAtMillis":0}"""
+        val saved = Json.decodeFromString<StationTimes.Timetable>(old)
+        assertEquals(listOf("25 ~20:54 timetable"), rows(emptyList(), saved.lines, after = 0.0))
+        val exact = StationTimes.Timetable(listOf(scheduled("35", 6.0, exact = true)), 0)
+        assertEquals(exact, Json.decodeFromString<StationTimes.Timetable>(Json.encodeToString(exact)))
     }
 
     private fun arrival(etaMinutes: Int, positionAt: Instant) = StopArrival(

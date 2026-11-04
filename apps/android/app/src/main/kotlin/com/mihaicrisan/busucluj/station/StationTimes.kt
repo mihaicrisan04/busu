@@ -56,9 +56,13 @@ object StationTimes {
         }
     }
 
-    /** One line's scheduled passes at the station today, in epoch milliseconds. */
+    /**
+     * One line's scheduled passes at the station today, in epoch milliseconds.
+     * [exact] only at the line's first stop, where they are the published
+     * departures; a timetable saved before it existed reads as approximate.
+     */
     @Serializable
-    data class Scheduled(val line: String, val routeType: Int, val passesMillis: List<Long>)
+    data class Scheduled(val line: String, val routeType: Int, val passesMillis: List<Long>, val exact: Boolean = false)
 
     /** A station's scheduled passes and when they were saved. */
     @Serializable
@@ -73,8 +77,8 @@ object StationTimes {
         /** Live data a few minutes old: the clock time the bus was expected, "~22:58". */
         data class Estimated(override val at: Instant) : Time
 
-        /** From the timetable: "22:58". */
-        data class Scheduled(override val at: Instant) : Time
+        /** From the timetable: "22:58" when it's the published departure, else "~22:58". */
+        data class Scheduled(override val at: Instant, val exact: Boolean = false) : Time
     }
 
     data class Row(val line: String, val routeType: Int, val time: Time)
@@ -88,7 +92,7 @@ object StationTimes {
         val liveLines = liveRows.map { it.line }.toSet()
         val scheduledRows = scheduled
             .filter { it.line !in liveLines }
-            .mapNotNull { line -> nextPass(line, now)?.let { Row(line.line, line.routeType, Time.Scheduled(it)) } }
+            .mapNotNull { line -> nextPass(line, now)?.let { Row(line.line, line.routeType, Time.Scheduled(it, line.exact)) } }
             .distinctBy { it.line }
         return (liveRows + scheduledRows)
             .sortedWith(compareBy<Row>({ it.time.at }, { it.line }))

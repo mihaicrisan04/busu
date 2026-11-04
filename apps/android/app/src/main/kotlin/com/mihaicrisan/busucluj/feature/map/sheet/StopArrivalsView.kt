@@ -188,7 +188,8 @@ private fun StopArrival.followed(stopId: Int, stopName: String) =
 /**
  * One line+direction at a station, board-style: the coloured line number and
  * where it's headed, then on the right the next bus big in the line colour with
- * the one after small beneath, or the next scheduled pass as a grey clock time.
+ * the one after small beneath, or the next scheduled pass as a grey clock time,
+ * "~" unless it's the published departure.
  * A live row moves to its bus; touching and holding it offers to follow that
  * bus, or to stop following it, marked with a bell.
  */
@@ -272,7 +273,7 @@ private fun StationLineRow(
                 }
 
                 pass != null -> Text(
-                    text = pass.time,
+                    text = passTime(pass),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -301,8 +302,12 @@ private fun StationLineRow(
 
 @Composable
 private fun StationLine.accessibilityText(): String {
-    val arrival = arrival
-        ?: return stringResource(R.string.sheet_line_scheduled_description, routeShortName, headsign, scheduled?.time.orEmpty())
+    val arrival = arrival ?: return stringResource(
+        if (scheduled?.exact == true) R.string.sheet_line_scheduled_description else R.string.sheet_line_scheduled_approximate_description,
+        routeShortName,
+        headsign,
+        scheduled?.time.orEmpty(),
+    )
     val next = stringResource(R.string.sheet_arrival_content_description, routeShortName, headsign, spokenMinutes(arrival.etaMinutes))
     val following = following ?: return next
     return next + ", " + stringResource(R.string.sheet_line_then, spokenMinutes(following.etaMinutes))

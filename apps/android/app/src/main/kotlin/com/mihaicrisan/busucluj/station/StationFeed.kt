@@ -31,14 +31,19 @@ object StationFeed {
     /** Every pass of the day. */
     suspend fun timetable(stopId: Int, now: Instant): StationTimes.Timetable {
         val lines = ConvexHttp.stopDayTimetable(stopId, now.toEpochMilli()).map { line ->
-            StationTimes.Scheduled(line.routeShortName, line.routeType, line.passes.map(Double::toLong))
+            StationTimes.Scheduled(line.routeShortName, line.routeType, line.passes.map(Double::toLong), line.exact)
         }
         return StationTimes.Timetable(lines.merged(), now.toEpochMilli())
     }
 
-    /** A line's directions as one: the widget shows a line once. */
+    /** A line's directions as one: the widget shows a line once, exact only when every direction is. */
     private fun List<StationTimes.Scheduled>.merged(): List<StationTimes.Scheduled> =
         groupBy { it.line }.map { (line, directions) ->
-            StationTimes.Scheduled(line, directions.first().routeType, directions.flatMap { it.passesMillis }.sorted())
+            StationTimes.Scheduled(
+                line = line,
+                routeType = directions.first().routeType,
+                passesMillis = directions.flatMap { it.passesMillis }.sorted(),
+                exact = directions.all { it.exact },
+            )
         }
 }
