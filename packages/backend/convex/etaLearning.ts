@@ -11,6 +11,7 @@ import {
   ALL_HOURS,
   addSample,
   currentRun,
+  finish,
   follow,
   lastFixAt,
   locate,
@@ -48,12 +49,14 @@ const CLEANUP_BATCH = 2000;
 
 const fix = v.object({ lat: v.number(), lon: v.number(), at: v.number() });
 
-// one vehicle between two consecutive fixes on the same trip
+// one vehicle between two consecutive fixes on the same trip, or from the
+// last fix on `tripId` to the first on its next trip (`endsTrip`)
 export const moveValidator = v.object({
   label: v.string(),
   tripId: v.string(),
   from: fix,
   to: fix,
+  endsTrip: v.optional(v.boolean()),
 });
 export type Move = Infer<typeof moveValidator>;
 
@@ -155,7 +158,8 @@ async function learnMoves(ctx: MutationCtx, moves: Move[], now: number) {
     );
     if (!located) continue;
     if (located.restarted) state = {};
-    const moved = follow(
+    if (move.endsTrip && state.passedIdx === undefined) continue;
+    const moved = (move.endsTrip ? finish : follow)(
       chain,
       located.position,
       move.from.at,
@@ -205,7 +209,11 @@ async function learnMoves(ctx: MutationCtx, moves: Move[], now: number) {
     ) {
       state.prediction = undefined;
     }
-    if (!state.prediction && Math.random() < PREDICTION_RATE) {
+    if (
+      !move.endsTrip &&
+      !state.prediction &&
+      Math.random() < PREDICTION_RATE
+    ) {
       const targetIdx =
         to.segIdx + 1 + Math.floor(Math.random() * PREDICTION_MAX_STOPS_AHEAD);
       if (targetIdx < chain.stops.length) {

@@ -145,6 +145,28 @@ async function learnPath(
   return NOW + (points.length - 1) * stepMs;
 }
 
+// bus 851, last fixed at `from` on 25_0 at `at`, shows up 20 s later on its
+// next trip at `to`
+const switchTrip = (
+  t: TestConvex,
+  [fromLat, fromLon]: [number, number],
+  [toLat, toLon]: [number, number],
+  at: number,
+) => {
+  vi.setSystemTime(at + 20_000);
+  return t.mutation(internal.etaLearning.learn, {
+    moves: [
+      {
+        label: "851",
+        tripId: "25_0",
+        from: { lat: fromLat, lon: fromLon, at },
+        to: { lat: toLat, lon: toLon, at: at + 20_000 },
+        endsTrip: true,
+      },
+    ],
+  });
+};
+
 const progress = (t: TestConvex) =>
   t.run((ctx) => ctx.db.query("etaProgress").first());
 
@@ -263,7 +285,7 @@ describe("vehicleMoves", () => {
     timestamp: new Date(at).toISOString(),
   });
 
-  test("pairs fixes of the same vehicle on the same trip", () => {
+  test("pairs fixes of the same vehicle, onto its next trip too", () => {
     const moves = vehicleMoves(
       [
         fix("1", 46.74, NOW - 20_000),
@@ -288,6 +310,13 @@ describe("vehicleMoves", () => {
         tripId: "25_0",
         from: { lat: 46.74, lon: 23.6, at: NOW - 20_000 },
         to: { lat: 46.741, lon: 23.6, at: NOW },
+      },
+      {
+        label: "3",
+        tripId: "other",
+        from: { lat: 46.74, lon: 23.6, at: NOW - 20_000 },
+        to: { lat: 46.741, lon: 23.6, at: NOW },
+        endsTrip: true,
       },
     ]);
   });
@@ -800,6 +829,92 @@ describe("a bus along other routes", () => {
       [0, 0.0025, 0.0051, 0.0075, 0.0101].map((lon) => [0, lon]),
     );
     expect(await progress(t)).toMatchObject({ passedIdx: 2 });
+  });
+});
+
+describe("a run onto the next trip", () => {
+  // one fix every 20 s, a third of a segment apart, from mid-segment 0 to
+  // 55 m short of the last stop (46.76)
+  const lats = [46.7425, 46.7445, 46.7465, 46.748, 46.7495, 46.751, 46.7525];
+  lats.push(46.754, 46.7555, 46.757, 46.7585, 46.7595);
+  const toTerminal = (t: TestConvex) =>
+    learnPath(
+      t,
+      lats.map((lat) => [lat, 23.6]),
+    );
+
+  test("passes the last stop when the switch finds the bus at it", async () => {
+    const t = newTest();
+    await seedLine(t);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    const at = await toTerminal(t);
+    expect(await progress(t)).toMatchObject({ passedIdx: 3 });
+
+    // 33 m short of the stop, never past it
+    await switchTrip(t, [46.7595, 23.6], [46.7597, 23.6], at);
+    expect(await progress(t)).toMatchObject({
+      tripId: "25_0",
+      passedIdx: 4,
+      passedAt: at + 20_000,
+    });
+    expect(Object.keys(await learnedSeconds(t))).toContain("103-104");
+  });
+
+  test("times the last stop along the way when the switch is past it", async () => {
+    const t = newTest();
+    await seedLine(t);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    const at = await toTerminal(t);
+    // 55 m short, then 55 m past: halfway between the fixes
+    await switchTrip(t, [46.7595, 23.6], [46.7605, 23.6], at);
+    const run = await progress(t);
+    expect(run).toMatchObject({ passedIdx: 4 });
+    expect(((run?.passedAt ?? 0) - at) / 1000).toBeCloseTo(10, 0);
+  });
+
+  test("a switch mid-route leaves the run where it was", async () => {
+    const t = newTest();
+    await seedLine(t);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    const at = await learnPath(
+      t,
+      lats.slice(0, 6).map((lat) => [lat, 23.6]),
+    );
+    const before = await progress(t);
+    expect(before).toMatchObject({ passedIdx: 2 });
+
+    expect(
+      await switchTrip(t, [46.751, 23.6], [46.7525, 23.6], at),
+    ).toMatchObject({ samples: 0, progressWritten: 0 });
+    // or far off it, beside the last stop's street
+    await switchTrip(t, [46.751, 23.6], [46.76, 23.61], at);
+    expect(await progress(t)).toEqual(before);
+  });
+
+  test("an out-and-back trip ends back at its first stop, not as it leaves", async () => {
+    const t = newTest();
+    // called 100 101 102 101 100 along the equator
+    await seedCalls(t, [100, 101, 102, 101, 100]);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    const lons = [0, 0.0025, 0.0051, 0.0075, 0.0099, 0.008, 0.006, 0.004];
+    lons.push(0.0025, 0.0012);
+    const at = await learnPath(
+      t,
+      lons.map((lon) => [0, lon]),
+    );
+    expect(await progress(t)).toMatchObject({ passedIdx: 3 });
+    await switchTrip(t, [0, 0.0012], [0, 0.0004], at);
+    expect(await progress(t)).toMatchObject({ passedIdx: 4 });
+
+    const leaving = newTest();
+    await seedCalls(leaving, [100, 101, 102, 101, 100]);
+    const left = await learnPath(leaving, [
+      [0, 0],
+      [0, 0.0012],
+    ]);
+    expect(await progress(leaving)).toMatchObject({ passedIdx: 0 });
+    await switchTrip(leaving, [0, 0.0012], [0, 0.0004], left);
+    expect(await progress(leaving)).toMatchObject({ passedIdx: 0 });
   });
 });
 

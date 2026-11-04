@@ -211,6 +211,35 @@ export function follow(
   return { to, passes, reached: turning ? farthest : undefined };
 }
 
+// A run's last step, taken as the bus already shows its next trip: Tranzy
+// switches trips as a bus reaches its terminal, often before any fix puts it
+// past the last stop. The run ends there when this fix is past that stop,
+// passed in proportion to the distance driven to it, or at it, passed at the
+// fix; null when the bus left its run anywhere else.
+export function finish(
+  chain: Chain,
+  from: Projection,
+  fromAt: number,
+  reached: Reached | undefined,
+  fix: { lat: number; lon: number; at: number },
+) {
+  const moved = follow(chain, from, fromAt, reached, fix);
+  if (!moved) return null;
+  const lastIdx = chain.stops.length - 1;
+  const last = chain.stops[lastIdx];
+  const leftKm = chain.cumKm[lastIdx] - from.progressKm;
+  const past = moved.to.segIdx === lastIdx - 1 && moved.to.fraction === 1;
+  const atLast =
+    chain.cumKm[lastIdx] - moved.to.progressKm <= AT_STOP_RADIUS_KM &&
+    haversineKm(fix.lat, fix.lon, last.lat, last.lon) <= AT_STOP_RADIUS_KM;
+  if (!past && !atLast) return null;
+  const at = past
+    ? fromAt + (leftKm / (leftKm + moved.to.offKm)) * (fix.at - fromAt)
+    : fix.at;
+  const passes = moved.passes.filter((p) => p.stopIdx !== lastIdx);
+  return { ...moved, passes: [...passes, { stopIdx: lastIdx, at }] };
+}
+
 export type RunProgress = {
   passedIdx?: number;
   passedAt?: number;
@@ -315,7 +344,8 @@ function projectRange(
       best = {
         segIdx: i,
         fraction,
-        progressKm: chain.cumKm[i] + fraction * segmentKm(chain, i),
+        progressKm:
+          (1 - fraction) * chain.cumKm[i] + fraction * chain.cumKm[i + 1],
         offKm,
       };
     }

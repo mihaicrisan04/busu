@@ -112,8 +112,8 @@ const MAX_MOVE_MS = 3 * 60_000;
 
 type Fix = StoredPosition & { label?: string; tripId?: string };
 
-// Each vehicle's step since the last sync, while it stays on the same trip:
-// what etaLearning learns from.
+// Each vehicle's step since the last sync, on the trip it was on: what
+// etaLearning learns from. A step onto the next trip still ends the last one.
 export function vehicleMoves(before: Fix[], after: Fix[], now: number): Move[] {
   const previous = new Map(before.map((fix) => [fix.label, fix]));
   return after.flatMap((to) => {
@@ -121,8 +121,8 @@ export function vehicleMoves(before: Fix[], after: Fix[], now: number): Move[] {
     if (
       !from ||
       to.label === undefined ||
+      from.tripId === undefined ||
       to.tripId === undefined ||
-      from.tripId !== to.tripId ||
       !isFresh(to.timestamp, now)
     ) {
       return [];
@@ -137,7 +137,13 @@ export function vehicleMoves(before: Fix[], after: Fix[], now: number): Move[] {
     ) {
       return [];
     }
-    return [{ label: to.label, tripId: to.tripId, from: fromFix, to: toFix }];
+    const move = {
+      label: to.label,
+      tripId: from.tripId,
+      from: fromFix,
+      to: toFix,
+    };
+    return [from.tripId === to.tripId ? move : { ...move, endsTrip: true }];
   });
 }
 
