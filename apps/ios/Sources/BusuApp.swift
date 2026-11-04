@@ -15,6 +15,7 @@ struct BusuApp: App {
 
     init() {
         Telemetry.start()
+        PlusStore.shared.start()
         WhatsNewStore.shared.bootstrap(onboarded: UserDefaults.standard.bool(forKey: "onboarded"))
         Self.configureNavigationBarFont()
         #if DEBUG

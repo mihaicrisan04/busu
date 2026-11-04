@@ -288,6 +288,15 @@ struct SettingsView: View {
                 }
                 .settingsRow()
                 NavigationLink {
+                    PlusDevView()
+                } label: {
+                    rowLabel(
+                        "plus.circle.fill", "Busu+",
+                        "Store state, forced access and an earlier or later gift end."
+                    )
+                }
+                .settingsRow()
+                NavigationLink {
                     StateGalleryView()
                 } label: {
                     rowLabel(

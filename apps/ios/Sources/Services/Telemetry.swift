@@ -41,6 +41,18 @@ enum Telemetry {
             PostHogSDK.shared.optOut()
             SentrySDK.close()
         }
+        let distinctID = enabled ? PostHogSDK.shared.getDistinctId() : nil
+        Task { @MainActor in PlusStore.shared.linkAnalytics(distinctID) }
+    }
+
+    /// The PostHog install id, only while the user shares usage data.
+    static var analyticsID: String? {
+        isEnabled ? PostHogSDK.shared.getDistinctId() : nil
+    }
+
+    /// The `plus_access` super property every event carries.
+    static func register(plusAccess access: PlusAccess) {
+        PostHogSDK.shared.register(["plus_access": access.analyticsValue])
     }
 
     private static func startSentry() {
