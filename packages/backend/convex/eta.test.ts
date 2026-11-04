@@ -1029,7 +1029,11 @@ describe("trip runs", () => {
   const runs = (t: TestConvex) =>
     t.run((ctx) => ctx.db.query("tripRuns").collect());
 
-  const seedTimetable = (t: TestConvex, inDepartures: string[]) =>
+  const seedTimetable = (
+    t: TestConvex,
+    inDepartures: string[],
+    inStopName = "Stop 0",
+  ) =>
     t.run((ctx) =>
       ctx.db.insert("schedules", {
         routeShortName: "25",
@@ -1037,7 +1041,7 @@ describe("trip runs", () => {
         routeLongName: "Stop 0 - Stop 4",
         serviceName: "Luni-Vineri",
         serviceStart: "01.09.2026",
-        inStopName: "Stop 0",
+        inStopName,
         outStopName: "Stop 4",
         inDepartures,
         outDepartures: [],
@@ -1073,13 +1077,18 @@ describe("trip runs", () => {
   });
 
   test("leaves the departure out without a confident match", async () => {
-    const t = newTest();
-    await seedLine(t);
-    await seedTimetable(t, ["08:00", "09:00"]);
-    vi.spyOn(Math, "random").mockReturnValue(0.99);
-    await learnPath(t, [...northFrom(0, 13), [46.7617, 23.6]]);
-    const [run] = await runs(t);
-    expect(run.scheduledDeparture).toBeUndefined();
+    for (const [departures, terminal] of [
+      [["08:00", "09:00"], "Stop 0"],
+      [["11:50", "12:00", "12:10"], "Not a stop of this trip"],
+    ] as const) {
+      const t = newTest();
+      await seedLine(t);
+      await seedTimetable(t, [...departures], terminal);
+      vi.spyOn(Math, "random").mockReturnValue(0.99);
+      await learnPath(t, [...northFrom(0, 13), [46.7617, 23.6]]);
+      const [run] = await runs(t);
+      expect(run.scheduledDeparture).toBeUndefined();
+    }
   });
 
   test("a bus that goes quiet mid-run is written down once", async () => {

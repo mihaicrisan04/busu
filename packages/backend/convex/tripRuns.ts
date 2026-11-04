@@ -71,11 +71,14 @@ async function scheduledDeparture(
     )
     .first();
   if (!schedule) return undefined;
-  const { seconds } = cityTime(run.startedAt);
-  const departure = matchDeparture(
-    terminalDepartures(schedule, model.stops[0].name, model.trip.directionId),
-    seconds / 60,
+  const terminal = terminalDepartures(
+    schedule,
+    model.stops[0].name,
+    model.trip.directionId,
   );
+  if (!terminal.matched) return undefined;
+  const { seconds } = cityTime(run.startedAt);
+  const departure = matchDeparture(terminal.departures, seconds / 60);
   return departure === undefined
     ? undefined
     : run.startedAt - (seconds - departure * 60) * 1000;
