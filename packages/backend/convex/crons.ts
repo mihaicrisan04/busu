@@ -1,17 +1,22 @@
 import { cronJobs } from "convex/server";
 import { internal } from "./_generated/api";
-import { STATIC_JOBS } from "./syncSchedules";
+import {
+  STATIC_JOBS,
+  TRIPS_EVERY_SECONDS,
+  VEHICLES_EVERY_SECONDS,
+} from "./syncSchedules";
 
 // Intervals are bounded by the Tranzy quota of 5000 requests/day per key, not
 // by what the UI could use: vehicles at 20s alone is 4320/day. The realtime
 // jobs skip the fetch while no client is active, except through service hours
-// on a deployment that collects always (see activity.ts).
+// on a deployment that collects always, within a daily request budget (see
+// activity.ts and tranzy/usage.ts).
 const crons = cronJobs();
 const scheduled = { scheduled: true };
 
 crons.interval(
   "sync-vehicles",
-  { seconds: 20 },
+  { seconds: VEHICLES_EVERY_SECONDS },
   internal.tranzy.vehicles.fetchVehicles,
   scheduled,
 );
@@ -19,7 +24,7 @@ crons.interval(
 // vehicle appearing in arrivals, so vehicle cadence here would buy nothing
 crons.interval(
   "sync-trips",
-  { minutes: 5 },
+  { seconds: TRIPS_EVERY_SECONDS },
   internal.tranzy.trips.fetchTrips,
   scheduled,
 );

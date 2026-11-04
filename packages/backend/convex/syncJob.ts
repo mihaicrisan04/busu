@@ -143,7 +143,8 @@ function report(
 }
 
 /** Wraps a sync action's handler. Scheduled realtime runs skip everything
- * while no client is active, unless the deployment collects always. Every other run marks its start, persists its
+ * while no client is active, unless the deployment collects always and the
+ * day's Tranzy budget allows it. Every other run marks its start, persists its
  * outcome first, then reports it per the ownership above; failures still
  * throw. A run replaced by a newer one mid-way writes nothing and reports
  * nothing. */
@@ -155,8 +156,11 @@ export function syncJob(
     if (
       scheduled &&
       !isStaticJob(job) &&
-      !collectsAlways(Date.now()) &&
-      !(await ctx.runQuery(internal.activity.isClientActive, {}))
+      !(await ctx.runQuery(internal.activity.isClientActive, {})) &&
+      !(
+        collectsAlways(Date.now()) &&
+        (await ctx.runMutation(internal.tranzy.usage.alwaysOnAllowed, { job }))
+      )
     ) {
       return { outcome: "idle" };
     }

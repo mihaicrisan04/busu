@@ -23,7 +23,7 @@ export const fetchVehicles = internalAction({
     async (ctx, { startedAt }): Promise<SyncResult> => {
       const vehicles = mapFeed(
         "vehicles",
-        await tranzyFetch({ endpoint: "vehicles", ...VEHICLES_FETCH }),
+        await tranzyFetch({ ctx, endpoint: "vehicles", ...VEHICLES_FETCH }),
         (v) => ({
           id: intOrNull(v.id, "id"),
           label: strOrNull(v.label, "label"),

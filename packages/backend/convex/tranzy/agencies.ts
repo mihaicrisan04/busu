@@ -11,6 +11,7 @@ export const fetchAgencies = internalAction({
       const agencies = mapFeed(
         "agency",
         await tranzyFetch({
+          ctx,
           endpoint: "agency",
           requiresAgency: false,
           ...STATIC_FETCH,

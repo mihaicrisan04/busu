@@ -39,6 +39,11 @@ export const STATIC_JOBS = {
   },
 } as const;
 
+// the realtime jobs' cron cadence (crons.ts), also what the Tranzy budget
+// projects from (tranzy/usage.ts)
+export const VEHICLES_EVERY_SECONDS = 20;
+export const TRIPS_EVERY_SECONDS = 5 * 60;
+
 export type StaticJob = keyof typeof STATIC_JOBS;
 export type RealtimeJob = "sync-vehicles" | "sync-trips";
 export type SyncJob = StaticJob | RealtimeJob;

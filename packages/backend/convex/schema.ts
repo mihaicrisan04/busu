@@ -300,6 +300,16 @@ export default defineSchema({
     lastNotifiedAt: v.optional(v.number()),
   }).index("by_job", ["job"]),
 
+  // Tranzy requests per service day (tranzy/usage.ts) and how far the
+  // always-on syncs were throttled to stay in budget
+  tranzyUsage: defineTable({
+    serviceDate: v.string(),
+    requests: v.number(),
+    throttle: v.optional(
+      v.union(v.literal("full"), v.literal("slow"), v.literal("off")),
+    ),
+  }).index("by_date", ["serviceDate"]),
+
   // landing page email waitlist (apps/landing); missing platform = "ios"
   waitlist: defineTable({
     email: v.string(),

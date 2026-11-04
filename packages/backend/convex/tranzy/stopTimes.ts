@@ -19,7 +19,7 @@ export const fetchStopTimes = internalAction({
     async (ctx, { startedAt }): Promise<SyncResult> => {
       const stopTimes = mapFeed(
         "stop_times",
-        await tranzyFetch({ endpoint: "stop_times", ...STATIC_FETCH }),
+        await tranzyFetch({ ctx, endpoint: "stop_times", ...STATIC_FETCH }),
         (s) => ({
           trip_id: str(s.trip_id, "trip_id"),
           arrival_time: strOrNull(s.arrival_time, "arrival_time"),

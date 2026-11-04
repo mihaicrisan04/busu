@@ -44,6 +44,7 @@ import type * as tranzy_shapes from "../tranzy/shapes.js";
 import type * as tranzy_stopTimes from "../tranzy/stopTimes.js";
 import type * as tranzy_stops from "../tranzy/stops.js";
 import type * as tranzy_trips from "../tranzy/trips.js";
+import type * as tranzy_usage from "../tranzy/usage.js";
 import type * as tranzy_vehicles from "../tranzy/vehicles.js";
 import type * as tripRuns from "../tripRuns.js";
 import type * as trips from "../trips.js";
@@ -102,6 +103,7 @@ declare const fullApi: ApiFromModules<{
   "tranzy/stopTimes": typeof tranzy_stopTimes;
   "tranzy/stops": typeof tranzy_stops;
   "tranzy/trips": typeof tranzy_trips;
+  "tranzy/usage": typeof tranzy_usage;
   "tranzy/vehicles": typeof tranzy_vehicles;
   tripRuns: typeof tripRuns;
   trips: typeof trips;

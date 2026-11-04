@@ -74,7 +74,7 @@ export const fetchShapes = internalAction({
     async (ctx, { startedAt: runStartedAt }): Promise<SyncResult> => {
       const points = mapFeed(
         "shapes",
-        await tranzyFetch({ endpoint: "shapes", ...STATIC_FETCH }),
+        await tranzyFetch({ ctx, endpoint: "shapes", ...STATIC_FETCH }),
         (p) => ({
           shape_id: str(p.shape_id, "shape_id"),
           shape_pt_lat: num(p.shape_pt_lat, "shape_pt_lat"),
