@@ -21,7 +21,7 @@ struct StationBoard: View {
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
                 TimelineView(.everyMinute) { context in
-                    Text(context.date, format: .dateTime.hour().minute())
+                    Text(verbatim: CityClock.string(context.date))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .contentTransition(.numericText())
