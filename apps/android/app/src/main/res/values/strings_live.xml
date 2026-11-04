@@ -15,7 +15,7 @@
     <string name="live_waiting">Waiting for live data</string>
     <string name="live_bus_title">%1$s to %2$s</string>
     <string name="live_bus_minutes">%1$d min to %2$s</string>
-    <string name="live_bus_estimated">Around %1$s at %2$s</string>
+    <string name="live_bus_estimated">About %1$s at %2$s</string>
     <string name="live_bus_at_station">At %1$s now</string>
     <string name="live_bus_lost">No live position for a while. I\'ll keep checking.</string>
     <string name="live_stop_watching">Stop watching</string>

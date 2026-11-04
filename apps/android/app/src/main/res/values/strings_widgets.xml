@@ -25,7 +25,7 @@
     <string name="station_approximate_time">~%1$s</string>
     <string name="station_row_live">%1$s in %2$d min, live</string>
     <string name="station_row_now">%1$s arriving now</string>
-    <string name="station_row_estimated">%1$s around %2$s</string>
+    <string name="station_row_estimated">%1$s at about %2$s</string>
     <string name="station_row_scheduled">%1$s at %2$s, from the timetable</string>
     <string name="station_row_scheduled_approximate">%1$s at about %2$s, from the timetable</string>
 

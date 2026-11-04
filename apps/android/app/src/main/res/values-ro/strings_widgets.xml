@@ -25,7 +25,7 @@
     <string name="station_approximate_time">~%1$s</string>
     <string name="station_row_live">%1$s în %2$d min, live</string>
     <string name="station_row_now">%1$s sosește acum</string>
-    <string name="station_row_estimated">%1$s pe la %2$s</string>
+    <string name="station_row_estimated">%1$s la aproximativ %2$s</string>
     <string name="station_row_scheduled">%1$s la %2$s, din orar</string>
     <string name="station_row_scheduled_approximate">%1$s la aproximativ %2$s, din orar</string>
 

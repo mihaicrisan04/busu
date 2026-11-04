@@ -15,7 +15,7 @@
     <string name="live_waiting">Aștept datele live</string>
     <string name="live_bus_title">%1$s spre %2$s</string>
     <string name="live_bus_minutes">%1$d min până la %2$s</string>
-    <string name="live_bus_estimated">Pe la %1$s la %2$s</string>
+    <string name="live_bus_estimated">Aproximativ %1$s la %2$s</string>
     <string name="live_bus_at_station">Acum la %1$s</string>
     <string name="live_bus_lost">N-am poziția live de ceva vreme. Mai verific.</string>
     <string name="live_stop_watching">Oprește urmărirea</string>
