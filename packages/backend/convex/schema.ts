@@ -1,6 +1,12 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { dayKindValidator } from "./calendar";
+import { etaSourceValidator } from "./etaModel";
 import { syncOutcomeValidator } from "./validators/syncOutcome";
+
+// a stop a run passed: its index in the trip's stop chain and the seconds
+// since the run's first pass
+const passValidator = v.object({ i: v.number(), t: v.number() });
 
 // a push-updated Live Activity, whatever it follows
 const liveActivityFields = {
@@ -178,7 +184,7 @@ export default defineSchema({
         stopIdx: v.number(),
         madeAt: v.number(),
         arrivesAt: v.number(),
-        source: v.union(v.literal("learned"), v.literal("estimate")),
+        source: etaSourceValidator,
       }),
     ),
     // the farthest the run got, kept while the bus is back from it near a
@@ -186,6 +192,15 @@ export default defineSchema({
     reached: v.optional(v.object({ progressKm: v.number(), at: v.number() })),
     // the latest position learned from: older moves are already stale
     fixAt: v.optional(v.number()),
+    // the stops this run passed so far, written to tripRuns when it ends
+    run: v.optional(
+      v.object({
+        startedAt: v.number(),
+        routeId: v.number(),
+        shapeId: v.string(),
+        passes: v.array(passValidator),
+      }),
+    ),
     updatedAt: v.number(),
   })
     .index("by_label", ["label"])
@@ -193,11 +208,47 @@ export default defineSchema({
 
   // a resolved prediction: predicted vs observed pass, for etaAccuracy
   etaErrors: defineTable({
-    source: v.union(v.literal("learned"), v.literal("estimate")),
+    source: etaSourceValidator,
     horizonSeconds: v.number(),
     errorSeconds: v.number(), // observed − predicted
     at: v.number(),
-  }).index("by_at", ["at"]),
+    routeId: v.optional(v.number()),
+    stopId: v.optional(v.number()),
+    // the predicted arrival's service day and half-hour (calendar.slotOf)
+    serviceDate: v.optional(v.string()),
+    slot: v.optional(v.number()),
+  })
+    .index("by_at", ["at"])
+    .index("by_date", ["serviceDate"]),
+
+  // a service day's prediction accuracy (etaAccuracy.ts), kept for months
+  // while raw etaErrors go after 14 days
+  etaAccuracyDaily: defineTable({
+    serviceDate: v.string(),
+    dayKind: dayKindValidator,
+    source: etaSourceValidator,
+    horizon: v.string(),
+    samples: v.number(),
+    maeSeconds: v.number(),
+    p80Seconds: v.number(),
+    biasSeconds: v.number(),
+  }).index("by_date", ["serviceDate"]),
+
+  // one finished vehicle run (tripRuns.ts): when it passed each stop. A run
+  // belongs to the service day it started in; `scheduledDeparture` is the
+  // ctpcj.ro departure it was matched to, when it was seen leaving its first
+  // stop
+  tripRuns: defineTable({
+    serviceDate: v.string(),
+    dayKind: dayKindValidator,
+    routeId: v.number(),
+    shapeId: v.string(),
+    tripId: v.string(),
+    label: v.string(),
+    startedAt: v.number(),
+    scheduledDeparture: v.optional(v.number()),
+    passes: v.array(passValidator),
+  }).index("by_shape_date", ["shapeId", "serviceDate"]),
 
   // push-updated Live Activities (liveActivities.ts); deleted when they end.
   // A push is claimed with a lease before it's sent; an end is retried from

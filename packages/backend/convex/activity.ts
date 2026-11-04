@@ -1,4 +1,5 @@
 import { internalQuery, type MutationCtx, mutation } from "./_generated/server";
+import { inServiceHours } from "./calendar";
 import { hasLiveActivities } from "./liveActivities";
 import { healthRow } from "./syncHealth";
 
@@ -50,6 +51,11 @@ export const wake = mutation({
     };
   },
 });
+
+// A deployment collecting trip history (env ETA_COLLECT_ALWAYS=1) runs the
+// realtime jobs all through service hours, client or not.
+export const collectsAlways = (now: number) =>
+  process.env.ETA_COLLECT_ALWAYS === "1" && inServiceHours(now);
 
 // Live Activities count as clients: their pushes need the vehicles sync.
 export const isClientActive = internalQuery({

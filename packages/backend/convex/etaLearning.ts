@@ -7,10 +7,12 @@ import {
   internalQuery,
   type MutationCtx,
 } from "./_generated/server";
+import { cityTime, slotOf } from "./calendar";
 import {
   ALL_HOURS,
   addSample,
   currentRun,
+  type EtaSource,
   finish,
   follow,
   lastFixAt,
@@ -31,6 +33,7 @@ import {
   tripModel,
   tripSegments,
 } from "./network";
+import { addPass, type Run, saveRun } from "./tripRuns";
 
 // a share of moving buses carries a prediction, checked when they pass the
 // stop: enough for accuracy stats, few writes
@@ -45,6 +48,7 @@ const KEEP_ERRORS_MS = 14 * DAY_MS;
 const KEEP_PROGRESS_MS = DAY_MS;
 // segments nobody drove for this long left the network (re-routed lines)
 const KEEP_SEGMENTS_MS = 60 * DAY_MS;
+const KEEP_RUNS_MS = 70 * DAY_MS;
 const CLEANUP_BATCH = 2000;
 
 const fix = v.object({ lat: v.number(), lon: v.number(), at: v.number() });
@@ -137,6 +141,8 @@ async function learnMoves(ctx: MutationCtx, moves: Move[], now: number) {
   let resolved = 0;
   let progressWritten = 0;
   let outOfOrder = 0;
+  let runsSaved = 0;
+  const rewritten = new Set<string>();
 
   for (const move of moves) {
     const stored = progressByLabel.get(move.label);
@@ -189,17 +195,23 @@ async function learnMoves(ctx: MutationCtx, moves: Move[], now: number) {
       }
       const prediction = state.prediction;
       if (prediction?.stopIdx === pass.stopIdx) {
+        const arrival = cityTime(prediction.arrivesAt);
         await ctx.db.insert("etaErrors", {
           source: prediction.source,
           horizonSeconds: (prediction.arrivesAt - prediction.madeAt) / 1000,
           errorSeconds: (pass.at - prediction.arrivesAt) / 1000,
           at: now,
+          routeId: model.route.routeId,
+          stopId: chain.stops[pass.stopIdx].stopId,
+          serviceDate: arrival.date,
+          slot: slotOf(arrival.seconds),
         });
         state.prediction = undefined;
         resolved++;
       }
       state.passedIdx = pass.stopIdx;
       state.passedAt = pass.at;
+      state.run = addPass(state.run, model, pass);
     }
 
     if (
@@ -233,9 +245,23 @@ async function learnMoves(ctx: MutationCtx, moves: Move[], now: number) {
     }
 
     const next = { ...move, ...state, fixAt: move.to.at };
+    if (stored?.run && stored.run.startedAt !== state.run?.startedAt) {
+      if (await saveRun(ctx, network, { ...stored, run: stored.run })) {
+        runsSaved++;
+      }
+    }
     if (await saveProgress(ctx, stored, next, now)) {
       progressWritten++;
+      rewritten.add(move.label);
     }
+  }
+
+  // buses that went quiet mid-run: no later move will end their run
+  for (const row of progressRows) {
+    if (!row.run || rewritten.has(row.label)) continue;
+    if (now - lastFixAt(row) <= RUN_GAP_MS) continue;
+    if (await saveRun(ctx, network, { ...row, run: row.run })) runsSaved++;
+    await ctx.db.patch(row._id, { run: undefined });
   }
 
   return {
@@ -244,12 +270,22 @@ async function learnMoves(ctx: MutationCtx, moves: Move[], now: number) {
     segmentsWritten: await store.flush(),
     progressWritten,
     outOfOrder,
+    runsSaved,
   };
 }
 
+const sameRun = (a: Run | undefined, b: Run | undefined) =>
+  a?.startedAt === b?.startedAt && a?.passes.length === b?.passes.length;
+
 type ProgressState = Pick<
   Doc<"etaProgress">,
-  "label" | "tripId" | "passedIdx" | "passedAt" | "prediction" | "reached"
+  | "label"
+  | "tripId"
+  | "passedIdx"
+  | "passedAt"
+  | "prediction"
+  | "reached"
+  | "run"
 > & { fixAt: number };
 
 // written when a stop was passed, a prediction changed, a turn may have
@@ -265,6 +301,7 @@ async function saveProgress(
     passedAt,
     prediction,
     reached,
+    run,
     fixAt,
   }: ProgressState,
   now: number,
@@ -276,6 +313,7 @@ async function saveProgress(
     passedAt,
     prediction,
     reached,
+    run,
     fixAt,
     updatedAt: now,
   };
@@ -291,6 +329,7 @@ async function saveProgress(
     stored.prediction?.stopIdx === prediction?.stopIdx &&
     stored.prediction?.madeAt === prediction?.madeAt &&
     stored.reached?.at === reached?.at &&
+    sameRun(stored.run, run) &&
     fixAt - lastFixAt(stored) < FIX_REFRESH_MS;
   if (!unchanged) await ctx.db.replace(stored._id, next);
   return !unchanged;
@@ -322,32 +361,31 @@ export function summarizeErrors(
     "source" | "horizonSeconds" | "errorSeconds"
   >[],
 ) {
-  const groups = new Map<string, number[]>();
+  const groups = new Map<
+    string,
+    { source: EtaSource; horizon: number; signed: number[] }
+  >();
   for (const e of errors) {
-    const horizon = HORIZONS.find((h) => e.horizonSeconds < h.maxSeconds);
-    const key = `${e.source}|${horizon?.label}`;
-    groups.set(key, [...(groups.get(key) ?? []), e.errorSeconds]);
+    const horizon = HORIZONS.findIndex((h) => e.horizonSeconds < h.maxSeconds);
+    const key = `${e.source}|${horizon}`;
+    const group = groups.get(key) ?? { source: e.source, horizon, signed: [] };
+    group.signed.push(e.errorSeconds);
+    groups.set(key, group);
   }
-  return [...groups.entries()]
-    .map(([key, signed]) => {
-      const [source, horizon] = key.split("|");
+  return [...groups.values()]
+    .sort((a, b) => a.source.localeCompare(b.source) || a.horizon - b.horizon)
+    .map(({ source, horizon, signed }) => {
       const abs = signed.map(Math.abs).sort((a, b) => a - b);
       const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
       return {
         source,
-        horizon,
+        horizon: HORIZONS[horizon].label,
         samples: signed.length,
         maeSeconds: Math.round(mean(abs)),
         p80Seconds: Math.round(abs[Math.ceil(abs.length * 0.8) - 1]),
         biasSeconds: Math.round(mean(signed)),
       };
-    })
-    .sort(
-      (a, b) =>
-        a.source.localeCompare(b.source) ||
-        HORIZONS.findIndex((h) => h.label === a.horizon) -
-          HORIZONS.findIndex((h) => h.label === b.horizon),
-    );
+    });
 }
 
 const LEARNED_PAGE = 4000;
@@ -432,7 +470,7 @@ export const cleanup = internalMutation({
   args: {},
   handler: async (ctx) => {
     const now = Date.now();
-    const stale = await Promise.all([
+    const [errors, progress, segments, runs] = await Promise.all([
       ctx.db
         .query("etaErrors")
         .withIndex("by_at", (q) => q.lt("at", now - KEEP_ERRORS_MS))
@@ -449,7 +487,21 @@ export const cleanup = internalMutation({
           q.lt("updatedAt", now - KEEP_SEGMENTS_MS),
         )
         .take(CLEANUP_BATCH),
+      ctx.db
+        .query("tripRuns")
+        .withIndex("by_creation_time", (q) =>
+          q.lt("_creationTime", now - KEEP_RUNS_MS),
+        )
+        .take(CLEANUP_BATCH),
     ]);
+    const unsaved = progress.flatMap(({ label, tripId, run }) =>
+      run ? [{ label, tripId, run }] : [],
+    );
+    if (unsaved.length > 0) {
+      const network = await loadNetwork(ctx, now);
+      for (const row of unsaved) await saveRun(ctx, network, row);
+    }
+    const stale = [errors, progress, segments, runs];
     for (const doc of stale.flat()) await ctx.db.delete(doc._id);
     if (stale.some((batch) => batch.length === CLEANUP_BATCH)) {
       await ctx.scheduler.runAfter(0, internal.etaLearning.cleanup, {});

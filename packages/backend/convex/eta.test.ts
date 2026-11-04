@@ -395,6 +395,12 @@ describe("learn", () => {
     for (const e of errors) {
       expect(e.source).toBe("estimate");
       expect(e.errorSeconds).toBeLessThan(0);
+      expect(e).toMatchObject({
+        routeId: 25,
+        serviceDate: "2026-11-02",
+        slot: 24,
+      });
+      expect(stops.map((s) => s.stopId)).toContain(e.stopId);
     }
     const accuracy = await t.query(internal.etaLearning.etaAccuracy, {});
     expect(accuracy).toEqual([
@@ -1009,5 +1015,233 @@ describe("a Live Activity following a bus", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe("trip runs", () => {
+  // bus 851 from stop 0 north, a third of a segment per 20 s fix: a stop a
+  // minute; `beyond` thirds further than stop 4
+  const northFrom = (fromThird: number, toThird: number) =>
+    Array.from(
+      { length: toThird - fromThird + 1 },
+      (_, k): [number, number] => [46.74 + ((fromThird + k) * 0.005) / 3, 23.6],
+    );
+  const runs = (t: TestConvex) =>
+    t.run((ctx) => ctx.db.query("tripRuns").collect());
+
+  const seedTimetable = (t: TestConvex, inDepartures: string[]) =>
+    t.run((ctx) =>
+      ctx.db.insert("schedules", {
+        routeShortName: "25",
+        serviceDay: "lv",
+        routeLongName: "Stop 0 - Stop 4",
+        serviceName: "Luni-Vineri",
+        serviceStart: "01.09.2026",
+        inStopName: "Stop 0",
+        outStopName: "Stop 4",
+        inDepartures,
+        outDepartures: [],
+        syncedAt: 0,
+      }),
+    );
+
+  test("a finished run is written once, matched to its departure", async () => {
+    const t = newTest();
+    await seedLine(t);
+    await seedTimetable(t, ["11:40", "11:50", "12:00", "12:10"]);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    // past stop 4, then waiting at the terminal
+    await learnPath(t, [...northFrom(0, 13), [46.7617, 23.6], [46.7617, 23.6]]);
+
+    const [run, ...others] = await runs(t);
+    expect(others).toEqual([]);
+    expect(run).toMatchObject({
+      serviceDate: "2026-11-02",
+      dayKind: "weekday",
+      routeId: 25,
+      shapeId: "S25",
+      tripId: "25_0",
+      label: "851",
+      startedAt: NOW,
+      scheduledDeparture: NOW,
+    });
+    expect(run.passes.map((p) => p.i)).toEqual([0, 1, 2, 3, 4]);
+    run.passes.forEach((p, k) => {
+      expect(p.t).toBeCloseTo(60 * k, -1);
+    });
+    expect((await progress(t))?.run).toBeUndefined();
+  });
+
+  test("leaves the departure out without a confident match", async () => {
+    const t = newTest();
+    await seedLine(t);
+    await seedTimetable(t, ["08:00", "09:00"]);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    await learnPath(t, [...northFrom(0, 13), [46.7617, 23.6]]);
+    const [run] = await runs(t);
+    expect(run.scheduledDeparture).toBeUndefined();
+  });
+
+  test("a bus that goes quiet mid-run is written down once", async () => {
+    const t = newTest();
+    await seedLine(t);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    const lastFix = await learnPath(t, northFrom(0, 10)); // stops 0–3
+    expect(await runs(t)).toEqual([]);
+
+    const otherBus = async (at: number) => {
+      vi.setSystemTime(at);
+      return t.mutation(internal.etaLearning.learn, {
+        moves: [
+          {
+            label: "852",
+            tripId: "25_0",
+            from: { lat: 46.74, lon: 23.6, at: at - 20_000 },
+            to: { lat: 46.74, lon: 23.6, at },
+          },
+        ],
+      });
+    };
+    expect(await otherBus(lastFix + 5 * 60_000)).toMatchObject({
+      runsSaved: 0,
+    });
+    expect(await otherBus(lastFix + 11 * 60_000)).toMatchObject({
+      runsSaved: 1,
+    });
+    await otherBus(lastFix + 12 * 60_000);
+
+    const saved = await runs(t);
+    expect(saved).toHaveLength(1);
+    expect(saved[0].passes.map((p) => p.i)).toEqual([0, 1, 2, 3]);
+    expect((await progress(t))?.run).toBeUndefined();
+  });
+
+  test("a run that starts over writes the one before", async () => {
+    const t = newTest();
+    await seedLine(t);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    // stops 0–2, then seen back at the terminal leaving again
+    await learnPath(t, [...northFrom(0, 7), ...northFrom(0, 4)]);
+
+    const [run, ...others] = await runs(t);
+    expect(others).toEqual([]);
+    expect(run.passes.map((p) => p.i)).toEqual([0, 1, 2]);
+    expect((await progress(t))?.run?.passes.map((p) => p.i)).toEqual([0, 1]);
+  });
+
+  test("keeps runs with too few passes out", async () => {
+    const t = newTest();
+    await seedLine(t);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    await learnPath(t, [...northFrom(0, 4), ...northFrom(0, 1)]);
+    expect(await runs(t)).toEqual([]);
+  });
+
+  test("cleanup writes a run before deleting its progress, on the day it started", async () => {
+    const t = newTest();
+    // Monday 00:10 in Cluj is the end of Sunday's service day
+    const startedAt = Date.UTC(2026, 10, 1, 22, 10);
+    vi.setSystemTime(startedAt - 71 * 24 * 3600_000);
+    await t.run((ctx) =>
+      ctx.db.insert("tripRuns", {
+        serviceDate: "2026-08-23",
+        dayKind: "sunday",
+        routeId: 25,
+        shapeId: "S25",
+        tripId: "25_0",
+        label: "851",
+        startedAt: Date.now(),
+        passes: [],
+      }),
+    );
+    vi.setSystemTime(NOW);
+    await seedLine(t);
+    await t.run((ctx) =>
+      ctx.db.insert("etaProgress", {
+        label: "851",
+        tripId: "25_0",
+        passedIdx: 2,
+        passedAt: startedAt + 120_000,
+        run: {
+          startedAt,
+          routeId: 25,
+          shapeId: "S25",
+          passes: [
+            { i: 0, t: 0 },
+            { i: 1, t: 60 },
+            { i: 2, t: 120 },
+          ],
+        },
+        updatedAt: startedAt + 120_000,
+      }),
+    );
+    vi.setSystemTime(startedAt + 2 * 24 * 3600_000);
+    await t.mutation(internal.etaLearning.cleanup, {});
+
+    expect(await progress(t)).toBeNull();
+    expect(await runs(t)).toEqual([
+      expect.objectContaining({
+        serviceDate: "2026-11-01",
+        dayKind: "sunday",
+        startedAt,
+      }),
+    ]);
+  });
+});
+
+describe("accuracy rollup", () => {
+  const insertError = (
+    t: TestConvex,
+    serviceDate: string,
+    source: "learned" | "estimate",
+    horizonSeconds: number,
+    errorSeconds: number,
+  ) =>
+    t.run((ctx) =>
+      ctx.db.insert("etaErrors", {
+        source,
+        horizonSeconds,
+        errorSeconds,
+        at: NOW,
+        serviceDate,
+      }),
+    );
+
+  test("rolls yesterday up by source and horizon, replacing a rerun", async () => {
+    const t = newTest();
+    for (const error of [10, -20, 30, 40, 50]) {
+      await insertError(t, "2026-11-01", "learned", 120, error);
+    }
+    await insertError(t, "2026-11-01", "estimate", 400, 100);
+    await insertError(t, "2026-11-01", "estimate", 25 * 60, 500);
+    await insertError(t, "2026-11-02", "learned", 120, 999);
+
+    await t.action(internal.etaAccuracy.rollupDay, {});
+    await t.action(internal.etaAccuracy.rollupDay, {
+      serviceDate: "2026-11-01",
+    });
+
+    expect(await t.query(internal.etaAccuracy.accuracyTrend, {})).toEqual([
+      {
+        serviceDate: "2026-11-01",
+        dayKind: "sunday",
+        source: "estimate",
+        horizon: "5-10 min",
+        samples: 1,
+        maeSeconds: 100,
+        p80Seconds: 100,
+        biasSeconds: 100,
+      },
+      {
+        serviceDate: "2026-11-01",
+        dayKind: "sunday",
+        source: "learned",
+        horizon: "0-5 min",
+        samples: 5,
+        maeSeconds: 30,
+        p80Seconds: 40,
+        biasSeconds: 22,
+      },
+    ]);
   });
 });

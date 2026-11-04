@@ -4,7 +4,8 @@ import { STATIC_JOBS } from "./syncSchedules";
 
 // Intervals are bounded by the Tranzy quota of 5000 requests/day per key, not
 // by what the UI could use: vehicles at 20s alone is 4320/day. The realtime
-// jobs skip the fetch while no client is active (see activity.ts).
+// jobs skip the fetch while no client is active, except through service hours
+// on a deployment that collects always (see activity.ts).
 const crons = cronJobs();
 const scheduled = { scheduled: true };
 
@@ -77,5 +78,7 @@ crons.interval(
   {},
 );
 crons.cron("eta-cleanup", "30 2 * * *", internal.etaLearning.cleanup, {});
+// 03:15 or 04:15 in Cluj, after the service day it rolls up has ended
+crons.cron("eta-accuracy", "15 1 * * *", internal.etaAccuracy.rollupDay, {});
 
 export default crons;

@@ -24,26 +24,46 @@ export function clockTime(serviceMinutes: number): string {
 export type ServiceClock = { serviceDay: ServiceDay; minutes: number };
 
 export function serviceClock(now: number, timeZone: string): ServiceClock {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
+  const { weekday, seconds } = serviceTime(now, timeZone);
+  const serviceDay = weekday === 0 ? "d" : weekday === 6 ? "s" : "lv";
+  return { serviceDay, minutes: Math.floor(seconds / 60) };
+}
+
+// The service day `at` falls in on a city's clock: its date ("YYYY-MM-DD"),
+// weekday (0 is Sunday) and the seconds into it, past 24:00 the night after.
+export type ServiceTime = { date: string; weekday: number; seconds: number };
+
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+export function serviceTime(at: number, timeZone: string): ServiceTime {
+  let format = formats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", {
       timeZone,
-      weekday: "short",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
       hour: "numeric",
       minute: "numeric",
+      second: "numeric",
       hourCycle: "h23",
-    })
-      .formatToParts(now)
-      .map((p) => [p.type, p.value]),
-  );
-  const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  let weekday = weekdays.indexOf(parts.weekday);
-  let minutes = Number(parts.hour) * 60 + Number(parts.minute);
-  if (minutes < SERVICE_DAY_START_MINUTES) {
-    weekday = (weekday + 6) % 7;
-    minutes += DAY_MINUTES;
+    });
+    formats.set(timeZone, format);
   }
-  const serviceDay = weekday === 0 ? "d" : weekday === 6 ? "s" : "lv";
-  return { serviceDay, minutes };
+  const part = Object.fromEntries(
+    format.formatToParts(at).map((p) => [p.type, Number(p.value)]),
+  );
+  let seconds = part.hour * 3600 + part.minute * 60 + part.second;
+  const nightAfter = seconds < SERVICE_DAY_START_MINUTES * 60;
+  if (nightAfter) seconds += DAY_MINUTES * 60;
+  const day = new Date(
+    Date.UTC(part.year, part.month - 1, part.day - (nightAfter ? 1 : 0)),
+  );
+  return {
+    date: day.toISOString().slice(0, 10),
+    weekday: day.getUTCDay(),
+    seconds,
+  };
 }
 
 const normalized = (name: string) =>

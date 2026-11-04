@@ -1,3 +1,4 @@
+import { type Infer, v } from "convex/values";
 import type { ServiceDay } from "./ctp/lib";
 
 // Fallback when a segment hasn't been learned yet: an average commercial
@@ -39,7 +40,11 @@ export type Projection = {
   offKm: number;
 };
 
-export type EtaSource = "learned" | "estimate";
+export const etaSourceValidator = v.union(
+  v.literal("learned"),
+  v.literal("estimate"),
+);
+export type EtaSource = Infer<typeof etaSourceValidator>;
 
 // Learned seconds for the stretch between two consecutive stops, if known.
 export type SegmentLookup = (
@@ -246,6 +251,7 @@ export type RunProgress = {
   prediction?: { stopIdx: number; madeAt: number };
   reached?: Reached;
   fixAt?: number;
+  run?: { startedAt: number };
 };
 
 // the latest position a run was learned from
@@ -263,16 +269,16 @@ export function currentRun<P extends RunProgress>(
   tripId: string,
   chain: Chain,
   at: number,
-): Pick<P, "passedIdx" | "passedAt" | "prediction" | "reached"> {
+): Pick<P, "passedIdx" | "passedAt" | "prediction" | "reached" | "run"> {
   if (!stored || stored.tripId !== tripId) return {};
-  const { passedIdx, passedAt, prediction, reached } = stored;
+  const { passedIdx, passedAt, prediction, reached, run } = stored;
   if (
     passedIdx === chain.stops.length - 1 ||
     at - lastFixAt(stored) > RUN_GAP_MS
   ) {
     return {};
   }
-  return { passedIdx, passedAt, prediction, reached };
+  return { passedIdx, passedAt, prediction, reached, run };
 }
 
 // Where a bus is on its run: never behind the stop it last passed, and on a
