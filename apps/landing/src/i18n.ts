@@ -238,6 +238,10 @@ export const strings = {
           p: "Orarele sunt cele oficiale publicate de CTP Cluj‑Napoca. Dacă un orar pare greșit, poți verifica și ctpcj.ro — sursa e aceeași. Orarele tuturor liniilor sunt și pe web, la busu-cluj.app/orar.",
         },
         {
+          h: "Ce înseamnă „~” și orele gri?",
+          p: "Minutele în culoarea liniei sau cu semnul mic de unde lângă ele sunt live, calculate din poziția reală a vehiculului. „~” înseamnă „cam pe la”: ~22:58 e o oră estimată. O oră gri vine din orar. În stația de unde pornește linia e chiar plecarea din orar, așa că apare fără „~”. În celelalte stații e plecarea de la capăt plus drumul estimat până acolo, deci are „~”.",
+        },
+        {
           h: "Unde sunt salvate favoritele?",
           p: "Doar pe telefonul tău, fără cont. Dacă trimiți date anonime de utilizare, statisticile notează ce linie ai pus la favorite, dar nu și cine ești.",
         },
@@ -552,6 +556,10 @@ export const strings = {
         {
           h: "Where do the schedules come from?",
           p: "Schedules are the official ones published by CTP Cluj‑Napoca. If a schedule looks off, you can double-check ctpcj.ro — the source is the same. Every line's timetable is also on the web, at busu-cluj.app/en/timetables.",
+        },
+        {
+          h: "What do “~” and gray times mean?",
+          p: "Minutes in the line's color or with the small wave mark next to them are live, worked out from where the vehicle actually is. “~” means “about”: ~22:58 is an estimated time. A gray time comes from the timetable. At the stop where the line starts, it's the published departure itself, so it shows without “~”. At every other stop it's the departure from the terminal plus the estimated ride there, so it gets a “~”.",
         },
         {
           h: "Where are my favourites stored?",
