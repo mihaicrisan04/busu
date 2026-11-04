@@ -36,7 +36,7 @@ Nothing secret is in git. Every item is in 1Password, tagged `busu`.
 |---|---|
 | `INSTANCE_SECRET` (`Busu Convex <env> deployment`) | the Dokploy app's Environment tab. The admin key derives from it. |
 | Admin key (`Busu Convex <env> admin key`) | `~/.convex-selfhost/<env>-admin-key`, GitHub environment secret `CONVEX_SELF_HOSTED_ADMIN_KEY` |
-| Convex env vars: `TRANZY_*`, `CLERK_JWT_ISSUER_DOMAIN`, `SENTRY_*`, `HEARTBEAT_URL` (same `deployment` item) | inside each deployment. An export does not carry them, so re-apply after a fresh volume. |
+| Convex env vars: `TRANZY_*`, `CLERK_JWT_ISSUER_DOMAIN`, `SENTRY_*`, `HEARTBEAT_URL`, `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_SECRET_KEY` (same `deployment` item) | inside each deployment. An export does not carry them, so re-apply after a fresh volume. |
 | Dokploy API key (`Dokploy API key (busu automation)`) | GitHub environment secret `DOKPLOY_API_KEY` |
 | Backups: prod admin key, `Busu backup restic password`, `Busu R2 backup token (mihais-box)`, heartbeat URL | `/etc/busu-backup/credentials/` on mihais-box ([`backups/`](backups/README.md)) |
 

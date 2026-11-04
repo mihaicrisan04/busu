@@ -10,6 +10,7 @@ import {
   type StationRow,
   stationRows,
 } from "./liveActivities";
+import { PLUS } from "./plus/config";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
@@ -155,6 +156,24 @@ describe("registration", () => {
       }),
     ).rejects.toThrow("push token");
     expect(await activities(t)).toEqual([]);
+  });
+
+  test("keeps the RevenueCat app user id, and refuses a malformed one", async () => {
+    const t = newTest();
+    await seedStop(t);
+    await t.mutation(api.liveActivities.start, {
+      ...station,
+      appUserId: "$RCAnonymousID:4f1c",
+    });
+    expect(await activities(t)).toMatchObject([
+      { appUserId: "$RCAnonymousID:4f1c" },
+    ]);
+    await expect(
+      t.mutation(api.liveActivities.start, {
+        ...station,
+        appUserId: "has spaces/and slashes",
+      }),
+    ).rejects.toThrow("bad app user id");
   });
 
   test("caps the activities per stop", async () => {
@@ -525,6 +544,69 @@ describe("push", () => {
     expect(calls).toHaveLength(1);
     // before it goes stale, the same content is sent again
     vi.setSystemTime(NOW + 120_000);
+    await t.action(internal.liveActivities.push, {});
+    expect(calls).toHaveLength(2);
+  });
+
+  test("after the Busu+ gift only entitled activities get updates", async () => {
+    const after = PLUS.giftEndsAt + 60_000;
+    vi.setSystemTime(after);
+    const t = newTest();
+    await apnsEnv();
+    const calls = stubApns();
+    await seedStop(t);
+    await t.run((ctx) =>
+      ctx.db.insert("plusCustomers", {
+        appUserId: "$RCAnonymousID:paid",
+        kind: "lifetime",
+        willRenew: false,
+        billingIssue: false,
+        source: "webhook",
+        updatedAt: after,
+      }),
+    );
+    const at = { ...station, expiresAt: after + 30 * 60_000 };
+    await t.mutation(api.liveActivities.start, {
+      ...at,
+      appUserId: "$RCAnonymousID:paid",
+    });
+    // a build from before Busu+, and a phone that never bought it
+    await t.mutation(api.liveActivities.start, { ...at, pushToken: token(2) });
+    await t.mutation(api.liveActivities.start, {
+      ...at,
+      pushToken: token(3),
+      appUserId: "$RCAnonymousID:free",
+    });
+
+    await t.action(internal.liveActivities.push, {});
+    expect(calls.map((c) => c.url.split("/").pop())).toEqual([token(1)]);
+    expect(await activities(t)).toHaveLength(3);
+
+    // ends aren't Busu+: an expired activity still gets one
+    vi.setSystemTime(after + 31 * 60_000);
+    await t.action(internal.liveActivities.push, {});
+    expect(
+      calls.slice(1).map((c) => [c.url.split("/").pop(), c.body.aps.event]),
+    ).toEqual(
+      expect.arrayContaining([
+        [token(1), "end"],
+        [token(2), "end"],
+        [token(3), "end"],
+      ]),
+    );
+  });
+
+  test("during the gift every activity gets updates, app user id or not", async () => {
+    const t = newTest();
+    await apnsEnv();
+    const calls = stubApns();
+    await seedStop(t);
+    await t.mutation(api.liveActivities.start, station);
+    await t.mutation(api.liveActivities.start, {
+      ...station,
+      pushToken: token(2),
+      appUserId: "$RCAnonymousID:free",
+    });
     await t.action(internal.liveActivities.push, {});
     expect(calls).toHaveLength(2);
   });

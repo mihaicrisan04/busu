@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
+  type ActionCtx,
   internalAction,
   internalMutation,
   internalQuery,
@@ -18,6 +19,8 @@ import {
 } from "./apns";
 import { type ArrivalRow, placeVehicle, stopArrivalRows } from "./arrivals";
 import { loadNetwork, type Network } from "./network";
+import { isAppUserId, plusAccessMany } from "./plus/access";
+import { PLUS } from "./plus/config";
 import { stopTimetablePasses } from "./stopTimetable";
 
 // iOS ends a Live Activity after 8 hours whatever we ask
@@ -71,10 +74,15 @@ export const start = mutation({
     stationName: v.string(),
     routeShortName: v.optional(v.string()),
     expiresAt: v.number(),
+    // RevenueCat's app user id; builds before Busu+ don't send it
+    appUserId: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<string> => {
     const now = Date.now();
     if (!PUSH_TOKEN.test(args.pushToken)) throw new Error("bad push token");
+    if (args.appUserId !== undefined && !isAppUserId(args.appUserId)) {
+      throw new Error("bad app user id");
+    }
     if (!Number.isFinite(args.expiresAt) || args.expiresAt <= now) {
       throw new Error("expiresAt is in the past");
     }
@@ -116,6 +124,7 @@ export const start = mutation({
       pushToken: args.pushToken,
       stopId: args.stopId,
       expiresAt: Math.min(args.expiresAt, now + MAX_DURATION_MS),
+      ...(args.appUserId !== undefined && { appUserId: args.appUserId }),
     };
     return await ctx.db.insert(
       "liveActivities",
@@ -390,6 +399,7 @@ type Plan = {
   id: Id<"liveActivities">;
   pushToken: string;
   lastSentAt?: number;
+  appUserId?: string;
   push: Push;
 };
 
@@ -426,6 +436,7 @@ export const plan = internalQuery({
             id: row._id,
             pushToken: row.pushToken,
             lastSentAt: row.lastSentAt,
+            appUserId: row.appUserId,
             push,
           });
         }
@@ -569,6 +580,20 @@ function outcomeOf(result: ApnsResult | null) {
   return "failed" as const;
 }
 
+// Live Activity updates are Busu+: once the gift is over, only entitled
+// activities get them. Ends always go out.
+async function entitledPlans(ctx: ActionCtx, plans: Plan[], now: number) {
+  if (now < PLUS.giftEndsAt) return plans;
+  const access = await plusAccessMany(
+    ctx,
+    plans.map((p) => p.appUserId),
+    now,
+  );
+  return plans.filter(
+    (p) => p.push.event === "end" || access.get(p.appUserId)?.entitled,
+  );
+}
+
 // Runs after every vehicles sync while activities exist, and every minute
 // from cron so expiries end even while the sync is idle.
 export const push = internalAction({
@@ -588,10 +613,14 @@ export const push = internalAction({
     const lease = crypto.randomUUID();
     let jwt: string | undefined;
     for (let i = 0; i < stopIds.length; i += PLAN_BATCH_STOPS) {
-      const plans: Plan[] = await ctx.runQuery(internal.liveActivities.plan, {
-        stopIds: stopIds.slice(i, i + PLAN_BATCH_STOPS),
+      const plans = await entitledPlans(
+        ctx,
+        await ctx.runQuery(internal.liveActivities.plan, {
+          stopIds: stopIds.slice(i, i + PLAN_BATCH_STOPS),
+          now,
+        }),
         now,
-      });
+      );
       if (plans.length === 0) continue;
       const claimed = new Set(
         await ctx.runMutation(internal.liveActivities.claim, {

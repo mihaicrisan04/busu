@@ -2,6 +2,11 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { dayKindValidator } from "./calendar";
 import { etaSourceValidator } from "./etaModel";
+import {
+  customerFields,
+  environmentValidator,
+  plusEventFields,
+} from "./plus/state";
 import { syncOutcomeValidator } from "./validators/syncOutcome";
 
 // a stop a run passed: its index in the trip's stop chain and the seconds
@@ -19,6 +24,9 @@ const liveActivityFields = {
   leaseId: v.optional(v.string()),
   leaseUntil: v.optional(v.number()),
   endingSince: v.optional(v.number()),
+  // the RevenueCat app user id: once the Busu+ gift ends, only entitled
+  // activities get pushes
+  appUserId: v.optional(v.string()),
 };
 
 // GTFS-shaped transit data synced from the Tranzy API.
@@ -309,6 +317,38 @@ export default defineSchema({
       v.union(v.literal("full"), v.literal("slow"), v.literal("off")),
     ),
   }).index("by_date", ["serviceDate"]),
+
+  // every RevenueCat webhook event once (plus/webhook.ts), for history and
+  // the daily counts
+  plusEvents: defineTable(plusEventFields)
+    .index("by_event_id", ["eventId"])
+    .index("by_user", ["appUserId"]),
+
+  // Busu+ per RevenueCat app user id now: from webhooks, or a REST lookup
+  // trusted for a few hours (plus/access.ts)
+  plusCustomers: defineTable({
+    appUserId: v.string(),
+    ...customerFields,
+    source: v.union(v.literal("webhook"), v.literal("lookup")),
+    updatedAt: v.number(),
+  })
+    .index("by_user", ["appUserId"])
+    .index("by_kind", ["kind"]),
+
+  // webhook events per Cluj day and environment (plus/stats.ts)
+  plusDaily: defineTable({
+    date: v.string(),
+    environment: environmentValidator,
+    purchases: v.number(),
+    renewals: v.number(),
+    cancellations: v.number(),
+    refunds: v.number(),
+    billingIssues: v.number(),
+    expirations: v.number(),
+    productChanges: v.number(),
+    transfers: v.number(),
+    revenueUsd: v.number(),
+  }).index("by_date_env", ["date", "environment"]),
 
   // landing page email waitlist (apps/landing); missing platform = "ios"
   waitlist: defineTable({
