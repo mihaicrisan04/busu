@@ -21,10 +21,9 @@ export function clockTime(serviceMinutes: number): string {
 
 // The city's service day and the minutes into it at `now`. CTP runs the
 // Sunday timetable on public holidays, but the CSVs don't encode them.
-export function serviceClock(
-  now: number,
-  timeZone: string,
-): { serviceDay: ServiceDay; minutes: number } {
+export type ServiceClock = { serviceDay: ServiceDay; minutes: number };
+
+export function serviceClock(now: number, timeZone: string): ServiceClock {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
       timeZone,

@@ -1,14 +1,9 @@
 import { v } from "convex/values";
-import { type QueryCtx, query } from "./_generated/server";
-import { orderedStops, stopArrivalRows } from "./arrivals";
-import { buildChain, travelMinutes } from "./etaModel";
-import {
-  clockTime,
-  nextPass,
-  serviceClock,
-  serviceMinutes,
-  terminalDepartures,
-} from "./timetable";
+import { query } from "./_generated/server";
+import { stopArrivalRows } from "./arrivals";
+import { loadNetwork } from "./network";
+import { stopTimetablePasses, stopTripPlans } from "./stopTimetable";
+import { serviceMinutes } from "./timetable";
 import { isLive } from "./vehicles";
 
 // Map subscription: only displayable vehicles (in service, resolvable route,
@@ -144,7 +139,8 @@ export const stopRoutes = query({
 export const stopArrivals = query({
   args: { stopId: v.number() },
   handler: async (ctx, { stopId }) => {
-    const rows = await stopArrivalRows(ctx, stopId, Date.now());
+    const network = await loadNetwork(ctx, Date.now());
+    const rows = await stopArrivalRows(ctx, network, stopId);
     return rows.map(({ arrivesAt, atStop, ...row }) => row);
   },
 });
@@ -157,7 +153,7 @@ export const stopArrivals = query({
 export const stopTimetable = query({
   args: { stopId: v.number(), now: v.number() },
   handler: async (ctx, { stopId, now }) =>
-    stopTimetablePasses(ctx, stopId, now),
+    stopTimetablePasses(ctx, await loadNetwork(ctx, now), stopId),
 });
 
 // Every scheduled pass at a stop during the service day containing `now`, one
@@ -166,7 +162,7 @@ export const stopTimetable = query({
 export const stopDayTimetable = query({
   args: { stopId: v.number(), now: v.number() },
   handler: async (ctx, { stopId, now }) => {
-    const plans = await stopTripPlans(ctx, stopId, now);
+    const plans = await stopTripPlans(ctx, await loadNetwork(ctx, now), stopId);
     const lines = new Map<
       string,
       {
@@ -203,95 +199,6 @@ export const stopDayTimetable = query({
       );
   },
 });
-
-export async function stopTimetablePasses(
-  ctx: QueryCtx,
-  stopId: number,
-  now: number,
-) {
-  const plans = await stopTripPlans(ctx, stopId, now);
-  return plans
-    .flatMap(({ route, trip, departures, offset, clock, at }) => {
-      const pass = nextPass(departures, offset, clock.minutes);
-      if (pass === undefined) return [];
-      return [
-        {
-          routeId: route.routeId,
-          routeShortName: route.routeShortName,
-          routeType: route.routeType,
-          routeColor: route.routeColor,
-          tripId: trip.tripId,
-          directionId: trip.directionId,
-          headsign: trip.tripHeadsign,
-          time: clockTime(pass),
-          at: at(pass),
-        },
-      ];
-    })
-    .sort(
-      (a, b) => a.at - b.at || a.routeShortName.localeCompare(b.routeShortName),
-    );
-}
-
-// For each trip serving the stop: today's departures from its terminal, the
-// travel time to the stop, and how to turn service minutes into epoch ms.
-async function stopTripPlans(ctx: QueryCtx, stopId: number, now: number) {
-  const serving = await ctx.db
-    .query("stopTimes")
-    .withIndex("by_stop", (q) => q.eq("stopId", stopId))
-    .collect();
-  const tripIds = [...new Set(serving.map((st) => st.tripId))];
-
-  const plans = await Promise.all(
-    tripIds.map(async (tripId) => {
-      const trip = await ctx.db
-        .query("trips")
-        .withIndex("by_trip_id", (q) => q.eq("tripId", tripId))
-        .first();
-      if (!trip) return null;
-      const route = await ctx.db
-        .query("routes")
-        .withIndex("by_route_id", (q) => q.eq("routeId", trip.routeId))
-        .first();
-      if (!route) return null;
-      const agency = await ctx.db
-        .query("agencies")
-        .withIndex("by_agency_id", (q) => q.eq("agencyId", route.agencyId))
-        .first();
-      if (!agency?.agencyTimezone) return null;
-
-      const clock = serviceClock(now, agency.agencyTimezone);
-      const schedule = await ctx.db
-        .query("schedules")
-        .withIndex("by_short_name_service", (q) =>
-          q
-            .eq("routeShortName", route.routeShortName)
-            .eq("serviceDay", clock.serviceDay),
-        )
-        .first();
-      if (!schedule) return null;
-
-      const stops = await orderedStops(ctx, tripId);
-      const targetIdx = stops.findIndex((s) => s.stopId === stopId);
-      // at its last stop a trip only ends; that's no departure to show
-      if (targetIdx === -1 || targetIdx === stops.length - 1) return null;
-      const startOfMinute = now - (now % 60_000);
-      return {
-        route,
-        trip,
-        clock,
-        departures: terminalDepartures(
-          schedule,
-          stops[0].name,
-          trip.directionId,
-        ),
-        offset: travelMinutes(buildChain(stops).cumKm[targetIdx]),
-        at: (pass: number) => startOfMinute + (pass - clock.minutes) * 60_000,
-      };
-    }),
-  );
-  return plans.filter((p) => p !== null);
-}
 
 // Everything the route sheet needs in one read: route + trips + the trip to
 // render at full opacity (tapped vehicle's tripId if known, else direction 0) +
