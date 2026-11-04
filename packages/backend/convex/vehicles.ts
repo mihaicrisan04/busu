@@ -1,6 +1,8 @@
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
 import type { Move } from "./etaLearning";
+import { hasLiveActivities } from "./liveActivities";
 import { mirrorRows } from "./sync";
 import { currentRun } from "./syncHealth";
 import { vehicleApiValidator } from "./validators/vehicle";
@@ -8,12 +10,14 @@ import { vehicleApiValidator } from "./validators/vehicle";
 // Tranzy keeps reporting vehicles whose tracker went quiet (parked, unit off),
 // some with day-old positions. In-service buses report well under a minute
 // apart, so 5 min tolerates a few missed fixes without drawing ghosts.
-const VEHICLE_STALE_MS = 5 * 60_000;
+export const VEHICLE_STALE_MS = 5 * 60_000;
 
-export function isFresh(timestamp: string | undefined, now: number) {
-  return (
-    timestamp !== undefined && now - Date.parse(timestamp) <= VEHICLE_STALE_MS
-  );
+export function isFresh(
+  timestamp: string | undefined,
+  now: number,
+  maxAgeMs = VEHICLE_STALE_MS,
+): timestamp is string {
+  return timestamp !== undefined && now - Date.parse(timestamp) <= maxAgeMs;
 }
 
 type StoredPosition = {
@@ -27,12 +31,18 @@ type StoredPosition = {
 export function isLive<V extends StoredPosition>(
   vehicle: V,
   now: number,
-): vehicle is V & { routeId: number; latitude: number; longitude: number } {
+  maxAgeMs = VEHICLE_STALE_MS,
+): vehicle is V & {
+  routeId: number;
+  latitude: number;
+  longitude: number;
+  timestamp: string;
+} {
   return (
     vehicle.routeId !== undefined &&
     vehicle.latitude !== undefined &&
     vehicle.longitude !== undefined &&
-    isFresh(vehicle.timestamp, now)
+    isFresh(vehicle.timestamp, now, maxAgeMs)
   );
 }
 
@@ -86,7 +96,14 @@ export const updateVehicles = internalMutation({
       (row) => isLive(row, now) && routeIds.has(row.routeId),
     ).length;
     console.log("Vehicles sync:", { ...counts, onMap, moves: moves.length });
-    return { ...counts, onMap, moves };
+    // learning and Live Activity pushes ride on the sync but never fail it
+    if (moves.length > 0) {
+      await ctx.scheduler.runAfter(0, internal.etaLearning.learn, { moves });
+    }
+    if (await hasLiveActivities(ctx, now)) {
+      await ctx.scheduler.runAfter(0, internal.liveActivities.push, {});
+    }
+    return { ...counts, onMap };
   },
 });
 

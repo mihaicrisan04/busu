@@ -1,6 +1,5 @@
 import { internal } from "../_generated/api";
-import { type ActionCtx, internalAction } from "../_generated/server";
-import type { Move } from "../etaLearning";
+import { internalAction } from "../_generated/server";
 import { type SyncResult, syncArgs, syncJob } from "../syncJob";
 import {
   intOrNull,
@@ -15,20 +14,6 @@ import {
 function inServiceHours(now: Date) {
   const hour = now.getUTCHours();
   return hour >= 3 && hour < 20;
-}
-
-// Learning and Live Activity pushes ride on the sync but never fail it.
-async function learnAndPush(ctx: ActionCtx, moves: Move[]) {
-  try {
-    const learned = await ctx.runMutation(internal.etaLearning.learn, {
-      moves,
-    });
-    if (learned.liveActivities) {
-      await ctx.scheduler.runAfter(0, internal.liveActivities.push, {});
-    }
-  } catch (error) {
-    console.error("eta learning failed:", error);
-  }
 }
 
 export const fetchVehicles = internalAction({
@@ -68,8 +53,6 @@ export const fetchVehicles = internalAction({
         vehicles,
         runStartedAt: startedAt,
       });
-
-      await learnAndPush(ctx, written.moves);
 
       // Tranzy can keep answering 200 with frozen, unlabeled or unrouted
       // positions: nothing reaches the map, yet no request failed

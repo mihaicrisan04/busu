@@ -2,6 +2,7 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
+import { stopArrivalRows } from "./arrivals";
 import { summarizeErrors } from "./etaLearning";
 import {
   ALL_HOURS,
@@ -13,6 +14,7 @@ import {
   segmentSamples,
   stopPasses,
 } from "./etaModel";
+import { loadNetwork } from "./network";
 import schema from "./schema";
 import { vehicleMoves } from "./vehicles";
 
@@ -72,12 +74,18 @@ async function seedLine(t: TestConvex) {
   });
 }
 
-const insertVehicle = (t: TestConvex, label: string, lat: number, at = NOW) =>
+const insertVehicle = (
+  t: TestConvex,
+  label: string,
+  lat: number,
+  at = NOW,
+  lon = 23.6,
+) =>
   t.run((ctx) =>
     ctx.db.insert("vehicles", {
       label,
       latitude: lat,
-      longitude: 23.6,
+      longitude: lon,
       timestamp: new Date(at).toISOString(),
       routeId: 25,
       tripId: "25_0",
@@ -289,11 +297,65 @@ describe("learn", () => {
     ]);
   });
 
-  test("says whether Live Activities need pushes", async () => {
+  const segmentRows = (t: TestConvex) =>
+    t.run(async (ctx) =>
+      (await ctx.db.query("segmentStats").collect())
+        .filter((s) => s.bucket === ALL_HOURS)
+        .map((s) => [s.fromStopId, s.toStopId, s.samples])
+        .sort(),
+    );
+
+  test("learns the next run of the same trip, after a gap or a finished run", async () => {
+    for (const previous of [
+      { passedIdx: 4, passedAt: NOW - 60_000 }, // finished the trip
+      { passedIdx: 3, passedAt: NOW - 20 * 60_000 }, // lost track of it
+      { passedIdx: 3, passedAt: NOW - 60_000 }, // now back behind it
+    ]) {
+      const t = newTest();
+      await seedLine(t);
+      vi.spyOn(Math, "random").mockReturnValue(0.99);
+      await t.run((ctx) =>
+        ctx.db.insert("etaProgress", {
+          label: "851",
+          tripId: "25_0",
+          ...previous,
+          updatedAt: previous.passedAt,
+        }),
+      );
+      await drive(t, "851", 9);
+      expect(await segmentRows(t)).toEqual([
+        [101, 102, 1],
+        [102, 103, 1],
+      ]);
+    }
+  });
+
+  test("learns the first segment from the moment the bus leaves its terminal", async () => {
     const t = newTest();
-    expect(
-      await t.mutation(internal.etaLearning.learn, { moves: [] }),
-    ).toMatchObject({ liveActivities: false });
+    await seedLine(t);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    const step = 0.005 / 3; // a third of a segment per 20 s fix
+    const lats = [46.74, 46.74, 46.74, 46.74 + step, 46.74 + 2 * step];
+    lats.push(46.74 + 3 * step, 46.74 + 4 * step);
+    for (let i = 1; i < lats.length; i++) {
+      vi.setSystemTime(NOW + i * 20_000);
+      await t.mutation(internal.etaLearning.learn, {
+        moves: [
+          {
+            label: "851",
+            tripId: "25_0",
+            from: { lat: lats[i - 1], lon: 23.6, at: NOW + (i - 1) * 20_000 },
+            to: { lat: lats[i], lon: 23.6, at: NOW + i * 20_000 },
+          },
+        ],
+      });
+    }
+    const [first] = await t.run((ctx) =>
+      ctx.db.query("segmentStats").collect(),
+    );
+    expect(first).toMatchObject({ fromStopId: 100, toStopId: 101 });
+    // the 40 s of layover at the terminal don't count
+    expect(first.seconds).toBeCloseTo(60, 0);
   });
 });
 
@@ -371,6 +433,66 @@ describe("stopArrivals", () => {
       expect.objectContaining({ label: "at", etaMinutes: 0, stopsAway: 0 }),
     ]);
   });
+
+  test("a bus beside the stop but off to the side isn't at it", async () => {
+    const t = newTest();
+    await seedLine(t);
+    // level with stop 3, 270 m and 760 m east of the route
+    await insertVehicle(t, "aside", 46.755, NOW, 23.6035);
+    await insertVehicle(t, "street over", 46.755, NOW, 23.61);
+    const rows = await t.run(async (ctx) =>
+      stopArrivalRows(ctx, await loadNetwork(ctx, Date.now()), 103),
+    );
+    expect(rows).toEqual([
+      expect.objectContaining({ label: "aside", atStop: false }),
+    ]);
+  });
+
+  test("on a trip that comes back the same way, a bus is where its run is", async () => {
+    const t = newTest();
+    await seedLine(t);
+    // out along the line and back: 100 101 102 101 100
+    await t.run(async (ctx) => {
+      await ctx.db.insert("trips", {
+        routeId: 25,
+        tripId: "25_loop",
+        tripHeadsign: "Loop",
+        directionId: 0,
+        shapeId: "S25L",
+      });
+      for (const [i, stopId] of [100, 101, 102, 101, 100].entries()) {
+        await ctx.db.insert("stopTimes", {
+          tripId: "25_loop",
+          stopId,
+          stopSequence: i,
+        });
+      }
+      await ctx.db.insert("vehicles", {
+        label: "851",
+        latitude: 46.747,
+        longitude: 23.6,
+        timestamp: new Date(NOW).toISOString(),
+        routeId: 25,
+        tripId: "25_loop",
+      });
+      // it went past the far end a minute ago, on its way back
+      await ctx.db.insert("etaProgress", {
+        label: "851",
+        tripId: "25_loop",
+        passedIdx: 2,
+        passedAt: NOW - 60_000,
+        updatedAt: NOW - 60_000,
+      });
+    });
+    const back = await t.query(api.queries.stopArrivals, { stopId: 101 });
+    // 222 m to go on the way back, not 890 m from the way out
+    expect(back).toEqual([
+      expect.objectContaining({ label: "851", etaMinutes: 1, stopsAway: 0 }),
+    ]);
+    expect(await t.query(api.queries.stopArrivals, { stopId: 102 })).toEqual(
+      [],
+    );
+  });
 });
 
 describe("wake", () => {
@@ -409,9 +531,10 @@ describe("wake", () => {
   test("a running Live Activity keeps the realtime sync on", async () => {
     const t = newTest();
     expect(await t.query(internal.activity.isClientActive, {})).toBe(false);
+    await seedLine(t);
     await t.mutation(api.liveActivities.start, {
       platform: "ios",
-      pushToken: "ab",
+      pushToken: "ab".repeat(32),
       kind: "station",
       stopId: 103,
       stationName: "Stop 3",

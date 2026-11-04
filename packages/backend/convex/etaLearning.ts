@@ -2,27 +2,33 @@ import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
+  internalAction,
   internalMutation,
   internalQuery,
   type MutationCtx,
 } from "./_generated/server";
-import { cityBuckets, orderedStops } from "./arrivals";
 import {
   ALL_HOURS,
   addSample,
-  buildChain,
-  type Chain,
-  learnedSeconds,
+  currentRun,
+  locate,
   MIN_SAMPLES,
   OFF_ROUTE_KM,
   predictSeconds,
   project,
-  type SegmentEstimate,
-  type SegmentLookup,
   segmentSamples,
   stopPasses,
 } from "./etaModel";
-import { hasLiveActivities } from "./liveActivities";
+import {
+  loadNetwork,
+  type Network,
+  type Segments,
+  segmentKey,
+  segmentLookup,
+  type TripModel,
+  tripModel,
+  tripSegments,
+} from "./network";
 
 // a share of moving buses carries a prediction, checked when they pass the
 // stop: enough for accuracy stats, few writes
@@ -47,108 +53,51 @@ export const moveValidator = v.object({
 });
 export type Move = Infer<typeof moveValidator>;
 
-type TripModel = {
-  routeId: number;
-  shapeId: string;
-  bucket: number;
-  chain: Chain;
-};
-
-type StatEntry = {
-  doc?: Doc<"segmentStats">;
-  estimate?: SegmentEstimate;
-  dirty: boolean;
-};
-
-const statKey = (bucket: number, from: number, to: number) =>
-  `${bucket}:${from}>${to}`;
-
 // Learned segment estimates of the shapes this tick touches, loaded once
 // and written back only where a sample landed.
-function segmentStore(ctx: MutationCtx, now: number) {
-  const shapes = new Map<
-    string,
-    { model: TripModel; entries: Promise<Map<string, StatEntry>> }
-  >();
-
-  const load = (model: TripModel) => {
-    let shape = shapes.get(model.shapeId);
-    if (!shape) {
-      const entries = Promise.all(
-        [model.bucket, ALL_HOURS].map((bucket) =>
-          ctx.db
-            .query("segmentStats")
-            .withIndex("by_shape_bucket", (q) =>
-              q.eq("shapeId", model.shapeId).eq("bucket", bucket),
-            )
-            .collect(),
-        ),
-      ).then(
-        (rows) =>
-          new Map(
-            rows
-              .flat()
-              .map((doc): [string, StatEntry] => [
-                statKey(doc.bucket, doc.fromStopId, doc.toStopId),
-                { doc, estimate: doc, dirty: false },
-              ]),
-          ),
-      );
-      shape = { model, entries };
-      shapes.set(model.shapeId, shape);
-    }
-    return shape.entries;
-  };
-
+function segmentStore(ctx: MutationCtx, network: Network) {
+  const touched = new Map<string, { model: TripModel; segments: Segments }>();
   return {
-    async lookup(model: TripModel): Promise<SegmentLookup> {
-      const entries = await load(model);
-      return (from, to) =>
-        learnedSeconds(
-          entries.get(statKey(model.bucket, from, to))?.estimate,
-          entries.get(statKey(ALL_HOURS, from, to))?.estimate,
-        );
+    async lookup(model: TripModel) {
+      return segmentLookup(
+        await tripSegments(ctx, model, network),
+        model.bucket,
+      );
     },
 
     async record(
       model: TripModel,
       sample: { fromStopId: number; toStopId: number; seconds: number },
     ) {
-      const entries = await load(model);
+      const segments = await tripSegments(ctx, model, network);
+      touched.set(model.trip.shapeId, { model, segments });
       for (const bucket of [model.bucket, ALL_HOURS]) {
-        const key = statKey(bucket, sample.fromStopId, sample.toStopId);
-        const entry = entries.get(key) ?? { dirty: false };
-        entry.estimate = addSample(entry.estimate, sample.seconds);
-        entry.dirty = true;
-        entries.set(key, entry);
+        const key = segmentKey(bucket, sample.fromStopId, sample.toStopId);
+        const entry = segments.get(key);
+        segments.set(key, {
+          bucket,
+          fromStopId: sample.fromStopId,
+          toStopId: sample.toStopId,
+          id: entry?.id,
+          estimate: addSample(entry?.estimate, sample.seconds),
+          dirty: true,
+        });
       }
     },
 
     async flush() {
       let written = 0;
-      for (const { model, entries } of shapes.values()) {
-        for (const [key, entry] of await entries) {
-          if (!entry.dirty || !entry.estimate) continue;
-          const { seconds, samples } = entry.estimate;
-          if (entry.doc) {
-            await ctx.db.patch(entry.doc._id, {
-              seconds,
-              samples,
-              updatedAt: now,
-            });
-          } else {
-            const [bucket, fromStopId, toStopId] = key
-              .split(/[:>]/)
-              .map(Number);
+      for (const { model, segments } of touched.values()) {
+        for (const { id, dirty, estimate, ...segment } of segments.values()) {
+          if (!dirty) continue;
+          const row = { ...estimate, updatedAt: network.now };
+          if (id) await ctx.db.patch(id, row);
+          else {
             await ctx.db.insert("segmentStats", {
-              routeId: model.routeId,
-              shapeId: model.shapeId,
-              fromStopId,
-              toStopId,
-              bucket,
-              seconds,
-              samples,
-              updatedAt: now,
+              ...segment,
+              ...row,
+              routeId: model.route.routeId,
+              shapeId: model.trip.shapeId,
             });
           }
           written++;
@@ -164,73 +113,40 @@ function segmentStore(ctx: MutationCtx, now: number) {
 export const learn = internalMutation({
   args: { moves: v.array(moveValidator) },
   handler: async (ctx, { moves }) => {
-    const now = Date.now();
-    const result = { samples: 0, resolved: 0, segmentsWritten: 0 };
-    if (moves.length > 0) {
-      Object.assign(result, await learnMoves(ctx, moves, now));
-    }
-    return { ...result, liveActivities: await hasLiveActivities(ctx, now) };
+    const result = await learnMoves(ctx, moves, Date.now());
+    console.log("ETA learning:", { moves: moves.length, ...result });
+    return result;
   },
 });
 
 async function learnMoves(ctx: MutationCtx, moves: Move[], now: number) {
-  const [stops, progressRows, buckets] = await Promise.all([
-    ctx.db.query("stops").collect(),
+  const [network, progressRows] = await Promise.all([
+    loadNetwork(ctx, now),
     ctx.db.query("etaProgress").collect(),
-    cityBuckets(ctx, now),
   ]);
-  const stopsById = new Map(stops.map((s) => [s.stopId, s]));
   const progressByLabel = new Map(progressRows.map((p) => [p.label, p]));
-
-  const models = new Map<string, Promise<TripModel | null>>();
-  const tripModel = (tripId: string) => {
-    let model = models.get(tripId);
-    if (!model) {
-      model = (async () => {
-        const trip = await ctx.db
-          .query("trips")
-          .withIndex("by_trip_id", (q) => q.eq("tripId", tripId))
-          .first();
-        const route =
-          trip &&
-          (await ctx.db
-            .query("routes")
-            .withIndex("by_route_id", (q) => q.eq("routeId", trip.routeId))
-            .first());
-        const bucket = route ? buckets.get(route.agencyId) : undefined;
-        if (!trip || !route || bucket === undefined) return null;
-        const chain = buildChain(await orderedStops(ctx, tripId, stopsById));
-        if (chain.stops.length < 2) return null;
-        return { routeId: route.routeId, shapeId: trip.shapeId, bucket, chain };
-      })();
-      models.set(tripId, model);
-    }
-    return model;
-  };
-
-  const store = segmentStore(ctx, now);
+  const store = segmentStore(ctx, network);
   let samples = 0;
   let resolved = 0;
+  let progressWritten = 0;
 
   for (const move of moves) {
-    const model = await tripModel(move.tripId);
+    const model = await tripModel(ctx, move.tripId, network);
     if (!model) continue;
     const { chain } = model;
     const stored = progressByLabel.get(move.label);
-    const state =
-      stored?.tripId === move.tripId
-        ? {
-            passedIdx: stored.passedIdx,
-            passedAt: stored.passedAt,
-            prediction: stored.prediction,
-          }
-        : { passedIdx: undefined, passedAt: undefined, prediction: undefined };
-
-    const from = project(chain, move.from.lat, move.from.lon, state.passedIdx);
-    const to = from && project(chain, move.to.lat, move.to.lon, from.segIdx);
-    if (!from || !to || from.offKm > OFF_ROUTE_KM || to.offKm > OFF_ROUTE_KM) {
-      continue;
-    }
+    let state = currentRun(stored, move.tripId, chain, move.from.at);
+    const located = locate(
+      chain,
+      move.from.lat,
+      move.from.lon,
+      state.passedIdx,
+    );
+    if (!located) continue;
+    if (located.restarted) state = {};
+    const from = located.position;
+    const to = project(chain, move.to.lat, move.to.lon, from.segIdx);
+    if (!to || to.offKm > OFF_ROUTE_KM) continue;
 
     for (const pass of stopPasses(
       chain,
@@ -294,10 +210,17 @@ async function learnMoves(ctx: MutationCtx, moves: Move[], now: number) {
       }
     }
 
-    await saveProgress(ctx, stored, { ...move, ...state }, now);
+    if (await saveProgress(ctx, stored, { ...move, ...state }, now)) {
+      progressWritten++;
+    }
   }
 
-  return { samples, resolved, segmentsWritten: await store.flush() };
+  return {
+    samples,
+    resolved,
+    segmentsWritten: await store.flush(),
+    progressWritten,
+  };
 }
 
 type ProgressState = Pick<
@@ -321,10 +244,9 @@ async function saveProgress(
     updatedAt: now,
   };
   if (!stored) {
-    if (passedIdx !== undefined || prediction) {
-      await ctx.db.insert("etaProgress", next);
-    }
-    return;
+    if (passedIdx === undefined && !prediction) return false;
+    await ctx.db.insert("etaProgress", next);
+    return true;
   }
   const unchanged =
     stored.tripId === tripId &&
@@ -333,6 +255,7 @@ async function saveProgress(
     stored.prediction?.stopIdx === prediction?.stopIdx &&
     stored.prediction?.madeAt === prediction?.madeAt;
   if (!unchanged) await ctx.db.replace(stored._id, next);
+  return !unchanged;
 }
 
 const HORIZONS = [
@@ -389,23 +312,80 @@ export function summarizeErrors(
     );
 }
 
-// What the model has learned so far: segments with any samples, and those
-// with enough to be used.
-export const learnedSegments = internalQuery({
-  args: {},
-  handler: async (ctx) => {
-    const rows = await ctx.db.query("segmentStats").take(20_000);
-    const allHours = rows.filter((r) => r.bucket === ALL_HOURS);
-    const hourly = rows.filter((r) => r.bucket !== ALL_HOURS);
-    const usable = (xs: typeof rows) =>
-      xs.filter((r) => r.samples >= MIN_SAMPLES).length;
+const LEARNED_PAGE = 4000;
+
+type Coverage = {
+  segments: number;
+  usableSegments: number;
+  hourlyRows: number;
+  usableHourlyRows: number;
+  samples: number;
+};
+
+const noCoverage = (): Coverage => ({
+  segments: 0,
+  usableSegments: 0,
+  hourlyRows: 0,
+  usableHourlyRows: 0,
+  samples: 0,
+});
+
+export const learnedPage = internalQuery({
+  args: { cursor: v.union(v.string(), v.null()) },
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db
+      .query("segmentStats")
+      .paginate({ cursor, numItems: LEARNED_PAGE });
+    const coverage = noCoverage();
+    for (const row of page.page) {
+      const usable = row.samples >= MIN_SAMPLES ? 1 : 0;
+      if (row.bucket === ALL_HOURS) {
+        coverage.segments++;
+        coverage.usableSegments += usable;
+        coverage.samples += row.samples;
+      } else {
+        coverage.hourlyRows++;
+        coverage.usableHourlyRows += usable;
+      }
+    }
     return {
-      segments: allHours.length,
-      usableSegments: usable(allHours),
-      hourlyRows: hourly.length,
-      usableHourlyRows: usable(hourly),
-      samples: allHours.reduce((n, r) => n + r.samples, 0),
-      vehiclesTracked: (await ctx.db.query("etaProgress").collect()).length,
+      coverage,
+      continueCursor: page.continueCursor,
+      isDone: page.isDone,
+    };
+  },
+});
+
+export const trackedVehicles = internalQuery({
+  args: {},
+  handler: async (ctx) => (await ctx.db.query("etaProgress").collect()).length,
+});
+
+// What the model has learned so far: segments with any samples, and those
+// with enough to be used. Counted page by page, so it never truncates.
+export const learnedSegments = internalAction({
+  args: {},
+  handler: async (ctx): Promise<Coverage & { vehiclesTracked: number }> => {
+    const total = noCoverage();
+    let cursor: string | null = null;
+    for (;;) {
+      const page: {
+        coverage: Coverage;
+        continueCursor: string;
+        isDone: boolean;
+      } = await ctx.runQuery(internal.etaLearning.learnedPage, { cursor });
+      for (const key of Object.keys(total) as (keyof Coverage)[]) {
+        total[key] += page.coverage[key];
+      }
+      if (page.isDone) break;
+      cursor = page.continueCursor;
+    }
+    return {
+      ...total,
+      vehiclesTracked: await ctx.runQuery(
+        internal.etaLearning.trackedVehicles,
+        {},
+      ),
     };
   },
 });

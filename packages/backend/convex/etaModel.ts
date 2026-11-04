@@ -7,8 +7,14 @@ export const AVG_SPEED_KMH = 18;
 export const MIN_SAMPLES = 3;
 // a bus this close to the stop along the route is at it
 export const AT_STOP_KM = 0.05;
+// ...and no further from it than this as the crow flies
+export const AT_STOP_RADIUS_KM = 0.1;
 // further from its route than this, a position says nothing about progress
 export const OFF_ROUTE_KM = 0.4;
+// a position fitting this much better behind the run's progress is a new run
+const RESTART_MARGIN_KM = 0.15;
+// a run with no stop pass or prediction for this long lost track of its bus
+export const RUN_GAP_MS = 10 * 60_000;
 
 export type ChainStop = {
   stopId: number;
@@ -69,27 +75,77 @@ export const segmentKm = (chain: Chain, i: number) =>
   chain.cumKm[i + 1] - chain.cumKm[i];
 
 // Where a position sits along the trip: projected onto the straight line
-// between consecutive stops. `hint` (a segment the bus was on recently) keeps
-// routes that pass close to themselves from jumping to the wrong leg.
+// between consecutive stops. With `from` (a segment the bus is known to have
+// reached) it never looks behind it, so routes that pass close to themselves
+// don't jump back a leg.
 export function project(
   chain: Chain,
   lat: number,
   lon: number,
-  hint?: number,
+  from?: number,
 ): Projection | null {
   const segments = chain.stops.length - 1;
   if (segments < 1) return null;
-  if (hint !== undefined) {
-    const near = projectRange(
-      chain,
-      lat,
-      lon,
-      Math.max(0, hint - 1),
-      Math.min(segments - 1, hint + 8),
-    );
-    if (near.offKm <= 0.25) return near;
+  if (from === undefined) return projectRange(chain, lat, lon, 0, segments - 1);
+  const start = Math.min(from, segments - 1);
+  const near = projectRange(
+    chain,
+    lat,
+    lon,
+    start,
+    Math.min(segments - 1, start + 9),
+  );
+  if (near.offKm <= 0.25) return near;
+  return projectRange(chain, lat, lon, start, segments - 1);
+}
+
+export type RunProgress = {
+  passedIdx?: number;
+  passedAt?: number;
+  prediction?: { stopIdx: number; madeAt: number };
+};
+
+// What a stored run still says about a bus fixed at `at` on `tripId`:
+// nothing once it changed trip, finished the run, or went untracked.
+export function currentRun<P extends RunProgress>(
+  stored: (P & { tripId: string }) | null | undefined,
+  tripId: string,
+  chain: Chain,
+  at: number,
+): Pick<P, keyof RunProgress> {
+  if (!stored || stored.tripId !== tripId) return {};
+  const { passedIdx, passedAt, prediction } = stored;
+  const lastAt = Math.max(
+    passedAt ?? -Infinity,
+    prediction?.madeAt ?? -Infinity,
+  );
+  if (passedIdx === chain.stops.length - 1 || at - lastAt > RUN_GAP_MS) {
+    return {};
   }
-  return projectRange(chain, lat, lon, 0, segments - 1);
+  return { passedIdx, passedAt, prediction };
+}
+
+// Where a bus is on its run, never behind the stop it last passed, unless the
+// position only fits behind it: then it started the run over.
+export function locate(
+  chain: Chain,
+  lat: number,
+  lon: number,
+  passedIdx?: number,
+): { position: Projection; restarted: boolean } | null {
+  const anywhere = project(chain, lat, lon);
+  if (passedIdx !== undefined) {
+    const ahead = project(chain, lat, lon, passedIdx);
+    const behind =
+      anywhere &&
+      (ahead?.offKm ?? Infinity) > 0.25 &&
+      anywhere.offKm + RESTART_MARGIN_KM < (ahead?.offKm ?? Infinity);
+    if (ahead && ahead.offKm <= OFF_ROUTE_KM && !behind) {
+      return { position: ahead, restarted: false };
+    }
+  }
+  if (!anywhere || anywhere.offKm > OFF_ROUTE_KM) return null;
+  return { position: anywhere, restarted: passedIdx !== undefined };
 }
 
 function projectRange(
@@ -133,7 +189,8 @@ function projectRange(
 }
 
 // The stops a bus went past between two fixes, each with the moment it
-// passed, interpolated along the route.
+// passed, interpolated along the route. The first stop counts when the bus
+// leaves it, timed back at the bus's pace so a layover there doesn't count.
 export function stopPasses(
   chain: Chain,
   from: { progressKm: number; at: number },
@@ -141,12 +198,16 @@ export function stopPasses(
 ): { stopIdx: number; at: number }[] {
   const km = to.progressKm - from.progressKm;
   if (km <= 0 || to.at <= from.at) return [];
+  const passedAt = (stopKm: number) =>
+    from.at + ((stopKm - from.progressKm) / km) * (to.at - from.at);
   const passes = [];
-  for (let k = 0; k < chain.stops.length; k++) {
+  if (from.progressKm <= AT_STOP_KM && to.progressKm > AT_STOP_KM) {
+    passes.push({ stopIdx: 0, at: passedAt(0) });
+  }
+  for (let k = 1; k < chain.stops.length; k++) {
     const stopKm = chain.cumKm[k];
     if (stopKm > from.progressKm && stopKm <= to.progressKm) {
-      const share = (stopKm - from.progressKm) / km;
-      passes.push({ stopIdx: k, at: from.at + share * (to.at - from.at) });
+      passes.push({ stopIdx: k, at: passedAt(stopKm) });
     }
   }
   return passes;
