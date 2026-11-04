@@ -7,14 +7,22 @@ import {
 import { cityTime } from "../calendar";
 import { CITY } from "../city";
 import { healthRow } from "../syncHealth";
-import { TRIPS_EVERY_SECONDS, VEHICLES_EVERY_SECONDS } from "../syncSchedules";
-import { SERVICE_DAY_END_SECONDS, serviceMinutes } from "../timetable";
+import {
+  staticTranzyCalls,
+  TRIPS_EVERY_SECONDS,
+  VEHICLES_EVERY_SECONDS,
+} from "../syncSchedules";
+import {
+  SERVICE_DAY_END_SECONDS,
+  SERVICE_DAY_START_SECONDS,
+  serviceMinutes,
+} from "../timetable";
 
-// Tranzy allows 5000 requests a day per key; what's left over the budget
-// covers clients at night
-export const DAILY_BUDGET = 4700;
-// routes, stops and stop times sync every hour of the day (syncSchedules.ts)
-const HOURLY_CALLS = 3;
+// Tranzy allows 5000 requests a day per key, and says nothing on its
+// responses about when the day resets: we count Cluj service days (03:00 to
+// 03:00). The projection already holds the night for clients, so the spare
+// covers retries still to come.
+export const DAILY_BUDGET = 4900;
 // the cron fires every 20 s, a little early or late
 const CRON_SLACK_MS = 5_000;
 
@@ -34,25 +42,34 @@ const EVERY_SECONDS: Record<Throttle, number> = {
   off: Infinity,
 };
 
+const realtimeCalls = (seconds: number, vehiclesEvery: number) =>
+  Math.floor(seconds / vehiclesEvery) +
+  Math.floor(seconds / TRIPS_EVERY_SECONDS);
+
 // Requests the day ends on if the always-on syncs keep running at `throttle`
-// from `now`; the night's client use not included.
+// through service hours from `now`. Outside them the syncs run whenever a
+// client is active, so what's left of those hours is held at the full rate.
 export function projectedRequests(
   used: number,
   now: number,
   throttle: Throttle = "full",
 ) {
   const { seconds } = cityTime(now);
-  const serviceLeft = Math.max(
-    0,
-    serviceMinutes(CITY.serviceHours.to) * 60 - seconds,
+  const left = (from: number, to: number) =>
+    Math.max(0, to - Math.max(from, seconds));
+  const serviceFrom = serviceMinutes(CITY.serviceHours.from) * 60;
+  const serviceTo = serviceMinutes(CITY.serviceHours.to) * 60;
+  const service = left(serviceFrom, serviceTo);
+  const night =
+    left(SERVICE_DAY_START_SECONDS, serviceFrom) +
+    left(serviceTo, SERVICE_DAY_END_SECONDS);
+  const dayEndAt = now + (SERVICE_DAY_END_SECONDS - seconds) * 1000;
+  return (
+    used +
+    (throttle === "off" ? 0 : realtimeCalls(service, EVERY_SECONDS[throttle])) +
+    realtimeCalls(night, VEHICLES_EVERY_SECONDS) +
+    staticTranzyCalls(now, dayEndAt)
   );
-  const dayLeft = SERVICE_DAY_END_SECONDS - seconds;
-  const realtime =
-    throttle === "off"
-      ? 0
-      : Math.floor(serviceLeft / EVERY_SECONDS[throttle]) +
-        Math.floor(serviceLeft / TRIPS_EVERY_SECONDS);
-  return used + realtime + HOURLY_CALLS * Math.ceil(dayLeft / 3600);
 }
 
 // The fullest throttle that keeps the day within budget, never fuller than

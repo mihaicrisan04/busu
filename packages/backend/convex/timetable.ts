@@ -5,6 +5,7 @@ const DAY_MINUTES = 24 * 60;
 
 // a service day runs past midnight: night runs at 00:05 belong after 23:30
 const SERVICE_DAY_START_MINUTES = 3 * 60;
+export const SERVICE_DAY_START_SECONDS = SERVICE_DAY_START_MINUTES * 60;
 export const SERVICE_DAY_END_SECONDS =
   (SERVICE_DAY_START_MINUTES + DAY_MINUTES) * 60;
 

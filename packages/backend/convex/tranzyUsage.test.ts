@@ -14,9 +14,11 @@ const cluj = (hour: number, minute = 0) =>
   Date.UTC(2026, 10, 4, hour - 2, minute);
 const NOON = cluj(12);
 // at noon 12.5 service hours are left: 2250 vehicle calls at 20 s, 1125 at
-// 40 s, 150 trips, and 3 static calls in each of the day's 15 hours left
-const FULL_FITS = DAILY_BUDGET - 2250 - 150 - 45;
-const SLOW_FITS = DAILY_BUDGET - 1125 - 150 - 45;
+// 40 s, 150 trips; 00:30–03:00 held for clients at 20 s, 480 calls; and 3
+// hourly static calls in each of the day's 15 hours left
+const NIGHT = 450 + 30;
+const FULL_FITS = DAILY_BUDGET - 2250 - 150 - NIGHT - 45;
+const SLOW_FITS = DAILY_BUDGET - 1125 - 150 - NIGHT - 45;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -28,12 +30,19 @@ afterEach(() => {
 });
 
 describe("projectedRequests", () => {
-  test("a whole always-on day fits the budget with room for the night", () => {
-    // 3600 vehicles, 240 trips, 3 × 23 hourly static calls from 04:30
-    expect(projectedRequests(0, cluj(4, 30))).toBe(3909);
+  test("a whole always-on day with clients all night fits the quota", () => {
+    // 3600 vehicles and 240 trips through service hours, 4 night hours of
+    // clients at the full rate (720 + 48), 24 × 3 hourly static calls and
+    // the daily shapes and agencies
+    expect(projectedRequests(0, cluj(3))).toBe(3840 + 768 + 72 + 2);
+    expect(projectedRequests(0, cluj(3))).toBeLessThanOrEqual(DAILY_BUDGET);
+    // from 04:30: 22 hourly rounds of static calls left, daily ones too
+    expect(projectedRequests(0, cluj(4, 30))).toBe(3840 + NIGHT + 66 + 2);
     expect(projectedRequests(0, NOON)).toBe(DAILY_BUDGET - FULL_FITS);
     expect(projectedRequests(0, NOON, "slow")).toBe(DAILY_BUDGET - SLOW_FITS);
-    expect(projectedRequests(100, NOON, "off")).toBe(145);
+    expect(projectedRequests(100, NOON, "off")).toBe(100 + NIGHT + 45);
+    // 01:00 the night after: only what clients may still use is left
+    expect(projectedRequests(0, cluj(25))).toBe(360 + 24 + 6);
   });
 });
 
