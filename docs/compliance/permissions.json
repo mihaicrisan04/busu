@@ -15,6 +15,7 @@
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.POST_PROMOTED_NOTIFICATIONS",
     "android.permission.RECEIVE_BOOT_COMPLETED",
-    "android.permission.WAKE_LOCK"
+    "android.permission.WAKE_LOCK",
+    "com.android.vending.BILLING"
   ]
 }

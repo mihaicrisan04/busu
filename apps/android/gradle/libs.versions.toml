@@ -19,6 +19,7 @@ jna = "5.19.1"
 posthog = "3.72.8"
 sentry = "8.61.1"
 sentryGradle = "6.24.0"
+revenuecat = "10.30.1"
 junit = "4.13.2"
 
 [libraries]
@@ -47,6 +48,7 @@ jna = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
 posthog-android = { group = "com.posthog", name = "posthog-android", version.ref = "posthog" }
 sentry-android-core = { group = "io.sentry", name = "sentry-android-core", version.ref = "sentry" }
 sentry-android-ndk = { group = "io.sentry", name = "sentry-android-ndk", version.ref = "sentry" }
+revenuecat-purchases = { group = "com.revenuecat.purchases", name = "purchases", version.ref = "revenuecat" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

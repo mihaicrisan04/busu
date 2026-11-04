@@ -150,6 +150,7 @@ internal fun LazyListScope.developerSection(onOpenGallery: () -> Unit, onOpenWha
                 update = { override, on -> override.copy(forceEmpty = on) },
             )
         }
+        plusDevRows()
         row { MapScaleSwitch() }
         row { SoloCutoffRow() }
         row {

@@ -93,11 +93,15 @@ android {
             applicationIdSuffix = ".dev"
             buildConfigField("String", "ENVIRONMENT", "\"development\"")
             buildConfigField("String", "CONVEX_URL", "\"https://api.dev.busu-cluj.app\"")
+            // RevenueCat public SDK key (goog_…); empty turns purchases off and
+            // Busu+ follows the gift alone (BUSU-56)
+            buildConfigField("String", "REVENUECAT_KEY", "\"\"")
             buildConfigField("double", "TRACES_SAMPLE_RATE", "1.0")
         }
         release {
             buildConfigField("String", "ENVIRONMENT", "\"production\"")
             buildConfigField("String", "CONVEX_URL", "\"https://api.busu-cluj.app\"")
+            buildConfigField("String", "REVENUECAT_KEY", "\"\"")
             buildConfigField("double", "TRACES_SAMPLE_RATE", "0.2")
             isMinifyEnabled = true
             // without keystore.properties the release artifacts come out unsigned
@@ -183,6 +187,7 @@ dependencies {
     // core + native crashes; the umbrella artifact would also pull session replay
     implementation(libs.sentry.android.core)
     implementation(libs.sentry.android.ndk)
+    implementation(libs.revenuecat.purchases)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
