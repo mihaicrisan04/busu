@@ -83,17 +83,18 @@ struct LineNumberText: View {
     }
 }
 
-/// A row's time, with a live mark while it's live.
+/// A row's time, led by a live mark while it's live. The mark leads because a
+/// system countdown takes the whole width it's offered.
 struct StationTimeText: View {
     let row: StationCountdown.Row
     let tone: BrandTone
 
     var body: some View {
-        HStack(spacing: 3) {
-            WhenText(when: row.when)
+        HStack(spacing: 4) {
             if row.when.isLive {
                 LiveMark(routeType: row.routeType, tone: tone)
             }
+            WhenText(when: row.when)
         }
     }
 }
