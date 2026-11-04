@@ -321,29 +321,29 @@ private extension FollowAttributes.ContentState {
 }
 
 extension StationWatchAttributes.ContentState {
-    /// The station widget's rows as the activity's content. Only a fresh bus
-    /// is live and counts down; an aging one is its estimated time, like a pass.
+    /// The station widget's rows as the activity's content, each with how far
+    /// its time can be trusted: a fresh bus counts down, an aging one is its
+    /// estimated time, a pass its scheduled one.
     init(_ rows: [StationCountdown.Row], at date: Date) {
         self.init(rows: rows.map { row in
-            switch row.when {
-            case let .countdown(arrival):
-                Row(line: row.line, routeType: row.routeType, arrivesAt: UnixTime(arrival), live: true)
-            case let .minutes(minutes):
-                Row(line: row.line, routeType: row.routeType, arrivesAt: UnixTime(date + Double(minutes) * 60), live: true)
-            case let .estimated(arrival), let .scheduled(arrival):
-                Row(line: row.line, routeType: row.routeType, arrivesAt: UnixTime(arrival), live: false)
+            let (arrival, source): (Date, Row.Source) = switch row.when {
+            case let .countdown(arrival): (arrival, .live)
+            case let .minutes(minutes): (date + Double(minutes) * 60, .live)
+            case let .estimated(arrival): (arrival, .estimated)
+            case let .scheduled(arrival): (arrival, .scheduled)
             }
+            return Row(line: row.line, routeType: row.routeType, arrivesAt: UnixTime(arrival), source: source)
         }, updatedAt: UnixTime(date))
     }
 
     struct Shown: Equatable {
         let line: String
-        let live: Bool
+        let source: Row.Source
         let minutes: Int
     }
 
     /// What the lock screen would show at `date`.
     func shown(at date: Date) -> [Shown] {
-        rows.map { Shown(line: $0.line, live: $0.live, minutes: StationCountdown.minutes(until: $0.arrivesAt.date, from: date)) }
+        rows.map { Shown(line: $0.line, source: $0.source, minutes: StationCountdown.minutes(until: $0.arrivesAt.date, from: date)) }
     }
 }

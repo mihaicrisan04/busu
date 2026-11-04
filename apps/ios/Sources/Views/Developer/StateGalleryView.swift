@@ -294,9 +294,9 @@
         private func stationWatch(isStale: Bool) -> some View {
             let now = Date.now
             let state = StationWatchAttributes.ContentState(rows: [
-                .init(line: "25", routeType: 3, arrivesAt: UnixTime(now.addingTimeInterval(4 * 60)), live: true),
-                .init(line: "101", routeType: 0, arrivesAt: UnixTime(now.addingTimeInterval(9 * 60)), live: false),
-                .init(line: "35", routeType: 3, arrivesAt: UnixTime(now.addingTimeInterval(13 * 60)), live: true)
+                .init(line: "25", routeType: 3, arrivesAt: UnixTime(now.addingTimeInterval(4 * 60)), source: .live),
+                .init(line: "35", routeType: 3, arrivesAt: UnixTime(now.addingTimeInterval(7 * 60)), source: .estimated),
+                .init(line: "101", routeType: 0, arrivesAt: UnixTime(now.addingTimeInterval(9 * 60)), source: .scheduled)
             ], updatedAt: UnixTime(now.addingTimeInterval(isStale ? -4 * 60 : 0)))
             let attributes = StationWatchAttributes(stopId: 155, stopName: "Unirii", tone: .purple, startedAt: .now)
             return StationWatchBoard(attributes: attributes, state: state, isStale: isStale)

@@ -78,8 +78,17 @@ struct StationWatchAttributes: ActivityAttributes {
             let line: String
             let routeType: Int
             let arrivesAt: UnixTime
-            /// A live bus; false for the timetable's next pass.
-            let live: Bool
+            let source: Source
+
+            /// How far the time can be trusted, by the widget's freshness rules.
+            enum Source: String, Codable, Hashable {
+                /// A bus seen within `Freshness.countdown`: counted down.
+                case live
+                /// A bus seen longer ago, up to `Freshness.estimate`: "~22:58".
+                case estimated
+                /// The timetable's next pass: "22:58".
+                case scheduled
+            }
         }
 
         let rows: [Row]
@@ -89,22 +98,21 @@ struct StationWatchAttributes: ActivityAttributes {
             Freshness.activityStaleDate(updatedAt: updatedAt.date)
         }
 
-        /// The board at `date`, whenever the system draws it: a bus 30 s past
-        /// its time drops, a due one reads "now", and once stale a live bus is
-        /// its estimated clock time rather than a countdown nobody vouches for.
+        /// The board at `date`, whenever the system draws it, each row as its
+        /// source says: a bus 30 s past its time drops, a due live one reads
+        /// "now", and once stale a live bus is its estimated clock time rather
+        /// than a countdown nobody vouches for.
         func board(at date: Date, isStale: Bool) -> [StationCountdown.Row] {
             rows.compactMap { row in
                 let arrival = row.arrivesAt.date
                 let minutes = StationCountdown.minutes(until: arrival, from: date)
                 guard minutes >= 0 else { return nil }
-                let when: StationCountdown.When = if !row.live {
-                    .scheduled(arrival)
-                } else if minutes == 0 {
-                    .minutes(0)
-                } else if isStale {
-                    .estimated(arrival)
-                } else {
-                    .countdown(to: arrival)
+                let when: StationCountdown.When = switch row.source {
+                case .scheduled: .scheduled(arrival)
+                case .estimated: .estimated(arrival)
+                case .live where minutes == 0: .minutes(0)
+                case .live where isStale: .estimated(arrival)
+                case .live: .countdown(to: arrival)
                 }
                 return .init(line: row.line, routeType: row.routeType, when: when)
             }

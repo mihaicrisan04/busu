@@ -162,6 +162,21 @@ struct StationSnapshotTests {
         #expect(StationCountdown.rows(live: [arrival], scheduled: [], at: noon).map(\.when) == [.minutes(4)])
     }
 
+    /// Android: `theEtaCountsFromTheFetchAndThePositionOnlyAgesIt`.
+    @Test func theEtaCountsFromTheFetchAndThePositionOnlyAgesIt() throws {
+        let json = #"[{"routeShortName":"25","routeType":3,"etaMinutes":4,"positionAt":1793793510000}]"#
+        let row = try JSONDecoder().decode([StationFeed.LiveRow].self, from: Data(json.utf8))[0]
+        let arrival = row.arrival(fetchedAt: noon)
+        #expect(arrival.arrival == noon.addingTimeInterval(4 * 60))
+        #expect(arrival.seenAt == noon.addingTimeInterval(-90))
+        let when = { (after: TimeInterval) in
+            StationCountdown.rows(live: [arrival], scheduled: [], at: noon.addingTimeInterval(after)).map(\.when)
+        }
+        #expect(when(0) == [.minutes(4)])
+        #expect(when(24) == [.minutes(4)])
+        #expect(when(36) == [.estimated(arrival.arrival)])
+    }
+
     @Test func dayRowsFlattenIntoPasses() throws {
         let json = """
         [{"routeShortName":"25","routeType":3,"directionId":0,"headsign":"Unirii","passes":[1793793600000,1793794200000]}]
@@ -175,14 +190,21 @@ struct StationSnapshotTests {
 struct LiveActivityContentTests {
     @Test func decodesTheStationPush() throws {
         let json = """
-        {"rows":[{"line":"25","routeType":3,"arrivesAt":1793793780.5,"live":true},
-                 {"line":"101","routeType":0,"arrivesAt":1793794200,"live":false}],
+        {"rows":[{"line":"25","routeType":3,"arrivesAt":1793793780.5,"source":"live"},
+                 {"line":"35","routeType":3,"arrivesAt":1793793960,"source":"estimated"},
+                 {"line":"101","routeType":0,"arrivesAt":1793794200,"source":"scheduled"}],
          "updatedAt":1793793600}
         """
         let state = try JSONDecoder().decode(StationWatchAttributes.ContentState.self, from: Data(json.utf8))
-        #expect(state.rows.map(\.line) == ["25", "101"])
+        #expect(state.rows.map(\.line) == ["25", "35", "101"])
         #expect(state.rows[0].arrivesAt.date == Date(timeIntervalSince1970: 1_793_793_780.5))
-        #expect(state.rows[1].live == false)
+        #expect(state.rows.map(\.source) == [.live, .estimated, .scheduled])
+        let pushedAt = Date(timeIntervalSince1970: 1_793_793_600)
+        #expect(state.board(at: pushedAt, isStale: false).map(\.when) == [
+            .countdown(to: state.rows[0].arrivesAt.date),
+            .estimated(Date(timeIntervalSince1970: 1_793_793_960)),
+            .scheduled(Date(timeIntervalSince1970: 1_793_794_200))
+        ])
         let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any]
         #expect(encoded?["updatedAt"] as? Double == 1_793_793_600)
         #expect(state.staleDate == Date(timeIntervalSince1970: 1_793_793_780))
@@ -211,16 +233,17 @@ struct LiveActivityContentTests {
         let start = Date(timeIntervalSince1970: 1_793_793_600)
         let arrival = start.addingTimeInterval(4 * 60)
         let state = StationWatchAttributes.ContentState(rows: [
-            .init(line: "25", routeType: 3, arrivesAt: UnixTime(arrival), live: true),
-            .init(line: "101", routeType: 0, arrivesAt: UnixTime(arrival), live: false)
+            .init(line: "25", routeType: 3, arrivesAt: UnixTime(arrival), source: .live),
+            .init(line: "35", routeType: 3, arrivesAt: UnixTime(arrival), source: .estimated),
+            .init(line: "101", routeType: 0, arrivesAt: UnixTime(arrival), source: .scheduled)
         ], updatedAt: UnixTime(start))
         let board = { (date: Date, isStale: Bool) in state.board(at: date, isStale: isStale).map(\.when) }
-        #expect(board(start, false) == [.countdown(to: arrival), .scheduled(arrival)])
-        #expect(board(arrival.addingTimeInterval(-29), false) == [.minutes(0), .scheduled(arrival)])
-        #expect(board(arrival.addingTimeInterval(29), false) == [.minutes(0), .scheduled(arrival)])
+        #expect(board(start, false) == [.countdown(to: arrival), .estimated(arrival), .scheduled(arrival)])
+        #expect(board(arrival.addingTimeInterval(-29), false) == [.minutes(0), .estimated(arrival), .scheduled(arrival)])
+        #expect(board(arrival.addingTimeInterval(29), false) == [.minutes(0), .estimated(arrival), .scheduled(arrival)])
         #expect(board(arrival.addingTimeInterval(31), false).isEmpty)
-        #expect(board(start, true) == [.estimated(arrival), .scheduled(arrival)])
-        #expect(board(arrival, true) == [.minutes(0), .scheduled(arrival)])
+        #expect(board(start, true) == [.estimated(arrival), .estimated(arrival), .scheduled(arrival)])
+        #expect(board(arrival, true) == [.minutes(0), .estimated(arrival), .scheduled(arrival)])
     }
 
     @Test func aFollowedBusReadsNowOnceDueWhateverTheStaleness() {
@@ -245,9 +268,22 @@ struct LiveActivityContentTests {
         let rows = StationCountdown.rows(live: live, scheduled: scheduled, at: now, countsDown: true)
         let state = StationWatchAttributes.ContentState(rows, at: now)
         #expect(state.rows.map(\.line) == ["25", "35", "9"])
-        #expect(state.rows.map(\.live) == [true, false, false])
+        #expect(state.rows.map(\.source) == [.live, .estimated, .scheduled])
         #expect(state.rows.map(\.arrivesAt.date) == [240, 360, 600].map { now.addingTimeInterval($0) })
         #expect(state.updatedAt.date == now)
+    }
+
+    @Test func anAgingBusReadsAsAnEstimateOnTheLockScreen() throws {
+        let now = Date(timeIntervalSince1970: 1_793_793_600)
+        let arrival = now.addingTimeInterval(6 * 60)
+        let aging = [StationCountdown.Arrival(line: "35", routeType: 3, arrival: arrival, seenAt: now.addingTimeInterval(-180))]
+        let sent = StationWatchAttributes.ContentState(
+            StationCountdown.rows(live: aging, scheduled: [], at: now, countsDown: true), at: now
+        )
+        let state = try JSONDecoder().decode(StationWatchAttributes.ContentState.self, from: JSONEncoder().encode(sent))
+        #expect(state == sent)
+        // `WhenText` draws an estimate as "~22:58", a pass as a plain "22:58"
+        #expect(state.board(at: now, isStale: false).map(\.when) == [.estimated(arrival)])
     }
 
     @Test func stationLinksRoundTrip() {
