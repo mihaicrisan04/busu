@@ -104,12 +104,14 @@ struct StationTimeText: View {
 /// with a "~" too unless it's the line's published departure.
 struct WhenText: View {
     let when: StationCountdown.When
+    /// Live minutes in the surface's own short form; "5 min" on the widget.
+    var minutesText: (Int) -> Text = { Text($0 > 0 ? "\($0) min" : "now") }
 
     var body: some View {
         Group {
             switch when {
             case let .minutes(minutes):
-                Text(minutes > 0 ? "\(minutes) min" : "now")
+                minutesText(minutes)
                     .contentTransition(.numericText(value: Double(minutes)))
             case let .countdown(arrival):
                 countdown(to: arrival)

@@ -1,9 +1,10 @@
 import Foundation
 
-/// The station widget's rows: the next bus of each line, soonest first. Live
-/// buses lie over the line's scheduled passes, and only for as long as they can
-/// be trusted: minutes while fresh, an estimated clock time while aging, then
-/// the timetable alone. Android keeps the same rules (`StationBoard.kt`).
+/// When a station's buses come, on the widget, the Live Activities and the
+/// app's station screens alike. Live buses lie over the line's scheduled
+/// passes, and only for as long as they can be trusted: minutes while fresh, an
+/// estimated clock time while aging, then the timetable alone. Android keeps
+/// the same rules (`StationBoard.kt`).
 enum StationCountdown {
     /// A live bus as fetched: when it should reach the station, estimated from
     /// where it was seen (`seenAt`).
@@ -42,6 +43,15 @@ enum StationCountdown {
             case .estimated, .scheduled: false
             }
         }
+
+        /// Shown with a "~" and read as "about".
+        var isApproximate: Bool {
+            switch self {
+            case .minutes, .countdown: false
+            case .estimated: true
+            case let .scheduled(_, exact): !exact
+            }
+        }
     }
 
     struct Row: Equatable {
@@ -57,11 +67,11 @@ enum StationCountdown {
         live: [Arrival], scheduled: [Pass], at date: Date, limit: Int = 3, countsDown: Bool = false
     ) -> [Row] {
         let liveRows = live
-            .filter { date.timeIntervalSince($0.seenAt) <= Freshness.estimate && minutes(until: $0.arrival, from: date) >= 0 }
             .sorted { $0.arrival < $1.arrival }
-            .map { arrival in
-                let when = when(arrival, at: date, countsDown: countsDown)
-                return (sortKey: arrival.arrival, row: Row(line: arrival.line, routeType: arrival.routeType, when: when))
+            .compactMap { arrival in
+                when(arrival, at: date, countsDown: countsDown).map {
+                    (sortKey: arrival.arrival, row: Row(line: arrival.line, routeType: arrival.routeType, when: $0))
+                }
             }
         let liveLines = Set(liveRows.map(\.row.line))
         let scheduledRows = scheduled
@@ -76,8 +86,13 @@ enum StationCountdown {
         return Array(soonestPerLine.prefix(limit))
     }
 
-    private static func when(_ arrival: Arrival, at date: Date, countsDown: Bool) -> When {
-        if date.timeIntervalSince(arrival.seenAt) > Freshness.countdown {
+    /// What a live bus shows at `date`, nil once it's too old to trust or its
+    /// time has gone by, when its line falls back on the timetable.
+    static func when(_ arrival: Arrival, at date: Date, countsDown: Bool = false) -> When? {
+        let age = date.timeIntervalSince(arrival.seenAt)
+        return if age > Freshness.estimate || minutes(until: arrival.arrival, from: date) < 0 {
+            nil
+        } else if age > Freshness.countdown {
             .estimated(arrival.arrival)
         } else if countsDown {
             .countdown(to: arrival.arrival)
@@ -94,5 +109,20 @@ enum StationCountdown {
 
     static func minutes(until arrival: Date, from date: Date) -> Int {
         Int((arrival.timeIntervalSince(date) / 60).rounded())
+    }
+}
+
+extension StationCountdown.Arrival {
+    /// A bus as the backend answered at `fetchedAt`: `etaMinutes` already
+    /// counts from that answer, so the arrival is anchored on it; `positionAt`
+    /// (epoch milliseconds), when the bus was seen, only says how far that
+    /// estimate can be trusted.
+    init(line: String, routeType: Int, etaMinutes: Int, positionAt: Double, fetchedAt: Date) {
+        self.init(
+            line: line,
+            routeType: routeType,
+            arrival: fetchedAt.addingTimeInterval(Double(etaMinutes) * 60),
+            seenAt: min(fetchedAt, Date(epochMilliseconds: positionAt))
+        )
     }
 }

@@ -94,6 +94,23 @@ struct StationCountdownTests {
         #expect(rows(scheduled: timetable, after: 0) == ["25 ~@3", "101 @8"])
     }
 
+    @Test func onlyEstimatesAndPassesAwayFromTheFirstStopAreApproximate() {
+        #expect(!StationCountdown.When.minutes(4).isApproximate)
+        #expect(!StationCountdown.When.countdown(to: at(4)).isApproximate)
+        #expect(StationCountdown.When.estimated(at(4)).isApproximate)
+        #expect(StationCountdown.When.scheduled(at(4), exact: false).isApproximate)
+        #expect(!StationCountdown.When.scheduled(at(4), exact: true).isApproximate)
+    }
+
+    @Test func aSingleBusFollowsTheSameLadderAsTheRows() {
+        let bus = live("25", in: 8)
+        #expect(StationCountdown.when(bus, at: at(2)) == .minutes(6))
+        #expect(StationCountdown.when(bus, at: at(2), countsDown: true) == .countdown(to: at(8)))
+        #expect(StationCountdown.when(bus, at: at(2.1)) == .estimated(at(8)))
+        #expect(StationCountdown.when(bus, at: at(10.1)) == nil)
+        #expect(StationCountdown.when(live("25", in: 4), at: at(5)) == nil)
+    }
+
     @Test func entriesRunOneMinuteApartForTwoHours() {
         let dates = StationCountdown.entryDates(from: start)
         #expect(dates.count == 120)

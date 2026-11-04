@@ -2,8 +2,9 @@ import SwiftUI
 
 /// A starred station on the Schedules board, laid out like the line rows
 /// around it: the station, the soonest bus through it, and its countdown, in
-/// the line colour when live and grey when only scheduled. Tapping it opens the
-/// station sheet. The board keeps the station subscribed (`FavoriteStationsFeed`).
+/// the line colour when live and grey when only scheduled, with a "~" when it's
+/// only roughly then. Tapping it opens the station sheet. The board keeps the
+/// station subscribed (`FavoriteStationsFeed`).
 struct FavoriteStationRow: View {
     let station: FavoriteStation
     @ObservedObject var model: StopArrivalsModel
@@ -13,9 +14,9 @@ struct FavoriteStationRow: View {
 
     var body: some View {
         Button(action: action) {
-            // scheduled countdowns are worked out from the clock, so they tick too
-            TimelineView(.everyMinute) { _ in
-                let next = model.lines.first
+            // countdowns are worked out from the clock, so they tick too
+            TimelineView(StationLine.clock) { context in
+                let next = model.lines(at: context.date).first
                 HStack(alignment: .center, spacing: DS.Space.m) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(station.name)
@@ -37,7 +38,7 @@ struct FavoriteStationRow: View {
                             BoardCountdown(
                                 minutes: next.minutesAway,
                                 color: next.arrival == nil ? .secondary : next.color,
-                                approximate: next.scheduled.map { !$0.exact } ?? false
+                                approximate: next.when.isApproximate
                             )
                         } else if !model.hasLoaded, !repository.isOffline {
                             SkeletonBlock(cornerRadius: 8).frame(width: 36, height: 34)
