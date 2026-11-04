@@ -239,7 +239,7 @@ export const strings = {
         },
         {
           h: "Ce înseamnă „~” și orele gri?",
-          p: "Minutele în culoarea liniei sau cu semnul mic de unde lângă ele sunt live, calculate din poziția reală a vehiculului. „~” înseamnă „cam pe la”: ~22:58 e o oră estimată. O oră gri vine din orar. În stația de unde pornește linia e chiar plecarea din orar, așa că apare fără „~”. În celelalte stații e plecarea de la capăt plus drumul estimat până acolo, deci are „~”.",
+          p: "La stații, minutele în culoarea liniei sunt live. „~” înseamnă „cam pe la”. Orele gri vin din orar și apar fără „~” doar în prima stație a liniei.",
         },
         {
           h: "Unde sunt salvate favoritele?",
@@ -559,7 +559,7 @@ export const strings = {
         },
         {
           h: "What do “~” and gray times mean?",
-          p: "Minutes in the line's color or with the small wave mark next to them are live, worked out from where the vehicle actually is. “~” means “about”: ~22:58 is an estimated time. A gray time comes from the timetable. At the stop where the line starts, it's the published departure itself, so it shows without “~”. At every other stop it's the departure from the terminal plus the estimated ride there, so it gets a “~”.",
+          p: "At stops, minutes in the line's color are live. “~” means “about”. Gray times come from the timetable and only drop the “~” at the line's first stop.",
         },
         {
           h: "Where are my favourites stored?",
