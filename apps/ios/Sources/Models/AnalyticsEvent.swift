@@ -19,6 +19,19 @@ enum AnalyticsEvent {
     case whatsNewShown(from: String, to: String, hero: String)
     case whatsNewDismissed(version: String)
     case whatsNewChangelogOpened(version: String)
+    // Busu+ funnel (BUSU-57); renewals, cancellations and refunds come from
+    // RevenueCat's PostHog integration
+    case paywallShown(trigger: PaywallTrigger)
+    case paywallDismissed(seconds: Int)
+    case planSelected(plan: PlusPlan)
+    case purchaseStarted(plan: PlusPlan, duringGift: Bool)
+    case purchaseCompleted(plan: PlusPlan, duringGift: Bool)
+    case purchaseFailed(plan: PlusPlan, duringGift: Bool)
+    case purchaseCancelled(plan: PlusPlan, duringGift: Bool)
+    case restoreTapped
+    case restoreSucceeded
+    case manageSubscriptionOpened
+    case lockedWidgetTapped
 
     /// How a line got on the map's sheet: a bus, a station's row or a
     /// connection on the map, or a pick in Schedules or Search.
@@ -60,6 +73,17 @@ enum AnalyticsEvent {
         case .whatsNewShown: "whats_new_shown"
         case .whatsNewDismissed: "whats_new_dismissed"
         case .whatsNewChangelogOpened: "whats_new_changelog_opened"
+        case .paywallShown: "paywall_shown"
+        case .paywallDismissed: "paywall_dismissed"
+        case .planSelected: "plan_selected"
+        case .purchaseStarted: "purchase_started"
+        case .purchaseCompleted: "purchase_completed"
+        case .purchaseFailed: "purchase_failed"
+        case .purchaseCancelled: "purchase_cancelled"
+        case .restoreTapped: "restore_tapped"
+        case .restoreSucceeded: "restore_succeeded"
+        case .manageSubscriptionOpened: "manage_subscription_opened"
+        case .lockedWidgetTapped: "locked_widget_tapped"
         }
     }
 
@@ -89,7 +113,17 @@ enum AnalyticsEvent {
             ["from": from, "to": to, "hero": hero]
         case let .whatsNewDismissed(version), let .whatsNewChangelogOpened(version):
             ["version": version]
-        case .fridayReminderOpened, .feedbackTapped:
+        case let .paywallShown(trigger):
+            ["trigger": trigger.rawValue]
+        case let .paywallDismissed(seconds):
+            ["seconds": seconds]
+        case let .planSelected(plan):
+            ["plan": plan.rawValue]
+        case let .purchaseStarted(plan, duringGift), let .purchaseCompleted(plan, duringGift),
+             let .purchaseFailed(plan, duringGift), let .purchaseCancelled(plan, duringGift):
+            ["plan": plan.rawValue, "during_gift": duringGift]
+        case .fridayReminderOpened, .feedbackTapped, .restoreTapped, .restoreSucceeded,
+             .manageSubscriptionOpened, .lockedWidgetTapped:
             [:]
         }
     }

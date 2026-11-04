@@ -30,6 +30,11 @@ enum AppConfig {
     static let postHogKey = Bundle.main.requiredString("BusuPostHogKey")
     static let sentryDSN = Bundle.main.requiredString("BusuSentryDSN")
 
+    /// RevenueCat's public SDK key; nil until BUSU-56 creates one, and Busu+
+    /// purchases stay off.
+    static let revenueCatKey = (Bundle.main.object(forInfoDictionaryKey: "BusuRevenueCatKey") as? String)
+        .flatMap { $0.isEmpty ? nil : $0 }
+
     /// Commit the build came from; only builds made through the mise tasks have it.
     static let gitSHA = (Bundle.main.object(forInfoDictionaryKey: "BusuGitSHA") as? String)
         .flatMap { $0.isEmpty ? nil : $0 }
