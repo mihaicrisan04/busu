@@ -161,7 +161,12 @@ const itemList = {
     if (!e.agentInvoked) return;
     const lines = rows
       .filter((row) => !row.hidden)
-      .map((row) => ({ line: row.dataset.short?.toUpperCase(), mode: row.dataset.mode, url: (row as HTMLAnchorElement).href }));
+      .map((row) => ({
+        line: row.querySelector(".tt-num")?.textContent,
+        terminals: row.querySelector(".tt-row-text b")?.textContent?.trim(),
+        mode: row.dataset.mode,
+        url: (row as HTMLAnchorElement).href,
+      }));
     e.respondWith?.(Promise.resolve(lines.length ? lines : "No line matches that search."));
   });
 </script>

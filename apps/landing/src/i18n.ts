@@ -116,7 +116,7 @@ export const strings = {
       "Date live de la Tranzy și CTP Cluj‑Napoca. Busu nu e afiliată cu Tranzy sau CTP.",
     privacy: {
       title: "Politica de confidențialitate",
-      updated: "Actualizată: 29 octombrie 2026",
+      updated: "Actualizată: 7 noiembrie 2026",
       intro:
         "Pe scurt: Busu nu are conturi, reclame sau tracking. Locația ta rămâne pe telefon. Aplicația trimite statistici anonime de utilizare și rapoarte de crash, pe care le poți opri dintr-un buton. Singurul lucru care te identifică și pe care îl păstrez e emailul, dacă intri pe waitlist.",
       sections: [
@@ -162,7 +162,7 @@ export const strings = {
         },
         {
           h: "Site-ul",
-          p: "busu-cluj.app e găzduit pe Vercel, care procesează adresa IP în loguri tehnice ca să livreze pagina. Site-ul nu folosește cookie-uri și nu are analytics.",
+          p: "busu-cluj.app e găzduit pe Vercel, care procesează adresa IP în loguri tehnice ca să livreze pagina. Site-ul nu folosește cookie-uri și nu are analytics. Asistenții AI, ca ChatGPT sau Claude, pot cere orare și sosiri de la serverul Busu (busu-cluj.app/mcp). Prin PostHog număr doar ce asistent s-a conectat și ce fel de răspuns a cerut, de exemplu „sosiri la o stație”, fără textul întrebării și fără adresa IP.",
         },
         {
           h: "Temeiul legal",
@@ -299,7 +299,7 @@ export const strings = {
       promoBody: "Unde e acum și în câte minute ajunge în stația ta.",
       promoCta: "Descarcă",
       source:
-        "Orar valabil din {date}, preluat de pe ctpcj.ro și actualizat săptămânal. Busu nu e aplicația oficială CTP.",
+        "Orar valabil din {date}, preluat de pe ctpcj.ro și actualizat zilnic. Busu nu e aplicația oficială CTP.",
       officialLink: "Pagina oficială a liniei {n}",
       // search snippets: plain hyphens (typed queries never contain U+2011);
       // lib/seo.ts picks the richest variant that fits Google's widths
@@ -428,7 +428,7 @@ export const strings = {
       "Live data from Tranzy and CTP Cluj‑Napoca. Busu isn't affiliated with Tranzy or CTP.",
     privacy: {
       title: "Privacy policy",
-      updated: "Last updated: October 29, 2026",
+      updated: "Last updated: November 7, 2026",
       intro:
         "The short version: Busu has no accounts, no ads and no tracking. Your location stays on your phone. The app sends anonymous usage stats and crash reports, which you can turn off with one switch. The only thing I keep that identifies you is your email, if you join the waitlist.",
       sections: [
@@ -474,7 +474,7 @@ export const strings = {
         },
         {
           h: "The website",
-          p: "busu-cluj.app is hosted on Vercel, which processes your IP address in technical logs to serve the page. The site uses no cookies and no analytics.",
+          p: "busu-cluj.app is hosted on Vercel, which processes your IP address in technical logs to serve the page. The site uses no cookies and no analytics. AI assistants like ChatGPT or Claude can ask the Busu server for timetables and arrivals (busu-cluj.app/mcp). Through PostHog I count only which assistant connected and what kind of answer it asked for, like “arrivals at a stop”, without the question itself or the IP address.",
         },
         {
           h: "Legal basis",
@@ -612,7 +612,7 @@ export const strings = {
         "Where it is now and how many minutes until it reaches your stop.",
       promoCta: "Get Busu",
       source:
-        "Timetable valid from {date}, taken from ctpcj.ro and refreshed weekly. Busu isn't the official CTP app.",
+        "Timetable valid from {date}, taken from ctpcj.ro and refreshed daily. Busu isn't the official CTP app.",
       officialLink: "Official line {n} page",
       seo: {
         title: "{mode} {n} Cluj timetable: {from} – {to}",
