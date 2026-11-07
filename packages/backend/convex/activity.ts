@@ -1,4 +1,9 @@
-import { internalQuery, type MutationCtx, mutation } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+  mutation,
+} from "./_generated/server";
 import { inServiceHours } from "./calendar";
 import { hasLiveActivities } from "./liveActivities";
 import { healthRow } from "./syncHealth";
@@ -35,20 +40,40 @@ export const heartbeat = mutation({
   },
 });
 
+async function positionsStale(ctx: MutationCtx, now: number) {
+  const lastAcceptedAt = (await healthRow(ctx, "sync-vehicles"))
+    ?.lastAcceptedAt;
+  return (
+    lastAcceptedAt === undefined || now - lastAcceptedAt > POSITIONS_STALE_MS
+  );
+}
+
 // A heartbeat that also says whether positions were stale, so a widget knows
 // to wait one sync tick before reading arrivals.
 export const wake = mutation({
   args: {},
   handler: async (ctx): Promise<{ wasIdle: boolean }> => {
     const now = Date.now();
-    const vehicles = await healthRow(ctx, "sync-vehicles");
-    const lastAcceptedAt = vehicles?.lastAcceptedAt;
+    const wasIdle = await positionsStale(ctx, now);
     await recordHeartbeat(ctx, now);
-    return {
-      wasIdle:
-        lastAcceptedAt === undefined ||
-        now - lastAcceptedAt > POSITIONS_STALE_MS,
-    };
+    return { wasIdle };
+  },
+});
+
+// The MCP server's wake: the same answer, but a busy assistant patches the
+// activity row at most once a minute.
+const ASSISTANT_HEARTBEAT_MS = 60_000;
+
+export const wakeForAssistant = internalMutation({
+  args: {},
+  handler: async (ctx): Promise<boolean> => {
+    const now = Date.now();
+    const stale = await positionsStale(ctx, now);
+    const activity = await ctx.db.query("clientActivity").first();
+    if (!activity || now - activity.lastSeenAt >= ASSISTANT_HEARTBEAT_MS) {
+      await recordHeartbeat(ctx, now);
+    }
+    return stale;
   },
 });
 
