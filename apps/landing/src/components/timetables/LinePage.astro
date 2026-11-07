@@ -1,6 +1,7 @@
 ---
 import type { Locale } from "../../i18n";
 import { APP_STORE_URL, fill, otherLocale, pagePath, t, timetablePath } from "../../i18n";
+import { lineMarkdownPath } from "../../lib/agent-docs";
 import { lineSeo } from "../../lib/seo";
 import { CITY_TIME_ZONE, type Line, lineDays, lineTerminals } from "../../lib/transit";
 import RouteMap from "./RouteMap.astro";
@@ -41,6 +42,7 @@ const breadcrumbs = {
 
 <TimetableLayout locale={locale} title={title} description={description} path={path} altPath={altPath} back>
   <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(breadcrumbs)} />
+  <link slot="head" rel="alternate" type="text/markdown" href={lineMarkdownPath(line)} />
   <noscript slot="head"><style>.tt-pending { visibility: visible; }</style></noscript>
 
   <div
