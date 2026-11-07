@@ -2,7 +2,13 @@
 // one plain markdown timetable per line. Built from the same `Line` records as
 // /orar, so both always agree.
 
-import { APP_STORE_URL, pagePath, timetablePath } from "../i18n";
+import {
+  APP_STORE_URL,
+  pagePath,
+  SITE_URL,
+  TRANZY_NOTICE,
+  timetablePath,
+} from "../i18n";
 import {
   CITY_TIME_ZONE,
   type Line,
@@ -14,31 +20,22 @@ import {
 // trailing slash: vercel.json redirects bare paths to it, which would turn a POST into a redirect
 export const MCP_PATH = "/mcp/";
 
-// CTP Cluj's special terms require this exact notice wherever the data goes
-const ATTRIBUTION =
-  "Copyright © Romania, 2023, Tranzy AI SRL & Compania de Transport Public Cluj-Napoca SA. All rights reserved.";
-
 const DAY_NAMES: Record<ServiceDay, string> = {
   lv: "Monday to Friday",
   s: "Saturday",
   d: "Sunday",
 };
 
-const MODE_NAMES = {
-  bus: "bus",
-  tram: "tram",
-  trolleybus: "trolleybus",
-} as const;
-
+// served by pages/orar/[line].md.ts
 export const lineMarkdownPath = (line: Pick<Line, "slug">) =>
-  `${timetablePath("ro", line.slug).slice(0, -1)}.md`;
+  `/orar/${line.slug}.md`;
 
-const url = (path: string, site: URL) => new URL(path, site).href;
+const url = (path: string) => new URL(path, SITE_URL).href;
 
-export function llmsTxt(lines: Line[], site: URL): string {
+export function llmsTxt(lines: Line[]): string {
   const lineList = lines.map((line) => {
     const [from, to] = lineTerminals(line);
-    return `- [Line ${line.shortName}](${url(lineMarkdownPath(line), site)}): ${MODE_NAMES[line.mode]}, ${from} – ${to}`;
+    return `- [Line ${line.shortName}](${url(lineMarkdownPath(line))}): ${line.mode}, ${from} – ${to}`;
   });
   return [
     "# Busu Cluj",
@@ -55,7 +52,7 @@ export function llmsTxt(lines: Line[], site: URL): string {
     "",
     `Timetables are CTP Cluj's official ones, scraped from ctpcj.ro and checked every hour; times are departures from each line's terminals, in Cluj time (${CITY_TIME_ZONE}). Live vehicle positions come from Tranzy's open data. Each line below links to a plain markdown timetable with its stops and departures per service day (Monday to Friday, Saturday, Sunday).`,
     "",
-    `For live answers, use the Busu MCP server: ${url(MCP_PATH, site)} (Streamable HTTP, read-only, no sign-in). \`stop_arrivals\` gives every vehicle approaching a stop, the same view as the app's stop screen; \`line_vehicles\` gives where a line's vehicles are now.`,
+    `For live answers, use the Busu MCP server: ${url(MCP_PATH)} (Streamable HTTP, read-only, no sign-in). \`stop_arrivals\` gives every vehicle approaching a stop, the same view as the app's stop screen; \`line_vehicles\` gives where a line's vehicles are now.`,
     "",
     "## Timetables",
     "",
@@ -64,24 +61,24 @@ export function llmsTxt(lines: Line[], site: URL): string {
     "## App",
     "",
     `- [Busu Cluj on the App Store](${APP_STORE_URL}): the iPhone app, free`,
-    `- [Busu Cluj](${url(pagePath("en"), site)}): what the app does`,
-    `- [Help](${url(pagePath("en", "help"), site)}): questions riders ask`,
-    `- [Changelog](${url(pagePath("en", "changelog"), site)}): every release`,
+    `- [Busu Cluj](${url(pagePath("en"))}): what the app does`,
+    `- [Help](${url(pagePath("en", "help"))}): questions riders ask`,
+    `- [Changelog](${url(pagePath("en", "changelog"))}): every release`,
     "",
     "## Optional",
     "",
-    `- [Busu Cluj (Romanian)](${url(pagePath("ro"), site)})`,
-    `- [All timetables (Romanian)](${url(timetablePath("ro"), site)})`,
-    `- [All timetables (English)](${url(timetablePath("en"), site)})`,
-    `- [Privacy](${url(pagePath("en", "privacy"), site)})`,
-    `- [Terms](${url(pagePath("en", "terms"), site)})`,
+    `- [Busu Cluj (Romanian)](${url(pagePath("ro"))})`,
+    `- [All timetables (Romanian)](${url(timetablePath("ro"))})`,
+    `- [All timetables (English)](${url(timetablePath("en"))})`,
+    `- [Privacy](${url(pagePath("en", "privacy"))})`,
+    `- [Terms](${url(pagePath("en", "terms"))})`,
     "",
-    ATTRIBUTION,
+    TRANZY_NOTICE,
     "",
   ].join("\n");
 }
 
-export function lineMarkdown(line: Line, site: URL): string {
+export function lineMarkdown(line: Line): string {
   const [from, to] = lineTerminals(line);
   const days = lineDays(line);
   const directions = line.directions.flatMap((direction) => [
@@ -96,16 +93,16 @@ export function lineMarkdown(line: Line, site: URL): string {
     }),
   ]);
   return [
-    `# Line ${line.shortName}, Cluj-Napoca ${MODE_NAMES[line.mode]}`,
+    `# Line ${line.shortName}, Cluj-Napoca ${line.mode}`,
     "",
     `> ${from} – ${to}. Official CTP timetable, valid from ${line.validFrom}. Times are departures from each terminal, in Cluj time (${CITY_TIME_ZONE}); runs ${days.map((d) => DAY_NAMES[d]).join(", ")}.`,
     "",
-    `- Timetable page: ${url(timetablePath("ro", line.slug), site)} (Romanian), ${url(timetablePath("en", line.slug), site)} (English)`,
+    `- Timetable page: ${url(timetablePath("ro", line.slug))} (Romanian), ${url(timetablePath("en", line.slug))} (English)`,
     `- Official source: ${line.officialUrl}`,
-    `- Live positions and arrivals: the Busu Cluj app (${APP_STORE_URL}) or the MCP server at ${url(MCP_PATH, site)}`,
+    `- Live positions and arrivals: the Busu Cluj app (${APP_STORE_URL}) or the MCP server at ${url(MCP_PATH)}`,
     "",
     ...directions,
-    ATTRIBUTION,
+    TRANZY_NOTICE,
     "",
   ].join("\n");
 }
@@ -122,14 +119,14 @@ const MCP_TOOLS = [
 
 // Agentic Resource Discovery (agenticresourcediscovery.org, v0.91): served at
 // /.well-known/ard.json, linked from every page and from robots.txt
-export function ardManifest(site: URL) {
+export function ardManifest() {
   return {
     entries: [
       {
-        identifier: `urn:air:${site.hostname}:server:busu`,
+        identifier: `urn:air:${SITE_URL.hostname}:server:busu`,
         displayName: "Busu Cluj",
         type: "application/mcp-server-card+json",
-        url: url("/.well-known/mcp/server-card.json", site),
+        url: url("/.well-known/mcp/server-card.json"),
         description: MCP_DESCRIPTION,
         capabilities: MCP_TOOLS,
         representativeQueries: [
@@ -143,14 +140,14 @@ export function ardManifest(site: URL) {
   };
 }
 
-export function mcpServerCard(site: URL) {
+export function mcpServerCard() {
   return {
     name: "busu-cluj",
     title: "Busu Cluj",
     version: "1.0.0",
     description: MCP_DESCRIPTION,
-    websiteUrl: url("/", site),
-    remotes: [{ type: "streamable-http", url: url(MCP_PATH, site) }],
+    websiteUrl: url("/"),
+    remotes: [{ type: "streamable-http", url: url(MCP_PATH) }],
     authentication: { required: false },
     capabilities: { tools: { listChanged: false } },
     tools: MCP_TOOLS,

@@ -1,7 +1,7 @@
 ---
 import "../styles/global.css";
 import type { Locale } from "../i18n";
-import { APP_STORE_ID, pagePath, t } from "../i18n";
+import { APP_STORE_ID, pagePath, SITE_URL, t } from "../i18n";
 import iconVersions from "../icon-versions.json";
 
 interface Props {
@@ -15,7 +15,7 @@ interface Props {
 }
 const { locale, title, path, altPath, description, darkMode = false, bodyClass } = Astro.props;
 const s = t(locale);
-const site = Astro.site ?? new URL("https://busucluj.ro");
+const site = Astro.site ?? SITE_URL;
 const canonical = new URL(path, site);
 const altRo = new URL(locale === "ro" ? path : altPath, site);
 const altEn = new URL(locale === "en" ? path : altPath, site);

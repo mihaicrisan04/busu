@@ -1,4 +1,4 @@
-// WebMCP declarative attributes (developer.chrome.com/docs/ai/webmcp/declarative-api)
+// WebMCP declarative API (developer.chrome.com/docs/ai/webmcp/declarative-api)
 declare namespace astroHTML.JSX {
   interface FormHTMLAttributes {
     toolname?: string;
@@ -8,4 +8,10 @@ declare namespace astroHTML.JSX {
   interface InputHTMLAttributes {
     toolparamdescription?: string;
   }
+}
+
+// set when an AI agent submitted the form; respondWith hands it the tool's result
+interface SubmitEvent {
+  readonly agentInvoked?: boolean;
+  respondWith?(result: Promise<unknown>): void;
 }

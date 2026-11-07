@@ -3,6 +3,8 @@ export type Locale = "ro" | "en";
 export const CONTACT_EMAIL = "mihai@busu-cluj.app";
 export const INSTAGRAM_URL = "https://www.instagram.com/busucluj/";
 
+export const SITE_URL = new URL("https://busu-cluj.app");
+
 // placeholder until App Store Connect shows the real Apple ID
 export const APP_STORE_ID = "6826124052";
 export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;

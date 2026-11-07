@@ -8,10 +8,5 @@ export const getStaticPaths: GetStaticPaths = async () =>
     props: { line },
   }));
 
-export const GET: APIRoute = ({ props, site }) =>
-  new Response(
-    lineMarkdown(props.line as Line, site ?? new URL("https://busu-cluj.app")),
-    {
-      headers: { "Content-Type": "text/markdown; charset=utf-8" },
-    },
-  );
+export const GET: APIRoute = ({ props }) =>
+  new Response(lineMarkdown(props.line as Line));

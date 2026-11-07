@@ -7,8 +7,6 @@ import {
 } from "./agent-docs";
 import type { Line } from "./transit";
 
-const SITE = new URL("https://busu-cluj.app");
-
 const line = (overrides: Partial<Line> = {}): Line => ({
   slug: "24b",
   shortName: "24B",
@@ -43,10 +41,10 @@ const line = (overrides: Partial<Line> = {}): Line => ({
 });
 
 describe("llmsTxt", () => {
-  const text = llmsTxt(
-    [line(), line({ slug: "25", shortName: "25", mode: "trolleybus" })],
-    SITE,
-  );
+  const text = llmsTxt([
+    line(),
+    line({ slug: "25", shortName: "25", mode: "trolleybus" }),
+  ]);
 
   it("follows llmstxt.org: one H1, then a blockquote summary", () => {
     const [h1, blank, quote] = text.split("\n");
@@ -74,7 +72,7 @@ describe("llmsTxt", () => {
 });
 
 describe("lineMarkdown", () => {
-  const md = lineMarkdown(line(), SITE);
+  const md = lineMarkdown(line());
 
   it("lives next to the line page", () => {
     expect(lineMarkdownPath(line())).toBe("/orar/24b.md");
@@ -97,7 +95,7 @@ describe("lineMarkdown", () => {
 
 describe("ardManifest", () => {
   it("has one entry with every term ARD requires", () => {
-    const [entry] = ardManifest(SITE).entries;
+    const [entry] = ardManifest().entries;
     expect(entry).toMatchObject({
       identifier: "urn:air:busu-cluj.app:server:busu",
       displayName: "Busu Cluj",

@@ -3,7 +3,6 @@ name: Landing deploy
 # busu-cluj.app ships from main: a merge that touches the site, the release notes or status.json deploys it.
 # It also rebuilds twice a day, because the /orar timetables and route maps are read from prod Convex and
 # Mapbox at build time: 05:00 UTC picks up what CTP published the evening before, 14:00 UTC its mid-day changes.
-# On top of that, prod Convex sends `timetables-changed` when its hourly ctpcj.ro scrape writes something (BUSU-99).
 # Built here and uploaded prebuilt, since the changelog reads releases/ outside apps/landing.
 # mise run landing:deploy stays as the manual path (maintenance windows, a retry).
 on:
@@ -15,8 +14,6 @@ on:
       - .github/workflows/landing-deploy.yml
   schedule:
     - cron: "0 5,14 * * *"
-  repository_dispatch:
-    types: [timetables-changed]
   workflow_dispatch:
 
 concurrency:
