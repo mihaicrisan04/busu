@@ -2,6 +2,7 @@ import { api, internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
 import { scheduleKey } from "../schedules";
 import { type SyncResult, syncArgs, syncJob } from "../syncJob";
+import { requestLandingRebuild } from "./landingRebuild";
 import {
   fetchSchedule,
   mapLimit,
@@ -66,6 +67,11 @@ export const fetchSchedules = internalAction({
       console.log(
         `Schedules scrape: ${schedules.length}/${tasks.length} timetables (${inserted} inserted, ${updated} updated, ${deleted} deleted), ${failed.length} failed`,
       );
+      if (inserted + updated + deleted > 0) {
+        await requestLandingRebuild(
+          `${inserted} inserted, ${updated} updated, ${deleted} deleted`,
+        );
+      }
 
       if (held) return { outcome: "degraded", reason: held };
       if (failed.length > 0) {

@@ -16,6 +16,14 @@ export function serviceMinutes(time: string): number {
   return minutes < SERVICE_DAY_START_MINUTES ? minutes + DAY_MINUTES : minutes;
 }
 
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+// CTP's CSVs carry the odd repeat or out-of-order time; riders want them in service order
+export const inServiceOrder = (times: string[]) =>
+  [...new Set(times.filter((t) => TIME_RE.test(t)))].sort(
+    (a, b) => serviceMinutes(a) - serviceMinutes(b),
+  );
+
 export function clockTime(serviceMinutes: number): string {
   const minutes = serviceMinutes % DAY_MINUTES;
   const pad = (n: number) => String(n).padStart(2, "0");
