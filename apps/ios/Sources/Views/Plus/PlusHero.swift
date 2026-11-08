@@ -28,44 +28,56 @@ enum PlusHeroSlide: Int, CaseIterable, Identifiable {
     }
 }
 
-/// The paywall's hero: the slides advance once on their own, stop for good
-/// at the first touch, and stay put with Reduce Motion.
+/// The paywall's hero: the slides advance every few seconds and loop forever,
+/// wait while a finger is on them, and stay put with Reduce Motion.
+///
+/// The strip is the four slides between a copy of the last and a copy of the
+/// first, so paging past either end lands on a twin and quietly jumps to the
+/// real slide.
 struct PlusHeroCarousel: View {
     /// The art is drawn on a 440 pt wide canvas and scaled to the screen.
     let scale: CGFloat
-    @State private var slide: PlusHeroSlide? = .widgets
-    @State private var advancesOnItsOwn = true
+    @State private var page: Int? = 1
+    @State private var isTouched = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 31
     @ScaledMetric(relativeTo: .body) private var lineSize: CGFloat = 17
 
-    private static let dwell = Duration.seconds(4)
+    private static let dwell = Duration.seconds(5)
+    private static let slides = PlusHeroSlide.allCases
+    private static let pages = Array(0 ... slides.count + 1)
+
+    private var slide: PlusHeroSlide {
+        Self.slide(at: page ?? 1)
+    }
 
     var body: some View {
         VStack(spacing: DS.Space.m) {
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 0) {
-                    ForEach(PlusHeroSlide.allCases, id: \.self) { slide in
-                        page(slide)
+                    ForEach(Self.pages, id: \.self) { index in
+                        slideView(Self.slide(at: index))
                             .containerRelativeFrame(.horizontal)
+                            .accessibilityHidden(Self.isTwin(index))
                     }
                 }
                 .scrollTargetLayout()
             }
             .scrollTargetBehavior(.paging)
             .scrollIndicators(.hidden)
-            .scrollPosition(id: $slide)
+            .scrollPosition(id: $page)
             .onScrollPhaseChange { _, phase in
-                if phase == .interacting {
-                    advancesOnItsOwn = false
+                isTouched = phase == .interacting || phase == .decelerating
+                if phase == .idle {
+                    leaveTwin()
                 }
             }
             dots
         }
-        .task(id: advancesOnItsOwn) { await advance() }
+        .task(id: isTouched) { await advance() }
     }
 
-    private func page(_ slide: PlusHeroSlide) -> some View {
+    private func slideView(_ slide: PlusHeroSlide) -> some View {
         VStack(spacing: 0) {
             PlusHeroArt(slide: slide)
                 .frame(width: PlusHeroArt.size.width, height: PlusHeroArt.size.height)
@@ -90,9 +102,9 @@ struct PlusHeroCarousel: View {
 
     private var dots: some View {
         HStack(spacing: DS.Space.s) {
-            ForEach(PlusHeroSlide.allCases) { dot in
+            ForEach(Self.slides) { dot in
                 Circle()
-                    .fill(.white.opacity(dot == (slide ?? .widgets) ? 1 : 0.35))
+                    .fill(.white.opacity(dot == slide ? 1 : 0.35))
                     .frame(width: 7, height: 7)
             }
         }
@@ -100,14 +112,35 @@ struct PlusHeroCarousel: View {
         .accessibilityHidden(true)
     }
 
-    /// One pass through the slides, never round again.
     private func advance() async {
-        guard advancesOnItsOwn, !reduceMotion else { return }
-        while let current = slide, let next = PlusHeroSlide(rawValue: current.rawValue + 1) {
+        guard !isTouched, !reduceMotion else { return }
+        while !Task.isCancelled {
             try? await Task.sleep(for: Self.dwell)
-            guard !Task.isCancelled, advancesOnItsOwn else { return }
-            withAnimation(.smooth(duration: 0.6)) { slide = next }
+            guard !Task.isCancelled, !isTouched else { return }
+            withAnimation(.smooth(duration: 0.6)) {
+                page = (page ?? 1) + 1
+            } completion: {
+                leaveTwin()
+            }
         }
+    }
+
+    /// On a twin, jump to the slide it copies; the two look the same.
+    private func leaveTwin() {
+        guard let current = page, Self.isTwin(current) else { return }
+        var jump = Transaction()
+        jump.disablesAnimations = true
+        withTransaction(jump) {
+            page = current == 0 ? Self.slides.count : 1
+        }
+    }
+
+    private static func slide(at page: Int) -> PlusHeroSlide {
+        slides[(page - 1 + slides.count) % slides.count]
+    }
+
+    private static func isTwin(_ page: Int) -> Bool {
+        page == 0 || page == slides.count + 1
     }
 }
 
@@ -207,16 +240,16 @@ struct PlusHeroArt: View {
 
     private var icons: some View {
         ZStack(alignment: .topLeading) {
-            icon("PlusIconDark", left: 6, top: 176, turn: -8)
-            icon("PlusIconGreen", left: 314, top: 176, turn: 8)
-            icon("PlusIconPurple", left: 110, top: 142, turn: -3)
-            icon("PlusIconGold", left: 210, top: 142, turn: 3)
+            icon(.dark, left: 6, top: 176, turn: -8)
+            icon(.green, left: 314, top: 176, turn: 8)
+            icon(.purple, left: 110, top: 142, turn: -3)
+            icon(.gold, left: 210, top: 142, turn: 3)
         }
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
     }
 
-    private func icon(_ name: String, left: CGFloat, top: CGFloat, turn: Double) -> some View {
-        Image(decorative: name)
+    private func icon(_ icon: PlusIcon, left: CGFloat, top: CGFloat, turn: Double) -> some View {
+        icon.image
             .resizable()
             .frame(width: 120, height: 120)
             .shadow(color: .black.opacity(0.22), radius: 7, y: 6)

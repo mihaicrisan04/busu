@@ -19,9 +19,6 @@ enum PlusPalette {
     static let goldCTA = dynamic(light: "8F6516", dark: "C9A24A")
     static let goldCTAInk = dynamic(light: "FFFFFF", dark: "2E2108")
 
-    /// The hero's floating controls before the page scrolls under them.
-    static let onHero = Color.black.opacity(0.28)
-
     private static func route(_ type: Int) -> Color {
         Color(TransitPalette.color(forRouteType: type, tone: .purple))
     }

@@ -32,7 +32,7 @@ struct PlusPlanCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .topTrailing) {
             if isGold {
-                Image(decorative: "PlusIconGold")
+                PlusIcon.gold.image
                     .resizable()
                     .frame(width: 52, height: 52)
                     .padding(18)
@@ -52,12 +52,7 @@ struct PlusPlanCard: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(badge)
-                .font(.system(size: badgeSize, weight: .heavy))
-                .foregroundStyle(isGold ? PlusPalette.goldInk : PlusPalette.accent)
-                .padding(.vertical, DS.Space.xs)
-                .padding(.horizontal, 10)
-                .background(isGold ? PlusPalette.goldChip : PlusPalette.chip, in: .rect(cornerRadius: DS.Radii.pill))
+            PlusBadge(text: Text(badge), isGold: isGold)
             Text(title)
                 .font(.system(size: titleSize, weight: .black))
                 .padding(.top, DS.Space.card)

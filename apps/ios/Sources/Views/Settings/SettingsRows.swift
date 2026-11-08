@@ -37,3 +37,29 @@ extension View {
             .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 }
+
+/// Settings' Busu+ row: the PLUS chip, then Busu+ and where it stands, all in
+/// trolleybus purple.
+struct PlusSettingsRow: View {
+    let status: LocalizedStringKey
+
+    var body: some View {
+        HStack(spacing: DS.Space.l) {
+            PlusBadge(text: Text(verbatim: "PLUS"))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                PlusLockup(size: 22)
+                Text(status)
+                    .font(.subheadline.weight(.semibold))
+            }
+            Spacer(minLength: DS.Space.s)
+            Image(systemName: "chevron.right")
+                .font(.body.weight(.bold))
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(PlusPalette.accent)
+        .padding(.vertical, DS.Space.s)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}

@@ -830,6 +830,17 @@
         }
       }
     },
+    "From %@ a month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De la %@ pe lună"
+          }
+        }
+      }
+    },
     "Get started" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1142,6 +1153,28 @@
         }
       }
     },
+    "Monthly · ends %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lunar · se încheie pe %@"
+          }
+        }
+      }
+    },
+    "Monthly · renews %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lunar · se reînnoiește pe %@"
+          }
+        }
+      }
+    },
     "Mon–Fri" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1397,6 +1430,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pagina %1$lld din %2$lld"
+          }
+        }
+      }
+    },
+    "Payment didn’t go through" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plata nu a mers"
           }
         }
       }
@@ -2153,6 +2197,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cu localizarea pe „Întotdeauna”, Busu învață singur unde e acasă și îți trimite notificarea vineri chiar când ieși pe ușă, nu la o oră fixă. Localizarea rămâne doar pe telefonul tău."
+          }
+        }
+      }
+    },
+    "Yearly · ends %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anual · se încheie pe %@"
+          }
+        }
+      }
+    },
+    "Yearly · renews %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anual · se reînnoiește pe %@"
           }
         }
       }

@@ -9,6 +9,7 @@
         @State private var store = PlusStore.shared
         @State private var giftEndsAt = Plus.giftEndsAt
         @State private var history = PaywallHistoryStore.load()
+        @AppStorage(PlusBusArt.storageKey) private var busArt = PlusBusArt.side
 
         var body: some View {
             List {
@@ -30,6 +31,12 @@
                     } label: {
                         Text(verbatim: preset.label)
                     }
+                }
+                Picker(selection: $busArt) {
+                    Text(verbatim: "V1 side").tag(PlusBusArt.side)
+                    Text(verbatim: "V2 windows").tag(PlusBusArt.windows)
+                } label: {
+                    Text(verbatim: "Bus art")
                 }
             } header: {
                 Text(verbatim: "Paywall")

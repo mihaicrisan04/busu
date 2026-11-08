@@ -14,6 +14,11 @@ struct PlusAccessTests {
         PlusEntitlement(plan: .yearly, expiresAt: until, willRenew: renews, billingIssue: billingIssue)
     }
 
+    @Test func theGiftEndsOnMarch8InCluj() {
+        // 00:00 in Bucharest, still on winter time (UTC+2)
+        #expect(Plus.shippingGiftEndsAt == ISO8601DateFormatter().date(from: "2027-03-07T22:00:00Z"))
+    }
+
     @Test func everyoneHasTheGiftUntilItEnds() {
         #expect(access(nil, at: giftEndsAt - 1) == .gift(until: giftEndsAt))
         #expect(access(nil, at: giftEndsAt) == .free)

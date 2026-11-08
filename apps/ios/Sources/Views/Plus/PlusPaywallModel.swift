@@ -24,6 +24,23 @@ struct PlusOffer: Identifiable, Equatable {
         }
     }
 
+    /// The store's offers now.
+    @MainActor static var current: [PlusOffer] {
+        #if DEBUG
+            // DEBUG/preview fallback: the mockup prices while there's no RevenueCat key
+            if !PlusStore.shared.isEnabled {
+                return offers(from: PlusProduct.placeholders)
+            }
+        #endif
+        return offers(from: PlusStore.shared.products)
+    }
+
+    /// The least Busu+ costs a month, "4,17 lei" on the yearly plan.
+    @MainActor static var cheapestMonth: String? {
+        let offers = current
+        return offers.first { $0.plan == .yearly }?.pricePerMonth ?? offers.first { $0.plan == .monthly }?.price
+    }
+
     private static func offer(_ product: PlusProduct, monthly: PlusProduct?) -> PlusOffer {
         guard product.plan == .yearly, let monthly, monthly.price > 0 else {
             return PlusOffer(
@@ -94,13 +111,7 @@ final class PlusPaywallModel {
     }
 
     var offers: [PlusOffer] {
-        #if DEBUG
-            // DEBUG/preview fallback: the mockup prices while there's no RevenueCat key
-            if !store.isEnabled {
-                return PlusOffer.offers(from: PlusProduct.placeholders)
-            }
-        #endif
-        return PlusOffer.offers(from: store.products)
+        PlusOffer.current
     }
 
     /// The launch gift's end while it's on, for the chip and the line under the plans.

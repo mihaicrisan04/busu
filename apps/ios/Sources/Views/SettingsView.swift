@@ -89,25 +89,39 @@ struct SettingsView: View {
 
     // MARK: - Sections
 
+    /// Busu+ on its own at the top, Flighty Pro's way: a purple row between
+    /// two purple hairlines.
     private var plusSection: some View {
         Section {
             Button {
                 PlusPaywallPresenter.present(.settings)
             } label: {
-                rowAction(rowLabel("plus.square.fill", "Busu+", plusStatus), accessory: "chevron.right")
+                PlusSettingsRow(status: plusStatus)
             }
-            .settingsRow()
+            .listRowBackground(Color.clear)
         }
+        .listSectionSeparator(.visible)
+        .listSectionSeparatorTint(PlusPalette.accent.opacity(0.4))
     }
 
     private var plusStatus: LocalizedStringKey {
         switch PlusStore.shared.access {
-        case let .gift(until): "Free until \(Text(until, format: .dateTime.day().month(.wide)))"
-        case .free: "Widgets, the Lock Screen and icons"
+        case let .gift(until): "Free until \(day(until))"
+        case .free: PlusOffer.cheapestMonth.map { "From \($0) a month" } ?? "Widgets, the Lock Screen and icons"
         case .lifetime, .subscribed(plan: .lifetime, _, _, _): "Nașul lui Busu, for life"
+        case .subscribed(_, _, _, inGrace: true): "Payment didn’t go through"
+        case let .subscribed(.yearly, until?, true, _): "Yearly · renews \(day(until))"
+        case let .subscribed(.yearly, until?, false, _): "Yearly · ends \(day(until))"
+        case let .subscribed(.monthly, until?, true, _): "Monthly · renews \(day(until))"
+        case let .subscribed(.monthly, until?, false, _): "Monthly · ends \(day(until))"
         case .subscribed(plan: .yearly, _, _, _): "Yearly plan"
         case .subscribed(plan: .monthly, _, _, _): "Monthly plan"
         }
+    }
+
+    /// "8 martie", "March 8"
+    private func day(_ date: Date) -> Text {
+        Text(date, format: .dateTime.day().month(.wide))
     }
 
     private var mapSection: some View {

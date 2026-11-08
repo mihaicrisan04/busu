@@ -2,9 +2,8 @@ import Foundation
 
 /// Busu+ facts the app and its widgets share (BUSU-16, BUSU-57).
 enum Plus {
-    /// Everyone has Busu+ until this moment, 00:00 Europe/Bucharest. Compiled
-    /// in and shown, never remote (guideline 2.5.19). Placeholder until the
-    /// BUSU-16 review gate; the backend's `PLUS.giftEndsAt` holds the same date.
+    /// Everyone has Busu+ until 8 March 2027, 00:00 Europe/Bucharest. Compiled
+    /// in and shown, never remote (guideline 2.5.19).
     static let shippingGiftEndsAt: Date = {
         var components = DateComponents(year: 2027, month: 3, day: 8)
         components.timeZone = TimeZone(identifier: "Europe/Bucharest")

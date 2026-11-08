@@ -52,7 +52,7 @@ struct PlusThanksView: View {
                 .resizable()
                 .frame(width: 230, height: 230)
                 .overlay(alignment: .bottomTrailing) {
-                    Image(decorative: "PlusIconGold")
+                    PlusIcon.gold.image
                         .resizable()
                         .frame(width: 92, height: 92)
                         .rotationEffect(.degrees(8))
@@ -60,7 +60,7 @@ struct PlusThanksView: View {
                         .offset(x: 22, y: 6)
                 }
         } else {
-            Image(decorative: "PlusIconPurple")
+            PlusIcon.purple.image
                 .resizable()
                 .frame(width: 150, height: 150)
                 .shadow(color: .black.opacity(0.2), radius: 7, y: 6)

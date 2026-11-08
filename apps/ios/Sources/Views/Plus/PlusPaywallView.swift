@@ -14,14 +14,20 @@ struct PlusPaywallView: View {
     @State private var width: CGFloat = 390
     @State private var topInset: CGFloat = 0
     @State private var isCovered = false
+    @State private var fade: Double = 0
     @State private var position = ScrollPosition(edge: .top)
     @State private var planInView: PlusPlan? = .yearly
     @State private var hasSwipedPlans = false
+    @AppStorage(PlusBusArt.storageKey) private var busArt = PlusBusArt.side
 
     /// How far the plan cards rise into the hero.
     private static let cardsOverlap: CGFloat = 104
     /// The next card peeks this much past the screen's edge.
     private static let cardPeek: CGFloat = 36
+    /// The floating lockup and close button, below the status bar.
+    private static let barHeight: CGFloat = 52
+    /// Scrolled content is clear at the status bar and whole just under the bar.
+    private static let fadeHeight: CGFloat = barHeight + 24
 
     var body: some View {
         ZStack {
@@ -79,9 +85,16 @@ struct PlusPaywallView: View {
         .scrollPosition($position)
         .scrollIndicators(.hidden)
         .ignoresSafeArea(edges: .top)
-        // frosted once the slide's title reaches the bar
+        // the hero meets the top edge whole; the rest dissolves under the bar
+        .topFade(Self.fadeHeight, below: Self.fadeHeight, strength: fade)
+        .onScrollGeometryChange(for: Double.self) { geometry in
+            let past = geometry.contentOffset.y + geometry.contentInsets.top - titleUnderBar
+            return min(max(past / Self.fadeHeight + 1, 0), 1)
+        } action: { _, strength in
+            fade = strength
+        }
         .onScrollGeometryChange(for: Bool.self) { geometry in
-            geometry.contentOffset.y + geometry.contentInsets.top > heroScale * PlusHeroArt.size.height - topInset - 52
+            geometry.contentOffset.y + geometry.contentInsets.top > titleUnderBar
         } action: { _, covered in
             isCovered = covered
             onHeroChange(!covered)
@@ -170,10 +183,11 @@ struct PlusPaywallView: View {
 
     private var maker: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Image(decorative: "PlusMakerBus")
+            busArt.image
                 .resizable()
                 .scaledToFit()
                 .frame(maxWidth: .infinity)
+                .padding(.horizontal, busArt == .side ? DS.Space.xl : 0)
             VStack(alignment: .leading, spacing: 0) {
                 Text("For Cluj. From Cluj.")
                     .font(.subheadline.weight(.heavy))
@@ -236,6 +250,11 @@ struct PlusPaywallView: View {
         min(width / PlusHeroArt.size.width, 1)
     }
 
+    /// The scroll offset at which the slide's title reaches the bar.
+    private var titleUnderBar: CGFloat {
+        heroScale * PlusHeroArt.size.height - topInset - Self.barHeight
+    }
+
     private func status(of plan: PlusPlan) -> PlusPlanCard.Status {
         guard case let .purchasing(buying) = model.phase else { return .ready }
         return buying == plan ? .purchasing : .waiting
@@ -286,52 +305,34 @@ private struct GiftChipLabelStyle: LabelStyle {
     }
 }
 
-/// The Busu+ lockup and the close button float over the hero; once the page
-/// scrolls under them a bar material keeps them legible.
+/// The Busu+ lockup and the close button, glass floating over the hero and,
+/// once the page scrolls, over its top fade.
 private struct PlusTopBar: View {
     let isCovered: Bool
     let giftEndsAt: Date?
     let isPurchasing: Bool
     let onClose: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         HStack {
             lockup
             Spacer()
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(isCovered ? Color.secondary : .white)
-                    .frame(width: 44, height: 44)
-                    .background(isCovered ? Color(.secondarySystemFill) : PlusPalette.onHero, in: .circle)
-            }
-            .accessibilityLabel("Close")
-            .opacity(isPurchasing ? 0.35 : 1)
-            .disabled(isPurchasing)
+            HeaderGlassButton(systemImage: "xmark", action: onClose)
+                .accessibilityLabel("Close")
+                .opacity(isPurchasing ? 0.35 : 1)
+                .disabled(isPurchasing)
         }
         .padding(.horizontal, DS.Space.l)
         .padding(.bottom, DS.Space.s)
-        .background(alignment: .bottom) {
-            if isCovered {
-                Rectangle()
-                    .fill(.bar)
-                    .overlay(alignment: .bottom) { Hairline() }
-                    .ignoresSafeArea(edges: .top)
-                    .transition(.opacity)
-            }
-        }
+        // dark glass on the purple hero, in both themes
+        .environment(\.colorScheme, isCovered ? colorScheme : .dark)
         .animation(.easeOut(duration: 0.2), value: isCovered)
     }
 
     private var lockup: some View {
-        HStack(spacing: 6) {
-            Text(verbatim: "Busu")
-                .font(.system(size: 18, weight: .black))
-            Text(verbatim: "+")
-                .font(.system(size: 18, weight: .black))
-                .foregroundStyle(isCovered ? PlusPalette.ctaInk : PlusPalette.hero)
-                .frame(minWidth: 24, minHeight: 24)
-                .background(isCovered ? PlusPalette.cta : .white, in: .rect(cornerRadius: DS.Radii.pill))
+        HStack(spacing: DS.Space.s) {
+            PlusLockup()
             if let giftEndsAt = giftEndsAt {
                 Label {
                     Text("free until \(Text(giftEndsAt, format: .dateTime.day().month(.abbreviated)))")
@@ -340,14 +341,12 @@ private struct PlusTopBar: View {
                 }
                 .labelStyle(GiftChipLabelStyle())
                 .font(.system(size: 13, weight: .heavy))
-                .padding(.trailing, 2)
             }
         }
-        .foregroundStyle(isCovered ? Color.primary : .white)
-        .padding(.leading, DS.Space.m)
-        .padding(.trailing, 5)
-        .frame(height: 34)
-        .background(isCovered ? Color(.secondarySystemFill) : PlusPalette.onHero, in: .capsule)
+        .foregroundStyle(.primary)
+        .padding(.horizontal, DS.Space.m)
+        .frame(height: HeaderGlassButton.glassSize)
+        .modifier(GlassCapsule())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
