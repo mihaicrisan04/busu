@@ -8,6 +8,8 @@ struct PlusProduct: Identifiable, Equatable {
     let plan: PlusPlan
     let displayPrice: String
     let price: Decimal
+    /// "4,17 lei" for a subscription, in the store's own format.
+    let pricePerMonth: String?
     var id: PlusPlan {
         plan
     }
@@ -30,12 +32,23 @@ final class PlusStore {
     private(set) var products: [PlusProduct] = []
     private var packages: [PlusPlan: Package] = [:]
 
+    #if DEBUG
+        /// Settings → Developer → Busu+, and the paywall's pretend purchases
+        /// while there's no RevenueCat key.
+        var forcedAccess = PlusDebugOverride.forced {
+            didSet {
+                PlusDebugOverride.forced = forcedAccess
+                Telemetry.register(plusAccess: access)
+            }
+        }
+    #endif
+
     private init() {}
 
     var access: PlusAccess {
         #if DEBUG
-            if let forced = PlusDebugOverride.forced {
-                return forced.access()
+            if let forcedAccess {
+                return forcedAccess.access()
             }
         #endif
         return PlusAccess(entitlement: entitlement)
@@ -72,7 +85,12 @@ final class PlusStore {
         self.packages = packages
         products = PlusPlan.allCases.compactMap { plan in
             packages[plan].map {
-                PlusProduct(plan: plan, displayPrice: $0.storeProduct.localizedPriceString, price: $0.storeProduct.price)
+                PlusProduct(
+                    plan: plan,
+                    displayPrice: $0.storeProduct.localizedPriceString,
+                    price: $0.storeProduct.price,
+                    pricePerMonth: $0.storeProduct.localizedPricePerMonth
+                )
             }
         }
     }

@@ -24,6 +24,9 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                if PlusPaywallPresenter.isAvailable {
+                    plusSection
+                }
                 mapSection
                 linePageSection
                 stationPageSection
@@ -85,6 +88,27 @@ struct SettingsView: View {
     }
 
     // MARK: - Sections
+
+    private var plusSection: some View {
+        Section {
+            Button {
+                PlusPaywallPresenter.present(.settings)
+            } label: {
+                rowAction(rowLabel("plus.square.fill", "Busu+", plusStatus), accessory: "chevron.right")
+            }
+            .settingsRow()
+        }
+    }
+
+    private var plusStatus: LocalizedStringKey {
+        switch PlusStore.shared.access {
+        case let .gift(until): "Free until \(Text(until, format: .dateTime.day().month(.wide)))"
+        case .free: "Widgets, the Lock Screen and icons"
+        case .lifetime, .subscribed(plan: .lifetime, _, _, _): "Nașul lui Busu, for life"
+        case .subscribed(plan: .yearly, _, _, _): "Yearly plan"
+        case .subscribed(plan: .monthly, _, _, _): "Monthly plan"
+        }
+    }
 
     private var mapSection: some View {
         Section {
@@ -337,8 +361,8 @@ struct SettingsView: View {
                     PlusDevView()
                 } label: {
                     rowLabel(
-                        "plus.circle.fill", "Busu+",
-                        "Store state, forced access and an earlier or later gift end."
+                        "plus.circle.fill", "Busu+ paywall",
+                        "Open the paywall in any state, force access, move the gift's end."
                     )
                 }
                 .settingsRow()

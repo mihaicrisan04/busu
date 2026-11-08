@@ -7,19 +7,35 @@
     /// paywall designs (BUSU-57).
     struct PlusDevView: View {
         @State private var store = PlusStore.shared
-        @State private var forced = PlusDebugOverride.forced
         @State private var giftEndsAt = Plus.giftEndsAt
         @State private var history = PaywallHistoryStore.load()
 
         var body: some View {
             List {
+                paywallSection
                 stateSection
                 forceSection
                 giftSection
                 schedulerSection
             }
-            .navigationTitle(Text(verbatim: "Busu+"))
+            .navigationTitle(Text(verbatim: "Busu+ paywall"))
             .navigationBarTitleDisplayMode(.inline)
+        }
+
+        private var paywallSection: some View {
+            Section {
+                ForEach(PaywallPreset.allCases) { preset in
+                    Button {
+                        PlusPaywallPresenter.present(.settings, preset: preset)
+                    } label: {
+                        Text(verbatim: preset.label)
+                    }
+                }
+            } header: {
+                Text(verbatim: "Paywall")
+            } footer: {
+                Text(verbatim: "No RevenueCat key: Continue pretends to buy and forces that access. Force access → Off undoes it.")
+            }
         }
 
         private var stateSection: some View {
@@ -36,17 +52,13 @@
 
         private var forceSection: some View {
             Section {
-                Picker(selection: $forced) {
+                Picker(selection: $store.forcedAccess) {
                     Text(verbatim: "Off (real state)").tag(PlusDebugOverride.Forced?.none)
                     ForEach(PlusDebugOverride.Forced.allCases, id: \.self) {
                         Text(verbatim: $0.rawValue).tag(PlusDebugOverride.Forced?.some($0))
                     }
                 } label: {
                     Text(verbatim: "Force access")
-                }
-                .onChange(of: forced) { _, value in
-                    PlusDebugOverride.forced = value
-                    Telemetry.register(plusAccess: store.access)
                 }
             } footer: {
                 Text(verbatim: "Everything that reads PlusStore.access sees this state.")
@@ -109,6 +121,18 @@
                 "\(plan.rawValue) until \(until?.formatted(date: .abbreviated, time: .omitted) ?? "?")\(renews ? ", renews" : "")\(inGrace ? ", in grace" : "")"
             case let .gift(until): "gift until \(until.formatted(date: .abbreviated, time: .omitted))"
             case .free: "free"
+            }
+        }
+    }
+
+    private extension PaywallPreset {
+        var label: String {
+            switch self {
+            case .free: "Default (no gift)"
+            case .gift: "During the gift"
+            case .purchasing: "Purchasing (3 s, then back)"
+            case .thanksYearly: "Thank-you, yearly"
+            case .thanksLifetime: "Thank-you, Nașul lui Busu"
             }
         }
     }

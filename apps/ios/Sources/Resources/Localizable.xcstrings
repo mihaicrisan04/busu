@@ -2856,6 +2856,644 @@
           }
         }
       }
+    },
+    "%@ a month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pe lună"
+          }
+        }
+      }
+    },
+    "/month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "/lună"
+          }
+        }
+      }
+    },
+    "/year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "/an"
+          }
+        }
+      }
+    },
+    "A coffee with me, if you’re in Cluj" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O cafea cu mine, dacă ești prin Cluj"
+          }
+        }
+      }
+    },
+    "Back to plans" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Înapoi la planuri"
+          }
+        }
+      }
+    },
+    "Best value" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cea mai bună valoare"
+          }
+        }
+      }
+    },
+    "Busu+" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busu+"
+          }
+        }
+      }
+    },
+    "Busu+ for life" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busu+ pe viață"
+          }
+        }
+      }
+    },
+    "Busu+ is back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busu+ e din nou activ"
+          }
+        }
+      }
+    },
+    "Busu+ is on for the whole year." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busu+ e activ pe tot anul."
+          }
+        }
+      }
+    },
+    "Busu+ is on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busu+ e activ."
+          }
+        }
+      }
+    },
+    "Busu+ is yours for life, and so is the gold icon." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ai Busu+ pe viață, iar iconița aurie e a ta."
+          }
+        }
+      }
+    },
+    "Busu+ is yours free until **%@**. Subscribe now and billing starts today." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ai Busu+ cadou până pe **%@**. Dacă te abonezi acum, plata începe azi."
+          }
+        }
+      }
+    },
+    "Busu+ turns on as soon as the purchase is approved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busu+ pornește imediat ce plata e aprobată."
+          }
+        }
+      }
+    },
+    "Cancel anytime." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anulezi oricând."
+          }
+        }
+      }
+    },
+    "Everything in Busu+" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tot ce are Busu+"
+          }
+        }
+      }
+    },
+    "Follow your bus all the way to your stop." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Urmărești autobuzul până în stație."
+          }
+        }
+      }
+    },
+    "For Cluj. From Cluj." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pentru Cluj. Din Cluj."
+          }
+        }
+      }
+    },
+    "Free until %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cadou până pe %@"
+          }
+        }
+      }
+    },
+    "Icons and styles" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iconițe și stiluri"
+          }
+        }
+      }
+    },
+    "Live minutes without opening the app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minute live, fără să deschizi aplicația."
+          }
+        }
+      }
+    },
+    "Made by one person, with love." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Făcută de un singur om, cu drag."
+          }
+        }
+      }
+    },
+    "Make Busu yours." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busu, cum îți place."
+          }
+        }
+      }
+    },
+    "Monthly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lunar"
+          }
+        }
+      }
+    },
+    "Monthly plan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonament lunar"
+          }
+        }
+      }
+    },
+    "Monthly, %@ a month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lunar, %@ pe lună"
+          }
+        }
+      }
+    },
+    "Most flexible" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cel mai flexibil"
+          }
+        }
+      }
+    },
+    "Nașul lui Busu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nașul lui Busu"
+          }
+        }
+      }
+    },
+    "Nașul lui Busu, %@, one payment, Busu+ for life" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nașul lui Busu, %@, o singură plată, Busu+ pe viață"
+          }
+        }
+      }
+    },
+    "Nașul lui Busu, for life" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nașul lui Busu, pe viață"
+          }
+        }
+      }
+    },
+    "No ads and no account. Busu+ keeps the servers running." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fără reclame și fără cont. Busu+ ține serverele pornite."
+          }
+        }
+      }
+    },
+    "Nothing to restore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimic de restaurat"
+          }
+        }
+      }
+    },
+    "Nothing was charged. Try again in a moment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu s-a plătit nimic. Mai încearcă puțin mai târziu."
+          }
+        }
+      }
+    },
+    "OK" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "One payment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O singură plată"
+          }
+        }
+      }
+    },
+    "Purchasing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se face plata"
+          }
+        }
+      }
+    },
+    "Restore purchases" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurează achizițiile"
+          }
+        }
+      }
+    },
+    "Subscriptions renew automatically. Cancel anytime in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonamentele se reînnoiesc automat. Anulezi oricând din Setări."
+          }
+        }
+      }
+    },
+    "Switch to Yearly whenever you like" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treci pe Anual când vrei"
+          }
+        }
+      }
+    },
+    "Terms" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termeni"
+          }
+        }
+      }
+    },
+    "Thank you for staying with Busu." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulțumesc că ai rămas cu Busu."
+          }
+        }
+      }
+    },
+    "Thank you!" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulțumesc!"
+          }
+        }
+      }
+    },
+    "The gold icon and your name in the app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iconița aurie și numele tău în aplicație"
+          }
+        }
+      }
+    },
+    "The live map, timetables, arrivals and favorites **stay free**." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harta live, orarele, sosirile și favoritele **rămân gratuite**."
+          }
+        }
+      }
+    },
+    "The price of %lld months of Monthly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plătești cât %lld luni de Lunar"
+          }
+        }
+      }
+    },
+    "The purchase didn’t go through" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plata nu a mers"
+          }
+        }
+      }
+    },
+    "The widgets, the Lock Screen and the icons are yours." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgeturile, ecranul de blocare și iconițele sunt ale tale."
+          }
+        }
+      }
+    },
+    "This Apple Account hasn’t bought Busu+ yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contul Apple de pe telefon nu are încă Busu+."
+          }
+        }
+      }
+    },
+    "Use the gold icon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pune iconița aurie"
+          }
+        }
+      }
+    },
+    "Waiting for approval" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plata așteaptă aprobarea"
+          }
+        }
+      }
+    },
+    "Widgets, the Lock Screen and icons" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgeturi, ecranul de blocare și iconițe"
+          }
+        }
+      }
+    },
+    "Write to me when you’re in Cluj. The coffee’s on me." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrie-mi când ești prin Cluj. Cafeaua e din partea mea."
+          }
+        }
+      }
+    },
+    "Yearly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anual"
+          }
+        }
+      }
+    },
+    "Yearly plan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonament anual"
+          }
+        }
+      }
+    },
+    "Yearly, %@ a year, %@ a month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anual, %1$@ pe an, %2$@ pe lună"
+          }
+        }
+      }
+    },
+    "Your next bus, on your Home Screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Următorul autobuz, pe ecranul principal."
+          }
+        }
+      }
+    },
+    "Your station" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stația ta"
+          }
+        }
+      }
+    },
+    "free until %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cadou până pe %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -48,6 +48,10 @@ struct AppTabView: View {
         .sensoryFeedback(.selection, trigger: selectedTab)
         .onChange(of: selectedTab) { _, tab in Telemetry.track(.tabViewed(tab)) }
         .onOpenURL { url in
+            if PlusPaywallPresenter.handles(url) {
+                PlusPaywallPresenter.present(.deepLink)
+                return
+            }
             guard let stopId = StationLink.stopId(in: url) else { return }
             linkedStopId = stopId
             selectedTab = .map

@@ -187,6 +187,27 @@
                         item("Follow · lock screen, live") { lockScreen { follow(isStale: false) } }
                         item("Follow · lock screen, stale") { lockScreen { follow(isStale: true) } }
                     }
+                    group("Busu+ paywall") {
+                        ForEach(PlusOffer.offers(from: PlusProduct.placeholders)) { offer in
+                            item("PlusPlanCard · \(offer.plan.rawValue)") {
+                                PlusPlanCard(offer: offer, status: .ready) {}
+                                    .padding(.horizontal)
+                            }
+                        }
+                        item("PlusPlanCard · purchasing") {
+                            PlusPlanCard(offer: PlusOffer.offers(from: PlusProduct.placeholders)[0], status: .purchasing) {}
+                                .padding(.horizontal)
+                        }
+                        ForEach(PlusHeroSlide.allCases) { slide in
+                            item("PlusHeroArt · \(slide)") {
+                                PlusHeroArt(slide: slide)
+                                    .scaleEffect(0.8)
+                                    .frame(height: 290)
+                                    .frame(maxWidth: .infinity)
+                                    .background(PlusPalette.hero)
+                            }
+                        }
+                    }
                     group("Empty in context") {
                         item("TimetableView · no timetable") {
                             TimetableView(
