@@ -19,6 +19,34 @@ enum PlusPalette {
     static let goldCTA = dynamic(light: "8F6516", dark: "C9A24A")
     static let goldCTAInk = dynamic(light: "FFFFFF", dark: "2E2108")
 
+    /// The yearly card's bus tickets: CTP's real orange-red stripe on paper,
+    /// and the greyed-out rest of a ticket the month doesn't pay for.
+    struct Ticket {
+        let paper, stripe, dots, print, pattern: Color
+
+        static let paid = Ticket(
+            paper: dynamic(light: "FFFFFF", dark: "ECEBE8"),
+            stripe: dynamic(light: "EE5A3A", dark: "E8573A"),
+            dots: dynamic(light: "9E2C14", dark: "8E2712"),
+            print: dynamic(light: "C7C7CC", dark: "B8B8BE"),
+            pattern: dynamic(light: "F8C4B4", dark: "EBB5A5")
+        )
+        static let unpaid = Ticket(
+            paper: dynamic(light: "ECECF0", dark: "48484A"),
+            stripe: dynamic(light: "C7C7CC", dark: "636366"),
+            dots: dynamic(light: "A1A1A6", dark: "7C7C80"),
+            print: dynamic(light: "D6D6DB", dark: "5A5A5E"),
+            pattern: dynamic(light: "DEDEE3", dark: "58585C")
+        )
+        /// The hairline that lifts white paper off the white card; dark mode doesn't need it.
+        static let edge = Color(UIColor {
+            $0.userInterfaceStyle == .dark ? .clear : UIColor(Color(hex: "3C3C43").opacity(0.16))
+        })
+        static let shadow = Color(UIColor {
+            .black.withAlphaComponent($0.userInterfaceStyle == .dark ? 0.4 : 0.12)
+        })
+    }
+
     private static func route(_ type: Int) -> Color {
         Color(TransitPalette.color(forRouteType: type, tone: .purple))
     }

@@ -6,7 +6,7 @@ enum Plus {
     /// in and shown, never remote (guideline 2.5.19).
     static let shippingGiftEndsAt: Date = {
         var components = DateComponents(year: 2027, month: 3, day: 8)
-        components.timeZone = TimeZone(identifier: "Europe/Bucharest")
+        components.timeZone = City.timeZone
         return Calendar(identifier: .gregorian).date(from: components)!
     }()
 

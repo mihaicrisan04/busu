@@ -11,6 +11,8 @@ struct PlusOffer: Identifiable, Equatable {
     let savingsPercent: Int?
     /// A year costs about this many months.
     let monthsOfMonthly: Int?
+    /// A month of the yearly plan in Cluj bus tickets, "≈ 1¼".
+    let ticketsPerMonth: TicketCount?
 
     var id: PlusPlan {
         plan
@@ -48,7 +50,8 @@ struct PlusOffer: Identifiable, Equatable {
                 price: product.displayPrice,
                 pricePerMonth: nil,
                 savingsPercent: nil,
-                monthsOfMonthly: nil
+                monthsOfMonthly: nil,
+                ticketsPerMonth: nil
             )
         }
         let months = NSDecimalNumber(decimal: product.price / monthly.price).doubleValue
@@ -57,8 +60,17 @@ struct PlusOffer: Identifiable, Equatable {
             price: product.displayPrice,
             pricePerMonth: product.pricePerMonth,
             savingsPercent: Int((100 - months / 12 * 100).rounded()),
-            monthsOfMonthly: Int(months.rounded())
+            monthsOfMonthly: Int(months.rounded()),
+            ticketsPerMonth: TicketCount(perMonth: perMonth(of: product.price))
         )
+    }
+
+    /// A year's price over twelve months, rounded to the bani like the store shows it.
+    private static func perMonth(of yearly: Decimal) -> Decimal {
+        var exact = yearly / 12
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &exact, 2, .plain)
+        return rounded
     }
 }
 

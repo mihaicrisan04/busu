@@ -9,6 +9,7 @@
         @State private var store = PlusStore.shared
         @State private var giftEndsAt = Plus.giftEndsAt
         @State private var history = PaywallHistoryStore.load()
+        @AppStorage(PlusTicketLayout.storageKey) private var ticketLayout = PlusTicketLayout.shipping
 
         var body: some View {
             List {
@@ -30,6 +31,13 @@
                     } label: {
                         Text(verbatim: preset.label)
                     }
+                }
+                Picker(selection: $ticketLayout) {
+                    ForEach(PlusTicketLayout.allCases, id: \.self) {
+                        Text(verbatim: $0.rawValue).tag($0)
+                    }
+                } label: {
+                    Text(verbatim: "Ticket graphic")
                 }
             } header: {
                 Text(verbatim: "Paywall")

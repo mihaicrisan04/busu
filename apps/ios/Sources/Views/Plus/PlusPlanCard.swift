@@ -15,6 +15,7 @@ struct PlusPlanCard: View {
     @ScaledMetric(relativeTo: .largeTitle) private var priceSize: CGFloat = 38
     @ScaledMetric(relativeTo: .title3) private var periodSize: CGFloat = 20
     @ScaledMetric(relativeTo: .callout) private var detailSize: CGFloat = 16
+    @AppStorage(PlusTicketLayout.storageKey) private var ticketLayout = PlusTicketLayout.shipping
 
     private var isGold: Bool {
         offer.plan == .lifetime
@@ -23,6 +24,10 @@ struct PlusPlanCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             summary
+            if let tickets = offer.ticketsPerMonth {
+                PlusTicketRow(count: tickets, layout: ticketLayout)
+                    .padding(.top, 10)
+            }
             continueButton
                 .padding(.top, 20)
             perks
