@@ -41,13 +41,11 @@ enum PlusIcon: String {
     }
 }
 
-/// The "made in Cluj" bus over the maker line, two takes to compare: the whole
-/// bus from the side, or a band of its windows. Settings → Developer picks.
-enum PlusBusArt: String, CaseIterable {
+/// The bus, drawn two ways: whole from the side over the paywall's maker
+/// line, and a band of its windows over a subscription's thank-you.
+enum PlusBusArt: String {
     case side = "PlusMakerBusSide"
     case windows = "PlusMakerBusWindows"
-
-    static let storageKey = "debug.plus.busArt"
 
     var image: Image {
         Image(decorative: rawValue)

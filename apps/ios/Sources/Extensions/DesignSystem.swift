@@ -149,9 +149,8 @@ extension View {
     /// status bar — and dissolve over `height` there instead of hard-clipping
     /// or sliding under a navigation bar. The bottom stays untouched: the mask
     /// runs on through the bottom safe area so rows still pass under the tab bar.
-    /// `below` ends the fade that far under the safe area's top, for controls
-    /// floating there; `strength` eases it in (0 is no fade at all).
-    func topFade(_ height: CGFloat = 64, below: CGFloat = 0, strength: Double = 1) -> some View {
+    /// `strength` eases it in: 0 is no fade at all.
+    func topFade(_ height: CGFloat = 64, strength: Double = 1) -> some View {
         scrollClipDisabled()
             .mask {
                 ZStack {
@@ -163,7 +162,7 @@ extension View {
                                 .frame(height: height)
                             Color.black
                         }
-                        .padding(.top, below - height)
+                        .padding(.top, -height)
                         .padding(.bottom, -geo.safeAreaInsets.bottom)
                     }
                 }

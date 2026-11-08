@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// After a purchase: thanks, what's now theirs, and for Nașul lui Busu the
-/// gold icon and the coffee.
+/// After a purchase: thanks and what's now theirs. A subscription opens on
+/// the bus's windows, its passengers facing you; Nașul lui Busu on the gold
+/// icon and the coffee.
 struct PlusThanksView: View {
     let plan: PlusPlan
     let onDone: () -> Void
@@ -32,15 +33,16 @@ struct PlusThanksView: View {
                     .font(.system(size: lineSize, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: 340)
+                    .padding(.horizontal, 32)
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
-                .padding(.top, 72)
+                .padding(.top, isLifetime ? 72 : 48)
             }
             .scrollBounceBehavior(.basedOnSize)
             actions
+                .padding(.horizontal, 32)
         }
-        .padding(.horizontal, 32)
         .padding(.bottom, DS.Space.l)
         .background(Color(.systemGroupedBackground))
     }
@@ -60,11 +62,10 @@ struct PlusThanksView: View {
                         .offset(x: 22, y: 6)
                 }
         } else {
-            PlusIcon.purple.image
+            PlusBusArt.windows.image
                 .resizable()
-                .frame(width: 150, height: 150)
-                .shadow(color: .black.opacity(0.2), radius: 7, y: 6)
-                .padding(.vertical, 40)
+                .scaledToFit()
+                .frame(maxWidth: .infinity)
         }
     }
 

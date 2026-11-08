@@ -18,7 +18,6 @@ struct PlusPaywallView: View {
     @State private var position = ScrollPosition(edge: .top)
     @State private var planInView: PlusPlan? = .yearly
     @State private var hasSwipedPlans = false
-    @AppStorage(PlusBusArt.storageKey) private var busArt = PlusBusArt.side
 
     /// How far the plan cards rise into the hero.
     private static let cardsOverlap: CGFloat = 104
@@ -26,8 +25,8 @@ struct PlusPaywallView: View {
     private static let cardPeek: CGFloat = 36
     /// The floating lockup and close button, below the status bar.
     private static let barHeight: CGFloat = 52
-    /// Scrolled content is clear at the status bar and whole just under the bar.
-    private static let fadeHeight: CGFloat = barHeight + 24
+    /// The status bar's fade, eased in over the first points of scrolling.
+    private static let fadeHeight: CGFloat = 64
 
     var body: some View {
         ZStack {
@@ -85,11 +84,10 @@ struct PlusPaywallView: View {
         .scrollPosition($position)
         .scrollIndicators(.hidden)
         .ignoresSafeArea(edges: .top)
-        // the hero meets the top edge whole; the rest dissolves under the bar
-        .topFade(Self.fadeHeight, below: Self.fadeHeight, strength: fade)
+        // the hero meets the top edge whole; scrolled content dissolves under the status bar
+        .topFade(Self.fadeHeight, strength: fade)
         .onScrollGeometryChange(for: Double.self) { geometry in
-            let past = geometry.contentOffset.y + geometry.contentInsets.top - titleUnderBar
-            return min(max(past / Self.fadeHeight + 1, 0), 1)
+            min(max((geometry.contentOffset.y + geometry.contentInsets.top) / Self.fadeHeight, 0), 1)
         } action: { _, strength in
             fade = strength
         }
@@ -183,11 +181,11 @@ struct PlusPaywallView: View {
 
     private var maker: some View {
         VStack(alignment: .leading, spacing: 0) {
-            busArt.image
+            PlusBusArt.side.image
                 .resizable()
                 .scaledToFit()
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, busArt == .side ? DS.Space.xl : 0)
+                .padding(.horizontal, DS.Space.xl)
             VStack(alignment: .leading, spacing: 0) {
                 Text("For Cluj. From Cluj.")
                     .font(.subheadline.weight(.heavy))
@@ -305,8 +303,8 @@ private struct GiftChipLabelStyle: LabelStyle {
     }
 }
 
-/// The Busu+ lockup and the close button, glass floating over the hero and,
-/// once the page scrolls, over its top fade.
+/// The Busu+ lockup and the close button, glass floating over the hero and
+/// the page scrolling under them.
 private struct PlusTopBar: View {
     let isCovered: Bool
     let giftEndsAt: Date?
