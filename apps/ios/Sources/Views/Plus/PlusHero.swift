@@ -28,40 +28,46 @@ enum PlusHeroSlide: Int, CaseIterable, Identifiable {
     }
 }
 
-/// The paywall's hero: the slides advance every few seconds, always forward,
-/// wait while a finger is on them, and stay put with Reduce Motion.
+/// The paywall's hero: the slides glide forward every few seconds, follow a
+/// finger, wait while it's on them, and stay put with Reduce Motion.
 ///
-/// The strip is the four slides repeated a few hundred times, starting in the
-/// middle, so going round is just the next page: no copies to swap, no jumps.
-/// Moves are by offset, so they never wait on a lazy page being built.
+/// Every page is built up front and its art drawn once into a bitmap, so a
+/// glide only moves pictures. The strip ends in a copy of the opposite end;
+/// landing on a copy hops, unseen, to its twin, so it goes round forever.
 struct PlusHeroCarousel: View {
     /// The art is drawn on a 440 pt wide canvas and scaled to the screen.
     let scale: CGFloat
-    @State private var position = ScrollPosition(id: Self.firstPage)
-    @State private var page = Self.firstPage
+    let fold: PlusFold
+    @State private var position = ScrollPosition()
+    @State private var page = 1
     @State private var pageWidth: CGFloat = 0
     @State private var isTouched = false
+    @State private var flatArt: [PlusHeroSlide: Image] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 31
-    @ScaledMetric(relativeTo: .body) private var lineSize: CGFloat = 17
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.locale) private var locale
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private static let dwell = Duration.seconds(5)
+    private static let dwell = Duration.seconds(7)
+    private static let glide = Animation.smooth(duration: 0.7)
     private static let slides = PlusHeroSlide.allCases
-    /// About an hour of advancing either way, and offsets small enough to stay sharp.
-    private static let pages = 0 ..< slides.count * 200
-    private static let firstPage = pages.count / 2
+    /// The last slide, the slides, the first slide.
+    private static let strip = [slides[slides.count - 1]] + slides + [slides[0]]
 
     private var slide: PlusHeroSlide {
-        Self.slides[page % Self.slides.count]
+        Self.strip[page]
     }
 
     var body: some View {
-        VStack(spacing: DS.Space.m) {
+        VStack(spacing: fold.dotsGap) {
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 0) {
-                    ForEach(Self.pages, id: \.self) { index in
-                        slideView(Self.slides[index % Self.slides.count])
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(Self.strip.indices, id: \.self) { index in
+                        let slide = Self.strip[index]
+                        PlusHeroPage(slide: slide, art: flatArt[slide], scale: scale, fold: fold)
                             .containerRelativeFrame(.horizontal)
+                            .accessibilityHidden(index == 0 || index == Self.strip.count - 1)
                     }
                 }
                 .scrollTargetLayout()
@@ -77,38 +83,23 @@ struct PlusHeroCarousel: View {
                 return width > 0 ? Int((geometry.contentOffset.x / width).rounded()) : nil
             } action: { _, current in
                 if let current {
-                    page = current
+                    page = min(max(current, 0), Self.strip.count - 1)
                 }
             }
+            // opens on the first slide, past the copy at the start
+            .onAppear { position.scrollTo(id: 1, anchor: .leading) }
             .onScrollPhaseChange { _, phase in
                 isTouched = phase == .tracking || phase == .interacting || phase == .decelerating
+                if phase == .idle {
+                    hopOffCopy()
+                }
             }
             dots
         }
         .task(id: isTouched) { await advance() }
-    }
-
-    private func slideView(_ slide: PlusHeroSlide) -> some View {
-        VStack(spacing: 0) {
-            PlusHeroArt(slide: slide)
-                .frame(width: PlusHeroArt.size.width, height: PlusHeroArt.size.height)
-                .scaleEffect(scale, anchor: .top)
-                .frame(height: PlusHeroArt.size.height * scale, alignment: .top)
-                .accessibilityHidden(true)
-            Text(slide.title)
-                .font(.system(size: titleSize, weight: .black))
-                .foregroundStyle(.white)
-                .padding(.top, 20)
-                .padding(.horizontal, DS.Space.xl)
-                .accessibilityAddTraits(.isHeader)
-            Text(slide.line)
-                .font(.system(size: lineSize, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.84))
-                .frame(minHeight: 44, alignment: .top)
-                .padding(.top, 6)
-                .padding(.horizontal, 40)
+        .task(id: FlatArtKey(scale: scale, colorScheme: colorScheme, locale: locale, dynamicTypeSize: dynamicTypeSize)) {
+            await flatten()
         }
-        .multilineTextAlignment(.center)
     }
 
     private var dots: some View {
@@ -127,12 +118,95 @@ struct PlusHeroCarousel: View {
         guard !isTouched, !reduceMotion else { return }
         while !Task.isCancelled {
             try? await Task.sleep(for: Self.dwell)
-            guard !Task.isCancelled, !isTouched, pageWidth > 0, page + 1 < Self.pages.upperBound else { return }
-            withAnimation(.smooth(duration: 0.6)) {
+            guard !Task.isCancelled, !isTouched, pageWidth > 0, page + 1 < Self.strip.count else { return }
+            withAnimation(Self.glide) {
                 position.scrollTo(x: CGFloat(page + 1) * pageWidth)
             }
         }
     }
+
+    /// On a copy at either end, jumps to the twin it shows.
+    private func hopOffCopy() {
+        let twin = switch page {
+        case 0: Self.strip.count - 2
+        case Self.strip.count - 1: 1
+        default: page
+        }
+        guard twin != page, pageWidth > 0 else { return }
+        var unanimated = Transaction()
+        unanimated.disablesAnimations = true
+        withTransaction(unanimated) {
+            position.scrollTo(x: CGFloat(twin) * pageWidth)
+        }
+    }
+
+    /// Draws each slide's art once into a bitmap, so a glide moves pictures
+    /// instead of redrawing the art's shadows, masks and clips on every frame.
+    private func flatten() async {
+        flatArt = [:]
+        // after the paywall has slid up, one slide at a time
+        try? await Task.sleep(for: .milliseconds(400))
+        for slide in Self.slides {
+            guard !Task.isCancelled else { return }
+            let renderer = ImageRenderer(content: PlusHeroArt(slide: slide)
+                .frame(width: PlusHeroArt.size.width, height: PlusHeroArt.size.height)
+                .fontDesign(.rounded)
+                .environment(\.colorScheme, colorScheme)
+                .environment(\.locale, locale)
+                .environment(\.dynamicTypeSize, dynamicTypeSize))
+            renderer.scale = displayScale * scale
+            flatArt[slide] = renderer.uiImage.map { Image(uiImage: $0) }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+}
+
+/// One slide: the art, its title and its line.
+private struct PlusHeroPage: View {
+    let slide: PlusHeroSlide
+    /// The art drawn flat, once it's ready.
+    let art: Image?
+    let scale: CGFloat
+    let fold: PlusFold
+    @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 31
+    @ScaledMetric(relativeTo: .body) private var lineSize: CGFloat = 17
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Group {
+                if let art {
+                    art.resizable()
+                } else {
+                    PlusHeroArt(slide: slide)
+                        .frame(width: PlusHeroArt.size.width, height: PlusHeroArt.size.height)
+                        .scaleEffect(scale, anchor: .top)
+                }
+            }
+            .frame(width: PlusHeroArt.size.width * scale, height: PlusHeroArt.size.height * scale, alignment: .top)
+            .accessibilityHidden(true)
+            Text(slide.title)
+                .font(.system(size: titleSize, weight: .black))
+                .foregroundStyle(.white)
+                .padding(.top, fold.titleGap)
+                .padding(.horizontal, DS.Space.xl)
+                .accessibilityAddTraits(.isHeader)
+            Text(slide.line)
+                .font(.system(size: lineSize, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.84))
+                .frame(minHeight: 44, alignment: .top)
+                .padding(.top, fold.lineGap)
+                .padding(.horizontal, 40)
+        }
+        .multilineTextAlignment(.center)
+    }
+}
+
+/// What the flat art depends on: drawn again when any of it changes.
+private struct FlatArtKey: Equatable {
+    let scale: CGFloat
+    let colorScheme: ColorScheme
+    let locale: Locale
+    let dynamicTypeSize: DynamicTypeSize
 }
 
 // MARK: - Art
@@ -222,7 +296,6 @@ struct PlusHeroArt: View {
             )
             .frame(width: 408)
             .background(PlusHeroSamples.activityFill)
-            .background(.ultraThinMaterial)
             .clipShape(.rect(cornerRadius: 24, style: .continuous))
             .shadow(color: .black.opacity(0.24), radius: 12, y: 12)
             .padding(.top, 150)
@@ -335,7 +408,9 @@ enum PlusHeroSamples {
         .init(arrivesAt: UnixTime(.now.addingTimeInterval(4 * 60 + 20)), atStation: false, updatedAt: UnixTime(.now))
     }
 
-    /// The lock screen's banner glass, tinted like the system's.
+    /// The lock screen's banner glass, tinted like the system's. A tint without
+    /// the blur: the wallpaper behind it is a soft gradient, and the hero
+    /// flattens its art into a bitmap, which can't hold a material.
     static let activityFill = Color(UIColor {
         $0.userInterfaceStyle == .dark
             ? UIColor(red: 28 / 255, green: 28 / 255, blue: 30 / 255, alpha: 0.72)

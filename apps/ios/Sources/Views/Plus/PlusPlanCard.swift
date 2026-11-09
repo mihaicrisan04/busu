@@ -8,6 +8,7 @@ struct PlusPlanCard: View {
 
     let offer: PlusOffer
     let status: Status
+    var fold = PlusFold()
     let onContinue: () -> Void
 
     @ScaledMetric(relativeTo: .caption) private var badgeSize: CGFloat = 13
@@ -26,14 +27,15 @@ struct PlusPlanCard: View {
             summary
             if let tickets = offer.ticketsPerMonth {
                 PlusTicketRow(count: tickets, layout: ticketLayout)
-                    .padding(.top, 10)
+                    .padding(.top, fold.ticketsGap)
             }
             continueButton
-                .padding(.top, 20)
+                .padding(.top, fold.continueGap)
             perks
-                .padding(.top, 18)
+                .padding(.top, fold.perksGap)
         }
-        .padding(20)
+        .padding(.horizontal, 20)
+        .padding(.vertical, fold.cardVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .topTrailing) {
             if isGold {

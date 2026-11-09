@@ -12,7 +12,11 @@ struct PlusPaywallView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
     @State private var width: CGFloat = 390
+    @State private var screenHeight: CGFloat = 0
     @State private var topInset: CGFloat = 0
+    @State private var roomyHero: CGFloat = 0
+    @State private var roomyCard: CGFloat = 0
+    @State private var fold = PlusFold()
     @State private var isCovered = false
     @State private var fade: Double = 0
     @State private var position = ScrollPosition(edge: .top)
@@ -43,6 +47,12 @@ struct PlusPaywallView: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom
+        } action: {
+            screenHeight = $0
+            refold()
+        }
         .onAppear {
             model.appeared()
             if case .thanks = model.phase {
@@ -106,20 +116,32 @@ struct PlusPaywallView: View {
     }
 
     private var hero: some View {
-        PlusHeroCarousel(scale: heroScale)
-            .padding(.bottom, 128)
+        PlusHeroCarousel(scale: heroScale * fold.artScale, fold: fold)
+            .padding(.bottom, fold.heroBottom)
             .background(PlusPalette.hero)
+            .onGeometryChange(for: CGFloat.self) { [fold, artHeight] in
+                $0.size.height + fold.heroSaving(artHeight: artHeight) - Self.cardsOverlap
+            } action: {
+                roomyHero = $0
+                refold()
+            }
     }
 
     private var plans: some View {
         ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: DS.Space.m) {
                 ForEach(model.offers) { offer in
-                    PlusPlanCard(offer: offer, status: status(of: offer.plan)) {
+                    PlusPlanCard(offer: offer, status: status(of: offer.plan), fold: fold) {
                         Task { await model.purchase(offer.plan) }
                     }
                     .frame(width: max(width - 20 - DS.Space.m - Self.cardPeek, 280))
                     .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { [fold] in $0.size.height + fold.cardSaving } action: { height in
+                        if offer.plan == .yearly {
+                            roomyCard = height
+                            refold()
+                        }
+                    }
                 }
             }
             .scrollTargetLayout()
@@ -250,7 +272,24 @@ struct PlusPaywallView: View {
 
     /// The scroll offset at which the slide's title reaches the bar.
     private var titleUnderBar: CGFloat {
-        heroScale * PlusHeroArt.size.height - topInset - Self.barHeight
+        artHeight * fold.artScale - topInset - Self.barHeight
+    }
+
+    /// The art's height before any squeeze.
+    private var artHeight: CGFloat {
+        heroScale * PlusHeroArt.size.height
+    }
+
+    /// Tightens the first screen until the yearly card fits above the fold.
+    private func refold() {
+        guard screenHeight > 0, roomyHero > 0, roomyCard > 0 else { return }
+        let fitting = PlusFold.fitting(
+            screen: screenHeight, roomyHero: roomyHero, roomyCard: roomyCard, artHeight: artHeight
+        )
+        // a third of a point is rounding, not a new layout
+        if abs(fitting.squeeze - fold.squeeze) > 0.01 {
+            fold = fitting
+        }
     }
 
     private func status(of plan: PlusPlan) -> PlusPlanCard.Status {
