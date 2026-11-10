@@ -1,6 +1,6 @@
 # apps/composer — AGENTS.md
 
-Playwright WebKit image composer. `src/store`: App Store and Google Play screenshots and promo art (`slides.ts`, `promo.ts`). `src/social`: social posts from manifests in `src/social/posts` (`busu-social-design` skill for layouts and QA, `busu-social-content` for what to post). Colours come from the landing `@theme` tokens, so they can't drift from the site; type is SF Pro Rounded (the site itself is set in Intern).
+Playwright WebKit image composer. `src/store`: App Store and Google Play screenshots and promo art (`slides.ts`, `promo.ts`). `src/social`: social posts from manifests in `src/social/posts` (`busu-social-design` skill for layouts and QA, `busu-social-content` for what to post). Colours come from the landing `@theme` tokens, so they can't drift from the site; type is SF Pro Rounded (the site falls back to Intern off Apple devices).
 
 ## Verify
 

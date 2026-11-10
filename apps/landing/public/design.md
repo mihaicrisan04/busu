@@ -111,11 +111,12 @@ supporting artwork, not the current app icon.
 
 - Rounded-first, and **bold rounded is encouraged** for emphasis: badges,
   numbers, headers.
-- iOS: **SF Pro Rounded**, the system rounded face.
-- Android and web: **Intern** (OFL), a rounded variable cut of Inter that
-  sits very close to SF Pro Rounded. Self-hosted on the web
-  (`apps/landing/public/fonts`) and first in the stack on every device, with
-  `ui-rounded` as the fallback. The Android app bundles it.
+- Apple devices: **SF Pro Rounded**, the system rounded face, in the iOS app
+  and on the web (`ui-rounded`).
+- Everywhere else: **Intern** (OFL), a rounded variable cut of Inter that sits
+  very close to SF Pro Rounded. The Android app bundles it; the web self-hosts
+  it (`apps/landing/public/fonts`) right after `ui-rounded` in the stack, so
+  Apple devices never download it.
 - Store and social art (`apps/composer`) is set in SF Pro Rounded.
 - Non-rounded is an opt-out exception for dense secondary text, never a habit.
 - Tabular/monospaced digits for any column of times.
