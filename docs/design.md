@@ -109,11 +109,14 @@ supporting artwork, not the current app icon.
 
 ## Typography
 
-- Rounded-first: SF Pro Rounded / `ui-rounded` stack, **bold rounded is
-  encouraged** for emphasis — badges, numbers, headers.
-- Off Apple platforms the rounded face is **Nunito**: bundled in the Android
-  app, self-hosted on the web (`apps/landing/public/fonts`) right after
-  `ui-rounded` in the stack, so Apple devices never download it.
+- Rounded-first, and **bold rounded is encouraged** for emphasis: badges,
+  numbers, headers.
+- iOS: **SF Pro Rounded**, the system rounded face.
+- Android and web: **Intern** (OFL), a rounded variable cut of Inter that
+  sits very close to SF Pro Rounded. Self-hosted on the web
+  (`apps/landing/public/fonts`) and first in the stack on every device, with
+  `ui-rounded` as the fallback. The Android app bundles it.
+- Store and social art (`apps/composer`) is set in SF Pro Rounded.
 - Non-rounded is an opt-out exception for dense secondary text, never a habit.
 - Tabular/monospaced digits for any column of times.
 - Big numbers first: countdowns and line numbers are the loudest thing on a
