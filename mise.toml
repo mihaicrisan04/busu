@@ -166,12 +166,17 @@ xcodebuild -project Busu.xcodeproj -scheme Busu \
 '''
 
 [tasks."ios:run"]
-description = "Build, install and launch on the first available iPhone simulator"
+description = "Build, install and launch on this project's simulator (busu-dev, or $BUSU_SIMULATOR)"
 dir = "{{config_root}}/apps/ios"
-run = """
+run = '''
 set -eo pipefail
 xcodegen generate --quiet
-UDID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {gsub(/ /, "", $2); print $2; exit}')
+SIM="${BUSU_SIMULATOR:-busu-dev}"
+UDID=$(xcrun simctl list devices available | sed -nE "s/^ *$SIM \(([-0-9A-F]+)\).*/\1/p" | head -1)
+if [ -z "$UDID" ]; then
+  TYPE=$(xcrun simctl list devicetypes | sed -nE 's/^iPhone ([0-9]+) \((.*)\)$/\1 \2/p' | sort -n | tail -1 | cut -d' ' -f2)
+  UDID=$(xcrun simctl create "$SIM" "$TYPE")
+fi
 xcrun simctl boot "$UDID" 2>/dev/null || true
 open -a Simulator
 xcodebuild -project Busu.xcodeproj -scheme Busu \
@@ -179,7 +184,7 @@ xcodebuild -project Busu.xcodeproj -scheme Busu \
   -derivedDataPath .build BUSU_GIT_SHA="$(git rev-parse --short HEAD)" build | xcbeautify --quieter
 xcrun simctl install "$UDID" .build/Build/Products/Debug-iphonesimulator/Busu.app
 xcrun simctl launch "$UDID" com.mihaicrisan.busucluj.dev
-"""
+'''
 
 [tasks."ios:device"]
 description = "Build, install and launch on the paired iPhone (override with DEVICE=<udid>)"
