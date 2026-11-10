@@ -19,16 +19,20 @@ import androidx.compose.ui.text.font.FontWeight
 import com.mihaicrisan.busucluj.R
 
 /**
- * Nunito — the rounded voice, bold included. Mirrors iOS's app-wide SF Rounded.
+ * Intern — the rounded voice, bold included: a rounded cut of Inter, the closest
+ * match to iOS's app-wide SF Rounded.
  * Small captions opt out to the platform font (see [BusuTypography]).
  */
-val Nunito = FontFamily(
-    Font(R.font.nunito_regular, FontWeight.Normal),
-    Font(R.font.nunito_medium, FontWeight.Medium),
-    Font(R.font.nunito_semibold, FontWeight.SemiBold),
-    Font(R.font.nunito_bold, FontWeight.Bold),
-    Font(R.font.nunito_extrabold, FontWeight.ExtraBold),
+val Intern = FontFamily(
+    Font(R.font.intern_regular, FontWeight.Normal),
+    Font(R.font.intern_medium, FontWeight.Medium),
+    Font(R.font.intern_semibold, FontWeight.SemiBold),
+    Font(R.font.intern_bold, FontWeight.Bold),
+    Font(R.font.intern_extrabold, FontWeight.ExtraBold),
 )
+
+/** Intern's digits are proportional; numbers that line up in columns turn this on. */
+const val TabularDigits = "tnum"
 
 /**
  * Rounded everywhere except the two smallest label/body roles, which stay on the
@@ -38,19 +42,19 @@ private val BusuTypography: Typography
     get() {
         val base = Typography()
         return Typography(
-            displayLarge = base.displayLarge.copy(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold),
-            displayMedium = base.displayMedium.copy(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold),
-            displaySmall = base.displaySmall.copy(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold),
-            headlineLarge = base.headlineLarge.copy(fontFamily = Nunito, fontWeight = FontWeight.Bold),
-            headlineMedium = base.headlineMedium.copy(fontFamily = Nunito, fontWeight = FontWeight.Bold),
-            headlineSmall = base.headlineSmall.copy(fontFamily = Nunito, fontWeight = FontWeight.Bold),
-            titleLarge = base.titleLarge.copy(fontFamily = Nunito, fontWeight = FontWeight.Bold),
-            titleMedium = base.titleMedium.copy(fontFamily = Nunito, fontWeight = FontWeight.SemiBold),
-            titleSmall = base.titleSmall.copy(fontFamily = Nunito, fontWeight = FontWeight.SemiBold),
-            bodyLarge = base.bodyLarge.copy(fontFamily = Nunito),
-            bodyMedium = base.bodyMedium.copy(fontFamily = Nunito),
-            labelLarge = base.labelLarge.copy(fontFamily = Nunito, fontWeight = FontWeight.SemiBold),
-            labelMedium = base.labelMedium.copy(fontFamily = Nunito, fontWeight = FontWeight.Medium),
+            displayLarge = base.displayLarge.copy(fontFamily = Intern, fontWeight = FontWeight.ExtraBold),
+            displayMedium = base.displayMedium.copy(fontFamily = Intern, fontWeight = FontWeight.ExtraBold),
+            displaySmall = base.displaySmall.copy(fontFamily = Intern, fontWeight = FontWeight.ExtraBold),
+            headlineLarge = base.headlineLarge.copy(fontFamily = Intern, fontWeight = FontWeight.Bold),
+            headlineMedium = base.headlineMedium.copy(fontFamily = Intern, fontWeight = FontWeight.Bold),
+            headlineSmall = base.headlineSmall.copy(fontFamily = Intern, fontWeight = FontWeight.Bold),
+            titleLarge = base.titleLarge.copy(fontFamily = Intern, fontWeight = FontWeight.Bold),
+            titleMedium = base.titleMedium.copy(fontFamily = Intern, fontWeight = FontWeight.SemiBold),
+            titleSmall = base.titleSmall.copy(fontFamily = Intern, fontWeight = FontWeight.SemiBold),
+            bodyLarge = base.bodyLarge.copy(fontFamily = Intern),
+            bodyMedium = base.bodyMedium.copy(fontFamily = Intern),
+            labelLarge = base.labelLarge.copy(fontFamily = Intern, fontWeight = FontWeight.SemiBold),
+            labelMedium = base.labelMedium.copy(fontFamily = Intern, fontWeight = FontWeight.Medium),
             bodySmall = base.bodySmall,
             labelSmall = base.labelSmall,
         )

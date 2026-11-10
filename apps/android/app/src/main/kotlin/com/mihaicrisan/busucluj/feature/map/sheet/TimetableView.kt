@@ -70,6 +70,7 @@ import com.mihaicrisan.busucluj.design.RollingNumber
 import com.mihaicrisan.busucluj.design.SegmentedPills
 import com.mihaicrisan.busucluj.design.SkeletonBlock
 import com.mihaicrisan.busucluj.design.SkeletonRow
+import com.mihaicrisan.busucluj.design.TabularDigits
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
 import com.mihaicrisan.busucluj.devtools.rememberShowsHourRail
@@ -78,6 +79,9 @@ import com.mihaicrisan.busucluj.feature.status.NoDeparturesStatus
 import com.mihaicrisan.busucluj.feature.status.NoTimetableStatus
 
 private val HourColumnWidth = 60.dp
+
+/** Fits ten tabular minutes on a row of a compact phone. */
+private val MinuteSpacing = 10.dp
 private val HourRowMinHeight = 46.dp
 private val LegendHeight = 28.dp
 private val DayTabsHeight = 40.dp
@@ -642,7 +646,7 @@ private fun HourRow(
                 .width(HourColumnWidth)
                 .align(Alignment.CenterVertically)
                 .padding(vertical = DS.Space.m),
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = TabularDigits),
             color = color,
             textAlign = TextAlign.Center,
         )
@@ -650,7 +654,7 @@ private fun HourRow(
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = DS.Space.card, vertical = DS.Space.m),
-            horizontalArrangement = Arrangement.spacedBy(DS.Space.m),
+            horizontalArrangement = Arrangement.spacedBy(MinuteSpacing),
             verticalArrangement = Arrangement.spacedBy(DS.Space.xs),
         ) {
             minutes.forEach { departure ->
@@ -678,7 +682,7 @@ private fun MinuteCell(departure: Departure, color: Color, isPast: Boolean, isNe
     ) { minute ->
         Text(
             text = "%02d".format(minute),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = TabularDigits),
             fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.Medium,
             color = if (isNext) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
         )

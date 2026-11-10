@@ -31,7 +31,7 @@ import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
-import com.mihaicrisan.busucluj.design.Nunito
+import com.mihaicrisan.busucluj.design.Intern
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
 
 private val KeyHeight = 52.dp
@@ -119,7 +119,7 @@ private fun DialKey(
         } else {
             Text(
                 text = label.orEmpty(),
-                fontFamily = Nunito,
+                fontFamily = Intern,
                 fontWeight = FontWeight.Medium,
                 fontSize = 26.sp,
             )

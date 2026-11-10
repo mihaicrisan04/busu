@@ -53,7 +53,8 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
 import com.mihaicrisan.busucluj.design.LineNumber
-import com.mihaicrisan.busucluj.design.Nunito
+import com.mihaicrisan.busucluj.design.Intern
+import com.mihaicrisan.busucluj.design.TabularDigits
 import com.mihaicrisan.busucluj.design.PageDots
 import com.mihaicrisan.busucluj.design.RollingNumber
 import com.mihaicrisan.busucluj.design.Skeleton
@@ -331,10 +332,10 @@ private fun LoadingStateRow(
 }
 
 internal val CountdownValueStyle = TextStyle(
-    fontFamily = Nunito,
+    fontFamily = Intern,
     fontWeight = FontWeight.ExtraBold,
     fontSize = 40.sp,
-    fontFeatureSettings = "tnum",
+    fontFeatureSettings = TabularDigits,
 )
 
 @PreviewLightDark

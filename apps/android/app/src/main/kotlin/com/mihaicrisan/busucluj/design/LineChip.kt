@@ -56,7 +56,7 @@ fun LineNumber(
 @Composable
 @ReadOnlyComposable
 fun lineNumberStyle(size: TextUnit = 34.sp): TextStyle =
-    LocalTextStyle.current.merge(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold, fontSize = size)
+    LocalTextStyle.current.merge(fontFamily = Intern, fontWeight = FontWeight.ExtraBold, fontSize = size)
 
 /**
  * Compact inline line identity — mode glyph + line number on a tinted, lit pill. Used
@@ -88,7 +88,7 @@ fun LineChip(
         Text(
             text = shortName,
             color = color,
-            fontFamily = Nunito,
+            fontFamily = Intern,
             fontWeight = FontWeight.ExtraBold,
             fontSize = 15.sp,
             maxLines = 1,
