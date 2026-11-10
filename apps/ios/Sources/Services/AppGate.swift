@@ -28,7 +28,7 @@ final class AppGate {
     }
 
     func check() async {
-        guard !isChecking else { return }
+        guard !isChecking, !E2EFixtures.isOn else { return }
         isChecking = true
         defer { isChecking = false }
         let request = URLRequest(url: Self.currentStatusURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)

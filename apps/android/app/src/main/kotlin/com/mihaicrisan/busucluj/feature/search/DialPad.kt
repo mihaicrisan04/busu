@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -106,6 +107,7 @@ private fun DialKey(
     val haptics = LocalHapticFeedback.current
     Box(
         modifier = modifier
+            .then(if (label != null) Modifier.testTag("search_key_$label") else Modifier)
             .height(KeyHeight)
             .clip(RoundedCornerShape(DS.Radii.badge))
             .clickable {

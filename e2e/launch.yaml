@@ -1,0 +1,13 @@
+# A fresh install gets through onboarding and lands on the map.
+appId: com.mihaicrisan.busucluj.dev
+name: launch
+---
+- startRecording: launch
+- runFlow: subflows/fresh-install.yaml
+- assertVisible:
+    id: map_screen
+- assertVisible:
+    id: tab_schedules
+- assertVisible:
+    id: tab_search
+- stopRecording

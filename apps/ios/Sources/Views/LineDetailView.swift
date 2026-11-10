@@ -116,6 +116,8 @@ struct LineDetailView: View {
             initialDirection: initialDirection
         )
         .fontDesign(.rounded)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("line_detail")
         .task(id: repository.recoveryToken) { await vm.load(selection: selection, repository: repository) }
         // tapping a connecting line drills into its own detail
         .fullScreenCover(item: $connection) { selection in

@@ -84,5 +84,6 @@ struct LineCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Line \(route.shortName), \(route.longName)")
+        .accessibilityIdentifier("line_card_\(route.shortName)")
     }
 }

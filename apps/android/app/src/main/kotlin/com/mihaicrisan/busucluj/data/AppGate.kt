@@ -26,12 +26,14 @@ import java.time.Instant
  * from `status.json` on every start (launch and return to the foreground), when
  * the live status turns offline, and every minute while maintenance is up. An
  * unreachable or unreadable file never blocks the app. Twin of iOS `AppGate`.
+ * With [fetchesStatus] off the file is never read (E2E fixture runs).
  */
 class AppGate(
     private val appVersion: String,
     private val overrides: StateFlow<StateOverride>,
     isOffline: StateFlow<Boolean>,
     private val scope: CoroutineScope,
+    private val fetchesStatus: Boolean = true,
 ) {
     private val fetched = MutableStateFlow<AppGateScreen?>(null)
     private val _isChecking = MutableStateFlow(false)
@@ -71,6 +73,7 @@ class AppGate(
     }
 
     private suspend fun refresh() {
+        if (!fetchesStatus) return
         if (!_isChecking.compareAndSet(expect = false, update = true)) return
         try {
             val body = withContext(Dispatchers.IO) { fetch(statusUrl()) }

@@ -57,6 +57,7 @@ struct ScheduleRouteRow: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel("Line \(route.shortName)")
+            .accessibilityIdentifier("schedule_row_\(route.shortName)")
     }
 
     /// Horizontal inset lives *inside* each page so adjacent pages keep a gutter

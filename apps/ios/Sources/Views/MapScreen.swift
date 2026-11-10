@@ -51,6 +51,7 @@ struct MapScreen: View {
                 onLocationDenied: { showLocationDeniedAlert = true }
             )
             .ignoresSafeArea()
+            .accessibilityIdentifier("map_screen")
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mapVM.mapHeight = $0 }
 
             // settings shares the controls' top inset (8) so they line up

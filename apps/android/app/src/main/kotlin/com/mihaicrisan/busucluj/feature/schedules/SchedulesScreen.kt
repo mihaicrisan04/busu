@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -182,7 +183,7 @@ private fun SchedulesList(
     // headerless like Search: rows dissolve under the status bar instead of
     // collapsing the title into a top app bar
     LazyColumn(
-        modifier = Modifier.fillMaxSize().topFade(Busu.colors.screen),
+        modifier = Modifier.fillMaxSize().testTag("schedules_list").topFade(Busu.colors.screen),
         contentPadding = PaddingValues(
             top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
             bottom = DS.Space.xl,

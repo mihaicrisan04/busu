@@ -22,10 +22,12 @@ struct AppTabView: View {
                 MapScreen(mapVM: mapVM)
                     .tint(.accentColor)
             }
+            .accessibilityIdentifier("tab_map")
             Tab("Schedules", systemImage: "clock.fill", value: AppTab.schedules) {
                 SchedulesView(onShowMap: showOnMap)
                     .tint(.accentColor)
             }
+            .accessibilityIdentifier("tab_schedules")
             // News tab hidden until the feature is developed.
             // Tab("News", systemImage: "newspaper.fill", value: AppTab.news) {
             //     NewsView()
@@ -34,6 +36,7 @@ struct AppTabView: View {
                 SearchView(onShowMap: showOnMap)
                     .tint(.accentColor)
             }
+            .accessibilityIdentifier("tab_search")
         }
         // brand purple for the selected tab only — each tab's content resets to
         // the app accent so the tint doesn't leak into the screens

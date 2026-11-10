@@ -5,6 +5,7 @@ xcbeautify = "latest"
 swiftformat = "latest"
 swiftlint = "latest"
 java = "temurin-21"
+maestro = "cli-2.12.1" # the e2e flows (e2e/); runs on the JDK above
 "github:rorkai/App-Store-Connect-CLI" = { version = "5.17.1", bin = "asc" }
 
 [env]
@@ -15,6 +16,10 @@ ASC_APP_ID = "6826124052"
 ASC_KEY_ID = "FG6L2LRHNA"
 ASC_ISSUER_ID = "dae00558-f2fb-46bd-924c-d0531e89e6d0"
 ASC_KEY_PATH = "{{env.HOME}}/.appstoreconnect/private_keys/AuthKey_FG6L2LRHNA.p8"
+# Maestro stays quiet and local: no usage analytics, no upsell banner, no update check
+MAESTRO_CLI_NO_ANALYTICS = "1"
+MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED = "true"
+MAESTRO_DISABLE_UPDATE_CHECK = "true"
 
 [tasks."android:build"]
 description = "Build the Android app (debug APK, no Android Studio needed)"
@@ -235,6 +240,61 @@ run = "xcode-build-server config -project Busu.xcodeproj -scheme Busu"
 description = "Format and lint Swift sources"
 dir = "{{config_root}}/apps/ios"
 run = ["swiftformat Sources", "swiftlint --fix Sources"]
+
+[tasks."e2e:ios"]
+description = "Maestro smoke flows (e2e/) on the busu-dev simulator (or $BUSU_SIMULATOR), against the bundled fixtures"
+dir = "{{config_root}}/apps/ios"
+run = '''
+set -eo pipefail
+xcodegen generate --quiet
+SIM="${BUSU_SIMULATOR:-busu-dev}"
+UDID=$(xcrun simctl list devices available | sed -nE "s/^ *$SIM \(([-0-9A-F]+)\).*/\1/p" | head -1)
+if [ -z "$UDID" ]; then
+  TYPE=$(xcrun simctl list devicetypes | sed -nE 's/^iPhone ([0-9]+) \((.*)\)$/\1 \2/p' | sort -n | tail -1 | cut -d' ' -f2)
+  UDID=$(xcrun simctl create "$SIM" "$TYPE")
+fi
+xcrun simctl bootstatus "$UDID" -b
+xcodebuild -project Busu.xcodeproj -scheme Busu \
+  -destination "id=$UDID" \
+  -derivedDataPath .build BUSU_GIT_SHA="$(git rev-parse --short HEAD)" build | xcbeautify --quieter
+xcrun simctl install "$UDID" .build/Build/Products/Debug-iphonesimulator/Busu.app
+mise run e2e:flows ios "$UDID"
+'''
+
+[tasks."e2e:android"]
+description = "Maestro smoke flows (e2e/) on the running busu emulator (or $ANDROID_SERIAL), against the bundled fixtures"
+dir = "{{config_root}}/apps/android"
+run = '''
+set -eo pipefail
+ADB="$ANDROID_HOME/platform-tools/adb"
+if [ -z "$ANDROID_SERIAL" ]; then
+  for serial in $("$ADB" devices | awk '/^emulator-.*device$/ { print $1 }'); do
+    [ "$("$ADB" -s "$serial" emu avd name | head -1 | tr -d '\r')" = busu ] && export ANDROID_SERIAL="$serial"
+  done
+fi
+[ -n "$ANDROID_SERIAL" ] || { echo "the busu emulator is not running: mise run android:emulator"; exit 1; }
+./gradlew --console=plain :app:installDebug
+mise run e2e:flows android "$ANDROID_SERIAL"
+'''
+
+[tasks."e2e:flows"]
+description = "Run the flows in e2e/ on one device: <ios|android> <device id>. The report and failure screenshots land in e2e/results/<platform>"
+hide = true
+dir = "{{config_root}}/e2e"
+usage = '''
+arg "<platform>"
+arg "<device>"
+'''
+run = '''
+set -eo pipefail
+OUT="results/$usage_platform"
+flows() {
+  rm -rf "$OUT"
+  maestro --device "$usage_device" test --format junit --output "$OUT/report.xml" --test-output-dir "$OUT" .
+}
+# CI gives a failed run one more go, and says so: a flow that needs it twice in a week gets fixed or deleted
+flows || { [ -n "$CI" ] || exit 1; echo "::warning title=e2e $usage_platform::the flows failed once and are running again"; flows; }
+'''
 
 [tasks."worktree:setup"]
 description = "Make a fresh git worktree productive: deps, xcodeproj, env files, Android local.properties, the Vercel link and the assets media link"

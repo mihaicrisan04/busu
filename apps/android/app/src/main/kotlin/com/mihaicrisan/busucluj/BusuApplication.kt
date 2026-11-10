@@ -9,8 +9,8 @@ import com.mihaicrisan.busucluj.notifications.NotificationService
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 
 class BusuApplication : Application() {
-    lateinit var graph: AppGraph
-        private set
+    /** Built on first use, after [MainActivity] has read its launch intent. */
+    val graph: AppGraph by lazy { AppGraph(this) }
 
     override fun onCreate() {
         super.onCreate()
@@ -22,7 +22,6 @@ class BusuApplication : Application() {
         Telemetry.start(this)
         DebugOverrides.install(this)
         WhatsNewStore.install(this)
-        graph = AppGraph(this)
         NotificationService.resync(this)
     }
 }

@@ -62,9 +62,9 @@ final class TransitDataRepository: ObservableObject {
 
     init(
         container: ModelContainer,
-        reader: ConvexReading = ConvexService.shared,
-        socketState: AnyPublisher<WebSocketState?, Never> = ConvexService.shared.socketState.eraseToAnyPublisher(),
-        networkPath: AnyPublisher<Bool?, Never> = NetworkPath.shared.isSatisfied.eraseToAnyPublisher(),
+        reader: ConvexReading = AppBackend.current,
+        socketState: AnyPublisher<WebSocketState?, Never> = AppBackend.current.socketState.eraseToAnyPublisher(),
+        networkPath: AnyPublisher<Bool?, Never> = AppBackend.networkPath,
         socketGrace: Duration = .seconds(10),
         networkGrace: Duration = .seconds(2),
         capture: @escaping (Error, String) -> Void = Telemetry.report
@@ -203,8 +203,8 @@ final class TransitDataRepository: ObservableObject {
             var resubscribe = Resubscribe()
             while !Task.isCancelled {
                 do {
-                    for try await update in ConvexService.shared.client
-                        .subscribe(to: "queries:liveVehicles", yielding: [Vehicle].self)
+                    for try await update in AppBackend.current
+                        .subscribe(to: "queries:liveVehicles", with: [:], yielding: [Vehicle].self)
                         .values {
                         vehicles = update
                         if firstVehicleTickAt == nil {

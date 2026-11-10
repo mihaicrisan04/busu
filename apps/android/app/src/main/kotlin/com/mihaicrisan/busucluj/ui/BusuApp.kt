@@ -22,10 +22,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -49,6 +52,7 @@ import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun BusuApp(graph: AppGraph) {
     val settings = rememberUserSettings()
@@ -86,8 +90,14 @@ fun BusuApp(graph: AppGraph) {
 
     val greenOnFridays by settings.greenOnFridays.collectAsStateWithLifecycle(true)
     BusuTheme(darkTheme = darkTheme, tone = rememberBrandTone(greenOnFridays)) {
-        // hidden from TalkBack while the app gate covers it
-        Box(Modifier.fillMaxSize().then(if (gate != null) Modifier.clearAndSetSemantics {} else Modifier)) {
+        // hidden from TalkBack while the app gate covers it; test tags inside read as
+        // resource ids, which is how the Maestro flows in e2e/ find them
+        Box(
+            Modifier
+                .fillMaxSize()
+                .semantics { testTagsAsResourceId = true }
+                .then(if (gate != null) Modifier.clearAndSetSemantics {} else Modifier),
+        ) {
             AppTabHost(
                 graph = graph,
                 onOpenSettings = { showSettings = true },

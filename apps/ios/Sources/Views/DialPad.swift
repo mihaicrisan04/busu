@@ -18,8 +18,8 @@ struct DialPad: View {
         VStack(spacing: gap) {
             if !letterKeys.isEmpty {
                 HStack(spacing: gap) {
-                    ForEach(letterKeys, id: \.self) { key in
-                        DialKey(label: key) { onKey(key) }
+                    ForEach(letterKeys, id: \.self) { letter in
+                        key(letter)
                     }
                 }
             }
@@ -41,7 +41,12 @@ struct DialPad: View {
     }
 
     private func digit(_ d: Int) -> some View {
-        DialKey(label: "\(d)") { onKey("\(d)") }
+        key("\(d)")
+    }
+
+    private func key(_ character: String) -> some View {
+        DialKey(label: character) { onKey(character) }
+            .accessibilityIdentifier("search_key_\(character)")
     }
 }
 

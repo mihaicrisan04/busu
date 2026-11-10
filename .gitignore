@@ -34,6 +34,7 @@ GoogleService-Info.plist
 # build output
 .astro/
 .vercel/
+e2e/results/
 
 # media lives in iCloud Drive ("Busu Media"); assets is a symlink to it, see docs/media.md
 /assets

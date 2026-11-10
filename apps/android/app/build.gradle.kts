@@ -33,6 +33,9 @@ val appLocales: List<String> = Regex("""android:name="([^"]+)"""")
     .toList()
     .also { check(it.isNotEmpty()) { "no locales parsed from locales_config.xml" } }
 
+// the backend the debug app answers from in an E2E fixture launch (devtools/E2EFixtures.kt)
+val e2eFixtures = rootProject.file("../../e2e/fixtures")
+
 if (mapboxToken.isBlank()) {
     logger.warn("MAPBOX_ACCESS_TOKEN missing (local.properties or env): debug builds will show a blank map")
 }
@@ -108,6 +111,8 @@ android {
         }
     }
 
+    sourceSets["debug"].assets.srcDir(e2eFixtures)
+
     // library translations beyond the app's own languages are dead weight
     androidResources {
         localeFilters += appLocales
@@ -148,6 +153,9 @@ val checkReleaseMapboxToken by tasks.registering {
 }
 
 tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseMapboxToken) }
+
+// the fixture contract test reads the file itself, so a new recording reruns it
+tasks.withType<Test>().configureEach { inputs.dir(e2eFixtures) }
 
 dependencies {
     implementation(platform(libs.compose.bom))

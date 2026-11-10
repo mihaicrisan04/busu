@@ -22,11 +22,10 @@ final class StopArrivalsModel: ObservableObject {
     func subscribe(stopId: Int) async {
         live = []
         received = false
-        let convex = ConvexService.shared.client
         var resubscribe = Resubscribe()
         while !Task.isCancelled {
             do {
-                for try await update in convex
+                for try await update in AppBackend.current
                     .subscribe(
                         to: "queries:stopArrivals",
                         with: ["stopId": Double(stopId)],

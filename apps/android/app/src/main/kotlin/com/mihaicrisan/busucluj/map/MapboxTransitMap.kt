@@ -61,6 +61,7 @@ import com.mapbox.maps.plugin.viewport.data.FollowPuckViewportStateOptions
 import com.mapbox.maps.viewannotation.annotationAnchor
 import com.mapbox.maps.viewannotation.geometry
 import com.mapbox.maps.viewannotation.viewAnnotationOptions
+import com.mihaicrisan.busucluj.BuildConfig
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
@@ -159,6 +160,9 @@ fun MapboxTransitMap(
     onCameraIdle: () -> Unit = {},
     onUserFix: (Coordinate) -> Unit = {},
 ) {
+    // Mapbox throws when it draws without a token: a debug build that has none
+    // (a fresh worktree, CI) keeps running on an empty map
+    if (BuildConfig.MAPBOX_ACCESS_TOKEN.isBlank()) return
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
     val darkTheme = DotStyle.isDark

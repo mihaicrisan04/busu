@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -151,9 +152,9 @@ fun AppTabHost(
                         tonalElevation = 0.dp,
                         modifier = Modifier.onSizeChanged { navBarHeight = with(density) { it.height.toDp() } },
                     ) {
-                        TabItem(AppTab.Map, AppIcons.Map, R.string.tab_map, tab) { tab = it }
-                        TabItem(AppTab.Schedules, BusuIcons.Clock, R.string.tab_schedules, tab) { tab = it }
-                        TabItem(AppTab.Search, BusuIcons.Search, R.string.tab_search, tab) { tab = it }
+                        TabItem(AppTab.Map, AppIcons.Map, R.string.tab_map, "tab_map", tab) { tab = it }
+                        TabItem(AppTab.Schedules, BusuIcons.Clock, R.string.tab_schedules, "tab_schedules", tab) { tab = it }
+                        TabItem(AppTab.Search, BusuIcons.Search, R.string.tab_search, "tab_search", tab) { tab = it }
                     }
                 }
             },
@@ -235,7 +236,7 @@ private fun MapTab(
     LaunchedEffect(routeSheetUp) { latestRouteSheetUpChange(routeSheetUp) }
     DisposableEffect(Unit) { onDispose { latestRouteSheetUpChange(false) } }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().testTag("map_screen")) {
         MapScreen(
             viewModel = viewModel,
             isCovered = isCovered || whatsNew != null,
@@ -366,6 +367,7 @@ private fun RowScope.TabItem(
     tab: AppTab,
     icon: ImageVector,
     @StringRes label: Int,
+    testTag: String,
     selected: AppTab,
     onSelect: (AppTab) -> Unit,
 ) {
@@ -374,6 +376,7 @@ private fun RowScope.TabItem(
         onClick = { onSelect(tab) },
         icon = { Icon(icon, contentDescription = null) },
         label = { Text(stringResource(label)) },
+        modifier = Modifier.testTag(testTag),
         // the selected tab in the brand purple, not Material's stock lavender
         colors = NavigationBarItemDefaults.colors(
             selectedIconColor = MaterialTheme.colorScheme.primary,

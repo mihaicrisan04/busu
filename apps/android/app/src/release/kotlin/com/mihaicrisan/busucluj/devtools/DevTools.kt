@@ -1,6 +1,7 @@
 package com.mihaicrisan.busucluj.devtools
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -13,6 +14,7 @@ import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewDemo
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewFeed
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewTuning
 import com.mihaicrisan.busucluj.map.cluster.VehicleClusterEngine
+import dev.convex.android.ConvexClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -22,6 +24,17 @@ object DebugOverrides {
 
     @Suppress("UNUSED_PARAMETER")
     fun install(context: Context) = Unit
+}
+
+/** Release builds have no fixture mode: every launch runs on the real backend. */
+object E2EFixtures {
+    const val isOn = false
+
+    @Suppress("UNUSED_PARAMETER")
+    fun readLaunch(intent: Intent) = Unit
+
+    @Suppress("UNUSED_PARAMETER")
+    fun convexClient(context: Context): ConvexClient? = null
 }
 
 @Suppress("UNUSED_PARAMETER", "UnusedReceiverParameter")

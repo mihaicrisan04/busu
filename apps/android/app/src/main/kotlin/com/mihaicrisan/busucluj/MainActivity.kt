@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.mihaicrisan.busucluj.devtools.E2EFixtures
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.notifications.NotificationService
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
@@ -16,6 +17,8 @@ class MainActivity : AppCompatActivity() {
     private val graph get() = (application as BusuApplication).graph
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // before anything touches the graph, which is built for the mode this launch asks for
+        E2EFixtures.readLaunch(intent)
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

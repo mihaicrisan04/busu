@@ -13,11 +13,10 @@ extension ConvexReading {
     }
 }
 
-final class ConvexService: ConvexReading {
+final class ConvexService: Backend {
     static let shared = ConvexService()
-    let client: ConvexClient
-    /// Latest WebSocket state — the client only publishes changes, so this keeps
-    /// the last one for late subscribers. Nil until the first connect attempt.
+    private let client: ConvexClient
+    /// The client only publishes changes, so this keeps the last one for late subscribers.
     let socketState = CurrentValueSubject<WebSocketState?, Never>(nil)
 
     private var heartbeatTask: Task<Void, Never>?
@@ -41,6 +40,14 @@ final class ConvexService: ConvexReading {
     }
 
     private let inFlight = InFlightCalls()
+
+    func subscribe<T: Decodable>(
+        to name: String,
+        with args: [String: ConvexEncodable?],
+        yielding output: T.Type
+    ) -> AnyPublisher<T, ClientError> {
+        client.subscribe(to: name, with: args, yielding: output)
+    }
 
     static func callKey<T>(_ name: String, _ args: [String: ConvexEncodable?], _: T.Type) -> String {
         let encoded = args.keys.sorted().map { key in

@@ -1,0 +1,19 @@
+# Dialling a line finds it, and its card opens the line with its stops.
+appId: com.mihaicrisan.busucluj.dev
+name: search
+---
+- startRecording: search
+- runFlow: subflows/fresh-install.yaml
+- tapOn:
+    id: tab_search
+- tapOn:
+    id: search_key_2
+- tapOn:
+    id: search_key_5
+- tapOn:
+    id: line_card_25
+- assertVisible:
+    id: line_detail
+# line 25's last stop, from its bundle
+- assertVisible: .*Snagov Nord.*
+- stopRecording

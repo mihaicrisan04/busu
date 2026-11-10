@@ -76,6 +76,8 @@ struct SchedulesView: View {
         // collapsing the title into a navigation bar
         .topFade()
         .contentShape(.rect)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("schedules_list")
     }
 
     @ViewBuilder

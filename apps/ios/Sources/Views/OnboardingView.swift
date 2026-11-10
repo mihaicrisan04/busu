@@ -88,6 +88,7 @@ struct OnboardingView: View {
                 }
             }
             .buttonStyle(PrimaryButtonStyle())
+            .accessibilityIdentifier("onboarding_continue")
         }
         .animation(DS.Motion.snappy, value: page)
     }

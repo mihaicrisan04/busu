@@ -18,6 +18,7 @@
       "!apps/android",
       "!assets",
       "!docs",
+      "!e2e/fixtures",
       "!.claude",
       "!.agents"
     ]

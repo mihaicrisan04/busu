@@ -8,6 +8,7 @@ Kotlin + Jetpack Compose + Mapbox, pure Gradle (no package.json). Dependency ver
 mise run android:build     # debug APK: run after every change
 mise run android:lint      # lint (debug), gates CI
 mise run android:test      # unit tests
+mise run e2e:android       # Maestro smoke flows on the running busu emulator, on fixtures: after touching onboarding, tabs, search or schedules (e2e/AGENTS.md)
 bun scripts/check-permissions.ts android   # merged manifest vs docs/compliance/permissions.json (after android:build)
 bun scripts/check-strings.ts               # RO/EN strings (also part of `mise run check`)
 ```

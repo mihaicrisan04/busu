@@ -14,7 +14,7 @@ enum Telemetry {
     /// Unset until the user answers the toggle on the last onboarding page, so
     /// nothing is sent before they've chosen.
     static var isEnabled: Bool {
-        UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? false
+        !E2EFixtures.isOn && UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? false
     }
 
     static func start() {
@@ -34,6 +34,7 @@ enum Telemetry {
     }
 
     static func apply(enabled: Bool) {
+        guard !E2EFixtures.isOn else { return }
         if enabled {
             PostHogSDK.shared.optIn()
             startSentry()

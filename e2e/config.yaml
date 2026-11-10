@@ -1,0 +1,9 @@
+# Three smoke flows shared by the iOS and Android apps (BUSU-104). Each starts
+# from a cleared install on the bundled fixtures, so they pass in any order;
+# the order is fixed only to keep runs comparable.
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - launch
+    - search
+    - schedules

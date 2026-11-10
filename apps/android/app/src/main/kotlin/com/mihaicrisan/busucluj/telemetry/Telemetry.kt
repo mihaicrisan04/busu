@@ -42,6 +42,7 @@ object Telemetry {
      *  nothing is sent before they've chosen. */
     private val _enabled = MutableStateFlow(false)
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
+    private var isMuted = false
 
     fun start(context: Context) {
         app = context.applicationContext
@@ -71,7 +72,15 @@ object Telemetry {
         if (!on) setEnabled(false)
     }
 
+    /** Nothing is sent for the rest of this process, whatever the switch says (E2E fixture runs). */
+    fun mute() {
+        isMuted = true
+        PostHog.optOut()
+        Sentry.close()
+    }
+
     fun setEnabled(on: Boolean) {
+        if (isMuted) return
         prefs.edit { putBoolean(ENABLED_KEY, on) }
         _enabled.value = on
         if (on) {

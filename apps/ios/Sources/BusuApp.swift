@@ -95,12 +95,12 @@ struct BusuApp: App {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 BrandTheme.shared.refresh()
-                ConvexService.shared.startHeartbeat()
+                AppBackend.current.startHeartbeat()
                 Task { await repository.recover() }
                 let enabled = UserDefaults.standard.bool(forKey: NotificationService.enabledKey)
                 Task { await NotificationService.syncFallback(enabled: enabled) }
             } else {
-                ConvexService.shared.stopHeartbeat()
+                AppBackend.current.stopHeartbeat()
             }
         }
     }

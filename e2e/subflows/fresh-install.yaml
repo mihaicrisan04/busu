@@ -1,0 +1,21 @@
+# A cleared install on the fixtures, taken through onboarding to the app.
+appId: com.mihaicrisan.busucluj.dev
+---
+- launchApp:
+    clearState: true
+    arguments:
+      e2eFixtures: true
+- extendedWaitUntil:
+    visible:
+      id: onboarding_continue
+    timeout: 30000
+- repeat:
+    times: 8
+    while:
+      visible:
+        id: onboarding_continue
+    commands:
+      - tapOn:
+          id: onboarding_continue
+- assertNotVisible:
+    id: onboarding_continue

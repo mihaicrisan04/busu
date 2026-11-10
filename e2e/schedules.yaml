@@ -1,0 +1,17 @@
+# The schedules tab lists every line.
+appId: com.mihaicrisan.busucluj.dev
+name: schedules
+---
+- startRecording: schedules
+- runFlow: subflows/fresh-install.yaml
+- tapOn:
+    id: tab_schedules
+- assertVisible:
+    id: schedules_list
+- assertVisible:
+    id: schedule_row_25
+- assertVisible:
+    id: schedule_row_101
+- assertVisible:
+    id: schedule_row_24B
+- stopRecording

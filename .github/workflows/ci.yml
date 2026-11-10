@@ -3,7 +3,9 @@ name: CI
 # Checks every PR runs before it merges, path-filtered so a change only pays for what it touched.
 # Everything runs on GitHub-hosted runners through the same mise tasks as local work: JS, strings and Android
 # on Linux (inside the free allowance), iOS on the xcode-27 image (billed per minute, so it only runs when
-# apps/ios changes). `ci` is the one required check.
+# apps/ios changes). `ci` is the one required check. The Maestro smoke flows (e2e/) run after the app builds
+# and don't block a merge until 2026-11-24 (BUSU-104). To make them block: add `android-e2e` to `ci`'s needs
+# and drop `continue-on-error` (and the warning step) from the iOS flows step.
 on:
   pull_request:
   push:
@@ -50,12 +52,14 @@ jobs:
             android:
               - *shared
               - apps/android/**
+              - e2e/**
               - mise.toml
               - scripts/check-permissions.ts
               - docs/compliance/permissions.json
             ios:
               - *shared
               - apps/ios/**
+              - e2e/**
               - mise.toml # the app jobs run through mise tasks
             apps:
               - *shared
@@ -113,7 +117,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      MISE_DISABLE_TOOLS: xcodegen,xcbeautify,swiftformat,swiftlint,github:rorkai/App-Store-Connect-CLI
+      MISE_DISABLE_TOOLS: xcodegen,xcbeautify,swiftformat,swiftlint,maestro,github:rorkai/App-Store-Connect-CLI
     steps:
       - uses: actions/checkout@v6
         with:
@@ -126,6 +130,71 @@ jobs:
       - run: mise run android:lint
       - run: mise run android:test
       - run: bun scripts/check-permissions.ts android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-debug-apk
+          path: apps/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 1
+
+  # Not in `ci`'s needs: a red run here shows on the PR without blocking it.
+  android-e2e:
+    name: Android smoke flows
+    needs: [changes, android]
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MISE_DISABLE_TOOLS: bun,xcodegen,xcbeautify,swiftformat,swiftlint,github:rorkai/App-Store-Connect-CLI
+      EMULATOR: >-
+        -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+    steps:
+      - uses: actions/checkout@v6
+      - uses: jdx/mise-action@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: android-debug-apk
+      - name: Let the runner use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/cache@v6
+        id: avd
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-36-google_apis-x86_64-pixel_8
+      - name: Boot once to snapshot the AVD
+        if: steps.avd.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_8
+          force-avd-creation: false
+          emulator-options: ${{ env.EMULATOR }}
+          disable-animations: false
+          script: echo "AVD snapshot saved"
+      - name: Smoke flows on the bundled fixtures
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_8
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR }}
+          disable-animations: true
+          script: |
+            adb install app-debug.apk
+            mise run e2e:flows android emulator-5554
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: android-e2e-results
+          path: e2e/results
 
   ios:
     name: iOS build and unit tests
@@ -134,7 +203,7 @@ jobs:
     runs-on: xcode-27 # same Xcode as local; macos-latest still ships Xcode 26
     timeout-minutes: 30
     env:
-      MISE_DISABLE_TOOLS: java,github:rorkai/App-Store-Connect-CLI
+      MISE_DISABLE_TOOLS: github:rorkai/App-Store-Connect-CLI
     steps:
       - uses: actions/checkout@v6
       - uses: jdx/mise-action@v5
@@ -144,6 +213,22 @@ jobs:
           key: ios-spm-${{ hashFiles('apps/ios/project.yml') }}
           restore-keys: ios-spm-
       - run: mise run ios:test
+      # same job, so the flows reuse the build the tests just made: no second macOS job
+      - name: Smoke flows on the bundled fixtures
+        id: e2e
+        continue-on-error: true
+        timeout-minutes: 10 # a hung simulator must not use up the job and turn `ci` red
+        run: mise run e2e:ios
+        env:
+          BUSU_SIMULATOR: Busu Tests
+      - name: Say the flows failed
+        if: steps.e2e.outcome == 'failure'
+        run: echo "::warning title=iOS smoke flows failed::Not blocking until 2026-11-24. Screenshots, recordings and the report are in the ios-e2e-results artifact."
+      - uses: actions/upload-artifact@v7
+        if: steps.e2e.outcome == 'failure'
+        with:
+          name: ios-e2e-results
+          path: e2e/results
 
   ci:
     name: ci

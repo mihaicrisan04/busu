@@ -23,6 +23,9 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      # what FixtureBackend answers from under the e2eFixtures launch argument; Debug only
+      - path: ../../e2e/fixtures/backend.json
+        buildPhase: resources
     dependencies:
       - package: ConvexMobile
         product: ConvexMobile
@@ -86,6 +89,7 @@ targets:
           BUSU_ENVIRONMENT: development
           BUSU_CONVEX_URL: https://api.dev.busu-cluj.app
         release:
+          EXCLUDED_SOURCE_FILE_NAMES: backend.json
           BUSU_ENVIRONMENT: production
           BUSU_CONVEX_URL: https://api.busu-cluj.app
 

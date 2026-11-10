@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -194,7 +195,7 @@ private fun PageDots(page: Int, modifier: Modifier = Modifier) {
 /** Flat solid CTA with a forward arrow. */
 @Composable
 private fun PrimaryAction(label: String, onClick: () -> Unit) {
-    PrimaryButton(onClick = onClick) {
+    PrimaryButton(onClick = onClick, modifier = Modifier.testTag("onboarding_continue")) {
         Text(text = label, style = MaterialTheme.typography.titleLarge)
         Icon(OnboardingIcons.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp))
     }

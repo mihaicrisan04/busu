@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.data.LoadState
 import com.mihaicrisan.busucluj.data.SharedLoad
@@ -160,6 +161,6 @@ fun LineDetailScreen(
         onShowMap = onShowMap,
         // RouteSheet paints no background of its own (on the map it sits in a
         // sheet); presented full-screen it has to cover the list beneath it
-        modifier = modifier.fillMaxSize().background(Busu.colors.screen).statusBarsPadding(),
+        modifier = modifier.fillMaxSize().testTag("line_detail").background(Busu.colors.screen).statusBarsPadding(),
     )
 }

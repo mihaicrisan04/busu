@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -116,6 +117,7 @@ fun ScheduleRouteRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .testTag("schedule_row_${route.shortName}")
             .background(color.copy(alpha = 0.08f))
             .clickable { onSelect(currentDirectionId) }
             .clearAndSetSemantics { contentDescription = label },
