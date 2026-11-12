@@ -24,7 +24,7 @@ class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L) {
     val convex = convexOver(ffi)
     val sync = SyncManager(routeDao, shapeDao, scheduleDao, FakePrefs(), now = { now })
     val network = MutableStateFlow(true)
-    private val reporter = ErrorReporter(isEnabled = { true }) { error, context, _ -> reports += error to context }
+    private val reporter = ErrorReporter(isEnabled = { true }, canReachNetwork = { network.value }) { error, context, _ -> reports += error to context }
     val repository = TransitDataRepository(convex, sync, scope, network, reporter::report)
 
     fun reported(context: String) = reports.filter { it.second == context }.map { it.first }

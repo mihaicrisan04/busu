@@ -17,8 +17,9 @@ import org.junit.Test
 
 class TelemetryReportingTest {
     private var enabled = true
+    private var reachable = true
     private val captured = mutableListOf<Triple<Throwable, String, ErrorCategory>>()
-    private val reporter = ErrorReporter(isEnabled = { enabled }) { error, context, category ->
+    private val reporter = ErrorReporter(isEnabled = { enabled }, canReachNetwork = { reachable }) { error, context, category ->
         captured += Triple(error, context, category)
     }
 
@@ -33,6 +34,29 @@ class TelemetryReportingTest {
         enabled = true
         reporter.report(ServerError("boom"), "route.bundle")
         assertEquals(1, captured.size)
+    }
+
+    @Test
+    fun `a transport failure without a reachable network is not sent and takes no slot`() {
+        reachable = false
+        reporter.report(ReadTimeoutException(), "sync.routes")
+        assertEquals(0, captured.size)
+
+        reachable = true
+        reporter.report(ReadTimeoutException(), "sync.routes")
+        assertEquals(listOf(ErrorCategory.TRANSPORT), captured.map { it.third })
+    }
+
+    @Test
+    fun `other failures are sent without a reachable network`() {
+        reachable = false
+        reporter.report(SerializationException("bad"), "sync.routes")
+        reporter.report(ServerError("boom"), "sync.routes")
+        reporter.report(IllegalStateException("disk"), "sync.routes")
+        assertEquals(
+            listOf(ErrorCategory.DECODE, ErrorCategory.SERVER, ErrorCategory.STORAGE),
+            captured.map { it.third },
+        )
     }
 
     @Test
