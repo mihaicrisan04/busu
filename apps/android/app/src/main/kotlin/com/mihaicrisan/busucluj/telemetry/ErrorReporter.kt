@@ -27,10 +27,13 @@ private fun Throwable.causes() = generateSequence(cause) { it.cause }
 /**
  * Sends each failure once per launch, context and category, so a load that keeps
  * failing offline can't burn the error quota and a transport outage can't hide a
- * later decode or storage bug. A slot is only taken when the error is actually sent.
+ * later decode or storage bug. A transport failure while the app can't reach the
+ * network (no network, or out of sight in the background) says nothing about the
+ * backend and isn't sent. A slot is only taken when the error is actually sent.
  */
 class ErrorReporter(
     private val isEnabled: () -> Boolean,
+    private val canReachNetwork: () -> Boolean,
     private val capture: (Throwable, context: String, ErrorCategory) -> Unit,
 ) {
     private val sent = ConcurrentHashMap.newKeySet<Pair<String, ErrorCategory>>()
@@ -38,6 +41,7 @@ class ErrorReporter(
     fun report(error: Throwable, context: String) {
         if (error is CancellationException || !isEnabled()) return
         val category = errorCategory(error)
+        if (category == ErrorCategory.TRANSPORT && !canReachNetwork()) return
         if (sent.add(context to category)) capture(error, context, category)
     }
 }
