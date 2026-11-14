@@ -165,7 +165,7 @@ struct PlusPlanCard: View {
                 Text("\(perMonth) a month")
             }
         case .monthly: Text("Cancel anytime.")
-        case .lifetime: Text("Pay once. Busu+ stays yours.")
+        case .lifetime: Text(verbatim: " ") // keeps the line so the cards stay level
         }
     }
 
@@ -183,7 +183,7 @@ struct PlusPlanCard: View {
         case .lifetime:
             return [
                 (check, Text("All of Busu+, and what I add next")),
-                ("star.fill", Text("The gold icon, only with Lifetime")),
+                ("star.fill", Text("The gold icon")),
                 ("cup.and.saucer.fill", Text("Coffee in Cluj, my treat"))
             ]
         }

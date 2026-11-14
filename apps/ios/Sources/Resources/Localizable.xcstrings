@@ -3843,28 +3843,6 @@
         }
       }
     },
-    "Pay once. Busu+ stays yours." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plătești o dată. Busu+ rămâne al tău."
-          }
-        }
-      }
-    },
-    "The gold icon, only with Lifetime" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Iconița aurie, doar cu Pe viață"
-          }
-        }
-      }
-    },
     "App icon" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3944,6 +3922,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mov"
+          }
+        }
+      }
+    },
+    "The gold icon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iconița aurie"
           }
         }
       }
