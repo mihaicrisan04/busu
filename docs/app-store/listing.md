@@ -137,7 +137,7 @@ Everything else **not collected**: location (stays on device, GeoIP disabled, Po
 ## App Review information
 
 - Sign-in required: **No**
-- Contact: Mihai Crișan · mihai@busu-cluj.app · phone (fill in)
+- Contact: Mihai Crișan · mihai@busu-cluj.app · phone (set in App Store Connect, kept out of git)
 
 Notes:
 
