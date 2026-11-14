@@ -189,7 +189,7 @@ final class HomeInferenceService: NSObject, CLLocationManagerDelegate {
 
     /// Total overlap of the visit interval with 00:00–06:00 windows, in hours.
     static func overnightHours(of record: VisitRecord, calendar: Calendar) -> Double {
-        guard record.departure > record.arrival else { return 0 }
+        guard record.isComplete, record.departure > record.arrival else { return 0 }
         var total = 0.0
         var night = calendar.startOfDay(for: record.arrival)
         while night <= record.departure {
@@ -233,6 +233,11 @@ struct VisitRecord: Codable, Equatable {
     let longitude: Double
     let arrival: Date
     let departure: Date
+
+    /// CLVisit marks an unknown arrival as `.distantPast` and an unknown departure as `.distantFuture`.
+    var isComplete: Bool {
+        arrival != .distantPast && departure != .distantFuture
+    }
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
