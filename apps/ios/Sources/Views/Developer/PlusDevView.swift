@@ -140,7 +140,7 @@
             case .gift: "During the gift"
             case .purchasing: "Purchasing (3 s, then back)"
             case .thanksYearly: "Thank-you, yearly"
-            case .thanksLifetime: "Thank-you, Nașul lui Busu"
+            case .thanksLifetime: "Thank-you, Lifetime"
             }
         }
     }

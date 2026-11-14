@@ -20,7 +20,7 @@ struct PlusPaywallView: View {
     @State private var isCovered = false
     @State private var fade: Double = 0
     @State private var position = ScrollPosition(edge: .top)
-    @State private var planInView: PlusPlan? = .yearly
+    @State private var planInView: PlusPlan?
     @State private var hasSwipedPlans = false
 
     /// How far the plan cards rise into the hero.
@@ -54,6 +54,7 @@ struct PlusPaywallView: View {
             refold()
         }
         .onAppear {
+            planInView = model.openingPlan
             model.appeared()
             if case .thanks = model.phase {
                 onHeroChange(false)

@@ -18,7 +18,7 @@ struct PlusOffer: Identifiable, Equatable {
         plan
     }
 
-    /// Yearly first, as the best value, then monthly, then Nașul lui Busu.
+    /// Yearly first, as the best value, then monthly, then Lifetime.
     static func offers(from products: [PlusProduct]) -> [PlusOffer] {
         let monthly = products.first { $0.plan == .monthly }
         return [PlusPlan.yearly, .monthly, .lifetime].compactMap { plan in
@@ -105,14 +105,17 @@ final class PlusPaywallModel {
     }
 
     let trigger: PaywallTrigger
+    /// The plan card the paywall opens on.
+    let openingPlan: PlusPlan
     private(set) var phase: PaywallPhase = .plans
     var notice: Notice?
     private let store = PlusStore.shared
     private let preset: PaywallPreset?
     private let shownAt = Date.now
 
-    init(trigger: PaywallTrigger, preset: PaywallPreset? = nil) {
+    init(trigger: PaywallTrigger, preset: PaywallPreset? = nil, openingPlan: PlusPlan = .yearly) {
         self.trigger = trigger
+        self.openingPlan = openingPlan
         self.preset = preset
         switch preset {
         case .purchasing: phase = .purchasing(.yearly)

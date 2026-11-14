@@ -40,6 +40,20 @@ Mihai, alone, in Cluj. The maker speaks in the singular ("scrie-mi", "te anunț"
 
 There are no user counts, ratings or testimonials in the repo. Flag `[NEED: ...]` rather than writing "mii de clujeni" or a quote.
 
+## Busu+ (ships with 1.3.0, not live yet)
+
+The paid tier. Don't mention it on a public surface before 1.3.0 is out.
+
+- **The promise:** free tells you when your bus comes; Busu+ shows you without opening the app.
+- **The line** (Settings, What's New, store listings, landing; anywhere Busu+ is introduced without a picture):
+  - RO: "Vezi în câte minute vine autobuzul, fără să deschizi Busu."
+  - EN: "See how many minutes until your bus, without opening Busu."
+- **What it is:** Home Screen widgets, the Lock Screen (widgets and following a bus to your stop), app icons. Check the release's `highlights` for what has shipped.
+- **Stays free:** the live map, timetables, arrivals, favorites. Say so wherever Busu+ is sold, and never write as if the free app lost something.
+- **Why it costs money:** one person, no ads, real servers. "Busu+ ține serverele pornite" is the closing argument, never the headline.
+- **Prices** always come from the store on screen; in prose, "de la 4,17 lei pe lună" only while that is what the yearly plan works out to.
+- **Avoid:** "știi când să pleci" and anything that implies exact times (see Claims to avoid); "premium", "pro", "upgrade".
+
 ## Claims to avoid
 
 - **Exact arrivals.** Vehicle positions are real; arrival times are estimates (the app says "Orele de sosire sunt estimative"). "Vezi unde e autobuzul" is safe, "știi exact când vine" is not.

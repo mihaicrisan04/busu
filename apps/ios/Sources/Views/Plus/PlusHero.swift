@@ -14,7 +14,7 @@ enum PlusHeroSlide: Int, CaseIterable, Identifiable {
         case .widgets: "Widgets"
         case .lockScreen: "Lock Screen"
         case .station: "Your station"
-        case .icons: "Icons and styles"
+        case .icons: "App icons"
         }
     }
 
@@ -312,7 +312,7 @@ struct PlusHeroArt: View {
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
     }
 
-    private func icon(_ icon: PlusIcon, left: CGFloat, top: CGFloat, turn: Double) -> some View {
+    private func icon(_ icon: AppIcon, left: CGFloat, top: CGFloat, turn: Double) -> some View {
         icon.image
             .resizable()
             .frame(width: 120, height: 120)

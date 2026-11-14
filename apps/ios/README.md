@@ -56,6 +56,12 @@ holds a **placeholder** derived from the production mark on a flat teal — drop
 real art over `ios-default.png` / `ios-dark.png` / `ios-tinted.png` at 1024×1024
 and nothing else needs touching.
 
+The icons people can switch to in Settings → App icon (`AppIconDark`,
+`AppIconGreen`, `AppIconGold`) are alternates of both configurations, named in
+`ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` and listed in
+`Sources/Models/AppIcon.swift`. "Purple" is the build's own icon, so on a Debug
+build it puts the teal dev icon back.
+
 TestFlight uploads are Release builds, so `DEBUG` is off there too. To get the
 debug tools on TestFlight, add a third configuration with its own
 `SWIFT_ACTIVE_COMPILATION_CONDITIONS` and test for `#if DEBUG || BETA`.

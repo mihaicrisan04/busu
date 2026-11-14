@@ -21,9 +21,11 @@ enum PlusPaywallPresenter {
         url.scheme == StationLink.scheme && url.host() == "plus"
     }
 
-    static func present(_ trigger: PaywallTrigger, preset: PaywallPreset? = nil) {
+    /// `plan` is the card it opens on: Lifetime for the gold icon.
+    static func present(_ trigger: PaywallTrigger, preset: PaywallPreset? = nil, plan: PlusPlan = .yearly) {
         guard isAvailable, let top = topViewController, !(top is PaywallHostingController) else { return }
-        let controller = PaywallHostingController(model: PlusPaywallModel(trigger: trigger, preset: preset))
+        let model = PlusPaywallModel(trigger: trigger, preset: preset, openingPlan: plan)
+        let controller = PaywallHostingController(model: model)
         let appearance = UserDefaults.standard.string(forKey: "appearance").flatMap(AppAppearance.init(rawValue:))
         controller.overrideUserInterfaceStyle = (appearance ?? .system).userInterfaceStyle
         top.present(controller, animated: true)

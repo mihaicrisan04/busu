@@ -39,7 +39,7 @@ struct PlusPlanCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .topTrailing) {
             if isGold {
-                PlusIcon.gold.image
+                AppIcon.gold.image
                     .resizable()
                     .frame(width: 52, height: 52)
                     .padding(18)
@@ -145,7 +145,7 @@ struct PlusPlanCard: View {
         switch offer.plan {
         case .yearly: "Yearly"
         case .monthly: "Monthly"
-        case .lifetime: "Nașul lui Busu"
+        case .lifetime: "Lifetime"
         }
     }
 
@@ -165,7 +165,7 @@ struct PlusPlanCard: View {
                 Text("\(perMonth) a month")
             }
         case .monthly: Text("Cancel anytime.")
-        case .lifetime: Text("Busu+ for life")
+        case .lifetime: Text("Pay once. Busu+ stays yours.")
         }
     }
 
@@ -175,15 +175,16 @@ struct PlusPlanCard: View {
         case .yearly:
             var rows = [(check, Text("Everything in Busu+"))]
             if let months = offer.monthsOfMonthly {
-                rows.append((check, Text("The price of \(months) months of Monthly")))
+                rows.append((check, Text("12 months for the price of \(months)")))
             }
             return rows
         case .monthly:
             return [(check, Text("Everything in Busu+")), (check, Text("Switch to Yearly whenever you like"))]
         case .lifetime:
             return [
-                ("star.fill", Text("The gold icon and your name in the app")),
-                ("cup.and.saucer.fill", Text("A coffee with me, if you’re in Cluj"))
+                (check, Text("All of Busu+, and what I add next")),
+                ("star.fill", Text("The gold icon, only with Lifetime")),
+                ("cup.and.saucer.fill", Text("Coffee in Cluj, my treat"))
             ]
         }
     }
@@ -195,7 +196,7 @@ struct PlusPlanCard: View {
         case .monthly:
             Text("Monthly, \(offer.price) a month")
         case .lifetime:
-            Text("Nașul lui Busu, \(offer.price), one payment, Busu+ for life")
+            Text("Lifetime, \(offer.price), one payment")
         }
     }
 }

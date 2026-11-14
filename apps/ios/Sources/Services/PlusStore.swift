@@ -134,6 +134,20 @@ final class PlusStore {
         return restored
     }
 
+    /// Access as the store reports it right now; nil when the store can't be
+    /// reached, so nothing is taken away on the saved copy alone.
+    func confirmedAccess() async -> PlusAccess? {
+        #if DEBUG
+            if forcedAccess != nil {
+                return access
+            }
+        #endif
+        guard isEnabled else { return access }
+        guard let info = try? await Purchases.shared.customerInfo(fetchPolicy: .fetchCurrent) else { return nil }
+        apply(info)
+        return access
+    }
+
     /// Ties RevenueCat's lifecycle events to the PostHog install only while
     /// analytics consent is on; nil clears the link.
     func linkAnalytics(_ distinctID: String?) {

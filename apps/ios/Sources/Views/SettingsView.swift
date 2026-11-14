@@ -108,7 +108,7 @@ struct SettingsView: View {
         switch PlusStore.shared.access {
         case let .gift(until): "Free until \(day(until))"
         case .free: PlusOffer.cheapestMonth.map { "From \($0) a month" } ?? "Widgets, the Lock Screen and icons"
-        case .lifetime, .subscribed(plan: .lifetime, _, _, _): "Nașul lui Busu, for life"
+        case .lifetime, .subscribed(plan: .lifetime, _, _, _): "Lifetime"
         case .subscribed(_, _, _, inGrace: true): "Payment didn’t go through"
         case let .subscribed(.yearly, until?, true, _): "Yearly · renews \(day(until))"
         case let .subscribed(.yearly, until?, false, _): "Yearly · ends \(day(until))"
@@ -185,6 +185,16 @@ struct SettingsView: View {
                 rowLabel("circle.lefthalf.filled", "Theme")
             }
             .pickerStyle(.menu)
+            .settingsRow()
+            NavigationLink {
+                AppIconSettingsView()
+            } label: {
+                LabeledContent {
+                    Text(AppIconStore.shared.current.name)
+                } label: {
+                    rowLabel("app.fill", "App icon")
+                }
+            }
             .settingsRow()
             Button {
                 open(UIApplication.openSettingsURLString)

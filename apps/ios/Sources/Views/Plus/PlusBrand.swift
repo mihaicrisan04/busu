@@ -11,33 +11,28 @@ struct PlusLockup: View {
     }
 }
 
-/// A small purple chip, gold for Nașul lui Busu: the plan cards' "Best value"
-/// and the Settings row's "PLUS".
+/// A small purple chip, gold for Lifetime: the plan cards' "Best value",
+/// the Settings row's "PLUS" and the app icons' marks.
 struct PlusBadge: View {
     let text: Text
     var isGold = false
+    /// An SF Symbol before the text: the lock on an icon that isn't yours yet.
+    var symbol: String?
     @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 13
 
     var body: some View {
-        text
-            .font(.system(size: size, weight: .heavy))
-            .foregroundStyle(isGold ? PlusPalette.goldInk : PlusPalette.accent)
-            .padding(.vertical, DS.Space.xs)
-            .padding(.horizontal, 10)
-            .background(isGold ? PlusPalette.goldChip : PlusPalette.chip, in: .rect(cornerRadius: DS.Radii.pill))
-    }
-}
-
-/// The app icons the paywall shows, by asset name: a new app icon is a change
-/// to these names only.
-enum PlusIcon: String {
-    case purple = "PlusIconPurple"
-    case gold = "PlusIconGold"
-    case dark = "PlusIconDark"
-    case green = "PlusIconGreen"
-
-    var image: Image {
-        Image(decorative: rawValue)
+        HStack(spacing: DS.Space.xs) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .accessibilityHidden(true)
+            }
+            text
+        }
+        .font(.system(size: size, weight: .heavy))
+        .foregroundStyle(isGold ? PlusPalette.goldInk : PlusPalette.accent)
+        .padding(.vertical, DS.Space.xs)
+        .padding(.horizontal, 10)
+        .background(isGold ? PlusPalette.goldChip : PlusPalette.chip, in: .rect(cornerRadius: DS.Radii.pill))
     }
 }
 

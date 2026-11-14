@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// After a purchase: thanks and what's now theirs. A subscription opens on
-/// the bus's windows, its passengers facing you; Nașul lui Busu on the gold
+/// the bus's windows, its passengers facing you; Lifetime on the gold
 /// icon and the coffee.
 struct PlusThanksView: View {
     let plan: PlusPlan
@@ -54,7 +54,7 @@ struct PlusThanksView: View {
                 .resizable()
                 .frame(width: 230, height: 230)
                 .overlay(alignment: .bottomTrailing) {
-                    PlusIcon.gold.image
+                    AppIcon.gold.image
                         .resizable()
                         .frame(width: 92, height: 92)
                         .rotationEffect(.degrees(8))
@@ -87,9 +87,13 @@ struct PlusThanksView: View {
     private var actions: some View {
         if isLifetime {
             VStack(spacing: DS.Space.l) {
-                // the icon switch itself is BUSU-60; for now it closes like Done
-                Button("Use the gold icon", action: onDone)
-                    .buttonStyle(PrimaryButtonStyle(fill: PlusPalette.goldCTA, ink: PlusPalette.goldCTAInk))
+                Button("Use the gold icon") {
+                    Task {
+                        await AppIconStore.shared.select(.gold)
+                        onDone()
+                    }
+                }
+                .buttonStyle(PrimaryButtonStyle(fill: PlusPalette.goldCTA, ink: PlusPalette.goldCTAInk))
                 Button("Done", action: onDone)
                     .font(.title3.weight(.bold))
                     .foregroundStyle(PlusPalette.accent)
