@@ -19,6 +19,12 @@
 
     <string name="settings_section_appearance">Aspect</string>
     <string name="settings_theme">Temă</string>
+    <string name="settings_app_icon">Iconița aplicației</string>
+    <string name="settings_app_icons_title">Iconițe</string>
+    <string name="app_icon_purple">Mov</string>
+    <string name="app_icon_dark">Întunecată</string>
+    <string name="app_icon_green">Verde</string>
+    <string name="app_icon_gold">Aurie</string>
     <string name="settings_green_on_fridays">Verde vinerea</string>
     <string name="settings_green_on_fridays_subtitle">Busu se face verde toată vinerea.</string>
     <string name="settings_appearance_system">Sistem</string>

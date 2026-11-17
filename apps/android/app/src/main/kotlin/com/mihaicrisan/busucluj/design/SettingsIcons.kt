@@ -1,4 +1,4 @@
-package com.mihaicrisan.busucluj.feature.settings
+package com.mihaicrisan.busucluj.design
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -8,6 +8,8 @@ import androidx.compose.ui.unit.dp
 
 /** The settings row glyphs, built in code so the screen ships no drawables. */
 internal object SettingsIcons {
+    /** A filled rounded square: the app's icon. */
+    val AppIcon by icon("M6,3h12c1.66,0 3,1.34 3,3v12c0,1.66 -1.34,3 -3,3H6c-1.66,0 -3,-1.34 -3,-3V6c0,-1.66 1.34,-3 3,-3z")
     val ArrowBack by icon("M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z")
 
     /** Half-filled circle — the appearance/contrast mark. */

@@ -9,6 +9,9 @@ import com.mihaicrisan.busucluj.data.local.BusuDatabase
 import com.mihaicrisan.busucluj.data.local.SyncManager
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStationsStore
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
+import com.mihaicrisan.busucluj.devtools.PlusDebug
+import com.mihaicrisan.busucluj.plus.AppIconStore
+import com.mihaicrisan.busucluj.plus.PlusPaywallPresenter
 import com.mihaicrisan.busucluj.plus.PlusStore
 import com.mihaicrisan.busucluj.widget.BusuWidgets
 import com.mihaicrisan.busucluj.widget.WidgetTimetables
@@ -16,8 +19,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.launch
 
 /** App-wide singletons, created once in [BusuApplication]. */
 class AppGraph(context: Context) {
@@ -46,4 +51,14 @@ class AppGraph(context: Context) {
     })
     val appGate = AppGate(BuildConfig.VERSION_NAME, DebugOverrides.state, repository.isOffline, scope)
     val plus = PlusStore(context, scope)
+
+    // on the main thread, like the screens that read the paywall's state
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val appIcons = AppIconStore(context, plus::confirmedAccess)
+    val paywall = PlusPaywallPresenter(PlusDebug.purchases(plus), mainScope, isAvailable = plus.isEnabled || BuildConfig.DEBUG)
+
+    init {
+        // a Busu+ icon goes back to the standard one when its access ends; MainActivity asks again on every start
+        mainScope.launch { plus.access.drop(1).collect { appIcons.reconcile() } }
+    }
 }

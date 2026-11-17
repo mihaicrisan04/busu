@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Hero -->
+    <string name="plus_slide_widgets_title">Widgeturi</string>
+    <string name="plus_slide_widgets_line">Următorul autobuz, pe ecranul principal.</string>
+    <string name="plus_slide_lock_screen_title">Ecran de blocare</string>
+    <string name="plus_slide_lock_screen_line">Urmărești autobuzul până în stație.</string>
+    <string name="plus_slide_station_title">Stația ta</string>
+    <string name="plus_slide_station_line">Minute live, fără să deschizi aplicația.</string>
+    <string name="plus_slide_icons_title">Iconițe</string>
+    <string name="plus_slide_icons_line">Busu, cum îți place.</string>
+    <string name="plus_gift_chip">cadou până pe %1$s</string>
+    <string name="plus_close">Închide</string>
+
+    <!-- Plan cards -->
+    <string name="plus_badge_yearly">Cel mai bun preț</string>
+    <string name="plus_badge_monthly">Cel mai flexibil</string>
+    <string name="plus_badge_lifetime">O singură plată</string>
+    <string name="plus_plan_yearly">Anual</string>
+    <string name="plus_plan_monthly">Lunar</string>
+    <string name="plus_plan_lifetime">Pe viață</string>
+    <string name="plus_period_year">/an</string>
+    <string name="plus_period_month">/lună</string>
+    <string name="plus_per_month">%1$s pe lună</string>
+    <string name="plus_cancel_anytime">Anulezi oricând.</string>
+    <string name="plus_continue">Continuă</string>
+    <string name="plus_purchasing">Se face plata</string>
+    <string name="plus_perk_everything">Tot ce are Busu+</string>
+    <string name="plus_perk_months">12 luni la preț de %1$d</string>
+    <string name="plus_perk_switch">Treci pe Anual când vrei</string>
+    <string name="plus_perk_lifetime_all">Tot Busu+, și ce mai adaug</string>
+    <string name="plus_perk_gold_icon">Iconița aurie</string>
+    <string name="plus_perk_coffee">O cafea în Cluj, fac eu cinste</string>
+    <string name="plus_summary_yearly">Anual, %1$s pe an, %2$s pe lună</string>
+    <string name="plus_summary_monthly">Lunar, %1$s pe lună</string>
+    <string name="plus_summary_lifetime">Pe viață, %1$s, o singură plată</string>
+    <string name="plus_tickets_one">≈ %1$s bilet</string>
+    <string name="plus_tickets_many">≈ %1$s bilete</string>
+    <string name="plus_tickets_spoken_less">Mai puțin de un bilet pe lună</string>
+
+    <!-- Under the plans -->
+    <string name="plus_renewal_note">Abonamentele se reînnoiesc automat. Anulezi oricând din Google Play.</string>
+    <string name="plus_gift_note">Ai Busu+ cadou până pe **%1$s**. Dacă te abonezi acum, plata începe azi.</string>
+    <string name="plus_stays_free">Harta live, orarele, sosirile și favoritele **rămân gratuite**.</string>
+    <string name="plus_maker_kicker">Pentru Cluj. Din Cluj.</string>
+    <string name="plus_maker_title">Făcută de un singur om, cu drag.</string>
+    <string name="plus_maker_line">Fără reclame și fără cont. Busu+ ține serverele pornite.</string>
+    <string name="plus_back_to_plans">Înapoi la planuri</string>
+    <string name="plus_restore">Restaurează achizițiile</string>
+    <string name="plus_manage_subscription">Gestionează abonamentul</string>
+    <string name="plus_privacy">Confidențialitate</string>
+    <string name="plus_terms">Termeni</string>
+
+    <!-- Notices -->
+    <string name="plus_notice_failed_title">Plata nu a mers</string>
+    <string name="plus_notice_failed_message">Nu s-a plătit nimic. Mai încearcă puțin mai târziu.</string>
+    <string name="plus_notice_pending_title">Plata așteaptă aprobarea</string>
+    <string name="plus_notice_pending_message">Busu+ pornește imediat ce plata e aprobată.</string>
+    <string name="plus_notice_restored_title">Busu+ e din nou activ</string>
+    <string name="plus_notice_restored_message">Mulțumesc că ai rămas cu Busu.</string>
+    <string name="plus_notice_nothing_title">Nimic de restaurat</string>
+    <string name="plus_notice_nothing_message">Contul Google de pe telefon nu are încă Busu+.</string>
+    <string name="plus_notice_restore_failed_title">Nu am putut verifica achizițiile</string>
+    <string name="plus_notice_restore_failed_message">Nu ajung la Google Play. Verifică-ți conexiunea și mai încearcă.</string>
+
+    <!-- Thank-you -->
+    <string name="plus_thanks_title">Mulțumesc!</string>
+    <string name="plus_thanks_lifetime">Ai Busu+ pe viață, iar iconița aurie e a ta.</string>
+    <string name="plus_thanks_coffee">Scrie-mi când ești prin Cluj. Cafeaua e din partea mea.</string>
+    <string name="plus_thanks_yearly">Busu+ e activ pe tot anul.</string>
+    <string name="plus_thanks_monthly">Busu+ e activ.</string>
+    <string name="plus_thanks_yours">Widgeturile, ecranul de blocare și iconițele sunt ale tale.</string>
+    <string name="plus_use_gold_icon">Pune iconița aurie</string>
+    <string name="plus_done">Gata</string>
+
+    <!-- Settings row -->
+    <string name="plus_status_gift">Cadou până pe %1$s</string>
+    <string name="plus_status_from">De la %1$s pe lună</string>
+    <string name="plus_status_features">Widgeturi, ecranul de blocare și iconițe</string>
+    <string name="plus_status_billing_issue">Plata nu a mers</string>
+    <string name="plus_status_yearly_renews">Anual · se reînnoiește pe %1$s</string>
+    <string name="plus_status_yearly_ends">Anual · se încheie pe %1$s</string>
+    <string name="plus_status_monthly_renews">Lunar · se reînnoiește pe %1$s</string>
+    <string name="plus_status_monthly_ends">Lunar · se încheie pe %1$s</string>
+    <string name="plus_status_yearly">Abonament anual</string>
+    <string name="plus_status_monthly">Abonament lunar</string>
+    <string name="plus_opens">Deschide Busu+</string>
+
+    <!-- TalkBack reads the tickets as a sentence -->
+    <plurals name="plus_tickets_spoken">
+        <item quantity="one">Cam un bilet pe lună</item>
+        <item quantity="few">Cam %1$d bilete pe lună</item>
+        <item quantity="other">Cam %1$d de bilete pe lună</item>
+    </plurals>
+    <plurals name="plus_tickets_spoken_quarter">
+        <item quantity="one">Cam un bilet și un sfert pe lună</item>
+        <item quantity="few">Cam %1$d bilete și un sfert pe lună</item>
+        <item quantity="other">Cam %1$d de bilete și un sfert pe lună</item>
+    </plurals>
+    <plurals name="plus_tickets_spoken_third">
+        <item quantity="one">Cam un bilet și o treime pe lună</item>
+        <item quantity="few">Cam %1$d bilete și o treime pe lună</item>
+        <item quantity="other">Cam %1$d de bilete și o treime pe lună</item>
+    </plurals>
+    <plurals name="plus_tickets_spoken_half">
+        <item quantity="one">Cam un bilet și jumătate pe lună</item>
+        <item quantity="few">Cam %1$d bilete și jumătate pe lună</item>
+        <item quantity="other">Cam %1$d de bilete și jumătate pe lună</item>
+    </plurals>
+    <plurals name="plus_tickets_spoken_two_thirds">
+        <item quantity="one">Cam un bilet și două treimi pe lună</item>
+        <item quantity="few">Cam %1$d bilete și două treimi pe lună</item>
+        <item quantity="other">Cam %1$d de bilete și două treimi pe lună</item>
+    </plurals>
+    <plurals name="plus_tickets_spoken_three_quarters">
+        <item quantity="one">Cam un bilet și trei sferturi pe lună</item>
+        <item quantity="few">Cam %1$d bilete și trei sferturi pe lună</item>
+        <item quantity="other">Cam %1$d de bilete și trei sferturi pe lună</item>
+    </plurals>
+</resources>

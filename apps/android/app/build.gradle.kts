@@ -97,12 +97,17 @@ android {
             // Busu+ follows the gift alone (BUSU-56)
             buildConfigField("String", "REVENUECAT_KEY", "\"\"")
             buildConfigField("double", "TRACES_SAMPLE_RATE", "1.0")
+            // busu-dev://plus, so links reach the dev app while the Play build is installed
+            buildConfigField("String", "DEEP_LINK_SCHEME", "\"busu-dev\"")
+            manifestPlaceholders["deepLinkScheme"] = "busu-dev"
         }
         release {
             buildConfigField("String", "ENVIRONMENT", "\"production\"")
             buildConfigField("String", "CONVEX_URL", "\"https://api.busu-cluj.app\"")
             buildConfigField("String", "REVENUECAT_KEY", "\"\"")
             buildConfigField("double", "TRACES_SAMPLE_RATE", "0.2")
+            buildConfigField("String", "DEEP_LINK_SCHEME", "\"busu\"")
+            manifestPlaceholders["deepLinkScheme"] = "busu"
             isMinifyEnabled = true
             // without keystore.properties the release artifacts come out unsigned
             signingConfig = signingConfigs.findByName("release")

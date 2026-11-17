@@ -14,6 +14,7 @@ enum class PaywallTrigger(val value: String) {
     SETTINGS("settings"),
     WIDGET("widget"),
     COSMETIC("cosmetic"),
+    DEEP_LINK("deep_link"),
 }
 
 /** How the app was opened. */
@@ -66,7 +67,7 @@ class PaywallScheduler(private val giftEndsAt: Instant = Plus.giftEndsAt) {
             PaywallTrigger.GIFT_ENDING -> history.copy(giftEndingShownAt = at)
             PaywallTrigger.GIFT_ENDED -> history.copy(giftEndedShownAt = at)
             PaywallTrigger.PERIODIC -> history.copy(periodicShownAt = history.periodicShownAt + at)
-            PaywallTrigger.SETTINGS, PaywallTrigger.WIDGET, PaywallTrigger.COSMETIC -> return history
+            PaywallTrigger.SETTINGS, PaywallTrigger.WIDGET, PaywallTrigger.COSMETIC, PaywallTrigger.DEEP_LINK -> return history
         }
         // the gift sheets stand in for the launch one
         return marked.copy(

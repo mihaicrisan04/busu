@@ -13,12 +13,16 @@ import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.mihaicrisan.busucluj.data.convex.HeartbeatHolder
+import com.mihaicrisan.busucluj.data.prefs.UserSettings
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.notifications.NotificationService
+import com.mihaicrisan.busucluj.plus.PaywallTrigger
+import com.mihaicrisan.busucluj.plus.PlusPaywallPresenter
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import com.mihaicrisan.busucluj.ui.BusuApp
 import com.mihaicrisan.busucluj.widget.WidgetClock
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -36,8 +40,7 @@ class MainActivity : AppCompatActivity() {
             BusuApp(graph = graph, stopIdToOpen = stopIdToOpen, onStationOpened = { stopIdToOpen = null })
         }
         if (savedInstanceState == null) {
-            trackReminderOpen(intent)
-            stopIdToOpen = intent.stopId()
+            handle(intent)
         } else {
             stopIdToOpen = savedInstanceState.getInt(STATE_STOP_ID, -1).takeIf { it >= 0 }
         }
@@ -50,8 +53,22 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(intent: Intent) {
         trackReminderOpen(intent)
         stopIdToOpen = intent.stopId()
+        openPaywallLink(intent)
+    }
+
+    /** `busu://plus`, once: not when Recents replays the link, and never over onboarding. */
+    private fun openPaywallLink(intent: Intent) {
+        val isReplayed = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (isReplayed || !PlusPaywallPresenter.handles(intent.data)) return
+        lifecycleScope.launch {
+            if (UserSettings(applicationContext).onboarded.first()) graph.paywall.present(PaywallTrigger.DEEP_LINK)
+        }
     }
 
     private fun Intent.stopId(): Int? = getIntExtra(EXTRA_STOP_ID, -1).takeIf { it >= 0 }
@@ -73,6 +90,8 @@ class MainActivity : AppCompatActivity() {
             graph.widgetTimetables.refresh()
             WidgetClock.redrawDue(applicationContext)
         }
+        // the gift or a subscription may have ended while Busu was away
+        lifecycleScope.launch { graph.appIcons.reconcile() }
     }
 
     override fun onStop() {

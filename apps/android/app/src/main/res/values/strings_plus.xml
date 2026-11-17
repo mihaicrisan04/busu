@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plus_name" translatable="false">Busu+</string>
+    <string name="plus_badge" translatable="false">PLUS</string>
+
+    <!-- Hero -->
+    <string name="plus_slide_widgets_title">Widgets</string>
+    <string name="plus_slide_widgets_line">Your next bus, on your Home Screen.</string>
+    <string name="plus_slide_lock_screen_title">Lock Screen</string>
+    <string name="plus_slide_lock_screen_line">Follow your bus all the way to your stop.</string>
+    <string name="plus_slide_station_title">Your station</string>
+    <string name="plus_slide_station_line">Live minutes without opening the app.</string>
+    <string name="plus_slide_icons_title">App icons</string>
+    <string name="plus_slide_icons_line">Make Busu yours.</string>
+    <string name="plus_gift_chip">free until %1$s</string>
+    <string name="plus_close">Close</string>
+
+    <!-- Plan cards -->
+    <string name="plus_badge_yearly">Best value</string>
+    <string name="plus_badge_monthly">Most flexible</string>
+    <string name="plus_badge_lifetime">One payment</string>
+    <string name="plus_plan_yearly">Yearly</string>
+    <string name="plus_plan_monthly">Monthly</string>
+    <string name="plus_plan_lifetime">Lifetime</string>
+    <string name="plus_period_year">/year</string>
+    <string name="plus_period_month">/month</string>
+    <string name="plus_per_month">%1$s a month</string>
+    <string name="plus_cancel_anytime">Cancel anytime.</string>
+    <string name="plus_continue">Continue</string>
+    <string name="plus_purchasing">Purchasing</string>
+    <string name="plus_perk_everything">Everything in Busu+</string>
+    <string name="plus_perk_months">12 months for the price of %1$d</string>
+    <string name="plus_perk_switch">Switch to Yearly whenever you like</string>
+    <string name="plus_perk_lifetime_all">All of Busu+, and what I add next</string>
+    <string name="plus_perk_gold_icon">The gold icon</string>
+    <string name="plus_perk_coffee">Coffee in Cluj, my treat</string>
+    <string name="plus_summary_yearly">Yearly, %1$s a year, %2$s a month</string>
+    <string name="plus_summary_monthly">Monthly, %1$s a month</string>
+    <string name="plus_summary_lifetime">Lifetime, %1$s, one payment</string>
+    <string name="plus_tickets_one">≈ %1$s ticket</string>
+    <string name="plus_tickets_many">≈ %1$s tickets</string>
+    <string name="plus_tickets_spoken_less">Less than one bus ticket a month</string>
+
+    <!-- Under the plans -->
+    <string name="plus_renewal_note">Subscriptions renew automatically. Cancel anytime in Google Play.</string>
+    <string name="plus_gift_note">Busu+ is yours free until **%1$s**. Subscribe now and billing starts today.</string>
+    <string name="plus_stays_free">The live map, timetables, arrivals and favorites **stay free**.</string>
+    <string name="plus_maker_kicker">For Cluj. From Cluj.</string>
+    <string name="plus_maker_title">Made by one person, with love.</string>
+    <string name="plus_maker_line">No ads and no account. Busu+ keeps the servers running.</string>
+    <string name="plus_back_to_plans">Back to plans</string>
+    <string name="plus_restore">Restore purchases</string>
+    <string name="plus_manage_subscription">Manage subscription</string>
+    <string name="plus_privacy">Privacy</string>
+    <string name="plus_terms">Terms</string>
+
+    <!-- Notices -->
+    <string name="plus_notice_failed_title">The purchase didn’t go through</string>
+    <string name="plus_notice_failed_message">Nothing was charged. Try again in a moment.</string>
+    <string name="plus_notice_pending_title">Waiting for approval</string>
+    <string name="plus_notice_pending_message">Busu+ turns on as soon as the purchase is approved.</string>
+    <string name="plus_notice_restored_title">Busu+ is back</string>
+    <string name="plus_notice_restored_message">Thank you for staying with Busu.</string>
+    <string name="plus_notice_nothing_title">Nothing to restore</string>
+    <string name="plus_notice_nothing_message">This Google Account hasn’t bought Busu+ yet.</string>
+    <string name="plus_notice_restore_failed_title">Couldn’t check your purchases</string>
+    <string name="plus_notice_restore_failed_message">I can’t reach Google Play. Check your connection and try again.</string>
+
+    <!-- Thank-you -->
+    <string name="plus_thanks_title">Thank you!</string>
+    <string name="plus_thanks_lifetime">Busu+ is yours for life, and so is the gold icon.</string>
+    <string name="plus_thanks_coffee">Write to me when you’re in Cluj. The coffee’s on me.</string>
+    <string name="plus_thanks_yearly">Busu+ is on for the whole year.</string>
+    <string name="plus_thanks_monthly">Busu+ is on.</string>
+    <string name="plus_thanks_yours">The widgets, the Lock Screen and the icons are yours.</string>
+    <string name="plus_use_gold_icon">Use the gold icon</string>
+    <string name="plus_done">Done</string>
+
+    <!-- Settings row -->
+    <string name="plus_status_gift">Free until %1$s</string>
+    <string name="plus_status_from">From %1$s a month</string>
+    <string name="plus_status_features">Widgets, the Lock Screen and icons</string>
+    <string name="plus_status_billing_issue">Payment didn’t go through</string>
+    <string name="plus_status_yearly_renews">Yearly · renews %1$s</string>
+    <string name="plus_status_yearly_ends">Yearly · ends %1$s</string>
+    <string name="plus_status_monthly_renews">Monthly · renews %1$s</string>
+    <string name="plus_status_monthly_ends">Monthly · ends %1$s</string>
+    <string name="plus_status_yearly">Yearly plan</string>
+    <string name="plus_status_monthly">Monthly plan</string>
+    <string name="plus_opens">Opens Busu+</string>
+
+    <!-- TalkBack reads the tickets as a sentence -->
+    <plurals name="plus_tickets_spoken">
+        <item quantity="one">About one bus ticket a month</item>
+        <item quantity="other">About %1$d bus tickets a month</item>
+    </plurals>
+    <plurals name="plus_tickets_spoken_quarter">
+        <item quantity="one">About one and a quarter bus tickets a month</item>
+        <item quantity="other">About %1$d and a quarter bus tickets a month</item>
+    </plurals>
+    <plurals name="plus_tickets_spoken_third">
+        <item quantity="one">About one and a third bus tickets a month</item>
+        <item quantity="other">About %1$d and a third bus tickets a month</item>
+    </plurals>
+    <plurals name="plus_tickets_spoken_half">
+        <item quantity="one">About one and a half bus tickets a month</item>
+        <item quantity="other">About %1$d and a half bus tickets a month</item>
+    </plurals>
+    <plurals name="plus_tickets_spoken_two_thirds">
+        <item quantity="one">About one and two thirds bus tickets a month</item>
+        <item quantity="other">About %1$d and two thirds bus tickets a month</item>
+    </plurals>
+    <plurals name="plus_tickets_spoken_three_quarters">
+        <item quantity="one">About one and three quarters bus tickets a month</item>
+        <item quantity="other">About %1$d and three quarters bus tickets a month</item>
+    </plurals>
+</resources>

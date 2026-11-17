@@ -21,6 +21,10 @@ object Plus {
 
     /** The RevenueCat entitlement every product unlocks. */
     const val ENTITLEMENT = "plus"
+
+    /** Play's subscription center, on the Busu+ subscription. */
+    fun manageSubscriptionUrl(packageName: String) =
+        "https://play.google.com/store/account/subscriptions?sku=plus&package=$packageName"
 }
 
 @Serializable

@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.design.StatusIllustration
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
-import com.mihaicrisan.busucluj.feature.settings.SettingsIcons
+import com.mihaicrisan.busucluj.design.SettingsIcons
 import com.mihaicrisan.busucluj.map.MapIcons
 import com.mihaicrisan.busucluj.ui.AppIcons
 

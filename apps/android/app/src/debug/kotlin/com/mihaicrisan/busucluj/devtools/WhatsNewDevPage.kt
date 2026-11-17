@@ -32,7 +32,7 @@ import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.StampTone
 import com.mihaicrisan.busucluj.feature.settings.BackButton
-import com.mihaicrisan.busucluj.feature.settings.SettingsIcons
+import com.mihaicrisan.busucluj.design.SettingsIcons
 import com.mihaicrisan.busucluj.feature.settings.SettingsRow
 import com.mihaicrisan.busucluj.feature.settings.SwitchRow
 import com.mihaicrisan.busucluj.feature.settings.section

@@ -21,6 +21,7 @@ bun scripts/check-strings.ts               # RO/EN strings (also part of `mise r
 
 - `app/src/main/kotlin/com/mihaicrisan/busucluj/design`: tokens (`Tokens.kt`, `TransitPalette.kt`), theme (`Theme.kt`) and shared components. Never hardcode a value that has a token.
 - `feature/`, `map/`, `data/`, `notifications/`, `telemetry/`: screens, the Mapbox map, Convex data, reminders, Sentry/PostHog.
+- Home screen icons (BUSU-60): one `activity-alias` per `plus/AppIcon` entry, exactly one enabled, all opening `LauncherActivity`, which hands over to `MainActivity` and finishes. Intent filters other than LAUNCHER go on `MainActivity`; a task started straight from an alias closes when the icon changes.
 - `app/src/main/res/values/strings_*.xml` (EN) and `values-ro/strings_*.xml` (RO): every string in both.
 
 ## UI rules
