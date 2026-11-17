@@ -12,13 +12,12 @@ Commands and when to launch: `apps/ios/AGENTS.md`. This skill is what to do when
 Only when the task asks for UI verification:
 
 ```bash
-xcrun simctl io busu-dev screenshot /tmp/busu.png        # then read the png
 xcrun simctl spawn busu-dev log stream --level debug \
   --predicate 'subsystem == "com.mihaicrisan.busucluj.dev"'
 xcrun simctl launch --console-pty busu-dev com.mihaicrisan.busucluj.dev   # also shows print() output
 ```
 
-Interaction (tap, swipe, type, accessibility tree): T3 Code's device tools (`device_list` → `device_open`) or XcodeBuildMCP (routed by `plugbay.toml`).
+Screenshots, recordings and interaction (tap, swipe, type, accessibility tree) go through T3 Code's device tools only: `device_list` → `device_open`, then the `agent-device` command it returns. Not `simctl io`, not XcodeBuildMCP. The full verification flow is the `verify-busu` skill.
 
 ## Build failures
 
