@@ -68,6 +68,22 @@ enum TransitPalette {
 }
 
 extension TransitPalette {
+    /// Near-black in the tone's hue, for content on the dark theme's light
+    /// shades, where white loses contrast.
+    static func inkHex(tone: BrandTone) -> String {
+        switch tone {
+        case .purple: "1B1030"
+        case .green: "0B2217"
+        }
+    }
+
+    /// Glyphs and text on a filled shade: white in light, ink in dark.
+    static func onFill(tone: BrandTone) -> UIColor {
+        UIColor { trait in
+            trait.userInterfaceStyle == .dark ? UIColor(Color(hex: inkHex(tone: tone))) : .white
+        }
+    }
+
     /// A shade in `tone`, resolving light or dark with the trait it's drawn in.
     static func color(_ shade: TransitShade, tone: BrandTone) -> UIColor {
         UIColor { trait in

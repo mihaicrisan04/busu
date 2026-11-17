@@ -40,6 +40,25 @@ final class ConvexService: ConvexReading {
         }
     }
 
+    /// A query's current answer, once: the first value of a subscription,
+    /// given up past `readDeadline` like any read.
+    func first<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]) async throws -> T {
+        try await Self.withDeadline(Self.readDeadline) { [client] in
+            for try await value in client.subscribe(to: name, with: args, yielding: T.self).values {
+                return value
+            }
+            throw CancellationError()
+        }
+    }
+
+    /// A station's passes today (`queries:stopDayTimetable`), read once.
+    func dayTimetable(stopId: Int) async throws -> [StationFeed.DayRow] {
+        try await first(
+            "queries:stopDayTimetable",
+            with: ["stopId": Double(stopId), "now": Date.now.timeIntervalSince1970 * 1000]
+        )
+    }
+
     private let inFlight = InFlightCalls()
 
     static func callKey<T>(_ name: String, _ args: [String: ConvexEncodable?], _: T.Type) -> String {

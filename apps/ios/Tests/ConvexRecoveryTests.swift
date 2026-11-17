@@ -1,10 +1,10 @@
+@testable import Busu
 import Combine
 import ConvexMobile
 import Foundation
 import os
 import SwiftData
 import Testing
-@testable import Busu
 
 /// Stands in for ConvexMobile's action call: each attempt stays pending until the
 /// test answers it, and cancelling the caller doesn't end it, like the FFI.
@@ -189,7 +189,7 @@ struct ConvexRecoveryTests {
         #expect(!repository.isOffline)
     }
 
-    @Test func theNetworkComingBackClearsOfflineAndReloadsWhatFailed() async throws {
+    @Test func theNetworkComingBackClearsOfflineAndReloadsWhatFailed() async {
         repository.watchNetwork()
         path.send(true)
         path.send(false)
@@ -341,23 +341,23 @@ struct ConvexRecoveryTests {
         reads.immediate["actions:getRouteBundle"] = .success(bundleJSON)
         reads.immediate["actions:getStopRoutes"] = dropped
 
-        map.selectLine(route(1))
-        await until { map.stopRoutesFailed }
+        map.openLine(route(1), from: .search)
+        await until { map.details.stopRoutesFailed }
 
         reads.immediate["actions:getStopRoutes"] = nil
         map.retryFailedLoads()
         await until { reads.count("actions:getStopRoutes") == 4 }
-        map.selectLine(route(2))
+        map.openLine(route(2), from: .search)
         await until { reads.count("actions:getStopRoutes") == 5 }
 
         await reads.answer("actions:getStopRoutes", with: .success(connectionsJSON(routeId: 1)))
         try await Task.sleep(for: .milliseconds(50))
-        #expect(map.stopRoutes.isEmpty)
+        #expect(map.details.stopRoutes.isEmpty)
 
         await reads.answer("actions:getStopRoutes", with: .success(connectionsJSON(routeId: 2)))
-        await until { !map.stopRoutes.isEmpty }
+        await until { !map.details.stopRoutes.isEmpty }
         #expect(map.selection?.routeId == 2)
-        #expect(map.stopRoutes[1]?.map(\.routeId) == [2])
+        #expect(map.details.stopRoutes[1]?.map(\.routeId) == [2])
     }
 
     @Test func anEmptyRouteFeedStaysRetryable() async {
@@ -378,26 +378,26 @@ struct ConvexRecoveryTests {
         reads.immediate["actions:getRouteSchedule"] = .failure(ClientError.ServerError(msg: "Server Error"))
         reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
 
-        map.selectLine(route(1))
+        map.openLine(route(1), from: .search)
         await reads.answer("actions:getRouteBundle", with: .success(twoWayBundleJSON))
         for _ in 0 ..< 3 {
             await reads.answer("actions:getRouteBundle", with: dropped) // the other direction
         }
-        await until { !map.isLoadingDetails && reads.count("actions:getStopRoutes") == 1 }
-        #expect(map.scheduleFailed)
-        #expect(map.directionStops[1] == nil)
-        #expect(map.directionStops[0] != nil)
+        await until { !map.details.isLoading && reads.count("actions:getStopRoutes") == 1 }
+        #expect(map.details.scheduleFailed)
+        #expect(map.details.directionStops[1] == nil)
+        #expect(map.details.directionStops[0] != nil)
 
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
         map.retryFailedLoads()
         await reads.answer("actions:getRouteBundle", with: .success(returnBundleJSON))
-        await until { map.directionStops[1] != nil && !map.scheduleFailed }
+        await until { map.details.directionStops[1] != nil && !map.details.scheduleFailed }
         await until { reads.count("actions:getStopRoutes") == 2 }
 
         // the main bundle wasn't refetched, the loaded direction stayed on screen
         #expect(reads.count("actions:getRouteBundle") == 5)
-        #expect(map.directionStops[0] != nil)
-        #expect(map.bundle != nil)
+        #expect(map.details.directionStops[0] != nil)
+        #expect(map.details.bundle != nil)
     }
 
     @Test func aCachedTimetableStaysOnScreenWhileAFailedRefreshIsRetried() async {
@@ -409,15 +409,15 @@ struct ConvexRecoveryTests {
         reads.immediate["actions:getRouteSchedule"] = .failure(ClientError.ServerError(msg: "Server Error"))
         reads.immediate["actions:getRouteBundle"] = .success(bundleJSON)
         reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
-        map.selectLine(route(1))
-        await until { !map.isLoadingDetails }
-        #expect(map.scheduleFailed)
-        #expect(map.schedule.map(\.inDepartures) == [["07:20"]])
+        map.openLine(route(1), from: .search)
+        await until { !map.details.isLoading }
+        #expect(map.details.scheduleFailed)
+        #expect(map.details.schedule.map(\.inDepartures) == [["07:20"]])
 
         reads.immediate["actions:getRouteSchedule"] = .success("[\(scheduleJSON(firstDeparture: "07:25"))]")
         map.retryFailedLoads()
-        await until { !map.scheduleFailed }
-        #expect(map.schedule.map(\.inDepartures) == [["07:25"]])
+        await until { !map.details.scheduleFailed }
+        #expect(map.details.schedule.map(\.inDepartures) == [["07:25"]])
     }
 
     @Test func aSchedulesRowShowingTheCacheRetriesItsFailedRefresh() async {
@@ -426,6 +426,7 @@ struct ConvexRecoveryTests {
 
         let schedules = SchedulesViewModel()
         schedules.bind(repository: repository)
+        reads.immediate["actions:getDaySchedules"] = .success("[]") // no bulk rows: the row goes line by line
         reads.immediate["actions:getRouteSchedule"] = .failure(ClientError.ServerError(msg: "Server Error"))
         await schedules.load(route: route(1))
         #expect(schedules.isLoaded(1))
@@ -440,6 +441,20 @@ struct ConvexRecoveryTests {
         #expect(reads.count("actions:getRouteSchedule") == calls + 1)
     }
 
+    @Test func aSchedulesRowWaitsForTheBulkLoadInsteadOfFetchingItsOwn() async {
+        reads.immediate["actions:getAllRoutes"] = .success("[\(routeJSON)]")
+        await repository.loadRoutes()
+        let schedules = SchedulesViewModel()
+        schedules.bind(repository: repository)
+
+        let row = Task { await schedules.load(route: route(1)) }
+        await reads.answer("actions:getDaySchedules", with: .success("[\(scheduleJSON(firstDeparture: "07:20"))]"))
+        await row.value
+        #expect(schedules.isLoaded(1))
+        #expect(reads.count("actions:getRouteSchedule") == 0)
+        #expect(reads.count("actions:getDaySchedules") == 1)
+    }
+
     @Test func anEmptyTimetableReplacesTheCachedOne() async {
         reads.immediate["actions:getRouteSchedule"] = .success("[\(scheduleJSON(firstDeparture: "07:20"))]")
         _ = await repository.fetchRouteSchedule(routeShortName: "1")
@@ -449,9 +464,9 @@ struct ConvexRecoveryTests {
         #expect(await repository.cachedRouteSchedule(routeShortName: "1").isEmpty)
     }
 
-    @Test func mapRecoveryRefetchesShapePointsThatFailed() async {
+    @Test func mapRecoveryRefetchesShapePointsThatFailed() async throws {
         for shapeId in ["1_0", "1_1"] {
-            _ = await repository.cacheShape(shapeId, points: try! JSONDecoder().decode(
+            _ = try await repository.cacheShape(shapeId, points: JSONDecoder().decode(
                 [PlainShapePoint].self, from: Data("[\(pointJSON(shapeId))]".utf8)
             ))
         }
@@ -460,47 +475,58 @@ struct ConvexRecoveryTests {
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
         reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
 
-        map.selectLine(route(1))
+        map.openLine(route(1), from: .search)
         await reads.answer("actions:getRouteBundle", with: .success(renamedShapeBundleJSON(points: false)))
         for _ in 0 ..< 3 {
             await reads.answer("actions:getRouteBundle", with: dropped) // the points refetch
         }
-        await until { !map.isLoadingDetails }
-        #expect(map.shapesFailed)
-        #expect(map.routeShapes.allSatisfy { $0.coordinates.isEmpty })
+        await until { !map.details.isLoading }
+        #expect(map.details.shapesFailed)
+        #expect(map.details.shapes.allSatisfy { $0.coordinates.isEmpty })
 
         map.retryFailedLoads()
         await reads.answer("actions:getRouteBundle", with: .success(renamedShapeBundleJSON(points: true)))
-        await until { !map.shapesFailed }
-        #expect(map.routeShapes.first?.coordinates.count == 1)
-        #expect(map.routeShapes.first?.isActive == true)
-        #expect(map.bundle != nil)
+        await until { !map.details.shapesFailed }
+        #expect(map.details.shapes.first?.coordinates.count == 1)
+        #expect(map.details.shapes.first?.isActive == true)
+        #expect(map.details.bundle != nil)
     }
 
-    @Test func failedVisibleLoadRerunsOnTokenBump() async {
-        let detail = LineDetailViewModel()
-        let selection = RouteSelection(route: route(1))
+    @Test func aLineOpenedOnItsReturnDirectionDrawsThoseStopsOnceTheyLoad() async {
+        let map = MapViewModel()
+        map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
         reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
 
-        let firstAppearance = Task { await detail.load(selection: selection, repository: repository) }
-        for _ in 0 ..< 3 {
-            await reads.answer("actions:getRouteBundle", with: dropped)
-        }
-        await firstAppearance.value
-        #expect(detail.bundle == nil)
-        #expect(captures.contexts == ["route.bundle"])
+        map.openLine(route(1), direction: 1, from: .schedules)
+        #expect(map.details.direction == 1)
+        await reads.answer("actions:getRouteBundle", with: .success(twoWayBundleJSON))
+        await until { map.details.bundle != nil }
+        // the bundle leads with direction 0: none of its stops are drawn
+        #expect(map.details.direction == 1)
+        #expect(map.details.stops.isEmpty)
+        #expect(map.activeDirectionTripIds == ["1_1"])
 
-        // recovery bumps the token, which reruns the view's .task
-        let recovery = Task { await detail.load(selection: selection, repository: repository) }
-        await reads.answer("actions:getRouteBundle", with: .success(bundleJSON))
-        await recovery.value
-        #expect(detail.bundle?.route.routeId == 1)
-        #expect(detail.stopRoutes[1]?.map(\.routeId) == [1])
+        await reads.answer("actions:getRouteBundle", with: .success(returnBundleJSON))
+        await until { map.details.directionStops[1] != nil }
+        #expect(map.details.stops.map(\.stopId) == [2])
 
-        // once loaded, later bumps don't refetch
-        await detail.load(selection: selection, repository: repository)
-        #expect(reads.count("actions:getRouteBundle") == 4)
+        map.selectDirection(0)
+        #expect(map.details.stops.map(\.stopId) == [1])
+        #expect(map.activeDirectionTripIds == ["1_0"])
+    }
+
+    @Test func aLineOpenedWithoutADirectionFollowsItsBundle() async {
+        let map = MapViewModel()
+        map.bind(to: repository)
+        reads.immediate["actions:getRouteSchedule"] = .success("[]")
+        reads.immediate["actions:getRouteBundle"] = .success(bundleJSON)
+        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+
+        map.openLine(route(1), from: .search)
+        await until { !map.details.isLoading }
+        #expect(map.details.direction == 0)
+        #expect(map.details.stops.map(\.stopId) == [1])
     }
 }
 

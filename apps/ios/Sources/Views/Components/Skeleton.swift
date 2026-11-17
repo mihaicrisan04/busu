@@ -68,6 +68,8 @@ struct SkeletonLineNumber: View {
 /// above (all together under Reduce Motion), hidden from VoiceOver.
 struct SkeletonRows<Row: View>: View {
     let count: Int
+    /// Off where something else already brings the rows in, like a sheet rising.
+    var fadesIn = true
     @ViewBuilder let row: (Int) -> Row
 
     @State private var revealed = false
@@ -76,7 +78,7 @@ struct SkeletonRows<Row: View>: View {
     var body: some View {
         ForEach(0 ..< count, id: \.self) { index in
             row(index)
-                .opacity(revealed ? 1 : 0)
+                .opacity(revealed || !fadesIn ? 1 : 0)
                 .animation(
                     .easeOut(duration: Skeleton.fade).delay(reduceMotion ? 0 : Double(min(index, 12)) * Skeleton.stagger),
                     value: revealed

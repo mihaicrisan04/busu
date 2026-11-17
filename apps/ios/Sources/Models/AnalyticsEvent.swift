@@ -5,7 +5,7 @@ import Foundation
 enum AnalyticsEvent {
     case onboardingCompleted(locationGranted: Bool)
     case tabViewed(AppTab)
-    case lineViewed(line: String, from: RoutePresentation, liveBus: Bool)
+    case lineViewed(line: String, from: LineViewOrigin, liveBus: Bool)
     case stopViewed(from: StopViewOrigin)
     case searchLineSelected(query: String, line: String)
     case searchNoResults(query: String)
@@ -19,6 +19,14 @@ enum AnalyticsEvent {
     case whatsNewShown(from: String, to: String, hero: String)
     case whatsNewDismissed(version: String)
     case whatsNewChangelogOpened(version: String)
+
+    /// How a line got on the map's sheet: a bus, a station's row or a
+    /// connection on the map, or a pick in Schedules or Search.
+    enum LineViewOrigin: String {
+        case map
+        case schedules
+        case search
+    }
 
     enum StopViewOrigin: String {
         case line

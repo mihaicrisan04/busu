@@ -55,8 +55,7 @@
                 color: sampleRoute.color,
                 day: .constant(.current),
                 isFavorite: false,
-                onToggleFavorite: {},
-                onShowMap: {}
+                onToggleFavorite: {}
             )
         }
 
@@ -100,9 +99,13 @@
                         item("LiveStatusPill · asleep") { pill(.asleep) }
                         item("LiveStatusPill · offline") { pill(.offline) }
                     }
-                    group("VinereaVerdePill") {
+                    group("Announcement pills") {
                         item("VinereaVerdePill") {
                             VinereaVerdePillLabel().frame(maxWidth: .infinity)
+                        }
+                        item("LockScreenPill · a station just opened") {
+                            LockScreenPillLabel(stationName: "Academia de Muzica") {}
+                                .frame(maxWidth: .infinity)
                         }
                     }
                     group("Skeletons") {
@@ -164,6 +167,15 @@
                         }
                         item("StationWidget · nothing coming") {
                             widgetFrame { StationColumnsBoard(name: "Unirii", rows: [], updatedAt: .now, fillsHeight: true) { StationRefreshGlyph() } }
+                        }
+                        item("StationWidget · large: destinations and the buses after") { largeStationWidget }
+                    }
+                    group("Station sheet header") {
+                        item("SheetHeader · starred, on the Lock Screen") {
+                            stationHeader("Sora", back: false)
+                        }
+                        item("SheetHeader · back and a long name") {
+                            stationHeader("Piața Mihai Viteazu", back: true)
                         }
                     }
                     group("Live Activities") {
@@ -277,6 +289,51 @@
                     StationRefreshGlyph()
                 }
             }
+        }
+
+        /// The large widget over a fresh feed: live lines, then the timetable's,
+        /// each with the two buses after its next.
+        private var largeStationWidget: some View {
+            let now = Date.now
+            let minutes = { (minutes: Double) in now.addingTimeInterval(minutes * 60) }
+            let live: [StationCountdown.Arrival] = [
+                .init(line: "25", routeType: 3, arrival: minutes(1), seenAt: now, headsign: "Disp. Clăbucet"),
+                .init(line: "25", routeType: 3, arrival: minutes(8), seenAt: now, headsign: "Disp. Clăbucet"),
+                .init(line: "24B", routeType: 3, arrival: minutes(5), seenAt: now, headsign: "VIVO Sosire"),
+                .init(line: "9", routeType: 3, arrival: minutes(3), seenAt: now, headsign: "Disp. Bucium")
+            ]
+            let scheduled: [StationCountdown.Pass] = [15, 23, 30].map {
+                .init(line: "25", routeType: 3, at: minutes($0), exact: false, headsign: "Disp. Clăbucet")
+            } + [11, 26, 41].map {
+                .init(line: "30", routeType: 3, at: minutes($0), exact: false, headsign: "Disp. Grigorescu")
+            } + [6, 18].map {
+                .init(line: "101", routeType: 0, at: minutes($0), exact: true, headsign: "Piața Unirii")
+            }
+            return StationRowsBoard(
+                name: "Memorandumului Nord",
+                rows: StationCountdown.rows(live: live, scheduled: scheduled, at: now, limit: 7),
+                updatedAt: now
+            ) {
+                StationRefreshGlyph()
+            }
+            .padding(16)
+            .frame(width: 338, height: 354)
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 22))
+            .frame(maxWidth: .infinity)
+        }
+
+        /// The station sheet's header at an iPhone 13's width.
+        private func stationHeader(_ name: String, back: Bool) -> some View {
+            SheetHeader(scrolled: false) {
+                HeaderBackButton(action: back ? {} : nil)
+            } title: {
+                StationTitle(name: name, isFavorite: true, isOnLockScreen: true)
+            } trailing: {
+                HeaderGlassButton(systemImage: "ellipsis") {}
+                HeaderCloseButton {}
+            }
+            .frame(width: 390)
+            .frame(maxWidth: .infinity)
         }
 
         /// A medium widget's size and margins on a 6.3" iPhone.

@@ -60,22 +60,44 @@ struct FavoriteStarGlyph: View {
     }
 }
 
-/// The favourite star as a sheet-header glass button, beside `HeaderGlassButton`.
-struct HeaderStarButton: View {
+/// The favourite star in a neutral grey circle, the line and station sheets'
+/// one: outlined in the sheet's colour, yellow once starred.
+struct FavoriteStarButton: View {
     let isFavorite: Bool
+    let color: Color
     let action: () -> Void
-
-    private static let size: CGFloat = 19
 
     var body: some View {
         Button(action: action) {
-            FavoriteStarGlyph(isFavorite: isFavorite, outline: .primary)
-                .frame(width: Self.size, height: Self.size)
-                .frame(width: 30, height: 30)
+            FavoriteStarGlyph(isFavorite: isFavorite, outline: color)
+                .modifier(SheetActionGlyph(color: color))
         }
-        .glassCircleButton()
+        .sheetActionCircle()
         .accessibilityLabel(isFavorite ? "Remove favourite" : "Add favourite")
         .animation(DS.Motion.snappy, value: isFavorite)
         .sensoryFeedback(.selection, trigger: isFavorite)
+    }
+}
+
+/// A sheet action's glyph: the sheet's colour, at a size that follows the text.
+struct SheetActionGlyph: ViewModifier {
+    let color: Color
+    @ScaledMetric(relativeTo: .headline) private var size: CGFloat = 20
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(color)
+            .frame(width: size, height: size)
+    }
+}
+
+extension View {
+    /// Neutral grey circles, like the sheet's close button: the glyphs carry
+    /// the colour, and the favourite's yellow never sits on it.
+    func sheetActionCircle() -> some View {
+        buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .tint(Color(.systemGray))
+            .font(.headline)
     }
 }

@@ -14,6 +14,8 @@ struct SettingsView: View {
     @AppStorage("appearance") private var appearance: AppAppearance = .system
     @AppStorage("onboarded") private var onboarded = false
     @AppStorage("pref.showBuyTickets") private var showBuyTickets = true
+    @AppStorage(StationArrivalsSheet.opensOnLockScreenKey) private var opensStationsOnLockScreen = true
+    @AppStorage(StationArrivalsSheet.showsLinesOnMapKey) private var showsStationLinesOnMap = false
     @State private var closeFeedback = false
     @State private var showSupportEmail = false
     @AppStorage(Telemetry.enabledKey) private var shareUsageData = true
@@ -24,6 +26,7 @@ struct SettingsView: View {
             List {
                 mapSection
                 linePageSection
+                stationPageSection
                 widgetsSection
                 appearanceSection
                 notificationsSection
@@ -57,6 +60,12 @@ struct SettingsView: View {
             }
             .onChange(of: showBuyTickets) { _, on in
                 Telemetry.track(.settingChanged(name: "show_buy_tickets", value: String(on)))
+            }
+            .onChange(of: opensStationsOnLockScreen) { _, on in
+                Telemetry.track(.settingChanged(name: "station_on_lock_screen", value: String(on)))
+            }
+            .onChange(of: showsStationLinesOnMap) { _, on in
+                Telemetry.track(.settingChanged(name: "station_lines_on_map", value: String(on)))
             }
             .onChange(of: appearance) { _, theme in
                 Telemetry.track(.settingChanged(name: "theme", value: theme.rawValue))
@@ -104,6 +113,29 @@ struct SettingsView: View {
             .settingsRow()
         } header: {
             Text("Line page")
+        }
+    }
+
+    private var stationPageSection: some View {
+        Section {
+            Toggle(isOn: $opensStationsOnLockScreen) {
+                rowLabel(
+                    "platter.filled.bottom.iphone", "Lock Screen",
+                    "Opening a station puts its next buses on the Lock Screen for 30 minutes."
+                )
+            }
+            .tint(Color.forRouteType(11))
+            .settingsRow()
+            Toggle(isOn: $showsStationLinesOnMap) {
+                rowLabel(
+                    "point.topleft.down.to.point.bottomright.curvepath", "Lines on the map",
+                    "Shows faintly where the station's lines go."
+                )
+            }
+            .tint(Color.forRouteType(11))
+            .settingsRow()
+        } header: {
+            Text("Station page")
         }
     }
 

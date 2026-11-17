@@ -47,6 +47,11 @@ final class LocationService {
             && -location.timestamp.timeIntervalSinceNow < 15
     }
 
+    /// Location is already allowed, so `start()` won't ask for it.
+    static var isAuthorized: Bool {
+        [.authorizedWhenInUse, .authorizedAlways].contains(CLLocationManager().authorizationStatus)
+    }
+
     /// Rough Cluj-Napoca bounding box — gates launch auto-centering so a user
     /// (or reviewer) outside the city never gets dumped on an empty map.
     nonisolated static func isInCluj(_ coordinate: CLLocationCoordinate2D) -> Bool {

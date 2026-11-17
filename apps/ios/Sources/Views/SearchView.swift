@@ -2,27 +2,23 @@ import SwiftUI
 
 /// Dial-a-line search shown in the bottom-right search tab. A keypad builds a
 /// query; matching lines update live above it as premium tappable cards.
-/// Matching is fuzzy and order-independent — typing "31M" finds "M31". Picking a
-/// line opens its detail cover in place (same as the Schedules tab), so closing
-/// it returns to the query; "View on map" inside the cover jumps to the map.
-/// A Lines | Stations switch on top swaps the keypad for a station name search.
+/// Matching is fuzzy and order-independent — typing "31M" finds "M31". A
+/// Lines | Stations switch on top swaps the keypad for a station name search.
+/// A picked line or station opens on the map; the query stays for coming back.
 struct SearchView: View {
     @EnvironmentObject private var repository: TransitDataRepository
     @EnvironmentObject private var favorites: FavoritesManager
-    /// "View on map" tapped inside the detail cover — the cover is already
-    /// dismissed; the host switches to the map with the line selected.
-    let onShowMap: (RouteSelection) -> Void
-    /// A bus tapped in a found station's sheet — the host shows it on the map.
-    let onShowArrival: (StopArrival) -> Void
+    /// A found line tapped — the host opens it on the map.
+    let onShowLine: (Route) -> Void
+    /// A found station tapped — the host opens it on the map.
+    let onShowStation: (PlainStop) -> Void
 
     private enum Mode {
         case lines, stations
     }
 
     @State private var mode = Mode.lines
-    @State private var station: PlainStop?
     @State private var query = ""
-    @State private var selected: RouteSelection?
     /// Scrolling the results tucks the dial away (keyboard-style) so the list
     /// gets the height; tapping the query bar — or clearing the query — brings
     /// it back.
@@ -47,20 +43,14 @@ struct SearchView: View {
     var body: some View {
         VStack(spacing: 0) {
             modePicker
-            switch mode {
-            case .lines:
-                lineSearch
-            case .stations:
-                StationSearchView { station = $0 }
+            // both stay built, so switching shows each as it was left
+            ZStack {
+                lineSearch.shownIf(mode == .lines)
+                StationSearchView(isActive: mode == .stations, onSelect: onShowStation)
+                    .shownIf(mode == .stations)
             }
         }
         .background(Color(.systemGroupedBackground))
-        .stationSheet($station, from: .search, onSelectArrival: onShowArrival)
-        // warms the lines per station before Stations is picked
-        .task(id: repository.allStops.count) {
-            guard !repository.allStops.isEmpty else { return }
-            _ = await repository.fetchStopRoutes(stopIds: repository.allStops.map(\.stopId))
-        }
         .sensoryFeedback(.selection, trigger: mode)
         .fontDesign(.rounded)
     }
@@ -101,17 +91,7 @@ struct SearchView: View {
                 Telemetry.track(.searchNoResults(query: query))
             }
         }
-        .fullScreenCover(item: $selected) { selection in
-            LineDetailView(
-                selection: selection,
-                onShowMap: { selection in
-                    selected = nil // dismiss the cover stack before leaving the tab
-                    onShowMap(selection)
-                }
-            ) { selected = nil }
-        }
         .sensoryFeedback(.selection, trigger: query)
-        .sensoryFeedback(.selection, trigger: selected?.routeId)
         // barely-there taps: when the dial settles hidden/shown (chevron key,
         // drag commit, scroll tuck, raise), and when a live drag crosses the
         // commit threshold either way — but not on the post-release reset
@@ -201,8 +181,8 @@ struct SearchView: View {
     private func cards(_ routes: [Route], section: String) -> some View {
         ForEach(routes.map { CardEntry(id: "\(section)-\($0.routeId)", route: $0) }) { entry in
             LineCard(route: entry.route) {
-                selected = RouteSelection(route: entry.route)
                 Telemetry.track(.searchLineSelected(query: query, line: entry.route.shortName))
+                onShowLine(entry.route)
             }
         }
     }
@@ -316,5 +296,13 @@ struct LineCardsSkeleton: View {
             .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
             .litCard(cornerRadius: DS.Radii.card)
         }
+    }
+}
+
+private extension View {
+    func shownIf(_ shown: Bool) -> some View {
+        opacity(shown ? 1 : 0)
+            .allowsHitTesting(shown)
+            .accessibilityHidden(!shown)
     }
 }

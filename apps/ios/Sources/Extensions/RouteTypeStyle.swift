@@ -22,6 +22,11 @@ extension Color {
     static var brandDeep: Color {
         Color(UIColor.transitShade(.deep))
     }
+
+    /// Content on a `forRouteType` fill, in the live brand tone.
+    static var onBrandFill: Color {
+        Color(TransitPalette.onFill(tone: BrandTheme.shared.tone))
+    }
 }
 
 extension UIImage {

@@ -200,8 +200,7 @@ struct StopTimelineRow: View {
     }
 }
 
-/// A small tappable chip for a line serving a stop — its number in the line's
-/// colour on a soft tinted card, à la the Transit connections row.
+/// A small tappable chip for a line serving a stop.
 struct ConnectingRouteChip: View {
     let route: ConnectingRoute
     let action: () -> Void
@@ -213,17 +212,28 @@ struct ConnectingRouteChip: View {
             tapped.toggle()
             action()
         } label: {
-            Text(route.routeShortName)
-                .font(.caption.weight(.heavy))
-                .foregroundStyle(route.color)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(route.color.opacity(0.14), in: .capsule)
-                .overlay(Capsule().strokeBorder(route.color.opacity(0.28), lineWidth: 1))
+            ConnectingRouteLabel(route: route)
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: tapped)
-        .accessibilityLabel("Line \(route.routeShortName)")
+    }
+}
+
+/// A line serving a stop: its number in the line's colour on a soft tinted
+/// card, à la the Transit connections row. `ConnectingRouteChip` taps it;
+/// station search rows, where the whole row is the button, show it as is.
+struct ConnectingRouteLabel: View {
+    let route: ConnectingRoute
+
+    var body: some View {
+        Text(route.routeShortName)
+            .font(.caption.weight(.heavy))
+            .foregroundStyle(route.color)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(route.color.opacity(0.14), in: .capsule)
+            .overlay(Capsule().strokeBorder(route.color.opacity(0.28), lineWidth: 1))
+            .accessibilityLabel("Line \(route.routeShortName)")
     }
 }
 

@@ -8,6 +8,8 @@ import SwiftUI
 struct StationBoard: View {
     let title: String
     @ObservedObject var model: StopArrivalsModel
+    /// Starred route ids, which lead as on the station sheet.
+    var starred: Set<Int> = []
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -34,7 +36,7 @@ struct StationBoard: View {
             ScrollView {
                 // live times age with the clock, so the rows read it too
                 TimelineView(StationLine.clock) { context in
-                    let lines = model.lines(at: context.date)
+                    let lines = model.lines(at: context.date, starred: starred)
                     VStack(spacing: DS.Space.l) {
                         ForEach(lines) { line in
                             StationBoardRow(line: line)

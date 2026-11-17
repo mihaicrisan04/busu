@@ -1,14 +1,6 @@
 import CoreLocation
 import SwiftUI
 
-/// Where the route detail is shown from — drives section order. From the map we
-/// lead with stops (you tapped a moving bus and want to track it); from the
-/// schedules tab we lead with the timetable (you came to read the schedule).
-enum RoutePresentation: String {
-    case map
-    case schedules
-}
-
 /// Live scroll position of the route sheet, published per frame. A reference
 /// object on purpose: only the timetable's sticky header observes it, so
 /// scrolling never invalidates the rest of the sheet.
@@ -78,16 +70,13 @@ final class SheetRise {
     }
 }
 
-/// Shared detail sheet for a line — presented from the map (bus tap) and from the
-/// schedules tab (route tap). Shows one direction at a time; a route view flips
+/// A line's screen in the map's sheet, whether it was opened by a bus, a
+/// station's row, a connection, Search or Schedules. Shows one direction at a time; a route view flips
 /// directions via the title menu, the timetable's swap button or its wheel
-/// (both directions are preloaded, so it's instant).
-/// Tapping a stop replaces the sheet content with that stop's detail in place (and
-/// selects it on the map).
+/// (both directions are preloaded, so it's instant). Tapping a stop hands it
+/// to the host, which opens that station.
 struct RouteSheet: View {
     let selection: RouteSelection
-    /// The entry point — decides whether stops or the timetable lead.
-    let source: RoutePresentation
     let route: Route?
     let bundle: RouteBundle?
     let vehicle: Vehicle?
@@ -98,33 +87,24 @@ struct RouteSheet: View {
     let isLoading: Bool
     let isFavorite: Bool
     let onToggleFavorite: () -> Void
+    /// Back to the screen this one was pushed from; nil when it's the first.
+    let onBack: (() -> Void)?
     let onClose: () -> Void
-    /// Jump to the live map with this line selected — offered only when the sheet
-    /// isn't already on the map (`source != .map`).
-    let onShowMap: (() -> Void)?
     let onSelectRoute: (Int) -> Void
-    /// The viewed stop changed — a stop opened (centre + activate its map pin) or
-    /// the stop view closed (nil — clear the active pin).
-    let onFocusStop: (PlainStopWithTime?) -> Void
-    /// An approaching bus was tapped in a stop's arrivals — move to it (the host
-    /// resolves the live vehicle and selects it).
-    let onSelectArrival: (StopArrival) -> Void
+    let onSelectStop: (PlainStopWithTime) -> Void
     /// The sheet flipped direction — let the host re-highlight the map.
     let onDirectionChange: (Int) -> Void
     /// The peek this sheet needs (header, plus the ticket tiles when they're on)
     /// — for a host that offers a peek detent.
     let onPeekHeightChange: ((CGFloat) -> Void)?
-    /// Which direction to open on (the schedules row's current page).
+    /// Which direction to open on (a Schedules row's current page).
     let initialDirection: Int
 
     @AppStorage("pref.showBuyTickets") private var showBuyTickets = true
-    @State private var closeFeedback = false
     @State private var scrolled = false
-    @State private var stopScrolled = false
-    @State private var selectedStop: PlainStopWithTime?
     @State private var currentDirection: Int
     @State private var timetableDay: ServiceDay = .current
-    @State private var rise = SheetRise(fade: Self.fadeRise, compactBelow: Self.steadyShapeMinHeight)
+    @State private var rise = SheetRise(fade: Self.fadeRise, compactBelow: SheetPill.steadyShapeMinHeight)
     @State private var headerHeight: CGFloat = 0
     @State private var ticketsHeight: CGFloat = 0
     @State private var bottomInset: CGFloat = 0
@@ -134,7 +114,6 @@ struct RouteSheet: View {
 
     init(
         selection: RouteSelection,
-        source: RoutePresentation,
         route: Route?,
         bundle: RouteBundle?,
         vehicle: Vehicle?,
@@ -144,17 +123,15 @@ struct RouteSheet: View {
         isLoading: Bool,
         isFavorite: Bool,
         onToggleFavorite: @escaping () -> Void,
+        onBack: (() -> Void)? = nil,
         onClose: @escaping () -> Void,
-        onShowMap: (() -> Void)? = nil,
         onSelectRoute: @escaping (Int) -> Void,
-        onFocusStop: @escaping (PlainStopWithTime?) -> Void,
-        onSelectArrival: @escaping (StopArrival) -> Void,
+        onSelectStop: @escaping (PlainStopWithTime) -> Void,
         onDirectionChange: @escaping (Int) -> Void,
         onPeekHeightChange: ((CGFloat) -> Void)? = nil,
         initialDirection: Int
     ) {
         self.selection = selection
-        self.source = source
         self.route = route
         self.bundle = bundle
         self.vehicle = vehicle
@@ -165,11 +142,10 @@ struct RouteSheet: View {
         self.isLoading = isLoading || override.holdLoading
         self.isFavorite = isFavorite
         self.onToggleFavorite = onToggleFavorite
+        self.onBack = onBack
         self.onClose = onClose
-        self.onShowMap = onShowMap
         self.onSelectRoute = onSelectRoute
-        self.onFocusStop = onFocusStop
-        self.onSelectArrival = onSelectArrival
+        self.onSelectStop = onSelectStop
         self.onDirectionChange = onDirectionChange
         self.onPeekHeightChange = onPeekHeightChange
         self.initialDirection = initialDirection
@@ -190,24 +166,13 @@ struct RouteSheet: View {
     var body: some View {
         ZStack {
             Color(.systemGroupedBackground).ignoresSafeArea()
-            Group {
-                if let selectedStop {
-                    // a tapped stop takes over the sheet in place, under the same
-                    // header (back chevron leading) — no nav bar to fight
-                    StopArrivalsView(stopId: selectedStop.stopId, onSelect: selectArrival, scrolled: $stopScrolled)
-                        .id(selectedStop.stopId)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                } else {
-                    routeContent
-                        .transition(.opacity)
+            routeContent
+                // the rows draw past the bottom edge to fade there, but stop at the
+                // top: rows scrolled off it would otherwise ride a closing
+                // full-screen cover down over the page beneath
+                .mask(alignment: .top) {
+                    Rectangle().padding(.bottom, -bottomInset)
                 }
-            }
-            // the rows draw past the bottom edge to fade there, but stop at the
-            // top: rows scrolled off it would otherwise ride a closing
-            // full-screen cover down over the page beneath
-            .mask(alignment: .top) {
-                Rectangle().padding(.bottom, -bottomInset)
-            }
         }
         // pinned opaque header in place of the nav bar — content scrolls under
         // it, never through it. Always at its ideal height, so the peek measured
@@ -221,7 +186,6 @@ struct RouteSheet: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rise.height = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
         .animation(.easeInOut(duration: 0.25), value: displayDirection)
-        .animation(DS.Motion.snappy, value: selectedStop)
         .animation(DS.Motion.snappy, value: rise.isCompact)
         .onChange(of: peekHeight, initial: true) { _, height in
             if let height {
@@ -235,18 +199,6 @@ struct RouteSheet: View {
             if !Task.isCancelled {
                 onPeekHeightChange?(peekHeight)
             }
-        }
-        // map focus + active pin follow the viewed stop (and clear on back)
-        .onChange(of: selectedStop) { _, stop in
-            onFocusStop(stop)
-            if stop != nil {
-                Telemetry.track(.stopViewed(from: .line))
-            }
-        }
-        .onAppear {
-            Telemetry.track(.lineViewed(
-                line: selection.shortName, from: source, liveBus: selection.tappedVehicleId != nil
-            ))
         }
     }
 
@@ -315,13 +267,6 @@ struct RouteSheet: View {
     /// enters under the ticket tiles must already be dissolving, and a longer
     /// ramp let the next section flash lit before it dimmed.
     private static let fadeRise: ClosedRange<CGFloat> = 0 ... DS.Space.xs
-    /// Between about 110 and 75 points iOS 26 re-shapes a sheet as it shrinks:
-    /// first edge-attached, then a floating pill 28 points in from every edge.
-    /// A peek with content stays above the band; the header-only peek sits
-    /// below it, as the pill.
-    private static let steadyShapeMinHeight: CGFloat = 120
-    /// The pill's detent, so the drawn pill is exactly the compact header.
-    private static let pillDetent: CGFloat = SheetPill.height + SheetPill.detentSlack
 
     /// With the ticket tiles on, the peek shows the header and the tiles,
     /// ending one `DS.Space.l` under them: the inset the close button keeps
@@ -329,15 +274,10 @@ struct RouteSheet: View {
     /// bottom safe area counts towards it. Nil until measured. With the tiles
     /// off, the peek is the pill: just the compact header.
     private var peekHeight: CGFloat? {
-        guard showBuyTickets else { return Self.pillDetent }
+        guard showBuyTickets else { return SheetPill.detent }
         guard headerHeight > 0, ticketsHeight > 0 else { return nil }
         let content = headerHeight + DS.Space.s + ticketsHeight
-        return max((content + DS.Space.l - bottomInset).rounded(.up), Self.steadyShapeMinHeight)
-    }
-
-    /// "View on map" — only off the map, and only when the host can show it.
-    private var mapAction: (() -> Void)? {
-        source == .map ? nil : onShowMap
+        return max((content + DS.Space.l - bottomInset).rounded(.up), SheetPill.steadyShapeMinHeight)
     }
 
     // MARK: - Direction flip (tap the title → glass menu of the two directions)
@@ -383,42 +323,26 @@ struct RouteSheet: View {
 
     @ViewBuilder
     private var header: some View {
-        if let selectedStop {
-            SheetHeader(scrolled: stopScrolled, compact: rise.isCompact) {
-                HeaderGlassButton(systemImage: "chevron.left") { self.selectedStop = nil }
-                    .accessibilityLabel("Back to the line")
-            } title: {
-                Text(selectedStop.stopName)
-            } trailing: {
-                closeButton
-            }
-        } else if rise.isCompact {
+        if rise.isCompact {
             SheetHeader(scrolled: false, compact: true) {
+                HeaderBackButton(action: onBack)
                 badge
             } title: {
                 compactTitle
             } trailing: {
-                closeButton
+                HeaderCloseButton(action: onClose)
             }
         } else {
             SheetHeader(scrolled: scrolled) {
+                HeaderBackButton(action: onBack)
                 badge
             } title: {
                 title
             } trailing: {
-                closeButton
+                HeaderCloseButton(action: onClose)
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
         }
-    }
-
-    private var closeButton: some View {
-        HeaderGlassButton(systemImage: "xmark") {
-            closeFeedback.toggle()
-            onClose()
-        }
-        .sensoryFeedback(.impact, trigger: closeFeedback)
-        .accessibilityLabel("Close")
     }
 
     private var badge: some View {
@@ -545,23 +469,8 @@ struct RouteSheet: View {
             vehicle: vehicle,
             stopRoutes: stopRoutes,
             onSelectRoute: onSelectRoute,
-            onSelectStop: selectStop
+            onSelectStop: onSelectStop
         )
-    }
-
-    /// Show the stop's arrivals in place. The map focus (centre + active pin)
-    /// follows `selectedStop` via `onChange`.
-    private func selectStop(_ stop: PlainStopWithTime) {
-        selectedStop = stop
-    }
-
-    /// A bus in the stop's arrivals was tapped — back to the line and move to
-    /// that bus. Clearing `selectedStop` matters when the bus is on the same
-    /// line (the sheet isn't re-presented, so it must return to route content
-    /// here).
-    private func selectArrival(_ arrival: StopArrival) {
-        selectedStop = nil
-        onSelectArrival(arrival)
     }
 
     // MARK: - Timetable
@@ -598,8 +507,7 @@ struct RouteSheet: View {
             scrollMetrics: scrollMetrics,
             isFavorite: isFavorite,
             onToggleFavorite: onToggleFavorite,
-            onSelectDirection: { directionSelection.wrappedValue = $0 },
-            onShowMap: mapAction
+            onSelectDirection: { directionSelection.wrappedValue = $0 }
         )
     }
 

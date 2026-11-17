@@ -4,16 +4,19 @@ import Foundation
 import MapKit
 import SwiftUI
 
-/// Selecting anything on the map selects a route. Carries enough identity
-/// (from the enriched vehicle or the stored favorite) to render the sheet
-/// header instantly, before the bundle arrives.
-struct RouteSelection: Equatable, Identifiable {
+/// A line picked on the map, with the bus it was picked by when there is one.
+/// Carries enough identity (from the enriched vehicle or the route) to render
+/// the sheet header instantly, before the bundle arrives.
+struct RouteSelection: Hashable, Identifiable {
     let routeId: Int
     let shortName: String
     let routeColorHex: String?
     let routeType: Int
     let tappedVehicleId: String?
     let tripId: String?
+    /// The direction to open on, as a Schedules row was showing it. Nil: the
+    /// direction the line's bundle leads with.
+    let direction: Int?
 
     /// identity is the route — selecting a different vehicle of the same line
     /// updates content in place rather than re-presenting the sheet.
@@ -28,24 +31,17 @@ struct RouteSelection: Equatable, Identifiable {
         routeType = vehicle.routeType
         tappedVehicleId = vehicle.id
         tripId = vehicle.tripId
+        direction = nil
     }
 
-    init(favorite: FavoriteRoute) {
-        routeId = favorite.routeId
-        shortName = favorite.shortName
-        routeColorHex = favorite.routeColor
-        routeType = favorite.routeType
-        tappedVehicleId = nil
-        tripId = nil
-    }
-
-    init(route: Route) {
+    init(route: Route, direction: Int? = nil) {
         routeId = route.routeId
         shortName = route.shortName
         routeColorHex = route.routeColor
         routeType = route.routeType
         tappedVehicleId = nil
         tripId = nil
+        self.direction = direction
     }
 
     var color: Color {
@@ -70,29 +66,58 @@ struct RouteShape {
     let directionId: Int
 }
 
+/// A line's details as far as they have loaded: what its screen shows.
+struct LineDetails {
+    /// The direction the line's screen shows: the one it opened on, then each flip.
+    var direction: Int?
+    var bundle: RouteBundle?
+    var shapes: [RouteShape] = []
+    var stops: [PlainStopWithTime] = []
+    var directionStops: [Int: [PlainStopWithTime]] = [:]
+    var stopRoutes: [Int: [ConnectingRoute]] = [:]
+    var schedule: [PlainSchedule] = []
+    var isLoading = true
+    /// Parts that failed to load: recovery reruns just those.
+    var stopRoutesFailed = false
+    var scheduleFailed = false
+    var shapesFailed = false
+
+    /// Nothing failed or is still on its way: good to show again as it is.
+    var isComplete: Bool {
+        bundle != nil && !isLoading && !stopRoutes.isEmpty && !stopRoutesFailed && !scheduleFailed && !shapesFailed
+    }
+}
+
 @MainActor
 final class MapViewModel: ObservableObject {
-    @Published var selection: RouteSelection?
-    @Published var bundle: RouteBundle?
-    @Published var routeShapes: [RouteShape] = []
-    @Published var routeStops: [PlainStopWithTime] = []
-    @Published var directionStops: [Int: [PlainStopWithTime]] = [:]
-    @Published var stopRoutes: [Int: [ConnectingRoute]] = [:]
-    @Published var schedule: [PlainSchedule] = []
-    /// The stop being viewed in the sheet — its map pin shows the active state.
-    @Published var focusedStopId: Int?
-    @Published var isLoadingDetails = false
+    /// The screens stacked in the map's sheet, root first. Empty: no sheet.
+    @Published private(set) var path: [MapDestination] = []
+    /// The live buses heading to each station in the path, as its screen reports them.
+    @Published private(set) var stationVehicleIds: [Int: Set<String>] = [:]
+    /// The routes of each open station's lines, while Settings has them on.
+    @Published private(set) var stationRoutes: [Int: [StationRoute]] = [:]
+    /// The details of `loadedLine`: the last line that was on top of the path.
+    /// They outlive the sheet, so it closes with its content.
+    @Published private(set) var details = LineDetails()
     @Published var shouldCenterOnSelection = false
     @Published var region = MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: 46.7712, longitude: 23.6236),
         span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
     )
 
-    /// Height of the route sheet's peek: its header plus the ticket tiles when
-    /// they're on, as the sheet measured them. 220 until the first measurement.
-    @Published private(set) var peekHeight: CGFloat = 220
+    /// Height of a line's peek: its header plus the ticket tiles when they're
+    /// on, as the sheet measured them. 220 until the first measurement.
+    @Published private(set) var linePeekHeight: CGFloat = 220
 
-    /// The route sheet's smallest detent — leaves the fitted polyline visible.
+    /// The top screen's peek: a line's as measured, a station's the pill. The
+    /// last screen shown keeps it while the sheet closes.
+    private var peekHeight: CGFloat {
+        peeksAsPill ? SheetPill.detent : linePeekHeight
+    }
+
+    private var peeksAsPill = false
+
+    /// The sheet's smallest detent: leaves the map above it in view.
     var lowDetent: PresentationDetent {
         .height(peekHeight)
     }
@@ -100,47 +125,77 @@ final class MapViewModel: ObservableObject {
     /// Full height of the map, for the share of it the peeking sheet covers.
     var mapHeight: CGFloat = 0
 
-    /// Detent of the map's route sheet. Owned here so "view on map" can start
-    /// the sheet low instead of half-covering the route it just framed.
+    /// Detent of the map's sheet: each newly opened screen sets where it starts.
     @Published var routeDetent: PresentationDetent = .medium
 
     /// One gentle auto-center on the user per launch (gated on a Cluj fix).
     var didAutoCenterOnUser = false
 
     private weak var repository: TransitDataRepository?
+    private let routeShapes = StationRouteShapes()
+    private var stationRouteLoads: [Int: Task<Void, Never>] = [:]
     private var loadTask: Task<Void, Never>?
     private var retryTask: Task<Void, Never>?
-    /// Set by `selectLine` — fit the region to the full route shape when it
-    /// loads, even if the line has live vehicles.
+    /// Fit the region to the full route shape when it loads, even if the line
+    /// has live vehicles.
     private var fitToShapeOnLoad = false
-    /// Parts of the selected line that failed to load — recovery reruns just those.
-    private(set) var stopRoutesFailed = false
-    private(set) var scheduleFailed = false
-    private(set) var shapesFailed = false
-    /// The stop the sheet is viewing — kept whole (not just the id) so a detent
-    /// change can re-centre on it without a lookup.
-    private var focusedStop: PlainStopWithTime?
+    private var loadedLine: RouteSelection?
+    /// Lines left for another, as they were: their screens keep their content
+    /// and come back without a reload.
+    @Published private var covered: [RouteSelection: LineDetails] = [:]
+    /// Every screen under the top one, with the camera it was left at: restored
+    /// when it's on top again.
+    private var leftCameras: [LeftCamera] = []
+
+    private struct LeftCamera {
+        let screen: MapDestination
+        let region: MKCoordinateRegion
+    }
 
     func bind(to repository: TransitDataRepository) {
         self.repository = repository
     }
 
-    /// Map shows only the selected route's vehicles while a selection is active.
+    /// The line on top of the path: the one the map draws.
+    var selection: RouteSelection? {
+        path.last?.line
+    }
+
+    /// The station on top of the path: its map pin shows the active state.
+    var selectedStopId: Int? {
+        path.last?.station?.stopId
+    }
+
     var vehicles: [Vehicle] {
-        guard !StateOverride.current.hidesVehicles else { return [] }
-        let all = repository?.vehicles ?? []
-        guard let selection else { return all }
-        return all.filter { $0.routeId == selection.routeId }
+        let filter = MapVehicleFilter(
+            hidesVehicles: StateOverride.current.hidesVehicles, path: path, stationVehicleIds: stationVehicleIds
+        )
+        return filter(repository?.vehicles ?? [])
+    }
+
+    /// The station on top's lines, faint behind its buses.
+    var shownStationRoutes: [StationRoute] {
+        selectedStopId.flatMap { stationRoutes[$0] } ?? []
+    }
+
+    /// The top line's polylines and stops; none while a station is on top.
+    var shownShapes: [RouteShape] {
+        selection == nil ? [] : details.shapes
+    }
+
+    var shownStops: [PlainStopWithTime] {
+        selection == nil ? [] : details.stops
+    }
+
+    func details(for line: RouteSelection) -> LineDetails {
+        line == loadedLine ? details : covered[line] ?? LineDetails()
     }
 
     /// Trip ids running the direction the sheet is showing — the map grays out
     /// every other bus on the line. Empty (nothing grayed) until the bundle
     /// arrives or when nothing is selected.
     var activeDirectionTripIds: Set<String> {
-        guard selection != nil, let bundle else { return [] }
-        let dir = routeShapes.first(where: \.isActive)?.directionId
-            ?? bundle.activeTrip?.directionId
-        guard let dir else { return [] }
+        guard selection != nil, let bundle = details.bundle, let dir = details.direction else { return [] }
         return Set(bundle.trips.filter { $0.directionId == dir }.map(\.tripId))
     }
 
@@ -151,75 +206,234 @@ final class MapViewModel: ObservableObject {
         return repository?.vehicles.first { $0.id == id }
     }
 
-    var selectedRoute: Route? {
-        guard let selection else { return nil }
-        return repository?.route(for: selection.routeId)
-    }
+    // MARK: - Path
 
+    /// A bus tapped on the map or in a station's rows: its line on top of
+    /// what's open, centred on the bus.
     func selectVehicle(_ vehicle: Vehicle) {
-        select(RouteSelection(vehicle: vehicle))
+        showLine(RouteSelection(vehicle: vehicle), from: .map)
         center(on: vehicle.coordinate)
     }
 
-    func selectFavorite(_ favorite: FavoriteRoute) {
-        let liveVehicle = repository?.vehicles.first { $0.routeId == favorite.routeId }
-        select(RouteSelection(favorite: favorite))
-        if let liveVehicle {
-            center(on: liveVehicle.coordinate)
+    /// A bus in a station's rows: that bus, or its line once it has left the feed.
+    func selectArrival(_ arrival: StopArrival) {
+        if let vehicle = repository?.vehicles.first(where: { $0.id == arrival.vehicleId }) {
+            selectVehicle(vehicle)
+        } else if let route = repository?.route(for: arrival.routeId) {
+            pushLine(route)
         }
-        // with no live vehicle the map fits to the shape once it loads
     }
 
-    /// "View on map" from a line detail: select the line with no bus chosen and
-    /// fit the map to its whole polyline once the shape loads — never zoomed in
-    /// on one vehicle or end of the route.
-    func selectLine(_ route: Route) {
-        select(RouteSelection(route: route))
-        fitToShapeOnLoad = true
+    /// A line from off the map (Search, Schedules): alone, on the direction it
+    /// was picked on, with no bus chosen and the map fitted to its whole
+    /// polyline, never zoomed in on one vehicle or end of the route.
+    func openLine(_ route: Route, direction: Int? = nil, from origin: AnalyticsEvent.LineViewOrigin) {
+        show(RouteSelection(route: route, direction: direction), on: [], from: origin)
+        fitToShape()
     }
 
-    /// The bus's direction (live bus) or direction 0 (route view) — where the
-    /// sheet's direction pager opens.
-    var activeDirection: Int {
-        bundle?.activeTrip?.directionId ?? 0
+    /// A connecting line: on top of what's open, fitted like `openLine`.
+    func pushLine(_ route: Route) {
+        showLine(RouteSelection(route: route), from: .map)
+        fitToShape()
     }
 
-    /// The sheet's stop view opened (centre + activate its pin) or closed (nil —
-    /// clear the pin and restore the pre-stop view: the tapped bus if there is
-    /// one, otherwise the whole route).
-    func focusStop(_ stop: PlainStopWithTime?) {
-        focusedStopId = stop?.stopId
-        focusedStop = stop
-        reframeCurrentFocus()
+    /// A station's pin tapped on the map: on top of a line (back returns to
+    /// it), in place of a station (pin after pin doesn't stack up). The pin is
+    /// already in view, so the camera stays.
+    func selectStation(_ station: PlainStop) {
+        let under = selectedStopId == nil ? path : Array(path.dropLast())
+        show(station, on: under, from: .mapStation)
     }
 
-    /// The sheet moved to another detent — the visible map strip changed size,
-    /// so re-frame whatever is in focus for it.
+    /// One of a line's stops: on top of what's open, centred.
+    func pushStation(_ station: PlainStop, from origin: AnalyticsEvent.StopViewOrigin) {
+        show(station, on: path, from: origin)
+        center(on: station)
+    }
+
+    /// A station from off the map (Search, Favorites, a widget): alone, centred.
+    func openStation(_ station: PlainStop, from origin: AnalyticsEvent.StopViewOrigin) {
+        show(station, on: [], from: origin)
+        center(on: station)
+    }
+
+    private func show(_ station: PlainStop, on under: [MapDestination], from origin: AnalyticsEvent.StopViewOrigin) {
+        guard path != under + [.station(station)] else { return }
+        setPath(under + [.station(station)])
+        Telemetry.track(.stopViewed(from: origin))
+    }
+
+    /// A starred station can arrive before the stops that locate it.
+    private func center(on station: PlainStop) {
+        if station.isLocated {
+            center(on: station.coordinate)
+        }
+    }
+
+    func pop() {
+        setPath(Array(path.dropLast()))
+    }
+
+    func close() {
+        setPath([])
+    }
+
+    /// The screens above the root, as the sheet's navigation stack has them
+    /// after a back swipe.
+    func setPushed(_ pushed: [MapDestination]) {
+        guard let root = path.first else { return }
+        setPath([root] + pushed)
+    }
+
+    /// A station's screen got its live arrivals.
+    func stationVehiclesChanged(_ vehicleIds: Set<String>, at stopId: Int) {
+        let isOpen = path.contains { $0.station?.stopId == stopId }
+        guard isOpen, stationVehicleIds[stopId] != vehicleIds else { return }
+        stationVehicleIds[stopId] = vehicleIds
+    }
+
+    /// A station's screen has new lines, or none when Settings has their
+    /// routes off.
+    func stationLinesChanged(_ lines: Set<StationRouteKey>, at stopId: Int) {
+        guard path.contains(where: { $0.station?.stopId == stopId }), let repository else { return }
+        stationRouteLoads[stopId]?.cancel()
+        guard !lines.isEmpty else {
+            stationRoutes[stopId] = nil
+            return
+        }
+        stationRouteLoads[stopId] = Task {
+            let routes = await routeShapes.routes(for: lines, from: repository)
+            let isOpen = path.contains { $0.station?.stopId == stopId }
+            guard !Task.isCancelled, isOpen, stationRoutes[stopId] != routes else { return }
+            stationRoutes[stopId] = routes
+        }
+    }
+
+    /// On top of what's open; another bus of the line already on top takes its place.
+    private func showLine(_ line: RouteSelection, from origin: AnalyticsEvent.LineViewOrigin) {
+        show(line, on: Array(selection?.id == line.id ? path.dropLast() : path[...]), from: origin)
+    }
+
+    /// Counted once per line opened, not per bus of it picked or each time a
+    /// screen pushed over it comes off.
+    private func show(_ line: RouteSelection, on under: [MapDestination], from origin: AnalyticsEvent.LineViewOrigin) {
+        let isNew = selection?.id != line.id
+        setPath(under + [.line(line)])
+        if isNew {
+            Telemetry.track(.lineViewed(line: line.shortName, from: origin, liveBus: line.tappedVehicleId != nil))
+        }
+    }
+
+    /// Every change to the path: the camera each covered screen is left at,
+    /// the detent the new top can rest on, and the top line's details.
+    private func setPath(_ new: [MapDestination]) {
+        let old = path
+        guard new != old else { return }
+        let isPop = !new.isEmpty && new.count < old.count && old.starts(with: new)
+        let wasPeeking = !old.isEmpty && routeDetent == lowDetent
+        let returning = isPop ? leftCameras[new.count - 1].region : nil
+        // screens still covered keep their camera; one just covered gets this one
+        leftCameras = new.dropLast().enumerated().map { depth, screen in
+            leftCameras.indices.contains(depth) && leftCameras[depth].screen == screen
+                ? leftCameras[depth]
+                : LeftCamera(screen: screen, region: region)
+        }
+
+        path = new
+        forgetClosedStations()
+        covered = covered.filter { line, _ in old.contains(.line(line)) || new.contains(.line(line)) }
+
+        // a screen newly on top opens at medium; coming back to one, or another
+        // bus of the line on top, keeps a peeking sheet at the new top's peek.
+        // A closing sheet keeps its shape as it slides away.
+        if let top = new.last {
+            peeksAsPill = top.station != nil
+            if !isPop, !Self.isSameScreen(top, old.last) {
+                routeDetent = .medium
+            } else if wasPeeking {
+                routeDetent = lowDetent
+            }
+        }
+
+        switch new.last {
+        case let .line(line):
+            if line != loadedLine || old.isEmpty {
+                load(line)
+            }
+        case .station:
+            break
+        case nil:
+            loadTask?.cancel()
+            retryTask?.cancel()
+            retryTask = nil
+            covered = [:]
+        }
+
+        if let returning {
+            // a line covered before its shape loaded was never framed
+            if fitToShapeOnLoad, selection != nil {
+                fitToShape()
+            } else {
+                region = returning
+                shouldCenterOnSelection = true
+            }
+        }
+    }
+
+    /// Stations no longer in the path take their buses and routes with them.
+    private func forgetClosedStations() {
+        let open = Set(path.compactMap(\.station?.stopId))
+        stationVehicleIds = stationVehicleIds.filter { open.contains($0.key) }
+        stationRoutes = stationRoutes.filter { open.contains($0.key) }
+        for (stopId, load) in stationRouteLoads where !open.contains(stopId) {
+            load.cancel()
+            stationRouteLoads[stopId] = nil
+        }
+    }
+
+    /// The same line (whichever of its buses) or the same station.
+    private static func isSameScreen(_ lhs: MapDestination?, _ rhs: MapDestination?) -> Bool {
+        switch (lhs, rhs) {
+        case let (.line(lhs)?, .line(rhs)?): lhs.id == rhs.id
+        case let (.station(lhs)?, .station(rhs)?): lhs.stopId == rhs.stopId
+        default: false
+        }
+    }
+
     /// The sheet re-measured its peek. A sheet resting there moves with it, so
     /// the detent selection never points at a detent that's no longer offered.
-    func peekHeightChanged(_ height: CGFloat) {
-        guard abs(height - peekHeight) >= 1 else { return }
+    func linePeekHeightChanged(_ height: CGFloat) {
+        guard abs(height - linePeekHeight) >= 1 else { return }
         let wasPeeking = routeDetent == lowDetent
-        peekHeight = height
+        linePeekHeight = height
         if wasPeeking {
             routeDetent = lowDetent
         }
     }
 
+    /// The sheet moved to another detent: the visible map strip changed size,
+    /// so re-frame the line in focus for it.
     func detentChanged() {
         guard selection != nil else { return }
         reframeCurrentFocus()
     }
 
-    /// Centre/fit the current focus for the visible strip: the viewed stop,
-    /// else the tapped bus, else the whole route.
+    /// Frames the whole line: now, or once its shape loads.
+    private func fitToShape() {
+        fitToShapeOnLoad = details.isLoading
+        if !details.isLoading {
+            reframeCurrentFocus()
+        }
+    }
+
+    /// Centre/fit the top line for the visible strip: the tapped bus, else the
+    /// whole route.
     private func reframeCurrentFocus() {
-        if let stop = focusedStop {
-            center(on: CLLocationCoordinate2D(latitude: stop.stopLat, longitude: stop.stopLon))
-        } else if let vehicle = selectedVehicle {
+        if let vehicle = selectedVehicle {
             center(on: vehicle.coordinate)
         } else {
-            let active = (routeShapes.first(where: \.isActive) ?? routeShapes.first)?.coordinates ?? []
+            let active = (details.shapes.first(where: \.isActive) ?? details.shapes.first)?.coordinates ?? []
             if !active.isEmpty {
                 fitRegion(to: active)
             }
@@ -229,47 +443,29 @@ final class MapViewModel: ObservableObject {
     /// The sheet toggled direction — highlight that direction's polyline + draw its
     /// stops on the map (both are already loaded, so no fetch).
     func selectDirection(_ dir: Int) {
-        routeShapes = routeShapes.map {
+        details.direction = dir
+        details.shapes = details.shapes.map {
             RouteShape(coordinates: $0.coordinates, isActive: $0.directionId == dir, directionId: $0.directionId)
         }
-        if let stops = directionStops[dir] {
-            routeStops = stops
+        if let stops = details.directionStops[dir] {
+            details.stops = stops
         }
-    }
-
-    func clearSelection() {
-        loadTask?.cancel()
-        retryTask?.cancel()
-        retryTask = nil
-        selection = nil
-        bundle = nil
-        routeShapes = []
-        routeStops = []
-        directionStops = [:]
-        stopRoutes = [:]
-        schedule = []
-        focusedStopId = nil
-        focusedStop = nil
-        isLoadingDetails = false
-        stopRoutesFailed = false
-        scheduleFailed = false
-        shapesFailed = false
     }
 
     /// Recovery: rerun the selected line's loads that failed, in place, keeping
     /// whatever already loaded on screen.
     func retryFailedLoads() {
-        guard let selection, !isLoadingDetails, retryTask == nil else { return }
-        guard let bundle else {
+        guard let selection, !details.isLoading, retryTask == nil else { return }
+        guard let bundle = details.bundle else {
             let fitToShape = fitToShapeOnLoad
-            select(selection)
+            load(selection)
             fitToShapeOnLoad = fitToShape
             return
         }
-        let retrySchedule = scheduleFailed
-        let retryShapes = shapesFailed
+        let retrySchedule = details.scheduleFailed
+        let retryShapes = details.shapesFailed
         let retryDirections = !missingDirections(of: bundle, for: selection).isEmpty
-        let retryConnections = stopRoutesFailed || retryDirections
+        let retryConnections = details.stopRoutesFailed || retryDirections
         guard retrySchedule || retryShapes || retryConnections else { return }
         retryTask = Task {
             if retrySchedule {
@@ -293,44 +489,38 @@ final class MapViewModel: ObservableObject {
 
     // MARK: - Details Loading
 
-    private func select(_ newSelection: RouteSelection) {
+    /// Puts `line`'s details on screen: the ones it was left with when another
+    /// line covered it, or a fresh load.
+    private func load(_ line: RouteSelection) {
         loadTask?.cancel()
         retryTask?.cancel()
         retryTask = nil
         fitToShapeOnLoad = false
-        // each newly opened line/bus starts at medium ("view on map" lowers it
-        // after); re-selecting the same line keeps the user's detent
-        if selection?.id != newSelection.id {
-            routeDetent = .medium
+        if let loadedLine, loadedLine != line {
+            covered[loadedLine] = details
         }
-        selection = newSelection
-        bundle = nil
-        routeShapes = []
-        routeStops = []
-        directionStops = [:]
-        stopRoutes = [:]
-        schedule = []
-        focusedStopId = nil
-        focusedStop = nil
-        isLoadingDetails = true
-        stopRoutesFailed = false
-        scheduleFailed = false
-        shapesFailed = false
+        loadedLine = line
+        if let kept = covered[line], kept.isComplete {
+            details = kept
+            return
+        }
+        // a direction flipped before this line was covered survives the reload
+        details = LineDetails(direction: covered[line]?.direction ?? line.direction)
 
         loadTask = Task {
-            async let scheduleLoad: Void = loadSchedule(for: newSelection)
-            await loadDetails(for: newSelection)
+            async let scheduleLoad: Void = loadSchedule(for: line)
+            await loadDetails(for: line)
             await scheduleLoad
-            if isCurrent(newSelection) {
-                isLoadingDetails = false
+            if isCurrent(line) {
+                details.isLoading = false
             }
-            await loadStopRoutes(for: newSelection)
+            await loadStopRoutes(for: line)
         }
     }
 
-    /// A load's result still belongs on screen: not cancelled, same selection.
+    /// A load's result still belongs on screen: not cancelled, same line.
     private func isCurrent(_ selection: RouteSelection) -> Bool {
-        !Task.isCancelled && self.selection == selection
+        !Task.isCancelled && loadedLine == selection
     }
 
     /// Loads the line's timetable alongside the bundle (independent of it, so it
@@ -338,17 +528,17 @@ final class MapViewModel: ObservableObject {
     /// one. A failed fetch keeps the cached rows on screen and stays retryable.
     private func loadSchedule(for selection: RouteSelection) async {
         guard let repository else { return }
-        if schedule.isEmpty {
+        if details.schedule.isEmpty {
             let cached = await repository.cachedRouteSchedule(routeShortName: selection.shortName)
             guard isCurrent(selection) else { return }
-            schedule = cached
+            details.schedule = cached
         }
         let rows = await repository.fetchRouteSchedule(routeShortName: selection.shortName)
         guard isCurrent(selection) else { return }
         if let rows {
-            schedule = rows
+            details.schedule = rows
         }
-        scheduleFailed = rows == nil
+        details.scheduleFailed = rows == nil
     }
 
     private func loadDetails(for selection: RouteSelection) async {
@@ -369,15 +559,19 @@ final class MapViewModel: ObservableObject {
             includeShapes: includePoints
         ), isCurrent(selection) else { return }
 
-        self.bundle = bundle
-        routeStops = bundle.stops
+        details.bundle = bundle
         if let activeDir = bundle.activeTrip?.directionId {
-            directionStops[activeDir] = bundle.stops
+            details.directionStops[activeDir] = bundle.stops
         }
+        // a timetable direction GTFS doesn't run falls back to the active trip's
+        if details.direction.map({ direction in !bundle.trips.contains { $0.directionId == direction } }) ?? true {
+            details.direction = bundle.activeTrip?.directionId
+        }
+        details.stops = details.direction.flatMap { details.directionStops[$0] } ?? []
 
         let shapes = await resolveShapes(from: bundle)
         guard isCurrent(selection) else { return }
-        routeShapes = shapes
+        details.shapes = shapes
 
         // Cache probe guessed wrong shapeIds: points were skipped but aren't in
         // the cache. Refetch once with points and re-resolve.
@@ -386,8 +580,9 @@ final class MapViewModel: ObservableObject {
             guard isCurrent(selection) else { return }
         }
 
-        if fitToShapeOnLoad || (selection.tappedVehicleId == nil && vehicles.isEmpty) {
-            let active = (routeShapes.first(where: \.isActive) ?? routeShapes.first)?.coordinates ?? []
+        // a station pushed on top meanwhile keeps the camera
+        if self.selection == selection, fitToShapeOnLoad || (selection.tappedVehicleId == nil && vehicles.isEmpty) {
+            let active = (details.shapes.first(where: \.isActive) ?? details.shapes.first)?.coordinates ?? []
             if !active.isEmpty {
                 fitRegion(to: active)
             }
@@ -406,25 +601,22 @@ final class MapViewModel: ObservableObject {
             includeShapes: true
         ), isCurrent(selection) else {
             if isCurrent(selection) {
-                shapesFailed = true
+                details.shapesFailed = true
             }
             return
         }
-        bundle = refetched
-        var shapes = await resolveShapes(from: refetched)
+        details.bundle = refetched
+        let shapes = await resolveShapes(from: refetched)
         guard isCurrent(selection) else { return }
-        if let shown = routeShapes.first(where: \.isActive)?.directionId {
-            shapes = shapes.map { RouteShape(coordinates: $0.coordinates, isActive: $0.directionId == shown, directionId: $0.directionId) }
-        }
-        routeShapes = shapes
-        shapesFailed = false
+        details.shapes = shapes
+        details.shapesFailed = false
     }
 
     /// Route view (no specific bus) preloads the other directions' stops so the
     /// sheet can page between them.
     private func missingDirections(of bundle: RouteBundle, for selection: RouteSelection) -> [PlainTrip] {
         guard selection.tappedVehicleId == nil else { return [] }
-        return bundle.trips.filter { directionStops[$0.directionId] == nil }
+        return bundle.trips.filter { details.directionStops[$0.directionId] == nil }
     }
 
     private func loadOtherDirections(of bundle: RouteBundle, for selection: RouteSelection) async {
@@ -433,7 +625,10 @@ final class MapViewModel: ObservableObject {
             guard let other = await repository.fetchRouteBundle(
                 routeId: selection.routeId, tripId: trip.tripId, includeShapes: false
             ), isCurrent(selection) else { continue }
-            directionStops[trip.directionId] = other.stops
+            details.directionStops[trip.directionId] = other.stops
+            if trip.directionId == details.direction {
+                details.stops = other.stops
+            }
         }
     }
 
@@ -441,21 +636,21 @@ final class MapViewModel: ObservableObject {
     /// details so a slow or failed lookup never holds up the timeline.
     private func loadStopRoutes(for selection: RouteSelection) async {
         guard let repository else { return }
-        let stopIds = Set(directionStops.values.flatMap { $0.map(\.stopId) })
+        let stopIds = Set(details.directionStops.values.flatMap { $0.map(\.stopId) })
         guard !stopIds.isEmpty else { return }
         let connections = await repository.fetchStopRoutes(stopIds: Array(stopIds))
         guard isCurrent(selection) else { return }
-        stopRoutesFailed = connections == nil
+        details.stopRoutesFailed = connections == nil
         if let connections {
-            stopRoutes = connections
+            details.stopRoutes = connections
         }
     }
 
     /// Resolves each direction's coordinates from the bundle payload (caching it)
-    /// or, when points were skipped, from the SwiftData cache.
+    /// or, when points were skipped, from the SwiftData cache. The direction the
+    /// screen shows is the active one.
     private func resolveShapes(from bundle: RouteBundle) async -> [RouteShape] {
         guard let repository else { return [] }
-        let activeTripId = bundle.activeTrip?.tripId
 
         var shapes: [RouteShape] = []
         for shape in bundle.shapes {
@@ -464,7 +659,7 @@ final class MapViewModel: ObservableObject {
                 : await repository.cacheShape(shape.shapeId, points: shape.points)
             shapes.append(RouteShape(
                 coordinates: coordinates,
-                isActive: shape.tripId == activeTripId,
+                isActive: shape.directionId == details.direction,
                 directionId: shape.directionId
             ))
         }

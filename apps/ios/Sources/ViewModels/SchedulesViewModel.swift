@@ -50,10 +50,15 @@ final class SchedulesViewModel: ObservableObject {
     }
 
     /// Per-line fallback — only fires for rows the bulk load didn't cover, i.e.
-    /// when it failed or a route has no matching row yet. Shows the cached
-    /// timetable right away, then the current one; a failed fetch is retried on
-    /// recovery, and with nothing cached leaves the row unloaded until then.
+    /// when it failed or a route has no matching row yet. A row waits for the
+    /// bulk load's first try rather than racing it with a fetch of its own.
+    /// Shows the cached timetable right away, then the current one; a failed
+    /// fetch is retried on recovery, and with nothing cached leaves the row
+    /// unloaded until then.
     func load(route: Route) async {
+        if bulkLoad.state != .failed {
+            await loadAll()
+        }
         let id = route.routeId
         guard !refreshed.contains(id), !inFlight.contains(id), let repository else { return }
         inFlight.insert(id)
