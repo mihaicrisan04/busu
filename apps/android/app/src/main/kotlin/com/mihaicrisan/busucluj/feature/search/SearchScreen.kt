@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -128,6 +129,7 @@ fun SearchScreen(
     val haptics = LocalHapticFeedback.current
     var query by rememberSaveable { mutableStateOf("") }
     var mode by rememberSaveable { mutableStateOf(SearchMode.Lines) }
+    val modeStates = rememberSaveableStateHolder()
     val allStops by repository.allStops.collectAsStateWithLifecycle()
     val starred by favoriteStations.stations.collectAsStateWithLifecycle(emptyList())
 
@@ -172,34 +174,37 @@ fun SearchScreen(
                 .padding(horizontal = DS.Space.l)
                 .padding(top = DS.Space.s),
         )
+        // each mode keeps its query and scroll position while the other one shows
         Box(Modifier.weight(1f)) {
-            when (mode) {
-                SearchMode.Lines -> SearchContent(
-                    query = query,
-                    favoriteRoutes = favoriteRoutes,
-                    matches = matches,
-                    isLoadingRoutes = routes.isEmpty() || override.withholdsLines,
-                    routesFailed = routesState == LoadState.FAILED,
-                    onRetry = { scope.launch { repository.recover() } },
-                    onSelectLine = { routeId ->
-                        repository.route(routeId)?.let {
-                            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                            Telemetry.track(AnalyticsEvent.SearchLineSelected(query, it.shortName))
-                            onShowLine(it)
-                        }
-                    },
-                    onQueryChange = { query = it },
-                )
+            modeStates.SaveableStateProvider(mode) {
+                when (mode) {
+                    SearchMode.Lines -> SearchContent(
+                        query = query,
+                        favoriteRoutes = favoriteRoutes,
+                        matches = matches,
+                        isLoadingRoutes = routes.isEmpty() || override.withholdsLines,
+                        routesFailed = routesState == LoadState.FAILED,
+                        onRetry = { scope.launch { repository.recover() } },
+                        onSelectLine = { routeId ->
+                            repository.route(routeId)?.let {
+                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                Telemetry.track(AnalyticsEvent.SearchLineSelected(query, it.shortName))
+                                onShowLine(it)
+                            }
+                        },
+                        onQueryChange = { query = it },
+                    )
 
-                SearchMode.Stations -> StationSearch(
-                    repository = repository,
-                    starred = if (override.forceEmpty) emptyList() else starred,
-                    onRetry = { scope.launch { repository.recover() } },
-                    onSelect = {
-                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        onShowStation(it)
-                    },
-                )
+                    SearchMode.Stations -> StationSearch(
+                        repository = repository,
+                        starred = if (override.forceEmpty) emptyList() else starred,
+                        onRetry = { scope.launch { repository.recover() } },
+                        onSelect = {
+                            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            onShowStation(it)
+                        },
+                    )
+                }
             }
         }
     }
@@ -240,7 +245,7 @@ private fun SearchContent(
 
     // the list keeps its scroll anchor across filtering, which can leave the
     // best match parked above the fold — snap back to the top on every keystroke
-    LaunchedEffect(query) {
+    OnQueryChange(query) {
         listState.scrollToItem(0)
         if (query.isEmpty()) dialHidden = false
     }
