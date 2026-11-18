@@ -355,7 +355,7 @@ class MapViewModel(
         if (top != null) {
             peeksAsPill = top is MapDestination.Station
             updatePeekHeight()
-            if (!isPop && !isSameScreen(top, old.lastOrNull())) openAt(SheetAnchor.Half, animated = old.isNotEmpty())
+            if (!isPop && !isSameLineOrStation(top, old.lastOrNull())) openAt(SheetAnchor.Half, animated = old.isNotEmpty())
         }
 
         val line = top?.line
@@ -652,8 +652,13 @@ class MapViewModel(
     }
 }
 
-/** The same line (whichever of its buses) or the same station. */
-private fun isSameScreen(a: MapDestination?, b: MapDestination?): Boolean = when {
+/**
+ * The same line (whichever of its buses, on whichever direction) or the same
+ * station: the sheet keeps its anchor. Looser than [MapDestination.screenId] on
+ * purpose, as on iOS: a line reopened on its other direction from Schedules is a
+ * new screen with its own state, but the same line, so a peeking sheet stays down.
+ */
+private fun isSameLineOrStation(a: MapDestination?, b: MapDestination?): Boolean = when {
     a is MapDestination.Line && b is MapDestination.Line -> a.selection.routeId == b.selection.routeId
     a is MapDestination.Station && b is MapDestination.Station -> a.stop.stopId == b.stop.stopId
     else -> false
