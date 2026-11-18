@@ -248,11 +248,15 @@ private object RowType {
 
 private const val HEADER_GAP = 4f
 private const val ROW_PADDING = 4f
+/** The number column at its narrowest, as on iOS; wider when a line needs it. */
 private const val NUMBER_WIDTH = 46f
 private const val ROW_GAP = 10f
 
 /** A line with only its timetable fades, as in the station sheet. */
-private const val SCHEDULED_FADE = 0.5f
+private const val SCHEDULED_ALPHA = 0.5f
+
+/** Secondary grey at this strength reads as the boards' hairline grey. */
+private const val DIVIDER_ALPHA = 0.4f
 
 private fun WidgetCanvas.rowsHeaderHeight() = lineHeight(StationName) + HEADER_GAP
 
@@ -274,24 +278,29 @@ private fun WidgetCanvas.drawRows(context: Context, station: String, updated: St
     val top = rowsHeaderHeight()
     val spoken = listOfNotNull(station, updated)
     if (rows.isEmpty()) {
-        text("—", 0f, top, width, WidgetType(22f, heavy = true), WidgetColors.tertiary, centered = false)
+        text("—", 0f, top, width, RowType.number, WidgetColors.tertiary, centered = false)
         return spoken.joinToString(". ")
     }
     val slotHeight = (height - top) / slots
+    // one column wide enough for the longest number ("M26"), so destinations line up
+    val numberWidth = maxOf(NUMBER_WIDTH, rows.maxOf { textWidth(it.line, RowType.number) + 1f })
     rows.forEachIndexed { index, row ->
         val y = top + index * slotHeight
-        drawRow(context, row, y, slotHeight)
-        if (index < rows.size - 1) divider(0f, y + slotHeight, width, 0f)
+        drawRow(context, row, y, slotHeight, numberWidth)
+        // in the grey the rows already use, so the dividers cost no bitmap of their own
+        if (index < rows.size - 1) divider(0f, y + slotHeight, width, 0f, WidgetColors.secondary, DIVIDER_ALPHA)
     }
-    return (spoken + rows.map { context.resources.stationRowDescription(it) }).joinToString(". ")
+    // a line's two directions are two rows here, told apart by where they go
+    val described = rows.map { row -> listOfNotNull(context.resources.stationRowDescription(row), row.headsign).joinToString(", ") }
+    return (spoken + described).joinToString(". ")
 }
 
 /** Number, destination, then the next bus big over the two after it, right-aligned, centred in a [slotHeight] slot. */
-private fun WidgetCanvas.drawRow(context: Context, row: StationTimes.Row, top: Float, slotHeight: Float) {
+private fun WidgetCanvas.drawRow(context: Context, row: StationTimes.Row, top: Float, slotHeight: Float, numberWidth: Float) {
     val res = context.resources
     val scheduled = row.time is StationTimes.Time.Scheduled
-    val mode = WidgetColors.mode(row.routeType)
-    val color = if (scheduled) mode.faded(SCHEDULED_FADE) else mode
+    val color = WidgetColors.mode(row.routeType)
+    val alpha = if (scheduled) SCHEDULED_ALPHA else 1f
     val next = RowType.next(scheduled)
     val timesHeight = lineHeight(next) + lineHeight(RowType.later)
     val timesTop = top + (slotHeight - timesHeight) / 2
@@ -300,15 +309,15 @@ private fun WidgetCanvas.drawRow(context: Context, row: StationTimes.Row, top: F
     val unit = res.getString(R.string.sheet_minutes_unit_short)
     val nextWidth = if (minutes != null) {
         val unitWidth = textWidth(unit, RowType.unit) + 1f
-        val numberWidth = textWidth("$minutes", next) + 1f
+        val minutesWidth = textWidth("$minutes", next) + 1f
         val unitTop = timesTop + baseline(next) - baseline(RowType.unit)
-        text(unit, width - unitWidth, unitTop, unitWidth, RowType.unit, color, centered = false)
-        text("$minutes", width - unitWidth - 2f - numberWidth, timesTop, numberWidth, next, color, centered = false)
-        numberWidth + 2f + unitWidth
+        text(unit, width - unitWidth, unitTop, unitWidth, RowType.unit, color, centered = false, alpha = alpha)
+        text("$minutes", width - unitWidth - 2f - minutesWidth, timesTop, minutesWidth, next, color, centered = false, alpha = alpha)
+        minutesWidth + 2f + unitWidth
     } else {
         val label = res.stationTime(row.time)
         val labelWidth = textWidth(label, next) + 1f
-        text(label, width - labelWidth, timesTop, labelWidth, next, color, centered = false)
+        text(label, width - labelWidth, timesTop, labelWidth, next, color, centered = false, alpha = alpha)
         labelWidth
     }
     val later = res.laterTimes(row.later)
@@ -317,8 +326,8 @@ private fun WidgetCanvas.drawRow(context: Context, row: StationTimes.Row, top: F
         text(later, width - laterWidth, timesTop + lineHeight(next), laterWidth, RowType.later, WidgetColors.secondary, centered = false)
     }
 
-    text(row.line, 0f, top + (slotHeight - lineHeight(RowType.number)) / 2, NUMBER_WIDTH, RowType.number, color, centered = false)
-    val headsignX = NUMBER_WIDTH + ROW_GAP
+    text(row.line, 0f, top + (slotHeight - lineHeight(RowType.number)) / 2, numberWidth, RowType.number, color, centered = false, alpha = alpha)
+    val headsignX = numberWidth + ROW_GAP
     val headsignWidth = width - headsignX - maxOf(nextWidth, laterWidth) - ROW_GAP
     row.headsign?.let {
         text(it, headsignX, top + (slotHeight - lineHeight(RowType.headsign)) / 2, headsignWidth, RowType.headsign, WidgetColors.primary, centered = false)

@@ -24,11 +24,14 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import com.mihaicrisan.busucluj.R
+import kotlin.math.roundToInt
 
 /**
  * A widget's content drawn in Nunito. Launchers can't load an app's fonts into a
  * widget, so text is drawn here as alpha masks, one per colour, and Glance tints
  * each mask for the light or dark home screen. Measurements are in dp and sp.
+ * Every colour is a full-size bitmap and the system caps a widget's bitmap
+ * memory, so a fade goes into the mask's [alpha] rather than a colour of its own.
  */
 class WidgetCanvas(private val context: Context, val size: DpSize) {
     private val pxPerDp = context.resources.displayMetrics.density
@@ -59,8 +62,10 @@ class WidgetCanvas(private val context: Context, val size: DpSize) {
         color: DayNight,
         lines: Int = 1,
         centered: Boolean = true,
+        alpha: Float = 1f,
     ): Float {
         val layout = layout(text, width, style, lines, if (centered) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
+        layout.paint.alpha = (alpha * 255).roundToInt()
         val canvas = Canvas(layer(color))
         canvas.translate(x * pxPerDp, y * pxPerDp)
         layout.draw(canvas)
@@ -68,9 +73,12 @@ class WidgetCanvas(private val context: Context, val size: DpSize) {
     }
 
     /** A hairline, like iOS `Divider`. */
-    fun divider(x: Float, y: Float, width: Float, height: Float) {
-        val paint = Paint().apply { strokeWidth = maxOf(1f, pxPerDp / 2) }
-        val canvas = Canvas(layer(WidgetColors.tertiary))
+    fun divider(x: Float, y: Float, width: Float, height: Float, color: DayNight = WidgetColors.tertiary, alpha: Float = 1f) {
+        val paint = Paint().apply {
+            strokeWidth = maxOf(1f, pxPerDp / 2)
+            this.alpha = (alpha * 255).roundToInt()
+        }
+        val canvas = Canvas(layer(color))
         if (width == 0f) {
             canvas.drawLine(x * pxPerDp, y * pxPerDp, x * pxPerDp, (y + height) * pxPerDp, paint)
         } else {

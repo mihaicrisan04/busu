@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.DpSize
 import androidx.glance.GlanceModifier
 import androidx.glance.action.Action
@@ -52,12 +51,6 @@ object WidgetColors {
         )
     }
 }
-
-/** This colour [fraction] of the way to the widget's background: a fade that stays opaque, so the tinted mask draws it. */
-fun DayNight.faded(fraction: Float) = DayNight(
-    lerp(day, WidgetColors.background.day, fraction),
-    lerp(night, WidgetColors.background.night, fraction),
-)
 
 /** The widget's card: the theme surface inside the launcher's corners. */
 @Composable
