@@ -26,4 +26,5 @@
     <string name="live_watch_again">Watch again</string>
     <string name="live_bus_arrived">%1$s reached %2$s.</string>
     <string name="live_follow_ended">Stopped following %1$s after 30 minutes.</string>
+    <string name="live_turn_off">Turn off</string>
 </resources>

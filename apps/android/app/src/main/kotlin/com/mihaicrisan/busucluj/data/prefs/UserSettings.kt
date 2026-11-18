@@ -21,6 +21,7 @@ private val DETAILED_BUS_MARKERS = booleanPreferencesKey("detailedBusMarkers")
 private val SHOW_BUY_TICKETS = booleanPreferencesKey("showBuyTickets")
 private val GREEN_ON_FRIDAYS = booleanPreferencesKey("greenOnFridays")
 private val STATION_LINES_ON_MAP = booleanPreferencesKey("stationLinesOnMap")
+private val STATION_ON_LOCK_SCREEN = booleanPreferencesKey("stationOnLockScreen")
 private val SCHEDULES_VISITS = intPreferencesKey("schedulesVisits")
 private val CAROUSEL_DISCOVERED = booleanPreferencesKey("schedulesCarouselDiscovered")
 
@@ -41,7 +42,8 @@ enum class Appearance {
 /**
  * Device-local preferences: whether onboarding has been seen, the theme, the
  * Vinerea Verde reminder switch, the Friday green, the bus marker style, the
- * line page's ticket shortcuts and the station page's lines on the map.
+ * line page's ticket shortcuts, and the station page's lines on the map and
+ * lock screen.
  */
 class UserSettings(private val context: Context) {
     val onboarded: Flow<Boolean> = context.settingsStore.data.map { it[ONBOARDED] ?: false }
@@ -61,6 +63,9 @@ class UserSettings(private val context: Context) {
 
     /** An open station draws its lines faintly on the map. */
     val stationLinesOnMap: Flow<Boolean> = context.settingsStore.data.map { it[STATION_LINES_ON_MAP] ?: false }
+
+    /** Opening a station puts its next buses on the lock screen. */
+    val stationOnLockScreen: Flow<Boolean> = context.settingsStore.data.map { it[STATION_ON_LOCK_SCREEN] ?: true }
 
     suspend fun setOnboarded(value: Boolean) {
         context.settingsStore.edit { it[ONBOARDED] = value }
@@ -88,6 +93,10 @@ class UserSettings(private val context: Context) {
 
     suspend fun setStationLinesOnMap(value: Boolean) {
         context.settingsStore.edit { it[STATION_LINES_ON_MAP] = value }
+    }
+
+    suspend fun setStationOnLockScreen(value: Boolean) {
+        context.settingsStore.edit { it[STATION_ON_LOCK_SCREEN] = value }
     }
 
     /**

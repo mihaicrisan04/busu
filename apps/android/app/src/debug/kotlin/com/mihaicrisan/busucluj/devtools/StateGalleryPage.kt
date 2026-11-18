@@ -71,6 +71,7 @@ import com.mihaicrisan.busucluj.feature.settings.BackButton
 import com.mihaicrisan.busucluj.feature.status.AppGateView
 import com.mihaicrisan.busucluj.feature.status.AsleepStatus
 import com.mihaicrisan.busucluj.feature.status.LiveStatusPill
+import com.mihaicrisan.busucluj.feature.status.LockScreenPillLabel
 import com.mihaicrisan.busucluj.feature.status.LiveStatusState
 import com.mihaicrisan.busucluj.feature.status.DayOffStatus
 import com.mihaicrisan.busucluj.feature.status.NoArrivalsStatus
@@ -208,6 +209,13 @@ private fun LazyListScope.galleryItems() {
     labeled("LiveStatusPill · asleep, first bus known") { Pill(LiveStatusState(LiveStatus.ASLEEP, SAMPLE_DEPARTURE)) }
     labeled("LiveStatusPill · asleep") { Pill(LiveStatusState(LiveStatus.ASLEEP)) }
     labeled("LiveStatusPill · offline") { Pill(LiveStatusState(LiveStatus.OFFLINE)) }
+
+    group("LockScreenPill")
+    labeled("LockScreenPill · a station just opened") {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            LockScreenPillLabel(stationName = "Academia de Muzică", onTurnOff = {})
+        }
+    }
 
     group("VinereaVerdePill")
     labeled("VinereaVerdePill") {
