@@ -15,6 +15,7 @@ import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.StopViewOrigin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -300,5 +301,26 @@ class MapPathTest {
         map.close()
         assertEquals(StationPeekHeight, map.peekHeight.value)
         assertEquals(SheetAnchor.Peek, map.sheetAnchor)
+    }
+
+    /** A sheet rising from closed is carried to its anchor by the slide;
+     *  growing there at the same time would read as a box opening up. */
+    @Test
+    fun `a sheet rising from closed snaps to its anchor and a push moves it`() = runTest {
+        val map = map()
+        map.openStation(station, StopViewOrigin.Search)
+        assertEquals(SheetOpenRequest(SheetAnchor.Half, animated = false), map.sheetOpenRequests.first())
+
+        map.sheetAnchorChanged(SheetAnchor.Peek)
+        map.selectVehicle(bus("a", 25))
+        assertEquals(SheetOpenRequest(SheetAnchor.Half, animated = true), map.sheetOpenRequests.first())
+    }
+
+    @Test
+    fun `a station's pill sits on the system bar`() = runTest {
+        val map = map()
+        map.stationPeekHeightChanged(StationPeekHeight + 24.dp)
+        map.openStation(station, StopViewOrigin.Search)
+        assertEquals(StationPeekHeight + 24.dp, map.peekHeight.value)
     }
 }

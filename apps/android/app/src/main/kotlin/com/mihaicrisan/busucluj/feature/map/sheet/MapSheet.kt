@@ -24,8 +24,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.AppGraph
+import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.toStop
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
+import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.feature.map.MapDestination
@@ -37,7 +39,7 @@ import kotlinx.coroutines.launch
  * The map's one sheet: the screen on top of [path], a station or a line. A bus
  * in a station pushes its line, a stop on a line pushes its station; pushed
  * screens slide in from the end and slide back out when popped. Back pops one,
- * the X closes them all. A covered screen keeps its scroll and timetable day,
+ * the X closes them all. A covered line keeps its scroll and timetable day,
  * so coming back finds it as it was left.
  *
  * [path] is the last one with a screen in it, so a closing sheet keeps drawing it.
@@ -69,7 +71,6 @@ internal fun MapSheet(
     val lines = remember(graph) { graph.database.favoriteRouteDao() }
     val starredLines by remember(lines) { lines.observeAll() }.collectAsStateWithLifecycle(emptyList())
     val starredStations by graph.favoriteStations.stations.collectAsStateWithLifecycle(emptyList())
-    val screens = SheetScreens(viewModel, graph, state, bottomInset, starredLines, starredStations.map { it.stopId }.toSet())
 
     AnchoredSheet(state = state, peekHeight = peekHeight, modifier = modifier) {
         AnimatedContent(
@@ -83,7 +84,28 @@ internal fun MapSheet(
             saved.SaveableStateProvider(shown.keyAt(depth)) {
                 // opaque, so a screen sliding over another hides it
                 Box(Modifier.fillMaxSize().background(Busu.colors.screen)) {
-                    screens.Screen(shown[depth], onBack = if (depth > 0) viewModel::pop else null)
+                    val onBack = if (depth > 0) viewModel::pop else null
+                    when (val screen = shown[depth]) {
+                        is MapDestination.Station -> StationScreen(
+                            stop = screen.stop,
+                            isFavorite = starredStations.any { it.stopId == screen.stop.stopId },
+                            viewModel = viewModel,
+                            graph = graph,
+                            state = state,
+                            bottomInset = bottomInset,
+                            onBack = onBack,
+                        )
+                        is MapDestination.Line -> LineScreen(
+                            line = screen.selection,
+                            isFavorite = starredLines.any { it.routeId == screen.selection.routeId },
+                            favorites = lines,
+                            viewModel = viewModel,
+                            graph = graph,
+                            state = state,
+                            bottomInset = bottomInset,
+                            onBack = onBack,
+                        )
+                    }
                 }
             }
         }
@@ -110,79 +132,78 @@ private fun AnimatedContentTransitionScope<List<MapDestination>>.slide(): Conten
 /** How far the screen behind travels, as a share of the width. */
 private const val PARALLAX = 4
 
-private class SheetScreens(
-    private val viewModel: MapViewModel,
-    private val graph: AppGraph,
-    private val state: AnchoredSheetState,
-    private val bottomInset: Dp,
-    private val starredLines: List<FavoriteRoute>,
-    private val starredStations: Set<Int>,
+@Composable
+private fun StationScreen(
+    stop: PlainStop,
+    isFavorite: Boolean,
+    viewModel: MapViewModel,
+    graph: AppGraph,
+    state: AnchoredSheetState,
+    bottomInset: Dp,
+    onBack: (() -> Unit)?,
 ) {
-    @Composable
-    fun Screen(destination: MapDestination, onBack: (() -> Unit)?) {
-        when (destination) {
-            is MapDestination.Station -> Station(destination, onBack)
-            is MapDestination.Line -> Line(destination.selection, onBack)
-        }
-    }
+    val scope = rememberCoroutineScope()
+    StationSheet(
+        stationName = stop.stopName,
+        stopId = stop.stopId,
+        linesFor = graph.repository::stationLines,
+        isFavorite = isFavorite,
+        onToggleFavorite = { scope.launch { graph.favoriteStations.toggle(stop.stopId, stop.stopName) } },
+        onArrivalPicked = viewModel::selectArrival,
+        onBack = onBack,
+        onClose = viewModel::close,
+        rise = state,
+        bottomInset = bottomInset,
+    )
+}
 
-    @Composable
-    private fun Station(destination: MapDestination.Station, onBack: (() -> Unit)?) {
-        val stop = destination.stop
-        val scope = rememberCoroutineScope()
-        StationSheet(
-            stationName = stop.stopName,
-            stopId = stop.stopId,
-            linesFor = graph.repository::stationLines,
-            isFavorite = stop.stopId in starredStations,
-            onToggleFavorite = { scope.launch { graph.favoriteStations.toggle(stop.stopId, stop.stopName) } },
-            onArrivalPicked = viewModel::selectArrival,
-            onBack = onBack,
-            onClose = viewModel::close,
-            rise = state,
-            bottomInset = bottomInset,
-        )
-    }
-
-    @Composable
-    private fun Line(line: RouteSelection, onBack: (() -> Unit)?) {
-        val uiState by viewModel.state.collectAsStateWithLifecycle()
-        val vehicles by graph.repository.vehicles.collectAsStateWithLifecycle()
-        val details = uiState.details(line)
-        val isFavorite = starredLines.any { it.routeId == line.routeId }
-        val scope = rememberCoroutineScope()
-        val favorites = remember(graph) { graph.database.favoriteRouteDao() }
-        RouteSheet(
-            selection = RouteSheetSelection(line.routeId, line.shortName, line.routeType),
-            presentation = RoutePresentation.Map,
-            bundle = details.bundle,
-            route = graph.repository.route(line.routeId),
-            vehicle = line.tappedVehicleId?.let { id -> vehicles.firstOrNull { it.id == id } },
-            directionStops = details.directionStops,
-            stopRoutes = details.stopRoutes,
-            schedule = details.schedule,
-            isLoading = details.isLoading,
-            isFavorite = isFavorite,
-            initialDirection = details.direction ?: 0,
-            onToggleFavorite = {
-                val favorite = FavoriteRoute(
-                    routeId = line.routeId,
-                    shortName = line.shortName,
-                    routeColor = line.routeColorHex,
-                    routeType = line.routeType,
-                    shapeId = details.bundle?.activeTrip?.shapeId,
-                    addedAt = System.currentTimeMillis(),
-                )
-                scope.launch { favorites.toggle(favorite, isFavorite = isFavorite) }
-            },
-            onBack = onBack,
-            onClose = viewModel::close,
-            onSelectConnectingRoute = viewModel::pushLine,
-            onSelectStop = { viewModel.pushStation(it.toStop()) },
-            onDirectionChange = viewModel::selectDirection,
-            rise = state,
-            bottomInset = bottomInset,
-            onPeekHeightChange = viewModel::linePeekHeightChanged,
-        )
-    }
+/** `RouteSheet` over the details the map loaded for [line]: its own while on
+ *  top, the ones it was left with while sliding under another screen. */
+@Composable
+private fun LineScreen(
+    line: RouteSelection,
+    isFavorite: Boolean,
+    favorites: FavoriteRouteDao,
+    viewModel: MapViewModel,
+    graph: AppGraph,
+    state: AnchoredSheetState,
+    bottomInset: Dp,
+    onBack: (() -> Unit)?,
+) {
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
+    val vehicles by graph.repository.vehicles.collectAsStateWithLifecycle()
+    val details = uiState.details(line)
+    val scope = rememberCoroutineScope()
+    RouteSheet(
+        selection = RouteSheetSelection(line.routeId, line.shortName, line.routeType),
+        presentation = RoutePresentation.Map,
+        bundle = details.bundle,
+        route = graph.repository.route(line.routeId),
+        vehicle = line.tappedVehicleId?.let { id -> vehicles.firstOrNull { it.id == id } },
+        directionStops = details.directionStops,
+        stopRoutes = details.stopRoutes,
+        schedule = details.schedule,
+        isLoading = details.isLoading,
+        isFavorite = isFavorite,
+        initialDirection = details.direction ?: 0,
+        onToggleFavorite = {
+            val favorite = FavoriteRoute(
+                routeId = line.routeId,
+                shortName = line.shortName,
+                routeColor = line.routeColorHex,
+                routeType = line.routeType,
+                shapeId = details.bundle?.activeTrip?.shapeId,
+                addedAt = System.currentTimeMillis(),
+            )
+            scope.launch { favorites.toggle(favorite, isFavorite = isFavorite) }
+        },
+        onBack = onBack,
+        onClose = viewModel::close,
+        onSelectConnectingRoute = viewModel::pushLine,
+        onSelectStop = { viewModel.pushStation(it.toStop()) },
+        onDirectionChange = viewModel::selectDirection,
+        rise = state,
+        bottomInset = bottomInset,
+        onPeekHeightChange = viewModel::linePeekHeightChanged,
+    )
 }
