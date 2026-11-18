@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.data
 
+import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
 import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.telemetry.ErrorCategory
 import com.mihaicrisan.busucluj.telemetry.errorCategory
@@ -186,6 +187,68 @@ class ConvexSubscriptionRecoveryTest {
         assertEquals(listOf("35_0"), received?.map { it.tripId })
         assertEquals(2, backend.ffi.calls("actions:getStopTimetable"))
         collector.cancel()
+    }
+
+    private fun passJson(trip: String, inMinutes: Int): String {
+        val (routeId, directionId) = trip.split("_")
+        return """{"routeId":$routeId.0,"routeShortName":"$routeId","routeType":3.0,"tripId":"$trip","directionId":$directionId.0,""" +
+            """"headsign":"Zorilor","at":${System.currentTimeMillis() + inMinutes * 60_000}.0}"""
+    }
+
+    @Test
+    fun `station lines fill in the day's timetable and lead with starred lines`() = runTest {
+        val backend = backend()
+        val soon = System.currentTimeMillis()
+        backend.ffi.action("actions:getStopTimetable") { "[${passJson("35_0", 10)},${passJson("9_0", 5)}]" }
+        backend.dayTimetable = {
+            listOf(StopDayLine("35", 3, directionId = 0, headsign = "Zorilor", passes = listOf(10, 25, 40).map { soon + it * 60_000.0 }))
+        }
+        backend.starredRouteIds.value = setOf(35)
+        recordSubscribes(backend) { _, subscriber -> subscriber.onUpdate("[]") }
+        var received: List<StationLine>? = null
+        val collector = launch { backend.repository.stationLines(42).collect { received = it } }
+        runCurrent()
+        assertEquals(listOf("35_0", "9_0"), received?.map { it.tripId })
+        assertEquals(listOf(25L, 40L).map { soon + it * 60_000 }, received?.first()?.later?.map { it.at.toEpochMilli() })
+        collector.cancel()
+    }
+
+    @Test
+    fun `a station whose day timetable can't be read keeps each line's next pass`() = runTest {
+        val backend = backend()
+        backend.ffi.action("actions:getStopTimetable") { "[${passJson("35_0", 10)}]" }
+        backend.dayTimetable = { throw IllegalStateException("HTTP 503") }
+        recordSubscribes(backend) { _, subscriber -> subscriber.onUpdate("[]") }
+        var received: List<StationLine>? = null
+        val collector = launch { backend.repository.stationLines(42).collect { received = it } }
+        runCurrent()
+        assertEquals(listOf("35_0"), received?.map { it.tripId })
+        assertEquals(1, backend.reported("stop.dayTimetable").size)
+        collector.cancel()
+    }
+
+    @Test
+    fun `a station's bus ids share its lines' subscription and wait for its first answer`() = runTest {
+        val backend = backend()
+        var subscriber: QuerySubscriber? = null
+        val at = recordSubscribes(backend) { _, it -> subscriber = it }
+        var ids: Set<String>? = setOf("unset")
+        val lines = launch { backend.repository.stationLines(42).collect {} }
+        val vehicles = launch { backend.repository.stationVehicleIds(42).collect { ids = it } }
+        runCurrent()
+        assertEquals(null, ids)
+        assertEquals(1, at.size)
+
+        val arrival = """{"vehicleId":"v1","routeId":1.0,"routeShortName":"1","routeType":3.0,"tripId":"1_0","headsign":"H",""" +
+            """"etaMinutes":4.0,"stopsAway":2.0,"positionAt":${System.currentTimeMillis()}.0}"""
+        subscriber?.onUpdate("[$arrival]")
+        runCurrent()
+        assertEquals(setOf("v1"), ids)
+
+        lines.cancel()
+        vehicles.cancel()
+        runCurrent()
+        assertEquals(0, backend.ffi.openSubscriptions)
     }
 
     @Test

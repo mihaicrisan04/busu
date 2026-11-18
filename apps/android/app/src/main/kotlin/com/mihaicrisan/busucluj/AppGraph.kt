@@ -14,6 +14,7 @@ import com.mihaicrisan.busucluj.widget.WidgetTimetables
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.map
 
 /** App-wide singletons, created once in [BusuApplication]. */
 class AppGraph(context: Context) {
@@ -27,7 +28,13 @@ class AppGraph(context: Context) {
     )
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val network = NetworkMonitor(context)
-    val repository = TransitDataRepository(convex, syncManager, scope, network.isUsable)
+    val repository = TransitDataRepository(
+        convex,
+        syncManager,
+        scope,
+        network.isUsable,
+        starredRouteIds = database.favoriteRouteDao().observeAll().map { routes -> routes.mapTo(mutableSetOf()) { it.routeId } },
+    )
     val favoriteStations = FavoriteStationsStore(context)
     val widgetTimetables = WidgetTimetables(repository, syncManager, database.favoriteRouteDao(), scope, redraw = {
         BusuWidgets.updateAll(context)

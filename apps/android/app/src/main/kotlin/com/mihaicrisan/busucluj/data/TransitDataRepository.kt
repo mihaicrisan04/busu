@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.data
 
+import com.mihaicrisan.busucluj.data.convex.ConvexHttp
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
@@ -7,6 +8,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainShapePoint
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
+import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
 import com.mihaicrisan.busucluj.data.convex.dto.StopPass
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.local.LocalRoute
@@ -23,14 +25,17 @@ import io.sentry.ITransaction
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,12 +45,14 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
@@ -59,8 +66,8 @@ private const val OFFLINE_GRACE_MS = 10_000L
 /** Network drops shorter than this (a wifi to cell handover) never read as offline. */
 private const val NETWORK_GRACE_MS = 2_000L
 
-/** How often a stop with no scheduled pass left today asks again. */
-private const val EMPTY_TIMETABLE_RECHECK_MS = 15 * 60_000L
+/** How often a station's timetable is read again, and a stop with no scheduled pass left today asks again. */
+private const val TIMETABLE_RECHECK_MS = 15 * 60_000L
 private const val STATION_CLOCK_MS = 10_000L
 
 /**
@@ -74,6 +81,10 @@ class TransitDataRepository(
     /** The phone has a usable network ([NetworkMonitor]). */
     private val hasNetwork: StateFlow<Boolean>,
     private val report: (Throwable, String) -> Unit = Telemetry::report,
+    /** The starred lines' route ids: they lead a station's rows. */
+    private val starredRouteIds: Flow<Set<Int>> = flowOf(emptySet()),
+    /** A stop's passes over the service day of the given epoch millisecond. */
+    private val dayTimetable: suspend (stopId: Int, now: Long) -> List<StopDayLine> = ConvexHttp::stopDayTimetable,
 ) {
     private val _vehicles = MutableStateFlow<List<Vehicle>>(emptyList())
     val vehicles: StateFlow<List<Vehicle>> = _vehicles.asStateFlow()
@@ -170,43 +181,72 @@ class TransitDataRepository(
     /** A stop's live arrivals as they change, resubscribed on failure: the lock screen's watch. */
     fun stopArrivals(stopId: Int): Flow<List<StopArrival>> = convex.stopArrivals(stopId).resubscribing("live.arrivals")
 
+    private val stationArrivals = ConcurrentHashMap<Int, SharedFlow<StationArrivals>>()
+
     /**
-     * A station's lines, one per line+direction ([StationLine.merge]): the live
-     * arrivals, resubscribed on failure like the vehicle stream, plus the next
-     * scheduled pass of lines with no bus worth showing, re-merged on
-     * [stationClock] so a row ages from minutes to "~22:58" to the timetable, and
-     * passes that went by drop out, with no new data. null until loaded: live buses show as soon as they
-     * land, an empty list waits for the timetable too, so the empty state never
-     * flashes before scheduled rows. Collect it for as long as the station is on
-     * screen.
+     * A stop's live arrivals as they land, resubscribed on failure like the
+     * vehicle stream. One subscription per stop however many screens read it,
+     * stopped with its last reader and forgotten then, so nobody reads a stale list.
+     */
+    private fun arrivals(stopId: Int): SharedFlow<StationArrivals> = stationArrivals.computeIfAbsent(stopId) {
+        convex.stopArrivals(stopId).resubscribing("stop.arrivals")
+            .map { StationArrivals(it, Instant.now()) }
+            .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 0, replayExpirationMillis = 0), replay = 1)
+    }
+
+    /**
+     * A station's lines, one per line+direction ([StationLine.merge]), starred
+     * lines first: the live arrivals over the day's timetable, which gives lines
+     * with no bus out their next pass and every line the buses after its next
+     * one. Re-merged on [stationClock] so a row ages from minutes to "~22:58" to
+     * the timetable, and passes that went by drop out, with no new data. null
+     * until loaded: live buses show as soon as they land, an empty list waits
+     * for the timetable too, so the empty state never flashes before scheduled
+     * rows. Collect it for as long as the station is on screen.
      */
     fun stationLines(stopId: Int): Flow<List<StationLine>?> = combine(
-        convex.stopArrivals(stopId).resubscribing("stop.arrivals")
-            .map<_, StationArrivals?> { StationArrivals(it, Instant.now()) }
-            .onStart { emit(null) },
+        arrivals(stopId).map<_, StationArrivals?> { it }.onStart { emit(null) },
         stopTimetable(stopId).map<_, List<StopPass>?> { it }.onStart { emit(null) },
         stationClock(),
+        starredRouteIds,
         DebugOverrides.state,
-    ) { live, timetable, now, override ->
+    ) { live, timetable, now, starred, override ->
         when {
             override.holdsArrivals || live == null || (timetable == null && live.buses.isEmpty()) -> null
             override.hidesArrivals -> emptyList()
-            else -> StationLine.merge(live, timetable.orEmpty(), now)
+            else -> StationLine.merge(live, timetable.orEmpty(), now, starred)
+        }
+    }.distinctUntilChanged()
+
+    /** The buses heading for a station, for the map; null until its feed first answers. */
+    fun stationVehicleIds(stopId: Int): Flow<Set<String>?> = combine(
+        arrivals(stopId).map<_, StationArrivals?> { it }.onStart { emit(null) },
+        DebugOverrides.state,
+    ) { live, override ->
+        when {
+            live == null -> null
+            override.hidesArrivals -> emptySet()
+            else -> live.buses.mapTo(mutableSetOf()) { it.vehicleId }
         }
     }.distinctUntilChanged()
 
     /**
-     * The stop's next scheduled passes, read again once the soonest goes by, or
-     * every [EMPTY_TIMETABLE_RECHECK_MS] while none is left today. A failed read
-     * keeps the last answer (empty at first, so the sheet can settle) and retries
+     * The stop's passes today: the next per line+direction with its ids, filled
+     * in from the day's timetable ([StopPass.day]). Read again every
+     * [TIMETABLE_RECHECK_MS]; when the day's timetable can't be read, the next
+     * passes alone are read again once the soonest goes by. A failed read keeps
+     * the last answer (empty at first, so the sheet can settle) and retries
      * with [Resubscribe]'s backoff.
      */
     private fun stopTimetable(stopId: Int): Flow<List<StopPass>> = flow {
         val retry = Resubscribe()
         var last = emptyList<StopPass>()
         while (true) {
-            val passes = try {
-                convex.getStopTimetable(stopId)
+            val (next, day) = try {
+                coroutineScope {
+                    val day = async { stopDayTimetable(stopId) }
+                    convex.getStopTimetable(stopId) to day.await()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -217,11 +257,27 @@ class TransitDataRepository(
                 continue
             }
             retry.received()
-            last = passes
-            emit(passes)
-            val soonest = passes.minOfOrNull { it.at }
-            delay(soonest?.let { (it - System.currentTimeMillis() + 60_000).toLong().coerceAtLeast(60_000) } ?: EMPTY_TIMETABLE_RECHECK_MS)
+            last = StopPass.day(day, next)
+            emit(last)
+            val soonest = next.minOfOrNull { it.at }
+            delay(
+                if (soonest == null || day.isNotEmpty()) {
+                    TIMETABLE_RECHECK_MS
+                } else {
+                    (soonest - System.currentTimeMillis() + 60_000).toLong().coerceIn(60_000, TIMETABLE_RECHECK_MS)
+                },
+            )
         }
+    }
+
+    /** Without the day's timetable each line still has its next pass. */
+    private suspend fun stopDayTimetable(stopId: Int): List<StopDayLine> = try {
+        dayTimetable(stopId, System.currentTimeMillis())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        report(e, "stop.dayTimetable")
+        emptyList()
     }
 
     /** Now, then every 10 s like iOS, so a position turning two minutes old reads "~22:58" within one tick. */
