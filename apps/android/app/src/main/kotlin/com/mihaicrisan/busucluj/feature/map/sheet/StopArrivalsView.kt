@@ -266,10 +266,10 @@ private fun StationLineRow(
             horizontalArrangement = Arrangement.spacedBy(DS.Space.card),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val scheduled = arrival == null
+            val tint = if (arrival == null) color.copy(alpha = SCHEDULED_ALPHA) else color
             LineNumber(
                 shortName = line.routeShortName,
-                color = if (scheduled) color.copy(alpha = SCHEDULED_ALPHA) else color,
+                color = tint,
                 size = 26.sp,
                 modifier = Modifier.width(NumberColumn),
             )
@@ -288,12 +288,7 @@ private fun StationLineRow(
                     modifier = Modifier.size(16.dp),
                 )
             }
-            StationTimesColumn(
-                time = line.time,
-                later = line.later,
-                color = if (scheduled) color.copy(alpha = SCHEDULED_ALPHA) else color,
-                scheduled = scheduled,
-            )
+            StationTimesColumn(time = line.time, later = line.later, color = tint)
         }
         if (arrival != null) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -323,8 +318,9 @@ private fun StationLineRow(
  * jump when its later buses come or go. Twin of iOS `StationTimesColumn`.
  */
 @Composable
-private fun StationTimesColumn(time: StationTimes.Time, later: List<StationTimes.Later>, color: Color, scheduled: Boolean) {
+private fun StationTimesColumn(time: StationTimes.Time, later: List<StationTimes.Later>, color: Color) {
     val resources = LocalResources.current
+    val scheduled = time is StationTimes.Time.Scheduled
     Column(horizontalAlignment = Alignment.End) {
         if (time is StationTimes.Time.Minutes && time.minutes > 0) {
             Row {
