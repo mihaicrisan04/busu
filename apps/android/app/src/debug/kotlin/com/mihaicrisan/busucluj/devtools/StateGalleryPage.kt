@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.devtools
 
+import android.appwidget.AppWidgetManager
 import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -42,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.AppGateScreen
@@ -82,6 +84,11 @@ import com.mihaicrisan.busucluj.feature.status.NoStationStatus
 import com.mihaicrisan.busucluj.feature.status.NoTimetableStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.feature.status.VinereaVerdePillLabel
+import com.mihaicrisan.busucluj.widget.BusuWidget
+import com.mihaicrisan.busucluj.widget.GlancePreview
+import com.mihaicrisan.busucluj.widget.StationSample
+import com.mihaicrisan.busucluj.widget.StationView
+import com.mihaicrisan.busucluj.widget.widgetTap
 import java.time.Instant
 import java.util.Locale
 import androidx.compose.foundation.clickable
@@ -261,6 +268,12 @@ private fun LazyListScope.galleryItems() {
         )
     }
 
+    group("Station widget")
+    labeled("StationView · 4×2: three lines side by side") { StationWidgetSample(BusuWidget.STATION.previewSize) }
+    labeled("StationView · 4×3 and up: a row per line, the buses after, a long number") { StationWidgetSample(TallStationSize) }
+    labeled("StationView · rows, nothing coming") { StationWidgetSample(TallStationSize, hasRows = false) }
+    labeled("StationView · no station chosen") { StationWidgetSample(BusuWidget.STATION.previewSize, station = null) }
+
     group("Empty in context")
     labeled("timetableSection · no timetable") { SampleTimetable(emptyList(), isLoading = false, directions = emptyList()) }
     labeled("ScheduleRouteRow · no timetable today") {
@@ -362,6 +375,35 @@ private fun SampleTimetable(
             onToggleFavorite = {},
             onSelectDirection = { direction = it },
         )
+    }
+}
+
+/** A 4×3 station widget on a Pixel: tall enough for the rows layout ([com.mihaicrisan.busucluj.widget.StationRows]). */
+private val TallStationSize = DpSize(338.dp, 343.dp)
+
+/** One row of each kind: live minutes, arriving now with a long number, aging, approximate and exact timetable. */
+private fun sampleStationRows(now: Instant): List<StationTimes.Row> {
+    fun at(minutes: Long) = now.plusSeconds(minutes * 60)
+    fun later(vararg minutes: Long) = minutes.map { StationTimes.Later(at(it), approximate = it > 20) }
+    return listOf(
+        StationTimes.Row("M26", 3, StationTimes.Time.Minutes(0, now), "Aeroport", later(9, 24)),
+        StationTimes.Row("25", 3, StationTimes.Time.Minutes(2, at(2)), "Disp. Clăbucet", later(12, 22)),
+        StationTimes.Row("35", 3, StationTimes.Time.Estimated(at(6)), "Zorilor", later(21, 36)),
+        StationTimes.Row("101", 0, StationTimes.Time.Scheduled(at(14), exact = false), "Disp. Bucium", later(24, 34)),
+        StationTimes.Row("9", 11, StationTimes.Time.Scheduled(at(18), exact = true), "P-ța Gării", emptyList()),
+    )
+}
+
+/** The station widget drawn by its own Glance code, as the launcher shows it. */
+@Composable
+private fun StationWidgetSample(size: DpSize, station: String? = StationSample.NAME, hasRows: Boolean = true) {
+    val context = LocalContext.current
+    val now = remember { Instant.now() }
+    val rows = remember(hasRows) { if (hasRows) sampleStationRows(now) else emptyList() }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        GlancePreview(size, key = Triple(station, rows, now), modifier = Modifier.clip(RoundedCornerShape(22.dp))) {
+            StationView(station, rows, now, widgetTap(context, AppWidgetManager.INVALID_APPWIDGET_ID, setup = false))
+        }
     }
 }
 
