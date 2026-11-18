@@ -17,6 +17,7 @@ import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.station.StationFeed
 import com.mihaicrisan.busucluj.station.StationTimes
+import com.mihaicrisan.busucluj.station.laterTimes
 import com.mihaicrisan.busucluj.station.stationRowDescription
 import com.mihaicrisan.busucluj.station.stationTime
 import com.mihaicrisan.busucluj.telemetry.Telemetry
@@ -26,8 +27,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 /**
- * One station: three lines one way, live ones first, each its live bus while
- * the data is fresh and its next scheduled pass otherwise ([StationTimes.rows]). While the
+ * One station: three lines side by side, or up to seven rows once it's resized
+ * tall ([StationRows]), starred lines first ([StationTimes.rows]), each its live
+ * bus while the data is fresh and its next scheduled pass otherwise. While the
  * screen is on it fetches every minute; with the screen off it fetches
  * nothing, and the first redraw after waking catches up. The timetable
  * underneath is saved once a day, so the rows hold up offline. Twin of iOS
@@ -37,14 +39,14 @@ class StationWidget : BusuGlanceWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val store = WidgetConfigStore(context)
-        fun read() = store.station(appWidgetId) to store.snapshot(appWidgetId)
+        suspend fun read() = Saved(store.station(appWidgetId), store.snapshot(appWidgetId), context.widgetTimetables.starredLines())
         val first = read()
         provideContent {
             // drawn from what's saved first, then again once a due fetch lands
-            val (station, snapshot) = rememberWidgetData(first) {
+            val (station, snapshot, starred) = rememberWidgetData(first) {
                 value = read()
-                val station = value.first ?: return@rememberWidgetData
-                if (isFetchDue(value.second, Instant.now()) && context.isInteractive) {
+                val station = value.station ?: return@rememberWidgetData
+                if (isFetchDue(value.snapshot, Instant.now()) && context.isInteractive) {
                     refresh(store, appWidgetId, station)
                     value = read()
                     WidgetClock.rearm(context)
@@ -52,7 +54,13 @@ class StationWidget : BusuGlanceWidget() {
             }
             StationView(
                 station = station?.name,
-                rows = StationTimes.rows(snapshot?.live.orEmpty(), snapshot?.timetable?.lines.orEmpty(), Instant.now()),
+                rows = StationTimes.rows(
+                    live = snapshot?.live.orEmpty(),
+                    scheduled = snapshot?.timetable?.lines.orEmpty(),
+                    now = Instant.now(),
+                    limit = StationRows.MAX,
+                    starred = starred,
+                ),
                 updatedAt = snapshot?.fetchedAtMillis?.let(Instant::ofEpochMilli),
                 tap = widgetTap(context, appWidgetId, setup = station == null, station),
             )
@@ -110,6 +118,9 @@ class StationWidget : BusuGlanceWidget() {
         )
     }
 
+    /** What a placed widget draws from: its station, the last fetch, and the lines you starred. */
+    private data class Saved(val station: FavoriteStation?, val snapshot: StationSnapshot?, val starred: Set<String>)
+
     private companion object {
         /** Live minutes go stale in two, so a looked-at widget fetches every minute. */
         val RELOAD: Duration = Duration.ofMinutes(1)
@@ -129,16 +140,19 @@ class StationWidget : BusuGlanceWidget() {
 object StationSample {
     const val NAME = "Unirii"
 
-    fun rows(now: Instant) = listOf(
-        StationTimes.Row("25", routeType = 3, StationTimes.Time.Minutes(2, now.plusSeconds(120))),
-        StationTimes.Row("35", routeType = 3, StationTimes.Time.Minutes(6, now.plusSeconds(360))),
-        StationTimes.Row("101", routeType = 0, StationTimes.Time.Scheduled(now.plusSeconds(840), exact = false)),
-    )
+    fun rows(now: Instant): List<StationTimes.Row> {
+        fun later(vararg minutes: Long) = minutes.map { StationTimes.Later(now.plusSeconds(it * 60), approximate = true) }
+        return listOf(
+            StationTimes.Row("25", routeType = 3, StationTimes.Time.Minutes(2, now.plusSeconds(120)), "Disp. Clăbucet", later(12, 22)),
+            StationTimes.Row("35", routeType = 3, StationTimes.Time.Minutes(6, now.plusSeconds(360)), "Zorilor", later(21, 36)),
+            StationTimes.Row("101", routeType = 0, StationTimes.Time.Scheduled(now.plusSeconds(840), exact = false), "Disp. Bucium", later(24, 34)),
+        )
+    }
 }
 
 /**
- * Station name and when it was last updated, over up to three lines: each line
- * number in its mode purple over its time, live minutes followed by the live mark.
+ * Station name and when it was last updated, over the station's lines: three
+ * side by side, or a row per line once the widget is tall enough ([StationRows]).
  */
 @Composable
 fun StationView(station: String?, rows: List<StationTimes.Row>, updatedAt: Instant?, tap: Action) {
@@ -147,9 +161,46 @@ fun StationView(station: String?, rows: List<StationTimes.Row>, updatedAt: Insta
     val description = if (station == null) {
         canvas.drawMessage(context.getString(R.string.widget_choose_station), context.getString(R.string.widget_tap_to_choose))
     } else {
-        canvas.drawStation(context, station, rows, updatedAt)
+        val updated = updatedAt?.let { context.getString(R.string.station_updated_at, StationTimes.clockTime(it)) }
+        val slots = StationRows.slots(
+            widgetHeight = LocalSize.current.height.value,
+            room = canvas.height - canvas.rowsHeaderHeight(),
+            rowHeight = canvas.rowHeight(),
+        )
+        if (slots == null) {
+            canvas.drawColumns(context, station, updated, rows.take(StationRows.COLUMNS))
+        } else {
+            canvas.drawRows(context, station, updated, rows.take(slots), slots)
+        }
     }
     WidgetSurface(GlanceModifier.clickable(tap)) { canvas.Content(description) }
+}
+
+/**
+ * How many rows the tall layout gets. A 4×2 keeps three lines side by side;
+ * from 4×3 up each line gets a row with its destination and the two buses
+ * after. Launchers size cells differently, so this goes by the height the
+ * widget is given rather than its cell count.
+ */
+object StationRows {
+    /** As many as iOS's large widget shows. */
+    const val MAX = 7
+
+    /** What the 4×2 shows side by side. */
+    const val COLUMNS = 3
+
+    /** Between the tallest 4×2 and the shortest 4×3 launchers hand out (224 and 343dp on a Pixel). */
+    const val TALL_FROM = 280f
+
+    /**
+     * Rows of [rowHeight] dp that fit [room] dp, at most [MAX]; null below
+     * [TALL_FROM] dp of [widgetHeight], or when large text leaves room for
+     * fewer rows than the columns show.
+     */
+    fun slots(widgetHeight: Float, room: Float, rowHeight: Float): Int? {
+        if (widgetHeight < TALL_FROM) return null
+        return (room / rowHeight).toInt().takeIf { it >= COLUMNS }?.coerceAtMost(MAX)
+    }
 }
 
 private val StationName = WidgetType(15f, heavy = true)
@@ -158,9 +209,8 @@ private val StationLine = WidgetType(28f, heavy = true)
 private val StationMinutes = WidgetType(15f)
 private const val LIVE_MARK = 10f
 
-private fun WidgetCanvas.drawStation(context: Context, station: String, rows: List<StationTimes.Row>, updatedAt: Instant?): String {
+private fun WidgetCanvas.drawColumns(context: Context, station: String, updated: String?, rows: List<StationTimes.Row>): String {
     val nameHeight = text(station, 0f, 0f, width, StationName, WidgetColors.primary, centered = false)
-    val updated = updatedAt?.let { context.getString(R.string.station_updated_at, StationTimes.clockTime(it)) }
     updated?.let { text(it, 0f, nameHeight, width, StationCaption, WidgetColors.secondary, centered = false) }
     val bottom = height - lineHeight(StationMinutes) - 2f - lineHeight(StationLine)
     val spoken = listOfNotNull(station, updated)
@@ -185,4 +235,92 @@ private fun WidgetCanvas.drawStation(context: Context, station: String, rows: Li
         }
     }
     return (spoken + rows.map { context.resources.stationRowDescription(it) }).joinToString(". ")
+}
+
+/** The tall layout's type, the station sheet's row in iOS's large widget sizes. */
+private object RowType {
+    val number = WidgetType(22f, heavy = true)
+    val headsign = WidgetType(15f)
+    fun next(scheduled: Boolean) = WidgetType(20f, heavy = !scheduled)
+    val unit = WidgetType(13f)
+    val later = WidgetType(12f)
+}
+
+private const val HEADER_GAP = 4f
+private const val ROW_PADDING = 4f
+private const val NUMBER_WIDTH = 46f
+private const val ROW_GAP = 10f
+
+/** A line with only its timetable fades, as in the station sheet. */
+private const val SCHEDULED_FADE = 0.5f
+
+private fun WidgetCanvas.rowsHeaderHeight() = lineHeight(StationName) + HEADER_GAP
+
+/** The least a row takes: its next bus over the two after, with a little air. */
+private fun WidgetCanvas.rowHeight() = lineHeight(RowType.next(scheduled = false)) + lineHeight(RowType.later) + 2 * ROW_PADDING
+
+/**
+ * The name with when it was updated on one line, then [slots] rows of equal
+ * height, empty ones kept so rows don't stretch when lines run out. Twin of iOS
+ * `StationRowsBoard`.
+ */
+private fun WidgetCanvas.drawRows(context: Context, station: String, updated: String?, rows: List<StationTimes.Row>, slots: Int): String {
+    val updatedWidth = updated?.let { textWidth(it, StationCaption) + 1f } ?: 0f
+    val nameWidth = width - updatedWidth - if (updated == null) 0f else HEADER_GAP
+    text(station, 0f, 0f, nameWidth, StationName, WidgetColors.primary, centered = false)
+    updated?.let {
+        text(it, width - updatedWidth, baseline(StationName) - baseline(StationCaption), updatedWidth, StationCaption, WidgetColors.secondary, centered = false)
+    }
+    val top = rowsHeaderHeight()
+    val spoken = listOfNotNull(station, updated)
+    if (rows.isEmpty()) {
+        text("—", 0f, top, width, WidgetType(22f, heavy = true), WidgetColors.tertiary, centered = false)
+        return spoken.joinToString(". ")
+    }
+    val slotHeight = (height - top) / slots
+    rows.forEachIndexed { index, row ->
+        val y = top + index * slotHeight
+        drawRow(context, row, y, slotHeight)
+        if (index < rows.size - 1) divider(0f, y + slotHeight, width, 0f)
+    }
+    return (spoken + rows.map { context.resources.stationRowDescription(it) }).joinToString(". ")
+}
+
+/** Number, destination, then the next bus big over the two after it, right-aligned, centred in a [slotHeight] slot. */
+private fun WidgetCanvas.drawRow(context: Context, row: StationTimes.Row, top: Float, slotHeight: Float) {
+    val res = context.resources
+    val scheduled = row.time is StationTimes.Time.Scheduled
+    val mode = WidgetColors.mode(row.routeType)
+    val color = if (scheduled) mode.faded(SCHEDULED_FADE) else mode
+    val next = RowType.next(scheduled)
+    val timesHeight = lineHeight(next) + lineHeight(RowType.later)
+    val timesTop = top + (slotHeight - timesHeight) / 2
+
+    val minutes = (row.time as? StationTimes.Time.Minutes)?.minutes?.takeIf { it > 0 }
+    val unit = res.getString(R.string.sheet_minutes_unit_short)
+    val nextWidth = if (minutes != null) {
+        val unitWidth = textWidth(unit, RowType.unit) + 1f
+        val numberWidth = textWidth("$minutes", next) + 1f
+        val unitTop = timesTop + baseline(next) - baseline(RowType.unit)
+        text(unit, width - unitWidth, unitTop, unitWidth, RowType.unit, color, centered = false)
+        text("$minutes", width - unitWidth - 2f - numberWidth, timesTop, numberWidth, next, color, centered = false)
+        numberWidth + 2f + unitWidth
+    } else {
+        val label = res.stationTime(row.time)
+        val labelWidth = textWidth(label, next) + 1f
+        text(label, width - labelWidth, timesTop, labelWidth, next, color, centered = false)
+        labelWidth
+    }
+    val later = res.laterTimes(row.later)
+    val laterWidth = if (later.isEmpty()) 0f else textWidth(later, RowType.later) + 1f
+    if (later.isNotEmpty()) {
+        text(later, width - laterWidth, timesTop + lineHeight(next), laterWidth, RowType.later, WidgetColors.secondary, centered = false)
+    }
+
+    text(row.line, 0f, top + (slotHeight - lineHeight(RowType.number)) / 2, NUMBER_WIDTH, RowType.number, color, centered = false)
+    val headsignX = NUMBER_WIDTH + ROW_GAP
+    val headsignWidth = width - headsignX - maxOf(nextWidth, laterWidth) - ROW_GAP
+    row.headsign?.let {
+        text(it, headsignX, top + (slotHeight - lineHeight(RowType.headsign)) / 2, headsignWidth, RowType.headsign, WidgetColors.primary, centered = false)
+    }
 }

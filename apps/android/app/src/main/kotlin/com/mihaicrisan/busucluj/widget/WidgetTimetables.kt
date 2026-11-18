@@ -85,6 +85,9 @@ class WidgetTimetables(
         WidgetTimetable(lines, favorites)
     }
 
+    /** The starred lines' numbers: they lead the station widget's rows. */
+    suspend fun starredLines(): Set<String> = favoriteRoutes.all().mapTo(mutableSetOf()) { it.shortName }
+
     companion object {
         const val MAX_AGE_MS = 12 * 60 * 60 * 1000L
     }

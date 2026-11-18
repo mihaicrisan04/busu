@@ -45,6 +45,10 @@ class WidgetCanvas(private val context: Context, val size: DpSize) {
     /** One line of [style], in dp. */
     fun lineHeight(style: WidgetType): Float = measure("0", 100f, style)
 
+    /** How far below a line's top [style] sits its baseline, in dp: to set two sizes on one baseline. */
+    fun baseline(style: WidgetType): Float =
+        layout("0", 100f, style, 1, Layout.Alignment.ALIGN_NORMAL).getLineBaseline(0) / pxPerDp
+
     /** Draws [text] in the box at ([x], [y]), [width] wide; returns the height it took, in dp. */
     fun text(
         text: String,
