@@ -22,17 +22,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -49,23 +46,19 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.CircleButton
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.FavoriteStarGlyph
-import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.feature.status.LockScreenAnnouncement
 import com.mihaicrisan.busucluj.live.LiveWatch
-import com.mihaicrisan.busucluj.live.LiveWatches
 import com.mihaicrisan.busucluj.live.rememberLiveWatchToggle
-import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
-import com.mihaicrisan.busucluj.telemetry.Telemetry
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.flow.first
 
 /**
  * A station's screen: its lines under a pinned header with the station's name,
  * its star and lock screen marks, one "more" menu and the close button. The
  * header is there from the first frame; only the rows wait for data, as
- * skeletons. Opening it puts the station on the lock screen (Settings can turn
- * that off) and the map says so for a moment. In an [AnchoredSheet], [rise] turns the header into the pill at the
- * lowest anchor, and [bottomInset] is the system bar the sheet sits on.
+ * skeletons. Its bell shows once the station is on the lock screen, after the
+ * map's moment of saying so. In an [AnchoredSheet], [rise] turns the header
+ * into the pill at the lowest anchor, and [bottomInset] is the system bar the
+ * sheet sits on.
  *
  * Picking an arrival only reports it: the host resolves `arrival.vehicleId`
  * against the live vehicles and falls back to `arrival.routeId` when that bus has
@@ -87,18 +80,14 @@ fun StationSheet(
     onBack: (() -> Unit)? = null,
     rise: SheetRise = SheetRise.Open,
     bottomInset: Dp = 0.dp,
-    /** Counted here when given; the map's view model counts the stations it opens. */
-    origin: AnalyticsEvent.StopViewOrigin? = null,
 ) {
     var scrolled by remember(stopId) { mutableStateOf(false) }
-    LaunchedEffect(stopId) { origin?.let { Telemetry.track(AnalyticsEvent.StopViewed(it)) } }
     val compactPx = with(LocalDensity.current) { CompactRise.toPx() }
     val compact by remember(rise, compactPx) { derivedStateOf { rise.rise < compactPx } }
     val live = rememberLiveWatchToggle()
     val watch = LiveWatch.Station(stopId, stationName)
     val isWatched = live.isOn(watch)
     val announced by LockScreenAnnouncement.shown.collectAsStateWithLifecycle(null)
-    OpenOnLockScreen(watch)
     Column(modifier = modifier.fillMaxSize()) {
         // the two forms cross over the sheet's own opaque surface, switched by
         // how tall the sheet is right now rather than by the anchor it rests at
@@ -149,25 +138,6 @@ fun StationSheet(
                     .height(bottomInset)
                     .drawBehind { drawRect(surface, alpha = 1f - risen) },
             )
-        }
-    }
-}
-
-/**
- * Opening a station puts it on the lock screen once per screen, not on every
- * return to it, and the map says so. Settings can turn that off; without
- * notifications allowed it stays quiet rather than asking.
- */
-@Composable
-private fun OpenOnLockScreen(station: LiveWatch.Station) {
-    val context = LocalContext.current
-    val settings = rememberUserSettings()
-    var opened by rememberSaveable(station.stopId) { mutableStateOf(false) }
-    LaunchedEffect(station.stopId) {
-        if (opened) return@LaunchedEffect
-        opened = true
-        if (LiveWatches.startOnOpen(context, station, enabled = settings.stationOnLockScreen.first())) {
-            LockScreenAnnouncement.show(station)
         }
     }
 }

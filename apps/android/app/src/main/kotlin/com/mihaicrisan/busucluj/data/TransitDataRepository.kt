@@ -127,8 +127,14 @@ class TransitDataRepository(
     private var connectionJob: Job? = null
     private var firstBusesTiming: ITransaction? = null
 
+    private val _isStarted = MutableStateFlow(false)
+
+    /** The app is in front, between [start] and [stop]: screens follow live data only meanwhile. */
+    val isStarted: StateFlow<Boolean> = _isStarted.asStateFlow()
+
     /** The activity started: live data runs until [stop], and whatever failed loads again. */
     fun start() {
+        _isStarted.value = true
         if (vehicleJob?.isActive != true) {
             firstBusesTiming = Telemetry.startTiming("first buses on map", operation = "ui.load")
             vehicleJob = scope.launch { collectVehicles() }
@@ -138,6 +144,7 @@ class TransitDataRepository(
     }
 
     fun stop() {
+        _isStarted.value = false
         vehicleJob?.cancel()
         vehicleJob = null
         connectionJob?.cancel()

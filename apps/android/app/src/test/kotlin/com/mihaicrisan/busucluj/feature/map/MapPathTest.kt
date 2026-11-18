@@ -9,8 +9,10 @@ import com.mihaicrisan.busucluj.data.FakeBackend
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.localRoute
+import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.feature.map.sheet.SheetAnchor
 import com.mihaicrisan.busucluj.feature.map.sheet.StationPeekHeight
+import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.LineViewOrigin
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.StopViewOrigin
 import dev.convex.android.QuerySubscriber
@@ -18,6 +20,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -32,6 +36,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
 
 /** The map's sheet is a stack of stations and lines, and the map shows the
  *  buses of whichever is on top. */
@@ -73,11 +78,29 @@ class MapPathTest {
 
     private fun feed(stopId: Int) = arriving.getOrPut(stopId) { MutableStateFlow(null) }
 
+    /** Each station's lines, as its feed would answer them. */
+    private val serving = mutableMapOf<Int, MutableStateFlow<List<StationLine>?>>()
+
+    private fun lines(stopId: Int) = serving.getOrPut(stopId) { MutableStateFlow(null) }
+
+    /** The app is in front. */
+    private val started = MutableStateFlow(true)
+
     private fun TestScope.map(): MapViewModel {
         val backend = FakeBackend(backgroundScope)
         return ViewModelProvider(
             store,
-            viewModelFactory { initializer { MapViewModel(backend.repository, ::feed) } },
+            viewModelFactory {
+                initializer {
+                    MapViewModel(
+                        backend.repository,
+                        stationVehicles = ::feed,
+                        // like the repository's, a feed (re)started is loading until it answers
+                        stationLines = { lines(it).onStart { emit(null) } },
+                        isStarted = started,
+                    )
+                }
+            },
         )[MapViewModel::class.java]
     }
 
@@ -144,7 +167,8 @@ class MapPathTest {
         backend.repository.start()
         val map = ViewModelProvider(
             store,
-            viewModelFactory { initializer { MapViewModel(backend.repository, backend.repository::stationVehicleIds) } },
+            // the lines' clock would keep virtual time from ever going idle
+            viewModelFactory { initializer { MapViewModel(backend.repository, stationLines = { flowOf(null) }) } },
         )[MapViewModel::class.java]
         backgroundScope.launch { map.vehicles.collect {} }
         runCurrent()
@@ -393,4 +417,73 @@ class MapPathTest {
         map.openStation(station, StopViewOrigin.Search)
         assertEquals(StationPeekHeight + 24.dp, map.peekHeight.value)
     }
+
+    // the app in the background
+
+    @Test
+    fun `an open station follows its feeds only while the app is in front`() = runTest {
+        val map = map()
+        map.openStation(station, StopViewOrigin.Search)
+        runCurrent()
+        assertEquals(1, feed(7).subscriptionCount.value)
+        assertEquals(1, lines(7).subscriptionCount.value)
+
+        started.value = false
+        runCurrent()
+        assertEquals(0, feed(7).subscriptionCount.value)
+        assertEquals(0, lines(7).subscriptionCount.value)
+        feed(7).value = setOf("a")
+        runCurrent()
+        assertTrue(map.state.value.stationVehicleIds.isEmpty())
+
+        started.value = true
+        runCurrent()
+        assertEquals(1, feed(7).subscriptionCount.value)
+        assertEquals(mapOf(7 to setOf("a")), map.state.value.stationVehicleIds)
+    }
+
+    @Test
+    fun `coming back to the app keeps a station's rows until its feed answers`() = runTest {
+        val map = map()
+        val shown = mutableListOf<List<StationLine>?>()
+        backgroundScope.launch { map.state.collect { shown += it.stationLines[7] } }
+        map.openStation(station, StopViewOrigin.Search)
+        runCurrent()
+        val rows = listOf(stationLine(25))
+        lines(7).value = rows
+        runCurrent()
+
+        started.value = false
+        runCurrent()
+        started.value = true
+        runCurrent()
+        assertEquals(rows, map.state.value.stationLines[7])
+        assertEquals(listOf(null, rows), shown.distinct())
+        assertEquals(listOf(rows), shown.dropWhile { it == null }.distinct())
+    }
+
+    @Test
+    fun `a closed station stops following its lines`() = runTest {
+        val map = map()
+        map.openStation(station, StopViewOrigin.Search)
+        runCurrent()
+        lines(7).value = listOf(stationLine(25))
+        runCurrent()
+        map.close()
+        runCurrent()
+        assertTrue(map.state.value.stationLines.isEmpty())
+        assertEquals(0, lines(7).subscriptionCount.value)
+    }
+
+    private fun stationLine(routeId: Int) = StationLine(
+        tripId = "${routeId}_0",
+        routeId = routeId,
+        routeShortName = "$routeId",
+        routeType = 3,
+        headsign = "H",
+        arrival = null,
+        time = StationTimes.Time.Scheduled(Instant.EPOCH, exact = true),
+        later = emptyList(),
+        minutesAway = 0,
+    )
 }

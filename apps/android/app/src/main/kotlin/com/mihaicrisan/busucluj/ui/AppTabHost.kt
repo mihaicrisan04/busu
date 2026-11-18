@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.ui
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -58,6 +59,11 @@ import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
+import com.mihaicrisan.busucluj.data.prefs.UserSettings
+import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
+import com.mihaicrisan.busucluj.feature.status.LockScreenAnnouncement
+import com.mihaicrisan.busucluj.live.LiveWatch
+import com.mihaicrisan.busucluj.live.LiveWatches
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.devtools.WhatsNewDebug
@@ -95,12 +101,15 @@ fun AppTabHost(
 ) {
     var tab by rememberSaveable { mutableStateOf(AppTab.Map) }
     val favorites = remember(graph) { graph.database.favoriteRouteDao() }
+    val context = LocalContext.current.applicationContext
+    val settings = rememberUserSettings()
     val mapViewModel: MapViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
                 MapViewModel(
                     repository = graph.repository,
-                    stationVehicles = graph.repository::stationVehicleIds,
+                    linesOnMap = settings.stationLinesOnMap,
+                    openOnLockScreen = { stop -> openOnLockScreen(context, settings, stop) },
                 )
             }
         },
@@ -306,9 +315,17 @@ private fun MapTab(
     }
 }
 
+/** Puts a station just opened on the lock screen, Settings and notifications allowing, and the map says so. */
+private suspend fun openOnLockScreen(context: Context, settings: UserSettings, stop: PlainStop) {
+    val station = LiveWatch.Station(stop.stopId, stop.stopName)
+    if (LiveWatches.startOnOpen(context, station, enabled = settings.stationOnLockScreen.first())) {
+        LockScreenAnnouncement.show(station)
+    }
+}
+
 /** A starred station's stop: the loaded one, or one made from what the favourite kept. */
 private fun FavoriteStation.toStop(stops: List<PlainStop>): PlainStop =
-    stops.firstOrNull { it.stopId == stopId } ?: PlainStop(id = "", stopId = stopId, stopName = name, stopLat = 0.0, stopLon = 0.0)
+    stops.firstOrNull { it.stopId == stopId } ?: PlainStop.unlocated(stopId, name)
 
 @Composable
 private fun RowScope.TabItem(

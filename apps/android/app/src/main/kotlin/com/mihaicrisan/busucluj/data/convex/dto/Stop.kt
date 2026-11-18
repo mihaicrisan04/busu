@@ -23,6 +23,14 @@ data class PlainStop(
     val stopCode: String? = null,
 ) {
     val coordinate: Coordinate get() = Coordinate(stopLat, stopLon)
+
+    /** Placed on the map; one made [unlocated] isn't until the stops load. */
+    val isLocated: Boolean get() = stopLat != 0.0 || stopLon != 0.0
+
+    companion object {
+        /** A stop known only by its id and name, as a favourite keeps it. */
+        fun unlocated(stopId: Int, name: String) = PlainStop(id = "", stopId = stopId, stopName = name, stopLat = 0.0, stopLon = 0.0)
+    }
 }
 
 /**

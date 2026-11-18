@@ -80,9 +80,10 @@ import com.mihaicrisan.busucluj.station.stationTime
 import com.mihaicrisan.busucluj.station.spokenLater
 
 /**
- * The lines serving a stop, soonest first: one row per line+direction
- * ([StationLineRow]), the next live bus or the next scheduled pass when none is
- * out; [lines] null while they load. Tapping a live row hands its bus back so
+ * The lines serving a stop, one row per line+direction ([StationLineRow]):
+ * starred lines first, then the ones with a live bus, then the timetable's, each
+ * with its next live bus or its next scheduled pass when none is out; [lines]
+ * null while they load. Tapping a live row hands its bus back so
  * the host can move to it; touching and holding it follows that bus to [stopName]
  * on the lock screen. With a [boardTitle], turning the phone sideways shows the
  * lines as a [StationBoard] under that title.

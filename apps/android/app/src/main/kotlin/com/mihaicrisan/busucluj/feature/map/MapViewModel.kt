@@ -14,6 +14,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheetPeekHeight
 import com.mihaicrisan.busucluj.feature.map.sheet.SheetAnchor
@@ -26,6 +27,7 @@ import com.mihaicrisan.busucluj.map.fitRegion
 import com.mihaicrisan.busucluj.map.isInCluj
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -38,7 +40,12 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -128,6 +135,8 @@ data class MapUiState(
     val covered: Map<RouteSelection, LineDetails> = emptyMap(),
     /** The live buses heading to each station in the path, once its feed answered. */
     val stationVehicleIds: Map<Int, Set<String>> = emptyMap(),
+    /** Each station in the path's lines, null while they load. */
+    val stationLines: Map<Int, List<StationLine>?> = emptyMap(),
     /** Where each station in the path's lines go, once loaded; none with Settings' lines off. */
     val stationRoutes: Map<Int, List<StationRoute>> = emptyMap(),
 ) {
@@ -144,6 +153,10 @@ data class MapUiState(
 
     /** The top station's lines, drawn faintly under its buses. */
     val shownStationRoutes: List<StationRoute> get() = selectedStopId?.let { stationRoutes[it] }.orEmpty()
+
+    /** The station on top with its lines, once they loaded: the one that picks the routes the map draws. */
+    val topStationLines: Pair<Int, List<StationLine>>?
+        get() = selectedStopId?.let { stopId -> stationLines[stopId]?.let { stopId to it } }
 
     fun details(line: RouteSelection): LineDetails = if (line == loadedLine) details else covered[line] ?: LineDetails()
 
@@ -171,7 +184,15 @@ private const val AUTO_CENTER_SPAN = 0.02
 class MapViewModel(
     private val repository: TransitDataRepository,
     /** The live buses heading to a station, null until its feed first answers. */
-    private val stationVehicles: (stopId: Int) -> Flow<Set<String>?>,
+    private val stationVehicles: (stopId: Int) -> Flow<Set<String>?> = repository::stationVehicleIds,
+    /** A station's lines, null until they load. */
+    private val stationLines: (stopId: Int) -> Flow<List<StationLine>?> = repository::stationLines,
+    /** Settings' "Lines on the map": the top station's lines drawn faintly under its buses. */
+    linesOnMap: Flow<Boolean> = flowOf(false),
+    /** The app is in front: stations follow their feeds only meanwhile. */
+    private val isStarted: Flow<Boolean> = repository.isStarted,
+    /** A station newly on screen goes on the lock screen, as Settings and the permission allow. */
+    private val openOnLockScreen: suspend (PlainStop) -> Unit = {},
     private val track: (AnalyticsEvent) -> Unit = Telemetry::track,
 ) : ViewModel() {
 
@@ -217,11 +238,14 @@ class MapViewModel(
 
     private data class LeftCamera(val screen: MapDestination, val region: MapRegion)
 
-    /** One live-bus feed per station in the path. */
+    /** One feed per station in the path: its live buses and its lines. */
     private val stationFeeds = mutableMapOf<Int, Job>()
 
     /** The routes of a station's lines, loading for the map. */
     private val stationRouteLoads = mutableMapOf<Int, Job>()
+
+    /** The lines each station's routes were last asked for: the same ones again load nothing. */
+    private val stationRouteKeys = mutableMapOf<Int, Set<StationRouteKey>>()
 
     private val routeShapes = StationRouteShapes(repository)
 
@@ -249,6 +273,12 @@ class MapViewModel(
 
     init {
         viewModelScope.launch { repository.recoveryToken.drop(1).collect { retryFailedLoads() } }
+        // only the station on top draws its lines; a covered one keeps what it had
+        viewModelScope.launch {
+            combine(_state.map { it.topStationLines }.distinctUntilChanged(), linesOnMap) { top, on ->
+                top?.let { (stopId, lines) -> stopId to if (on) lines.routeKeys() else emptySet() }
+            }.filterNotNull().collect { (stopId, keys) -> showStationRoutes(stopId, keys) }
+        }
     }
 
     // path
@@ -289,8 +319,8 @@ class MapViewModel(
     }
 
     /** One of a line's stops: on top of what's open, centred. */
-    fun pushStation(station: PlainStop, origin: AnalyticsEvent.StopViewOrigin = AnalyticsEvent.StopViewOrigin.Line) {
-        show(station, on = _state.value.path, origin)
+    fun pushStation(station: PlainStop) {
+        show(station, on = _state.value.path, AnalyticsEvent.StopViewOrigin.Line)
         center(station)
     }
 
@@ -304,11 +334,15 @@ class MapViewModel(
 
     fun close() = setPath(emptyList())
 
+    /** Counted, and put on the lock screen, once per station screen: the same
+     *  screens with a stop that has since been located only swap it in. */
     private fun show(station: PlainStop, on: List<MapDestination>, origin: AnalyticsEvent.StopViewOrigin) {
         val path = on + MapDestination.Station(station)
-        if (path == _state.value.path) return
+        val isNewScreen = path.map { it.screenId } != _state.value.path.map { it.screenId }
         setPath(path)
+        if (!isNewScreen) return
         track(AnalyticsEvent.StopViewed(origin))
+        viewModelScope.launch { openOnLockScreen(station) }
     }
 
     /** On top of what's open; another bus of the line already on top takes its place. */
@@ -342,6 +376,7 @@ class MapViewModel(
             current.copy(
                 path = new,
                 stationVehicleIds = current.stationVehicleIds.filterKeys { it in open },
+                stationLines = open.associateWith { current.stationLines[it] },
                 stationRoutes = current.stationRoutes.filterKeys { it in open },
                 covered = current.covered.filterKeys { MapDestination.Line(it) in old || MapDestination.Line(it) in new },
             )
@@ -378,16 +413,28 @@ class MapViewModel(
         }
     }
 
-    /** Each station in the path follows its live buses until it leaves the path, taking its routes with it. */
+    /**
+     * Each station in the path follows its live buses and its lines until it
+     * leaves the path, taking its routes with it, and only while the app is in
+     * front. Coming back keeps its rows until the feed answers again: no
+     * skeletons, and the list's scroll lands on the same rows.
+     */
     private fun followStations(open: Set<Int>) {
         stationRouteLoads.keys.filter { it !in open }.forEach { stationRouteLoads.remove(it)?.cancel() }
+        stationRouteKeys.keys.retainAll(open)
         stationFeeds.keys.filter { it !in open }.forEach { stationFeeds.remove(it)?.cancel() }
         open.filter { it !in stationFeeds }.forEach { stopId ->
+            // the feeds report their own failures; the map keeps the last it had
             val feed = viewModelScope.launch {
-                stationVehicles(stopId).filterNotNull().distinctUntilChanged()
-                    // the feed reports its own failures; the map keeps the last buses it had
+                launch {
+                    whileStarted { stationVehicles(stopId) }.filterNotNull().distinctUntilChanged().catch { }
+                        .collect { ids -> _state.update { it.copy(stationVehicleIds = it.stationVehicleIds + (stopId to ids)) } }
+                }
+                whileStarted { stationLines(stopId).dropWhile { it == null && _state.value.stationLines[stopId] != null } }
                     .catch { }
-                    .collect { ids -> _state.update { it.copy(stationVehicleIds = it.stationVehicleIds + (stopId to ids)) } }
+                    .collect { lines ->
+                        _state.update { if (stopId in it.stationLines) it.copy(stationLines = it.stationLines + (stopId to lines)) else it }
+                    }
             }
             // a feed that ended starts again the next time the path changes
             feed.invokeOnCompletion { if (stationFeeds[stopId] === feed) stationFeeds.remove(stopId) }
@@ -395,13 +442,14 @@ class MapViewModel(
         }
     }
 
-    /**
-     * The station on top has new lines: the routes the map draws faintly under
-     * it, or none while Settings has them off. Only the top station asks, so a
-     * covered one keeps what it had and loads nothing more.
-     */
-    fun stationLinesChanged(stopId: Int, keys: Set<StationRouteKey>) {
-        if (_state.value.selectedStopId != stopId) return
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> whileStarted(feed: () -> Flow<T>): Flow<T> =
+        isStarted.distinctUntilChanged().flatMapLatest { if (it) feed() else emptyFlow() }
+
+    /** The routes the map draws faintly under a station, none for no lines. */
+    private fun showStationRoutes(stopId: Int, keys: Set<StationRouteKey>) {
+        if (stationRouteKeys[stopId] == keys) return
+        stationRouteKeys[stopId] = keys
         stationRouteLoads.remove(stopId)?.cancel()
         if (keys.isEmpty()) {
             _state.update { it.copy(stationRoutes = it.stationRoutes - stopId) }
@@ -498,7 +546,7 @@ class MapViewModel(
 
     /** A starred station can arrive before the stops that locate it. */
     private fun center(station: PlainStop) {
-        if (station.stopLat != 0.0 || station.stopLon != 0.0) center(station.coordinate)
+        if (station.isLocated) center(station.coordinate)
     }
 
     /** The centre shifts south so the target sits mid-way up the strip the

@@ -119,55 +119,79 @@ class StationRouteShapesTest {
     private val station = PlainStop(id = "", stopId = 7, stopName = "Memorandumului", stopLat = 46.77, stopLon = 23.58)
     private val otherStation = PlainStop(id = "", stopId = 9, stopName = "Piața Unirii", stopLat = 46.769, stopLon = 23.59)
 
+    /** Each station's lines, as its feed would answer them. */
+    private val serving = mutableMapOf<Int, MutableStateFlow<List<StationLine>?>>()
+
+    private fun lines(stopId: Int) = serving.getOrPut(stopId) { MutableStateFlow(null) }
+
+    private val linesOnMap = MutableStateFlow(true)
+    private val started = MutableStateFlow(true)
+
     private suspend fun map(backend: FakeBackend): MapViewModel {
         backend.routeDao.upsert(listOf(localRoute(25)))
         backend.repository.recover()
         return ViewModelProvider(
             store,
-            viewModelFactory { initializer { MapViewModel(repository = backend.repository, stationVehicles = { MutableStateFlow(null) }) } },
+            viewModelFactory {
+                initializer {
+                    MapViewModel(
+                        repository = backend.repository,
+                        stationVehicles = { MutableStateFlow(null) },
+                        stationLines = ::lines,
+                        linesOnMap = linesOnMap,
+                        isStarted = started,
+                    )
+                }
+            },
         )[MapViewModel::class.java]
     }
 
+    private fun line(routeId: Int, tripId: String, routeType: Int = 3) = StationLine(
+        tripId = tripId,
+        routeId = routeId,
+        routeShortName = "$routeId",
+        routeType = routeType,
+        headsign = "H",
+        arrival = null,
+        time = StationTimes.Time.Scheduled(Instant.EPOCH, exact = true),
+        later = emptyList(),
+        minutesAway = 0,
+    )
+
     @Test
     fun `a station's route keys are the lines and directions its rows run`() {
-        fun line(routeId: Int, tripId: String, routeType: Int) = StationLine(
-            tripId = tripId,
-            routeId = routeId,
-            routeShortName = "$routeId",
-            routeType = routeType,
-            headsign = "H",
-            arrival = null,
-            time = StationTimes.Time.Scheduled(Instant.EPOCH, exact = true),
-            later = emptyList(),
-            minutesAway = 0,
-        )
-        val lines = listOf(line(35, "35_0", 11), line(9, "9_1", 3), line(9, "9_1", 3))
+        val lines = listOf(line(35, "35_0", 11), line(9, "9_1"), line(9, "9_1"))
         assertEquals(setOf(key(35, "35_0", routeType = 11), key(9, "9_1")), lines.routeKeys())
     }
 
     @Test
     fun `the top station draws its lines, a line over it hides them and closing takes them away`() = runTest {
-        val map = map(backend())
+        val backend = backend()
+        val map = map(backend)
         val drawn = { map.state.value.shownStationRoutes.map { it.shapeId } }
 
         map.openStation(station, StopViewOrigin.Search)
-        map.stationLinesChanged(7, setOf(key(25, "25_0"), key(25, "25_1")))
+        lines(7).value = listOf(line(25, "25_0"), line(25, "25_1"))
         runCurrent()
         assertEquals(listOf("25_0", "25_1"), drawn())
 
         map.pushLine(25)
         runCurrent()
         assertEquals("a line on top draws its own route", emptyList<String>(), drawn())
+        val calls = backend.bundleCalls().size
         map.pop()
+        assertEquals("back on top, with no blink", listOf("25_0", "25_1"), drawn())
+        runCurrent()
+        assertEquals(listOf("25_0", "25_1"), drawn())
+        assertEquals("nothing loads again", calls, backend.bundleCalls().size)
+
+        linesOnMap.value = false
+        runCurrent()
+        assertEquals("Settings turned them off", emptyList<String>(), drawn())
+        linesOnMap.value = true
         runCurrent()
         assertEquals(listOf("25_0", "25_1"), drawn())
 
-        map.stationLinesChanged(7, emptySet())
-        runCurrent()
-        assertEquals("Settings turned them off", emptyList<String>(), drawn())
-
-        map.stationLinesChanged(7, setOf(key(25, "25_0")))
-        runCurrent()
         map.close()
         runCurrent()
         assertTrue(map.state.value.stationRoutes.isEmpty())
@@ -181,23 +205,44 @@ class StationRouteShapesTest {
         map.pushStation(otherStation)
         runCurrent()
 
-        map.stationLinesChanged(7, setOf(key(25, "25_0")))
+        lines(7).value = listOf(line(25, "25_0"))
         runCurrent()
         assertTrue(backend.bundleCalls().isEmpty())
         assertTrue(map.state.value.stationRoutes.isEmpty())
 
-        map.stationLinesChanged(9, setOf(key(25, "25_1")))
+        lines(9).value = listOf(line(25, "25_1"))
         runCurrent()
         assertEquals(listOf("25_1"), map.state.value.shownStationRoutes.map { it.shapeId })
     }
 
     @Test
-    fun `a load that lands after its station closed draws nothing`() = runTest {
-        val map = map(backend())
+    fun `a station in the background loads nothing for the map`() = runTest {
+        val backend = backend()
+        val map = map(backend)
         map.openStation(station, StopViewOrigin.Search)
-        map.stationLinesChanged(7, setOf(key(25, "25_0")))
+        runCurrent()
+        started.value = false
+        runCurrent()
+
+        lines(7).value = listOf(line(25, "25_0"))
+        runCurrent()
+        assertTrue(backend.bundleCalls().isEmpty())
+
+        started.value = true
+        runCurrent()
+        assertEquals(listOf("25_0"), map.state.value.shownStationRoutes.map { it.shapeId })
+    }
+
+    @Test
+    fun `a station reopened draws its lines again`() = runTest {
+        val map = map(backend())
+        lines(7).value = listOf(line(25, "25_0"))
+        map.openStation(station, StopViewOrigin.Search)
+        runCurrent()
         map.close()
         runCurrent()
-        assertTrue(map.state.value.stationRoutes.isEmpty())
+        map.openStation(station, StopViewOrigin.Search)
+        runCurrent()
+        assertEquals(listOf("25_0"), map.state.value.shownStationRoutes.map { it.shapeId })
     }
 }

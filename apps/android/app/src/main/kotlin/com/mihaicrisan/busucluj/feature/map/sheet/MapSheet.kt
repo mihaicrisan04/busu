@@ -15,35 +15,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import com.mihaicrisan.busucluj.AppGraph
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.toStop
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.model.StationLine
-import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.feature.map.MapDestination
 import com.mihaicrisan.busucluj.feature.map.MapViewModel
 import com.mihaicrisan.busucluj.feature.map.RouteSelection
-import com.mihaicrisan.busucluj.feature.map.routeKeys
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.launch
 
 /**
@@ -82,8 +72,7 @@ internal fun MapSheet(
     val lines = remember(graph) { graph.database.favoriteRouteDao() }
     val starredLines by remember(lines) { lines.observeAll() }.collectAsStateWithLifecycle(emptyList())
     val starredStations by graph.favoriteStations.stations.collectAsStateWithLifecycle(emptyList())
-    val stationLines = rememberStationLines(path, graph.repository::stationLines)
-    ReportTopStationLines(path, stationLines, viewModel)
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
 
     AnchoredSheet(state = state, peekHeight = peekHeight, modifier = modifier) {
         AnimatedContent(
@@ -101,8 +90,7 @@ internal fun MapSheet(
                     when (val screen = shown[depth]) {
                         is MapDestination.Station -> StationScreen(
                             stop = screen.stop,
-                            // taken as the screen first shows, so one sliding out after its pop keeps its rows
-                            lines = remember { stationLines.getValue(screen.stop.stopId) }.value,
+                            lines = linesWhileOpen(uiState.stationLines, screen.stop.stopId),
                             isFavorite = starredStations.any { it.stopId == screen.stop.stopId },
                             viewModel = viewModel,
                             graph = graph,
@@ -127,48 +115,15 @@ internal fun MapSheet(
     }
 }
 
-/**
- * Each station in [path] follows its lines from the moment it opens until it
- * leaves the path, covered or not, while the app is in front. Coming back to a
- * covered station, or to the app, keeps its rows on screen until the feed
- * answers again: no skeletons, and the list's scroll lands on the same rows.
- */
+/** A station's lines while it's in the path, then the last it had, so one sliding out after its pop keeps its rows. */
 @Composable
-private fun rememberStationLines(
-    path: List<MapDestination>,
-    linesFor: (Int) -> Flow<List<StationLine>?>,
-): Map<Int, State<List<StationLine>?>> {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    return path.mapNotNull { it.station?.stopId }.distinct().associateWith { stopId ->
-        key(stopId) {
-            val lines = remember { mutableStateOf<List<StationLine>?>(null) }
-            LaunchedEffect(lifecycle) {
-                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    linesFor(stopId).dropWhile { it == null && lines.value != null }.collect { lines.value = it }
-                }
-            }
-            lines
-        }
-    }
+private fun linesWhileOpen(stationLines: Map<Int, List<StationLine>?>, stopId: Int): List<StationLine>? {
+    val kept = remember { Kept<List<StationLine>?>(null) }
+    if (stopId in stationLines) kept.value = stationLines[stopId]
+    return kept.value
 }
 
-/** The station on top tells the map which lines to draw faintly under it, none
- *  while Settings has them off. A covered station, or one in the background,
- *  has nothing new to say. */
-@Composable
-private fun ReportTopStationLines(
-    path: List<MapDestination>,
-    stationLines: Map<Int, State<List<StationLine>?>>,
-    viewModel: MapViewModel,
-) {
-    // collected while a line is on top too, and unknown until read: coming back to the
-    // station must not report "off" for a frame and drop its lines
-    val linesOnMap by rememberUserSettings().stationLinesOnMap.collectAsStateWithLifecycle<Boolean?>(null)
-    val top = path.lastOrNull()?.station ?: return
-    val on = linesOnMap ?: return
-    val keys = stationLines[top.stopId]?.value?.let { if (on) it.routeKeys() else emptySet() }
-    LaunchedEffect(top.stopId, keys) { keys?.let { viewModel.stationLinesChanged(top.stopId, it) } }
-}
+private class Kept<T>(var value: T)
 
 /** A screen's key: the same screen at another depth is another screen, with its own saved state. */
 private fun List<MapDestination>.keyAt(depth: Int) = "$depth:${this[depth].screenId}"

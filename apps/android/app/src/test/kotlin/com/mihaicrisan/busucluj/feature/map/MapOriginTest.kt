@@ -16,18 +16,24 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 
-/** Every way into the map's sheet counts once per screen opened, with where it came from. */
+/** Every way into the map's sheet counts once per screen opened, with where it
+ *  came from, and a station opened goes on the lock screen just as often. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MapOriginTest {
     private val store = ViewModelStore()
     private val tracked = mutableListOf<AnalyticsEvent>()
+
+    /** The stations put on the lock screen, in order. */
+    private val onLockScreen = mutableListOf<Int>()
 
     @Before
     fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
@@ -48,7 +54,11 @@ class MapOriginTest {
         val backend = FakeBackend(backgroundScope)
         return ViewModelProvider(
             store,
-            viewModelFactory { initializer { MapViewModel(backend.repository, track = tracked::add) } },
+            viewModelFactory {
+                initializer {
+                    MapViewModel(backend.repository, openOnLockScreen = { onLockScreen += it.stopId }, track = tracked::add)
+                }
+            },
         )[MapViewModel::class.java]
     }
 
@@ -106,5 +116,34 @@ class MapOriginTest {
         map.openStation(station, StopViewOrigin.Widget)
         map.openStation(station, StopViewOrigin.Widget)
         assertEquals(listOf("widget"), stops())
+    }
+
+    @Test
+    fun `a station goes on the lock screen once per screen, not on every return to it`() = runTest {
+        val map = map()
+        map.openStation(station, StopViewOrigin.Search)
+        map.selectVehicle(bus("a", 25))
+        map.pop()
+        map.openStation(station, StopViewOrigin.Search)
+        map.selectStation(otherStation)
+        map.close()
+        map.openStation(station, StopViewOrigin.Favorites)
+        runCurrent()
+        assertEquals(listOf(7, 9, 7), onLockScreen)
+    }
+
+    /** A starred station opened before the stops load sits nowhere; its own pin
+     *  tapped once they do only places it. */
+    @Test
+    fun `a starred station located by its own pin counts once`() = runTest {
+        val map = map()
+        val starred = PlainStop.unlocated(station.stopId, station.stopName)
+        assertFalse(starred.isLocated)
+        map.openStation(starred, StopViewOrigin.Favorites)
+        map.selectStation(station)
+        runCurrent()
+        assertEquals(listOf(MapDestination.Station(station)), map.state.value.path)
+        assertEquals(listOf("favorites"), stops())
+        assertEquals(listOf(7), onLockScreen)
     }
 }
