@@ -36,7 +36,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import com.mihaicrisan.busucluj.R
-import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
@@ -58,8 +57,8 @@ private val LocationPermissions = arrayOf(
 
 /**
  * The map tab: a full-bleed live map with the location and settings controls
- * floating on top. Tapping a bus or a stop raises a sheet — which sheet, and how,
- * is the host's business; this screen only reports what was tapped.
+ * floating on top. Tapping a bus or a stop tops the view model's path; the host
+ * draws the sheet for it.
  */
 @Composable
 fun MapScreen(
@@ -68,9 +67,6 @@ fun MapScreen(
     isCovered: Boolean = false,
     /** The navigation bar's height when shown: the map runs under it, its ornaments stay above. */
     ornamentsBottomInset: Dp = 0.dp,
-    onShowStationSheet: (PlainStop) -> Unit = {},
-    /** The station whose sheet is open: highlighted, and never inside a group. */
-    openStationId: Int? = null,
     onOpenSettings: () -> Unit = {},
     onLocationDenied: () -> Unit = {},
 ) {
@@ -103,12 +99,12 @@ fun MapScreen(
         MapboxTransitMap(
             vehicles = vehicles,
             selectedVehicleId = state.selection?.tappedVehicleId,
-            routeShapes = state.routeShapes,
-            routeStops = state.routeStops,
+            routeShapes = state.shownShapes,
+            routeStops = state.shownStops,
             selectionColor = selectionColor,
             activeDirectionTripIds = state.activeDirectionTripIds,
             stations = stations,
-            selectedStopId = state.focusedStopId ?: openStationId,
+            selectedStopId = state.selectedStopId,
             region = region,
             shouldCenter = shouldCenter,
             tracking = tracking,
@@ -116,7 +112,7 @@ fun MapScreen(
             vehiclePinStyle = if (detailedMarkers) VehiclePinStyle.DETAILED else VehiclePinStyle.MINIMAL,
             onCenterHandled = viewModel::onCenterHandled,
             onVehicleTap = viewModel::selectVehicle,
-            onStationTap = onShowStationSheet,
+            onStationTap = viewModel::selectStation,
             onRegionChange = viewModel::onRegionChange,
             onUserFix = viewModel::autoCenterOnUser,
         )

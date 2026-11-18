@@ -146,9 +146,14 @@ fun RouteSheet(
     rise: SheetRise = SheetRise.Open,
     bottomInset: Dp = 0.dp,
     onPeekHeightChange: (Dp) -> Unit = {},
+    /** A stop tapped on the line, when the host opens it as its own screen
+     *  instead of in place. */
+    onSelectStop: ((PlainStopWithTime) -> Unit)? = null,
 ) {
     var selectedStop by remember(selection.routeId) { mutableStateOf<PlainStopWithTime?>(null) }
     var currentDirection by remember(selection.routeId) { mutableIntStateOf(initialDirection) }
+    // the host settles the direction once the bundle says which ones the line runs
+    LaunchedEffect(initialDirection) { currentDirection = initialDirection }
     var day by remember(selection.routeId) { mutableStateOf(ServiceDay.current()) }
     var scrolled by remember(selection.routeId) { mutableStateOf(false) }
 
@@ -282,7 +287,7 @@ fun RouteSheet(
                         onSelectDirection = selectDirection,
                         onShowMap = onShowMap?.takeIf { presentation != RoutePresentation.Map },
                         onSelectConnectingRoute = onSelectConnectingRoute,
-                        onSelectStop = { selectedStop = it },
+                        onSelectStop = onSelectStop ?: { selectedStop = it },
                         onScrolledChange = { scrolled = it },
                         onTicketsHeightChange = { ticketsHeight = it },
                     )

@@ -7,7 +7,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mihaicrisan.busucluj.data.FakeBackend
 import com.mihaicrisan.busucluj.data.bundleJson
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
-import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.ShapeCacheMetadata
 import com.mihaicrisan.busucluj.data.localRoute
 import com.mihaicrisan.busucluj.data.localSchedule
@@ -83,8 +82,6 @@ class MapRecoveryTest {
 
     private fun FakeBackend.initialBundleCalls() = ffi.callArgs.count { it.first == bundles && "tripId" !in it.second }
 
-    private fun favorite(routeId: Int) = FavoriteRoute(routeId = routeId, shortName = "$routeId", routeType = 3, addedAt = 0)
-
     private fun vehicle(routeId: Int) = Vehicle(
         id = "v$routeId",
         latitude = 46.77,
@@ -99,47 +96,47 @@ class MapRecoveryTest {
     fun `a failed bundle loads on recovery`() = runTest {
         val outage = Outage().apply { bundle = true }
         val (backend, vm) = mapOver(outage)
-        vm.selectFavorite(favorite(1))
+        vm.openLine(localRoute(1))
         runCurrent()
-        assertNull(vm.state.value.bundle)
+        assertNull(vm.state.value.details.bundle)
 
         outage.bundle = false
         backend.repository.recover()
         runCurrent()
-        assertNotNull(vm.state.value.bundle)
-        assertEquals(listOf(10, 11), vm.state.value.routeStops.map { it.stopId })
-        assertEquals(false, vm.state.value.isLoadingDetails)
+        assertNotNull(vm.state.value.details.bundle)
+        assertEquals(listOf(10, 11), vm.state.value.details.stops.map { it.stopId })
+        assertEquals(false, vm.state.value.details.isLoading)
     }
 
     @Test
     fun `a failed other direction retries alone, keeping what loaded`() = runTest {
         val outage = Outage().apply { otherDirection = true }
         val (backend, vm) = mapOver(outage)
-        vm.selectLine(localRoute(1))
+        vm.openLine(localRoute(1))
         runCurrent()
-        assertEquals(setOf(0), vm.state.value.directionStops.keys)
+        assertEquals(setOf(0), vm.state.value.details.directionStops.keys)
 
         outage.otherDirection = false
         backend.repository.recover()
         runCurrent()
-        assertEquals(setOf(0, 1), vm.state.value.directionStops.keys)
+        assertEquals(setOf(0, 1), vm.state.value.details.directionStops.keys)
         assertEquals(1, backend.initialBundleCalls())
-        assertTrue("connections cover the new direction", 21 in vm.state.value.stopRoutes)
+        assertTrue("connections cover the new direction", 21 in vm.state.value.details.stopRoutes)
     }
 
     @Test
     fun `a failed timetable retries alone`() = runTest {
         val outage = Outage().apply { schedule = true }
         val (backend, vm) = mapOver(outage)
-        vm.selectFavorite(favorite(1))
+        vm.openLine(localRoute(1))
         runCurrent()
-        assertTrue(vm.state.value.schedule.isEmpty())
-        assertNotNull(vm.state.value.bundle)
+        assertTrue(vm.state.value.details.schedule.isEmpty())
+        assertNotNull(vm.state.value.details.bundle)
 
         outage.schedule = false
         backend.repository.recover()
         runCurrent()
-        assertEquals(1, vm.state.value.schedule.size)
+        assertEquals(1, vm.state.value.details.schedule.size)
         assertEquals(1, backend.initialBundleCalls())
     }
 
@@ -148,14 +145,14 @@ class MapRecoveryTest {
         val outage = Outage().apply { schedule = true }
         val (backend, vm) = mapOver(outage)
         backend.scheduleDao.rows = listOf(localSchedule("1", "lv", cachedAt = 0))
-        vm.selectFavorite(favorite(1))
+        vm.openLine(localRoute(1))
         runCurrent()
-        assertEquals(listOf("05:45"), vm.state.value.schedule.single().inDepartures)
+        assertEquals(listOf("05:45"), vm.state.value.details.schedule.single().inDepartures)
 
         outage.schedule = false
         backend.repository.recover()
         runCurrent()
-        assertEquals(listOf("05:30", "06:10"), vm.state.value.schedule.single().inDepartures)
+        assertEquals(listOf("05:30", "06:10"), vm.state.value.details.schedule.single().inDepartures)
     }
 
     @Test
@@ -170,20 +167,20 @@ class MapRecoveryTest {
             val shapes = (0..1).map { tripShapeJson(1, it, shapeId = "1_${it}b", points = if (withPoints) 3 else 0) }
             bundleJson(1, activeDirection = 0, stopIds = listOf(10, 11), shapes = shapes)
         }
-        vm.selectFavorite(favorite(1))
+        vm.openLine(localRoute(1))
         runCurrent()
         vm.selectDirection(1)
-        assertEquals(listOf(10, 11), vm.state.value.routeStops.map { it.stopId })
-        assertEquals(listOf(0, 0), vm.state.value.routeShapes.map { it.coordinates.size })
+        assertEquals(listOf(10, 11), vm.state.value.details.stops.map { it.stopId })
+        assertEquals(listOf(0, 0), vm.state.value.details.shapes.map { it.coordinates.size })
 
         shapesDown = false
         val calls = backend.ffi.callArgs.size
         backend.repository.recover()
         runCurrent()
-        val shapes = vm.state.value.routeShapes
+        val shapes = vm.state.value.details.shapes
         assertEquals(listOf(3, 3), shapes.map { it.coordinates.size })
         assertEquals("the direction on show stays", 1, shapes.single { it.isActive }.directionId)
-        assertEquals(listOf(10, 11), vm.state.value.routeStops.map { it.stopId })
+        assertEquals(listOf(10, 11), vm.state.value.details.stops.map { it.stopId })
         val bundleCalls = backend.ffi.callArgs.drop(calls).filter { it.first == bundles }
         assertEquals(listOf("true"), bundleCalls.map { it.second.getValue("includeShapes") })
     }
@@ -192,21 +189,21 @@ class MapRecoveryTest {
     fun `failed connections retry alone`() = runTest {
         val outage = Outage().apply { connections = true }
         val (backend, vm) = mapOver(outage)
-        vm.selectFavorite(favorite(1))
+        vm.openLine(localRoute(1))
         runCurrent()
-        assertTrue(vm.state.value.stopRoutes.isEmpty())
+        assertTrue(vm.state.value.details.stopRoutes.isEmpty())
 
         outage.connections = false
         backend.repository.recover()
         runCurrent()
-        assertTrue(10 in vm.state.value.stopRoutes)
+        assertTrue(10 in vm.state.value.details.stopRoutes)
         assertEquals(1, backend.initialBundleCalls())
     }
 
     @Test
     fun `nothing that loaded is fetched again on recovery`() = runTest {
         val (backend, vm) = mapOver(Outage())
-        vm.selectLine(localRoute(1))
+        vm.openLine(localRoute(1))
         runCurrent()
         val calls = backend.ffi.callArgs.size
         backend.repository.recover()
@@ -220,7 +217,7 @@ class MapRecoveryTest {
         val (backend, vm) = mapOver(Outage())
         val gate = CompletableDeferred<Unit>()
         backend.ffi.action(bundles) { gate.await(); bundleJson(1, activeDirection = 0, stopIds = listOf(10)) }
-        vm.selectFavorite(favorite(1))
+        vm.openLine(localRoute(1))
         runCurrent()
         backend.repository.recover()
         runCurrent()
@@ -228,7 +225,7 @@ class MapRecoveryTest {
 
         gate.complete(Unit)
         runCurrent()
-        assertNotNull(vm.state.value.bundle)
+        assertNotNull(vm.state.value.details.bundle)
         assertEquals(1, backend.initialBundleCalls())
     }
 
@@ -244,11 +241,51 @@ class MapRecoveryTest {
         }
         vm.selectVehicle(vehicle(1))
         runCurrent()
-        vm.selectFavorite(favorite(2))
+        vm.openLine(localRoute(2))
         runCurrent()
         lateA.complete(Unit)
         runCurrent()
-        assertEquals(2, vm.state.value.bundle?.route?.routeId)
-        assertEquals(listOf(200), vm.state.value.routeStops.map { it.stopId })
+        assertEquals(2, vm.state.value.details.bundle?.route?.routeId)
+        assertEquals(listOf(200), vm.state.value.details.stops.map { it.stopId })
+    }
+
+    @Test
+    fun `a line opened on its return direction draws those stops once they load`() = runTest {
+        val (backend, vm) = mapOver(Outage())
+        val returnTrip = CompletableDeferred<Unit>()
+        backend.ffi.action(bundles) { args ->
+            if (args["tripId"] == null) {
+                bundleJson(1, activeDirection = 0, stopIds = listOf(10, 11))
+            } else {
+                returnTrip.await()
+                bundleJson(1, activeDirection = 1, stopIds = listOf(21))
+            }
+        }
+        vm.openLine(localRoute(1), direction = 1)
+        assertEquals(1, vm.state.value.details.direction)
+        runCurrent()
+        // the bundle leads with direction 0: none of its stops are drawn
+        assertNotNull(vm.state.value.details.bundle)
+        assertEquals(1, vm.state.value.details.direction)
+        assertTrue(vm.state.value.details.stops.isEmpty())
+        assertEquals(setOf("trip-1"), vm.state.value.activeDirectionTripIds)
+
+        returnTrip.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(21), vm.state.value.details.stops.map { it.stopId })
+
+        vm.selectDirection(0)
+        assertEquals(listOf(10, 11), vm.state.value.details.stops.map { it.stopId })
+        assertEquals(setOf("trip-0"), vm.state.value.activeDirectionTripIds)
+    }
+
+    @Test
+    fun `a line opened without a direction follows its bundle`() = runTest {
+        val (_, vm) = mapOver(Outage())
+        vm.openLine(localRoute(1))
+        runCurrent()
+        assertEquals(false, vm.state.value.details.isLoading)
+        assertEquals(0, vm.state.value.details.direction)
+        assertEquals(listOf(10, 11), vm.state.value.details.stops.map { it.stopId })
     }
 }

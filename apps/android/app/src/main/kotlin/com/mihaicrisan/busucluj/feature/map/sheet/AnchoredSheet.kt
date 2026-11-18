@@ -60,6 +60,9 @@ enum class SheetAnchor { Peek, Half, Full }
  */
 val RouteSheetPeekHeight = 220.dp
 
+/** A station's peek: its compact header, iOS's pill. */
+val StationPeekHeight = CompactHeaderHeight
+
 @Stable
 class AnchoredSheetState internal constructor(initialAnchor: SheetAnchor) : SheetRise {
     internal val draggable = AnchoredDraggableState(initialAnchor)

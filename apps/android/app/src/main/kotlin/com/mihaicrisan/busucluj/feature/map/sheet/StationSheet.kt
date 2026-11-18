@@ -36,11 +36,9 @@ import kotlinx.coroutines.flow.Flow
  * or a station search result. The header carries the station's star and the
  * bell that keeps it live on the lock screen.
  *
- * Picking an arrival only reports it — the host must stash it (iOS calls this
- * `pendingArrival`) and select the vehicle *after* this sheet has finished
- * dismissing, otherwise the route sheet and this one fight over the presentation.
- * The host resolves `arrival.vehicleId` against the live vehicles and falls back to
- * `arrival.routeId` when that bus has just vanished from the feed.
+ * Picking an arrival only reports it: the host resolves `arrival.vehicleId`
+ * against the live vehicles and falls back to `arrival.routeId` when that bus has
+ * just vanished from the feed.
  */
 @Composable
 fun StationSheet(
@@ -52,10 +50,11 @@ fun StationSheet(
     onArrivalPicked: (StopArrival) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    origin: AnalyticsEvent.StopViewOrigin = AnalyticsEvent.StopViewOrigin.MapStation,
+    /** Counted here when given; the map's view model counts the stations it opens. */
+    origin: AnalyticsEvent.StopViewOrigin? = null,
 ) {
     var scrolled by remember(stopId) { mutableStateOf(false) }
-    LaunchedEffect(stopId) { Telemetry.track(AnalyticsEvent.StopViewed(origin)) }
+    LaunchedEffect(stopId) { origin?.let { Telemetry.track(AnalyticsEvent.StopViewed(it)) } }
     Column(modifier = modifier.fillMaxSize()) {
         SheetHeader(
             scrolled = scrolled,

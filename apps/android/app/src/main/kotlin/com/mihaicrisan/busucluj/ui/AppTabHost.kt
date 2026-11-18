@@ -58,6 +58,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mihaicrisan.busucluj.AppGraph
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
@@ -73,7 +74,6 @@ import com.mihaicrisan.busucluj.feature.map.sheet.AnchoredSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.AnchoredSheetState
 import com.mihaicrisan.busucluj.feature.map.sheet.RoutePresentation
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheet
-import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheetPeekHeight
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheetSelection
 import com.mihaicrisan.busucluj.feature.map.sheet.StationSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.rememberAnchoredSheetState
@@ -113,7 +113,7 @@ fun AppTabHost(
     )
 
     val showOnMap: (LocalRoute) -> Unit = { route ->
-        mapViewModel.selectLine(route)
+        mapViewModel.openLine(route)
         tab = AppTab.Map
     }
     // a station opened from Favorites or Search; a bus picked in it is shown on
@@ -124,7 +124,8 @@ fun AppTabHost(
         tabStation = null
         scope.launch {
             delay(SHEET_HANDOFF_DELAY_MS)
-            mapViewModel.selectArrival(arrival, graph.repository.vehicles.value)
+            mapViewModel.close()
+            mapViewModel.selectArrival(arrival)
             tab = AppTab.Map
         }
     }
@@ -255,35 +256,31 @@ private fun MapTab(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selectedRoute by viewModel.selectedRoute.collectAsStateWithLifecycle()
     val selectedVehicle by viewModel.selectedVehicle.collectAsStateWithLifecycle()
+    val peekHeight by viewModel.peekHeight.collectAsStateWithLifecycle()
     val favorites by remember(favoritesDao) { favoritesDao.observeAll() }.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    var station by remember { mutableStateOf<PlainStop?>(null) }
-    var pendingArrival by remember { mutableStateOf<StopArrival?>(null) }
     var showLocationAlert by remember { mutableStateOf(false) }
-    var routePeekHeight by remember { mutableStateOf(RouteSheetPeekHeight) }
     val selection = state.selection
+    val station = state.path.lastOrNull()?.station
     val whatsNew by WhatsNewStore.presented.collectAsStateWithLifecycle()
     val gateChecking by graph.appGate.isChecking.collectAsStateWithLifecycle()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
 
     // What's New waits for a calm map: nothing over it, no sheet, alert or status check
-    val isSettledForWhatsNew = !isCovered && lifecycle.isAtLeast(Lifecycle.State.RESUMED) && selection == null &&
-        station == null && !showLocationAlert && !gateChecking
+    val isSettledForWhatsNew = !isCovered && lifecycle.isAtLeast(Lifecycle.State.RESUMED) && state.path.isEmpty() &&
+        !showLocationAlert && !gateChecking
     LaunchedEffect(isSettledForWhatsNew) {
         if (!isSettledForWhatsNew) return@LaunchedEffect
         delay(WhatsNewDebug.tuning.value.showDelayMillis.toLong())
         WhatsNewStore.presentPending()
     }
 
-    // back closes the topmost sheet; the route sheet's own handler pops its
-    // in-place stop detail first because it registers later
-    BackHandler(enabled = station != null || selection != null) {
-        if (station != null) station = null else viewModel.clearSelection()
-    }
+    // back pops the sheet's top screen; at the root it closes the sheet
+    BackHandler(enabled = state.path.isNotEmpty(), onBack = viewModel::pop)
 
-    val routeSheetUp = selection != null && station == null
+    val routeSheetUp = selection != null
     val latestRouteSheetUpChange by rememberUpdatedState(onRouteSheetUpChange)
     LaunchedEffect(routeSheetUp) { latestRouteSheetUpChange(routeSheetUp) }
     DisposableEffect(Unit) { onDispose { latestRouteSheetUpChange(false) } }
@@ -293,8 +290,6 @@ private fun MapTab(
             viewModel = viewModel,
             isCovered = isCovered || whatsNew != null,
             ornamentsBottomInset = navBarHeight,
-            onShowStationSheet = { station = it },
-            openStationId = station?.stopId,
             onOpenSettings = onOpenSettings,
             onLocationDenied = { showLocationAlert = true },
         )
@@ -311,19 +306,19 @@ private fun MapTab(
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             val sel = lastSelection ?: return@AnimatedVisibility
-            AnchoredSheet(state = routeSheetState, peekHeight = routePeekHeight) {
+            AnchoredSheet(state = routeSheetState, peekHeight = peekHeight) {
                 RouteSheet(
                     selection = RouteSheetSelection(sel.routeId, sel.shortName, sel.routeType),
                     presentation = RoutePresentation.Map,
-                    bundle = state.bundle,
+                    bundle = state.details.bundle,
                     route = selectedRoute,
                     vehicle = selectedVehicle,
-                    directionStops = state.directionStops,
-                    stopRoutes = state.stopRoutes,
-                    schedule = state.schedule,
-                    isLoading = state.isLoadingDetails,
+                    directionStops = state.details.directionStops,
+                    stopRoutes = state.details.stopRoutes,
+                    schedule = state.details.schedule,
+                    isLoading = state.details.isLoading,
                     isFavorite = favorites.any { it.routeId == sel.routeId },
-                    initialDirection = state.activeDirection,
+                    initialDirection = state.details.direction ?: 0,
                     linesFor = graph.repository::stationLines,
                     onToggleFavorite = {
                         val favorite = FavoriteRoute(
@@ -331,48 +326,34 @@ private fun MapTab(
                             shortName = sel.shortName,
                             routeColor = sel.routeColorHex,
                             routeType = sel.routeType,
-                            shapeId = state.bundle?.activeTrip?.shapeId,
+                            shapeId = state.details.bundle?.activeTrip?.shapeId,
                             addedAt = System.currentTimeMillis(),
                         )
                         scope.launch { favoritesDao.toggle(favorite, isFavorite = favorites.any { it.routeId == sel.routeId }) }
                     },
-                    onClose = viewModel::clearSelection,
-                    onSelectConnectingRoute = viewModel::selectRoute,
-                    onFocusStop = viewModel::focusStop,
-                    onSelectArrival = { pendingArrival = it },
+                    onClose = viewModel::close,
+                    onSelectConnectingRoute = viewModel::pushLine,
+                    onFocusStop = {},
+                    onSelectArrival = viewModel::selectArrival,
                     onDirectionChange = viewModel::selectDirection,
                     rise = routeSheetState,
                     bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-                    onPeekHeightChange = {
-                        routePeekHeight = it
-                        viewModel.peekHeightChanged(it.value)
-                    },
+                    onPeekHeightChange = viewModel::linePeekHeightChanged,
+                    onSelectStop = { viewModel.pushStation(it.toStop()) },
                 )
             }
         }
 
-        // station sheet; picking an arrival stashes it and only becomes a
-        // selection after this sheet is gone, so the two sheets never fight.
-        // It keeps the bar under it
+        // the station on top of the path; a bus picked in it pushes its line,
+        // and back returns here. It keeps the bar under it
         StationSheetLayer(
             station = station,
-            origin = AnalyticsEvent.StopViewOrigin.MapStation,
+            origin = null,
             graph = graph,
-            onArrivalPicked = { arrival ->
-                pendingArrival = arrival
-                station = null
-            },
-            onClose = { station = null },
+            onArrivalPicked = viewModel::selectArrival,
+            onClose = viewModel::close,
             modifier = Modifier.padding(bottom = navBarHeight),
         )
-
-        LaunchedEffect(pendingArrival, station) {
-            val arrival = pendingArrival ?: return@LaunchedEffect
-            if (station != null) return@LaunchedEffect
-            delay(SHEET_HANDOFF_DELAY_MS)
-            viewModel.selectArrival(arrival, graph.repository.vehicles.value)
-            pendingArrival = null
-        }
 
         whatsNew?.let { WhatsNewSheet(it, onDismiss = WhatsNewStore::dismiss) }
 
@@ -406,7 +387,7 @@ private fun MapTab(
 @Composable
 private fun BoxScope.StationSheetLayer(
     station: PlainStop?,
-    origin: AnalyticsEvent.StopViewOrigin,
+    origin: AnalyticsEvent.StopViewOrigin?,
     graph: AppGraph,
     onArrivalPicked: (StopArrival) -> Unit,
     onClose: () -> Unit,
@@ -442,6 +423,17 @@ private fun BoxScope.StationSheetLayer(
 /** A starred station's stop: the loaded one, or one made from what the favourite kept. */
 private fun FavoriteStation.toStop(stops: List<PlainStop>): PlainStop =
     stops.firstOrNull { it.stopId == stopId } ?: PlainStop(id = "", stopId = stopId, stopName = name, stopLat = 0.0, stopLon = 0.0)
+
+private fun PlainStopWithTime.toStop() = PlainStop(
+    id = id,
+    stopId = stopId,
+    stopName = stopName,
+    stopDesc = stopDesc,
+    stopLat = stopLat,
+    stopLon = stopLon,
+    locationType = locationType,
+    stopCode = stopCode,
+)
 
 @Composable
 private fun RowScope.TabItem(
