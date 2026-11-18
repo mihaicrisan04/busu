@@ -132,8 +132,6 @@ fun AppTabHost(
     // the map's sheet takes the bottom edge while it is up: the bar slides away
     // with it and comes back as soon as the sheet starts to leave
     var mapSheetUp by remember { mutableStateOf(false) }
-    // outlives the map tab, so a sheet opened from another tab slides up as it does from the map
-    val mapSheetVisibility = remember { MutableTransitionState(false) }
     var navBarHeight by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
 
@@ -186,7 +184,6 @@ fun AppTabHost(
                         viewModel = mapViewModel,
                         graph = graph,
                         sheetState = routeSheetState,
-                        sheetVisibility = mapSheetVisibility,
                         onOpenSettings = onOpenSettings,
                         isCovered = isCovered,
                         navBarHeight = navBarHeight,
@@ -225,7 +222,6 @@ private fun MapTab(
     viewModel: MapViewModel,
     graph: AppGraph,
     sheetState: AnchoredSheetState,
-    sheetVisibility: MutableTransitionState<Boolean>,
     onOpenSettings: () -> Unit,
     isCovered: Boolean,
     navBarHeight: Dp,
@@ -269,6 +265,9 @@ private fun MapTab(
         var lastPath by remember { mutableStateOf(state.path) }
         if (sheetUp) lastPath = state.path
 
+        // starts down: the tab bar hides while the sheet is up, so a sheet already up
+        // as the tab comes in was opened from another tab, and slides up as from the map
+        val sheetVisibility = remember { MutableTransitionState(false) }
         sheetVisibility.targetState = sheetUp
         AnimatedVisibility(
             visibleState = sheetVisibility,
