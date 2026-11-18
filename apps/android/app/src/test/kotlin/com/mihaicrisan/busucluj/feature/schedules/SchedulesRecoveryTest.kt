@@ -176,6 +176,23 @@ class SchedulesRecoveryTest {
     }
 
     @Test
+    fun `a schedules row waits for the bulk load instead of fetching its own`() = runTest {
+        val backend = loadedBackend()
+        val dayGate = CompletableDeferred<Unit>()
+        backend.ffi.action(day) { dayGate.await(); "[${scheduleJson("1", today)}]" }
+        val vm = schedules(backend)
+        vm.loadAll()
+        vm.load(localRoute(1))
+        runCurrent()
+
+        dayGate.complete(Unit)
+        runCurrent()
+        assertTrue(vm.row(1).isLoaded)
+        assertEquals(0, backend.ffi.calls(line))
+        assertEquals(1, backend.ffi.calls(day))
+    }
+
+    @Test
     fun `a failed row fetch frees its slot for the next try`() = runTest {
         val backend = loadedBackend()
         val vm = schedules(backend)

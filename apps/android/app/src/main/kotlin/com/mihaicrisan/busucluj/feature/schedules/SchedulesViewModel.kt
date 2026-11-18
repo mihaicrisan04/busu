@@ -145,27 +145,33 @@ class SchedulesViewModel(
      * so the per-row fallback kicks in.
      */
     fun loadAll() {
+        viewModelScope.launch { loadDay() }
+    }
+
+    private suspend fun loadDay() {
         if (bulkLoad.state.value == LoadState.LOADED) return
-        viewModelScope.launch {
-            bulkLoad.run {
-                val rows = repository.fetchDaySchedules(ServiceDay.current().raw)
-                if (rows.isNullOrEmpty()) return@run false
-                daySummaries.value = rows.associateBy({ it.routeShortName }, { it.toSummary() })
-                true
-            }
+        bulkLoad.run {
+            val rows = repository.fetchDaySchedules(ServiceDay.current().raw)
+            if (rows.isNullOrEmpty()) return@run false
+            daySummaries.value = rows.associateBy({ it.routeShortName }, { it.toSummary() })
+            true
         }
     }
 
     /**
-     * Per-line fallback — only fires while the bulk load hasn't succeeded. Shows
-     * the cached timetable right away, then the current one; a failed fetch is
-     * retried on recovery, and with nothing cached leaves the row unloaded until then.
+     * Per-line fallback — only fires once the bulk load has failed. A row waits
+     * for the bulk load's try rather than racing it with a fetch of its own.
+     * Shows the cached timetable right away, then the current one; a failed
+     * fetch is retried on recovery, and with nothing cached leaves the row
+     * unloaded until then.
      */
     fun load(route: LocalRoute) {
         val id = route.routeId
         if (daySummaries.value != null || id in refreshed || !inFlight.add(id)) return
         viewModelScope.launch {
             try {
+                if (bulkLoad.state.value != LoadState.FAILED) loadDay()
+                if (daySummaries.value != null) return@launch
                 val cached = repository.cachedRouteSchedule(route.shortName)
                 if (cached.isNotEmpty()) show(cached, id)
                 val rows = repository.fetchRouteSchedule(route.shortName)
