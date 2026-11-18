@@ -11,6 +11,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
+import androidx.compose.ui.composed
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
@@ -116,26 +123,41 @@ private fun Buses(lines: List<StationLine>, size: TextUnit) {
 private fun BusStripItem(line: StationLine, size: TextUnit) {
     val label = stringResource(R.string.bus_strip_item, line.routeShortName, spokenTime(line.time))
     val isLive = line.time is StationTimes.Time.Minutes
+    val numberStyle = lineNumberStyle(size)
+    val timeStyle = MaterialTheme.typography.titleSmall.copy(
+        fontSize = size * 0.8f,
+        fontWeight = if (isLive) FontWeight.SemiBold else FontWeight.Medium,
+        fontFeatureSettings = "tnum",
+    )
     Row(
         modifier = Modifier.clearAndSetSemantics { contentDescription = label },
         horizontalArrangement = Arrangement.spacedBy(with(LocalDensity.current) { (size * 0.2f).toDp() }),
-        verticalAlignment = Alignment.Bottom,
     ) {
-        RollingText(line.routeShortName, Modifier.alignByBaseline()) {
+        RollingText(line.routeShortName, Modifier.alignByBaseline().baseline(numberStyle)) {
             LineNumber(it, Busu.colors.forMode(transitModeOf(line.routeType)), size = size)
         }
-        RollingText(stationRowTime(line.time), Modifier.alignByBaseline()) {
+        RollingText(stationRowTime(line.time), Modifier.alignByBaseline().baseline(timeStyle)) {
             Text(
                 text = it,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontSize = size * 0.8f,
-                    fontWeight = if (isLive) FontWeight.SemiBold else FontWeight.Medium,
-                    fontFeatureSettings = "tnum",
-                ),
+                style = timeStyle,
                 color = if (isLive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
         }
+    }
+}
+
+/**
+ * A rolling slot's baseline, read from its one-line text: once a roll has run,
+ * the roll's container no longer reports its child's, and the time would ride
+ * up off the number's.
+ */
+private fun Modifier.baseline(style: TextStyle): Modifier = composed {
+    val measurer = rememberTextMeasurer()
+    val baseline = remember(measurer, style) { measurer.measure("0", style).firstBaseline.roundToInt() }
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height, mapOf(FirstBaseline to baseline)) { placeable.place(0, 0) }
     }
 }
 
