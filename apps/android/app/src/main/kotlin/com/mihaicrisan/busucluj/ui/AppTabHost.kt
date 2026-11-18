@@ -89,7 +89,7 @@ fun AppTabHost(
     /** Settings or onboarding is drawn over the tabs. */
     isCovered: Boolean = false,
     /** A station tapped on its widget or live notification: it opens on the map once the stops load. */
-    stationToOpen: FavoriteStation? = null,
+    stopIdToOpen: Int? = null,
     onStationOpened: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(AppTab.Map) }
@@ -133,8 +133,8 @@ fun AppTabHost(
     LaunchedEffect(Unit) {
         snapshotFlow { tab }.drop(1).collect { Telemetry.track(AnalyticsEvent.TabViewed(it.name.lowercase())) }
     }
-    LaunchedEffect(stationToOpen) {
-        val stopId = stationToOpen?.stopId ?: return@LaunchedEffect
+    LaunchedEffect(stopIdToOpen) {
+        val stopId = stopIdToOpen ?: return@LaunchedEffect
         tab = AppTab.Map
         // a cold start has no stops yet: the station opens, centred, once they land
         val stop = graph.repository.allStops.mapNotNull { stops -> stops.firstOrNull { it.stopId == stopId } }.first()

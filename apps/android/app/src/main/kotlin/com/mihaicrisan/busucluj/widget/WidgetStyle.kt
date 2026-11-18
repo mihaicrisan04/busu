@@ -79,7 +79,7 @@ fun widgetTap(context: Context, appWidgetId: Int, setup: Boolean, station: Favor
     setup -> actionStartActivity(
         Intent(context, WidgetSetupActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
     )
-    station != null -> actionStartActivity(MainActivity.openingStation(context, station))
+    station != null -> actionStartActivity(MainActivity.openingStation(context, station.stopId))
     else -> actionStartActivity<MainActivity>()
 }
 
