@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 /** A list's stations start and stop only as they come and go; the same rules as iOS `LiveStationsFeed`. */
@@ -62,7 +63,7 @@ class LiveStationsFeedTest {
     }
 
     @Test
-    fun aStationGoneFromTheListStopsAndLoadsAfreshWhenItReturns() = runTest {
+    fun aStationGoneFromTheListStopsKeepingItsBusesAndLoadsAfreshWhenItReturns() = runTest {
         val feed = feed()
         feed.follow(listOf(1, 2))
         runCurrent()
@@ -72,11 +73,38 @@ class LiveStationsFeedTest {
         feed.follow(listOf(1))
         runCurrent()
         assertEquals(listOf(2), stopped)
+        // its row is fading out of the list: it keeps what it showed
+        assertEquals(lines("25"), feed.flow(2).value)
+
+        backend.getValue(2).value = null
+        feed.follow(listOf(1, 2))
         assertNull(feed.flow(2).value)
+        runCurrent()
+        assertEquals(listOf(1, 2, 2), started)
+    }
+
+    @Test
+    fun aRowGetsTheSameFlowOnEveryAsk() = runTest {
+        val feed = feed()
+        assertSame(feed.flow(1), feed.flow(1))
+        feed.follow(listOf(1))
+        feed.follow(listOf(2))
+        feed.follow(listOf(1))
+        assertSame(feed.flow(1), feed.flow(1))
+    }
+
+    @Test
+    fun comingBackOnScreenRestartsEveryStation() = runTest {
+        val feed = feed()
+        feed.follow(listOf(1, 2))
+        runCurrent()
+        feed.stop()
+        runCurrent()
+        assertEquals(listOf(1, 2), stopped.sorted())
 
         feed.follow(listOf(1, 2))
         runCurrent()
-        assertEquals(listOf(1, 2, 2), started)
+        assertEquals(listOf(1, 1, 2, 2), started.sorted())
     }
 
     @Test

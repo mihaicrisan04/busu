@@ -14,7 +14,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
 
@@ -23,8 +22,10 @@ import kotlin.time.Duration
  * nearby, starred and first matches), held by the screen's view model rather
  * than its rows: a lazy row scrolling in and out would otherwise drop its
  * buses and open and close its station's subscription every time. A change to
- * the list starts and stops only the stations that came and went. Call it from
- * the main thread. Twin of iOS `LiveStationsFeed`.
+ * the list starts and stops only the stations that came and went. One
+ * [FollowStations] per feed, with every station the screen shows live, as a
+ * second one would replace the first's list. Call it from the main thread.
+ * Twin of iOS `LiveStationsFeed`.
  */
 class LiveStationsFeed(
     private val scope: CoroutineScope,
@@ -33,8 +34,11 @@ class LiveStationsFeed(
     private val lines = mutableMapOf<Int, MutableStateFlow<List<StationLine>?>>()
     private val subscriptions = mutableMapOf<Int, Job>()
 
-    /** The station's lines, null until they load; it fills once followed. */
-    fun flow(stopId: Int): StateFlow<List<StationLine>?> = state(stopId).asStateFlow()
+    /** Stations that left the list: their rows keep the buses while they fade out. */
+    private val stale = mutableSetOf<Int>()
+
+    /** The station's lines, null until they load; it fills once followed. The same flow on every call. */
+    fun flow(stopId: Int): StateFlow<List<StationLine>?> = state(stopId)
 
     /**
      * Subscribes the stations new to the list [delay] from now, so ones typed
@@ -43,10 +47,11 @@ class LiveStationsFeed(
     fun follow(stopIds: Collection<Int>, delay: Duration = Duration.ZERO) {
         val wanted = stopIds.toSet()
         (subscriptions.keys - wanted).forEach { subscriptions.remove(it)?.cancel() }
-        // a station that comes back later loads afresh instead of showing old buses
-        (lines.keys - wanted).forEach { lines.getValue(it).value = null }
+        stale += lines.keys - wanted
         (wanted - subscriptions.keys).forEach { stopId ->
             val state = state(stopId)
+            // a station that comes back to the list loads afresh instead of showing old buses
+            if (stale.remove(stopId)) state.value = null
             subscriptions[stopId] = scope.launch {
                 delay(delay)
                 source(stopId).collect { if (it != null || state.value == null) state.value = it }

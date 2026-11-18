@@ -1,6 +1,9 @@
 package com.mihaicrisan.busucluj.design
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -50,25 +53,40 @@ fun BusStrip(
 ) {
     val isOffline = LocalLiveStatus.current.isOffline
     val shown = when {
-        !lines.isNullOrEmpty() -> StripState.Buses
-        isOffline -> StripState.Offline
-        lines == null -> StripState.Loading
-        else -> StripState.Empty
+        !lines.isNullOrEmpty() -> Strip.Buses(lines)
+        isOffline -> Strip.Offline
+        lines == null -> Strip.Loading
+        else -> Strip.Empty
     }
     Box(modifier, contentAlignment = Alignment.CenterStart) {
         LineNumber("0", Color.Transparent, size = size, modifier = Modifier.alpha(0f))
-        Crossfade(shown, animationSpec = DS.Motion.fade(), label = "bus strip") { state ->
-            when (state) {
-                StripState.Buses -> Buses(lines.orEmpty(), size)
-                StripState.Offline -> Note(stringResource(R.string.status_offline_title))
-                StripState.Loading -> SkeletonText(MaterialTheme.typography.titleSmall, height = 10.dp, width = 120.dp)
-                StripState.Empty -> Note(stringResource(R.string.sheet_no_buses))
+        // keyed by kind: new buses roll in their slots, and leaving buses fade with the list they had
+        AnimatedContent(
+            targetState = shown,
+            transitionSpec = { (fadeIn(DS.Motion.fade()) togetherWith fadeOut(DS.Motion.fade())).using(null) },
+            contentAlignment = Alignment.CenterStart,
+            label = "bus strip",
+            contentKey = { it.javaClass },
+        ) { strip ->
+            when (strip) {
+                is Strip.Buses -> Buses(strip.lines, size)
+                Strip.Offline -> Note(stringResource(R.string.status_offline_title))
+                Strip.Loading -> SkeletonText(MaterialTheme.typography.titleSmall, height = 10.dp, width = 120.dp)
+                Strip.Empty -> Note(stringResource(R.string.sheet_no_buses))
             }
         }
     }
 }
 
-private enum class StripState { Buses, Offline, Loading, Empty }
+private sealed interface Strip {
+    data class Buses(val lines: List<StationLine>) : Strip
+
+    data object Offline : Strip
+
+    data object Loading : Strip
+
+    data object Empty : Strip
+}
 
 /**
  * One row of slots, laid out by position so a slot never moves to follow its
