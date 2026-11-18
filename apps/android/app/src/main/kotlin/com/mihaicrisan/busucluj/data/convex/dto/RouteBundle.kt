@@ -81,6 +81,18 @@ data class PlainStopWithTime(
     val coordinate: Coordinate get() = Coordinate(stopLat, stopLon)
 }
 
+/** The stop on its own, as a station screen opens it. */
+fun PlainStopWithTime.toStop() = PlainStop(
+    id = id,
+    stopId = stopId,
+    stopName = stopName,
+    stopDesc = stopDesc,
+    stopLat = stopLat,
+    stopLon = stopLon,
+    locationType = locationType,
+    stopCode = stopCode,
+)
+
 /**
  * Index of the stop nearest a coordinate (squared lat/lon distance — fine at
  * city scale). Used to anchor a live bus on its timeline.

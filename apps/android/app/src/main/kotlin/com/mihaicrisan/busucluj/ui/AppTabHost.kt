@@ -58,7 +58,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mihaicrisan.busucluj.AppGraph
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
-import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
+import com.mihaicrisan.busucluj.data.convex.dto.toStop
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
@@ -423,17 +423,6 @@ private fun BoxScope.StationSheetLayer(
 /** A starred station's stop: the loaded one, or one made from what the favourite kept. */
 private fun FavoriteStation.toStop(stops: List<PlainStop>): PlainStop =
     stops.firstOrNull { it.stopId == stopId } ?: PlainStop(id = "", stopId = stopId, stopName = name, stopLat = 0.0, stopLon = 0.0)
-
-private fun PlainStopWithTime.toStop() = PlainStop(
-    id = id,
-    stopId = stopId,
-    stopName = stopName,
-    stopDesc = stopDesc,
-    stopLat = stopLat,
-    stopLon = stopLon,
-    locationType = locationType,
-    stopCode = stopCode,
-)
 
 @Composable
 private fun RowScope.TabItem(

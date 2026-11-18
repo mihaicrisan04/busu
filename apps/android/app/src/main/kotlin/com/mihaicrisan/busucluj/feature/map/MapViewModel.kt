@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -110,6 +111,9 @@ data class LineDetails(
             stops = shown?.let { directionStops[it] }.orEmpty(),
         )
     }
+
+    /** The polylines, the one of the direction on show active. */
+    fun withShapes(shapes: List<RouteShape>) = copy(shapes = shapes.map { it.copy(isActive = it.directionId == direction) })
 }
 
 data class MapUiState(
@@ -360,11 +364,15 @@ class MapViewModel(
     private fun followStations(open: Set<Int>) {
         stationFeeds.keys.filter { it !in open }.forEach { stationFeeds.remove(it)?.cancel() }
         open.filter { it !in stationFeeds }.forEach { stopId ->
-            stationFeeds[stopId] = viewModelScope.launch {
-                stationVehicles(stopId).filterNotNull().distinctUntilChanged().collect { ids ->
-                    _state.update { it.copy(stationVehicleIds = it.stationVehicleIds + (stopId to ids)) }
-                }
+            val feed = viewModelScope.launch {
+                stationVehicles(stopId).filterNotNull().distinctUntilChanged()
+                    // the feed reports its own failures; the map keeps the last buses it had
+                    .catch { }
+                    .collect { ids -> _state.update { it.copy(stationVehicleIds = it.stationVehicleIds + (stopId to ids)) } }
             }
+            // a feed that ended starts again the next time the path changes
+            feed.invokeOnCompletion { if (stationFeeds[stopId] === feed) stationFeeds.remove(stopId) }
+            stationFeeds[stopId] = feed
         }
     }
 
@@ -461,11 +469,8 @@ class MapViewModel(
         _state.update { current ->
             val details = current.details
             current.copy(
-                details = details.copy(
-                    direction = direction,
-                    shapes = details.shapes.map { it.copy(isActive = it.directionId == direction) },
-                    stops = details.directionStops[direction] ?: details.stops,
-                ),
+                details = details.copy(direction = direction, stops = details.directionStops[direction] ?: details.stops)
+                    .withShapes(details.shapes),
             )
         }
     }
@@ -553,19 +558,19 @@ class MapViewModel(
 
         val bundle = repository.fetchRouteBundle(line.routeId, line.tripId, includePoints) ?: return
         updateIfCurrent(line) { it.withBundle(bundle) }
-        var shapes = resolveShapes(bundle, detailsOf(line)?.direction)
+        var shapes = resolveShapes(bundle)
 
         // the probe guessed wrong shapeIds: points were skipped but are not
         // cached either, so refetch once with points
         if (!includePoints && shapes.any { it.coordinates.isEmpty() }) {
-            fetchWithShapes(line)?.let { shapes = resolveShapes(it, detailsOf(line)?.direction) }
+            fetchWithShapes(line)?.let { shapes = resolveShapes(it) }
         }
-        updateIfCurrent(line) { it.copy(shapes = shapes) }
+        updateIfCurrent(line) { it.withShapes(shapes) }
 
         // a screen pushed on top meanwhile keeps the camera
         val hasLiveVehicle = repository.vehicles.value.any { it.routeId == line.routeId }
         if (_state.value.selection == line && (fitToShapeOnLoad || (line.tappedVehicleId == null && !hasLiveVehicle))) {
-            fitToActiveShape(shapes)
+            fitToActiveShape(_state.value.details.shapes)
             fitToShapeOnLoad = false
         }
 
@@ -583,8 +588,8 @@ class MapViewModel(
     /** Recovery: only the polylines, keeping the stops and the direction on show. */
     private suspend fun reloadShapes(line: RouteSelection) {
         val bundle = fetchWithShapes(line) ?: return
-        val shapes = resolveShapes(bundle, detailsOf(line)?.direction)
-        updateIfCurrent(line) { it.copy(shapes = shapes) }
+        val shapes = resolveShapes(bundle)
+        updateIfCurrent(line) { it.withShapes(shapes) }
     }
 
     /** Route view only: the other directions' stops, so the sheet can page between them. */
@@ -618,14 +623,15 @@ class MapViewModel(
     }
 
     /** Each direction's coordinates from the bundle payload (caching it) or, when
-     *  points were skipped, from the local cache. The direction on show is the active one. */
-    private suspend fun resolveShapes(bundle: RouteBundle, direction: Int?): List<RouteShape> = bundle.shapes.map { shape ->
+     *  points were skipped, from the local cache. Which one is active is set as
+     *  they land, so a flip during the cache read still wins. */
+    private suspend fun resolveShapes(bundle: RouteBundle): List<RouteShape> = bundle.shapes.map { shape ->
         val coordinates = if (shape.points.isEmpty()) {
             repository.getCachedShape(shape.shapeId)
         } else {
             repository.cacheShape(shape.shapeId, shape.points)
         }
-        RouteShape(coordinates, isActive = shape.directionId == direction, directionId = shape.directionId)
+        RouteShape(coordinates, isActive = false, directionId = shape.directionId)
     }
 }
 

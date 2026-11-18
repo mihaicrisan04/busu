@@ -162,6 +162,11 @@ class MapPathTest {
         map.close()
         assertTrue(map.path.isEmpty())
         assertTrue(map.state.value.stationVehicleIds.isEmpty())
+
+        // a closed station stops listening to its feed
+        feed(7).value = setOf("x")
+        runCurrent()
+        assertTrue(map.state.value.stationVehicleIds.isEmpty())
     }
 
     @Test
