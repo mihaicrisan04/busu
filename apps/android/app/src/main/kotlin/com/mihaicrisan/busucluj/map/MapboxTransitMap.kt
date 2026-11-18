@@ -66,11 +66,13 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.devtools.MapScaleOverlay
 import com.mihaicrisan.busucluj.devtools.rememberClusterEngine
 import com.mihaicrisan.busucluj.feature.map.sheet.clockText
 import com.mihaicrisan.busucluj.map.cluster.ScreenRect
+import com.mihaicrisan.busucluj.map.cluster.ClusterNode
 import com.mihaicrisan.busucluj.map.cluster.StationClusterEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -211,23 +213,23 @@ fun MapboxTransitMap(
         }
     }
 
-    // stations that would touch on screen group up, with the bus layer's solo cut-off
+    // zoomed in, stations that would touch on screen group up with the bus
+    // layer's solo cut-off; further out only the open station stays
     val refreshStations = {
         val current = camera.currentRegion()
         val map = mapView?.mapboxMap
         val projection = map?.clusterProjection(viewport.width, viewport.height, density)
-        val shown = stationsAllowed && latestStations.isNotEmpty() &&
-            current != null && current.latitudeSpan < STATION_ZOOM_THRESHOLD && projection != null
         stationHost.apply(
-            if (shown) {
-                StationClusterEngine(soloBelowMetersPerUnit = latestEngine.soloBelowMetersPerUnit).items(
+            when {
+                !stationsAllowed || current == null || projection == null -> emptyList()
+                current.latitudeSpan >= STATION_ZOOM_THRESHOLD ->
+                    latestStations.filter { it.stopId == latestSelectedStop }.map { ClusterNode.Solo(StationItem(it)) }
+                else -> StationClusterEngine(soloBelowMetersPerUnit = latestEngine.soloBelowMetersPerUnit).items(
                     stations = latestStations.cullTo(current, STATION_CULL_MARGIN).map(::StationItem),
                     projection = projection,
                     metersPerUnit = map.cameraState.metersPerDp(),
                     keepingSolo = latestSelectedStop?.toString(),
                 )
-            } else {
-                emptyList()
             },
         )
     }
@@ -275,6 +277,8 @@ fun MapboxTransitMap(
 
     val routeColor = selectionColor ?: MaterialTheme.colorScheme.primary
     val stationFill = MaterialTheme.colorScheme.onSurfaceVariant
+    // the trolleybus shade, as on iOS: the brand tone's purple (or Friday green)
+    val openStationFill = Busu.colors.trolleybus
     val onStationHit by rememberUpdatedState(onStationTap)
     // a tapped stop on the selected line names itself in a callout; the map
     // doesn't move and the sheet is left alone, like iOS
@@ -300,7 +304,7 @@ fun MapboxTransitMap(
             color = routeColor,
             splitIndex = splitIndexFor(routeShapes, vehicles, selectedVehicleId),
         )
-        StationBadges(stationHost.markers, selectedStopId, stationFill, darkTheme)
+        StationBadges(stationHost.markers, selectedStopId, stationFill, openStationFill, darkTheme)
 
         routeStops.forEach { stop ->
             key(stop.stopId) {

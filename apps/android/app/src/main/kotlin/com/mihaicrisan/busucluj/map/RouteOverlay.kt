@@ -1,17 +1,23 @@
 package com.mihaicrisan.busucluj.map
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.mapbox.geojson.Feature
@@ -36,6 +42,7 @@ import com.mapbox.maps.extension.compose.style.sources.generated.rememberGeoJson
 import com.mapbox.maps.extension.style.expressions.generated.Expression
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import kotlinx.coroutines.launch
 
 /**
  * One direction's drawable polyline. `isActive` is the direction shown in the
@@ -174,7 +181,10 @@ private fun arrowImage(density: Float): StyleImage {
     return bitmap.asStyleImage("busu-route-arrow", density)
 }
 
-private const val SELECTED_STATION_SCALE = 1.4
+private const val SELECTED_STATION_SCALE = 1.4f
+
+/** How long the open station takes to turn purple, and back to grey. */
+private const val OPEN_FADE_MILLIS = 300
 
 /**
  * The city-wide stop layer — neutral badges with a white transit glyph, and
@@ -184,39 +194,31 @@ private const val SELECTED_STATION_SCALE = 1.4
  * positions, fades and pops are fed into the style every frame they move, so
  * hundreds of stops still cost a handful of style images instead of hundreds of
  * view annotations. The engine owns density, so nothing here collides away.
- * The focused station is a layer of its own so it draws larger and on top.
+ * The open station draws in layers of its own, larger, on top and in [openFill].
  */
 @Composable
 @MapboxMapComposable
 @OptIn(MapboxDelicateApi::class)
-internal fun StationBadges(markers: List<MapMarker<StationItem>>, selectedStopId: Int?, fill: Color, dark: Boolean) {
+internal fun StationBadges(markers: List<MapMarker<StationItem>>, selectedStopId: Int?, fill: Color, openFill: Color, dark: Boolean) {
     val source = rememberGeoJsonSourceState(sourceId = "busu-stations")
-    val selectedSource = rememberGeoJsonSourceState(sourceId = "busu-station-selected")
+    val openSource = rememberGeoJsonSourceState(sourceId = "busu-station-selected")
 
     val context = LocalContext.current
     val density = LocalDensity.current.density
-    // the id carries the theme: the style caches images by id, so a light badge
-    // would otherwise survive the switch to dark
-    val badge = remember(context, density, dark, fill) {
-        stationBadge(
-            context = context,
-            imageId = "busu-station-badge-${if (dark) "dark" else "light"}",
-            fill = fill,
-            glyphRes = R.drawable.ic_stop,
-            dark = dark,
-            density = density,
-        )
-    }
+    // the ids carry the colours, so theme and tone: the style caches images by
+    // id, so a light badge would otherwise survive the switch to dark
+    val badge = remember(context, density, dark, fill) { stationImage(context, "busu-station-badge", fill, dark, density) }
+    val openBadge = remember(context, density, dark, openFill) { stationImage(context, "busu-station-badge-open", openFill, dark, density) }
+    val openness = rememberOpenness(selectedStopId)
 
     val latestMarkers by rememberUpdatedState(markers)
-    val latestSelected by rememberUpdatedState(selectedStopId)
-    LaunchedEffect(source, selectedSource) {
-        snapshotFlow { latestMarkers.map { it.feature(latestSelected) } to latestSelected }.collect { (features, selected) ->
-            source.data = GeoJSONData(features.filterNotNull())
-            selectedSource.data = GeoJSONData(
-                latestMarkers.filter { it.item?.stop?.stopId == selected && selected != null }
-                    .map { Feature.fromGeometry(it.position.toPoint()) },
-            )
+    LaunchedEffect(source, openSource) {
+        snapshotFlow {
+            val (open, rest) = latestMarkers.partition { it.stopId in openness }
+            rest.map { it.feature() } to open.map { it.openFeature(openness.getValue(it.stopId!!).value) }
+        }.collect { (features, open) ->
+            source.data = GeoJSONData(features)
+            openSource.data = GeoJSONData(open)
         }
     }
 
@@ -239,41 +241,75 @@ internal fun StationBadges(markers: List<MapMarker<StationItem>>, selectedStopId
             )
         }
     }
+    // the grey badge under the open one, so the open colour fades in over it
     SymbolLayer(
-        sourceState = selectedSource,
+        sourceState = openSource,
         layerId = "busu-station-selected-layer",
-        symbolLayerState = remember(badge) {
-            SymbolLayerState().apply {
-                iconImage = ImageValue(badge)
-                iconSize = DoubleValue(SELECTED_STATION_SCALE)
-                iconAllowOverlap = BooleanValue(true)
-                iconIgnorePlacement = BooleanValue(true)
-            }
-        },
+        symbolLayerState = remember(badge) { stationLayerState(badge, opacity = OPACITY) },
     )
+    SymbolLayer(
+        sourceState = openSource,
+        layerId = "busu-station-open-layer",
+        symbolLayerState = remember(openBadge) { stationLayerState(openBadge, opacity = OPEN_OPACITY) },
+    )
+}
+
+/** How far each station is into its open look, 0 grey to 1 [openFill]: the open
+ *  one fades in, the one it replaced fades back out and then leaves the map. */
+@Composable
+private fun rememberOpenness(selectedStopId: Int?): Map<Int, Animatable<Float, AnimationVector1D>> {
+    val fades = remember { mutableStateMapOf<Int, Animatable<Float, AnimationVector1D>>() }
+    LaunchedEffect(selectedStopId) {
+        if (selectedStopId != null) fades.getOrPut(selectedStopId) { Animatable(0f) }
+        fades.toList().forEach { (stopId, fade) ->
+            launch {
+                val open = stopId == selectedStopId
+                fade.animateTo(if (open) 1f else 0f, tween(OPEN_FADE_MILLIS))
+                if (!open) fades.remove(stopId)
+            }
+        }
+    }
+    return fades
 }
 
 private const val KIND = "kind"
 private const val STATION = "station"
 private const val COUNT = "count"
 private const val OPACITY = "opacity"
+private const val OPEN_OPACITY = "open-opacity"
 private const val SCALE = "scale"
 
-/** A station's or group's feature as it stands this frame; the open station draws in its own layer. */
-private fun MapMarker<StationItem>.feature(selectedStopId: Int?): Feature? {
-    if (selectedStopId != null && item?.stop?.stopId == selectedStopId) return null
-    return Feature.fromGeometry(position.toPoint()).apply {
-        if (isCluster) addNumberProperty(COUNT, members.size) else addStringProperty(KIND, STATION)
-        addNumberProperty(OPACITY, opacity)
-        addNumberProperty(SCALE, bubbleScale)
-    }
+private val MapMarker<StationItem>.stopId: Int? get() = item?.stop?.stopId
+
+/** A station's or group's feature as it stands this frame. */
+private fun MapMarker<StationItem>.feature(): Feature = Feature.fromGeometry(position.toPoint()).apply {
+    if (isCluster) addNumberProperty(COUNT, members.size) else addStringProperty(KIND, STATION)
+    addNumberProperty(OPACITY, opacity)
+    addNumberProperty(SCALE, bubbleScale)
 }
 
-private fun stationLayerState(image: StyleImage, filter: Expression) = SymbolLayerState().apply {
-    this.filter = Filter(filter)
+/** The open station, or one fading back, [openness] of the way to its open look. */
+private fun MapMarker<StationItem>.openFeature(openness: Float): Feature = Feature.fromGeometry(position.toPoint()).apply {
+    addNumberProperty(OPACITY, opacity)
+    addNumberProperty(OPEN_OPACITY, opacity * openness)
+    addNumberProperty(SCALE, bubbleScale * (1 + (SELECTED_STATION_SCALE - 1) * openness))
+}
+
+/** A station badge whose image id carries the theme and colour. */
+private fun stationImage(context: Context, name: String, fill: Color, dark: Boolean, density: Float) = stationBadge(
+    context = context,
+    imageId = "$name-${if (dark) "dark" else "light"}-${fill.toArgb()}",
+    fill = fill,
+    glyphRes = R.drawable.ic_stop,
+    dark = dark,
+    density = density,
+)
+
+private fun stationLayerState(image: StyleImage, filter: Expression? = null, opacity: String = OPACITY) = SymbolLayerState().apply {
+    filter?.let { this.filter = Filter(it) }
     iconImage = ImageValue(image)
     iconSize = DoubleValue(Expression.get(SCALE))
-    iconOpacity = DoubleValue(Expression.get(OPACITY))
+    iconOpacity = DoubleValue(Expression.get(opacity))
     iconAllowOverlap = BooleanValue(true)
     iconIgnorePlacement = BooleanValue(true)
 }
