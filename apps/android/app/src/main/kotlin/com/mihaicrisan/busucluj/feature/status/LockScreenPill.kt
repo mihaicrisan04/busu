@@ -1,7 +1,5 @@
 package com.mihaicrisan.busucluj.feature.status
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
-import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 
 private const val LIFETIME_MS = 5_000L
@@ -60,8 +57,7 @@ fun LockScreenPillLabel(
     val accent = MaterialTheme.colorScheme.primary
     Row(
         modifier = modifier
-            .background(Busu.colors.cardInterior, StatusPillShape)
-            .border(1.dp, Busu.colors.cardBorder, StatusPillShape)
+            .statusPill()
             .padding(start = DS.Space.card, end = DS.Space.xs),
         horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
         verticalAlignment = Alignment.CenterVertically,

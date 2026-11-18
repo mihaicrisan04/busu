@@ -1,7 +1,5 @@
 package com.mihaicrisan.busucluj.feature.status
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,8 +48,7 @@ fun VinereaVerdePillLabel(modifier: Modifier = Modifier, onDismiss: () -> Unit =
     val close = stringResource(R.string.sheet_close)
     Row(
         modifier = modifier
-            .background(Busu.colors.cardInterior, StatusPillShape)
-            .border(1.dp, Busu.colors.cardBorder, StatusPillShape)
+            .statusPill()
             .padding(start = DS.Space.card, top = DS.Space.s, bottom = DS.Space.s)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
