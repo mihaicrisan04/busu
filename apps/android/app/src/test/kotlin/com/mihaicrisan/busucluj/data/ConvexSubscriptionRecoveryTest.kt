@@ -250,8 +250,38 @@ class ConvexSubscriptionRecoveryTest {
         val collector = launch { backend.repository.stationLines(42).collect { received = it } }
         runCurrent()
         assertEquals(listOf("35_0"), received?.map { it.tripId })
-        assertEquals(1, backend.reported("stop.dayTimetable").size)
+        assertTrue("one failure, offline say, stays quiet", backend.reported("stop.dayTimetable").isEmpty())
+
+        repeat(2) {
+            backend.repository.retryStation(42)
+            runCurrent()
+        }
+        assertEquals("the third in a row is reported", 1, backend.reported("stop.dayTimetable").size)
         collector.cancel()
+    }
+
+    @Test
+    fun `a station shown again merges its live buses with the timetable it last read`() = runTest {
+        val backend = backend()
+        var timetableUp = true
+        backend.ffi.action("actions:getStopTimetable") {
+            if (!timetableUp) throw ClientException.ServerException("down")
+            "[${passJson("35_0", 10)}]"
+        }
+        val arrival = """{"vehicleId":"v1","routeId":1.0,"routeShortName":"1","routeType":3.0,"tripId":"1_0","headsign":"H",""" +
+            """"etaMinutes":4.0,"stopsAway":2.0,"positionAt":${System.currentTimeMillis()}.0}"""
+        recordSubscribes(backend) { _, subscriber -> subscriber.onUpdate("[$arrival]") }
+        val first = launch { backend.repository.stationLines(42).collect {} }
+        runCurrent()
+        first.cancel()
+        runCurrent()
+
+        timetableUp = false
+        val seen = mutableListOf<List<String>?>()
+        val again = launch { backend.repository.stationLines(42).collect { seen += it?.map { line -> line.tripId }?.sorted() } }
+        runCurrent()
+        assertEquals(listOf(null, listOf("1_0", "35_0")), seen)
+        again.cancel()
     }
 
     @Test

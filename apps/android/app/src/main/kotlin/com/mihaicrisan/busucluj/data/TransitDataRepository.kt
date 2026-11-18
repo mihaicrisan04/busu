@@ -228,6 +228,9 @@ class TransitDataRepository(
         stopTimetable(stopId).shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 0, replayExpirationMillis = 0), replay = 1)
     }
 
+    /** Each station's last timetable read, for the next time it shows. */
+    private val timetableAnswers = ConcurrentHashMap<Int, List<StopPass>>()
+
     private val timetableRetries = MutableSharedFlow<Int>(extraBufferCapacity = 8)
 
     /** "Try again" on a station: its timetable is read again now, rather than
@@ -257,17 +260,21 @@ class TransitDataRepository(
      * The stop's passes today: the next per line+direction with its ids, filled
      * in from the day's timetable ([StopPass.day]). Read again every
      * [TIMETABLE_RECHECK_MS], or once the soonest pass of a line the day's
-     * timetable lacks goes by, as that line has nothing after it. A failed read keeps
-     * the last answer (empty at first, so the sheet can settle) and retries
-     * with [Resubscribe]'s backoff. [retryStation] skips any wait.
+     * timetable lacks goes by, as that line has nothing after it. A station shown
+     * again starts on its last answer, so its live buses come back merged with it
+     * rather than alone until the read lands ([StationLine.merge] drops the passes
+     * that went by). A failed read keeps the last answer (empty at first, so the
+     * sheet can settle) and retries with [Resubscribe]'s backoff. [retryStation]
+     * skips any wait.
      */
     private fun stopTimetable(stopId: Int): Flow<List<StopPass>> = flow {
         val retry = Resubscribe()
-        var last = emptyList<StopPass>()
+        val dayRetry = Resubscribe()
+        var last = timetableAnswers[stopId]?.also { emit(it) }.orEmpty()
         while (true) {
             val (next, day) = try {
                 coroutineScope {
-                    val day = async { stopDayTimetable(stopId) }
+                    val day = async { stopDayTimetable(stopId, dayRetry) }
                     convex.getStopTimetable(stopId) to day.await()
                 }
             } catch (e: CancellationException) {
@@ -281,6 +288,7 @@ class TransitDataRepository(
             }
             retry.received()
             last = StopPass.day(day, next)
+            timetableAnswers[stopId] = last
             emit(last)
             val soonestAlone = next.filter { pass -> day.none { it.serves(pass) } }.minOfOrNull { it.at }
             waitForNextRead(
@@ -291,13 +299,14 @@ class TransitDataRepository(
         }
     }
 
-    /** Without the day's timetable each line still has its next pass. */
-    private suspend fun stopDayTimetable(stopId: Int): List<StopDayLine> = try {
-        dayTimetable(stopId, System.currentTimeMillis())
+    /** Without the day's timetable each line still has its next pass. Reported from the
+     *  third failure in a row, like the live reads, so a phone offline stays quiet. */
+    private suspend fun stopDayTimetable(stopId: Int, retry: Resubscribe): List<StopDayLine> = try {
+        dayTimetable(stopId, System.currentTimeMillis()).also { retry.received() }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        report(e, "stop.dayTimetable")
+        if (retry.failed()) report(e, "stop.dayTimetable")
         emptyList()
     }
 
