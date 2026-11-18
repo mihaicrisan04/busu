@@ -80,6 +80,7 @@ fun StationSheet(
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     onArrivalPicked: (StopArrival) -> Unit,
+    onRetry: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     /** Back to the screen this one was pushed from; null on the sheet's first screen. */
@@ -132,6 +133,7 @@ fun StationSheet(
                 stopName = stationName,
                 linesFor = linesFor,
                 onSelectArrival = onArrivalPicked,
+                onRetry = onRetry,
                 contentPadding = sheetContentPadding(bottomInset = bottomInset),
                 boardTitle = stationName,
                 onScrolledChange = { scrolled = it },
@@ -277,6 +279,7 @@ private fun StationSheetPreview() {
             isFavorite = true,
             onToggleFavorite = {},
             onArrivalPicked = {},
+            onRetry = {},
             onClose = {},
             onBack = {},
             modifier = Modifier.background(Busu.colors.screen),

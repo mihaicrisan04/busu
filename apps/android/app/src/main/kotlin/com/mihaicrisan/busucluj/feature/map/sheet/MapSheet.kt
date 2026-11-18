@@ -150,6 +150,7 @@ private fun StationScreen(
         isFavorite = isFavorite,
         onToggleFavorite = { scope.launch { graph.favoriteStations.toggle(stop.stopId, stop.stopName) } },
         onArrivalPicked = viewModel::selectArrival,
+        onRetry = { graph.repository.retryStation(stop.stopId) },
         onBack = onBack,
         onClose = viewModel::close,
         rise = state,

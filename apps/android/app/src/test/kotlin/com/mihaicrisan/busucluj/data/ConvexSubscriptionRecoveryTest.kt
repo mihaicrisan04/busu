@@ -189,6 +189,33 @@ class ConvexSubscriptionRecoveryTest {
         collector.cancel()
     }
 
+    @Test
+    fun `trying a station again reads its timetable now, even while the map shares the read`() = runTest {
+        val backend = backend()
+        val pass = passJson("35_0", 10)
+        var down = true
+        backend.ffi.action("actions:getStopTimetable") { if (down) throw ClientException.ServerException("down") else "[$pass]" }
+        recordSubscribes(backend) { _, subscriber -> subscriber.onUpdate("[]") }
+        var sheet: List<StationLine>? = null
+        val sheetCollector = launch { backend.repository.stationLines(42).collect { sheet = it } }
+        val mapCollector = launch { backend.repository.stationLines(42).collect {} }
+        runCurrent()
+        assertEquals(emptyList<StationLine>(), sheet)
+        assertEquals(1, backend.ffi.calls("actions:getStopTimetable"))
+
+        down = false
+        backend.repository.retryStation(42)
+        runCurrent()
+        assertEquals(2, backend.ffi.calls("actions:getStopTimetable"))
+        assertEquals(listOf("35_0"), sheet?.map { it.tripId })
+
+        backend.repository.retryStation(7)
+        runCurrent()
+        assertEquals("another station's retry leaves this one alone", 2, backend.ffi.calls("actions:getStopTimetable"))
+        sheetCollector.cancel()
+        mapCollector.cancel()
+    }
+
     private fun passJson(trip: String, inMinutes: Int): String {
         val (routeId, directionId) = trip.split("_")
         return """{"routeId":$routeId.0,"routeShortName":"$routeId","routeType":3.0,"tripId":"$trip","directionId":$directionId.0,""" +

@@ -34,6 +34,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,6 +45,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -59,6 +61,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Reconnects shorter than this (foregrounding, a cell handover) never read as offline. */
 private const val OFFLINE_GRACE_MS = 10_000L
@@ -225,6 +228,19 @@ class TransitDataRepository(
         stopTimetable(stopId).shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 0, replayExpirationMillis = 0), replay = 1)
     }
 
+    private val timetableRetries = MutableSharedFlow<Int>(extraBufferCapacity = 8)
+
+    /** "Try again" on a station: its timetable is read again now, rather than
+     *  when its shared read next would. */
+    fun retryStation(stopId: Int) {
+        timetableRetries.tryEmit(stopId)
+    }
+
+    /** [ms], or until the station is asked to [retryStation]. */
+    private suspend fun waitForNextRead(stopId: Int, ms: Long) {
+        withTimeoutOrNull(ms) { timetableRetries.first { it == stopId } }
+    }
+
     /** The buses heading for a station, for the map; null until its feed first answers. */
     fun stationVehicleIds(stopId: Int): Flow<Set<String>?> = combine(
         arrivals(stopId).map<_, StationArrivals?> { it }.onStart { emit(null) },
@@ -243,7 +259,7 @@ class TransitDataRepository(
      * [TIMETABLE_RECHECK_MS], or once the soonest pass of a line the day's
      * timetable lacks goes by, as that line has nothing after it. A failed read keeps
      * the last answer (empty at first, so the sheet can settle) and retries
-     * with [Resubscribe]'s backoff.
+     * with [Resubscribe]'s backoff. [retryStation] skips any wait.
      */
     private fun stopTimetable(stopId: Int): Flow<List<StopPass>> = flow {
         val retry = Resubscribe()
@@ -259,7 +275,7 @@ class TransitDataRepository(
             } catch (e: Exception) {
                 emit(last)
                 if (retry.failed()) report(e, "stop.timetable")
-                delay(retry.delayMs)
+                waitForNextRead(stopId, retry.delayMs)
                 retry.waited()
                 continue
             }
@@ -267,7 +283,8 @@ class TransitDataRepository(
             last = StopPass.day(day, next)
             emit(last)
             val soonestAlone = next.filter { pass -> day.none { it.serves(pass) } }.minOfOrNull { it.at }
-            delay(
+            waitForNextRead(
+                stopId,
                 soonestAlone?.let { (it - System.currentTimeMillis() + 60_000).toLong().coerceIn(60_000, TIMETABLE_RECHECK_MS) }
                     ?: TIMETABLE_RECHECK_MS,
             )

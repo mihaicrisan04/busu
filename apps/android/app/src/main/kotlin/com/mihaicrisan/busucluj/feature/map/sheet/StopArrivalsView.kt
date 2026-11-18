@@ -32,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -95,6 +94,8 @@ internal fun StopArrivalsView(
     stopName: String,
     linesFor: (Int) -> Flow<List<StationLine>?>,
     onSelectArrival: (StopArrival) -> Unit,
+    /** "Try again" while offline with nothing to show. */
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(DS.Space.l),
     boardTitle: String? = null,
@@ -103,9 +104,7 @@ internal fun StopArrivalsView(
     // keyed on the stop alone: a host lambda that is recreated on recomposition
     // must not tear down and re-open the subscription
     val source by rememberUpdatedState(linesFor)
-    // bumped by "Try again" to re-open the subscription
-    var attempt by remember { mutableIntStateOf(0) }
-    val lines by produceState<List<StationLine>?>(null, stopId, attempt) {
+    val lines by produceState<List<StationLine>?>(null, stopId) {
         source(stopId).collect { value = it }
     }
     val live = LocalLiveStatus.current
@@ -128,7 +127,7 @@ internal fun StopArrivalsView(
         val loaded = lines
         when {
             loaded.isNullOrEmpty() && live.isOffline -> item(key = "arrivals-offline") {
-                OfflineStatus(onRetry = { attempt++ })
+                OfflineStatus(onRetry = onRetry)
             }
 
             loaded == null -> arrivalsSkeleton()
@@ -390,6 +389,7 @@ private fun StopArrivalsPreview() {
             stopName = "Piața Mihai Viteazu",
             linesFor = { previewLinesFlow },
             onSelectArrival = {},
+            onRetry = {},
             modifier = Modifier.background(Busu.colors.screen),
         )
     }
