@@ -9,7 +9,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -32,9 +31,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -56,8 +55,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mihaicrisan.busucluj.AppGraph
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
-import com.mihaicrisan.busucluj.data.convex.dto.toStop
-import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.design.Busu
@@ -65,10 +62,8 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.devtools.WhatsNewDebug
 import com.mihaicrisan.busucluj.feature.map.MapScreen
 import com.mihaicrisan.busucluj.feature.map.MapViewModel
-import com.mihaicrisan.busucluj.feature.map.sheet.AnchoredSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.AnchoredSheetState
 import com.mihaicrisan.busucluj.feature.map.sheet.MapSheet
-import com.mihaicrisan.busucluj.feature.map.sheet.StationSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.rememberAnchoredSheetState
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
 import com.mihaicrisan.busucluj.feature.schedules.SchedulesScreen
@@ -81,12 +76,10 @@ import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 
 private enum class AppTab { Map, Schedules, Search }
-
-/** The station sheet slides out before the picked arrival becomes a selection. */
-private const val SHEET_HANDOFF_DELAY_MS = 250L
 
 @Composable
 fun AppTabHost(
@@ -95,7 +88,7 @@ fun AppTabHost(
     modifier: Modifier = Modifier,
     /** Settings or onboarding is drawn over the tabs. */
     isCovered: Boolean = false,
-    /** A station tapped on its widget: it opens over Schedules, where starred stations live. */
+    /** A station tapped on its widget or live notification: it opens on the map once the stops load. */
     stationToOpen: FavoriteStation? = null,
     onStationOpened: () -> Unit = {},
 ) {
@@ -105,23 +98,16 @@ fun AppTabHost(
         factory = viewModelFactory { initializer { MapViewModel(graph.repository) } },
     )
 
-    val showOnMap: (LocalRoute) -> Unit = { route ->
-        mapViewModel.openLine(route)
+    // everything opens on the map; the tab it came from keeps its state for the way back
+    val showLine: (LocalRoute, Int?, AnalyticsEvent.LineViewOrigin) -> Unit = { route, direction, origin ->
+        mapViewModel.openLine(route, origin, direction)
         tab = AppTab.Map
     }
-    // a station opened from Favorites or Search; a bus picked in it is shown on
-    // the map once the sheet has gone
-    var tabStation by remember { mutableStateOf<Pair<PlainStop, AnalyticsEvent.StopViewOrigin>?>(null) }
-    val scope = rememberCoroutineScope()
-    val showArrival: (StopArrival) -> Unit = { arrival ->
-        tabStation = null
-        scope.launch {
-            delay(SHEET_HANDOFF_DELAY_MS)
-            mapViewModel.close()
-            mapViewModel.selectArrival(arrival)
-            tab = AppTab.Map
-        }
+    val showStation: (PlainStop, AnalyticsEvent.StopViewOrigin) -> Unit = { stop, origin ->
+        mapViewModel.openStation(stop, origin)
+        tab = AppTab.Map
     }
+    val tabStates = rememberSaveableStateHolder()
 
     // the sheet outlives the map tab so leaving and coming back keeps its detent;
     // it opens where each selection asks and its settled anchor re-frames the map
@@ -144,23 +130,15 @@ fun AppTabHost(
     // canonical bottom-nav back behavior: secondary tabs funnel through the
     // start tab before the system takes over
     BackHandler(enabled = tab != AppTab.Map) { tab = AppTab.Map }
-    // a station asked for while switching tabs waits for the switch, which closes any other
-    var stationAfterSwitch by remember { mutableStateOf<PlainStop?>(null) }
     LaunchedEffect(Unit) {
-        snapshotFlow { tab }.drop(1).collect {
-            tabStation = stationAfterSwitch?.let { stop -> stop to AnalyticsEvent.StopViewOrigin.Widget }
-            stationAfterSwitch = null
-            Telemetry.track(AnalyticsEvent.TabViewed(it.name.lowercase()))
-        }
+        snapshotFlow { tab }.drop(1).collect { Telemetry.track(AnalyticsEvent.TabViewed(it.name.lowercase())) }
     }
     LaunchedEffect(stationToOpen) {
-        val stop = stationToOpen?.toStop(graph.repository.allStops.value) ?: return@LaunchedEffect
-        if (tab == AppTab.Schedules) {
-            tabStation = stop to AnalyticsEvent.StopViewOrigin.Widget
-        } else {
-            stationAfterSwitch = stop
-            tab = AppTab.Schedules
-        }
+        val stopId = stationToOpen?.stopId ?: return@LaunchedEffect
+        tab = AppTab.Map
+        // a cold start has no stops yet: the station opens, centred, once they land
+        val stop = graph.repository.allStops.mapNotNull { stops -> stops.firstOrNull { it.stopId == stopId } }.first()
+        showStation(stop, AnalyticsEvent.StopViewOrigin.Widget)
         onStationOpened()
     }
 
@@ -193,43 +171,34 @@ fun AppTabHost(
             val tabPadding = if (tab == AppTab.Map) PaddingValues() else padding
             // consumed, so a screen padding for the keyboard only adds what the bar doesn't already cover
             Box(Modifier.fillMaxSize().padding(tabPadding).consumeWindowInsets(tabPadding)) {
-                when (tab) {
-                    AppTab.Map -> MapTab(
-                        viewModel = mapViewModel,
-                        graph = graph,
-                        sheetState = routeSheetState,
-                        onOpenSettings = onOpenSettings,
-                        isCovered = isCovered,
-                        navBarHeight = navBarHeight,
-                        onSheetUpChange = { mapSheetUp = it },
-                    )
-                    AppTab.Schedules -> SchedulesScreen(
-                        repository = graph.repository,
-                        favorites = favorites,
-                        favoriteStations = graph.favoriteStations,
-                        onShowMap = showOnMap,
-                        onOpenStation = { favorite ->
-                            tabStation = favorite.toStop(graph.repository.allStops.value) to
-                                AnalyticsEvent.StopViewOrigin.Favorites
-                        },
-                    )
-                    AppTab.Search -> SearchScreen(
-                        repository = graph.repository,
-                        favorites = favorites,
-                        favoriteStations = graph.favoriteStations,
-                        onShowMap = showOnMap,
-                        onOpenStation = { tabStation = it to AnalyticsEvent.StopViewOrigin.Search },
-                    )
-                }
-                if (tab != AppTab.Map) {
-                    BackHandler(enabled = tabStation != null) { tabStation = null }
-                    StationSheetLayer(
-                        station = tabStation?.first,
-                        origin = tabStation?.second ?: AnalyticsEvent.StopViewOrigin.Favorites,
-                        graph = graph,
-                        onArrivalPicked = showArrival,
-                        onClose = { tabStation = null },
-                    )
+                tabStates.SaveableStateProvider(tab) {
+                    when (tab) {
+                        AppTab.Map -> MapTab(
+                            viewModel = mapViewModel,
+                            graph = graph,
+                            sheetState = routeSheetState,
+                            onOpenSettings = onOpenSettings,
+                            isCovered = isCovered,
+                            navBarHeight = navBarHeight,
+                            onSheetUpChange = { mapSheetUp = it },
+                        )
+                        AppTab.Schedules -> SchedulesScreen(
+                            repository = graph.repository,
+                            favorites = favorites,
+                            favoriteStations = graph.favoriteStations,
+                            onShowLine = { route, direction -> showLine(route, direction, AnalyticsEvent.LineViewOrigin.Schedules) },
+                            onShowStation = { favorite ->
+                                showStation(favorite.toStop(graph.repository.allStops.value), AnalyticsEvent.StopViewOrigin.Favorites)
+                            },
+                        )
+                        AppTab.Search -> SearchScreen(
+                            repository = graph.repository,
+                            favorites = favorites,
+                            favoriteStations = graph.favoriteStations,
+                            onShowLine = { showLine(it, null, AnalyticsEvent.LineViewOrigin.Search) },
+                            onShowStation = { showStation(it, AnalyticsEvent.StopViewOrigin.Search) },
+                        )
+                    }
                 }
             }
         }
@@ -316,43 +285,6 @@ private fun MapTab(
                         Text(stringResource(R.string.action_cancel))
                     }
                 },
-            )
-        }
-    }
-}
-
-/** A station's sheet, sliding up over whatever is beneath while [station] is set. */
-@Composable
-private fun BoxScope.StationSheetLayer(
-    station: PlainStop?,
-    origin: AnalyticsEvent.StopViewOrigin?,
-    graph: AppGraph,
-    onArrivalPicked: (StopArrival) -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    // keep the last station alive so the exit slide has content
-    var lastStation by remember { mutableStateOf<PlainStop?>(null) }
-    if (station != null) lastStation = station
-    val starred by graph.favoriteStations.stations.collectAsStateWithLifecycle(emptyList())
-    val scope = rememberCoroutineScope()
-    AnimatedVisibility(
-        visible = station != null,
-        enter = slideInVertically { it },
-        exit = slideOutVertically { it },
-        modifier = modifier.align(Alignment.BottomCenter),
-    ) {
-        val stop = lastStation ?: return@AnimatedVisibility
-        AnchoredSheet(state = rememberAnchoredSheetState()) {
-            StationSheet(
-                stationName = stop.stopName,
-                stopId = stop.stopId,
-                linesFor = graph.repository::stationLines,
-                isFavorite = starred.any { it.stopId == stop.stopId },
-                onToggleFavorite = { scope.launch { graph.favoriteStations.toggle(stop.stopId, stop.stopName) } },
-                onArrivalPicked = onArrivalPicked,
-                onClose = onClose,
-                origin = origin,
             )
         }
     }

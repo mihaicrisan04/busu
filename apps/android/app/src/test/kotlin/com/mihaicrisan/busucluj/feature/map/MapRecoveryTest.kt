@@ -13,6 +13,7 @@ import com.mihaicrisan.busucluj.data.localSchedule
 import com.mihaicrisan.busucluj.data.scheduleJson
 import com.mihaicrisan.busucluj.data.stopRoutesJson
 import com.mihaicrisan.busucluj.data.tripShapeJson
+import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.LineViewOrigin
 import dev.convex.android.ClientException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -96,7 +97,7 @@ class MapRecoveryTest {
     fun `a failed bundle loads on recovery`() = runTest {
         val outage = Outage().apply { bundle = true }
         val (backend, vm) = mapOver(outage)
-        vm.openLine(localRoute(1))
+        vm.openLine(localRoute(1), LineViewOrigin.Search)
         runCurrent()
         assertNull(vm.state.value.details.bundle)
 
@@ -112,7 +113,7 @@ class MapRecoveryTest {
     fun `a failed other direction retries alone, keeping what loaded`() = runTest {
         val outage = Outage().apply { otherDirection = true }
         val (backend, vm) = mapOver(outage)
-        vm.openLine(localRoute(1))
+        vm.openLine(localRoute(1), LineViewOrigin.Search)
         runCurrent()
         assertEquals(setOf(0), vm.state.value.details.directionStops.keys)
 
@@ -128,7 +129,7 @@ class MapRecoveryTest {
     fun `a failed timetable retries alone`() = runTest {
         val outage = Outage().apply { schedule = true }
         val (backend, vm) = mapOver(outage)
-        vm.openLine(localRoute(1))
+        vm.openLine(localRoute(1), LineViewOrigin.Search)
         runCurrent()
         assertTrue(vm.state.value.details.schedule.isEmpty())
         assertNotNull(vm.state.value.details.bundle)
@@ -145,7 +146,7 @@ class MapRecoveryTest {
         val outage = Outage().apply { schedule = true }
         val (backend, vm) = mapOver(outage)
         backend.scheduleDao.rows = listOf(localSchedule("1", "lv", cachedAt = 0))
-        vm.openLine(localRoute(1))
+        vm.openLine(localRoute(1), LineViewOrigin.Search)
         runCurrent()
         assertEquals(listOf("05:45"), vm.state.value.details.schedule.single().inDepartures)
 
@@ -167,7 +168,7 @@ class MapRecoveryTest {
             val shapes = (0..1).map { tripShapeJson(1, it, shapeId = "1_${it}b", points = if (withPoints) 3 else 0) }
             bundleJson(1, activeDirection = 0, stopIds = listOf(10, 11), shapes = shapes)
         }
-        vm.openLine(localRoute(1))
+        vm.openLine(localRoute(1), LineViewOrigin.Search)
         runCurrent()
         vm.selectDirection(1)
         assertEquals(listOf(10, 11), vm.state.value.details.stops.map { it.stopId })
@@ -189,7 +190,7 @@ class MapRecoveryTest {
     fun `failed connections retry alone`() = runTest {
         val outage = Outage().apply { connections = true }
         val (backend, vm) = mapOver(outage)
-        vm.openLine(localRoute(1))
+        vm.openLine(localRoute(1), LineViewOrigin.Search)
         runCurrent()
         assertTrue(vm.state.value.details.stopRoutes.isEmpty())
 
@@ -203,7 +204,7 @@ class MapRecoveryTest {
     @Test
     fun `nothing that loaded is fetched again on recovery`() = runTest {
         val (backend, vm) = mapOver(Outage())
-        vm.openLine(localRoute(1))
+        vm.openLine(localRoute(1), LineViewOrigin.Search)
         runCurrent()
         val calls = backend.ffi.callArgs.size
         backend.repository.recover()
@@ -217,7 +218,7 @@ class MapRecoveryTest {
         val (backend, vm) = mapOver(Outage())
         val gate = CompletableDeferred<Unit>()
         backend.ffi.action(bundles) { gate.await(); bundleJson(1, activeDirection = 0, stopIds = listOf(10)) }
-        vm.openLine(localRoute(1))
+        vm.openLine(localRoute(1), LineViewOrigin.Search)
         runCurrent()
         backend.repository.recover()
         runCurrent()
@@ -241,7 +242,7 @@ class MapRecoveryTest {
         }
         vm.selectVehicle(vehicle(1))
         runCurrent()
-        vm.openLine(localRoute(2))
+        vm.openLine(localRoute(2), LineViewOrigin.Search)
         runCurrent()
         lateA.complete(Unit)
         runCurrent()
@@ -261,7 +262,7 @@ class MapRecoveryTest {
                 bundleJson(1, activeDirection = 1, stopIds = listOf(21))
             }
         }
-        vm.openLine(localRoute(1), direction = 1)
+        vm.openLine(localRoute(1), LineViewOrigin.Schedules, direction = 1)
         assertEquals(1, vm.state.value.details.direction)
         runCurrent()
         // the bundle leads with direction 0: none of its stops are drawn
@@ -282,7 +283,7 @@ class MapRecoveryTest {
     @Test
     fun `a line opened without a direction follows its bundle`() = runTest {
         val (_, vm) = mapOver(Outage())
-        vm.openLine(localRoute(1))
+        vm.openLine(localRoute(1), LineViewOrigin.Search)
         runCurrent()
         assertEquals(false, vm.state.value.details.isLoading)
         assertEquals(0, vm.state.value.details.direction)

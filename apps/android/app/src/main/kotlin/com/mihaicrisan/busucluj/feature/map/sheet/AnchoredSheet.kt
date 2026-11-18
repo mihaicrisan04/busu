@@ -297,7 +297,6 @@ private fun AnchoredSheetPreview() {
             AnchoredSheet(state = rememberAnchoredSheetState()) {
                 RouteSheet(
                     selection = previewSelection,
-                    presentation = RoutePresentation.Map,
                     bundle = previewBundle,
                     route = null,
                     vehicle = previewVehicle,

@@ -11,6 +11,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.localRoute
 import com.mihaicrisan.busucluj.feature.map.sheet.SheetAnchor
 import com.mihaicrisan.busucluj.feature.map.sheet.StationPeekHeight
+import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.LineViewOrigin
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.StopViewOrigin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -195,7 +196,7 @@ class MapPathTest {
         val map = map()
         map.selectVehicle(bus("a", 25))
         map.pushStation(station)
-        map.openLine(localRoute(30), direction = 1)
+        map.openLine(localRoute(30), LineViewOrigin.Schedules, direction = 1)
         assertEquals(1, map.path.size)
         assertEquals(30, map.selection?.routeId)
         assertEquals(1, map.selection?.direction)

@@ -353,7 +353,6 @@ private fun SampleTimetable(
             onDayChange = {},
             onToggleFavorite = {},
             onSelectDirection = { direction = it },
-            onShowMap = {},
         )
     }
 }

@@ -66,6 +66,8 @@ fun BusuApp(graph: AppGraph, stationToOpen: FavoriteStation? = null, onStationOp
     LaunchedEffect(onboarded) { onboarded?.let(WhatsNewStore::bootstrap) }
 
     var showSettings by remember { mutableStateOf(false) }
+    // a station link opens on the map, so Settings gets out of its way
+    LaunchedEffect(stationToOpen) { if (stationToOpen != null) showSettings = false }
     val gate by graph.appGate.screen.collectAsStateWithLifecycle()
     val gateChecking by graph.appGate.isChecking.collectAsStateWithLifecycle()
     // the last screen stays drawn while the gate fades out

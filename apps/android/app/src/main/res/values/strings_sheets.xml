@@ -12,7 +12,6 @@
     <string name="sheet_send_to_7479">Send %1$s to 7479</string>
     <string name="sheet_24pay" translatable="false">24pay</string>
     <string name="sheet_swap_direction">Swap direction</string>
-    <string name="sheet_view_on_map">View on map</string>
 
     <string name="sheet_stops">Stops</string>
     <string name="sheet_stops_remaining">%1$d remaining</string>

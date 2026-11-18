@@ -1,9 +1,6 @@
 package com.mihaicrisan.busucluj.feature.map.sheet
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,19 +18,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,8 +41,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -81,20 +72,11 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.labelRes
-import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
-import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
-import com.mihaicrisan.busucluj.telemetry.Telemetry
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
-
-/**
- * Where the route detail was opened from. Away from the map the timetable
- * offers a "View on map" shortcut back to the live view.
- */
-enum class RoutePresentation { Map, Schedules }
 
 /** The line the sheet is showing — identity plus what it takes to colour it. */
 @Immutable
@@ -107,19 +89,17 @@ data class RouteSheetSelection(
 private typealias LazyListScopeBlock = LazyListScope.() -> Unit
 
 /**
- * The shared line detail — raised by a bus tap on the map and by a route tap in the
- * schedules tab. Shows one direction at a time; a route view (no live bus) flips
- * directions via the title menu, the timetable's swap or its wheel. A tapped stop
- * goes to [onSelectStop], which opens that station. [onShowMap] jumps to the live
- * map with this line selected — offered only when the sheet isn't already on the
- * map. [onBack] leads the header on a screen pushed onto another. In an [AnchoredSheet], [rise]
+ * A line in the map's sheet — opened by a bus, a station's row or a connection on
+ * the map, or a pick in Schedules or Search. Shows one direction at a time; a route
+ * view (no live bus) flips directions via the title menu, the timetable's swap or
+ * its wheel. A tapped stop goes to [onSelectStop], which opens that station.
+ * [onBack] leads the header on a screen pushed onto another. In an [AnchoredSheet], [rise]
  * drives the bottom fade and the compact header, and [bottomInset]
  * is the system bar the sheet's bottom edge sits on.
  */
 @Composable
 fun RouteSheet(
     selection: RouteSheetSelection,
-    presentation: RoutePresentation,
     bundle: RouteBundle?,
     route: LocalRoute?,
     vehicle: Vehicle?,
@@ -136,7 +116,6 @@ fun RouteSheet(
     onDirectionChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    onShowMap: (() -> Unit)? = null,
     rise: SheetRise = SheetRise.Open,
     bottomInset: Dp = 0.dp,
     onPeekHeightChange: (Dp) -> Unit = {},
@@ -203,14 +182,6 @@ fun RouteSheet(
         headsign = { dir -> headsign(dir, bundle, directionStops, route) ?: fallbackHeadsign },
     )
 
-    // once per screen: coming back to it from one pushed on top isn't another view
-    var counted by rememberSaveable(selection.routeId) { mutableStateOf(false) }
-    LaunchedEffect(selection.routeId) {
-        if (counted) return@LaunchedEffect
-        counted = true
-        Telemetry.track(AnalyticsEvent.LineViewed(selection.shortName, presentation.name.lowercase(), liveBus = isLiveBus))
-    }
-
     Column(modifier = modifier.fillMaxSize()) {
         // the two forms cross over the sheet's own opaque surface, switched by
         // how tall the sheet is right now rather than by the anchor it rests at
@@ -251,7 +222,6 @@ fun RouteSheet(
                 onDayChange = { day = it },
                 onToggleFavorite = onToggleFavorite,
                 onSelectDirection = selectDirection,
-                onShowMap = onShowMap?.takeIf { presentation != RoutePresentation.Map },
                 onSelectConnectingRoute = onSelectConnectingRoute,
                 onSelectStop = onSelectStop,
                 onScrolledChange = { scrolled = it },
@@ -376,7 +346,6 @@ private fun RouteContent(
     onDayChange: (ServiceDay) -> Unit,
     onToggleFavorite: () -> Unit,
     onSelectDirection: (Int) -> Unit,
-    onShowMap: (() -> Unit)?,
     onSelectConnectingRoute: (Int) -> Unit,
     onSelectStop: (PlainStopWithTime) -> Unit,
     onScrolledChange: (Boolean) -> Unit,
@@ -420,7 +389,6 @@ private fun RouteContent(
             onDayChange = onDayChange,
             onToggleFavorite = onToggleFavorite,
             onSelectDirection = onSelectDirection,
-            onShowMap = onShowMap,
         )
     }
 
@@ -653,11 +621,10 @@ private fun timetableDirections(
 
 @PreviewLightDark
 @Composable
-private fun RouteSheetMapPreview() {
+private fun RouteSheetBusPreview() {
     BusuTheme {
         RouteSheet(
             selection = previewSelection,
-            presentation = RoutePresentation.Map,
             bundle = previewBundle,
             route = null,
             vehicle = previewVehicle,
@@ -679,11 +646,10 @@ private fun RouteSheetMapPreview() {
 
 @PreviewLightDark
 @Composable
-private fun RouteSheetSchedulesPreview() {
+private fun RouteSheetRoutePreview() {
     BusuTheme {
         RouteSheet(
             selection = previewSelection,
-            presentation = RoutePresentation.Schedules,
             bundle = previewBundle,
             route = null,
             vehicle = null,

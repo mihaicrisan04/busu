@@ -13,7 +13,6 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
-import com.mihaicrisan.busucluj.data.local.toFavorite
 import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
@@ -200,12 +199,6 @@ class SchedulesViewModel(
     private fun show(rows: List<PlainSchedule>, routeId: Int) {
         val today = rows.firstOrNull { it.serviceDay == ServiceDay.current().raw }
         lineSummaries.update { it + (routeId to today?.toSummary()) }
-    }
-
-    fun toggleFavorite(route: LocalRoute, shapeId: String? = null) {
-        viewModelScope.launch {
-            favorites.toggle(route.toFavorite(shapeId), isFavorite = route.routeId in uiState.value.favoriteIds)
-        }
     }
 
     companion object {

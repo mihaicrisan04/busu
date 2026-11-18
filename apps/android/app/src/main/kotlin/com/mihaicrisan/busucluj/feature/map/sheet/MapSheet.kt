@@ -176,7 +176,6 @@ private fun LineScreen(
     val scope = rememberCoroutineScope()
     RouteSheet(
         selection = RouteSheetSelection(line.routeId, line.shortName, line.routeType),
-        presentation = RoutePresentation.Map,
         bundle = details.bundle,
         route = graph.repository.route(line.routeId),
         vehicle = line.tappedVehicleId?.let { id -> vehicles.firstOrNull { it.id == id } },

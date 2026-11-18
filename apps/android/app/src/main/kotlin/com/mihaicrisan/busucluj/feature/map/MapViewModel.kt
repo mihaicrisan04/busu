@@ -166,6 +166,7 @@ class MapViewModel(
     private val repository: TransitDataRepository,
     /** The live buses heading to a station, null until its feed first answers. */
     private val stationVehicles: (stopId: Int) -> Flow<Set<String>?> = { emptyFlow() },
+    private val track: (AnalyticsEvent) -> Unit = Telemetry::track,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MapUiState())
@@ -240,7 +241,7 @@ class MapViewModel(
     /** A bus tapped on the map or in a station's rows: its line on top of
      *  what's open, centred on the bus. */
     fun selectVehicle(vehicle: Vehicle) {
-        showLine(RouteSelection(vehicle))
+        showLine(RouteSelection(vehicle), AnalyticsEvent.LineViewOrigin.Map)
         center(vehicle.coordinate)
     }
 
@@ -252,15 +253,15 @@ class MapViewModel(
 
     /** A line from off the map (Search, Schedules): alone, on the direction it
      *  was picked on, with no bus chosen and the map fitted to its whole polyline. */
-    fun openLine(route: LocalRoute, direction: Int? = null) {
-        setPath(listOf(MapDestination.Line(RouteSelection(route, direction))))
+    fun openLine(route: LocalRoute, origin: AnalyticsEvent.LineViewOrigin, direction: Int? = null) {
+        show(RouteSelection(route, direction), on = emptyList(), origin)
         fitToShape()
     }
 
     /** A connecting line: on top of what's open, fitted like [openLine]. */
     fun pushLine(routeId: Int) {
         val route = repository.route(routeId) ?: return
-        showLine(RouteSelection(route))
+        showLine(RouteSelection(route), AnalyticsEvent.LineViewOrigin.Map)
         fitToShape()
     }
 
@@ -292,14 +293,21 @@ class MapViewModel(
         val path = on + MapDestination.Station(station)
         if (path == _state.value.path) return
         setPath(path)
-        Telemetry.track(AnalyticsEvent.StopViewed(origin))
+        track(AnalyticsEvent.StopViewed(origin))
     }
 
     /** On top of what's open; another bus of the line already on top takes its place. */
-    private fun showLine(line: RouteSelection) {
+    private fun showLine(line: RouteSelection, origin: AnalyticsEvent.LineViewOrigin) {
         val path = _state.value.path
-        val under = if (_state.value.selection?.routeId == line.routeId) path.dropLast(1) else path
-        setPath(under + MapDestination.Line(line))
+        show(line, on = if (_state.value.selection?.routeId == line.routeId) path.dropLast(1) else path, origin)
+    }
+
+    /** Counted once per line opened, not per bus of it picked or each time a
+     *  screen pushed over it comes off. */
+    private fun show(line: RouteSelection, on: List<MapDestination>, origin: AnalyticsEvent.LineViewOrigin) {
+        val isNew = _state.value.selection?.routeId != line.routeId
+        setPath(on + MapDestination.Line(line))
+        if (isNew) track(AnalyticsEvent.LineViewed(line.shortName, origin, liveBus = line.tappedVehicleId != null))
     }
 
     /** Every change to the path: the camera each covered screen is left at,

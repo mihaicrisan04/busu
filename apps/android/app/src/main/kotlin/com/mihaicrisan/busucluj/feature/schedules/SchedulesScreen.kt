@@ -1,12 +1,6 @@
 package com.mihaicrisan.busucluj.feature.schedules
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -73,25 +66,20 @@ import com.mihaicrisan.busucluj.feature.status.NoFavoritesStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import kotlinx.coroutines.launch
 
-/** A tapped line + the direction its row was showing, so the detail opens on the matching page. */
-@Immutable
-private data class LineEntry(val route: LocalRoute, val direction: Int)
-
 /**
  * Schedules tab — a Transit-style list of every line with its next scheduled
  * departure per direction (swipe a row to flip direction). Favourites sit in
  * their own section on top (starred stations as live rows, then lines), then all
- * other lines; lines with nothing left today fold behind a toggle. Tapping a line
- * opens its full detail + timetable over the list, from where [onShowMap] jumps
- * to the live map; tapping a station hands it to [onOpenStation].
+ * other lines; lines with nothing left today fold behind a toggle. A line goes to
+ * [onShowLine] with the direction its row was showing, a station to [onShowStation].
  */
 @Composable
 fun SchedulesScreen(
     repository: TransitDataRepository,
     favorites: FavoriteRouteDao,
     favoriteStations: FavoriteStationsStore,
-    onShowMap: (LocalRoute) -> Unit,
-    onOpenStation: (FavoriteStation) -> Unit,
+    onShowLine: (LocalRoute, direction: Int) -> Unit,
+    onShowStation: (FavoriteStation) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SchedulesViewModel = viewModel(
         factory = SchedulesViewModel.factory(repository, favorites, favoriteStations.stations),
@@ -102,7 +90,6 @@ fun SchedulesScreen(
     val routesState by repository.routesState.collectAsStateWithLifecycle()
     val nowMinutes by viewModel.nowMinutes.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
-    var stack by remember { mutableStateOf(emptyList<LineEntry>()) }
     var showNotRunning by rememberSaveable { mutableStateOf(false) }
     val settings = rememberUserSettings()
     val scope = rememberCoroutineScope()
@@ -114,7 +101,6 @@ fun SchedulesScreen(
         if (settings.countSchedulesVisit()) peekRequest++
         viewModel.loadAll()
     }
-    BackHandler(enabled = stack.isNotEmpty()) { stack = stack.dropLast(1) }
 
     Box(modifier.fillMaxSize().background(Busu.colors.screen)) {
         if (state.isLoadingRoutes && (LocalLiveStatus.current.isOffline || routesState == LoadState.FAILED)) {
@@ -144,37 +130,13 @@ fun SchedulesScreen(
                 onCarouselDiscovered = { scope.launch { settings.setCarouselDiscovered() } },
                 onSelect = { route, direction ->
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    stack = stack + LineEntry(route, direction)
+                    onShowLine(route, direction)
                 },
                 onSelectStation = {
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    onOpenStation(it)
+                    onShowStation(it)
                 },
             )
-        }
-        AnimatedContent(
-            targetState = stack.lastOrNull(),
-            transitionSpec = {
-                slideInVertically(DS.Motion.snappy()) { it } + fadeIn(DS.Motion.fade()) togetherWith
-                    fadeOut(DS.Motion.fade())
-            },
-            label = "line-detail",
-        ) { entry ->
-            if (entry != null) {
-                LineDetailScreen(
-                    route = entry.route,
-                    initialDirection = entry.direction,
-                    repository = repository,
-                    isFavorite = entry.route.routeId in state.favoriteIds,
-                    onToggleFavorite = { shapeId -> viewModel.toggleFavorite(entry.route, shapeId) },
-                    onSelectRoute = { routeId ->
-                        repository.route(routeId)?.let { stack = stack + LineEntry(it, 0) }
-                    },
-                    onSelectStop = { onOpenStation(FavoriteStation(it.stopId, it.stopName)) },
-                    onClose = { stack = stack.dropLast(1) },
-                    onShowMap = { onShowMap(entry.route) },
-                )
-            }
         }
     }
 }
