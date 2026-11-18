@@ -28,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -52,7 +51,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.TransitDataRepository
-import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.data.model.StationLine
@@ -72,6 +70,7 @@ import com.mihaicrisan.busucluj.feature.status.NoStationStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.station.FollowStations
 import com.mihaicrisan.busucluj.station.LiveStationsFeed
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterIsInstance
@@ -97,10 +96,7 @@ internal fun StationSearch(
 ) {
     val stops by repository.allStops.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
-    // lines per stop for every station, in one batch the repository caches; null until asked, empty if that failed
-    val lines by produceState<Map<Int, List<ConnectingRoute>>?>(null, stops.size) {
-        if (stops.isNotEmpty()) value = repository.fetchStopRoutes(stops.map { it.stopId }).orEmpty()
-    }
+    val lines by viewModel.stopLines.collectAsStateWithLifecycle()
     val all = remember(stops, lines) { StationMatching.results(StationMatching.sortedByName(stops), lines.orEmpty()) }
     val matches = remember(stops, lines, query) {
         if (query.isBlank()) emptyList() else StationMatching.results(StationMatching.filter(stops, query), lines.orEmpty())
@@ -118,8 +114,11 @@ internal fun StationSearch(
         (if (query.isBlank()) nearby + starredResults else liveMatches).map { it.stop.stopId }.distinct()
     }
     // the rows settle once the lines and starred stations are read: a station missing from a first
-    // guess would count as gone and load again from nothing; and ones typed past never subscribe
-    if (lines != null && starred != null) FollowStations(viewModel.feed, liveStopIds, LIVE_DELAY)
+    // guess would count as gone and load again from nothing. Nearby and starred ones subscribe at
+    // once; typed matches wait a moment, so ones typed past never do
+    if (lines != null && starred != null) {
+        FollowStations(viewModel.feed, liveStopIds, if (query.isBlank()) Duration.ZERO else TYPED_DELAY)
+    }
 
     val offline = LocalLiveStatus.current.isOffline
     val listState = rememberLazyListState()
@@ -207,7 +206,7 @@ internal fun StationSearch(
 /** Matches past these show their lines, not live buses, so typing keeps the live subscriptions few. */
 private const val LIVE_MATCHES = 6
 private const val NEARBY_COUNT = 3
-private val LIVE_DELAY = 250.milliseconds
+private val TYPED_DELAY = 250.milliseconds
 
 /**
  * Starred stations also appear under "All stations"; the section prefix keeps
