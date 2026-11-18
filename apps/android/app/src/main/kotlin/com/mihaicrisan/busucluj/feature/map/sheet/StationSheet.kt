@@ -57,7 +57,6 @@ import com.mihaicrisan.busucluj.live.rememberLiveWatchToggle
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
 /**
@@ -76,7 +75,8 @@ import kotlinx.coroutines.flow.first
 fun StationSheet(
     stationName: String,
     stopId: Int,
-    linesFor: (Int) -> Flow<List<StationLine>?>,
+    /** Null while they load. */
+    lines: List<StationLine>?,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     onArrivalPicked: (StopArrival) -> Unit,
@@ -131,7 +131,7 @@ fun StationSheet(
             StopArrivalsView(
                 stopId = stopId,
                 stopName = stationName,
-                linesFor = linesFor,
+                lines = lines,
                 onSelectArrival = onArrivalPicked,
                 onRetry = onRetry,
                 contentPadding = sheetContentPadding(bottomInset = bottomInset),
@@ -275,7 +275,7 @@ private fun StationSheetPreview() {
         StationSheet(
             stationName = "Piața Mihai Viteazu",
             stopId = 1,
-            linesFor = { previewLinesFlow },
+            lines = previewLines,
             isFavorite = true,
             onToggleFavorite = {},
             onArrivalPicked = {},

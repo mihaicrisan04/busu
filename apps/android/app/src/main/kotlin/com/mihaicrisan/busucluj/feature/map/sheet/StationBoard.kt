@@ -21,9 +21,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +49,6 @@ import com.mihaicrisan.busucluj.design.Nunito
 import com.mihaicrisan.busucluj.design.lineNumberStyle
 import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.station.stationTime
-import kotlinx.coroutines.flow.Flow
 
 /**
  * Shows [board] full screen while the phone is held sideways, in an app that's
@@ -123,17 +120,13 @@ private fun HideSystemBars() {
  * station and the clock on top, then one row per line+direction in the sheet's
  * order (starred lines first) with minutes to the next bus ("~22:58" once its
  * position ages), or the scheduled clock time when none is out. Always dark, big
- * rounded type, nothing else. Keeps its own subscription, re-merged every minute.
+ * rounded type, nothing else.
  * Twin of iOS `StationBoard`.
  */
 @Composable
-internal fun StationBoard(title: String, stopId: Int, linesFor: (Int) -> Flow<List<StationLine>?>) {
+internal fun StationBoard(title: String, lines: List<StationLine>) {
     // the lines keep the app's purples; only the board itself goes dark
     val lineColors = Busu.colors
-    val source by rememberUpdatedState(linesFor)
-    val lines by produceState(emptyList<StationLine>(), stopId) {
-        source(stopId).collect { value = it.orEmpty() }
-    }
     val minute = rememberMinuteOfDay()
     BusuTheme(darkTheme = true) {
         Column(

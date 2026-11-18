@@ -12,8 +12,6 @@ import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.model.StationArrivals
 import com.mihaicrisan.busucluj.data.model.StationLine
 import java.time.Instant
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 
 /** Fake line 31 data — previews only, never referenced from a real screen. */
 internal const val PreviewRouteId = 31
@@ -108,7 +106,7 @@ internal val previewVehicle = Vehicle(
 )
 
 /** A busy station: live rows with buses after them, an aging bus, and a line with only its timetable. */
-internal val previewLinesFlow: Flow<List<StationLine>?> = flowOf(
+internal val previewLines: List<StationLine> =
     StationLine.merge(
         live = StationArrivals(
             listOf(
@@ -122,8 +120,7 @@ internal val previewLinesFlow: Flow<List<StationLine>?> = flowOf(
         timetable = listOf(9, 24, 41).map { previewPass(9, "9", 11, "Piața Unirii", it) } +
             listOf(22, 34).map { previewPass(25, "25", 3, "Cartier Bună Ziua", it, tripOf = "vehicle-2") },
         now = Instant.now(),
-    ),
-)
+    )
 
 private fun previewStop(
     stopId: Int,

@@ -32,9 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,13 +75,11 @@ import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.station.laterTimes
 import com.mihaicrisan.busucluj.station.stationTime
 import com.mihaicrisan.busucluj.station.spokenLater
-import kotlinx.coroutines.flow.Flow
 
 /**
  * The lines serving a stop, soonest first: one row per line+direction
  * ([StationLineRow]), the next live bus or the next scheduled pass when none is
- * out. Subscribes for as long as it is on screen — [linesFor] is the host's
- * `TransitDataRepository::stationLines`. Tapping a live row hands its bus back so
+ * out; [lines] null while they load. Tapping a live row hands its bus back so
  * the host can move to it; touching and holding it follows that bus to [stopName]
  * on the lock screen. With a [boardTitle], turning the phone sideways shows the
  * lines as a [StationBoard] under that title.
@@ -92,7 +88,7 @@ import kotlinx.coroutines.flow.Flow
 internal fun StopArrivalsView(
     stopId: Int,
     stopName: String,
-    linesFor: (Int) -> Flow<List<StationLine>?>,
+    lines: List<StationLine>?,
     onSelectArrival: (StopArrival) -> Unit,
     /** "Try again" while offline with nothing to show. */
     onRetry: () -> Unit,
@@ -101,12 +97,6 @@ internal fun StopArrivalsView(
     boardTitle: String? = null,
     onScrolledChange: (Boolean) -> Unit = {},
 ) {
-    // keyed on the stop alone: a host lambda that is recreated on recomposition
-    // must not tear down and re-open the subscription
-    val source by rememberUpdatedState(linesFor)
-    val lines by produceState<List<StationLine>?>(null, stopId) {
-        source(stopId).collect { value = it }
-    }
     val live = LocalLiveStatus.current
     val listState = rememberLazyListState()
     val atTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 } }
@@ -118,7 +108,7 @@ internal fun StopArrivalsView(
     val haptics = LocalHapticFeedback.current
     val watches = rememberLiveWatchToggle()
     ReportScrolled(listState, onScrolledChange)
-    if (boardTitle != null) SidewaysBoard { StationBoard(boardTitle, stopId, linesFor) }
+    if (boardTitle != null) SidewaysBoard { StationBoard(boardTitle, lines.orEmpty()) }
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxWidth(),
@@ -387,7 +377,7 @@ private fun StopArrivalsPreview() {
         StopArrivalsView(
             stopId = 1,
             stopName = "Piața Mihai Viteazu",
-            linesFor = { previewLinesFlow },
+            lines = previewLines,
             onSelectArrival = {},
             onRetry = {},
             modifier = Modifier.background(Busu.colors.screen),
