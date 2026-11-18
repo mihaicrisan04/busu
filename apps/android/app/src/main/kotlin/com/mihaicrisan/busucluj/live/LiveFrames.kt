@@ -63,7 +63,7 @@ fun liveFrames(
                 if (!now.isBefore(endsAt)) {
                     LiveFrame.Ended(arrived = false)
                 } else {
-                    LiveFrame.Station(StationTimes.rows(latest?.buses.orEmpty(), saved?.lines.orEmpty(), now), latest?.at)
+                    LiveFrame.Station(StationTimes.watchRows(latest?.buses.orEmpty(), saved?.lines.orEmpty(), now), latest?.at)
                 }
             }
         is LiveWatch.Bus -> arrivals

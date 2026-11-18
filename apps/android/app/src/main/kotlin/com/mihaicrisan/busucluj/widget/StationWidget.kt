@@ -26,8 +26,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 /**
- * One station: the soonest three lines, each its live bus while the data is
- * fresh and its next scheduled pass otherwise ([StationTimes]). While the
+ * One station: three lines one way, live ones first, each its live bus while
+ * the data is fresh and its next scheduled pass otherwise ([StationTimes.rows]). While the
  * screen is on it fetches every minute; with the screen off it fetches
  * nothing, and the first redraw after waking catches up. The timetable
  * underneath is saved once a day, so the rows hold up offline. Twin of iOS

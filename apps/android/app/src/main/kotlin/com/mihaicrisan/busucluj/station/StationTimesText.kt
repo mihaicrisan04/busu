@@ -13,6 +13,10 @@ fun Resources.stationTime(time: StationTimes.Time): String = when (time) {
     }
 }
 
+/** A bus after a row's next one: "~22:58", or "22:58" for a fresh live bus or the published departure. */
+fun Resources.laterTime(later: StationTimes.Later): String =
+    if (later.approximate) getString(R.string.station_approximate_time, StationTimes.clockTime(later.at)) else StationTimes.clockTime(later.at)
+
 /** What TalkBack reads for a row. */
 fun Resources.stationRowDescription(row: StationTimes.Row): String = when (val time = row.time) {
     is StationTimes.Time.Minutes -> if (time.minutes > 0) {

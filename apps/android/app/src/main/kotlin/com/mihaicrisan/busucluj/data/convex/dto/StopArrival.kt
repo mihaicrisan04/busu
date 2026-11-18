@@ -26,25 +26,37 @@ data class StopArrival(
 )
 
 /**
- * The next scheduled pass of one line+direction at a stop, from
- * `actions:getStopTimetable`: the terminal departure plus the estimated travel
- * time, so as rough as [StopArrival]. Only at the line's first stop is it the
- * published departure itself, [exact]; unknown reads as approximate. [time] is
- * on the city's clock, [at] in epoch milliseconds.
+ * A scheduled pass of one line+direction at a stop: the terminal departure
+ * plus the estimated travel time, so as rough as [StopArrival]. Only at the
+ * line's first stop is it the published departure itself, [exact]; unknown
+ * reads as approximate. [at] in epoch milliseconds.
+ * `actions:getStopTimetable` answers the next one per line+direction, with the
+ * ids; [day] fills in the rest of the day from `queries:stopDayTimetable`.
  */
 @Serializable
 data class StopPass(
     @Serializable(with = ConvexInt::class) val routeId: Int,
     val routeShortName: String,
     @Serializable(with = ConvexInt::class) val routeType: Int,
-    val routeColor: String? = null,
     val tripId: String,
     @Serializable(with = ConvexInt::class) val directionId: Int,
     val headsign: String,
-    val time: String,
     @Contextual val at: Double,
     val exact: Boolean = false,
-)
+) {
+    companion object {
+        /**
+         * Every pass today of the line+directions in [next], which carry the
+         * ids the day's rows lack. One the day's timetable doesn't have keeps
+         * its next pass alone.
+         */
+        fun day(day: List<StopDayLine>, next: List<StopPass>): List<StopPass> = next.flatMap { pass ->
+            val row = day.firstOrNull { it.routeShortName == pass.routeShortName && it.directionId == pass.directionId }
+                ?: return@flatMap listOf(pass)
+            row.passes.map { pass.copy(at = it, exact = row.exact) }
+        }
+    }
+}
 
 /**
  * One line+direction's scheduled passes at a stop over the service day, from

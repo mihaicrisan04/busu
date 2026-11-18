@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -68,6 +69,7 @@ import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.NoArrivalsStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.station.StationTimes
+import com.mihaicrisan.busucluj.station.laterTime
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -261,8 +263,8 @@ private fun StationLineRow(
                     RollingText(stationRowTime(line.time)) {
                         Text(text = it, color = color, style = lineNumberStyle(20.sp))
                     }
-                    line.following?.let { following ->
-                        RollingText(stationRowTime(following)) {
+                    line.later.firstOrNull()?.let { later ->
+                        RollingText(LocalResources.current.laterTime(later)) {
                             Text(
                                 text = it,
                                 style = MaterialTheme.typography.labelMedium,
@@ -312,8 +314,13 @@ private fun StationLine.accessibilityText(): String {
         )
     }
     val next = stringResource(R.string.sheet_arrival_content_description, routeShortName, headsign, spokenTime(time))
-    val following = following ?: return next
-    return next + ", " + stringResource(R.string.sheet_line_then, spokenTime(following))
+    val after = later.firstOrNull() ?: return next
+    val spokenAfter = if (after.approximate) {
+        stringResource(R.string.sheet_at_about, StationTimes.clockTime(after.at))
+    } else {
+        StationTimes.clockTime(after.at)
+    }
+    return next + ", " + stringResource(R.string.sheet_line_then, spokenAfter)
 }
 
 /** A live bus as TalkBack says it: "6 minutes" while fresh, "at about 22:58" once it ages. */
