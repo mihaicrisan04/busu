@@ -14,4 +14,7 @@
     <string name="search_station_placeholder">Tastează o stație</string>
     <string name="search_no_station">Nicio stație „%1$s”</string>
     <string name="station_result_content_description">Stația %1$s, liniile %2$s</string>
+    <string name="search_nearby">În apropiere</string>
+    <string name="search_walk_minutes">%1$d min pe jos</string>
+    <string name="search_station_to">spre %1$s</string>
 </resources>
