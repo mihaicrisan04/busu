@@ -8,8 +8,8 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationListenerCompat
@@ -23,44 +23,50 @@ import com.mihaicrisan.busucluj.map.isInCluj
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 
 /**
- * Where walks count from: the phone's fix in Cluj while the screen shows, only
- * when location is already allowed and on. It never asks. It moves on only
- * every [MOVE_METERS] so the lists don't reshuffle on every fix.
+ * Keeps [origin], where walks count from, on the phone's fix in Cluj while the
+ * screen shows, only when location is already allowed and on: it never asks,
+ * and it clears when location is off. It moves on only every [MOVE_METERS] so
+ * the lists don't reshuffle on every fix.
  */
 @Composable
-internal fun rememberWalkOrigin(): Coordinate? {
+internal fun FollowWalkOrigin(origin: MutableState<Coordinate?>) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val origin by produceState<Coordinate?>(null, context, lifecycle) {
+    LaunchedEffect(context, lifecycle, origin) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            context.locationFixes().filter(::isInCluj).collect { fix ->
-                if (value?.let { Walk.between(it, fix).meters > MOVE_METERS } != false) value = fix
+            val fixes = context.locationFixes()
+            if (fixes == null) {
+                origin.value = null
+                return@repeatOnLifecycle
+            }
+            fixes.filter(::isInCluj).collect { fix ->
+                if (origin.value?.let { Walk.between(it, fix).meters > MOVE_METERS } != false) origin.value = fix
             }
         }
     }
-    return origin
 }
 
 /**
- * The last known fix, then new ones. Nothing without the permission or with
- * location off; the providers listed are only the ones the permission covers.
+ * The last known fix, then new ones; null without the permission or with
+ * location off. The providers listed are only the ones the permission covers.
  */
 @SuppressLint("MissingPermission")
-private fun Context.locationFixes(): Flow<Coordinate> {
+private fun Context.locationFixes(): Flow<Coordinate>? {
     val manager = getSystemService(LocationManager::class.java)
-    if (manager == null || !hasLocationPermission() || !LocationManagerCompat.isLocationEnabled(manager)) return emptyFlow()
+    if (manager == null || !hasLocationPermission() || !LocationManagerCompat.isLocationEnabled(manager)) return null
     val providers = manager.getProviders(true)
-    val provider = PreferredProviders.firstOrNull { it in providers } ?: providers.firstOrNull() ?: return emptyFlow()
+    val provider = PreferredProviders.firstOrNull { it in providers } ?: providers.firstOrNull() ?: return null
     return callbackFlow {
         providers.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time }?.let { trySend(it.coordinate) }
         val listener = LocationListenerCompat { trySend(it.coordinate) }
+        // high accuracy, as the map asks: walks are a few hundred metres, and balanced
+        // never wakes GPS where network location is off, so no fix would come at all
         val request = LocationRequestCompat.Builder(UPDATE_INTERVAL_MS)
             .setMinUpdateDistanceMeters(MOVE_METERS.toFloat())
-            .setQuality(LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY)
+            .setQuality(LocationRequestCompat.QUALITY_HIGH_ACCURACY)
             .build()
         LocationManagerCompat.requestLocationUpdates(manager, provider, request, ContextCompat.getMainExecutor(this@locationFixes), listener)
         awaitClose { LocationManagerCompat.removeUpdates(manager, listener) }

@@ -70,6 +70,7 @@ import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStationsStore
 import com.mihaicrisan.busucluj.design.SegmentedPills
 import com.mihaicrisan.busucluj.design.Busu
@@ -131,7 +132,7 @@ fun SearchScreen(
     var mode by rememberSaveable { mutableStateOf(SearchMode.Lines) }
     val modeStates = rememberSaveableStateHolder()
     val allStops by repository.allStops.collectAsStateWithLifecycle()
-    val starred by favoriteStations.stations.collectAsStateWithLifecycle(emptyList())
+    val starred by favoriteStations.stations.collectAsStateWithLifecycle<List<FavoriteStation>?>(null)
 
     // warms the lines per station before Stations is picked
     LaunchedEffect(allStops.size) {

@@ -88,7 +88,8 @@ import kotlinx.coroutines.flow.filterIsInstance
 @Composable
 internal fun StationSearch(
     repository: TransitDataRepository,
-    starred: List<FavoriteStation>,
+    /** Null until read: the list follows its stations only once it knows them all. */
+    starred: List<FavoriteStation>?,
     onRetry: () -> Unit,
     onSelect: (PlainStop) -> Unit,
     modifier: Modifier = Modifier,
@@ -96,16 +97,19 @@ internal fun StationSearch(
 ) {
     val stops by repository.allStops.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
-    // lines per stop for every station, in one batch the repository caches
-    val lines by produceState(emptyMap<Int, List<ConnectingRoute>>(), stops.size) {
-        if (stops.isNotEmpty()) repository.fetchStopRoutes(stops.map { it.stopId })?.let { value = it }
+    // lines per stop for every station, in one batch the repository caches; null until asked, empty if that failed
+    val lines by produceState<Map<Int, List<ConnectingRoute>>?>(null, stops.size) {
+        if (stops.isNotEmpty()) value = repository.fetchStopRoutes(stops.map { it.stopId }).orEmpty()
     }
-    val all = remember(stops, lines) { StationMatching.results(StationMatching.sortedByName(stops), lines) }
+    val all = remember(stops, lines) { StationMatching.results(StationMatching.sortedByName(stops), lines.orEmpty()) }
     val matches = remember(stops, lines, query) {
-        if (query.isBlank()) emptyList() else StationMatching.results(StationMatching.filter(stops, query), lines)
+        if (query.isBlank()) emptyList() else StationMatching.results(StationMatching.filter(stops, query), lines.orEmpty())
     }
-    val starredResults = remember(starred, all) { starred.mapNotNull { fav -> all.firstOrNull { it.stop.stopId == fav.stopId } } }
-    val origin = rememberWalkOrigin()
+    val starredResults = remember(starred, all) {
+        starred.orEmpty().mapNotNull { fav -> all.firstOrNull { it.stop.stopId == fav.stopId } }
+    }
+    FollowWalkOrigin(viewModel.origin)
+    val origin by viewModel.origin
     val nearby = remember(all, origin) {
         origin?.let { from -> all.sortedBy { Walk.between(from, it.stop.coordinate).meters }.take(NEARBY_COUNT) }.orEmpty()
     }
@@ -113,8 +117,9 @@ internal fun StationSearch(
     val liveStopIds = remember(query.isBlank(), nearby, starredResults, liveMatches) {
         (if (query.isBlank()) nearby + starredResults else liveMatches).map { it.stop.stopId }.distinct()
     }
-    // stations typed past within a keystroke or two never subscribe
-    FollowStations(viewModel.feed, liveStopIds, LIVE_DELAY)
+    // the rows settle once the lines and starred stations are read: a station missing from a first
+    // guess would count as gone and load again from nothing; and ones typed past never subscribe
+    if (lines != null && starred != null) FollowStations(viewModel.feed, liveStopIds, LIVE_DELAY)
 
     val offline = LocalLiveStatus.current.isOffline
     val listState = rememberLazyListState()
@@ -123,9 +128,19 @@ internal fun StationSearch(
     val haptics = LocalHapticFeedback.current
 
     LaunchedEffect(Unit) { focus.requestFocus() }
+    var scrolled by remember { mutableStateOf(false) }
     OnQueryChange(query) { listState.scrollToItem(0) }
     LaunchedEffect(listState) {
-        listState.interactionSource.interactions.filterIsInstance<DragInteraction.Start>().collect { focusManager.clearFocus() }
+        listState.interactionSource.interactions.filterIsInstance<DragInteraction.Start>().collect {
+            scrolled = true
+            focusManager.clearFocus()
+        }
+    }
+    // a fix landing after the list is up puts Nearby above where it rests: bring it in unless the list was moved
+    var hadNearby by remember { mutableStateOf(nearby.isNotEmpty()) }
+    LaunchedEffect(nearby.isNotEmpty()) {
+        if (nearby.isNotEmpty() && !hadNearby && !scrolled) listState.scrollToItem(0)
+        hadNearby = nearby.isNotEmpty()
     }
 
     Box(modifier.fillMaxSize().imePadding()) {
@@ -140,7 +155,7 @@ internal fun StationSearch(
             ),
             verticalArrangement = Arrangement.spacedBy(DS.Space.s),
         ) {
-            val linesLoading = lines.isEmpty()
+            val linesLoading = lines.isNullOrEmpty()
             val feed = viewModel.feed
             when {
                 stops.isEmpty() && offline -> item(key = "offline") { OfflineStatus(onRetry) }
