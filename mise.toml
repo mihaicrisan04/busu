@@ -178,7 +178,7 @@ if [ -z "$UDID" ]; then
   UDID=$(xcrun simctl create "$SIM" "$TYPE")
 fi
 xcrun simctl boot "$UDID" 2>/dev/null || true
-open -a Simulator
+open -a Simulator 2>/dev/null || true   # Xcode 27 ships no Simulator.app; the device still runs headless
 xcodebuild -project Busu.xcodeproj -scheme Busu \
   -destination "id=$UDID" \
   -derivedDataPath .build BUSU_GIT_SHA="$(git rev-parse --short HEAD)" build | xcbeautify --quieter

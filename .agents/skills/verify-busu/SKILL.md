@@ -30,14 +30,14 @@ xcrun simctl list devices | grep -E 'busu-dev|Booted'
 ```
 
 - One `busu-dev` simulator and one `busu` AVD for the whole machine. Something already booted or `DEVICE_IN_USE` means another agent has it: wait or report, never boot a second device or another model.
-- `busu-dev` listed as `unavailable` means its runtime went away with an Xcode update: report it, do not fall back to another simulator.
+- `busu-dev` listed as `unavailable` means its runtime went away with an Xcode update. `ios:run` only looks at available devices and would create a second one with the same name, so `xcrun simctl delete <udid>` the dead one first, then `mise run ios:run`. Never fall back to another simulator.
 - No two native builds at once on this machine. In a T3 worktree expect a cold build (build dirs are deleted on settle).
 - Android map blank: `MAPBOX_ACCESS_TOKEN` is missing from `local.properties` (`mise run worktree:setup`). Config, not code.
 
 ## Launch
 
 ```bash
-mise run ios:run            # creates busu-dev if missing, installs com.mihaicrisan.busucluj.dev
+mise run ios:run            # creates busu-dev (iPhone 17) if missing, installs com.mihaicrisan.busucluj.dev
 mise run android:emulator   # boots the busu AVD
 mise run android:run
 ```
@@ -57,6 +57,10 @@ Taps, typing, screenshots and recordings go through the T3 device tools (`device
 
 There are no deep links or launch arguments on `main`: reach screens by tapping from the map.
 
+- `agent-device open com.mihaicrisan.busucluj.dev` first; snapshots and taps need it.
+- A fresh install opens on onboarding: Skip, then `alert accept` for the location prompt. Turn off "Share anonymous usage data" on the last onboarding page so agent runs stay out of analytics.
+- Pressing a switch row by its ref taps the label and does not toggle it. Tap the switch itself by coordinates (`press <x> <y>` from a screenshot), then read the state back from a snapshot.
+
 | feature | iOS / Android entry | how to reach it |
 |---|---|---|
 | live map | `Views/MapScreen.swift` / `feature/map/MapScreen.kt` | start screen |
@@ -70,7 +74,7 @@ There are no deep links or launch arguments on `main`: reach screens by tapping 
 | status states, app gate | `AppGateView.swift` / `feature/status/` | Developer → Force live status / Force app gate; `docs/app-status.md` |
 | Friday reminder, What's New | `FridayTrigger`, `WhatsNew/` / `notifications/`, `feature/whatsnew/` | Developer → Simulate Friday departure, What's New |
 
-States that are hard to reach live are forced from `Settings → Developer` (debug builds, both apps): loading, offline, night, empty, hold loading, the state gallery.
+States that are hard to reach live are forced from the bottom of Settings (debug builds, both apps): loading, offline, night, empty, hold loading, the state gallery. On iOS that is two sections, `Debug` (backend, Simulate Friday departure, Replay onboarding) and `Developer` (the rest, ending in Reset all).
 
 Every UI change is walked through AGENTS.md's "Hit every surface" list: both apps, RO and EN, each entry point, the reverse state, dark mode. Things agents have missed here before, so check them on purpose: a sheet that scrolls sideways, a list hidden behind the Android keyboard, sheet height at the lowest detent, state after going offline and back.
 
@@ -88,11 +92,11 @@ Mihai has had to ask for this: do it every time.
 
 - Developer → Reset all, on each app you changed overrides on.
 - `xcrun simctl location busu-dev clear`.
-- `device_close` each device session, then shut down what you booted: `xcrun simctl shutdown busu-dev`, `adb emu kill`. Leave a device that was already running as you found it.
+- `device_close` each device session, with `shutdown: true` for a device you booted (`adb emu kill` for the emulator). Leave a device that was already running as you found it.
 - Stop `bun dev` and any local status server (`adb reverse --remove-all`).
 
 ## Not verifiable here
 
 Widgets and Live Activities (not on main), push delivery, TestFlight and store builds, real performance. Maestro smoke flows and an offline fixture backend are in PR #176: once merged, `mise run e2e:ios` and `e2e:android` become the first Drive step and this skill should say so.
 
-Last full run: draft, written 2026-11-17 from the repo. Doctor ran and stopped the run there: another session was driving a booted simulator, and `busu-dev` was unavailable. Launch, the location commands, Drive and Cleanup have not been run from this skill yet.
+Last full run: 2026-11-18 at `3468f58`, iOS only. Doctor, recreating `busu-dev`, `ios:run`, the location command, onboarding, the location prompt, the map centred on Cluj with live vehicles, Search, Settings, a debug override, Reset all and Cleanup all ran. Not run: Android, a line or stop sheet, RO, dark mode, backend, landing.
