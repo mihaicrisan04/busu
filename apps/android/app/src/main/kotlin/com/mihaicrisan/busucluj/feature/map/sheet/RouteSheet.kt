@@ -93,7 +93,8 @@ private typealias LazyListScopeBlock = LazyListScope.() -> Unit
  * A line in the map's sheet — opened by a bus, a station's row or a connection on
  * the map, or a pick in Schedules or Search. Shows one direction at a time; a route
  * view (no live bus) flips directions via the title menu, the timetable's swap or
- * its wheel. A tapped stop goes to [onSelectStop], which opens that station.
+ * its wheel, each asking the host through [onDirectionChange] to show another
+ * [direction]. A tapped stop goes to [onSelectStop], which opens that station.
  * [onBack] leads the header on a screen pushed onto another. In an [AnchoredSheet], [rise]
  * drives the bottom fade and the compact header, and [bottomInset]
  * is the system bar the sheet's bottom edge sits on.
@@ -109,7 +110,8 @@ fun RouteSheet(
     schedule: List<PlainSchedule>,
     isLoading: Boolean,
     isFavorite: Boolean,
-    initialDirection: Int,
+    /** The direction on show: a live bus's own, else the one picked last. */
+    direction: Int,
     onToggleFavorite: () -> Unit,
     onClose: () -> Unit,
     onSelectConnectingRoute: (Int) -> Unit,
@@ -121,9 +123,6 @@ fun RouteSheet(
     bottomInset: Dp = 0.dp,
     onPeekHeightChange: (Dp) -> Unit = {},
 ) {
-    var currentDirection by remember(selection.routeId) { mutableIntStateOf(initialDirection) }
-    // the host settles the direction once the bundle says which ones the line runs
-    LaunchedEffect(initialDirection) { currentDirection = initialDirection }
     // saved, so a line covered by another screen comes back on the day it was left at
     var day by rememberSaveable(selection.routeId) { mutableStateOf(ServiceDay.current()) }
     var scrolled by remember(selection.routeId) { mutableStateOf(false) }
@@ -155,13 +154,6 @@ fun RouteSheet(
         derivedStateOf { !showBuyTickets && rise.rise < compactPx }
     }
     val timetable = if (override.holdLoading || override.forceEmpty) emptyList() else schedule
-    // a live bus follows its own direction, resolved once the bundle lands; a route
-    // view follows the title menu
-    val displayDirection = if (isLiveBus) {
-        bundle?.activeTrip?.directionId ?: initialDirection
-    } else {
-        currentDirection
-    }
     val directions = remember(bundle, directionStops) {
         bundle?.trips?.map { it.directionId }?.distinct()?.sorted()?.takeIf { it.isNotEmpty() }
             ?: directionStops.keys.sorted()
@@ -172,12 +164,8 @@ fun RouteSheet(
             ?.let { RouteTitle.Endpoints(it) }
             ?: RouteTitle.Headsign(headsign(dir, bundle, directionStops, route) ?: fallbackHeadsign)
     }
-    val selectDirection: (Int) -> Unit = {
-        currentDirection = it
-        onDirectionChange(it)
-    }
     val timetableDirections = timetableDirections(
-        directions = if (isLiveBus) listOf(displayDirection) else directions.ifEmpty { listOf(0, 1) },
+        directions = if (isLiveBus) listOf(direction) else directions.ifEmpty { listOf(0, 1) },
         schedule = schedule,
         endpoints = { dir -> directionEndpoints(dir, directionStops[dir].orEmpty(), schedule) },
         headsign = { dir -> headsign(dir, bundle, directionStops, route) ?: fallbackHeadsign },
@@ -192,13 +180,13 @@ fun RouteSheet(
                 color = color,
                 title = title,
                 directions = directions,
-                displayDirection = displayDirection,
+                displayDirection = direction,
                 canSwitchDirection = !isLiveBus && directions.size > 1,
                 scrolled = scrolled,
                 compact = compact,
                 onBack = onBack,
                 onClose = onClose,
-                onSelectDirection = selectDirection,
+                onSelectDirection = onDirectionChange,
                 modifier = if (compact) Modifier else Modifier.onSizeChanged { headerHeight = it.height },
             )
         }
@@ -209,9 +197,9 @@ fun RouteSheet(
                 selection = selection,
                 mode = mode,
                 color = color,
-                direction = displayDirection,
+                direction = direction,
                 directions = timetableDirections,
-                stops = if (override.holdLoading) emptyList() else directionStops[displayDirection].orEmpty(),
+                stops = if (override.holdLoading) emptyList() else directionStops[direction].orEmpty(),
                 stopRoutes = stopRoutes,
                 schedule = timetable,
                 vehicle = vehicle,
@@ -222,7 +210,7 @@ fun RouteSheet(
                 bottomInset = bottomInset,
                 onDayChange = { day = it },
                 onToggleFavorite = onToggleFavorite,
-                onSelectDirection = selectDirection,
+                onSelectDirection = onDirectionChange,
                 onSelectConnectingRoute = onSelectConnectingRoute,
                 onSelectStop = onSelectStop,
                 onScrolledChange = { scrolled = it },
@@ -634,7 +622,7 @@ private fun RouteSheetBusPreview() {
             schedule = previewSchedule,
             isLoading = false,
             isFavorite = true,
-            initialDirection = 0,
+            direction = 0,
             onToggleFavorite = {},
             onClose = {},
             onSelectConnectingRoute = {},
@@ -659,7 +647,7 @@ private fun RouteSheetRoutePreview() {
             schedule = previewSchedule,
             isLoading = false,
             isFavorite = false,
-            initialDirection = 0,
+            direction = 0,
             onToggleFavorite = {},
             onClose = {},
             onSelectConnectingRoute = {},

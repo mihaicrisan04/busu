@@ -305,7 +305,7 @@ private fun AnchoredSheetPreview() {
                     schedule = previewSchedule,
                     isLoading = false,
                     isFavorite = false,
-                    initialDirection = 0,
+                    direction = 0,
                     onToggleFavorite = {},
                     onClose = {},
                     onSelectConnectingRoute = {},

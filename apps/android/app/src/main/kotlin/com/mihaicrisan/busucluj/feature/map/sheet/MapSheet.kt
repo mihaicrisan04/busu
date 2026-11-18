@@ -244,7 +244,7 @@ private fun LineScreen(
         schedule = details.schedule,
         isLoading = details.isLoading,
         isFavorite = isFavorite,
-        initialDirection = details.direction ?: 0,
+        direction = details.direction ?: 0,
         onToggleFavorite = {
             val favorite = FavoriteRoute(
                 routeId = line.routeId,
