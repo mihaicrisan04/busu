@@ -76,11 +76,12 @@ fun SkeletonLineNumber(style: TextStyle, capHeight: Dp, index: Int, modifier: Mo
 /**
  * Wraps one skeleton row: fades it in once, [Skeleton.STAGGER_MILLIS] after
  * the row above, and hides it from accessibility. Saved, so rows scrolled back
- * into view don't fade again.
+ * into view don't fade again. [fadesIn] off where something else already
+ * brings the rows in, like a sheet rising.
  */
 @Composable
-fun SkeletonRow(index: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    var shown by rememberSaveable { mutableStateOf(false) }
+fun SkeletonRow(index: Int, modifier: Modifier = Modifier, fadesIn: Boolean = true, content: @Composable () -> Unit) {
+    var shown by rememberSaveable { mutableStateOf(!fadesIn) }
     val alpha by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
         animationSpec = tween(Skeleton.FADE_MILLIS, delayMillis = index.coerceAtMost(12) * Skeleton.STAGGER_MILLIS),

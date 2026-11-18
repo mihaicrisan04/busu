@@ -162,10 +162,11 @@ internal fun StopArrivalsView(
     }
 }
 
-/** [StationLineRow]'s geometry in blocks, so nothing jumps when arrivals land. */
+/** [StationLineRow]'s geometry in blocks, so nothing jumps when arrivals land.
+ *  They don't fade in: the station's sheet rising is their entrance. */
 internal fun LazyListScope.arrivalsSkeleton(count: Int = 4) {
     items(count, key = { "arrival-skeleton-$it" }) { index ->
-        SkeletonRow(index, Modifier.animateItem()) {
+        SkeletonRow(index, Modifier.animateItem(), fadesIn = false) {
             Column {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = DS.Space.card),
