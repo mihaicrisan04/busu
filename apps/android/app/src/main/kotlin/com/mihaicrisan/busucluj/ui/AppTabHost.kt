@@ -95,7 +95,7 @@ fun AppTabHost(
     var tab by rememberSaveable { mutableStateOf(AppTab.Map) }
     val favorites = remember(graph) { graph.database.favoriteRouteDao() }
     val mapViewModel: MapViewModel = viewModel(
-        factory = viewModelFactory { initializer { MapViewModel(graph.repository) } },
+        factory = viewModelFactory { initializer { MapViewModel(graph.repository, graph.repository::stationVehicleIds) } },
     )
 
     // everything opens on the map

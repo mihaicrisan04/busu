@@ -13,10 +13,12 @@ import com.mihaicrisan.busucluj.feature.map.sheet.SheetAnchor
 import com.mihaicrisan.busucluj.feature.map.sheet.StationPeekHeight
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.LineViewOrigin
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.StopViewOrigin
+import dev.convex.android.QuerySubscriber
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -125,6 +127,73 @@ class MapPathTest {
         assertTrue(shown(emptyList(), hidesVehicles = true).isEmpty())
         assertTrue(shown(listOf(line), hidesVehicles = true).isEmpty())
         assertTrue(shown(listOf(MapDestination.Station(station)), arriving = mapOf(7 to setOf("a")), hidesVehicles = true).isEmpty())
+    }
+
+    // the open station's buses, as the repository's feeds answer them
+
+    /** The fleet on the live feed; each station's arrivals answer once [answerArrivals] runs. */
+    private fun TestScope.liveMap(): Pair<MapViewModel, (List<String>) -> Unit> {
+        val backend = FakeBackend(backgroundScope)
+        var arrivals: QuerySubscriber? = null
+        backend.ffi.onSubscribe = { name, _, subscriber ->
+            when (name) {
+                "queries:liveVehicles" -> subscriber.onUpdate(fleet.joinToString(",", "[", "]") { vehicleJson(it) })
+                "queries:stopArrivals" -> arrivals = subscriber
+            }
+        }
+        backend.repository.start()
+        val map = ViewModelProvider(
+            store,
+            viewModelFactory { initializer { MapViewModel(backend.repository, backend.repository::stationVehicleIds) } },
+        )[MapViewModel::class.java]
+        backgroundScope.launch { map.vehicles.collect {} }
+        runCurrent()
+        return map to { ids -> arrivals!!.onUpdate(ids.joinToString(",", "[", "]") { arrivalJson(it) }) }
+    }
+
+    private fun vehicleJson(bus: Vehicle) =
+        """{"_id":"${bus.id}","latitude":46.78,"longitude":23.6,"routeId":${bus.routeId}.0,"routeShortName":"${bus.routeShortName}","routeType":3.0}"""
+
+    private fun arrivalJson(vehicleId: String) =
+        """{"vehicleId":"$vehicleId","routeId":25.0,"routeShortName":"25","routeType":3.0,"tripId":"t-$vehicleId",""" +
+            """"headsign":"Unirii","etaMinutes":3.0,"stopsAway":1.0,"positionAt":1.8e12}"""
+
+    private val MapViewModel.shownIds get() = vehicles.value.map { it.id }
+
+    @Test
+    fun `an open station keeps only its buses and closing brings every bus back`() = runTest {
+        val (map, answerArrivals) = liveMap()
+        map.openStation(station, StopViewOrigin.Search)
+        runCurrent()
+        answerArrivals(listOf("a", "c"))
+        runCurrent()
+        assertEquals(listOf("a", "c"), map.shownIds)
+
+        map.close()
+        runCurrent()
+        assertEquals(listOf("a", "b", "c"), map.shownIds)
+    }
+
+    @Test
+    fun `an open station with no live arrivals shows no bus`() = runTest {
+        val (map, answerArrivals) = liveMap()
+        map.openStation(station, StopViewOrigin.Search)
+        runCurrent()
+        answerArrivals(emptyList())
+        runCurrent()
+        assertTrue(map.shownIds.isEmpty())
+    }
+
+    @Test
+    fun `an open station keeps every bus until its arrivals land`() = runTest {
+        val (map, answerArrivals) = liveMap()
+        map.openStation(station, StopViewOrigin.Search)
+        runCurrent()
+        assertEquals(listOf("a", "b", "c"), map.shownIds)
+
+        answerArrivals(listOf("b"))
+        runCurrent()
+        assertEquals(listOf("b"), map.shownIds)
     }
 
     // moving through the stack
