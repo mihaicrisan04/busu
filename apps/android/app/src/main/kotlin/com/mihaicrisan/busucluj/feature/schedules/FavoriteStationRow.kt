@@ -50,7 +50,7 @@ internal fun FavoriteStationRow(
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val next = lines?.firstOrNull()
+    val next = lines?.minByOrNull { it.time.at }
     val isOffline = LocalLiveStatus.current.isOffline
     Row(
         modifier = modifier

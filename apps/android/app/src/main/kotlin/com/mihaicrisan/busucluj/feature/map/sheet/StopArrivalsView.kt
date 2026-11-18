@@ -70,6 +70,7 @@ import com.mihaicrisan.busucluj.feature.status.NoArrivalsStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.station.laterTime
+import com.mihaicrisan.busucluj.station.spokenLater
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -315,12 +316,7 @@ private fun StationLine.accessibilityText(): String {
     }
     val next = stringResource(R.string.sheet_arrival_content_description, routeShortName, headsign, spokenTime(time))
     val after = later.firstOrNull() ?: return next
-    val spokenAfter = if (after.approximate) {
-        stringResource(R.string.sheet_at_about, StationTimes.clockTime(after.at))
-    } else {
-        StationTimes.clockTime(after.at)
-    }
-    return next + ", " + stringResource(R.string.sheet_line_then, spokenAfter)
+    return next + ", " + stringResource(R.string.sheet_line_then, LocalResources.current.spokenLater(after))
 }
 
 /** A live bus as TalkBack says it: "6 minutes" while fresh, "at about 22:58" once it ages. */

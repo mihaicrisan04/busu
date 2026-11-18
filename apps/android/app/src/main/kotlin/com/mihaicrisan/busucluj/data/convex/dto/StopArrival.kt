@@ -51,8 +51,7 @@ data class StopPass(
          * its next pass alone.
          */
         fun day(day: List<StopDayLine>, next: List<StopPass>): List<StopPass> = next.flatMap { pass ->
-            val row = day.firstOrNull { it.routeShortName == pass.routeShortName && it.directionId == pass.directionId }
-                ?: return@flatMap listOf(pass)
+            val row = day.firstOrNull { it.serves(pass) } ?: return@flatMap listOf(pass)
             row.passes.map { pass.copy(at = it, exact = row.exact) }
         }
     }
@@ -70,4 +69,7 @@ data class StopDayLine(
     val headsign: String,
     val passes: List<@Contextual Double>,
     val exact: Boolean = false,
-)
+) {
+    /** The day's row carries no ids, so it matches [pass] by line and direction. */
+    fun serves(pass: StopPass) = routeShortName == pass.routeShortName && directionId == pass.directionId
+}

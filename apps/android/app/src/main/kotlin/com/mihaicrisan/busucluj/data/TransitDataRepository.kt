@@ -186,7 +186,7 @@ class TransitDataRepository(
     /**
      * A stop's live arrivals as they land, resubscribed on failure like the
      * vehicle stream. One subscription per stop however many screens read it,
-     * stopped with its last reader and forgotten then, so nobody reads a stale list.
+     * stopped with its last reader, its last list dropped then so nobody reads a stale one.
      */
     private fun arrivals(stopId: Int): SharedFlow<StationArrivals> = stationArrivals.computeIfAbsent(stopId) {
         convex.stopArrivals(stopId).resubscribing("stop.arrivals")
@@ -224,7 +224,7 @@ class TransitDataRepository(
         DebugOverrides.state,
     ) { live, override ->
         when {
-            live == null -> null
+            override.holdsArrivals || live == null -> null
             override.hidesArrivals -> emptySet()
             else -> live.buses.mapTo(mutableSetOf()) { it.vehicleId }
         }
@@ -233,8 +233,8 @@ class TransitDataRepository(
     /**
      * The stop's passes today: the next per line+direction with its ids, filled
      * in from the day's timetable ([StopPass.day]). Read again every
-     * [TIMETABLE_RECHECK_MS]; when the day's timetable can't be read, the next
-     * passes alone are read again once the soonest goes by. A failed read keeps
+     * [TIMETABLE_RECHECK_MS], or once the soonest pass of a line the day's
+     * timetable lacks goes by, as that line has nothing after it. A failed read keeps
      * the last answer (empty at first, so the sheet can settle) and retries
      * with [Resubscribe]'s backoff.
      */
@@ -259,13 +259,10 @@ class TransitDataRepository(
             retry.received()
             last = StopPass.day(day, next)
             emit(last)
-            val soonest = next.minOfOrNull { it.at }
+            val soonestAlone = next.filter { pass -> day.none { it.serves(pass) } }.minOfOrNull { it.at }
             delay(
-                if (soonest == null || day.isNotEmpty()) {
-                    TIMETABLE_RECHECK_MS
-                } else {
-                    (soonest - System.currentTimeMillis() + 60_000).toLong().coerceIn(60_000, TIMETABLE_RECHECK_MS)
-                },
+                soonestAlone?.let { (it - System.currentTimeMillis() + 60_000).toLong().coerceIn(60_000, TIMETABLE_RECHECK_MS) }
+                    ?: TIMETABLE_RECHECK_MS,
             )
         }
     }

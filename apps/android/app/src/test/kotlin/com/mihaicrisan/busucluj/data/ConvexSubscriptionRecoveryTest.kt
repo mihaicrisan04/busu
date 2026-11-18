@@ -249,6 +249,44 @@ class ConvexSubscriptionRecoveryTest {
         vehicles.cancel()
         runCurrent()
         assertEquals(0, backend.ffi.openSubscriptions)
+
+        // reopened, it waits for a fresh answer instead of showing the last list
+        val reopened = launch { backend.repository.stationVehicleIds(42).collect { ids = it } }
+        runCurrent()
+        assertEquals(null, ids)
+        assertEquals(2, at.size)
+        reopened.cancel()
+    }
+
+    @Test
+    fun `a line the day's timetable lacks is read again once its pass goes by, the rest every quarter hour`() = runTest {
+        val backend = backend()
+        val soon = System.currentTimeMillis()
+        backend.ffi.action("actions:getStopTimetable") { "[${passJson("35_0", 2)},${passJson("9_0", 5)}]" }
+        backend.dayTimetable = {
+            listOf(StopDayLine("35", 3, directionId = 0, headsign = "Zorilor", passes = listOf(soon + 2 * 60_000.0)))
+        }
+        recordSubscribes(backend) { _, subscriber -> subscriber.onUpdate("[]") }
+        val lacking = launch { backend.repository.stationLines(42).collect {} }
+        runCurrent()
+        advanceTimeBy(330_000)
+        assertEquals(1, backend.ffi.calls("actions:getStopTimetable"))
+        advanceTimeBy(60_000)
+        assertEquals(2, backend.ffi.calls("actions:getStopTimetable"))
+        lacking.cancel()
+
+        backend.dayTimetable = {
+            listOf("35" to 0, "9" to 0).map { (line, direction) ->
+                StopDayLine(line, 3, directionId = direction, headsign = "Zorilor", passes = listOf(soon + 2 * 60_000.0))
+            }
+        }
+        val complete = launch { backend.repository.stationLines(42).collect {} }
+        runCurrent()
+        advanceTimeBy(14 * 60_000L)
+        assertEquals(3, backend.ffi.calls("actions:getStopTimetable"))
+        advanceTimeBy(60_001)
+        assertEquals(4, backend.ffi.calls("actions:getStopTimetable"))
+        complete.cancel()
     }
 
     @Test

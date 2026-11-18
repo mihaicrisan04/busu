@@ -17,6 +17,10 @@ fun Resources.stationTime(time: StationTimes.Time): String = when (time) {
 fun Resources.laterTime(later: StationTimes.Later): String =
     if (later.approximate) getString(R.string.station_approximate_time, StationTimes.clockTime(later.at)) else StationTimes.clockTime(later.at)
 
+/** What TalkBack reads for a later bus: "at about 22:58", or "22:58". */
+fun Resources.spokenLater(later: StationTimes.Later): String =
+    if (later.approximate) getString(R.string.sheet_at_about, StationTimes.clockTime(later.at)) else StationTimes.clockTime(later.at)
+
 /** What TalkBack reads for a row. */
 fun Resources.stationRowDescription(row: StationTimes.Row): String = when (val time = row.time) {
     is StationTimes.Time.Minutes -> if (time.minutes > 0) {

@@ -14,7 +14,9 @@ import com.mihaicrisan.busucluj.widget.WidgetTimetables
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 
 /** App-wide singletons, created once in [BusuApplication]. */
 class AppGraph(context: Context) {
@@ -33,7 +35,9 @@ class AppGraph(context: Context) {
         syncManager,
         scope,
         network.isUsable,
-        starredRouteIds = database.favoriteRouteDao().observeAll().map { routes -> routes.mapTo(mutableSetOf()) { it.routeId } },
+        starredRouteIds = database.favoriteRouteDao().observeAll()
+            .map { routes -> routes.mapTo(mutableSetOf()) { it.routeId } }
+            .shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1),
     )
     val favoriteStations = FavoriteStationsStore(context)
     val widgetTimetables = WidgetTimetables(repository, syncManager, database.favoriteRouteDao(), scope, redraw = {
