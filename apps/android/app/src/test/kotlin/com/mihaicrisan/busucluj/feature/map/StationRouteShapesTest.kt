@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mihaicrisan.busucluj.data.FakeBackend
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.local.ShapeCacheMetadata
 import com.mihaicrisan.busucluj.data.localRoute
 import com.mihaicrisan.busucluj.data.routeJson
 import com.mihaicrisan.busucluj.data.tripShapeJson
@@ -16,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -103,6 +105,43 @@ class StationRouteShapesTest {
         assertTrue(shapes.routes(setOf(key(25, "25_0"))).isEmpty())
         down = false
         assertEquals(listOf("25_0"), shapes.routes(setOf(key(25, "25_0"))).map { it.shapeId })
+    }
+
+    @Test
+    fun `a fresh cache that lacks the line's shapes fetches them after all`() = runTest {
+        val backend = backend()
+        listOf("25_0", "25_1").forEach { backend.shapeDao.metadata[it] = ShapeCacheMetadata(it, backend.now, pointCount = 3) }
+        val routes = StationRouteShapes(backend.repository).routes(setOf(key(25, "25_0")))
+        assertEquals(listOf("false", "true"), backend.bundleCalls().map { it.getValue("includeShapes") })
+        assertEquals(3, routes.single().coordinates.size)
+    }
+
+    private fun passJson(trip: String, routeType: Int) =
+        """{"routeId":${trip.substringBefore('_')}.0,"routeShortName":"x","routeType":$routeType.0,"tripId":"$trip",""" +
+            """"directionId":${trip.substringAfter('_')}.0,"headsign":"H","at":${System.currentTimeMillis() + 10 * 60_000}.0}"""
+
+    @Test
+    fun `a station's route keys are its rows' lines while the setting is on, and nothing is read while it's off`() = runTest {
+        val backend = backend()
+        backend.ffi.onSubscribe = { _, _, subscriber -> subscriber.onUpdate("[]") }
+        backend.ffi.action("actions:getStopTimetable") { "[${passJson("35_0", 11)},${passJson("9_1", 3)}]" }
+        val shown = MutableStateFlow(false)
+        var keys: Set<StationRouteKey>? = null
+        val collector = launch { backend.repository.stationRouteKeys(42, shown).collect { keys = it } }
+        runCurrent()
+        assertEquals(emptySet<StationRouteKey>(), keys)
+        assertEquals(0, backend.ffi.subscribes)
+        assertEquals(0, backend.ffi.calls("actions:getStopTimetable"))
+
+        shown.value = true
+        runCurrent()
+        assertEquals(setOf(key(35, "35_0", routeType = 11), key(9, "9_1")), keys)
+
+        shown.value = false
+        runCurrent()
+        assertEquals(emptySet<StationRouteKey>(), keys)
+        assertEquals(0, backend.ffi.openSubscriptions)
+        collector.cancel()
     }
 
     private val station = PlainStop(id = "", stopId = 7, stopName = "Memorandumului", stopLat = 46.77, stopLon = 23.58)
