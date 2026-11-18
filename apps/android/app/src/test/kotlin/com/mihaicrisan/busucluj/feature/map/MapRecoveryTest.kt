@@ -18,6 +18,7 @@ import dev.convex.android.ClientException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -77,7 +78,7 @@ class MapRecoveryTest {
             val ids = args.getValue("stopIds").trim('[', ']').split(",").map { it.toDouble().toInt() }
             stopRoutesJson(ids)
         }
-        val vm = ViewModelProvider(store, viewModelFactory { initializer { MapViewModel(backend.repository, backend.repository::stationVehicleIds) } })[MapViewModel::class.java]
+        val vm = ViewModelProvider(store, viewModelFactory { initializer { MapViewModel(backend.repository, linesOnMap = flowOf(false), openOnLockScreen = {}) } })[MapViewModel::class.java]
         return backend to vm
     }
 

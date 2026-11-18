@@ -13,6 +13,7 @@ import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.LineViewOrigin
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.StopViewOrigin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -56,7 +57,7 @@ class MapOriginTest {
             store,
             viewModelFactory {
                 initializer {
-                    MapViewModel(backend.repository, openOnLockScreen = { onLockScreen += it.stopId }, track = tracked::add)
+                    MapViewModel(backend.repository, linesOnMap = flowOf(false), openOnLockScreen = { onLockScreen += it.stopId }, track = tracked::add)
                 }
             },
         )[MapViewModel::class.java]
@@ -121,15 +122,28 @@ class MapOriginTest {
     @Test
     fun `a station goes on the lock screen once per screen, not on every return to it`() = runTest {
         val map = map()
-        map.openStation(station, StopViewOrigin.Search)
-        map.selectVehicle(bus("a", 25))
-        map.pop()
-        map.openStation(station, StopViewOrigin.Search)
-        map.selectStation(otherStation)
-        map.close()
-        map.openStation(station, StopViewOrigin.Favorites)
-        runCurrent()
+        listOf(
+            { map.openStation(station, StopViewOrigin.Search) },
+            { map.selectVehicle(bus("a", 25)) },
+            { map.pop() },
+            { map.openStation(station, StopViewOrigin.Search) },
+            { map.selectStation(otherStation) },
+            { map.close() },
+            { map.openStation(station, StopViewOrigin.Favorites) },
+        ).forEach { step ->
+            step()
+            runCurrent()
+        }
         assertEquals(listOf(7, 9, 7), onLockScreen)
+    }
+
+    @Test
+    fun `pins tapped in quick succession put only the last station on the lock screen`() = runTest {
+        val map = map()
+        map.selectStation(station)
+        map.selectStation(otherStation)
+        runCurrent()
+        assertEquals(listOf(9), onLockScreen)
     }
 
     /** A starred station opened before the stops load sits nowhere; its own pin

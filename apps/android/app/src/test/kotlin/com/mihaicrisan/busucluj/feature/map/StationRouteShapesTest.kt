@@ -140,6 +140,7 @@ class StationRouteShapesTest {
                         stationLines = ::lines,
                         linesOnMap = linesOnMap,
                         isStarted = started,
+                        openOnLockScreen = {},
                     )
                 }
             },

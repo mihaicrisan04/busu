@@ -44,7 +44,6 @@ import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -188,11 +187,11 @@ class MapViewModel(
     /** A station's lines, null until they load. */
     private val stationLines: (stopId: Int) -> Flow<List<StationLine>?> = repository::stationLines,
     /** Settings' "Lines on the map": the top station's lines drawn faintly under its buses. */
-    linesOnMap: Flow<Boolean> = flowOf(false),
+    linesOnMap: Flow<Boolean>,
     /** The app is in front: stations follow their feeds only meanwhile. */
     private val isStarted: Flow<Boolean> = repository.isStarted,
     /** A station newly on screen goes on the lock screen, as Settings and the permission allow. */
-    private val openOnLockScreen: suspend (PlainStop) -> Unit = {},
+    private val openOnLockScreen: suspend (PlainStop) -> Unit,
     private val track: (AnalyticsEvent) -> Unit = Telemetry::track,
 ) : ViewModel() {
 
@@ -237,6 +236,9 @@ class MapViewModel(
     private var leftCameras: List<LeftCamera> = emptyList()
 
     private data class LeftCamera(val screen: MapDestination, val region: MapRegion)
+
+    /** The last station opened going on the lock screen: a newer one takes its place. */
+    private var lockScreenJob: Job? = null
 
     /** One feed per station in the path: its live buses and its lines. */
     private val stationFeeds = mutableMapOf<Int, Job>()
@@ -342,7 +344,8 @@ class MapViewModel(
         setPath(path)
         if (!isNewScreen) return
         track(AnalyticsEvent.StopViewed(origin))
-        viewModelScope.launch { openOnLockScreen(station) }
+        lockScreenJob?.cancel()
+        lockScreenJob = viewModelScope.launch { openOnLockScreen(station) }
     }
 
     /** On top of what's open; another bus of the line already on top takes its place. */

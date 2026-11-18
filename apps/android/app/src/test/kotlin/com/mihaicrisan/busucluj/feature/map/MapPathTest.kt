@@ -97,7 +97,9 @@ class MapPathTest {
                         stationVehicles = ::feed,
                         // like the repository's, a feed (re)started is loading until it answers
                         stationLines = { lines(it).onStart { emit(null) } },
+                        linesOnMap = flowOf(false),
                         isStarted = started,
+                        openOnLockScreen = {},
                     )
                 }
             },
@@ -168,7 +170,7 @@ class MapPathTest {
         val map = ViewModelProvider(
             store,
             // the lines' clock would keep virtual time from ever going idle
-            viewModelFactory { initializer { MapViewModel(backend.repository, stationLines = { flowOf(null) }) } },
+            viewModelFactory { initializer { MapViewModel(backend.repository, stationLines = { flowOf(null) }, linesOnMap = flowOf(false), openOnLockScreen = {}) } },
         )[MapViewModel::class.java]
         backgroundScope.launch { map.vehicles.collect {} }
         runCurrent()
