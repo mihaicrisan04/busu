@@ -49,7 +49,8 @@ import com.mapbox.maps.extension.compose.animation.viewport.MapViewportState
 import com.mapbox.maps.extension.compose.animation.viewport.rememberMapViewportState
 import com.mapbox.maps.extension.compose.annotation.ViewAnnotation
 import com.mapbox.maps.extension.compose.rememberMapState
-import com.mapbox.maps.extension.compose.style.MapStyle
+import com.mapbox.maps.extension.compose.style.GenericStyle
+import com.mapbox.maps.extension.compose.style.layerPositionedContent
 import com.mapbox.maps.extension.compose.style.MapboxStyleComposable
 import com.mapbox.maps.plugin.PuckBearing
 import com.mapbox.maps.plugin.gestures.OnMapClickListener
@@ -301,14 +302,16 @@ fun MapboxTransitMap(
 
     // spelled out rather than passed as trailing lambdas: the applier each one
     // runs under only propagates from an explicitly typed value
-    val style: @Composable @MapboxStyleComposable () -> Unit = { TransitMapStyle(darkTheme) }
-    val content: @Composable @MapboxMapComposable MapboxMapScope.() -> Unit = {
+    val routes: @Composable @MapboxMapComposable () -> Unit = {
         StationRoutes(stationRoutes, modeShades, darkTheme)
         RouteOverlay(
             shapes = routeShapes,
             color = routeColor,
             splitIndex = splitIndexFor(routeShapes, vehicles, selectedVehicleId),
         )
+    }
+    val style: @Composable @MapboxStyleComposable () -> Unit = { TransitMapStyle(darkTheme, routes) }
+    val content: @Composable @MapboxMapComposable MapboxMapScope.() -> Unit = {
         StationBadges(stationHost.markers, selectedStopId, stationFill, openStationFill, darkTheme)
 
         routeStops.forEach { stop ->
@@ -433,11 +436,18 @@ fun MapboxTransitMap(
     )
 }
 
+/** The lines go under the street names, as iOS lays them over roads but under labels. */
 @Composable
 @MapboxStyleComposable
-private fun TransitMapStyle(dark: Boolean) {
-    MapStyle(if (dark) Style.DARK else Style.LIGHT)
+private fun TransitMapStyle(dark: Boolean, routes: @Composable @MapboxMapComposable () -> Unit) {
+    GenericStyle(
+        style = if (dark) Style.DARK else Style.LIGHT,
+        layerPositionedContent = layerPositionedContent { belowLayer(FIRST_LABEL_LAYER, routes) },
+    )
 }
+
+/** The lowest label layer in the classic light and dark styles. */
+private const val FIRST_LABEL_LAYER = "road-label-simple"
 
 /** The classic styles' shops, restaurants and Mapbox's own transit stops, which
  *  would compete with our buses and stations; streets keep their names. */
