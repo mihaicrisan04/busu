@@ -8,4 +8,5 @@
     <string name="schedules_no_more_today">no more today</string>
     <string name="schedules_no_timetable_today">No timetable\ntoday</string>
     <string name="schedules_not_running_today">Not running today (%1$d)</string>
+    <string name="schedules_all_lines_count">All lines (%1$d)</string>
 </resources>

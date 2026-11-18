@@ -52,6 +52,7 @@ import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.model.Departure
+import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStationsStore
 import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
@@ -64,13 +65,17 @@ import com.mihaicrisan.busucluj.design.topFade
 import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.NoFavoritesStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
+import com.mihaicrisan.busucluj.station.FollowStations
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
  * Schedules tab — a Transit-style list of every line with its next scheduled
  * departure per direction (swipe a row to flip direction). Favourites sit in
  * their own section on top (starred stations as live rows, then lines), then all
- * other lines; lines with nothing left today fold behind a toggle. A line goes to
+ * other lines, the first [UNFOLDED_COUNT] running ones and the rest behind "All
+ * lines (N)"; lines with nothing left today fold behind a toggle. A line goes to
  * [onShowLine] with the direction its row was showing, a station to [onShowStation].
  */
 @Composable
@@ -90,6 +95,7 @@ fun SchedulesScreen(
     val routesState by repository.routesState.collectAsStateWithLifecycle()
     val nowMinutes by viewModel.nowMinutes.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
+    var showAllRunning by rememberSaveable { mutableStateOf(false) }
     var showNotRunning by rememberSaveable { mutableStateOf(false) }
     val settings = rememberUserSettings()
     val scope = rememberCoroutineScope()
@@ -101,6 +107,7 @@ fun SchedulesScreen(
         if (settings.countSchedulesVisit()) peekRequest++
         viewModel.loadAll()
     }
+    FollowStations(viewModel.stationFeed, remember(stations) { stations.map(FavoriteStation::stopId) })
 
     Box(modifier.fillMaxSize().background(Busu.colors.screen)) {
         if (state.isLoadingRoutes && (LocalLiveStatus.current.isOffline || routesState == LoadState.FAILED)) {
@@ -117,7 +124,13 @@ fun SchedulesScreen(
             SchedulesList(
                 state = state,
                 stations = stations,
+                stationLines = viewModel.stationFeed::flow,
                 nowMinutes = nowMinutes,
+                showAllRunning = showAllRunning,
+                onToggleAllRunning = {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    showAllRunning = !showAllRunning
+                },
                 showNotRunning = showNotRunning,
                 onToggleNotRunning = {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -144,8 +157,11 @@ fun SchedulesScreen(
 @Composable
 private fun SchedulesList(
     state: SchedulesUiState,
-    stations: List<StationRow>,
+    stations: List<FavoriteStation>,
+    stationLines: (stopId: Int) -> StateFlow<List<StationLine>?>,
     nowMinutes: Int,
+    showAllRunning: Boolean,
+    onToggleAllRunning: () -> Unit,
     showNotRunning: Boolean,
     onToggleNotRunning: () -> Unit,
     onRowAppear: (LocalRoute) -> Unit,
@@ -171,22 +187,36 @@ private fun SchedulesList(
         if (state.isLoadingRoutes) {
             // the favourites are known on the phone, so the section above "All
             // lines" already has its final shape while lines sync
-            favoritesSection(stations, hasLines = state.favoriteIds.isNotEmpty(), onSelectStation) {
+            favoritesSection(stations, stationLines, hasLines = state.favoriteIds.isNotEmpty(), onSelectStation) {
                 scheduleRowsSkeleton(count = state.favoriteIds.size, section = "fav")
             }
             sectionHeader("all", R.string.schedules_all_lines)
             scheduleRowsSkeleton()
             return@LazyColumn
         }
-        favoritesSection(stations, hasLines = state.favorites.isNotEmpty(), onSelectStation) {
+        favoritesSection(stations, stationLines, hasLines = state.favorites.isNotEmpty(), onSelectStation) {
             scheduleRows(state.favorites, "fav", nowMinutes, onRowAppear, onSelect, peek)
         }
         sectionHeader("all", R.string.schedules_all_lines)
-        scheduleRows(state.running, "all", nowMinutes, onRowAppear, onSelect, peek)
+        // one section key on both sides of the fold, so a row crossing it as departures pass keeps its state
+        scheduleRows(state.running.take(UNFOLDED_COUNT), "all", nowMinutes, onRowAppear, onSelect, peek)
+        if (state.running.size > UNFOLDED_COUNT) {
+            item(key = "all-lines-toggle") {
+                FoldToggle(
+                    text = stringResource(R.string.schedules_all_lines_count, state.running.size),
+                    expanded = showAllRunning,
+                    onToggle = onToggleAllRunning,
+                    modifier = Modifier.animateItem(),
+                )
+            }
+            if (showAllRunning) {
+                scheduleRows(state.running.drop(UNFOLDED_COUNT), "all", nowMinutes, onRowAppear, onSelect, peek)
+            }
+        }
         if (state.notRunning.isNotEmpty()) {
             item(key = "not-running-toggle") {
-                NotRunningToggle(
-                    count = state.notRunning.size,
+                FoldToggle(
+                    text = stringResource(R.string.schedules_not_running_today, state.notRunning.size),
                     expanded = showNotRunning,
                     onToggle = onToggleNotRunning,
                     modifier = Modifier.animateItem(),
@@ -221,15 +251,17 @@ private fun SchedulesTitle(onReplayPeek: () -> Unit) {
  * starred: the same shape whether the lines have synced or not.
  */
 private fun LazyListScope.favoritesSection(
-    stations: List<StationRow>,
+    stations: List<FavoriteStation>,
+    stationLines: (stopId: Int) -> StateFlow<List<StationLine>?>,
     hasLines: Boolean,
     onSelectStation: (FavoriteStation) -> Unit,
     lines: LazyListScope.() -> Unit,
 ) {
     sectionHeader("favorites", R.string.schedules_favorites)
-    items(stations, key = { "station-${it.station.stopId}" }) { row ->
+    items(stations, key = { "station-${it.stopId}" }) { station ->
+        val buses by stationLines(station.stopId).collectAsStateWithLifecycle()
         Column(Modifier.animateItem()) {
-            FavoriteStationRow(row.station, row.lines, onSelect = { onSelectStation(row.station) })
+            FavoriteStationRow(station, buses, onSelect = { onSelectStation(station) })
             HorizontalDivider(color = Busu.colors.cardBorder)
         }
     }
@@ -253,8 +285,9 @@ internal fun LazyListScope.scheduleRowsSkeleton(count: Int = 12, section: String
     }
 }
 
+/** A row that folds a group of the board's lines away, with their count in [text]. */
 @Composable
-private fun NotRunningToggle(count: Int, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+private fun FoldToggle(text: String, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, DS.Motion.snappy(), label = "chevron")
     Row(
         modifier = modifier
@@ -265,7 +298,7 @@ private fun NotRunningToggle(count: Int, expanded: Boolean, onToggle: () -> Unit
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(R.string.schedules_not_running_today, count),
+            text = text,
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -277,6 +310,9 @@ private fun NotRunningToggle(count: Int, expanded: Boolean, onToggle: () -> Unit
         )
     }
 }
+
+/** Running lines shown before the "All lines (N)" fold. */
+private const val UNFOLDED_COUNT = 8
 
 private fun LazyListScope.sectionHeader(key: String, titleRes: Int) {
     item(key = "header-$key") {
@@ -364,7 +400,10 @@ private fun SchedulesListPreview() {
             SchedulesList(
                 state = state,
                 stations = emptyList(),
+                stationLines = { MutableStateFlow(null) },
                 nowMinutes = 9 * 60,
+                showAllRunning = false,
+                onToggleAllRunning = {},
                 showNotRunning = true,
                 onToggleNotRunning = {},
                 onRowAppear = {},

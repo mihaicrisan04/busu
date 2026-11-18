@@ -7,4 +7,5 @@
     <string name="schedules_no_more_today">nu mai sunt azi</string>
     <string name="schedules_no_timetable_today">Fără orar\nazi</string>
     <string name="schedules_not_running_today">Nu circulă azi (%1$d)</string>
+    <string name="schedules_all_lines_count">Toate liniile (%1$d)</string>
 </resources>
