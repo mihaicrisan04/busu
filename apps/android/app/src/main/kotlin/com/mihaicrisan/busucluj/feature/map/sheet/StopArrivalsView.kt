@@ -48,6 +48,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -323,15 +325,19 @@ private fun StationTimesColumn(time: StationTimes.Time, later: List<StationTimes
     val scheduled = time is StationTimes.Time.Scheduled
     Column(horizontalAlignment = Alignment.End) {
         if (time is StationTimes.Time.Minutes && time.minutes > 0) {
-            Row {
-                RollingNumber(time.minutes, Modifier.alignByBaseline()) {
-                    Text(text = "$it", color = color, style = nextStyle(scheduled))
-                }
+            // one text, so the unit sits on the number's baseline: aligning two texts
+            // by baseline breaks while the number rolls
+            val unit = stringResource(R.string.sheet_minutes_unit_short)
+            val unitSpan = unitStyle().toSpanStyle()
+            RollingNumber(time.minutes) { minutes ->
                 Text(
-                    text = stringResource(R.string.sheet_minutes_unit_short),
-                    modifier = Modifier.alignByBaseline().padding(start = 2.dp),
+                    text = buildAnnotatedString {
+                        append("$minutes\u2009")
+                        withStyle(unitSpan) { append(unit) }
+                    },
                     color = color,
-                    style = unitStyle(),
+                    style = nextStyle(scheduled),
+                    maxLines = 1,
                 )
             }
         } else {
