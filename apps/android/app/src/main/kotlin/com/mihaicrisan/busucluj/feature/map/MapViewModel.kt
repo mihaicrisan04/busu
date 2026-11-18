@@ -19,6 +19,7 @@ import com.mihaicrisan.busucluj.feature.map.sheet.SheetAnchor
 import com.mihaicrisan.busucluj.feature.map.sheet.StationPeekHeight
 import com.mihaicrisan.busucluj.map.ClujRegion
 import com.mihaicrisan.busucluj.map.MapRegion
+import com.mihaicrisan.busucluj.map.centeredRegion
 import com.mihaicrisan.busucluj.map.RouteShape
 import com.mihaicrisan.busucluj.map.fitRegion
 import com.mihaicrisan.busucluj.map.isInCluj
@@ -223,8 +224,12 @@ class MapViewModel(
 
     private val routeShapes = StationRouteShapes(repository)
 
-    /** Height of the map's viewport, in dp: 0 until it is first laid out. */
+    /** The map's viewport, in dp: 0 until it is first laid out. */
+    private var mapWidthDp = 0f
     private var mapHeightDp = 0f
+
+    private val mapHeightPerWidth: Double
+        get() = if (mapWidthDp > 0f) (mapHeightDp / mapWidthDp).toDouble() else 0.0
 
     /** Fraction of the viewport the sheet covers at its current anchor: all
      *  centring math frames targets in the strip above it. */
@@ -445,7 +450,8 @@ class MapViewModel(
         updatePeekHeight()
     }
 
-    fun mapHeightChanged(heightDp: Float) {
+    fun mapSizeChanged(widthDp: Float, heightDp: Float) {
+        mapWidthDp = widthDp
         mapHeightDp = heightDp
     }
 
@@ -483,7 +489,7 @@ class MapViewModel(
 
     private fun fitToActiveShape(shapes: List<RouteShape>) {
         val active = (shapes.firstOrNull { it.isActive } ?: shapes.firstOrNull())?.coordinates
-        fitRegion(active.orEmpty(), sheetCoverage)?.let {
+        fitRegion(active.orEmpty(), sheetCoverage, mapHeightPerWidth)?.let {
             _region.value = it
             _shouldCenter.value = true
         }
@@ -497,11 +503,7 @@ class MapViewModel(
     /** The centre shifts south so the target sits mid-way up the strip the
      *  sheet leaves visible. */
     private fun center(coordinate: Coordinate) {
-        _region.value = MapRegion(
-            center = Coordinate(coordinate.latitude - CENTER_SPAN * sheetCoverage / 2, coordinate.longitude),
-            latitudeSpan = CENTER_SPAN,
-            longitudeSpan = CENTER_SPAN,
-        )
+        _region.value = centeredRegion(coordinate, CENTER_SPAN, sheetCoverage, mapHeightPerWidth)
         _shouldCenter.value = true
     }
 

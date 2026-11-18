@@ -94,7 +94,7 @@ fun MapScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .onSizeChanged { viewModel.mapHeightChanged(with(density) { it.height.toDp().value }) },
+            .onSizeChanged { with(density) { viewModel.mapSizeChanged(it.width.toDp().value, it.height.toDp().value) } },
     ) {
         MapboxTransitMap(
             vehicles = vehicles,
