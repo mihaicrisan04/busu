@@ -46,7 +46,9 @@ import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.Nunito
+import com.mihaicrisan.busucluj.design.RollingText
 import com.mihaicrisan.busucluj.design.lineNumberStyle
+import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.station.stationTime
 
@@ -152,7 +154,7 @@ internal fun StationBoard(title: String, lines: List<StationLine>) {
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(DS.Space.l)) {
                 items(lines, key = { it.tripId }) { line ->
-                    BoardRow(line, lineColors.forLine(transitModeOf(line.routeType), line.routeShortName), Modifier.animateItem())
+                    BoardRow(line, lineColors.forLine(transitMode(line.routeType), line.routeShortName), Modifier.animateItem())
                 }
             }
         }

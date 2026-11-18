@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.data.model.Departure
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.RollingText
 import com.mihaicrisan.busucluj.design.SkeletonBlock
 import com.mihaicrisan.busucluj.design.SkeletonText
 import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled

@@ -67,7 +67,7 @@ import com.mihaicrisan.busucluj.design.SkeletonText
 import com.mihaicrisan.busucluj.design.litCard
 import com.mihaicrisan.busucluj.feature.map.sheet.ConnectingRouteChip
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
-import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.NoStationStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.station.FollowStations

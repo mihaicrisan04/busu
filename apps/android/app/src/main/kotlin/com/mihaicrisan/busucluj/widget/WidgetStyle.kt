@@ -25,7 +25,7 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.TransitPalette
 import com.mihaicrisan.busucluj.design.darkScheme
 import com.mihaicrisan.busucluj.design.lightScheme
-import com.mihaicrisan.busucluj.feature.schedules.transitMode
+import com.mihaicrisan.busucluj.design.transitMode
 
 /** One colour for the light home screen and one for the dark. */
 data class DayNight(val day: Color, val night: Color)

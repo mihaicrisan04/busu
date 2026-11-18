@@ -69,8 +69,8 @@ import com.mihaicrisan.busucluj.feature.map.sheet.rememberAnchoredSheetState
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
 import com.mihaicrisan.busucluj.feature.schedules.SchedulesScreen
 import com.mihaicrisan.busucluj.feature.search.SearchScreen
-import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
-import com.mihaicrisan.busucluj.feature.status.rememberLiveStatus
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
+import com.mihaicrisan.busucluj.data.rememberLiveStatus
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewSheet
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent

@@ -89,7 +89,7 @@ import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
 import com.mihaicrisan.busucluj.feature.schedules.color
 import com.mihaicrisan.busucluj.feature.schedules.mode
-import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.NoFavoritesStatus
 import com.mihaicrisan.busucluj.feature.status.NoMatchStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus

@@ -45,8 +45,8 @@ import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.design.ModeShades
 import com.mihaicrisan.busucluj.design.TransitMode
+import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.feature.map.StationRoute
-import com.mihaicrisan.busucluj.feature.schedules.transitMode
 import kotlinx.coroutines.launch
 
 /**

@@ -11,6 +11,13 @@ import java.time.Instant
 /** Transit mode. Route-type ints from the feed map here at the data boundary. */
 enum class TransitMode { TRAM, TROLLEYBUS, BUS }
 
+/** GTFS route types as Tranzy publishes them for Cluj: 0 tram, 11 trolleybus, everything else a bus. */
+fun transitMode(routeType: Int): TransitMode = when (routeType) {
+    0 -> TransitMode.TRAM
+    11 -> TransitMode.TROLLEYBUS
+    else -> TransitMode.BUS
+}
+
 /** The colour family the app wears: purple, Cluj's colour, or green on Vinerea Verde Fridays. */
 enum class BrandTone {
     PURPLE,

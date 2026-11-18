@@ -1,14 +1,7 @@
 package com.mihaicrisan.busucluj.feature.map.sheet
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,17 +42,9 @@ import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.data.model.parseDeparture
 import com.mihaicrisan.busucluj.design.CircleButton
 import com.mihaicrisan.busucluj.design.DS
-import com.mihaicrisan.busucluj.design.TransitMode
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 import kotlin.math.ceil
-
-/** Feed route types: 0 tram, 11 trolleybus, everything else a bus. */
-internal fun transitModeOf(routeType: Int): TransitMode = when (routeType) {
-    0 -> TransitMode.TRAM
-    11 -> TransitMode.TROLLEYBUS
-    else -> TransitMode.BUS
-}
 
 /** Minutes since midnight, re-emitted on every wall-clock minute. */
 @Composable
@@ -83,62 +68,11 @@ internal fun minutesOfDay(time: String?): Int? = time?.let(::parseDeparture)?.mi
 
 internal fun clockText(time: String?): String = time?.let(::parseDeparture)?.text.orEmpty()
 
-/**
- * Every live number rolls: the outgoing value slides away and the incoming one
- * slides in from the direction it is travelling (down when counting down).
- */
-@Composable
-internal fun RollingNumber(
-    value: Int,
-    modifier: Modifier = Modifier,
-    content: @Composable (Int) -> Unit,
-) {
-    AnimatedContent(
-        targetState = value,
-        modifier = modifier,
-        transitionSpec = {
-            val descending = targetState < initialState
-            val enter = slideInVertically(DS.Motion.snappy()) { if (descending) it else -it } +
-                fadeIn(DS.Motion.fade())
-            val exit = slideOutVertically(DS.Motion.snappy()) { if (descending) -it else it } +
-                fadeOut(DS.Motion.fade())
-            (enter togetherWith exit).using(SizeTransform(clip = false))
-        },
-        label = "rolling number",
-    ) { content(it) }
-}
-
-/** The same roll for a value that carries its unit ("4 min", "12:35"). */
-@Composable
-internal fun RollingText(
-    text: String,
-    modifier: Modifier = Modifier,
-    content: @Composable (String) -> Unit,
-) {
-    AnimatedContent(
-        targetState = text,
-        modifier = modifier,
-        transitionSpec = {
-            val enter = slideInVertically(DS.Motion.snappy()) { it } + fadeIn(DS.Motion.fade())
-            val exit = slideOutVertically(DS.Motion.snappy()) { -it } + fadeOut(DS.Motion.fade())
-            (enter togetherWith exit).using(SizeTransform(clip = false))
-        },
-        label = "rolling text",
-    ) { content(it) }
-}
-
 @Composable
 internal fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text = text, modifier = modifier, style = MaterialTheme.typography.titleLarge)
 }
 
-/** "4m", "1h 05m", or "now" — the terse ETA voice of the sheet. */
-@Composable
-internal fun shortMinutes(minutes: Int): String = when {
-    minutes <= 0 -> stringResource(R.string.sheet_now)
-    minutes < 60 -> stringResource(R.string.sheet_minutes_short, minutes)
-    else -> stringResource(R.string.sheet_hours_minutes_short, minutes / 60, minutes % 60)
-}
 
 internal data class DirectionEndpoints(val origin: String, val destination: String)
 

@@ -72,6 +72,7 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.labelRes
+import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import java.time.Instant
 import java.time.ZoneId
@@ -127,7 +128,7 @@ fun RouteSheet(
     var day by rememberSaveable(selection.routeId) { mutableStateOf(ServiceDay.current()) }
     var scrolled by remember(selection.routeId) { mutableStateOf(false) }
 
-    val mode = transitModeOf(selection.routeType)
+    val mode = transitMode(selection.routeType)
     val color = Busu.colors.forLine(mode, selection.shortName)
     val isLiveBus = vehicle != null
     val override by DebugOverrides.state.collectAsStateWithLifecycle()

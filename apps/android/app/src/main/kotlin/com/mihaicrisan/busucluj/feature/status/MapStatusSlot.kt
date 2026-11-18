@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.data.LiveStatus
+import com.mihaicrisan.busucluj.data.LiveStatusState
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
 import com.mihaicrisan.busucluj.live.LiveWatch

@@ -36,8 +36,8 @@ import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
-import com.mihaicrisan.busucluj.feature.schedules.transitMode
-import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
+import com.mihaicrisan.busucluj.design.transitMode
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.MapStatusSlot
 import com.mihaicrisan.busucluj.location.LocationPermissions
 import com.mihaicrisan.busucluj.location.hasLocationPermission

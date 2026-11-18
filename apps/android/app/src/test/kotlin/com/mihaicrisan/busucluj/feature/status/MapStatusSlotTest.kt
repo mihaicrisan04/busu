@@ -1,6 +1,7 @@
 package com.mihaicrisan.busucluj.feature.status
 
 import com.mihaicrisan.busucluj.data.LiveStatus
+import com.mihaicrisan.busucluj.data.LiveStatusState
 import com.mihaicrisan.busucluj.live.LiveWatch
 import org.junit.Assert.assertEquals
 import org.junit.Test

@@ -60,7 +60,7 @@ import com.mihaicrisan.busucluj.feature.map.sheet.TimetableDirection
 import com.mihaicrisan.busucluj.feature.map.sheet.arrivalsSkeleton
 import com.mihaicrisan.busucluj.feature.map.sheet.stopsSkeletonSection
 import com.mihaicrisan.busucluj.feature.map.sheet.timetableSection
-import com.mihaicrisan.busucluj.feature.map.sheet.transitModeOf
+import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.feature.schedules.ScheduleRouteRow
 import com.mihaicrisan.busucluj.feature.schedules.scheduleRowsSkeleton
 import com.mihaicrisan.busucluj.feature.search.lineCardsSkeleton
@@ -72,7 +72,7 @@ import com.mihaicrisan.busucluj.feature.status.AppGateView
 import com.mihaicrisan.busucluj.feature.status.AsleepStatus
 import com.mihaicrisan.busucluj.feature.status.LiveStatusPill
 import com.mihaicrisan.busucluj.feature.status.LockScreenPillLabel
-import com.mihaicrisan.busucluj.feature.status.LiveStatusState
+import com.mihaicrisan.busucluj.data.LiveStatusState
 import com.mihaicrisan.busucluj.feature.status.DayOffStatus
 import com.mihaicrisan.busucluj.feature.status.NoArrivalsStatus
 import com.mihaicrisan.busucluj.feature.status.NoDeparturesStatus
@@ -89,7 +89,7 @@ import androidx.compose.foundation.layout.width
 import com.mihaicrisan.busucluj.design.BusStrip
 import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.station.StationTimes
-import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
 
 private const val SAMPLE_DEPARTURE = "05:12"
 private val SampleMaintenance = AppStatus.Message(
@@ -346,7 +346,7 @@ private fun SampleTimetable(
     isLoading: Boolean,
     directions: List<TimetableDirection> = SampleDirections,
 ) {
-    val color = Busu.colors.forLine(transitModeOf(SampleRoute.routeType), SampleRoute.shortName)
+    val color = Busu.colors.forLine(transitMode(SampleRoute.routeType), SampleRoute.shortName)
     var direction by remember { mutableIntStateOf(0) }
     MiniList {
         timetableSection(

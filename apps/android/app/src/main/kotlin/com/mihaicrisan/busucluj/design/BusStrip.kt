@@ -10,36 +10,35 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.runtime.remember
-import androidx.compose.ui.composed
-import androidx.compose.ui.layout.FirstBaseline
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
-import kotlin.math.roundToInt
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.data.model.StationLine
-import com.mihaicrisan.busucluj.feature.map.sheet.RollingText
-import com.mihaicrisan.busucluj.feature.map.sheet.stationRowTime
-import com.mihaicrisan.busucluj.feature.map.sheet.transitModeOf
-import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
 import com.mihaicrisan.busucluj.station.StationTimes
+import com.mihaicrisan.busucluj.station.spokenTime
+import com.mihaicrisan.busucluj.station.stationRowTime
+import kotlin.math.roundToInt
 
 /**
  * A station's next buses on one line, "25 1m  24B 5m  29S now": each line
@@ -121,7 +120,8 @@ private fun Buses(lines: List<StationLine>, size: TextUnit) {
 /** One bus of the strip: "24B 5m". */
 @Composable
 private fun BusStripItem(line: StationLine, size: TextUnit) {
-    val label = stringResource(R.string.bus_strip_item, line.routeShortName, spokenTime(line.time))
+    val resources = LocalResources.current
+    val label = stringResource(R.string.bus_strip_item, line.routeShortName, resources.spokenTime(line.time))
     val isLive = line.time is StationTimes.Time.Minutes
     val numberStyle = lineNumberStyle(size)
     val timeStyle = MaterialTheme.typography.titleSmall.copy(
@@ -134,9 +134,9 @@ private fun BusStripItem(line: StationLine, size: TextUnit) {
         horizontalArrangement = Arrangement.spacedBy(with(LocalDensity.current) { (size * 0.2f).toDp() }),
     ) {
         RollingText(line.routeShortName, Modifier.alignByBaseline().baseline(numberStyle)) {
-            LineNumber(it, Busu.colors.forMode(transitModeOf(line.routeType)), size = size)
+            LineNumber(it, Busu.colors.forMode(transitMode(line.routeType)), size = size)
         }
-        RollingText(stationRowTime(line.time), Modifier.alignByBaseline().baseline(timeStyle)) {
+        RollingText(resources.stationRowTime(line.time), Modifier.alignByBaseline().baseline(timeStyle)) {
             Text(
                 text = it,
                 style = timeStyle,
@@ -159,15 +159,6 @@ private fun Modifier.baseline(style: TextStyle): Modifier = composed {
         val placeable = measurable.measure(constraints)
         layout(placeable.width, placeable.height, mapOf(FirstBaseline to baseline)) { placeable.place(0, 0) }
     }
-}
-
-/** A bus as TalkBack says it: "6 minutes" while fresh, "at about 22:58" once it ages or from the timetable. */
-@Composable
-private fun spokenTime(time: StationTimes.Time): String = when {
-    time is StationTimes.Time.Minutes && time.minutes <= 0 -> stringResource(R.string.sheet_arriving_now)
-    time is StationTimes.Time.Minutes -> pluralStringResource(R.plurals.sheet_minutes_accessibility, time.minutes, time.minutes)
-    time.isApproximate -> stringResource(R.string.sheet_at_about, StationTimes.clockTime(time.at))
-    else -> StationTimes.clockTime(time.at)
 }
 
 @Composable

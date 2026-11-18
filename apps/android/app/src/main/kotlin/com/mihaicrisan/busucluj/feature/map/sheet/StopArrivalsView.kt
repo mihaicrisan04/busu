@@ -10,6 +10,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import com.mihaicrisan.busucluj.design.RollingNumber
+import com.mihaicrisan.busucluj.design.RollingText
+import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.live.LiveWatch
 import com.mihaicrisan.busucluj.live.rememberLiveWatchToggle
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -68,11 +70,12 @@ import com.mihaicrisan.busucluj.design.SkeletonRow
 import com.mihaicrisan.busucluj.design.SkeletonText
 import com.mihaicrisan.busucluj.design.lineNumberStyle
 import com.mihaicrisan.busucluj.feature.status.AsleepStatus
-import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.NoArrivalsStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.station.laterTimes
+import com.mihaicrisan.busucluj.station.spokenTime
 import com.mihaicrisan.busucluj.station.stationTime
 import com.mihaicrisan.busucluj.station.spokenLater
 
@@ -224,7 +227,7 @@ private fun StationLineRow(
     isFollowed: Boolean,
     onToggleFollow: (StopArrival) -> Unit,
 ) {
-    val color = Busu.colors.forLine(transitModeOf(line.routeType), line.routeShortName)
+    val color = Busu.colors.forLine(transitMode(line.routeType), line.routeShortName)
     val label = line.accessibilityText()
     val haptics = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
@@ -347,6 +350,7 @@ private fun StationTimesColumn(time: StationTimes.Time, later: List<StationTimes
 
 @Composable
 private fun StationLine.accessibilityText(): String {
+    val resources = LocalResources.current
     val next = if (arrival == null) {
         stringResource(
             if (time.isApproximate) R.string.sheet_line_scheduled_approximate_description else R.string.sheet_line_scheduled_description,
@@ -355,19 +359,10 @@ private fun StationLine.accessibilityText(): String {
             StationTimes.clockTime(time.at),
         )
     } else {
-        stringResource(R.string.sheet_arrival_content_description, routeShortName, headsign, spokenTime(time))
+        stringResource(R.string.sheet_arrival_content_description, routeShortName, headsign, resources.spokenTime(time))
     }
     if (later.isEmpty()) return next
-    val resources = LocalResources.current
     return next + ", " + stringResource(R.string.sheet_line_then, later.joinToString(", ") { resources.spokenLater(it) })
-}
-
-/** A live bus as TalkBack says it: "6 minutes" while fresh, "at about 22:58" once it ages. */
-@Composable
-private fun spokenTime(time: StationTimes.Time): String = when {
-    time !is StationTimes.Time.Minutes -> stringResource(R.string.sheet_at_about, StationTimes.clockTime(time.at))
-    time.minutes <= 0 -> stringResource(R.string.sheet_arriving_now)
-    else -> pluralStringResource(R.plurals.sheet_minutes_accessibility, time.minutes, time.minutes)
 }
 
 @PreviewLightDark

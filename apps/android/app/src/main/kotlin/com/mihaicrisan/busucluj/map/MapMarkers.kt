@@ -50,7 +50,7 @@ import com.mihaicrisan.busucluj.design.Nunito
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.iconRes
 import com.mihaicrisan.busucluj.design.labelRes
-import com.mihaicrisan.busucluj.feature.schedules.transitMode
+import com.mihaicrisan.busucluj.design.transitMode
 
 /** How solo bus pins are drawn (a user setting on iOS). */
 enum class VehiclePinStyle { MINIMAL, DETAILED }
