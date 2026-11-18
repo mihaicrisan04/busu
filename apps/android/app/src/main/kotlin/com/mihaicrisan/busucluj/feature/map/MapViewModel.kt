@@ -3,6 +3,7 @@ package com.mihaicrisan.busucluj.feature.map
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mihaicrisan.busucluj.data.RouteWithShapes
 import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
@@ -596,20 +597,8 @@ class MapViewModel(
     }
 
     private suspend fun loadDetails(line: RouteSelection) {
-        // shapeIds follow "{routeId}_{direction}": a probe that skips the heavy
-        // points payload only when BOTH directions are cached and fresh
-        val includePoints = !repository.areShapesFresh(listOf("${line.routeId}_0", "${line.routeId}_1"))
-
-        val bundle = repository.fetchRouteBundle(line.routeId, line.tripId, includePoints) ?: return
-        updateIfCurrent(line) { it.withBundle(bundle) }
-        var shapes = resolveShapes(bundle)
-
-        // the probe guessed wrong shapeIds: points were skipped but are not
-        // cached either, so refetch once with points
-        if (!includePoints && shapes.any { it.coordinates.isEmpty() }) {
-            fetchWithShapes(line)?.let { shapes = resolveShapes(it) }
-        }
-        updateIfCurrent(line) { it.withShapes(shapes) }
+        val route = repository.fetchRouteWithShapes(line.routeId, line.tripId) ?: return
+        updateIfCurrent(line) { it.withBundle(route.bundle).withShapes(route.shapes()).copy(shapesFailed = route.shapesFailed) }
 
         // a screen pushed on top meanwhile keeps the camera
         val hasLiveVehicle = repository.vehicles.value.any { it.routeId == line.routeId }
@@ -618,22 +607,13 @@ class MapViewModel(
             fitToShapeOnLoad = false
         }
 
-        loadOtherDirections(line, bundle)
-    }
-
-    /** The bundle again, with the points the cache doesn't have. A failure is
-     *  remembered so recovery can still draw the polyline. */
-    private suspend fun fetchWithShapes(line: RouteSelection): RouteBundle? {
-        val bundle = repository.fetchRouteBundle(line.routeId, line.tripId, includeShapes = true)
-        updateIfCurrent(line) { it.copy(shapesFailed = bundle == null) }
-        return bundle
+        loadOtherDirections(line, route.bundle)
     }
 
     /** Recovery: only the polylines, keeping the stops and the direction on show. */
     private suspend fun reloadShapes(line: RouteSelection) {
-        val bundle = fetchWithShapes(line) ?: return
-        val shapes = resolveShapes(bundle)
-        updateIfCurrent(line) { it.withShapes(shapes) }
+        val route = repository.fetchRouteWithShapes(line.routeId, line.tripId, withPoints = true) ?: return
+        updateIfCurrent(line) { it.withShapes(route.shapes()).copy(shapesFailed = route.shapesFailed) }
     }
 
     /** Route view only: the other directions' stops, so the sheet can page between them. */
@@ -666,11 +646,9 @@ class MapViewModel(
         updateIfCurrent(line) { it.copy(stopRoutes = connections ?: it.stopRoutes, stopRoutesFailed = connections == null) }
     }
 
-    /** Each direction's coordinates from the bundle payload (caching it) or, when
-     *  points were skipped, from the local cache. Which one is active is set as
-     *  they land, so a flip during the cache read still wins. */
-    private suspend fun resolveShapes(bundle: RouteBundle): List<RouteShape> = bundle.shapes.map { shape ->
-        RouteShape(repository.shapeCoordinates(shape), isActive = false, directionId = shape.directionId)
+    /** Each direction's polyline; which one is active is set as they land, so a flip meanwhile still wins. */
+    private fun RouteWithShapes.shapes(): List<RouteShape> = bundle.shapes.map { shape ->
+        RouteShape(coordinates[shape.shapeId].orEmpty(), isActive = false, directionId = shape.directionId)
     }
 }
 

@@ -486,10 +486,34 @@ class TransitDataRepository(
 
     // shapes
 
-    suspend fun areShapesFresh(shapeIds: List<String>): Boolean = sync.areShapesFresh(shapeIds)
+    /**
+     * A line's bundle with each direction's polyline. The heavy points are skipped
+     * while the shape cache has both directions fresh, probed by the
+     * "{routeId}_{direction}" ids shapes follow; a wrong guess (points skipped but
+     * not cached either) asks once more with them. [withPoints] asks for them
+     * outright, as a retry after they failed does. null when the bundle failed.
+     */
+    suspend fun fetchRouteWithShapes(routeId: Int, tripId: String? = null, withPoints: Boolean = false): RouteWithShapes? {
+        val skipsPoints = !withPoints && sync.areShapesFresh(listOf("${routeId}_0", "${routeId}_1"))
+        val bundle = fetchRouteBundle(routeId, tripId, includeShapes = !skipsPoints) ?: return null
+        val route = withShapes(bundle)
+        if (!skipsPoints || route.coordinates.values.none { it.isEmpty() }) return route
+        return fetchRouteBundle(routeId, tripId, includeShapes = true)?.let { withShapes(it) } ?: route.copy(shapesFailed = true)
+    }
+
+    private suspend fun withShapes(bundle: RouteBundle) =
+        RouteWithShapes(bundle, bundle.shapes.associate { it.shapeId to shapeCoordinates(it) })
 
     /** A direction's polyline: from the bundle's points, caching them, or from
      *  the cache when the bundle skipped them (empty when it has none either). */
-    suspend fun shapeCoordinates(shape: TripShape): List<Coordinate> =
+    private suspend fun shapeCoordinates(shape: TripShape): List<Coordinate> =
         if (shape.points.isEmpty()) sync.getCachedShape(shape.shapeId) else sync.cacheShape(shape.shapeId, shape.points)
 }
+
+/** A line's bundle with its polylines by shape id. [shapesFailed]: some had no
+ *  points, cached or fetched, and are worth asking for again. */
+data class RouteWithShapes(
+    val bundle: RouteBundle,
+    val coordinates: Map<String, List<Coordinate>>,
+    val shapesFailed: Boolean = false,
+)

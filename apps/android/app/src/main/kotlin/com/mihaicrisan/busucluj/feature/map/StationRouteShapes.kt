@@ -1,7 +1,6 @@
 package com.mihaicrisan.busucluj.feature.map
 
 import com.mihaicrisan.busucluj.data.TransitDataRepository
-import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.data.model.StationLine
 import kotlinx.coroutines.async
@@ -45,18 +44,7 @@ class StationRouteShapes(private val repository: TransitDataRepository) {
     }
 
     private suspend fun load(routeId: Int): Line? {
-        // the same "{routeId}_{direction}" probe as a line's screen
-        val fresh = repository.areShapesFresh(listOf("${routeId}_0", "${routeId}_1"))
-        var bundle = repository.fetchRouteBundle(routeId, includeShapes = !fresh) ?: return null
-        var coordinates = coordinates(bundle)
-        // the probe guessed wrong: points were skipped but aren't cached either
-        if (fresh && coordinates.values.any { it.isEmpty() }) {
-            bundle = repository.fetchRouteBundle(routeId, includeShapes = true) ?: return null
-            coordinates = coordinates(bundle)
-        }
-        return Line(bundle.trips.associate { it.tripId to it.shapeId }, coordinates)
+        val route = repository.fetchRouteWithShapes(routeId)?.takeUnless { it.shapesFailed } ?: return null
+        return Line(route.bundle.trips.associate { it.tripId to it.shapeId }, route.coordinates)
     }
-
-    private suspend fun coordinates(bundle: RouteBundle) =
-        bundle.shapes.associate { it.shapeId to repository.shapeCoordinates(it) }
 }
