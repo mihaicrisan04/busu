@@ -69,4 +69,7 @@
     <!-- the station's header -->
     <string name="sheet_more">More</string>
     <string name="sheet_on_lock_screen">On your lock screen</string>
+
+    <!-- the unit beside a station row's minutes, "5 min" -->
+    <string name="sheet_minutes_unit_short">min</string>
 </resources>

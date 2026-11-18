@@ -7,6 +7,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.PlainTrip
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
+import com.mihaicrisan.busucluj.data.convex.dto.StopPass
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.model.StationArrivals
 import com.mihaicrisan.busucluj.data.model.StationLine
@@ -106,17 +107,20 @@ internal val previewVehicle = Vehicle(
     routeType = 11,
 )
 
+/** A busy station: live rows with buses after them, an aging bus, and a line with only its timetable. */
 internal val previewLinesFlow: Flow<List<StationLine>?> = flowOf(
     StationLine.merge(
         live = StationArrivals(
             listOf(
                 previewArrival("vehicle-1", 31, "31", 11, "Bulevardul Muncii", 0, 0),
                 previewArrival("vehicle-2", 25, "25", 3, "Cartier Bună Ziua", 4, 2),
-                previewArrival("vehicle-3", 1, "1", 0, "Gara Cluj-Napoca", 11, 6),
+                previewArrival("vehicle-4", 25, "25", 3, "Cartier Bună Ziua", 13, 7, tripOf = "vehicle-2"),
+                previewArrival("vehicle-3", 1, "1", 0, "Gara Cluj-Napoca", 11, 6, positionAgeMinutes = 5),
             ),
             fetchedAt = Instant.now(),
         ),
-        timetable = emptyList(),
+        timetable = listOf(9, 24, 41).map { previewPass(9, "9", 11, "Piața Unirii", it) } +
+            listOf(22, 34).map { previewPass(25, "25", 3, "Cartier Bună Ziua", it, tripOf = "vehicle-2") },
         now = Instant.now(),
     ),
 )
@@ -154,16 +158,35 @@ private fun previewArrival(
     headsign: String,
     etaMinutes: Int,
     stopsAway: Int,
+    tripOf: String = vehicleId,
+    positionAgeMinutes: Long = 0,
 ) = StopArrival(
     vehicleId = vehicleId,
     routeId = routeId,
     routeShortName = shortName,
     routeType = routeType,
-    tripId = "trip-$vehicleId",
+    tripId = "trip-$tripOf",
     headsign = headsign,
     etaMinutes = etaMinutes,
     stopsAway = stopsAway,
-    positionAt = System.currentTimeMillis().toDouble(),
+    positionAt = (System.currentTimeMillis() - positionAgeMinutes * 60_000).toDouble(),
+)
+
+private fun previewPass(
+    routeId: Int,
+    shortName: String,
+    routeType: Int,
+    headsign: String,
+    inMinutes: Int,
+    tripOf: String = "pass-$routeId",
+) = StopPass(
+    routeId = routeId,
+    routeShortName = shortName,
+    routeType = routeType,
+    tripId = "trip-$tripOf",
+    directionId = 0,
+    headsign = headsign,
+    at = (System.currentTimeMillis() + inMinutes * 60_000L).toDouble(),
 )
 
 private fun previewDepartures(startHour: Int, endHour: Int, step: Int): List<String> =

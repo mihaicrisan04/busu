@@ -120,9 +120,9 @@ private fun HideSystemBars() {
 
 /**
  * A station's lines as a departure board, for a phone turned sideways: the
- * station and the clock on top, then one row per line+direction with minutes to
- * the next bus ("~22:58" once its position ages), or the scheduled clock time
- * when none is out. Always dark, big
+ * station and the clock on top, then one row per line+direction in the sheet's
+ * order (starred lines first) with minutes to the next bus ("~22:58" once its
+ * position ages), or the scheduled clock time when none is out. Always dark, big
  * rounded type, nothing else. Keeps its own subscription, re-merged every minute.
  * Twin of iOS `StationBoard`.
  */

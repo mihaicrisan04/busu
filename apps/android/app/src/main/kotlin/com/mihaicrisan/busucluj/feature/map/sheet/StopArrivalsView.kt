@@ -46,6 +46,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,7 +73,8 @@ import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.NoArrivalsStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.station.StationTimes
-import com.mihaicrisan.busucluj.station.laterTime
+import com.mihaicrisan.busucluj.station.laterTimes
+import com.mihaicrisan.busucluj.station.stationTime
 import com.mihaicrisan.busucluj.station.spokenLater
 import kotlinx.coroutines.flow.Flow
 
@@ -169,7 +172,7 @@ internal fun LazyListScope.arrivalsSkeleton(count: Int = 4) {
         SkeletonRow(index, Modifier.animateItem(), fadesIn = false) {
             Column {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = DS.Space.card),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = RowPadding),
                     horizontalArrangement = Arrangement.spacedBy(DS.Space.card),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -180,12 +183,15 @@ internal fun LazyListScope.arrivalsSkeleton(count: Int = 4) {
                         modifier = Modifier.weight(1f),
                         widthFraction = Skeleton.width(index),
                     )
-                    SkeletonText(
-                        lineNumberStyle(20.sp),
-                        height = 14.dp,
-                        width = if (index % 3 == 1) 30.dp else 40.dp,
-                        shape = RoundedCornerShape(5.dp),
-                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        SkeletonText(
+                            nextStyle(scheduled = false),
+                            height = 15.dp,
+                            width = if (index % 3 == 1) 34.dp else 46.dp,
+                            shape = RoundedCornerShape(5.dp),
+                        )
+                        SkeletonText(laterStyle(), height = 8.dp, width = 64.dp)
+                    }
                 }
                 HorizontalDivider(thickness = Dp.Hairline, color = MaterialTheme.colorScheme.outline)
             }
@@ -194,16 +200,29 @@ internal fun LazyListScope.arrivalsSkeleton(count: Int = 4) {
 }
 
 private val NumberColumn = 52.dp
+private val RowPadding = DS.Space.s
+
+/** How a line with nothing but its timetable fades its number and next time. */
+private const val SCHEDULED_ALPHA = 0.5f
+
+@Composable
+private fun nextStyle(scheduled: Boolean): TextStyle =
+    lineNumberStyle(22.sp).copy(fontWeight = if (scheduled) FontWeight.Bold else FontWeight.ExtraBold, fontFeatureSettings = "tnum")
+
+@Composable
+private fun unitStyle(): TextStyle = lineNumberStyle(15.sp).copy(fontWeight = FontWeight.Bold)
+
+@Composable
+private fun laterStyle(): TextStyle =
+    MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
 
 private fun StopArrival.followed(stopId: Int, stopName: String) =
     LiveWatch.Bus(stopId, stopName, vehicleId, routeShortName, routeType, headsign)
 
 /**
  * One line+direction at a station, board-style: the coloured line number and
- * where it's headed, then on the right the next bus big in the line colour with
- * the one after small beneath, minutes while fresh and "~22:58" as it ages, or
- * the next scheduled pass as a grey clock time, "~" unless it's the published
- * departure.
+ * where it's headed, then on the right [StationTimesColumn]. A line with nothing
+ * but its timetable keeps the shape, its number and time paler.
  * A live row moves to its bus; touching and holding it offers to follow that
  * bus, or to stop following it, marked with a bell.
  */
@@ -243,13 +262,14 @@ private fun StationLineRow(
                         Modifier
                     },
                 )
-                .padding(vertical = DS.Space.card),
+                .padding(vertical = RowPadding),
             horizontalArrangement = Arrangement.spacedBy(DS.Space.card),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val scheduled = arrival == null
             LineNumber(
                 shortName = line.routeShortName,
-                color = color,
+                color = if (scheduled) color.copy(alpha = SCHEDULED_ALPHA) else color,
                 size = 26.sp,
                 modifier = Modifier.width(NumberColumn),
             )
@@ -268,29 +288,12 @@ private fun StationLineRow(
                     modifier = Modifier.size(16.dp),
                 )
             }
-            if (arrival != null) {
-                Column(horizontalAlignment = Alignment.End) {
-                    RollingText(stationRowTime(line.time)) {
-                        Text(text = it, color = color, style = lineNumberStyle(20.sp))
-                    }
-                    line.later.firstOrNull()?.let { later ->
-                        RollingText(LocalResources.current.laterTime(later)) {
-                            Text(
-                                text = it,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                            )
-                        }
-                    }
-                }
-            } else {
-                Text(
-                    text = stationRowTime(line.time),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            StationTimesColumn(
+                time = line.time,
+                later = line.later,
+                color = if (scheduled) color.copy(alpha = SCHEDULED_ALPHA) else color,
+                scheduled = scheduled,
+            )
         }
         if (arrival != null) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -313,19 +316,59 @@ private fun StationLineRow(
     }
 }
 
+/**
+ * A row's times: the next bus big in the line colour ("5 min" with a small unit,
+ * "now", "~22:58"), over the two buses after it small and grey as clock times
+ * ("~9:49 · 9:56"). The second line always holds its height, so a row doesn't
+ * jump when its later buses come or go. Twin of iOS `StationTimesColumn`.
+ */
+@Composable
+private fun StationTimesColumn(time: StationTimes.Time, later: List<StationTimes.Later>, color: Color, scheduled: Boolean) {
+    val resources = LocalResources.current
+    Column(horizontalAlignment = Alignment.End) {
+        if (time is StationTimes.Time.Minutes && time.minutes > 0) {
+            Row {
+                RollingNumber(time.minutes, Modifier.alignByBaseline()) {
+                    Text(text = "$it", color = color, style = nextStyle(scheduled))
+                }
+                Text(
+                    text = stringResource(R.string.sheet_minutes_unit_short),
+                    modifier = Modifier.alignByBaseline().padding(start = 2.dp),
+                    color = color,
+                    style = unitStyle(),
+                )
+            }
+        } else {
+            RollingText(resources.stationTime(time)) {
+                Text(text = it, color = color, style = nextStyle(scheduled), maxLines = 1)
+            }
+        }
+        RollingText(resources.laterTimes(later).ifEmpty { " " }) {
+            Text(
+                text = it,
+                style = laterStyle(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 @Composable
 private fun StationLine.accessibilityText(): String {
-    if (arrival == null) {
-        return stringResource(
+    val next = if (arrival == null) {
+        stringResource(
             if (time.isApproximate) R.string.sheet_line_scheduled_approximate_description else R.string.sheet_line_scheduled_description,
             routeShortName,
             headsign,
             StationTimes.clockTime(time.at),
         )
+    } else {
+        stringResource(R.string.sheet_arrival_content_description, routeShortName, headsign, spokenTime(time))
     }
-    val next = stringResource(R.string.sheet_arrival_content_description, routeShortName, headsign, spokenTime(time))
-    val after = later.firstOrNull() ?: return next
-    return next + ", " + stringResource(R.string.sheet_line_then, LocalResources.current.spokenLater(after))
+    if (later.isEmpty()) return next
+    val resources = LocalResources.current
+    return next + ", " + stringResource(R.string.sheet_line_then, later.joinToString(", ") { resources.spokenLater(it) })
 }
 
 /** A live bus as TalkBack says it: "6 minutes" while fresh, "at about 22:58" once it ages. */

@@ -17,6 +17,9 @@ fun Resources.stationTime(time: StationTimes.Time): String = when (time) {
 fun Resources.laterTime(later: StationTimes.Later): String =
     if (later.approximate) getString(R.string.station_approximate_time, StationTimes.clockTime(later.at)) else StationTimes.clockTime(later.at)
 
+/** A row's buses after its next one as a line: "~22:58 · 23:05", empty when there are none. */
+fun Resources.laterTimes(later: List<StationTimes.Later>): String = later.joinToString(" · ") { laterTime(it) }
+
 /** What TalkBack reads for a later bus: "at about 22:58", or "22:58". */
 fun Resources.spokenLater(later: StationTimes.Later): String =
     if (later.approximate) getString(R.string.sheet_at_about, StationTimes.clockTime(later.at)) else StationTimes.clockTime(later.at)
