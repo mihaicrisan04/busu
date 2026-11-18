@@ -286,7 +286,7 @@ private fun NameAndWalk(name: String, descriptions: List<String>) {
     ) { measurables, constraints ->
         val gap = DS.Space.s.roundToPx()
         val loose = constraints.copy(minWidth = 0)
-        val options = measurables.drop(1).map { it.measure(Constraints()) }
+        val options = measurables.drop(1).map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
         val nameWidth = measurables[0].maxIntrinsicWidth(Constraints.Infinity)
         val walk = options.firstOrNull { nameWidth + gap + it.width <= constraints.maxWidth } ?: options.lastOrNull()
         val walkSpace = walk?.let { it.width + gap } ?: 0
