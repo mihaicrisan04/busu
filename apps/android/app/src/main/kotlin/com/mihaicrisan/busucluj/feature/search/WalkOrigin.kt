@@ -1,9 +1,7 @@
 package com.mihaicrisan.busucluj.feature.search
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
@@ -19,6 +17,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.location.hasLocationPermission
 import com.mihaicrisan.busucluj.map.isInCluj
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -72,9 +71,6 @@ private fun Context.locationFixes(): Flow<Coordinate>? {
         awaitClose { LocationManagerCompat.removeUpdates(manager, listener) }
     }
 }
-
-private fun Context.hasLocationPermission() = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-    .any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
 
 private val Location.coordinate get() = Coordinate(latitude, longitude)
 

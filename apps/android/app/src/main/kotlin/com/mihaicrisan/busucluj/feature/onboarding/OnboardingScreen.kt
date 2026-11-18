@@ -1,8 +1,5 @@
 package com.mihaicrisan.busucluj.feature.onboarding
 
-import android.Manifest
-import android.content.Context
-import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
@@ -43,22 +40,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.PrimaryButton
+import com.mihaicrisan.busucluj.location.LocationPermissions
+import com.mihaicrisan.busucluj.location.hasLocationPermission
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.launch
 
 private const val PAGE_COUNT = 4
-
-private val LocationPermissions = arrayOf(
-    Manifest.permission.ACCESS_FINE_LOCATION,
-    Manifest.permission.ACCESS_COARSE_LOCATION,
-)
 
 /**
  * First run: the app identity, the live map, schedules and favourites, then a
@@ -216,10 +209,6 @@ private fun SecondaryAction(label: String, visible: Boolean, onClick: () -> Unit
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-}
-
-private fun Context.hasLocationPermission() = LocationPermissions.any {
-    ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
 }
 
 @PreviewLightDark

@@ -1,7 +1,5 @@
 package com.mihaicrisan.busucluj.feature.map
 
-import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -30,7 +28,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,6 +39,8 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.feature.schedules.transitMode
 import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.MapStatusSlot
+import com.mihaicrisan.busucluj.location.LocationPermissions
+import com.mihaicrisan.busucluj.location.hasLocationPermission
 import com.mihaicrisan.busucluj.map.CompassOrnamentClearance
 import com.mihaicrisan.busucluj.map.CompassOrnamentSize
 import com.mihaicrisan.busucluj.map.LocationTracking
@@ -49,11 +48,6 @@ import com.mihaicrisan.busucluj.map.MapIcons
 import com.mihaicrisan.busucluj.map.MapboxTransitMap
 import com.mihaicrisan.busucluj.map.VehiclePinStyle
 import com.mihaicrisan.busucluj.map.next
-
-private val LocationPermissions = arrayOf(
-    Manifest.permission.ACCESS_FINE_LOCATION,
-    Manifest.permission.ACCESS_COARSE_LOCATION,
-)
 
 /**
  * The map tab: a full-bleed live map with the location and settings controls
@@ -177,8 +171,5 @@ private fun MapControl(
         Icon(imageVector = icon, contentDescription = label, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
-
-private fun android.content.Context.hasLocationPermission() =
-    LocationPermissions.any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
 
 private val MapControlSize = 44.dp
