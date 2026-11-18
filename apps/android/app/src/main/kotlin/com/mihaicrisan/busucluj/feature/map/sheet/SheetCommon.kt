@@ -13,16 +13,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -263,12 +262,16 @@ private val HeaderInset = SheetCornerRadius - 24.dp
  */
 internal val CompactHeaderHeight = HeaderInset + 48.dp + DS.Space.s
 
+/** Below this much rise off a header-only peek, a sheet's header keeps its compact form. */
+internal val CompactRise = 48.dp
+
 /**
- * The sheets' pinned header: optional [leading] · [title] · [actions] · close. On a one-line
- * title all three share one centre line; when the title wraps the close button
- * stays in the corner. A hairline fades in underneath once the content has
- * scrolled under it. [compact] is the header as the whole peek: a fixed
- * [CompactHeaderHeight], and the title is expected to keep to one line.
+ * The sheets' pinned header: back (on a screen pushed onto another) · optional
+ * [leading] · [title] · [actions] · close. On a one-line title all of them share
+ * one centre line; when the title wraps the buttons stay in the corner. A
+ * hairline fades in underneath once the content has scrolled under it.
+ * [compact] is the header as the whole peek: a fixed [CompactHeaderHeight], and
+ * the title is expected to keep to one line.
  */
 @Composable
 internal fun SheetHeader(
@@ -276,27 +279,39 @@ internal fun SheetHeader(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    onBack: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     title: @Composable RowScope.() -> Unit,
 ) {
     val hairline by animateFloatAsState(if (scrolled && !compact) 1f else 0f, tween(150), label = "hairline")
+    val buttonAlignment = if (compact) Alignment.CenterVertically else Alignment.Top
     Column(modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (compact) Modifier.height(CompactHeaderHeight) else Modifier)
+                // the back arrow's touch box brings its glyph in line with the content's inset
+                .padding(start = if (onBack != null) DS.Space.xs else DS.Space.l)
                 .padding(end = HeaderInset, top = HeaderInset, bottom = DS.Space.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(DS.Space.m),
         ) {
-            if (leading != null) leading() else Spacer(Modifier.width(DS.Space.xs))
+            if (onBack != null) {
+                IconButton(onClick = onBack, modifier = Modifier.align(buttonAlignment)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_sheet_arrow_back),
+                        contentDescription = stringResource(R.string.sheet_back),
+                    )
+                }
+            }
+            leading?.invoke()
             title()
             actions()
             CircleButton(
                 onClick = onClose,
                 contentDescription = stringResource(R.string.sheet_close),
-                modifier = Modifier.align(if (compact) Alignment.CenterVertically else Alignment.Top),
+                modifier = Modifier.align(buttonAlignment),
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_sheet_close),

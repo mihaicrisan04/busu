@@ -170,6 +170,7 @@ fun SchedulesScreen(
                     onSelectRoute = { routeId ->
                         repository.route(routeId)?.let { stack = stack + LineEntry(it, 0) }
                     },
+                    onSelectStop = { onOpenStation(FavoriteStation(it.stopId, it.stopName)) },
                     onClose = { stack = stack.dropLast(1) },
                     onShowMap = { onShowMap(entry.route) },
                 )

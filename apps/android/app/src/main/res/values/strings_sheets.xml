@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sheet_close">Close</string>
-    <string name="sheet_back_to_line">Back to the line</string>
+    <string name="sheet_back">Back</string>
     <string name="sheet_add_favourite">Add favourite</string>
     <string name="sheet_remove_favourite">Remove favourite</string>
     <string name="sheet_route_to">to</string>
@@ -65,4 +65,8 @@
         <item quantity="other">%1$d minutes</item>
     </plurals>
     <string name="sheet_no_buses_message">Buses show up here as they head this way.</string>
+
+    <!-- the station's header -->
+    <string name="sheet_more">More</string>
+    <string name="sheet_on_lock_screen">On your lock screen</string>
 </resources>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sheet_close">Închide</string>
-    <string name="sheet_back_to_line">Înapoi la linie</string>
+    <string name="sheet_back">Înapoi</string>
     <string name="sheet_add_favourite">Adaugă la favorite</string>
     <string name="sheet_remove_favourite">Elimină de la favorite</string>
     <string name="sheet_route_to">spre</string>
@@ -66,4 +66,8 @@
         <item quantity="other">%1$d de minute</item>
     </plurals>
     <string name="sheet_no_buses_message">Autobuzele apar aici când vin spre stație.</string>
+
+    <!-- the station's header -->
+    <string name="sheet_more">Mai multe</string>
+    <string name="sheet_on_lock_screen">Pe ecranul de blocare</string>
 </resources>

@@ -121,9 +121,8 @@ fun rememberLineDetailState(
 /**
  * Full-screen line detail for the schedules tab — the same [RouteSheet] a bus tap
  * raises on the map, presented from [RoutePresentation.Schedules] so it can
- * offer a way to the map. Opens on the direction the schedules row was showing. There is
- * no map here, so a tapped approaching bus drills into its own line instead of
- * moving the camera.
+ * offer a way to the map. Opens on the direction the schedules row was showing.
+ * A tapped stop goes to [onSelectStop].
  */
 @Composable
 fun LineDetailScreen(
@@ -133,6 +132,7 @@ fun LineDetailScreen(
     isFavorite: Boolean,
     onToggleFavorite: (shapeId: String?) -> Unit,
     onSelectRoute: (Int) -> Unit,
+    onSelectStop: (PlainStopWithTime) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     onShowMap: (() -> Unit)? = null,
@@ -150,12 +150,10 @@ fun LineDetailScreen(
         isLoading = state.isLoading,
         isFavorite = isFavorite,
         initialDirection = initialDirection,
-        linesFor = repository::stationLines,
         onToggleFavorite = { onToggleFavorite(state.bundle?.activeTrip?.shapeId) },
         onClose = onClose,
         onSelectConnectingRoute = onSelectRoute,
-        onFocusStop = {},
-        onSelectArrival = { onSelectRoute(it.routeId) },
+        onSelectStop = onSelectStop,
         onDirectionChange = {},
         onShowMap = onShowMap,
         // RouteSheet paints no background of its own (on the map it sits in a

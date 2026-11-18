@@ -153,6 +153,10 @@ data class MapUiState(
         }
 }
 
+/** Where the sheet goes for a new screen on top. A sheet rising from closed
+ *  is already there as it slides in: it doesn't also grow from where it last rested. */
+data class SheetOpenRequest(val anchor: SheetAnchor, val animated: Boolean)
+
 /** Zoom the map settles at when centring on something, in degrees of latitude. */
 private const val CENTER_SPAN = 0.01
 
@@ -175,14 +179,15 @@ class MapViewModel(
 
     /** Where the sheet goes when a new screen tops the path: an event, so the
      *  sheet moves even when it already rests at that anchor's last report. */
-    private val _sheetOpenRequests = Channel<SheetAnchor>(Channel.CONFLATED)
-    val sheetOpenRequests: Flow<SheetAnchor> = _sheetOpenRequests.receiveAsFlow()
+    private val _sheetOpenRequests = Channel<SheetOpenRequest>(Channel.CONFLATED)
+    val sheetOpenRequests: Flow<SheetOpenRequest> = _sheetOpenRequests.receiveAsFlow()
 
     /** The anchor the sheet was last sent to or settled at. */
     var sheetAnchor = SheetAnchor.Half
         private set
 
     private var linePeekHeight = RouteSheetPeekHeight
+    private var stationPeekHeight = StationPeekHeight
     private var peeksAsPill = false
     private val _peekHeight = MutableStateFlow(linePeekHeight)
 
@@ -224,18 +229,7 @@ class MapViewModel(
         MapVehicleFilter(override.hidesVehicles, state.path, state.stationVehicleIds)(all)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), emptyList())
 
-    /** Live row for the tapped vehicle: keeps speed fresh, and disappears
-     *  gracefully if the bus goes out of service mid-selection. */
-    val selectedVehicle: StateFlow<Vehicle?> = combine(repository.vehicles, _state) { all, state ->
-        val id = state.selection?.tappedVehicleId ?: return@combine null
-        all.firstOrNull { it.id == id }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), null)
-
     val stations: StateFlow<List<PlainStop>> = repository.allStops
-
-    val selectedRoute: StateFlow<LocalRoute?> = combine(repository.routeMap, _state) { routes, state ->
-        state.selection?.let { routes[it.routeId] }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), null)
 
     init {
         viewModelScope.launch { repository.recoveryToken.drop(1).collect { retryFailedLoads() } }
@@ -337,7 +331,7 @@ class MapViewModel(
         if (top != null) {
             peeksAsPill = top is MapDestination.Station
             updatePeekHeight()
-            if (!isPop && !isSameScreen(top, old.lastOrNull())) openAt(SheetAnchor.Half)
+            if (!isPop && !isSameScreen(top, old.lastOrNull())) openAt(SheetAnchor.Half, animated = old.isNotEmpty())
         }
 
         val line = top?.line
@@ -376,13 +370,13 @@ class MapViewModel(
         }
     }
 
-    private fun openAt(anchor: SheetAnchor) {
+    private fun openAt(anchor: SheetAnchor, animated: Boolean) {
         sheetAnchor = anchor
-        _sheetOpenRequests.trySend(anchor)
+        _sheetOpenRequests.trySend(SheetOpenRequest(anchor, animated))
     }
 
     private fun updatePeekHeight() {
-        _peekHeight.value = if (peeksAsPill) StationPeekHeight else linePeekHeight
+        _peekHeight.value = if (peeksAsPill) stationPeekHeight else linePeekHeight
     }
 
     // sheet and camera
@@ -402,6 +396,13 @@ class MapViewModel(
         linePeekHeight = height
         updatePeekHeight()
         if (sheetCoverage != before && _state.value.selection != null) reframeCurrentFocus()
+    }
+
+    /** A station's pill, with the system bar it sits on. */
+    fun stationPeekHeightChanged(height: Dp) {
+        if (height == stationPeekHeight) return
+        stationPeekHeight = height
+        updatePeekHeight()
     }
 
     fun mapHeightChanged(heightDp: Float) {
@@ -435,7 +436,8 @@ class MapViewModel(
     /** Centre/fit the top line for the visible strip: the tapped bus, else the
      *  whole route. */
     private fun reframeCurrentFocus() {
-        val vehicle = selectedVehicle.value
+        val vehicleId = _state.value.selection?.tappedVehicleId
+        val vehicle = vehicleId?.let { id -> repository.vehicles.value.firstOrNull { it.id == id } }
         if (vehicle != null) center(vehicle.coordinate) else fitToActiveShape(_state.value.details.shapes)
     }
 

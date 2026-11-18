@@ -78,6 +78,7 @@ import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.local.toFavorite
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.convex.dto.toStop
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStationsStore
 import com.mihaicrisan.busucluj.design.SegmentedPills
 import com.mihaicrisan.busucluj.design.Busu
@@ -242,6 +243,7 @@ fun SearchScreen(
                         }
                     },
                     onSelectRoute = onSelectLine,
+                    onSelectStop = { onOpenStation(it.toStop()) },
                     onClose = { stack = stack.dropLast(1) },
                     onShowMap = { onShowMap(route) },
                 )

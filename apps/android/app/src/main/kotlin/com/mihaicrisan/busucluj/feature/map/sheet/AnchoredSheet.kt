@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -82,6 +83,10 @@ class AnchoredSheetState internal constructor(initialAnchor: SheetAnchor) : Shee
 
     suspend fun moveTo(anchor: SheetAnchor) {
         draggable.animateTo(anchor)
+    }
+
+    suspend fun snapTo(anchor: SheetAnchor) {
+        draggable.snapTo(anchor)
     }
 }
 
@@ -302,12 +307,10 @@ private fun AnchoredSheetPreview() {
                     isLoading = false,
                     isFavorite = false,
                     initialDirection = 0,
-                    linesFor = { previewLinesFlow },
                     onToggleFavorite = {},
                     onClose = {},
                     onSelectConnectingRoute = {},
-                    onFocusStop = {},
-                    onSelectArrival = {},
+                    onSelectStop = {},
                     onDirectionChange = {},
                 )
             }
