@@ -161,9 +161,12 @@ private fun ReportTopStationLines(
     stationLines: Map<Int, State<List<StationLine>?>>,
     viewModel: MapViewModel,
 ) {
+    // collected while a line is on top too, and unknown until read: coming back to the
+    // station must not report "off" for a frame and drop its lines
+    val linesOnMap by rememberUserSettings().stationLinesOnMap.collectAsStateWithLifecycle<Boolean?>(null)
     val top = path.lastOrNull()?.station ?: return
-    val linesOnMap by rememberUserSettings().stationLinesOnMap.collectAsStateWithLifecycle(false)
-    val keys = stationLines[top.stopId]?.value?.let { if (linesOnMap) it.routeKeys() else emptySet() }
+    val on = linesOnMap ?: return
+    val keys = stationLines[top.stopId]?.value?.let { if (on) it.routeKeys() else emptySet() }
     LaunchedEffect(top.stopId, keys) { keys?.let { viewModel.stationLinesChanged(top.stopId, it) } }
 }
 
