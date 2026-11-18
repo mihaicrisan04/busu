@@ -192,8 +192,8 @@ private const val STATION_ROUTE_WIDTH = 3.0
 private const val STATION_ROUTE_STRENGTH = 0.3f
 
 /** The classic styles' land, which a station's lines are pre-mixed over. */
-private val MapLandLight = Color(0xFFF2F3F0)
-private val MapLandDark = Color(0xFF202124)
+private val MapLandLight = Color(0xFFF7F7F7)
+private val MapLandDark = Color(0xFF292929)
 
 /**
  * An open station's lines, thin and pale, one layer per mode under everything
