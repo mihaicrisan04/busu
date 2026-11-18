@@ -35,11 +35,13 @@ import com.mihaicrisan.busucluj.data.convex.dto.toStop
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.model.StationLine
+import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.feature.map.MapDestination
 import com.mihaicrisan.busucluj.feature.map.MapViewModel
 import com.mihaicrisan.busucluj.feature.map.RouteSelection
+import com.mihaicrisan.busucluj.feature.map.routeKeys
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.launch
@@ -81,6 +83,7 @@ internal fun MapSheet(
     val starredLines by remember(lines) { lines.observeAll() }.collectAsStateWithLifecycle(emptyList())
     val starredStations by graph.favoriteStations.stations.collectAsStateWithLifecycle(emptyList())
     val stationLines = rememberStationLines(path, graph.repository::stationLines)
+    ReportTopStationLines(path, stationLines, viewModel)
 
     AnchoredSheet(state = state, peekHeight = peekHeight, modifier = modifier) {
         AnimatedContent(
@@ -147,6 +150,21 @@ private fun rememberStationLines(
             lines
         }
     }
+}
+
+/** The station on top tells the map which lines to draw faintly under it, none
+ *  while Settings has them off. A covered station, or one in the background,
+ *  has nothing new to say. */
+@Composable
+private fun ReportTopStationLines(
+    path: List<MapDestination>,
+    stationLines: Map<Int, State<List<StationLine>?>>,
+    viewModel: MapViewModel,
+) {
+    val top = path.lastOrNull()?.station ?: return
+    val linesOnMap by rememberUserSettings().stationLinesOnMap.collectAsStateWithLifecycle(false)
+    val keys = stationLines[top.stopId]?.value?.let { if (linesOnMap) it.routeKeys() else emptySet() }
+    LaunchedEffect(top.stopId, keys) { keys?.let { viewModel.stationLinesChanged(top.stopId, it) } }
 }
 
 /** A screen's key: the same screen at another depth is another screen, with its own saved state. */

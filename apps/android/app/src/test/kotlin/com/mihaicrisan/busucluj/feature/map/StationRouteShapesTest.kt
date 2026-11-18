@@ -8,16 +8,15 @@ import com.mihaicrisan.busucluj.data.FakeBackend
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.local.ShapeCacheMetadata
 import com.mihaicrisan.busucluj.data.localRoute
+import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.data.routeJson
 import com.mihaicrisan.busucluj.data.tripShapeJson
-import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.LineViewOrigin
+import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.StopViewOrigin
 import dev.convex.android.ClientException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -29,6 +28,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
 
 /** An open station's lines, drawn on the map: each line's trips and polylines
  *  load once a launch, the polylines from the shape cache while fresh there. */
@@ -116,61 +116,42 @@ class StationRouteShapesTest {
         assertEquals(3, routes.single().coordinates.size)
     }
 
-    private fun passJson(trip: String, routeType: Int) =
-        """{"routeId":${trip.substringBefore('_')}.0,"routeShortName":"x","routeType":$routeType.0,"tripId":"$trip",""" +
-            """"directionId":${trip.substringAfter('_')}.0,"headsign":"H","at":${System.currentTimeMillis() + 10 * 60_000}.0}"""
-
-    @Test
-    fun `a station's route keys are its rows' lines while the setting is on, and nothing is read while it's off`() = runTest {
-        val backend = backend()
-        backend.ffi.onSubscribe = { _, _, subscriber -> subscriber.onUpdate("[]") }
-        backend.ffi.action("actions:getStopTimetable") { "[${passJson("35_0", 11)},${passJson("9_1", 3)}]" }
-        val shown = MutableStateFlow(false)
-        var keys: Set<StationRouteKey>? = null
-        val collector = launch { backend.repository.stationRouteKeys(42, shown).collect { keys = it } }
-        runCurrent()
-        assertEquals(emptySet<StationRouteKey>(), keys)
-        assertEquals(0, backend.ffi.subscribes)
-        assertEquals(0, backend.ffi.calls("actions:getStopTimetable"))
-
-        shown.value = true
-        runCurrent()
-        assertEquals(setOf(key(35, "35_0", routeType = 11), key(9, "9_1")), keys)
-
-        shown.value = false
-        runCurrent()
-        assertEquals(emptySet<StationRouteKey>(), keys)
-        assertEquals(0, backend.ffi.openSubscriptions)
-        collector.cancel()
-    }
-
     private val station = PlainStop(id = "", stopId = 7, stopName = "Memorandumului", stopLat = 46.77, stopLon = 23.58)
+    private val otherStation = PlainStop(id = "", stopId = 9, stopName = "Piața Unirii", stopLat = 46.769, stopLon = 23.59)
 
-    @Test
-    fun `an open station draws its lines while the setting is on and closing takes them away`() = runTest {
-        val backend = backend()
+    private suspend fun map(backend: FakeBackend): MapViewModel {
         backend.routeDao.upsert(listOf(localRoute(25)))
         backend.repository.recover()
-        val shown = MutableStateFlow(false)
-        val map = ViewModelProvider(
+        return ViewModelProvider(
             store,
-            viewModelFactory {
-                initializer {
-                    MapViewModel(
-                        repository = backend.repository,
-                        stationVehicles = { MutableStateFlow(null) },
-                        stationRouteKeys = { shown.map { on -> if (on) setOf(key(25, "25_0"), key(25, "25_1")) else emptySet() } },
-                    )
-                }
-            },
+            viewModelFactory { initializer { MapViewModel(repository = backend.repository, stationVehicles = { MutableStateFlow(null) }) } },
         )[MapViewModel::class.java]
+    }
+
+    @Test
+    fun `a station's route keys are the lines and directions its rows run`() {
+        fun line(routeId: Int, tripId: String, routeType: Int) = StationLine(
+            tripId = tripId,
+            routeId = routeId,
+            routeShortName = "$routeId",
+            routeType = routeType,
+            headsign = "H",
+            arrival = null,
+            time = StationTimes.Time.Scheduled(Instant.EPOCH, exact = true),
+            later = emptyList(),
+            minutesAway = 0,
+        )
+        val lines = listOf(line(35, "35_0", 11), line(9, "9_1", 3), line(9, "9_1", 3))
+        assertEquals(setOf(key(35, "35_0", routeType = 11), key(9, "9_1")), lines.routeKeys())
+    }
+
+    @Test
+    fun `the top station draws its lines, a line over it hides them and closing takes them away`() = runTest {
+        val map = map(backend())
         val drawn = { map.state.value.shownStationRoutes.map { it.shapeId } }
 
         map.openStation(station, StopViewOrigin.Search)
-        runCurrent()
-        assertEquals(emptyList<String>(), drawn())
-
-        shown.value = true
+        map.stationLinesChanged(7, setOf(key(25, "25_0"), key(25, "25_1")))
         runCurrent()
         assertEquals(listOf("25_0", "25_1"), drawn())
 
@@ -181,12 +162,40 @@ class StationRouteShapesTest {
         runCurrent()
         assertEquals(listOf("25_0", "25_1"), drawn())
 
-        shown.value = false
+        map.stationLinesChanged(7, emptySet())
         runCurrent()
-        assertEquals(emptyList<String>(), drawn())
+        assertEquals("Settings turned them off", emptyList<String>(), drawn())
 
-        shown.value = true
+        map.stationLinesChanged(7, setOf(key(25, "25_0")))
         runCurrent()
+        map.close()
+        runCurrent()
+        assertTrue(map.state.value.stationRoutes.isEmpty())
+    }
+
+    @Test
+    fun `a covered station loads nothing for the map`() = runTest {
+        val backend = backend()
+        val map = map(backend)
+        map.openStation(station, StopViewOrigin.Search)
+        map.pushStation(otherStation)
+        runCurrent()
+
+        map.stationLinesChanged(7, setOf(key(25, "25_0")))
+        runCurrent()
+        assertTrue(backend.bundleCalls().isEmpty())
+        assertTrue(map.state.value.stationRoutes.isEmpty())
+
+        map.stationLinesChanged(9, setOf(key(25, "25_1")))
+        runCurrent()
+        assertEquals(listOf("25_1"), map.state.value.shownStationRoutes.map { it.shapeId })
+    }
+
+    @Test
+    fun `a load that lands after its station closed draws nothing`() = runTest {
+        val map = map(backend())
+        map.openStation(station, StopViewOrigin.Search)
+        map.stationLinesChanged(7, setOf(key(25, "25_0")))
         map.close()
         runCurrent()
         assertTrue(map.state.value.stationRoutes.isEmpty())

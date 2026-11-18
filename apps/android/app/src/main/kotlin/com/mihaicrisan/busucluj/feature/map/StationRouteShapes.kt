@@ -4,16 +4,9 @@ import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.data.model.StationLine
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 
 /** A line stopping at a station: its trip says which way it goes through. */
 data class StationRouteKey(val routeId: Int, val tripId: String, val routeType: Int)
@@ -21,19 +14,8 @@ data class StationRouteKey(val routeId: Int, val tripId: String, val routeType: 
 /** One direction of a line through a station, drawn faintly on the map. */
 data class StationRoute(val shapeId: String, val routeType: Int, val coordinates: List<Coordinate>)
 
-/** The lines a station's rows show, as the keys of their routes, while [shown]
- *  (Settings' "Lines on the map"); none, and nothing read, while it's off. */
-@OptIn(ExperimentalCoroutinesApi::class)
-fun TransitDataRepository.stationRouteKeys(stopId: Int, shown: Flow<Boolean>): Flow<Set<StationRouteKey>> =
-    shown.distinctUntilChanged().flatMapLatest { on ->
-        if (on) {
-            stationLines(stopId).filterNotNull().map { lines -> lines.mapTo(HashSet(), StationLine::routeKey) }
-        } else {
-            flowOf(emptySet())
-        }
-    }.distinctUntilChanged()
-
-private val StationLine.routeKey get() = StationRouteKey(routeId, tripId, routeType)
+/** The routes a station's rows run, for the map to draw. */
+fun List<StationLine>.routeKeys(): Set<StationRouteKey> = mapTo(HashSet()) { StationRouteKey(it.routeId, it.tripId, it.routeType) }
 
 /**
  * The routes of a station's lines. Each line's trips and polylines load once a

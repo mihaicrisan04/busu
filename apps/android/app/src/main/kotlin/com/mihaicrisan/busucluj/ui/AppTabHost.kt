@@ -57,13 +57,11 @@ import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
-import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.devtools.WhatsNewDebug
 import com.mihaicrisan.busucluj.feature.map.MapScreen
 import com.mihaicrisan.busucluj.feature.map.MapViewModel
-import com.mihaicrisan.busucluj.feature.map.stationRouteKeys
 import com.mihaicrisan.busucluj.feature.map.sheet.AnchoredSheetState
 import com.mihaicrisan.busucluj.feature.map.sheet.MapSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.rememberAnchoredSheetState
@@ -96,14 +94,12 @@ fun AppTabHost(
 ) {
     var tab by rememberSaveable { mutableStateOf(AppTab.Map) }
     val favorites = remember(graph) { graph.database.favoriteRouteDao() }
-    val settings = rememberUserSettings()
     val mapViewModel: MapViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
                 MapViewModel(
                     repository = graph.repository,
                     stationVehicles = graph.repository::stationVehicleIds,
-                    stationRouteKeys = { stopId -> graph.repository.stationRouteKeys(stopId, settings.stationLinesOnMap) },
                 )
             }
         },

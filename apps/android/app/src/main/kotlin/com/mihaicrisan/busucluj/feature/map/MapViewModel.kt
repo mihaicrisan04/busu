@@ -33,11 +33,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -172,8 +170,6 @@ class MapViewModel(
     private val repository: TransitDataRepository,
     /** The live buses heading to a station, null until its feed first answers. */
     private val stationVehicles: (stopId: Int) -> Flow<Set<String>?>,
-    /** The lines a station's rows show, or none while Settings has them off the map. */
-    private val stationRouteKeys: (stopId: Int) -> Flow<Set<StationRouteKey>> = { emptyFlow() },
     private val track: (AnalyticsEvent) -> Unit = Telemetry::track,
 ) : ViewModel() {
 
@@ -219,8 +215,11 @@ class MapViewModel(
 
     private data class LeftCamera(val screen: MapDestination, val region: MapRegion)
 
-    /** One live-bus and lines feed per station in the path. */
+    /** One live-bus feed per station in the path. */
     private val stationFeeds = mutableMapOf<Int, Job>()
+
+    /** The routes of a station's lines, loading for the map. */
+    private val stationRouteLoads = mutableMapOf<Int, Job>()
 
     private val routeShapes = StationRouteShapes(repository)
 
@@ -373,25 +372,41 @@ class MapViewModel(
         }
     }
 
-    /** Each station in the path follows its live buses and its lines' routes until it leaves the path. */
+    /** Each station in the path follows its live buses until it leaves the path, taking its routes with it. */
     private fun followStations(open: Set<Int>) {
+        stationRouteLoads.keys.filter { it !in open }.forEach { stationRouteLoads.remove(it)?.cancel() }
         stationFeeds.keys.filter { it !in open }.forEach { stationFeeds.remove(it)?.cancel() }
         open.filter { it !in stationFeeds }.forEach { stopId ->
             val feed = viewModelScope.launch {
-                launch {
-                    stationVehicles(stopId).filterNotNull().distinctUntilChanged()
-                        // the feed reports its own failures; the map keeps the last buses it had
-                        .catch { }
-                        .collect { ids -> _state.update { it.copy(stationVehicleIds = it.stationVehicleIds + (stopId to ids)) } }
-                }
-                stationRouteKeys(stopId).catch { }.collectLatest { keys ->
-                    val routes = if (keys.isEmpty()) emptyList() else routeShapes.routes(keys)
-                    _state.update { it.copy(stationRoutes = it.stationRoutes + (stopId to routes)) }
-                }
+                stationVehicles(stopId).filterNotNull().distinctUntilChanged()
+                    // the feed reports its own failures; the map keeps the last buses it had
+                    .catch { }
+                    .collect { ids -> _state.update { it.copy(stationVehicleIds = it.stationVehicleIds + (stopId to ids)) } }
             }
             // a feed that ended starts again the next time the path changes
             feed.invokeOnCompletion { if (stationFeeds[stopId] === feed) stationFeeds.remove(stopId) }
             stationFeeds[stopId] = feed
+        }
+    }
+
+    /**
+     * The station on top has new lines: the routes the map draws faintly under
+     * it, or none while Settings has them off. Only the top station asks, so a
+     * covered one keeps what it had and loads nothing more.
+     */
+    fun stationLinesChanged(stopId: Int, keys: Set<StationRouteKey>) {
+        if (_state.value.selectedStopId != stopId) return
+        stationRouteLoads.remove(stopId)?.cancel()
+        if (keys.isEmpty()) {
+            _state.update { it.copy(stationRoutes = it.stationRoutes - stopId) }
+            return
+        }
+        stationRouteLoads[stopId] = viewModelScope.launch {
+            val routes = routeShapes.routes(keys)
+            _state.update { current ->
+                val isOpen = current.path.any { it.station?.stopId == stopId }
+                if (isOpen) current.copy(stationRoutes = current.stationRoutes + (stopId to routes)) else current
+            }
         }
     }
 
