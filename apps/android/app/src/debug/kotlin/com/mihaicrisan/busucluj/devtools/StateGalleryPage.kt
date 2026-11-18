@@ -30,6 +30,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,6 +91,7 @@ import com.mihaicrisan.busucluj.widget.StationSample
 import com.mihaicrisan.busucluj.widget.StationView
 import com.mihaicrisan.busucluj.widget.widgetTap
 import java.time.Instant
+import kotlinx.coroutines.delay
 import java.util.Locale
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
@@ -394,12 +396,17 @@ private fun sampleStationRows(now: Instant): List<StationTimes.Row> {
     )
 }
 
-/** The station widget drawn by its own Glance code, as the launcher shows it. */
+/** The station widget drawn by its own Glance code, as the launcher shows it, redrawn each minute as the widget is. */
 @Composable
 private fun StationWidgetSample(size: DpSize, station: String? = StationSample.NAME, hasRows: Boolean = true) {
     val context = LocalContext.current
-    val now = remember { Instant.now() }
-    val rows = remember(hasRows) { if (hasRows) sampleStationRows(now) else emptyList() }
+    val now by produceState(Instant.now()) {
+        while (true) {
+            delay(60_000 - System.currentTimeMillis() % 60_000)
+            value = Instant.now()
+        }
+    }
+    val rows = remember(hasRows, now) { if (hasRows) sampleStationRows(now) else emptyList() }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         GlancePreview(size, key = Triple(station, rows, now), modifier = Modifier.clip(RoundedCornerShape(22.dp))) {
             StationView(station, rows, now, widgetTap(context, AppWidgetManager.INVALID_APPWIDGET_ID, setup = false))

@@ -18,14 +18,15 @@ import com.mihaicrisan.busucluj.design.Busu
 
 /**
  * Glance [content] rendered by the widget's own code, as the launcher would
- * show it at [size], in the app's theme. It renders again when [key] changes.
+ * show it at [size], in the app's theme and the context's language. It renders
+ * again when [key] or either of those changes.
  */
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 @Composable
 fun GlancePreview(size: DpSize, key: Any?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val dark = Busu.colors.isDark
-    val views by produceState<RemoteViews?>(null, key, size, dark) {
+    val views by produceState<RemoteViews?>(null, key, size, dark, context) {
         value = GlanceRemoteViews().compose(context.withNightMode(dark), size) { content() }.remoteViews
     }
     views?.let { remote ->
