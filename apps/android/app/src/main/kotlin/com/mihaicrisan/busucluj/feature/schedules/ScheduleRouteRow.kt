@@ -34,7 +34,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -264,24 +263,16 @@ private fun SkeletonPage(index: Int, modifier: Modifier = Modifier, number: @Com
 /**
  * The board's big countdown: the minutes, with their unit beneath under an hour,
  * rolling as they change; a dash and "no more today" when [minutes] is null.
- * [approximate] minutes read "~12" and "about 12 minutes".
  */
 @Composable
 internal fun BoardCountdown(
     minutes: Int?,
     color: Color,
     modifier: Modifier = Modifier,
-    approximate: Boolean = false,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val resources = LocalResources.current
-    val spoken = if (approximate && minutes != null) {
-        stringResource(R.string.sheet_approximately, pluralStringResource(R.plurals.sheet_minutes_accessibility, minutes, minutes))
-    } else {
-        null
-    }
     Column(
-        modifier.then(if (spoken != null) Modifier.clearAndSetSemantics { contentDescription = spoken } else Modifier),
+        modifier,
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy((-2).dp),
     ) {
@@ -289,9 +280,7 @@ internal fun BoardCountdown(
             value = minutes,
             style = CountdownValueStyle,
             color = if (minutes == null) muted else color,
-            format = { value ->
-                if (approximate && value != null) resources.getString(R.string.station_approximate_time, countdownValue(value)) else countdownValue(value)
-            },
+            format = ::countdownValue,
         )
         val unit = when {
             minutes == null -> stringResource(R.string.schedules_no_more_today)

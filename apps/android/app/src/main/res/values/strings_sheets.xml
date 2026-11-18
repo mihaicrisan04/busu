@@ -56,7 +56,6 @@
     <string name="sheet_line_then">then %1$s</string>
     <string name="sheet_line_scheduled_description">Line %1$s to %2$s, scheduled at %3$s</string>
     <string name="sheet_line_scheduled_approximate_description">Line %1$s to %2$s, scheduled at about %3$s</string>
-    <string name="sheet_approximately">about %1$s</string>
     <string name="sheet_at_about">at about %1$s</string>
     <string name="sheet_arriving_now">arriving now</string>
     <plurals name="sheet_minutes_accessibility">

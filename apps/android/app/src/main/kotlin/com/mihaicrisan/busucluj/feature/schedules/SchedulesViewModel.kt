@@ -159,21 +159,20 @@ class SchedulesViewModel(
     }
 
     /**
-     * Per-line fallback — only fires once the bulk load has failed. A row waits
-     * for the bulk load's try rather than racing it with a fetch of its own.
-     * Shows the cached timetable right away, then the current one; a failed
-     * fetch is retried on recovery, and with nothing cached leaves the row
-     * unloaded until then.
+     * Per-line fallback. Shows the cached timetable right away, then waits for
+     * the bulk load's try rather than racing it with a fetch of its own, and
+     * fetches the line only when that failed; a failed fetch is retried on
+     * recovery, and with nothing cached leaves the row unloaded until then.
      */
     fun load(route: LocalRoute) {
         val id = route.routeId
         if (daySummaries.value != null || id in refreshed || !inFlight.add(id)) return
         viewModelScope.launch {
             try {
-                if (bulkLoad.state.value != LoadState.FAILED) loadDay()
-                if (daySummaries.value != null) return@launch
                 val cached = repository.cachedRouteSchedule(route.shortName)
                 if (cached.isNotEmpty()) show(cached, id)
+                if (bulkLoad.state.value != LoadState.FAILED) loadDay()
+                if (daySummaries.value != null) return@launch
                 val rows = repository.fetchRouteSchedule(route.shortName)
                 if (rows == null) {
                     failedRows[id] = route
