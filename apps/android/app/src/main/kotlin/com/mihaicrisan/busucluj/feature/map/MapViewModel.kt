@@ -36,7 +36,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -165,7 +164,7 @@ private const val AUTO_CENTER_SPAN = 0.02
 class MapViewModel(
     private val repository: TransitDataRepository,
     /** The live buses heading to a station, null until its feed first answers. */
-    private val stationVehicles: (stopId: Int) -> Flow<Set<String>?> = { emptyFlow() },
+    private val stationVehicles: (stopId: Int) -> Flow<Set<String>?>,
     private val track: (AnalyticsEvent) -> Unit = Telemetry::track,
 ) : ViewModel() {
 

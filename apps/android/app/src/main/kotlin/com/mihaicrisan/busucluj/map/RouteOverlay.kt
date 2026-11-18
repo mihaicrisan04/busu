@@ -201,7 +201,7 @@ private const val OPEN_FADE_MILLIS = 300
 @OptIn(MapboxDelicateApi::class)
 internal fun StationBadges(markers: List<MapMarker<StationItem>>, selectedStopId: Int?, fill: Color, openFill: Color, dark: Boolean) {
     val source = rememberGeoJsonSourceState(sourceId = "busu-stations")
-    val openSource = rememberGeoJsonSourceState(sourceId = "busu-station-selected")
+    val openSource = rememberGeoJsonSourceState(sourceId = "busu-station-open")
 
     val context = LocalContext.current
     val density = LocalDensity.current.density
@@ -212,14 +212,14 @@ internal fun StationBadges(markers: List<MapMarker<StationItem>>, selectedStopId
     val openness = rememberOpenness(selectedStopId)
 
     val latestMarkers by rememberUpdatedState(markers)
-    LaunchedEffect(source, openSource) {
-        snapshotFlow {
-            val (open, rest) = latestMarkers.partition { it.stopId in openness }
-            rest.map { it.feature() } to open.map { it.openFeature(openness.getValue(it.stopId!!).value) }
-        }.collect { (features, open) ->
-            source.data = GeoJSONData(features)
-            openSource.data = GeoJSONData(open)
-        }
+    // two flows, so a fading pin re-sends only itself, not the whole city
+    LaunchedEffect(source) {
+        snapshotFlow { latestMarkers.filter { it.stopId !in openness }.map { it.feature() } }
+            .collect { source.data = GeoJSONData(it) }
+    }
+    LaunchedEffect(openSource) {
+        snapshotFlow { latestMarkers.mapNotNull { marker -> openness[marker.stopId]?.let { marker.openFeature(it.value) } } }
+            .collect { openSource.data = GeoJSONData(it) }
     }
 
     SymbolLayer(
@@ -244,7 +244,7 @@ internal fun StationBadges(markers: List<MapMarker<StationItem>>, selectedStopId
     // the grey badge under the open one, so the open colour fades in over it
     SymbolLayer(
         sourceState = openSource,
-        layerId = "busu-station-selected-layer",
+        layerId = "busu-station-open-base-layer",
         symbolLayerState = remember(badge) { stationLayerState(badge, opacity = OPACITY) },
     )
     SymbolLayer(
@@ -255,10 +255,15 @@ internal fun StationBadges(markers: List<MapMarker<StationItem>>, selectedStopId
 }
 
 /** How far each station is into its open look, 0 grey to 1 [openFill]: the open
- *  one fades in, the one it replaced fades back out and then leaves the map. */
+ *  one fades in, the one it replaced fades back out and then leaves the map. A
+ *  map coming back with a station open shows it open, without the fade. */
 @Composable
 private fun rememberOpenness(selectedStopId: Int?): Map<Int, Animatable<Float, AnimationVector1D>> {
-    val fades = remember { mutableStateMapOf<Int, Animatable<Float, AnimationVector1D>>() }
+    val fades = remember {
+        mutableStateMapOf<Int, Animatable<Float, AnimationVector1D>>().apply {
+            if (selectedStopId != null) put(selectedStopId, Animatable(1f))
+        }
+    }
     LaunchedEffect(selectedStopId) {
         if (selectedStopId != null) fades.getOrPut(selectedStopId) { Animatable(0f) }
         fades.toList().forEach { (stopId, fade) ->

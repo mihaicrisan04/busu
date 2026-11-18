@@ -77,7 +77,7 @@ class MapRecoveryTest {
             val ids = args.getValue("stopIds").trim('[', ']').split(",").map { it.toDouble().toInt() }
             stopRoutesJson(ids)
         }
-        val vm = ViewModelProvider(store, viewModelFactory { initializer { MapViewModel(backend.repository) } })[MapViewModel::class.java]
+        val vm = ViewModelProvider(store, viewModelFactory { initializer { MapViewModel(backend.repository, backend.repository::stationVehicleIds) } })[MapViewModel::class.java]
         return backend to vm
     }
 
