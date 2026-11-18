@@ -185,7 +185,7 @@ fun MapboxTransitMap(
     val latestSelectedStop by rememberUpdatedState(selectedStopId)
     val stationsAllowed by rememberUpdatedState(selectionColor == null)
 
-    SideEffect { camera.bind(mapView, mapViewportState, viewport, density) }
+    SideEffect { camera.bind(mapView, mapViewportState, density) }
 
     val recluster = {
         val map = mapView?.mapboxMap
@@ -385,7 +385,11 @@ fun MapboxTransitMap(
     }
 
     MapboxMap(
-        modifier = modifier.fillMaxSize().onSizeChanged { viewport = it },
+        modifier = modifier.fillMaxSize().onSizeChanged {
+            // the camera needs the size before the effects keyed on it run, which is before SideEffect
+            camera.resize(it)
+            viewport = it
+        },
         mapViewportState = mapViewportState,
         mapState = mapState,
         style = style,
@@ -531,11 +535,14 @@ private class CameraBridge {
     private var size = IntSize.Zero
     private var density = 1f
 
-    fun bind(view: MapView?, state: MapViewportState, viewport: IntSize, displayDensity: Float) {
+    fun bind(view: MapView?, state: MapViewportState, displayDensity: Float) {
         map = view?.mapboxMap
         viewportState = state
-        size = viewport
         density = displayDensity
+    }
+
+    fun resize(viewport: IntSize) {
+        size = viewport
     }
 
     // Mapbox zoom is defined against logical pixels; feeding device pixels

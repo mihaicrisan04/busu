@@ -98,7 +98,7 @@ fun AppTabHost(
         factory = viewModelFactory { initializer { MapViewModel(graph.repository) } },
     )
 
-    // everything opens on the map; the tab it came from keeps its state for the way back
+    // everything opens on the map
     val showLine: (LocalRoute, Int?, AnalyticsEvent.LineViewOrigin) -> Unit = { route, direction, origin ->
         mapViewModel.openLine(route, origin, direction)
         tab = AppTab.Map
@@ -171,18 +171,20 @@ fun AppTabHost(
             val tabPadding = if (tab == AppTab.Map) PaddingValues() else padding
             // consumed, so a screen padding for the keyboard only adds what the bar doesn't already cover
             Box(Modifier.fillMaxSize().padding(tabPadding).consumeWindowInsets(tabPadding)) {
-                tabStates.SaveableStateProvider(tab) {
-                    when (tab) {
-                        AppTab.Map -> MapTab(
-                            viewModel = mapViewModel,
-                            graph = graph,
-                            sheetState = routeSheetState,
-                            onOpenSettings = onOpenSettings,
-                            isCovered = isCovered,
-                            navBarHeight = navBarHeight,
-                            onSheetUpChange = { mapSheetUp = it },
-                        )
-                        AppTab.Schedules -> SchedulesScreen(
+                when (tab) {
+                    AppTab.Map -> MapTab(
+                        viewModel = mapViewModel,
+                        graph = graph,
+                        sheetState = routeSheetState,
+                        onOpenSettings = onOpenSettings,
+                        isCovered = isCovered,
+                        navBarHeight = navBarHeight,
+                        onSheetUpChange = { mapSheetUp = it },
+                    )
+                    // Schedules and Search keep their state for the way back; the map's lives in its
+                    // view model, and Mapbox's saved camera would land over what was opened meanwhile
+                    AppTab.Schedules -> tabStates.SaveableStateProvider(tab) {
+                        SchedulesScreen(
                             repository = graph.repository,
                             favorites = favorites,
                             favoriteStations = graph.favoriteStations,
@@ -191,7 +193,9 @@ fun AppTabHost(
                                 showStation(favorite.toStop(graph.repository.allStops.value), AnalyticsEvent.StopViewOrigin.Favorites)
                             },
                         )
-                        AppTab.Search -> SearchScreen(
+                    }
+                    AppTab.Search -> tabStates.SaveableStateProvider(tab) {
+                        SearchScreen(
                             repository = graph.repository,
                             favorites = favorites,
                             favoriteStations = graph.favoriteStations,
