@@ -33,7 +33,7 @@ import kotlinx.serialization.json.Json
  * Keeps one [LiveWatch] on the lock screen for up to 30 minutes: subscribes to
  * the station's arrivals over the app's Convex socket, holds the backend's live
  * sync awake, and redraws the ongoing notification on every new frame
- * ([liveFrames]). Started only by the user; stopped from the notification, from
+ * ([liveFrames]). Started by the user or by opening a station; stopped from the notification, from
  * the station sheet, when a followed bus arrives, or when the 30 minutes are up.
  * One watch at a time.
  */

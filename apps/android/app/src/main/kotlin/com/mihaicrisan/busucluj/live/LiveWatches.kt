@@ -23,7 +23,7 @@ object LiveWatches {
         _current.value = watch
     }
 
-    /** Starts [watch], replacing any other. Call it from a user's tap: Android lets only a visible app start it. */
+    /** Starts [watch], replacing any other. Call it while the app is visible: Android lets only a visible app start it. */
     fun start(context: Context, watch: LiveWatch) {
         ContextCompat.startForegroundService(context, LiveWatchService.startIntent(context, watch))
     }
@@ -41,8 +41,13 @@ object LiveWatches {
     fun startOnOpen(context: Context, station: LiveWatch.Station, enabled: Boolean): Boolean {
         val access = context.notificationAccess(LiveNotification.CHANNEL_ID)
         if (!startsOnOpen(enabled, access, _current.value, station)) return false
-        start(context, station)
-        return true
+        return try {
+            start(context, station)
+            true
+        } catch (_: IllegalStateException) {
+            // the app went to the background between the screen opening and this start
+            false
+        }
     }
 
     /** Stops [watch] when it's the one on, otherwise starts it once [whenAllowed] lets it. */

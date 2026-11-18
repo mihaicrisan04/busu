@@ -21,8 +21,9 @@ object LockScreenAnnouncement {
         this.station.value = station
     }
 
-    fun dismiss() {
-        station.value = null
+    /** Only [station]'s own: a pill still leaving never clears the next station's. */
+    fun dismiss(station: LiveWatch.Station) {
+        this.station.compareAndSet(station, null)
     }
 }
 

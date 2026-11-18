@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -351,7 +352,7 @@ private fun RootPage(
             section(R.string.settings_section_station_page) {
                 row {
                     SwitchRow(
-                        icon = SettingsIcons.LockScreen,
+                        icon = ImageVector.vectorResource(R.drawable.ic_sheet_bell_active),
                         title = stringResource(R.string.settings_station_on_lock_screen),
                         subtitle = stringResource(R.string.settings_station_on_lock_screen_subtitle),
                         checked = stationOnLockScreen,

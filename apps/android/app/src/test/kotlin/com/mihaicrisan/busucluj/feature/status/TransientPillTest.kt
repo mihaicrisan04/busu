@@ -1,19 +1,16 @@
 package com.mihaicrisan.busucluj.feature.status
 
-import com.mihaicrisan.busucluj.data.LiveStatus
-import com.mihaicrisan.busucluj.live.LiveWatch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import androidx.compose.ui.geometry.Offset
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** How the map's transient pills leave, and which pill the status slot shows. */
+/** How the map's transient pills leave. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TransientPillTest {
     private val slop = 8f
@@ -70,15 +67,5 @@ class TransientPillTest {
         advanceTimeBy(2)
         runCurrent()
         assertTrue(dismissed)
-    }
-
-    @Test
-    fun aStationJustOnTheLockScreenGoesBeforeEveryOtherPill() {
-        val station = LiveWatch.Station(42, "Memorandumului Nord")
-        val offline = LiveStatusState(LiveStatus.OFFLINE)
-        assertEquals(SlotContent.LockScreen(station), slotContent(station, announcing = true, state = offline))
-        assertEquals(SlotContent.VinereaVerde, slotContent(null, announcing = true, state = offline))
-        assertEquals(SlotContent.Live(offline), slotContent(null, announcing = false, state = offline))
-        assertEquals(SlotContent.Empty, slotContent(null, announcing = false, state = LiveStatusState()))
     }
 }

@@ -81,9 +81,9 @@ fun MapStatusSlot(state: LiveStatusState, isMapVisible: Boolean, modifier: Modif
                 stationName = target.station.stopName,
                 onTurnOff = {
                     LiveWatches.stop(context)
-                    LockScreenAnnouncement.dismiss()
+                    LockScreenAnnouncement.dismiss(target.station)
                 },
-                onDismiss = LockScreenAnnouncement::dismiss,
+                onDismiss = { LockScreenAnnouncement.dismiss(target.station) },
             )
             SlotContent.VinereaVerde -> VinereaVerdePill(onDismiss = VinereaVerdeAnnouncement::dismiss)
             is SlotContent.Live -> LiveStatusPill(target.state)
