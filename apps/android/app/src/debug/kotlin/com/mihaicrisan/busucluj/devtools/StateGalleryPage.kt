@@ -83,6 +83,12 @@ import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.feature.status.VinereaVerdePillLabel
 import java.time.Instant
 import java.util.Locale
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import com.mihaicrisan.busucluj.design.BusStrip
+import com.mihaicrisan.busucluj.data.model.StationLine
+import com.mihaicrisan.busucluj.station.StationTimes
+import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
 
 private const val SAMPLE_DEPARTURE = "05:12"
 private val SampleMaintenance = AppStatus.Message(
@@ -231,6 +237,22 @@ private fun LazyListScope.galleryItems() {
         FavoriteStationRow(FavoriteStation(0, "P-ța Mihai Viteazu"), lines = emptyList(), onSelect = {})
     }
 
+    group("BusStrip")
+    labeled("BusStrip · loading") { StripSample(lines = null) }
+    labeled("BusStrip · offline") {
+        CompositionLocalProvider(LocalLiveStatus provides LiveStatusState(LiveStatus.OFFLINE)) { StripSample(lines = null) }
+    }
+    labeled("BusStrip · nothing coming") { StripSample(lines = emptyList()) }
+    labeled("BusStrip · live, aging, timetable") { StripSample(SampleStrip) }
+    labeled("BusStrip · 200dp, trailing ones drop") { StripSample(SampleStrip, Modifier.width(200.dp)) }
+    labeled("BusStrip · tap: new order, slots roll in place") {
+        var reordered by remember { mutableStateOf(false) }
+        StripSample(
+            lines = if (reordered) SampleStripReordered else SampleStrip,
+            modifier = Modifier.clickable { reordered = !reordered },
+        )
+    }
+
     group("Empty in context")
     labeled("timetableSection · no timetable") { SampleTimetable(emptyList(), isLoading = false, directions = emptyList()) }
     labeled("ScheduleRouteRow · no timetable today") {
@@ -268,6 +290,47 @@ private fun LazyListScope.labeled(name: String, content: @Composable () -> Unit)
         }
     }
 }
+
+@Composable
+private fun StripSample(lines: List<StationLine>?, modifier: Modifier = Modifier) {
+    BusStrip(lines, Modifier.padding(horizontal = DS.Space.l).then(modifier))
+}
+
+private fun sampleStripLine(line: String, routeType: Int, time: StationTimes.Time) = StationLine(
+    tripId = "${line}_0",
+    routeId = line.hashCode(),
+    routeShortName = line,
+    routeType = routeType,
+    headsign = "",
+    arrival = null,
+    time = time,
+    later = emptyList(),
+    minutesAway = 0,
+)
+
+private val SampleStripNow = Instant.now()
+private fun minutes(minutes: Int) = StationTimes.Time.Minutes(minutes, SampleStripNow.plusSeconds(minutes * 60L))
+private fun clock(minutes: Long) = SampleStripNow.plusSeconds(minutes * 60)
+
+/** Live, about due, aging and from the timetable, more than a narrow strip fits. */
+private val SampleStrip = listOf(
+    sampleStripLine("25", 3, minutes(1)),
+    sampleStripLine("24B", 3, minutes(5)),
+    sampleStripLine("101", 0, minutes(0)),
+    sampleStripLine("6", 11, StationTimes.Time.Estimated(clock(9))),
+    sampleStripLine("29S", 3, StationTimes.Time.Scheduled(clock(14), exact = false)),
+    sampleStripLine("43P", 3, StationTimes.Time.Scheduled(clock(22), exact = true)),
+)
+
+/** The same buses, starred and soonest shuffled: each slot rolls to its new line. */
+private val SampleStripReordered = listOf(
+    sampleStripLine("6", 11, minutes(2)),
+    sampleStripLine("25", 3, minutes(12)),
+    sampleStripLine("24B", 3, minutes(4)),
+    sampleStripLine("29S", 3, StationTimes.Time.Estimated(clock(15))),
+    sampleStripLine("101", 0, minutes(7)),
+    sampleStripLine("43P", 3, StationTimes.Time.Scheduled(clock(22), exact = true)),
+)
 
 @Composable
 private fun SampleTimetable(

@@ -17,4 +17,5 @@
     <string name="gate_maintenance_title">Busu is getting a tune-up</string>
     <string name="gate_maintenance_message">I’m doing some work on the server. Busu will be back shortly.</string>
     <string name="gate_back_around">Back around %1$s</string>
+    <string name="bus_strip_item">Line %1$s, %2$s</string>
 </resources>
