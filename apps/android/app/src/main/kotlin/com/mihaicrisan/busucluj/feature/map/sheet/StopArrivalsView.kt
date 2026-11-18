@@ -29,6 +29,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
@@ -103,6 +105,12 @@ internal fun StopArrivalsView(
     }
     val live = LocalLiveStatus.current
     val listState = rememberLazyListState()
+    val atTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 } }
+    // a list keeps its first row in view, so a line landing above it (a starred
+    // one whose timetable came after the live rows) would open out of sight;
+    // asked before the next layout anchors on the old row
+    val firstLine = lines?.firstOrNull()?.tripId
+    SideEffect { if (firstLine != null && atTop && !listState.isScrollInProgress) listState.requestScrollToItem(0) }
     val haptics = LocalHapticFeedback.current
     val watches = rememberLiveWatchToggle()
     ReportScrolled(listState, onScrolledChange)
