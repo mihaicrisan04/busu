@@ -66,6 +66,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.feature.map.StationRoute
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.devtools.MapScaleOverlay
@@ -149,6 +150,8 @@ fun MapboxTransitMap(
     activeDirectionTripIds: Set<String>,
     stations: List<PlainStop>,
     selectedStopId: Int?,
+    /** The open station's lines, drawn faintly under everything else. */
+    stationRoutes: List<StationRoute>,
     region: MapRegion,
     shouldCenter: Boolean,
     tracking: LocationTracking,
@@ -279,6 +282,7 @@ fun MapboxTransitMap(
     val stationFill = MaterialTheme.colorScheme.onSurfaceVariant
     // the trolleybus shade, as on iOS: the brand tone's purple (or Friday green)
     val openStationFill = Busu.colors.trolleybus
+    val modeShades = Busu.colors.modes
     val onStationHit by rememberUpdatedState(onStationTap)
     // a tapped stop on the selected line names itself in a callout; the map
     // doesn't move and the sheet is left alone, like iOS
@@ -299,6 +303,7 @@ fun MapboxTransitMap(
     // runs under only propagates from an explicitly typed value
     val style: @Composable @MapboxStyleComposable () -> Unit = { TransitMapStyle(darkTheme) }
     val content: @Composable @MapboxMapComposable MapboxMapScope.() -> Unit = {
+        StationRoutes(stationRoutes, modeShades, darkTheme)
         RouteOverlay(
             shapes = routeShapes,
             color = routeColor,

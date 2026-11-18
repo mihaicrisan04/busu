@@ -33,9 +33,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -126,6 +128,8 @@ data class MapUiState(
     val covered: Map<RouteSelection, LineDetails> = emptyMap(),
     /** The live buses heading to each station in the path, once its feed answered. */
     val stationVehicleIds: Map<Int, Set<String>> = emptyMap(),
+    /** Where each station in the path's lines go, once loaded; none with Settings' lines off. */
+    val stationRoutes: Map<Int, List<StationRoute>> = emptyMap(),
 ) {
     /** The line on top of the path: the one the map draws. */
     val selection: RouteSelection? get() = path.lastOrNull()?.line
@@ -137,6 +141,9 @@ data class MapUiState(
     val shownShapes: List<RouteShape> get() = if (selection == null) emptyList() else details.shapes
 
     val shownStops: List<PlainStopWithTime> get() = if (selection == null) emptyList() else details.stops
+
+    /** The top station's lines, drawn faintly under its buses. */
+    val shownStationRoutes: List<StationRoute> get() = selectedStopId?.let { stationRoutes[it] }.orEmpty()
 
     fun details(line: RouteSelection): LineDetails = if (line == loadedLine) details else covered[line] ?: LineDetails()
 
@@ -165,6 +172,8 @@ class MapViewModel(
     private val repository: TransitDataRepository,
     /** The live buses heading to a station, null until its feed first answers. */
     private val stationVehicles: (stopId: Int) -> Flow<Set<String>?>,
+    /** The lines a station's rows show, or none while Settings has them off the map. */
+    private val stationRouteKeys: (stopId: Int) -> Flow<Set<StationRouteKey>> = { emptyFlow() },
     private val track: (AnalyticsEvent) -> Unit = Telemetry::track,
 ) : ViewModel() {
 
@@ -210,8 +219,10 @@ class MapViewModel(
 
     private data class LeftCamera(val screen: MapDestination, val region: MapRegion)
 
-    /** One live-bus feed per station in the path. */
+    /** One live-bus and lines feed per station in the path. */
     private val stationFeeds = mutableMapOf<Int, Job>()
+
+    private val routeShapes = StationRouteShapes(repository)
 
     /** Height of the map's viewport, in dp: 0 until it is first laid out. */
     private var mapHeightDp = 0f
@@ -326,6 +337,7 @@ class MapViewModel(
             current.copy(
                 path = new,
                 stationVehicleIds = current.stationVehicleIds.filterKeys { it in open },
+                stationRoutes = current.stationRoutes.filterKeys { it in open },
                 covered = current.covered.filterKeys { MapDestination.Line(it) in old || MapDestination.Line(it) in new },
             )
         }
@@ -361,15 +373,21 @@ class MapViewModel(
         }
     }
 
-    /** Each station in the path follows its live buses until it leaves the path. */
+    /** Each station in the path follows its live buses and its lines' routes until it leaves the path. */
     private fun followStations(open: Set<Int>) {
         stationFeeds.keys.filter { it !in open }.forEach { stationFeeds.remove(it)?.cancel() }
         open.filter { it !in stationFeeds }.forEach { stopId ->
             val feed = viewModelScope.launch {
-                stationVehicles(stopId).filterNotNull().distinctUntilChanged()
-                    // the feed reports its own failures; the map keeps the last buses it had
-                    .catch { }
-                    .collect { ids -> _state.update { it.copy(stationVehicleIds = it.stationVehicleIds + (stopId to ids)) } }
+                launch {
+                    stationVehicles(stopId).filterNotNull().distinctUntilChanged()
+                        // the feed reports its own failures; the map keeps the last buses it had
+                        .catch { }
+                        .collect { ids -> _state.update { it.copy(stationVehicleIds = it.stationVehicleIds + (stopId to ids)) } }
+                }
+                stationRouteKeys(stopId).catch { }.collectLatest { keys ->
+                    val routes = if (keys.isEmpty()) emptyList() else routeShapes.routes(keys)
+                    _state.update { it.copy(stationRoutes = it.stationRoutes + (stopId to routes)) }
+                }
             }
             // a feed that ended starts again the next time the path changes
             feed.invokeOnCompletion { if (stationFeeds[stopId] === feed) stationFeeds.remove(stopId) }
@@ -635,12 +653,7 @@ class MapViewModel(
      *  points were skipped, from the local cache. Which one is active is set as
      *  they land, so a flip during the cache read still wins. */
     private suspend fun resolveShapes(bundle: RouteBundle): List<RouteShape> = bundle.shapes.map { shape ->
-        val coordinates = if (shape.points.isEmpty()) {
-            repository.getCachedShape(shape.shapeId)
-        } else {
-            repository.cacheShape(shape.shapeId, shape.points)
-        }
-        RouteShape(coordinates, isActive = false, directionId = shape.directionId)
+        RouteShape(repository.shapeCoordinates(shape), isActive = false, directionId = shape.directionId)
     }
 }
 

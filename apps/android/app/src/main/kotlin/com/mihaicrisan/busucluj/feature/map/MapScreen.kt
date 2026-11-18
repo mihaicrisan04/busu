@@ -105,6 +105,7 @@ fun MapScreen(
             activeDirectionTripIds = state.activeDirectionTripIds,
             stations = stations,
             selectedStopId = state.selectedStopId,
+            stationRoutes = state.shownStationRoutes,
             region = region,
             shouldCenter = shouldCenter,
             tracking = tracking,

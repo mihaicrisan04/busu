@@ -4,12 +4,12 @@ import com.mihaicrisan.busucluj.data.convex.ConvexHttp
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
-import com.mihaicrisan.busucluj.data.convex.dto.PlainShapePoint
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
 import com.mihaicrisan.busucluj.data.convex.dto.StopPass
+import com.mihaicrisan.busucluj.data.convex.dto.TripShape
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.local.SyncManager
@@ -206,7 +206,7 @@ class TransitDataRepository(
      */
     fun stationLines(stopId: Int): Flow<List<StationLine>?> = combine(
         arrivals(stopId).map<_, StationArrivals?> { it }.onStart { emit(null) },
-        stopTimetable(stopId).map<_, List<StopPass>?> { it }.onStart { emit(null) },
+        timetable(stopId).map<_, List<StopPass>?> { it }.onStart { emit(null) },
         stationClock(),
         starredRouteIds,
         DebugOverrides.state,
@@ -217,6 +217,13 @@ class TransitDataRepository(
             else -> StationLine.merge(live, timetable.orEmpty(), now, starred)
         }
     }.distinctUntilChanged()
+
+    private val stationTimetables = ConcurrentHashMap<Int, SharedFlow<List<StopPass>>>()
+
+    /** [stopTimetable] read once however many screens show the station (its sheet, the map's lines). */
+    private fun timetable(stopId: Int): SharedFlow<List<StopPass>> = stationTimetables.computeIfAbsent(stopId) {
+        stopTimetable(stopId).shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 0, replayExpirationMillis = 0), replay = 1)
+    }
 
     /** The buses heading for a station, for the map; null until its feed first answers. */
     fun stationVehicleIds(stopId: Int): Flow<Set<String>?> = combine(
@@ -455,8 +462,8 @@ class TransitDataRepository(
 
     suspend fun areShapesFresh(shapeIds: List<String>): Boolean = sync.areShapesFresh(shapeIds)
 
-    suspend fun getCachedShape(shapeId: String): List<Coordinate> = sync.getCachedShape(shapeId)
-
-    suspend fun cacheShape(shapeId: String, points: List<PlainShapePoint>): List<Coordinate> =
-        sync.cacheShape(shapeId, points)
+    /** A direction's polyline: from the bundle's points, caching them, or from
+     *  the cache when the bundle skipped them (empty when it has none either). */
+    suspend fun shapeCoordinates(shape: TripShape): List<Coordinate> =
+        if (shape.points.isEmpty()) sync.getCachedShape(shape.shapeId) else sync.cacheShape(shape.shapeId, shape.points)
 }

@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -42,6 +43,10 @@ import com.mapbox.maps.extension.compose.style.sources.generated.rememberGeoJson
 import com.mapbox.maps.extension.style.expressions.generated.Expression
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.design.ModeShades
+import com.mihaicrisan.busucluj.design.TransitMode
+import com.mihaicrisan.busucluj.feature.map.StationRoute
+import com.mihaicrisan.busucluj.feature.schedules.transitMode
 import kotlinx.coroutines.launch
 
 /**
@@ -179,6 +184,39 @@ private fun arrowImage(density: Float): StyleImage {
         paint,
     )
     return bitmap.asStyleImage("busu-route-arrow", density)
+}
+
+private const val STATION_ROUTE_WIDTH = 3.0
+
+/** How much of the mode colour a station's lines keep over the map, as iOS's 0.3 alpha. */
+private const val STATION_ROUTE_STRENGTH = 0.3f
+
+/** The classic styles' land, which a station's lines are pre-mixed over. */
+private val MapLandLight = Color(0xFFF2F3F0)
+private val MapLandDark = Color(0xFF202124)
+
+/**
+ * An open station's lines, thin and pale, one layer per mode under everything
+ * else we draw. Opaque in a shade pre-mixed with the map rather than translucent:
+ * a translucent layer would darken every street its lines share.
+ */
+@Composable
+@MapboxMapComposable
+internal fun StationRoutes(routes: List<StationRoute>, colors: ModeShades, dark: Boolean) {
+    val land = if (dark) MapLandDark else MapLandLight
+    TransitMode.entries.forEach { mode ->
+        key(mode) {
+            val source = rememberGeoJsonSourceState(sourceId = "busu-station-routes-${mode.name.lowercase()}")
+            val lines = routes.filter { transitMode(it.routeType) == mode }
+            LaunchedEffect(lines) { source.data = lineData(lines.map { it.coordinates.toLineString() }) }
+            val color = lerp(land, colors.forMode(mode), STATION_ROUTE_STRENGTH)
+            LineLayer(
+                sourceState = source,
+                layerId = "busu-station-routes-${mode.name.lowercase()}-layer",
+                lineLayerState = remember(color) { routeLineState(color, STATION_ROUTE_WIDTH, 1.0) },
+            )
+        }
+    }
 }
 
 private const val SELECTED_STATION_SCALE = 1.4f
