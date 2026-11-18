@@ -250,13 +250,25 @@ class ConvexSubscriptionRecoveryTest {
         val collector = launch { backend.repository.stationLines(42).collect { received = it } }
         runCurrent()
         assertEquals(listOf("35_0"), received?.map { it.tripId })
-        assertTrue("one failure, offline say, stays quiet", backend.reported("stop.dayTimetable").isEmpty())
+        assertEquals(1, backend.reported("stop.dayTimetable").size)
+        collector.cancel()
+    }
+
+    @Test
+    fun `a day timetable that can't be reached reports only from the third time in a row`() = runTest {
+        val backend = backend()
+        backend.ffi.action("actions:getStopTimetable") { "[${passJson("35_0", 10)}]" }
+        backend.dayTimetable = { throw java.io.IOException("offline") }
+        recordSubscribes(backend) { _, subscriber -> subscriber.onUpdate("[]") }
+        val collector = launch { backend.repository.stationLines(42).collect {} }
+        runCurrent()
+        assertTrue(backend.reported("stop.dayTimetable").isEmpty())
 
         repeat(2) {
             backend.repository.retryStation(42)
             runCurrent()
         }
-        assertEquals("the third in a row is reported", 1, backend.reported("stop.dayTimetable").size)
+        assertEquals(1, backend.reported("stop.dayTimetable").size)
         collector.cancel()
     }
 

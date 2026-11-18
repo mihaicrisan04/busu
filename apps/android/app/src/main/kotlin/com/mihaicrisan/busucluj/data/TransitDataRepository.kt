@@ -19,7 +19,9 @@ import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.data.model.StationArrivals
 import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
+import com.mihaicrisan.busucluj.telemetry.ErrorCategory
 import com.mihaicrisan.busucluj.telemetry.Telemetry
+import com.mihaicrisan.busucluj.telemetry.errorCategory
 import dev.convex.android.WebSocketState
 import io.sentry.ITransaction
 import java.time.Instant
@@ -306,14 +308,15 @@ class TransitDataRepository(
         }
     }
 
-    /** Without the day's timetable each line still has its next pass. Reported from the
-     *  third failure in a row, like the live reads, so a phone offline stays quiet. */
+    /** Without the day's timetable each line still has its next pass. A dropped connection is
+     *  reported from the third in a row, like the live reads, so a phone offline stays quiet;
+     *  anything else (a server error, a reply it can't decode) at once. */
     private suspend fun stopDayTimetable(stopId: Int, retry: Resubscribe): List<StopDayLine> = try {
         dayTimetable(stopId, System.currentTimeMillis()).also { retry.received() }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        if (retry.failed()) report(e, "stop.dayTimetable")
+        if (errorCategory(e) != ErrorCategory.TRANSPORT || retry.failed()) report(e, "stop.dayTimetable")
         emptyList()
     }
 
