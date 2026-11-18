@@ -12,19 +12,21 @@ import androidx.compose.ui.Modifier
 
 /**
  * Every live number rolls: the outgoing value slides away and the incoming one
- * slides in from the direction it is travelling (down when counting down).
+ * slides in from the direction it is travelling (down when counting down). Null,
+ * nothing left to count, rolls as the highest. The Compose stand-in for iOS's
+ * `contentTransition(.numericText())`.
  */
 @Composable
 internal fun RollingNumber(
-    value: Int,
+    value: Int?,
     modifier: Modifier = Modifier,
-    content: @Composable (Int) -> Unit,
+    content: @Composable (Int?) -> Unit,
 ) {
     AnimatedContent(
         targetState = value,
         modifier = modifier,
         transitionSpec = {
-            val descending = targetState < initialState
+            val descending = (targetState ?: Int.MAX_VALUE) < (initialState ?: Int.MAX_VALUE)
             val enter = slideInVertically(DS.Motion.snappy()) { if (descending) it else -it } +
                 fadeIn(DS.Motion.fade())
             val exit = slideOutVertically(DS.Motion.snappy()) { if (descending) -it else it } +

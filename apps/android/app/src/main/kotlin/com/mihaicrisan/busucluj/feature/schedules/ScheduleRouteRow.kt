@@ -55,6 +55,7 @@ import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.design.Nunito
 import com.mihaicrisan.busucluj.design.PageDots
+import com.mihaicrisan.busucluj.design.RollingNumber
 import com.mihaicrisan.busucluj.design.Skeleton
 import com.mihaicrisan.busucluj.design.SkeletonLineNumber
 import com.mihaicrisan.busucluj.design.SkeletonText
@@ -276,12 +277,9 @@ internal fun BoardCountdown(
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy((-2).dp),
     ) {
-        RollingNumber(
-            value = minutes,
-            style = CountdownValueStyle,
-            color = if (minutes == null) muted else color,
-            format = ::countdownValue,
-        )
+        RollingNumber(minutes) {
+            Text(countdownValue(it), style = CountdownValueStyle, color = if (it == null) muted else color, maxLines = 1)
+        }
         val unit = when {
             minutes == null -> stringResource(R.string.schedules_no_more_today)
             minutes < 60 -> pluralStringResource(R.plurals.sheet_minutes_unit, minutes)
