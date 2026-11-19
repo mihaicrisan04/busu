@@ -7,6 +7,12 @@
       "command": "mise run worktree:setup",
       "icon": "configure",
       "runOnWorktreeCreate": true
+    },
+    {
+      "name": "Clean build output",
+      "command": "find apps/ios -maxdepth 1 -name '.build*' -exec rm -rf {} + ; rm -rf apps/android/build apps/android/app/build apps/android/.gradle",
+      "icon": "build",
+      "runOnSettle": true
     }
   ]
 }

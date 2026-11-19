@@ -1,7 +1,8 @@
 ---
+import Analytics from "@vercel/analytics/astro";
 import "../styles/global.css";
 import type { Locale } from "../i18n";
-import { APP_STORE_ID, pagePath, t } from "../i18n";
+import { APP_STORE_ID, pagePath, SITE_URL, t } from "../i18n";
 import iconVersions from "../icon-versions.json";
 
 interface Props {
@@ -15,7 +16,7 @@ interface Props {
 }
 const { locale, title, path, altPath, description, darkMode = false, bodyClass } = Astro.props;
 const s = t(locale);
-const site = Astro.site ?? new URL("https://busucluj.ro");
+const site = Astro.site ?? SITE_URL;
 const canonical = new URL(path, site);
 const altRo = new URL(locale === "ro" ? path : altPath, site);
 const altEn = new URL(locale === "en" ? path : altPath, site);
@@ -42,6 +43,8 @@ const website = {
     <link rel="canonical" href={canonical} />
     <link rel="alternate" hreflang="ro" href={altRo} />
     <link rel="alternate" hreflang="en" href={altEn} />
+    <link rel="describedby" href="/llms.txt" type="text/markdown" />
+    <link rel="ard" href="/.well-known/ard.json" type="application/json" />
     <link rel="icon" href={`/favicon.ico?v=${iconVersions["favicon.ico"]}`} sizes="16x16 32x32 48x48 64x64" type="image/x-icon" />
     <link rel="icon" href={`/favicon.png?v=${iconVersions["favicon.png"]}`} sizes="64x64" type="image/png" />
     <link rel="icon" href={`/favicon.svg?v=${iconVersions["favicon.svg"]}`} sizes="any" type="image/svg+xml" />
@@ -67,6 +70,7 @@ const website = {
     <meta name="twitter:card" content="summary_large_image" />
     {isHome && <script is:inline type="application/ld+json" set:html={JSON.stringify(website)} />}
     <slot name="head" />
+    <Analytics />
   </head>
   <body class={bodyClass}>
     <slot />

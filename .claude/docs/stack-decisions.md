@@ -27,7 +27,8 @@ Research-backed choices made when scaffolding the repo. Revisit if the ecosystem
 - **XcodeGen** over Tuist — flat YAML, instant generation, ideal for agent edits; Tuist only pays off for large modular apps. `.xcodeproj` is gitignored.
 - **SweetPad** (VS Code/Cursor extension) + **xcode-build-server** for SourceKit-LSP autocomplete.
 - **xcodebuild | xcbeautify** + `xcrun simctl` for the headless build/run loop (wrapped in mise tasks).
-- **XcodeBuildMCP** (Sentry-maintained, routed through `plugbay.toml`): builds, simulator control, UI automation; uses AXe under the hood.
+- **T3 Code device tools** (`device_open` → `agent-device`) for simulator and emulator UI: screenshots, taps, recordings. This is the only way agents drive the apps (`verify-busu` skill).
+- **XcodeBuildMCP** (Sentry-maintained, routed through `plugbay.toml`): still available for builds, but not used for UI automation since 2026-11-17.
 - **Inject/InjectionIII** for SwiftUI hot reload (debug linker flags already set in project.yml).
 - Xcode 26.3+ ships an official MCP bridge (`xcrun mcpbridge`) worth evaluating.
 

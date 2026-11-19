@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class NetworkMonitor(context: Context) {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
-    private val _isUsable = MutableStateFlow(connectivity.getNetworkCapabilities(connectivity.activeNetwork).isUsable)
+    private val _isUsable = MutableStateFlow(connectivity.hasUsableNetwork())
     val isUsable: StateFlow<Boolean> = _isUsable.asStateFlow()
 
     private var defaultNetwork: Network? = null
@@ -36,6 +36,8 @@ class NetworkMonitor(context: Context) {
             }
         })
     }
-
-    private val NetworkCapabilities?.isUsable get() = this?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
 }
+
+fun ConnectivityManager.hasUsableNetwork(): Boolean = getNetworkCapabilities(activeNetwork).isUsable
+
+private val NetworkCapabilities?.isUsable get() = this?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true

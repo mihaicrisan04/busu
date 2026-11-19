@@ -16,6 +16,7 @@ import type * as arrivals from "../arrivals.js";
 import type * as calendar from "../calendar.js";
 import type * as city from "../city.js";
 import type * as crons from "../crons.js";
+import type * as ctp_landingRebuild from "../ctp/landingRebuild.js";
 import type * as ctp_lib from "../ctp/lib.js";
 import type * as ctp_schedules from "../ctp/schedules.js";
 import type * as etaAccuracy from "../etaAccuracy.js";
@@ -23,7 +24,14 @@ import type * as etaLearning from "../etaLearning.js";
 import type * as etaModel from "../etaModel.js";
 import type * as http from "../http.js";
 import type * as liveActivities from "../liveActivities.js";
+import type * as mcp_http from "../mcp/http.js";
+import type * as mcp_limits from "../mcp/limits.js";
+import type * as mcp_protocol from "../mcp/protocol.js";
+import type * as mcp_search from "../mcp/search.js";
+import type * as mcp_tools from "../mcp/tools.js";
+import type * as mcp_usage from "../mcp/usage.js";
 import type * as network from "../network.js";
+import type * as outbound from "../outbound.js";
 import type * as plus_access from "../plus/access.js";
 import type * as plus_config from "../plus/config.js";
 import type * as plus_customers from "../plus/customers.js";
@@ -82,6 +90,7 @@ declare const fullApi: ApiFromModules<{
   calendar: typeof calendar;
   city: typeof city;
   crons: typeof crons;
+  "ctp/landingRebuild": typeof ctp_landingRebuild;
   "ctp/lib": typeof ctp_lib;
   "ctp/schedules": typeof ctp_schedules;
   etaAccuracy: typeof etaAccuracy;
@@ -89,7 +98,14 @@ declare const fullApi: ApiFromModules<{
   etaModel: typeof etaModel;
   http: typeof http;
   liveActivities: typeof liveActivities;
+  "mcp/http": typeof mcp_http;
+  "mcp/limits": typeof mcp_limits;
+  "mcp/protocol": typeof mcp_protocol;
+  "mcp/search": typeof mcp_search;
+  "mcp/tools": typeof mcp_tools;
+  "mcp/usage": typeof mcp_usage;
   network: typeof network;
+  outbound: typeof outbound;
   "plus/access": typeof plus_access;
   "plus/config": typeof plus_config;
   "plus/customers": typeof plus_customers;
@@ -160,4 +176,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+};

@@ -19,6 +19,7 @@ mise run landing:seo   # build + how every /orar page shows on Google
 - `src/i18n.ts`: every string in RO and EN, including the privacy policy, terms and help pages. Voice: `docs/copy.md`.
 - `src/styles/global.css` (`@theme` tokens, which the composer also reads), `timetables.css`.
 - `src/pages`: home, `/orar` (timetables per line), `/changelog` (reads `releases/*.yml` at the repo root), `/android`, `/help`, `/privacy`, `/terms`; `en/` mirrors them.
+- Agent-facing files, all generated from the same data as `/orar` (never hand-edit, BUSU-99/BUSU-100): `/llms.txt`, one `/orar/<line>.md` per line, `/.well-known/ard.json` and `/.well-known/mcp/server-card.json` (`src/lib/agent-docs.ts`). `/mcp/` rewrites to the backend's MCP server (`vercel.json`). The forms carry WebMCP attributes (`toolname`, `tooldescription`): keep them when changing a form.
 - `public/status.json`: the apps' maintenance and forced-update switch. Edit it only through `mise run app:*` (`app-status` skill).
 
 ## Rules
