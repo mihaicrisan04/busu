@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://busu-cluj.app/sitemap-index.xml
+Agentmap: https://busu-cluj.app/.well-known/ard.json

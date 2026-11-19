@@ -541,6 +541,61 @@ describe("realtime-health", () => {
     }
     expect(await check(t)).toEqual(["sync-vehicles", "sync-trips"]);
   });
+
+  describe("on a deployment that collects always", () => {
+    // Wednesday 2026-11-04 12:00 in Cluj
+    const noon = Date.UTC(2026, 10, 4, 10);
+    const accepted = (t: TestConvex, startedAt: number) =>
+      Promise.all(
+        ["sync-vehicles", "sync-trips"].map((job) =>
+          t.mutation(internal.syncHealth.record, {
+            job,
+            startedAt,
+            outcome: "accepted",
+          }),
+        ),
+      );
+
+    beforeEach(() => {
+      vi.stubEnv("ETA_COLLECT_ALWAYS", "1");
+      vi.setSystemTime(noon);
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+
+    test("expects the jobs through service hours with no client", async () => {
+      const t = newTest();
+      stubFetch(() => json([]));
+      await accepted(t, noon - 3_600_000);
+      expect(await check(t)).toEqual(["sync-vehicles", "sync-trips"]);
+      await accepted(t, noon);
+      expect(await check(t)).toEqual([]);
+    });
+
+    test("lets them idle at night and once the budget stops them", async () => {
+      const t = newTest();
+      stubFetch(() => json([]));
+      await accepted(t, noon - 3_600_000);
+      await t.run((ctx) =>
+        ctx.db.insert("tranzyUsage", {
+          serviceDate: "2026-11-04",
+          requests: 4000,
+          throttle: "off",
+        }),
+      );
+      expect(await check(t)).toEqual([]);
+      vi.setSystemTime(Date.UTC(2026, 10, 5, 0)); // 02:00 in Cluj
+      expect(await check(t)).toEqual([]);
+    });
+
+    test("counts from the start of service hours", async () => {
+      const t = newTest();
+      stubFetch(() => json([]));
+      vi.setSystemTime(Date.UTC(2026, 10, 4, 2, 32)); // 04:32 in Cluj
+      expect(await check(t)).toEqual([]);
+      vi.setSystemTime(Date.UTC(2026, 10, 4, 2, 34));
+      expect(await check(t)).toEqual(["sync-vehicles"]);
+    });
+  });
 });
 
 describe("realtime gate", () => {

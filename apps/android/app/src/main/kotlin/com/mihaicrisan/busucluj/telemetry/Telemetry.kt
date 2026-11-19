@@ -1,11 +1,15 @@
 package com.mihaicrisan.busucluj.telemetry
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
+import android.app.ActivityManager.RunningAppProcessInfo
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.ConnectivityManager
 import android.util.Log
 import androidx.core.content.edit
 import com.mihaicrisan.busucluj.BuildConfig
+import com.mihaicrisan.busucluj.data.hasUsableNetwork
 import com.posthog.PersonProfiles
 import com.posthog.PostHog
 import com.posthog.android.PostHogAndroid
@@ -31,7 +35,10 @@ object Telemetry {
 
     private lateinit var app: Context
     private lateinit var prefs: SharedPreferences
-    private val errors = ErrorReporter(isEnabled = { _enabled.value && Sentry.isEnabled() }) { error, context, category ->
+    private val errors = ErrorReporter(
+        isEnabled = { _enabled.value && Sentry.isEnabled() },
+        canReachNetwork = { isVisible() && app.getSystemService(ConnectivityManager::class.java).hasUsableNetwork() },
+    ) { error, context, category ->
         Sentry.captureException(error) { scope ->
             scope.setTag("context", context)
             scope.setTag("category", category.name.lowercase())
@@ -104,6 +111,11 @@ object Telemetry {
         Log.e("Telemetry", context, error)
         errors.report(error, context)
     }
+
+    /** A read left running in the background can stall on a frozen socket, so its timeout says nothing about the backend. */
+    private fun isVisible(): Boolean =
+        RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance <=
+            RunningAppProcessInfo.IMPORTANCE_VISIBLE
 
     /** A timed operation shown in Sentry's performance view. */
     fun startTiming(name: String, operation: String): ITransaction = Sentry.startTransaction(name, operation)

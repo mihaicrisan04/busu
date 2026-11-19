@@ -13,7 +13,7 @@ bun scripts/check-permissions.ts ios   # entitlements + usage strings vs docs/co
 ```
 
 - Build to verify, but don't launch the simulator or take screenshots unless the task asks for it: Mihai runs the app, and the simulator isn't a reliable Convex client on that setup, so device runs are the ground truth.
-- When a task does ask for UI verification: `mise run ios:run` (simulator) or `mise run ios:device` (paired iPhone; signing notes in `README.md`). Say which build SHA you looked at.
+- When a task does ask for UI verification: `mise run ios:run` (the `busu-dev` simulator, which is also the one to open with the device tools) or `mise run ios:device` (paired iPhone; signing notes in `README.md`). Say which build SHA you looked at.
 
 ## Layout
 

@@ -31,6 +31,7 @@ Load the matching skill before the work (Claude: Skill tool; Codex: read `.agent
 | `working-with-plans` | starting, planning, resuming or closing out any non-trivial piece of work (Linear) |
 | `busu-cluj-conventions` | any commit, branch or PR |
 | `ios-dev-loop` | debugging `apps/ios` without Xcode: failed builds, logs, data that doesn't show up |
+| `verify-busu` | proving a change on the running apps: which surface it needs, reaching each screen and state, evidence for both platforms, cleanup |
 | `release` | cutting, building, uploading or submitting a release, hotfixes, "what's ready to ship" |
 | `app-status` | maintenance windows and forced updates via `busu-cluj.app/status.json` |
 | `busu-design` | any design work: routes to the brand contract and the surface's guidance |

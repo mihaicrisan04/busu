@@ -6,3 +6,7 @@ betterstack = true
 
 [servers.sentry]
 url = "https://mcp.sentry.dev/mcp/mihais-org-c0"
+
+# the Busu MCP server on the dev backend (BUSU-100), for checking tool answers
+[servers.busu-dev]
+url = "https://site.dev.busu-cluj.app/mcp"

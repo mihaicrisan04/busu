@@ -14,6 +14,8 @@ const s = t(locale);
 <div class="waitlist-box flex flex-col items-center gap-3" id={id}>
   <form
     class="waitlist"
+    toolname="joinWaitlist"
+    tooldescription={`Add an email address to the Busu Cluj ${platform === "android" ? "Android launch" : "iPhone"} waitlist. Busu sends one email when the app is available.`}
     data-locale={locale}
     data-platform={platform}
     data-msg-joined={s.joined}
@@ -32,6 +34,7 @@ const s = t(locale);
       autocorrect="off"
       spellcheck="false"
       aria-label="Email"
+      toolparamdescription="The rider's email address."
     />
     <button type="submit" class="pill-btn !py-3 !px-6 text-sm sm:text-base">{s.cta}</button>
   </form>
@@ -85,20 +88,27 @@ const s = t(locale);
     const button = form?.querySelector<HTMLButtonElement>("button");
     if (!form || !msg || !button) continue;
 
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!CONVEX_URL) return;
+    const submit = async (): Promise<string> => {
+      if (!CONVEX_URL) return "unavailable";
       button.disabled = true;
       try {
         const status = await join(form);
         if (status === "joined") showJoined(form.dataset.msgJoined ?? "");
         else if (status === "already_joined") showJoined(form.dataset.msgAlready ?? "");
         else msg.textContent = form.dataset.msgInvalid ?? "";
+        return status;
       } catch {
         msg.textContent = form.dataset.msgError ?? "";
+        return "error";
       } finally {
         button.disabled = false;
       }
+    };
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const result = submit();
+      if (e.agentInvoked) e.respondWith?.(result);
     });
   }
 

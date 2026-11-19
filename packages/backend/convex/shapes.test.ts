@@ -178,6 +178,40 @@ describe("fetchShapes", () => {
     });
   });
 
+  test("a held change is confirmed an hour later, not the next night", async () => {
+    const t = newTest();
+    await run(t, shape("a", 10));
+    await run(t, shape("a", 3));
+    const confirmations = () =>
+      t.run(async (ctx) =>
+        (await ctx.db.system.query("_scheduled_functions").collect()).map(
+          (job) => ({ at: job.scheduledTime - clock, args: job.args[0] }),
+        ),
+      );
+    expect(await confirmations()).toEqual([
+      { at: 3_600_000, args: { scheduled: true, confirming: true } },
+    ]);
+
+    vi.setSystemTime(clock + 3_600_000);
+    expect(
+      await t.action(internal.tranzy.shapes.fetchShapes, { confirming: true }),
+    ).toMatchObject({ outcome: "accepted" });
+    expect(await stored(t)).toEqual({ a: 3 });
+  });
+
+  test("a confirming run that holds again leaves it to the next night", async () => {
+    const t = newTest();
+    await run(t, shape("a", 10));
+    feed = shape("a", 3);
+    vi.setSystemTime(clock + 3_600_000);
+    await t.action(internal.tranzy.shapes.fetchShapes, { confirming: true });
+    const scheduled = await t.run((ctx) =>
+      ctx.db.system.query("_scheduled_functions").collect(),
+    );
+    expect(scheduled).toEqual([]);
+    expect(await catalog(t)).toEqual({ a: "shrink" });
+  });
+
   test("a run in between restarts a pending removal", async () => {
     const t = newTest();
     await run(t, [...shape("a", 3), ...shape("b", 2)]);

@@ -25,4 +25,5 @@ mise run check         # repo-wide lint + typecheck + strings
 - Per transaction: 32k docs read, 16k written, 15 s of system time.
 - Every write is a stored revision until the history window passes (dev 1 h, prod 6 h). Diff before writing high-churn rows (`mirrorRows`); don't add per-tick writes without checking the revision rate.
 - Crons are native in `convex/crons.ts`; never register them at runtime.
+- `POST /mcp` (`convex/http.ts`, `convex/mcp/`) is a public, read-only MCP server for AI assistants (BUSU-100): tools wrap the public queries, every answer carries the CTP attribution from `convex/city.ts`, calls are rate limited (`mcp/limits.ts`) and counted in PostHog when `POSTHOG_PROJECT_KEY` is set. A timetable change asks GitHub to rebuild the landing when `LANDING_DISPATCH_TOKEN` is set (prod only).
 - Transit data: read `.claude/docs/transit-data-model.md` first (tables, canonical joins, what the apps subscribe to). Cluj timetables are not in Tranzy: they come from the ctpcj.ro CSVs (`convex/ctp/`, scraped hourly).

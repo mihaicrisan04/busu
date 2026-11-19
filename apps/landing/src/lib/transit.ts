@@ -320,12 +320,22 @@ async function fetchLines(convexUrl: string): Promise<Line[]> {
     };
   });
 
-  if (lines.length < MIN_LINES) {
+  // Tranzy lists a stray second "12": both would claim /orar/12/, keep the real one
+  const stopCount = (line: Line) =>
+    line.directions.reduce((n, d) => n + d.stops.length, 0);
+  const bySlug = new Map<string, Line>();
+  for (const line of lines) {
+    const kept = bySlug.get(line.slug);
+    if (!kept || stopCount(line) > stopCount(kept)) bySlug.set(line.slug, line);
+  }
+  const unique = [...bySlug.values()];
+
+  if (unique.length < MIN_LINES) {
     throw new Error(
-      `[orar] only ${lines.length} lines with timetables (expected ${MIN_LINES}+); refusing to build`,
+      `[orar] only ${unique.length} lines with timetables (expected ${MIN_LINES}+); refusing to build`,
     );
   }
-  return lines;
+  return unique;
 }
 
 // Direction 0 leaves from the CSV's in-terminal (same rule as the iOS

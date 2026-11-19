@@ -12,7 +12,7 @@ xcodebuild -downloadPlatform iOS   # once per Xcode update: simulator runtime
 mise run ios:generate   # project.yml -> Busu.xcodeproj
 mise run ios:build      # regenerate + build for the simulator, pretty output
 mise run ios:test       # unit tests on a dedicated "Busu Tests" simulator
-mise run ios:run        # build + install + launch on the first iPhone simulator
+mise run ios:run        # build + install + launch on the busu-dev simulator
 mise run ios:lsp        # configure xcode-build-server for editor autocomplete
 ```
 
@@ -20,7 +20,6 @@ Useful raw commands:
 
 ```bash
 xcrun simctl list devices available            # what simulators exist
-xcrun simctl io booted screenshot /tmp/s.png   # screenshot the running app
 xcrun simctl spawn booted log stream --predicate 'subsystem == "com.mihaicrisan.busucluj.dev"'
 ```
 
@@ -67,7 +66,7 @@ The Release bundle id locks once the first build reaches App Store Connect — s
 ## Editor setup
 
 - **VS Code / Cursor**: install the recommended extensions (SweetPad + CodeLLDB, see `.vscode/extensions.json`). SweetPad gives build/run/debug/simulator pickers and generates `buildServer.json` for SourceKit-LSP autocomplete.
-- **Agents**: rules and the verify loop are in `AGENTS.md` next to this file; XcodeBuildMCP comes through `plugbay.toml`.
+- **Agents**: rules and the verify loop are in `AGENTS.md` next to this file; screenshots and UI driving go through T3 Code's device tools (`verify-busu` skill).
 
 ## Hot reload
 

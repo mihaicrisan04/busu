@@ -53,13 +53,21 @@ const itemList = {
   <h1 class="tt-large-title tt-inset mt-1">{tt.nav}</h1>
   <p class="tt-secondary tt-inset mt-1 text-[0.9375rem]">{tt.indexLede}</p>
 
+  <form
+    role="search"
+    toolname="findLine"
+    tooldescription="Find Cluj-Napoca bus, tram and trolleybus lines by line number, terminal or stop name. Returns each matching line with its timetable page."
+    toolautosubmit
+    data-search-form
+  >
   <label class="tt-search">
     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" class="flex-none">
       <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>
     </svg>
     <span class="sr-only">{tt.searchLabel}</span>
-    <input type="search" data-search placeholder={tt.searchPlaceholder} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+    <input type="search" name="q" data-search toolparamdescription="Line number, terminal or stop name, e.g. 24, Mărăști or Iulius Mall. Diacritics are optional." placeholder={tt.searchPlaceholder} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
   </label>
+  </form>
 
   <section data-recent hidden>
     <h2 class="tt-section-label">{tt.recent}</h2>
@@ -144,4 +152,21 @@ const itemList = {
   }
   input?.addEventListener("input", filter);
   if (input?.value) filter();
+
+  // typed searches filter as you type; Enter must not reload the page. An AI
+  // agent submitting through WebMCP gets the matching lines back.
+  document.querySelector<HTMLFormElement>("[data-search-form]")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    filter();
+    if (!e.agentInvoked) return;
+    const lines = rows
+      .filter((row) => !row.hidden)
+      .map((row) => ({
+        line: row.querySelector(".tt-num")?.textContent,
+        terminals: row.querySelector(".tt-row-text b")?.textContent?.trim(),
+        mode: row.dataset.mode,
+        url: (row as HTMLAnchorElement).href,
+      }));
+    e.respondWith?.(Promise.resolve(lines.length ? lines : "No line matches that search."));
+  });
 </script>

@@ -36,6 +36,13 @@ const usageRow = (ctx: QueryCtx, serviceDate: string) =>
     .withIndex("by_date", (q) => q.eq("serviceDate", serviceDate))
     .unique();
 
+// the throttle the always-on syncs run at on the service day containing `now`
+export const storedThrottle = async (
+  ctx: QueryCtx,
+  now: number,
+): Promise<Throttle> =>
+  (await usageRow(ctx, cityTime(now).date))?.throttle ?? "full";
+
 const EVERY_SECONDS: Record<Throttle, number> = {
   full: VEHICLES_EVERY_SECONDS,
   slow: 2 * VEHICLES_EVERY_SECONDS,

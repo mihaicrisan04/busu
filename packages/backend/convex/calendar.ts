@@ -69,6 +69,10 @@ function within(at: number, { from, to }: { from: string; to: string }) {
 }
 
 export const inServiceHours = (at: number) => within(at, CITY.serviceHours);
+// when the service hours `at` falls in began (DST shifts aside)
+export const serviceHoursStart = (at: number) =>
+  at -
+  (cityTime(at).seconds - serviceMinutes(CITY.serviceHours.from) * 60) * 1000;
 export const inBusyHours = (at: number) => within(at, CITY.busyHours);
 
 // half-hours of the service day: 03:00 is slot 6, the night's 00:30 slot 49

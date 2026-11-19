@@ -66,6 +66,9 @@ enum Telemetry {
             // the frame-delay hang detector misfired on force-quits and memory
             // pressure (BUSU-IOS-2/-3); MetricKit hang diagnostics replace it
             options.enableAppHangTracking = false
+            // dev builds all share build number 1, so Sentry reads each reinstall
+            // over a running app as a watchdog kill (BUSU-IOS-1)
+            options.enableWatchdogTerminationTracking = AppConfig.environment == .production
             options.enableMetricKit = true
             options.initialScope = { scope in
                 if let sha = AppConfig.gitSHA {
