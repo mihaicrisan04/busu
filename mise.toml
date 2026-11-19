@@ -142,9 +142,8 @@ dir = "{{config_root}}/apps/ios"
 run = """
 set -eo pipefail
 xcodegen generate --quiet
-UDID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {gsub(/ /, "", $2); print $2; exit}')
 xcodebuild -project Busu.xcodeproj -scheme Busu \
-  -destination "id=$UDID" \
+  -destination "generic/platform=iOS Simulator" ARCHS=arm64 \
   -derivedDataPath .build BUSU_GIT_SHA="$(git rev-parse --short HEAD)" build | xcbeautify --quieter
 """
 
