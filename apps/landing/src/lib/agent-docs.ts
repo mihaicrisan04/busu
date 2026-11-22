@@ -4,6 +4,7 @@
 
 import {
   APP_STORE_URL,
+  PLAY_STORE_URL,
   pagePath,
   SITE_URL,
   TRANZY_NOTICE,
@@ -40,7 +41,7 @@ export function llmsTxt(lines: Line[]): string {
   return [
     "# Busu Cluj",
     "",
-    "> Live public transport for Cluj-Napoca, Romania: every CTP bus, tram and trolleybus on a map, arrivals at your stop, and the official timetables. Free app for iPhone, Android coming soon. In Romanian and English.",
+    "> Live public transport for Cluj-Napoca, Romania: every CTP bus, tram and trolleybus on a map, arrivals at your stop, and the official timetables. Free app for iPhone and Android. In Romanian and English.",
     "",
     "What riders do with the app:",
     "",
@@ -61,6 +62,7 @@ export function llmsTxt(lines: Line[]): string {
     "## App",
     "",
     `- [Busu Cluj on the App Store](${APP_STORE_URL}): the iPhone app, free`,
+    `- [Busu Cluj on Google Play](${PLAY_STORE_URL}): the Android app, free`,
     `- [Busu Cluj](${url(pagePath("en"))}): what the app does`,
     `- [Help](${url(pagePath("en", "help"))}): questions riders ask`,
     `- [Changelog](${url(pagePath("en", "changelog"))}): every release`,
@@ -99,7 +101,7 @@ export function lineMarkdown(line: Line): string {
     "",
     `- Timetable page: ${url(timetablePath("ro", line.slug))} (Romanian), ${url(timetablePath("en", line.slug))} (English)`,
     `- Official source: ${line.officialUrl}`,
-    `- Live positions and arrivals: the Busu Cluj app (${APP_STORE_URL}) or the MCP server at ${url(MCP_PATH)}`,
+    `- Live positions and arrivals: the Busu Cluj app (iPhone: ${APP_STORE_URL}, Android: ${PLAY_STORE_URL}) or the MCP server at ${url(MCP_PATH)}`,
     "",
     ...directions,
     TRANZY_NOTICE,
