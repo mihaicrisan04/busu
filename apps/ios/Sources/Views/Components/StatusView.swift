@@ -300,10 +300,10 @@ enum StampTone: String, CaseIterable, Codable {
 
 extension Color {
     /// Opaque stamp tones, each the grouped background (as resolved for the
-    /// current style and elevation) mixed a few percent toward black or white.
-    static let stampFill = stamp(light: (.black, 0.06), dark: (.white, 0.07))
-    static let stampShadow = stamp(light: (.black, 0.14), dark: (.black, 0.55))
-    static let stampHighlight = stamp(light: (.white, 0.9), dark: (.white, 0.12))
+    /// current style and elevation) mixed toward black or white.
+    static let stampFill = stamp(light: (.black, 0.2), dark: (.white, 0.22))
+    static let stampShadow = stamp(light: (.black, 0.34), dark: (.black, 0.55))
+    static let stampHighlight = stamp(light: (.white, 0.9), dark: (.white, 0.34))
 
     /// computed, so they follow the live brand tone
     static var purpleStampFill: Color {
