@@ -27,12 +27,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.isSpecified
 
 /**
- * The one loading placeholder: a flat block in the stamped illustrations' tone.
+ * The one loading placeholder: a flat block, a fainter cousin of the stamp tone.
  * No border, no shadow, no shimmer. Twin of iOS `SkeletonBlock`.
  */
 @Composable
 fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = CircleShape) {
-    Box(modifier.background(Busu.colors.stampFill, shape))
+    Box(modifier.background(Busu.colors.skeletonFill, shape))
 }
 
 /**

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The one loading placeholder: a flat block in the stamped illustrations' tone,
+/// The one loading placeholder: a flat block, a fainter cousin of the stamp tone,
 /// kept translucent so it sits right on the grouped background and on cards alike.
 /// No border, no shadow, no shimmer. A capsule unless given a corner radius.
 struct SkeletonBlock: View {
