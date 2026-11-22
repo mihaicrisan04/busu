@@ -119,8 +119,10 @@ data class BusuColors(
     val favorite: Color,
     /** The Vinerea Verde leaf — iOS system green, so both apps match. */
     val vinereaVerde: Color,
-    /** Tone-on-tone fill of the stamped illustrations and skeleton blocks. */
+    /** Tone-on-tone fill of the stamped illustrations. */
     val stampFill: Color,
+    /** Flat fill of the loading skeleton blocks, fainter than the stamp. */
+    val skeletonFill: Color,
     val rim: LitRim,
 ) {
     fun forLine(mode: TransitMode, shortName: String) = when (TransitShade.forLine(mode, shortName)) {
@@ -154,7 +156,8 @@ internal val LightBusuColors = BusuColors(
     screen = Color(0xFFF2F2F7),
     favorite = Color(0xFFFFCC00),
     vinereaVerde = Color(0xFF34C759),
-    stampFill = Color.Black.copy(alpha = 0.06f),
+    stampFill = Color.Black.copy(alpha = 0.2f),
+    skeletonFill = Color.Black.copy(alpha = 0.06f),
     rim = LitRim(
         top = Color.White.copy(alpha = 0.5f),
         bottom = Color.Black.copy(alpha = 0.08f),
@@ -174,7 +177,8 @@ internal val DarkBusuColors = BusuColors(
     screen = Color(0xFF000000),
     favorite = Color(0xFFFFD60A),
     vinereaVerde = Color(0xFF30D158),
-    stampFill = Color.White.copy(alpha = 0.07f),
+    stampFill = Color.White.copy(alpha = 0.22f),
+    skeletonFill = Color.White.copy(alpha = 0.07f),
     rim = LitRim(
         top = Color.White.copy(alpha = 0.18f),
         bottom = Color.Black.copy(alpha = 0.04f),

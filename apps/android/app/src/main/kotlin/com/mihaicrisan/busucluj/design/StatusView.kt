@@ -226,14 +226,14 @@ fun Stamp(modifier: Modifier = Modifier, tone: StampTone = StampTone.NEUTRAL, co
         StampTone.PURPLE -> colors.mid.copy(alpha = if (colors.isDark) 0.2f else 0.16f)
     }
     val shadow = when {
-        colors.isDark -> Color.Black.copy(alpha = 0.55f)
+        colors.isDark -> Color.Black.copy(alpha = 0.8f)
         tone == StampTone.PURPLE -> colors.mid.copy(alpha = 0.32f)
-        else -> Color.Black.copy(alpha = 0.14f)
+        else -> Color.Black.copy(alpha = 0.18f)
     }
     val highlight = when {
         !colors.isDark -> Color.White.copy(alpha = 0.9f)
         tone == StampTone.PURPLE -> colors.mid.copy(alpha = 0.34f)
-        else -> Color.White.copy(alpha = 0.12f)
+        else -> Color.White.copy(alpha = 0.16f)
     }
     Box(
         modifier.drawWithContent {

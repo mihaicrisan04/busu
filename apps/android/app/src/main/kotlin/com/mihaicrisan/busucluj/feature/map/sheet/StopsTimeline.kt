@@ -131,7 +131,7 @@ internal fun LazyListScope.stopsSkeletonSection(count: Int = 6) {
 /** [StopTimelineRow]'s geometry in the skeleton tone: rail, dot, name and time. */
 @Composable
 private fun StopSkeletonRow(index: Int, isFirst: Boolean, isLast: Boolean) {
-    val fill = Busu.colors.stampFill
+    val fill = Busu.colors.skeletonFill
     Row(
         modifier = Modifier
             .fillMaxWidth()
