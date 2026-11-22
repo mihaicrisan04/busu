@@ -34,6 +34,7 @@ Load the matching skill before the work (Claude: Skill tool; Codex: read `.agent
 | `verify-busu` | proving a change on the running apps: which surface it needs, reaching each screen and state, evidence for both platforms, cleanup |
 | `release` | cutting, building, uploading or submitting a release, hotfixes, "what's ready to ship" |
 | `app-status` | maintenance windows and forced updates via `busu-cluj.app/status.json` |
+| `busu-prod-server` | the Hetzner vps running Convex: health, hcloud, alerts, OOMs, backups hurting prod |
 | `busu-design` | any design work: routes to the brand contract and the surface's guidance |
 | `busu-social-content` / `busu-social-design` | what to post / how posts look and render |
 | `copywriting` | writing or reviewing any user-facing copy, RO and EN: app strings, landing, store listings, release notes, posts |

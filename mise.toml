@@ -62,6 +62,15 @@ $ANDROID_HOME/emulator/emulator -avd $AVD >/dev/null 2>&1 &
 echo "emulator booting"
 """
 
+[tasks."vps:hcloud"]
+description = "hcloud CLI against the prod vps project, token injected from 1Password per call: mise run vps:hcloud -- server list"
+env = { HCLOUD_TOKEN = "op://Dev/nkucgy5c4ux76anvevorxfld2u/credential" }
+run = "op run -- hcloud"
+
+[tasks."vps:report"]
+description = "Read-only health snapshot of the prod vps: RAM, swap, pressure, per-container memory, disk, Convex DB sizes"
+run = "ssh -o ConnectTimeout=8 mihais-vps 'bash -s' < infra/convex/mem-report.sh"
+
 [tasks."landing:deploy"]
 description = "Deploy the landing page from this checkout by hand (main deploys itself on merge: landing-deploy.yml)"
 dir = "{{config_root}}/apps/landing"
