@@ -1,6 +1,6 @@
 ---
 import type { Locale } from "../i18n";
-import { APP_STORE_URL, CONTACT_EMAIL, INSTAGRAM_URL, otherLocale, pagePath, TRANZY_NOTICE, t } from "../i18n";
+import { APP_STORE_URL, CONTACT_EMAIL, INSTAGRAM_URL, otherLocale, PLAY_STORE_URL, pagePath, TRANZY_NOTICE, t } from "../i18n";
 
 interface Props {
   locale: Locale;
@@ -16,7 +16,9 @@ const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
   <img src={icon} alt="" width="56" height="56" class="app-icon size-14" loading="lazy" />
   <p class="text-2xl font-extrabold tracking-tight text-ink">Busu Cluj</p>
   <p class="flex flex-wrap items-center justify-center gap-x-3 font-semibold">
-    <a href={APP_STORE_URL} class="transition-colors hover:text-ink">{s.footerAppStore}</a>
+    <a href={APP_STORE_URL} class="transition-colors hover:text-ink">App Store</a>
+    <span aria-hidden="true">·</span>
+    <a href={PLAY_STORE_URL} class="transition-colors hover:text-ink">Google Play</a>
     <span aria-hidden="true">·</span>
     <a href={s.timetables.indexPath} class="transition-colors hover:text-ink">{s.timetables.nav}</a>
     <span aria-hidden="true">·</span>

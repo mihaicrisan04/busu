@@ -121,63 +121,7 @@ body {
   mask-image: url("/laurel-right.png");
 }
 
-/* black pill button (joi-style) */
-.pill-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-weight: 700;
-  border-radius: 9999px;
-  padding: 0.9rem 1.6rem;
-  transition:
-    transform 0.18s ease,
-    background 0.18s ease;
-}
-.pill-btn:hover {
-  background: #000;
-  transform: scale(1.03);
-}
-.pill-btn:active {
-  transform: scale(0.98);
-}
-
-/* waitlist pill form */
-.waitlist {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  border: 1.5px solid #e4e4e8;
-  background: var(--color-paper);
-  border-radius: 9999px;
-  padding: 0.35rem 0.35rem 0.35rem 1.4rem;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
-  transition: border-color 0.18s ease;
-}
-.waitlist:focus-within {
-  border-color: var(--color-ink);
-}
-.waitlist input {
-  border: none;
-  outline: none;
-  background: transparent;
-  font: inherit;
-  font-weight: 600;
-  min-width: 0;
-  width: clamp(9rem, 30vw, 15rem);
-  color: var(--color-ink);
-}
-.waitlist input::placeholder {
-  color: var(--color-muted);
-  font-weight: 500;
-}
-.waitlist button {
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-/* small pill link under the hero form */
+/* small news pill above the hero */
 .android-badge {
   display: inline-flex;
   align-items: center;
@@ -200,7 +144,7 @@ body {
   color: var(--color-accent);
 }
 
-/* download pill — on hover the Apple mark blurs out into a download arrow
+/* download pill — on hover the store mark blurs out into a download arrow
    while the pill grows */
 .download-btn {
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
@@ -265,8 +209,8 @@ body {
   filter: blur(6px);
   transform: scale(0.6) translateY(-30%);
 }
-.download-btn:hover .icon-apple,
-.download-btn:focus-visible .icon-apple {
+.download-btn:hover .icon-store,
+.download-btn:focus-visible .icon-store {
   opacity: 0;
   filter: blur(6px);
   transform: scale(0.6);
@@ -290,6 +234,60 @@ body {
     filter: none !important;
     transform: none !important;
   }
+}
+
+/* both stores side by side, stacked on narrow screens. A phone (data-os,
+   set before first paint in Base.astro) sees only its own store, plus a
+   text link to the other one for a friend */
+.store-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+}
+.store-buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+@media (min-width: 56rem) {
+  .store-buttons {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+.store-buttons .download-btn {
+  justify-content: center;
+}
+[data-os="android"] .store-buttons .download-btn-app-store,
+[data-os="ios"] .store-buttons .download-btn-google-play {
+  display: none;
+}
+.store-other {
+  display: none;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.cta-card .store-other {
+  color: color-mix(in srgb, var(--color-tram) 60%, transparent);
+}
+.store-other a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+[data-os="android"] .store-other-ios,
+[data-os="ios"] .store-other-android {
+  display: block;
+}
+
+/* the nav offers only the visitor's own store */
+.nav-store.download-btn-google-play,
+[data-os="android"] .nav-store.download-btn-app-store {
+  display: none;
+}
+[data-os="android"] .nav-store.download-btn-google-play {
+  display: inline-flex;
 }
 
 /* closing download block — flat lilac card, the page's loudest call to action */
@@ -388,14 +386,10 @@ body {
   inset: 0;
   overflow: visible;
 }
-@media (max-width: 63.99rem) {
+/* below 80rem the two store buttons leave no room for the bus to pull up */
+@media (max-width: 79.99rem) {
   .hero-route {
     display: none;
-  }
-}
-@media (min-width: 64rem) and (max-width: 79.99rem) {
-  .hero-route {
-    scale: 0.8;
   }
 }
 .hero-route-line {

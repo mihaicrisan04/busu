@@ -28,9 +28,12 @@ const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
     <a href={altPath} data-language-switch data-astro-prefetch="tap" hreflang={otherLocale(locale)} lang={otherLocale(locale)} class="font-semibold text-muted transition-colors hover:text-ink" aria-label="Switch language">{s.navToggle}</a>
     {
       platform === "android" ? (
-        <a href="#waitlist" class="pill-btn !py-2.5 !px-5 text-sm">{s.cta}</a>
+        <DownloadButton locale={locale} store="google-play" size="sm" />
       ) : (
-        <DownloadButton locale={locale} size="sm" />
+        <>
+          <DownloadButton locale={locale} store="app-store" size="sm" class="nav-store" />
+          <DownloadButton locale={locale} store="google-play" size="sm" class="nav-store" />
+        </>
       )
     }
   </div>

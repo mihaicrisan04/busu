@@ -1,9 +1,8 @@
 ---
 import type { Locale } from "../i18n";
-import { pagePath, t } from "../i18n";
-import { androidGlyph } from "../icons";
+import { t } from "../i18n";
 import DownloadButton from "./DownloadButton.astro";
-import WaitlistForm from "./WaitlistForm.astro";
+import StoreButtons from "./StoreButtons.astro";
 
 interface Props {
   locale: Locale;
@@ -16,21 +15,17 @@ const s = t(locale);
 {
   platform === "android" ? (
     <section class="flex flex-col items-center gap-8 px-5 pb-[20vh] pt-[22vh] text-center">
-      <h2 class="display reveal text-[clamp(2.2rem,5vw,4.2rem)]">{s.android.finalTitle}</h2>
-      <WaitlistForm locale={locale} platform="android" />
+      <h2 class="display reveal text-[clamp(2.2rem,5vw,4.2rem)]">{s.finalTitle}</h2>
+      <DownloadButton locale={locale} store="google-play" size="lg" class="reveal" />
+      <p class="reveal text-sm font-bold text-muted sm:text-base">{s.android.finalMeta}</p>
     </section>
   ) : (
     <section class="px-3 pb-[14vh] pt-[16vh] sm:px-6">
       <div class="cta-card reveal mx-auto max-w-7xl">
         <img src="/icon.png" alt="" width="96" height="96" class="app-icon size-20 sm:size-24" loading="lazy" />
         <h2 class="display max-w-4xl text-[clamp(2.4rem,6.4vw,5.5rem)]">{s.finalTitle}</h2>
-        <DownloadButton locale={locale} size="lg" class="mt-4" />
+        <StoreButtons locale={locale} class="mt-4" />
         <p class="text-sm font-bold text-tram/60 sm:text-base">{s.finalMeta}</p>
-        <a href={pagePath(locale, "android")} class="android-badge mt-2">
-          <span set:html={androidGlyph} />
-          {s.androidBadge}
-          <span aria-hidden="true">→</span>
-        </a>
       </div>
     </section>
   )

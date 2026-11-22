@@ -1,6 +1,6 @@
 ---
 import type { Locale } from "../../i18n";
-import { APP_STORE_URL, fill, otherLocale, pagePath, t, timetablePath } from "../../i18n";
+import { APP_STORE_URL, fill, otherLocale, PLAY_STORE_URL, pagePath, t, timetablePath } from "../../i18n";
 import { lineMarkdownPath } from "../../lib/agent-docs";
 import { lineSeo } from "../../lib/seo";
 import { CITY_TIME_ZONE, type Line, lineDays, lineTerminals } from "../../lib/transit";
@@ -121,7 +121,7 @@ const breadcrumbs = {
       <div class="tt-promo">
         <img src="/icon.png" alt="" width="44" height="44" loading="lazy" />
         <p><b>{fill(tt.promoTitle, { n })}</b>{tt.promoBody}</p>
-        <a href={APP_STORE_URL} data-android-href={pagePath(locale, "android")}>{tt.promoCta}</a>
+        <a href={APP_STORE_URL} data-android-href={PLAY_STORE_URL}>{tt.promoCta}</a>
       </div>
     </div>
   </div>
