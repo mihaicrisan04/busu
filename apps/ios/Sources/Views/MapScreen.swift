@@ -50,7 +50,7 @@ struct MapScreen: View {
                 onLocationDenied: { showLocationDeniedAlert = true }
             )
             .ignoresSafeArea()
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mapVM.mapHeight = $0 }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { mapVM.mapSize = $0 }
 
             // settings shares the controls' top inset (8) so they line up
             VStack(alignment: .leading, spacing: DS.Space.s) {

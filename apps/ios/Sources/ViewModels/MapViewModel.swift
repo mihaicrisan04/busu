@@ -122,8 +122,9 @@ final class MapViewModel: ObservableObject {
         .height(peekHeight)
     }
 
-    /// Full height of the map, for the share of it the peeking sheet covers.
-    var mapHeight: CGFloat = 0
+    /// The map's size: the share the peeking sheet covers, and the shape that
+    /// decides how much latitude a region shows.
+    var mapSize: CGSize = .zero
 
     /// Detent of the map's sheet: each newly opened screen sets where it starts.
     @Published var routeDetent: PresentationDetent = .medium
@@ -672,45 +673,25 @@ final class MapViewModel: ObservableObject {
     /// all centering math frames targets in the visible strip above it.
     private var sheetCoverage: Double {
         guard routeDetent == lowDetent else { return 0.5 }
-        return mapHeight > 0 ? min(peekHeight / mapHeight, 0.5) : 0.25
+        return mapSize.height > 0 ? min(peekHeight / mapSize.height, 0.5) : 0.25
+    }
+
+    private var mapHeightPerWidth: Double {
+        mapSize.width > 0 ? mapSize.height / mapSize.width : 0
     }
 
     private func center(on coordinate: CLLocationCoordinate2D) {
-        let zoomSpan = 0.01
-        // shift the map centre south so the target sits in the middle of the
-        // strip the sheet leaves visible
-        let offsetLat = zoomSpan * sheetCoverage / 2
-
-        region = MKCoordinateRegion(
-            center: CLLocationCoordinate2D(
-                latitude: coordinate.latitude - offsetLat,
-                longitude: coordinate.longitude
-            ),
-            span: MKCoordinateSpan(latitudeDelta: zoomSpan, longitudeDelta: zoomSpan)
+        region = .centered(
+            on: coordinate, span: 0.01, sheetCoverage: sheetCoverage, heightPerWidth: mapHeightPerWidth
         )
         shouldCenterOnSelection = true
     }
 
     private func fitRegion(to shape: [CLLocationCoordinate2D]) {
-        guard let minLat = shape.map(\.latitude).min(),
-              let maxLat = shape.map(\.latitude).max(),
-              let minLon = shape.map(\.longitude).min(),
-              let maxLon = shape.map(\.longitude).max() else { return }
-
-        // widen the span so the whole shape fits in the strip above the sheet,
-        // and shift the centre south so the shape occupies that strip
-        let coverage = sheetCoverage
-        let latDelta = ((maxLat - minLat) * 1.3 + 0.005) / (1 - coverage)
-        region = MKCoordinateRegion(
-            center: CLLocationCoordinate2D(
-                latitude: (minLat + maxLat) / 2 - latDelta * coverage / 2,
-                longitude: (minLon + maxLon) / 2
-            ),
-            span: MKCoordinateSpan(
-                latitudeDelta: latDelta,
-                longitudeDelta: (maxLon - minLon) * 1.3 + 0.005
-            )
-        )
+        guard let fitted = MKCoordinateRegion.fitting(
+            shape, sheetCoverage: sheetCoverage, heightPerWidth: mapHeightPerWidth
+        ) else { return }
+        region = fitted
         shouldCenterOnSelection = true
     }
 }
