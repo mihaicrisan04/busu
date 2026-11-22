@@ -14,20 +14,16 @@ const s = t(locale).showcase;
 ---
 
 <section class="mx-auto grid max-w-7xl gap-4 px-3 sm:px-6 md:grid-cols-2">
-  {
-    platform !== "android" && (
-      <article class="showcase-card showcase-wide reveal md:col-span-2">
-        <div class="feature-copy">
-          <h3 class="text-2xl font-extrabold tracking-tight sm:text-4xl">{s.routes.title}</h3>
-          <p class="mt-3 max-w-md text-base font-medium leading-snug text-ink/60 sm:text-lg">{s.routes.body}</p>
-        </div>
-        <div class="showcase-pair showcase-pair-full">
-          <Screen locale={locale} platform={platform} name="station" alt={s.routes.title} class="showcase-screen" />
-          <Screen locale={locale} platform={platform} name="route" alt={s.routes.title} class="showcase-screen" />
-        </div>
-      </article>
-    )
-  }
+  <article class="showcase-card showcase-wide reveal md:col-span-2">
+    <div class="feature-copy">
+      <h3 class="text-2xl font-extrabold tracking-tight sm:text-4xl">{s.routes.title}</h3>
+      <p class="mt-3 max-w-md text-base font-medium leading-snug text-ink/60 sm:text-lg">{s.routes.body}</p>
+    </div>
+    <div class="showcase-pair showcase-pair-full">
+      <Screen locale={locale} platform={platform} name="station" alt={s.routes.title} class="showcase-screen" />
+      <Screen locale={locale} platform={platform} name="route" alt={s.routes.title} class="showcase-screen" />
+    </div>
+  </article>
   <article class="showcase-card reveal">
     <div class="feature-copy">
       <h3 class="text-2xl font-extrabold tracking-tight sm:text-3xl">{s.favourites.title}</h3>
@@ -42,26 +38,20 @@ const s = t(locale).showcase;
     </div>
     <Screen locale={locale} platform={platform} name="search" alt={s.search.title} class="showcase-screen" />
   </article>
-  {
-    platform !== "android" && (
-      <>
-        <article class="showcase-card reveal">
-          <div class="feature-copy">
-            <h3 class="text-2xl font-extrabold tracking-tight sm:text-3xl">{s.tickets.title}</h3>
-            <p class="mt-2 max-w-md text-base font-medium leading-snug text-ink/60 sm:text-lg">{s.tickets.body}</p>
-          </div>
-          <Screen locale={locale} platform={platform} name="tickets" alt={s.tickets.title} class="showcase-screen" />
-        </article>
-        <article class="showcase-card showcase-purple reveal">
-          <div class="feature-copy">
-            <h3 class="text-2xl font-extrabold tracking-tight sm:text-3xl">{s.vinereaVerde.title}</h3>
-            <p class="mt-2 max-w-md text-base font-medium leading-snug text-white/75 sm:text-lg">{s.vinereaVerde.body}</p>
-          </div>
-          <Screen locale={locale} platform={platform} name="vinerea-verde" alt={s.vinereaVerde.title} class="showcase-screen" />
-        </article>
-      </>
-    )
-  }
+  <article class="showcase-card reveal">
+    <div class="feature-copy">
+      <h3 class="text-2xl font-extrabold tracking-tight sm:text-3xl">{s.tickets.title}</h3>
+      <p class="mt-2 max-w-md text-base font-medium leading-snug text-ink/60 sm:text-lg">{s.tickets.body}</p>
+    </div>
+    <Screen locale={locale} platform={platform} name="tickets" alt={s.tickets.title} class="showcase-screen" />
+  </article>
+  <article class="showcase-card showcase-purple reveal">
+    <div class="feature-copy">
+      <h3 class="text-2xl font-extrabold tracking-tight sm:text-3xl">{s.vinereaVerde.title}</h3>
+      <p class="mt-2 max-w-md text-base font-medium leading-snug text-white/75 sm:text-lg">{s.vinereaVerde.body}</p>
+    </div>
+    <Screen locale={locale} platform={platform} name="vinerea-verde" alt={s.vinereaVerde.title} class="showcase-screen" />
+  </article>
   <article class="showcase-card showcase-wide showcase-dark reveal md:col-span-2">
     <div class="feature-copy">
       <h3 class="text-2xl font-extrabold tracking-tight sm:text-3xl">{s.dark.title}</h3>
