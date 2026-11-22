@@ -576,6 +576,15 @@ body {
     transform: none;
   }
 }
+/* on phones the feature rail scrolls sideways, so the observer only sees a
+   card once it is swiped to: show them all at once */
+@media (width < 40rem) {
+  .js .feature-rail .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
 
 /* phone parallax — decorative, scroll-driven where supported */
 @media (prefers-reduced-motion: no-preference) {
@@ -685,7 +694,10 @@ body {
   grid-auto-flow: column;
   grid-auto-columns: min(78vw, 22rem);
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
+  scroll-padding-inline: 0.25rem;
   padding-inline: 0.25rem;
   padding-bottom: 1rem;
   scrollbar-width: none;
@@ -715,10 +727,10 @@ body {
   overflow: hidden;
   border-radius: 2.5rem;
   background: var(--color-mist);
-  scroll-snap-align: center;
 }
 .feature-card {
   height: 36rem;
+  scroll-snap-align: start;
 }
 @media (min-width: 40rem) and (max-width: 79.99rem) {
   .feature-card {
