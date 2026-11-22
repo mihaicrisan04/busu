@@ -1,6 +1,6 @@
 # Components (1080×1440 feed frame)
 
-Implemented in `apps/composer/src/social/layouts.ts`; this file documents the values. Tokens come from the landing `@theme` (`--color-trolleybus`, `--color-tram`, `--color-ink`, …).
+Implemented in `apps/composer/src/social/layouts.ts`; this file documents the values. Tokens come from the landing `@theme` (`--color-mid`, `--color-deep`, `--color-ink`, …).
 
 ## Grid
 - Margins 88 px. Top padding 150 px (CTA 170). Body column ≤ 760 px.

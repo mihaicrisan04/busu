@@ -20,6 +20,6 @@ struct StopArrival: Decodable, Identifiable, Equatable {
     }
 
     var color: Color {
-        Color.forRouteType(routeType)
+        Color.forLine(routeType: routeType, shortName: routeShortName)
     }
 }

@@ -1,7 +1,8 @@
 ---
-// the app's map vehicle marker: white pill, mode-purple number, lit rim
-const modeText = { tram: "text-tram", trolleybus: "text-trolleybus", bus: "text-bus" } as const;
-export type Mode = keyof typeof modeText;
+import { lineShade, type Mode } from "../lib/transit";
+
+// the app's map vehicle marker: white pill, number in the line's shade, lit rim
+const shadeText = { deep: "text-deep", mid: "text-mid", soft: "text-soft" } as const;
 
 interface Props {
   line: string;
@@ -14,7 +15,7 @@ const { line, mode, selected, class: className, style } = Astro.props;
 const glyph = mode === "tram" ? "glyph-tram" : selected ? "glyph-bus" : null;
 ---
 
-<span class:list={["vehicle-pill", modeText[mode], selected && "vehicle-pill-selected", className]} style={style}>
+<span class:list={["vehicle-pill", shadeText[lineShade(line, mode)], selected && "vehicle-pill-selected", className]} style={style}>
   {glyph && <span class:list={["glyph", glyph]} />}
   {line}
 </span>

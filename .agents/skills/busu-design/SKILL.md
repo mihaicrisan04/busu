@@ -20,7 +20,7 @@ description: Entry point for any Busu Cluj design work. Loads the brand contract
 ## Rules for every surface
 
 - Go through the tokens (`DS.*` in Swift, `Tokens.kt` on Android, `@theme` on the web and in the composer). Never hardcode a value that has a token.
-- One accent: trolleybus purple `#6D44B8` (light). Mode purples encode tram `#4B2E83`, trolleybus `#6D44B8`, bus `#9173D6`.
+- One accent: mid purple `#6D44B8` (light). Line purples: night lines (ending in N) deep `#4B2E83`, trams mid `#6D44B8`, buses and trolleybuses soft `#9173D6`.
 - Copy ships in RO and EN, in the voice of `docs/copy.md`.
 - Add nothing the request did not name: no helper text, separators, icons, labels or empty-state copy. If you think one is needed, say so and wait.
 - A new screen or a restyle starts as options shown in the chat. Build after Mihai picks one.

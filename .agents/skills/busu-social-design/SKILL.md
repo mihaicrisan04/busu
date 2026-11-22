@@ -35,7 +35,7 @@ Visuals: `phone` (a real screen from `assets/app-store/raw/`, rising off the bot
 
 Phone style per post (`phones`): `bleed` (default; 620 px phone rising off the bottom edge), `full` (the whole phone fits under the title), `bare` (the screen without a frame, soft shadow). Variants of one post spread it: `post({ ...intro, slug: "…-full", phones: "full" })`.
 
-Tones: `light` (default, white), `brand` (trolleybus purple; the CTA), `dark` (ink; identity posts). Pixel specs are in `references/components.md`.
+Tones: `light` (default, white), `brand` (mid purple; the CTA), `dark` (ink; identity posts). Pixel specs are in `references/components.md`.
 
 ## Rules
 

@@ -90,7 +90,7 @@ internal fun WelcomePage(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** Page 2 — the live map: floating vehicle pins in the three mode purples. */
+/** Page 2 — the live map: floating vehicle pins in their line purples. */
 @Composable
 internal fun LivePage(active: Boolean, modifier: Modifier = Modifier) {
     val shown = latchOn(active)
@@ -278,7 +278,7 @@ private fun VehicleChip(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
 ) {
-    val color = Busu.colors.forMode(mode)
+    val color = Busu.colors.forLine(mode, number)
     val shape = RoundedCornerShape(15.dp)
     val content = if (selected) Color.White else color
     Row(
@@ -357,7 +357,7 @@ private fun DepartureRow(
     ) {
         LineNumber(
             shortName = shortName,
-            color = Busu.colors.forMode(mode),
+            color = Busu.colors.forLine(mode, shortName),
             size = 28.sp,
             modifier = Modifier.width(54.dp),
         )

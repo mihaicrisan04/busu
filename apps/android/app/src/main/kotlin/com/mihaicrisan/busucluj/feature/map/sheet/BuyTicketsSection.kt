@@ -200,7 +200,7 @@ private fun Context.open24Pay() {
 @Composable
 private fun BuyTicketsPreview() {
     BusuTheme {
-        val color = Busu.colors.trolleybus
+        val color = Busu.colors.forLine(TransitMode.TROLLEYBUS, "31")
         LazyColumn(modifier = Modifier.background(Busu.colors.screen).padding(DS.Space.l)) {
             buyTicketsSection(shortName = "31", mode = TransitMode.TROLLEYBUS, color = color)
         }

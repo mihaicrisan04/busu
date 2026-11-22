@@ -114,8 +114,8 @@ private val MARKER_BLEED = 5.dp
 
 /**
  * A live bus. Unselected it is a neutral chip carrying the line number in the
- * mode colour — grayed out when the bus runs the other direction than the
- * sheet's viewed one; selected it inverts into a solid mode-coloured chip with white
+ * line colour — grayed out when the bus runs the other direction than the
+ * sheet's viewed one; selected it inverts into a solid line-coloured chip with white
  * content and grows — both animated, so a selection change reads as motion.
  */
 @Composable
@@ -127,7 +127,7 @@ fun VehicleChip(
     modifier: Modifier = Modifier,
 ) {
     val mode = transitMode(vehicle.routeType)
-    val color = Busu.colors.forMode(mode)
+    val color = Busu.colors.forLine(mode, vehicle.routeShortName)
     val neutral = DotStyle.background
     val scale by animateFloatAsState(
         targetValue = if (selected) SELECTED_SCALE else 1f,
@@ -295,7 +295,7 @@ private fun BoxScope.ClusterGrid(members: List<Vehicle>, activeTripIds: Set<Stri
 
 @Composable
 private fun Bubble(vehicle: Vehicle, activeTripIds: Set<String>, size: Dp, x: Dp, y: Dp) {
-    val color = Busu.colors.forMode(transitMode(vehicle.routeType))
+    val color = Busu.colors.forLine(transitMode(vehicle.routeType), vehicle.routeShortName)
     val content = if (vehicle.runsOtherDirection(activeTripIds)) DotStyle.offDirectionContent else color
     Box(
         modifier = Modifier

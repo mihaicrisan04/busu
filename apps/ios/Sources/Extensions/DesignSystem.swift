@@ -4,7 +4,7 @@ import SwiftUI
 /// so views reference intent, not magic numbers. Deliberately flat and small:
 /// only values that actually repeat live here.
 ///
-/// Colours live in `TransitPalette` (mode purples) and `Card` (surfaces). The
+/// Colours live in `TransitPalette` (line purples) and `Card` (surfaces). The
 /// rounded system font is the app default (set once in `BusuApp`) — prefer it,
 /// including bold weights. Full reference: `docs/design.md` and `.claude/docs/design-ios.md`.
 enum DS {
@@ -232,7 +232,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .frame(height: 56)
-            .background(Color.forRouteType(0), in: .rect(cornerRadius: DS.Radii.card))
+            .background(Color.brandDeep, in: .rect(cornerRadius: DS.Radii.card))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .opacity(configuration.isPressed ? 0.9 : 1)
             .animation(.snappy(duration: 0.2), value: configuration.isPressed)

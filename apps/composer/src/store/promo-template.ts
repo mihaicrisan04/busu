@@ -48,17 +48,17 @@ const badges = [
 
 const palettes = {
   network: {
-    bg: "var(--color-trolleybus)",
-    river: "color-mix(in srgb, var(--color-trolleybus) 82%, var(--color-tram))",
-    tram: "var(--color-tram-dark)",
-    trolleybus: "var(--color-trolleybus-dark)",
-    bus: "var(--color-bus-dark)",
+    bg: "var(--color-mid)",
+    river: "color-mix(in srgb, var(--color-mid) 82%, var(--color-deep))",
+    tram: "var(--color-deep-dark)",
+    trolleybus: "var(--color-mid-dark)",
+    bus: "var(--color-soft-dark)",
   },
   "vinerea-verde": {
-    bg: "var(--color-tram)",
-    river: "color-mix(in srgb, var(--color-tram) 80%, black)",
-    tram: "var(--color-tram-dark)",
-    trolleybus: "var(--color-trolleybus-dark)",
+    bg: "var(--color-deep)",
+    river: "color-mix(in srgb, var(--color-deep) 80%, black)",
+    tram: "var(--color-deep-dark)",
+    trolleybus: "var(--color-mid-dark)",
     bus: GREEN,
   },
 };
@@ -104,18 +104,18 @@ const artCss = /* css */ `
   .art .stop { fill: var(--color-paper); stroke: var(--bg); stroke-width: 0.5; }
 
   .hub, .badge { position: absolute; translate: -50% -50%; }
-  .hub.station { left: 50%; top: 50%; width: 9cqw; height: 9cqw; border-radius: 50%; background: var(--color-paper); border: 2.2cqw solid var(--color-bus-dark); box-shadow: 0 0 0 1.1cqw var(--bg); }
+  .hub.station { left: 50%; top: 50%; width: 9cqw; height: 9cqw; border-radius: 50%; background: var(--color-paper); border: 2.2cqw solid var(--color-soft-dark); box-shadow: 0 0 0 1.1cqw var(--bg); }
   .hub.leaf { left: 50%; top: 50%; width: 15cqw; height: 15cqw; border-radius: 50%; background: ${GREEN}; color: var(--color-paper); display: grid; place-items: center; border: 1.1cqw solid var(--bg); }
   .hub.leaf svg { position: static; width: 58%; height: 58%; }
 
   .badge { display: flex; align-items: center; gap: 1cqw; height: 7.2cqw; padding-inline: 1.8cqw; border-radius: 2cqw; background: var(--color-paper); font-size: 4.4cqw; font-weight: 800; letter-spacing: -0.01em; }
   .badge b { font-weight: 800; line-height: 1; }
   .badge .glyph { width: 4cqw; height: 4cqw; background: currentColor; mask: no-repeat center / contain; }
-  .badge.tram { background: var(--color-tram); color: var(--color-paper); box-shadow: 0 0 0 0.5cqw var(--color-tram-dark); }
-  .badge.trolleybus { color: var(--color-trolleybus); }
-  .badge.bus { color: var(--color-bus); }
+  .badge.tram { background: var(--color-deep); color: var(--color-paper); box-shadow: 0 0 0 0.5cqw var(--color-deep-dark); }
+  .badge.trolleybus { color: var(--color-mid); }
+  .badge.bus { color: var(--color-soft); }
 
-  .app-icon { position: relative; aspect-ratio: 1; border-radius: 22.37%; background: var(--color-trolleybus); overflow: hidden; }
+  .app-icon { position: relative; aspect-ratio: 1; border-radius: 22.37%; background: var(--color-mid); overflow: hidden; }
   .app-icon img { position: absolute; inset: 0; width: 100%; height: 100%; }
   .app-icon.full-bleed { width: 100%; border-radius: 0; }
 `;
@@ -123,7 +123,7 @@ const artCss = /* css */ `
 // ---- headers: the screenshot language in landscape ----
 
 const headerCss = /* css */ `
-  .header { --bg: var(--color-tram); }
+  .header { --bg: var(--color-deep); }
   .header .promo-copy { position: absolute; left: 8cqw; top: 0; bottom: 0; width: 46cqw; display: flex; flex-direction: column; justify-content: center; gap: 6cqh; }
   .header .app-icon { width: 17cqh; }
   .header h1 { margin: 0; font-size: 13cqh; font-weight: 800; line-height: 1.04; letter-spacing: -0.015em; }
@@ -154,9 +154,9 @@ function headerHtml(
 // ---- Google Play feature graphic: copy left, map right, no device frames ----
 
 const playCss = /* css */ `
-  .play { --bg: var(--color-trolleybus); }
+  .play { --bg: var(--color-mid); }
   .play .promo-copy { position: absolute; left: 7cqw; top: 0; bottom: 0; width: 44cqw; display: flex; flex-direction: column; justify-content: center; gap: 4cqh; }
-  .play .name { font-size: 7.5cqh; font-weight: 700; color: var(--color-bus-dark); }
+  .play .name { font-size: 7.5cqh; font-weight: 700; color: var(--color-soft-dark); }
   .play h1 { margin: 0; font-size: 12cqh; font-weight: 800; line-height: 1.04; letter-spacing: -0.015em; }
 `;
 

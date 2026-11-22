@@ -38,9 +38,9 @@ export const screenWidths: Record<Store, number> = {
 const palettes: Record<Background, { bg: string; fg: string }> = {
   mist: { bg: "var(--color-mist)", fg: "var(--color-ink)" },
   paper: { bg: "var(--color-paper)", fg: "var(--color-ink)" },
-  lilac: { bg: "var(--color-bus-dark)", fg: "var(--color-tram)" },
-  trolleybus: { bg: "var(--color-trolleybus)", fg: "var(--color-paper)" },
-  tram: { bg: "var(--color-tram)", fg: "var(--color-paper)" },
+  lilac: { bg: "var(--color-soft-dark)", fg: "var(--color-deep)" },
+  trolleybus: { bg: "var(--color-mid)", fg: "var(--color-paper)" },
+  tram: { bg: "var(--color-deep)", fg: "var(--color-paper)" },
 };
 
 const styles = /* css */ `

@@ -33,10 +33,13 @@ identity rules are in the canonical `docs/design.md`.
 
 ## Colour & surfaces
 
-- Mode purples via `Color.forRouteType(_:)` / `UIColor.forRouteType(_:)` (the
-  latter for MapKit). Both are dynamic per trait — never branch on
-  `colorScheme` in view bodies for theme colours; use dynamic `UIColor`
-  closures (see `cardInterior`, `cardBorder`, `forRouteType`).
+- Line purples via `Color.forLine(routeType:shortName:)` /
+  `UIColor.forLine(...)` (the latter for MapKit); `TransitShade.forLine` picks
+  the shade (night deep, tram mid, bus + trolleybus soft). The brand accent is
+  `Color.brandAccent`, the primary-button fill `Color.brandDeep`. All are
+  dynamic per trait — never branch on `colorScheme` in view bodies for theme
+  colours; use dynamic `UIColor` closures (see `cardInterior`, `cardBorder`,
+  `transitShade`).
 - `Color.cardInterior` — content surface (`.secondarySystemGroupedBackground`).
 - `Color.cardBorder` — a notch darker than the interior; shows through the
   bevel frame as a soft border.

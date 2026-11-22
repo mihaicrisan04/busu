@@ -115,7 +115,7 @@
             }
             Section {
                 Toggle(isOn: $debug.value.reveal) { Text(verbatim: "Reveal on appear") }
-                    .tint(Color.forRouteType(11))
+                    .tint(Color.brandAccent)
                 slider("Row stagger", $debug.value.stagger, 0 ... 0.2, step: 0.01, unit: "s")
                 slider("Delay after the map settles", $debug.value.showDelay, 0 ... 3, step: 0.1, unit: "s")
             } header: {
@@ -156,7 +156,7 @@
                         .animation(.snappy, value: value.wrappedValue)
                 }
                 Slider(value: value, in: range, step: step)
-                    .tint(Color.forRouteType(11))
+                    .tint(Color.brandAccent)
                     .accessibilityLabel(Text(verbatim: title))
             }
         }

@@ -93,7 +93,7 @@ struct WhatsNewSheet: View {
                 openURL(AppLinks.changelog)
             }
             .font(.body.weight(.semibold))
-            .tint(Color.forRouteType(11))
+            .tint(Color.brandAccent)
             .accessibilityHint("Opens in browser")
         }
         .padding(.horizontal, DS.Space.xl)

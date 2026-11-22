@@ -28,7 +28,7 @@ final class FavoriteRoute {
     }
 
     var color: Color {
-        Color.forRouteType(routeType)
+        Color.forLine(routeType: routeType, shortName: shortName)
     }
 
     var typeIcon: String {

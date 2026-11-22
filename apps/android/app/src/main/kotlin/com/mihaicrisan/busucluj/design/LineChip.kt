@@ -57,15 +57,14 @@ fun lineNumberStyle(size: TextUnit = 34.sp): TextStyle =
 
 /**
  * Compact inline line identity — mode glyph + line number on a tinted, lit pill. Used
- * in lead-in subtitles and connection lists. Trolleybus shares the bus glyph;
- * the purple shade is what distinguishes it.
+ * in lead-in subtitles and connection lists. Trolleybus shares the bus glyph.
  */
 @Composable
 fun LineChip(
     shortName: String,
     mode: TransitMode,
     modifier: Modifier = Modifier,
-    color: Color = Busu.colors.forMode(mode),
+    color: Color = Busu.colors.forLine(mode, shortName),
 ) {
     val label = stringResource(R.string.line_content_description, shortName)
     Row(
@@ -103,8 +102,8 @@ private fun LineNumberPreview() {
             horizontalArrangement = Arrangement.spacedBy(DS.Space.l),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TransitMode.entries.forEach { mode ->
-                LineNumber(shortName = "101", color = Busu.colors.forMode(mode))
+            listOf(TransitMode.TRAM to "101", TransitMode.TROLLEYBUS to "25", TransitMode.TROLLEYBUS to "25N").forEach { (mode, line) ->
+                LineNumber(shortName = line, color = Busu.colors.forLine(mode, line))
             }
         }
     }

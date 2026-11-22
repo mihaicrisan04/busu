@@ -17,10 +17,10 @@ const MARGIN = 88;
 
 const tones: Record<Tone, string> = {
   light:
-    "--bg:var(--color-paper);--fg:var(--color-ink);--body:#3d3848;--accent:var(--color-trolleybus);--soft:var(--color-muted)",
+    "--bg:var(--color-paper);--fg:var(--color-ink);--body:#3d3848;--accent:var(--color-mid);--soft:var(--color-muted)",
   brand:
-    "--bg:var(--color-trolleybus);--fg:var(--color-paper);--body:var(--color-paper);--accent:var(--color-bus-dark);--soft:var(--color-bus-dark)",
-  dark: "--bg:var(--color-ink);--fg:var(--color-paper);--body:#d6d3de;--accent:var(--color-trolleybus-dark);--soft:#8b8796",
+    "--bg:var(--color-mid);--fg:var(--color-paper);--body:var(--color-paper);--accent:var(--color-soft-dark);--soft:var(--color-soft-dark)",
+  dark: "--bg:var(--color-ink);--fg:var(--color-paper);--body:#d6d3de;--accent:var(--color-mid-dark);--soft:#8b8796",
 };
 
 const styles = /* css */ `

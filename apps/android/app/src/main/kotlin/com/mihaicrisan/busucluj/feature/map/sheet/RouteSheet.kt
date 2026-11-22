@@ -153,7 +153,7 @@ fun RouteSheet(
     var scrolled by remember(selection.routeId) { mutableStateOf(false) }
 
     val mode = transitModeOf(selection.routeType)
-    val color = Busu.colors.forMode(mode)
+    val color = Busu.colors.forLine(mode, selection.shortName)
     val isLiveBus = vehicle != null
     val override by DebugOverrides.state.collectAsStateWithLifecycle()
     val showBuyTickets by rememberUserSettings().showBuyTickets.collectAsStateWithLifecycle(true)

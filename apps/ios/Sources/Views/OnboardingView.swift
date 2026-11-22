@@ -66,7 +66,7 @@ struct OnboardingView: View {
         HStack(spacing: DS.Space.s) {
             ForEach(0 ..< pageCount, id: \.self) { index in
                 Capsule()
-                    .fill(index == page ? Color.forRouteType(0) : Color(.systemGray4))
+                    .fill(index == page ? Color.brandDeep : Color(.systemGray4))
                     .frame(width: index == page ? 26 : 8, height: 8)
             }
         }
@@ -206,7 +206,7 @@ private struct WelcomePage: View {
     }
 }
 
-/// Page 2 — the live map: floating vehicle pins in the three mode purples.
+/// Page 2 — the live map: floating vehicle pins in their line purples.
 private struct LivePage: View {
     let active: Bool
     @State private var shown = false
@@ -251,6 +251,10 @@ private struct MapVehicleChip: View {
 
     private let scale: CGFloat = 1.9
 
+    private var color: Color {
+        .forLine(routeType: routeType, shortName: number)
+    }
+
     private var surface: Color {
         Color(uiColor: UIColor { traits in
             traits.userInterfaceStyle == .dark ? UIColor(white: 0.20, alpha: 1) : .white
@@ -264,11 +268,11 @@ private struct MapVehicleChip: View {
             Text(number)
                 .font(.system(size: 13 * scale, weight: .heavy, design: .rounded))
         }
-        .foregroundStyle(selected ? .white : Color.forRouteType(routeType))
+        .foregroundStyle(selected ? .white : color)
         .padding(.horizontal, 8 * scale)
         .frame(height: 30 * scale)
         .background(
-            selected ? Color.forRouteType(routeType) : surface,
+            selected ? color : surface,
             in: .rect(cornerRadius: 8 * scale)
         )
         .litCard(cornerRadius: 8 * scale, shadow: true)
@@ -317,7 +321,7 @@ private struct SchedulesPage: View {
         _ shortName: String, routeType: Int, destination: String, minutes: String, starred: Bool
     ) -> some View {
         HStack(spacing: DS.Space.card) {
-            LineNumber(shortName: shortName, color: .forRouteType(routeType), size: 28)
+            LineNumber(shortName: shortName, color: .forLine(routeType: routeType, shortName: shortName), size: 28)
                 .frame(width: 54, alignment: .leading)
             HStack(spacing: DS.Space.xs) {
                 Text(destination)
@@ -386,7 +390,7 @@ private struct LocationPage: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         }
-        .tint(Color.forRouteType(11))
+        .tint(Color.brandAccent)
         .padding(DS.Space.card)
         .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
     }
@@ -400,10 +404,10 @@ private struct LocationBeacon: View {
             let side = min(geo.size.width, geo.size.height)
             ZStack {
                 Circle()
-                    .fill(Color.forRouteType(0).opacity(0.08))
+                    .fill(Color.brandDeep.opacity(0.08))
                     .frame(width: side * 0.95, height: side * 0.95)
                 Circle()
-                    .fill(Color.forRouteType(0).opacity(0.12))
+                    .fill(Color.brandDeep.opacity(0.12))
                     .frame(width: side * 0.7, height: side * 0.7)
                 dot(side * 0.48)
             }
@@ -419,9 +423,9 @@ private struct LocationBeacon: View {
             .foregroundStyle(.white)
             .frame(width: diameter, height: diameter)
         if #available(iOS 26.0, *) {
-            icon.glassEffect(.regular.tint(Color.forRouteType(0).opacity(0.85)), in: .circle)
+            icon.glassEffect(.regular.tint(Color.brandDeep.opacity(0.85)), in: .circle)
         } else {
-            icon.background(Color.forRouteType(0), in: .circle)
+            icon.background(Color.brandDeep, in: .circle)
         }
     }
 }

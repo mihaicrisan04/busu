@@ -13,11 +13,11 @@
   --tt-fill-on: var(--color-paper);
   --tt-accent: var(--color-accent);
   --tt-on-mode: var(--color-paper);
-  --mode-tram: var(--color-tram);
-  --mode-trolleybus: var(--color-trolleybus);
-  --mode-bus: var(--color-bus);
-  /* white text under 19px bold needs 4.5:1, which the light bus purple misses */
-  --mode-bus-fill: var(--color-trolleybus);
+  --shade-deep: var(--color-deep);
+  --shade-mid: var(--color-mid);
+  --shade-soft: var(--color-soft);
+  /* white text under 19px bold needs 4.5:1, which the light soft purple misses */
+  --shade-soft-fill: var(--color-mid);
 
   --tt-gutter: var(--spacing-ds-l);
   --tt-text-inset: calc(var(--spacing-ds-l) + var(--spacing-ds-xs));
@@ -36,29 +36,29 @@
     --tt-hairline: color-mix(in srgb, var(--color-ink-dark) 12%, transparent);
     --tt-fill: color-mix(in srgb, var(--color-ink-dark) 12%, transparent);
     --tt-fill-on: color-mix(in srgb, var(--color-ink-dark) 28%, var(--color-paper-dark));
-    --tt-accent: var(--color-trolleybus-dark);
+    --tt-accent: var(--color-mid-dark);
     /* white on the light dark-theme purples is low-contrast (docs/design.md) */
     --tt-on-mode: var(--color-ink);
-    --mode-tram: var(--color-tram-dark);
-    --mode-trolleybus: var(--color-trolleybus-dark);
-    --mode-bus: var(--color-bus-dark);
-    --mode-bus-fill: var(--color-bus-dark);
+    --shade-deep: var(--color-deep-dark);
+    --shade-mid: var(--color-mid-dark);
+    --shade-soft: var(--color-soft-dark);
+    --shade-soft-fill: var(--color-soft-dark);
   }
 }
 
 /* --mode colours numerals, tints and rails; --mode-fill is for fills behind
-   small text and for small mode-coloured text */
-.tt [data-mode="tram"] {
-  --mode: var(--mode-tram);
-  --mode-fill: var(--mode-tram);
+   small text and for small line-coloured text */
+.tt [data-shade="deep"] {
+  --mode: var(--shade-deep);
+  --mode-fill: var(--shade-deep);
 }
-.tt [data-mode="trolleybus"] {
-  --mode: var(--mode-trolleybus);
-  --mode-fill: var(--mode-trolleybus);
+.tt [data-shade="mid"] {
+  --mode: var(--shade-mid);
+  --mode-fill: var(--shade-mid);
 }
-.tt [data-mode="bus"] {
-  --mode: var(--mode-bus);
-  --mode-fill: var(--mode-bus-fill);
+.tt [data-shade="soft"] {
+  --mode: var(--shade-soft);
+  --mode-fill: var(--shade-soft-fill);
 }
 
 /* jumps land instantly here; the landing keeps its smooth anchor scrolling */

@@ -165,7 +165,7 @@ internal fun LazyListScope.arrivalsSkeleton(count: Int = 4) {
 /** One approaching bus — line number, destination + stops away, ETA in the line's colour. */
 @Composable
 private fun ArrivalRow(arrival: StopArrival, onClick: () -> Unit) {
-    val color = Busu.colors.forMode(transitModeOf(arrival.routeType))
+    val color = Busu.colors.forLine(transitModeOf(arrival.routeType), arrival.routeShortName)
     val etaLabel = if (arrival.etaMinutes <= 0) {
         stringResource(R.string.sheet_arriving_now)
     } else {

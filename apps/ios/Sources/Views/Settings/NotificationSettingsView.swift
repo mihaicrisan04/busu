@@ -101,7 +101,7 @@ struct NotificationSettingsView: View {
             Toggle(isOn: $theme.greenOnFridays) {
                 SettingsRowLabel(icon: "paintpalette.fill", title: "Green on Fridays", subtitle: "Busu turns green all Friday")
             }
-            .tint(Color.forRouteType(11))
+            .tint(Color.brandAccent)
             .settingsRow()
         } header: {
             Text("Appearance")
@@ -113,7 +113,7 @@ struct NotificationSettingsView: View {
             Toggle(isOn: $fridayReminder) {
                 SettingsRowLabel(icon: "leaf.fill", title: "Friday reminder", subtitle: "A nudge before you head out")
             }
-            .tint(Color.forRouteType(11))
+            .tint(Color.brandAccent)
             .settingsRow()
             if notificationsDenied {
                 Button {
@@ -149,7 +149,7 @@ struct NotificationSettingsView: View {
                 } label: {
                     HStack {
                         SettingsRowLabel(
-                            icon: "house.fill", title: "Remind me when I leave home", tint: .forRouteType(11)
+                            icon: "house.fill", title: "Remind me when I leave home", tint: .brandAccent
                         )
                         Spacer(minLength: DS.Space.s)
                         Image(systemName: "chevron.right")
@@ -209,7 +209,7 @@ private struct LeaveHomeUpgradeSheet: View {
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .frame(height: 56)
-                    .background(Color.forRouteType(0), in: .rect(cornerRadius: DS.Radii.card))
+                    .background(Color.brandDeep, in: .rect(cornerRadius: DS.Radii.card))
             }
             .buttonStyle(PressScaleStyle())
             .padding(.bottom, DS.Space.m)

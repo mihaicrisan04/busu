@@ -65,15 +65,15 @@ private val BusuShapes = Shapes(
 )
 
 /**
- * The brand accent is the trolleybus shade of the active theme and tone. On dark
+ * The brand accent is the mid shade of the active theme and tone. On dark
  * the shades are light, so content on top of them is the tone's ink rather than white.
  */
-private fun lightScheme(shades: ModeShades) = lightColorScheme(
-    primary = shades.trolleybus,
+private fun lightScheme(shades: TransitShades) = lightColorScheme(
+    primary = shades.mid,
     onPrimary = Color.White,
-    primaryContainer = shades.bus,
+    primaryContainer = shades.soft,
     onPrimaryContainer = Color.White,
-    secondary = shades.tram,
+    secondary = shades.deep,
     onSecondary = Color.White,
     background = LightBusuColors.screen,
     onBackground = Color(0xFF111114),
@@ -85,12 +85,12 @@ private fun lightScheme(shades: ModeShades) = lightColorScheme(
     outlineVariant = LightBusuColors.cardBorder,
 )
 
-private fun darkScheme(shades: ModeShades, ink: Color) = darkColorScheme(
-    primary = shades.trolleybus,
+private fun darkScheme(shades: TransitShades, ink: Color) = darkColorScheme(
+    primary = shades.mid,
     onPrimary = ink,
-    primaryContainer = shades.tram,
+    primaryContainer = shades.deep,
     onPrimaryContainer = ink,
-    secondary = shades.bus,
+    secondary = shades.soft,
     onSecondary = ink,
     background = DarkBusuColors.screen,
     onBackground = Color(0xFFF5F5F7),
