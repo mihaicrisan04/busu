@@ -29,7 +29,7 @@ Why the history is capped: every write is a stored revision until the history wi
 - Keep schema and API changes additive: released iOS and Android builds keep calling the old API.
 - A schema push checks existing data and fails the deploy if a row breaks it. A backfill is a mutation you run on dev, then on prod after the deploy.
 - Prod never auto-deploys. A container redeploy restarts the backend, which takes seconds now.
-- Environments `dev` and `production` in GitHub hold the admin key, Dokploy key and URLs. `production` only accepts runs from `main`. The dev deploy joins the tailnet with `TS_OAUTH_CLIENT_ID` / `TS_OAUTH_SECRET` (`tag:ci`).
+- Environments `dev` and `production` in GitHub hold the admin key and URL; `production` also the Dokploy key. `production` only accepts runs from `main`. The dev deploy joins the tailnet with `TS_OAUTH_CLIENT_ID` / `TS_OAUTH_SECRET` (`tag:ci`).
 - From a checkout, dev also deploys by hand: `packages/backend/selfhost/env.sh dev bunx convex deploy`.
 
 ## Secrets
