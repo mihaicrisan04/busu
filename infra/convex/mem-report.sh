@@ -33,4 +33,5 @@ docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}'
 echo
 echo "== disk"
 df -h / | tail -1
-du -sh /var/lib/docker/volumes/busu-convex-*_data/_data 2>/dev/null
+du -sh /var/lib/docker/volumes/busu-convex-*_data/_data /var/lib/docker/volumes/busu-convex-*_data/_data/storage/exports 2>/dev/null
+ls -l /var/lib/docker/volumes/busu-convex-*_data/_data/db.sqlite3 | awk '{printf "%s %.0f MiB\n", $NF, $5/1048576}'
