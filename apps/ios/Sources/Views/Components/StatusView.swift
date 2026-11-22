@@ -307,15 +307,15 @@ extension Color {
 
     /// computed, so they follow the live brand tone
     static var purpleStampFill: Color {
-        stamp(light: (.accent, 0.16), dark: (.accent, 0.2))
+        stamp(light: (.brandAccent, 0.16), dark: (.brandAccent, 0.2))
     }
 
     static var purpleStampShadow: Color {
-        stamp(light: (.accent, 0.32), dark: (.black, 0.55))
+        stamp(light: (.brandAccent, 0.32), dark: (.black, 0.55))
     }
 
     static var purpleStampHighlight: Color {
-        stamp(light: (.white, 0.9), dark: (.accent, 0.34))
+        stamp(light: (.white, 0.9), dark: (.brandAccent, 0.34))
     }
 
     private static func stamp(light: (UIColor, CGFloat), dark: (UIColor, CGFloat)) -> Color {
@@ -324,12 +324,6 @@ extension Color {
             return UIColor.systemGroupedBackground.resolvedColor(with: traits)
                 .mixed(with: tint.resolvedColor(with: traits), by: amount)
         })
-    }
-}
-
-private extension UIColor {
-    static var accent: UIColor {
-        .transitShade(.mid)
     }
 }
 

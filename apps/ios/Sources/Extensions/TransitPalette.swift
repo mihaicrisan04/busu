@@ -30,10 +30,16 @@ enum TransitShade {
     /// shade whatever they run on, trams a step lighter, buses and trolleybuses
     /// share the softest.
     static func forLine(routeType: Int, shortName: String) -> TransitShade {
-        if shortName.range(of: #"\dN$"#, options: [.regularExpression, .caseInsensitive]) != nil {
+        if isNightLine(shortName) {
             return .deep
         }
         return routeType == 0 ? .mid : .soft
+    }
+
+    /// A digit then N at the end (runs on every map tick, so no regex).
+    private static func isNightLine(_ shortName: String) -> Bool {
+        let chars = shortName.suffix(2)
+        return chars.count == 2 && chars.first?.isNumber == true && chars.last?.uppercased() == "N"
     }
 }
 
@@ -73,7 +79,7 @@ extension Color {
 
     /// The single brand accent: tints, links, selected states.
     static var brandAccent: Color {
-        Color(UIColor.transitShade(.mid))
+        Color(UIColor.brandAccent)
     }
 
     /// The deepest brand shade, for primary buttons and onboarding art.
@@ -97,6 +103,10 @@ extension UIImage {
 extension UIColor {
     static func forLine(routeType: Int, shortName: String) -> UIColor {
         transitShade(.forLine(routeType: routeType, shortName: shortName))
+    }
+
+    static var brandAccent: UIColor {
+        transitShade(.mid)
     }
 
     /// Resolves to the light or dark hex for the current trait, in the live

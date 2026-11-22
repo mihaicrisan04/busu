@@ -206,7 +206,7 @@ private struct WelcomePage: View {
     }
 }
 
-/// Page 2 — the live map: floating vehicle pins in the three mode purples.
+/// Page 2 — the live map: floating vehicle pins in their line purples.
 private struct LivePage: View {
     let active: Bool
     @State private var shown = false

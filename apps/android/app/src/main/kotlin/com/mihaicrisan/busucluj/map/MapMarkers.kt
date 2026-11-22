@@ -114,8 +114,8 @@ private val MARKER_BLEED = 5.dp
 
 /**
  * A live bus. Unselected it is a neutral chip carrying the line number in the
- * mode colour — grayed out when the bus runs the other direction than the
- * sheet's viewed one; selected it inverts into a solid mode-coloured chip with white
+ * line colour — grayed out when the bus runs the other direction than the
+ * sheet's viewed one; selected it inverts into a solid line-coloured chip with white
  * content and grows — both animated, so a selection change reads as motion.
  */
 @Composable

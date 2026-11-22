@@ -15,7 +15,7 @@ Served publicly at `busu-cluj.app/design.md`.
 ## Principles
 
 - **Purple is the identity** — Cluj's colour. Every transit line renders in a
-  shade of purple; the shade encodes the mode (overriding feed colours). On
+  shade of purple; the shade marks night lines and trams (overriding feed colours). On
   Fridays (Vinerea Verde, free public transport) the purples turn green.
 - **Rounded & friendly** — a rounded typeface is the voice, bold included.
 - **Content-forward** — timetables, lines, and the map are the UI; chrome

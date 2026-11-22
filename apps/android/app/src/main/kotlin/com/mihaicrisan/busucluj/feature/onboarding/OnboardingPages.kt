@@ -90,7 +90,7 @@ internal fun WelcomePage(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** Page 2 — the live map: floating vehicle pins in the three mode purples. */
+/** Page 2 — the live map: floating vehicle pins in their line purples. */
 @Composable
 internal fun LivePage(active: Boolean, modifier: Modifier = Modifier) {
     val shown = latchOn(active)

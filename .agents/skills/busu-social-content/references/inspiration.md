@@ -15,7 +15,7 @@ An AI running + strength coach app, 139K followers. Researched 2026-10-28 from 2
 | pure white ground | same |
 | condensed serif display | SF Pro Rounded Heavy (decided 2026-10-28: no serif) |
 | small grotesk body, short lines | even less text: a 2–5 word title per slide, body only when a guide needs it |
-| hot pink + royal blue in charts | the mode purples + black; one accent moment per slide |
+| hot pink + royal blue in charts | the line purples + black; one accent moment per slide |
 | cutout product photos | real app screens in a phone, bus/tram glyphs, big numbers |
 | handle bottom-left, → bottom-right | `@busucluj` bottom-left, → bottom-right |
 | "Comment APP" + iPhone/Watch render | "link în bio" + a phone rising from the bottom edge |

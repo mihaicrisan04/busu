@@ -4,7 +4,7 @@ import SwiftUI
 /// so views reference intent, not magic numbers. Deliberately flat and small:
 /// only values that actually repeat live here.
 ///
-/// Colours live in `TransitPalette` (mode purples) and `Card` (surfaces). The
+/// Colours live in `TransitPalette` (line purples) and `Card` (surfaces). The
 /// rounded system font is the app default (set once in `BusuApp`) — prefer it,
 /// including bold weights. Full reference: `docs/design.md` and `.claude/docs/design-ios.md`.
 enum DS {
