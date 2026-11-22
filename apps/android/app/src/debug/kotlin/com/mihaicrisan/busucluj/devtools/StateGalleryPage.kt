@@ -184,7 +184,7 @@ private fun LazyListScope.galleryItems() {
     group("Empty in context")
     labeled("timetableSection · no timetable") {
         val mode = transitModeOf(SampleRoute.routeType)
-        val color = Busu.colors.forMode(mode)
+        val color = Busu.colors.forLine(mode, SampleRoute.shortName)
         MiniList {
             timetableSection(
                 schedule = emptyList(),

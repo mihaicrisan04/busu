@@ -49,7 +49,7 @@ struct RouteSelection: Equatable, Identifiable {
     }
 
     var color: Color {
-        Color.forRouteType(routeType)
+        Color.forLine(routeType: routeType, shortName: shortName)
     }
 
     var typeLabel: String {

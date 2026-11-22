@@ -8,7 +8,7 @@ interface Props {
 const { locale } = Astro.props;
 const s = t(locale).speed;
 // the [bracketed] word is the punchline, set in the soft purple
-const title = s.title.replace(/\[(.+)\]/, '<span class="text-bus-dark">$1</span>');
+const title = s.title.replace(/\[(.+)\]/, '<span class="text-soft-dark">$1</span>');
 ---
 
 <section class="px-3 sm:px-6">

@@ -308,7 +308,7 @@ private fun TimetablePreview() {
     BusuTheme {
         var day by remember { mutableStateOf(ServiceDay.WEEKDAY) }
         var isFavorite by remember { mutableStateOf(false) }
-        val color = Busu.colors.trolleybus
+        val color = Busu.colors.forLine(TransitMode.TROLLEYBUS, "31")
         LazyColumn(
             modifier = Modifier.background(Busu.colors.screen).padding(vertical = DS.Space.l),
         ) {

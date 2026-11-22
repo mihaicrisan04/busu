@@ -84,7 +84,7 @@ struct SettingsView: View {
                     "Show the vehicle type and line number on each bus, not just the number."
                 )
             }
-            .tint(Color.forRouteType(11))
+            .tint(Color.brandAccent)
             .settingsRow()
         } header: {
             Text("Map")
@@ -99,7 +99,7 @@ struct SettingsView: View {
                     "Show SMS and 24pay ticket shortcuts at the top of each line."
                 )
             }
-            .tint(Color.forRouteType(11))
+            .tint(Color.brandAccent)
             .settingsRow()
         } header: {
             Text("Line page")
@@ -148,7 +148,7 @@ struct SettingsView: View {
                     "Crash reports and anonymous usage help me fix and improve Busu. Never your location or who you are."
                 )
             }
-            .tint(Color.forRouteType(11))
+            .tint(Color.brandAccent)
             .settingsRow()
         } header: {
             Text("Privacy")
@@ -365,7 +365,7 @@ struct SettingsView: View {
                         "Skeletons and the loading pill stay up after data arrives."
                     )
                 }
-                .tint(Color.forRouteType(11))
+                .tint(Color.brandAccent)
                 .settingsRow()
                 Toggle(isOn: $overrides.value.forceEmpty) {
                     rowLabel(
@@ -373,7 +373,7 @@ struct SettingsView: View {
                         "No arrivals at stations, favourites hidden, no line has a timetable."
                     )
                 }
-                .tint(Color.forRouteType(11))
+                .tint(Color.brandAccent)
                 .settingsRow()
                 Picker(selection: $overrides.value.illustrations) {
                     Text(verbatim: "Signage (B)").tag(IllustrationSet.signage)
@@ -390,7 +390,7 @@ struct SettingsView: View {
                         "Metres per point, metres across and whether buses cluster, under the settings button."
                     )
                 }
-                .tint(Color.forRouteType(11))
+                .tint(Color.brandAccent)
                 .settingsRow()
                 soloCutoffRow
                 Button {
@@ -438,7 +438,7 @@ struct SettingsView: View {
                     .disabled(overrides.soloCutoff == shipping)
                     .accessibilityLabel(Text(verbatim: "Reset to \(shipping) m/pt"))
                 }
-                .tint(Color.forRouteType(11))
+                .tint(Color.brandAccent)
             }
             .settingsRow()
         }

@@ -21,8 +21,8 @@ val ConnectingRoute.mode: TransitMode get() = transitMode(routeType)
 
 @Composable
 @ReadOnlyComposable
-fun LocalRoute.color(): Color = Busu.colors.forMode(mode)
+fun LocalRoute.color(): Color = Busu.colors.forLine(mode, shortName)
 
 @Composable
 @ReadOnlyComposable
-fun ConnectingRoute.color(): Color = Busu.colors.forMode(mode)
+fun ConnectingRoute.color(): Color = Busu.colors.forLine(mode, routeShortName)

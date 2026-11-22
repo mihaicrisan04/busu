@@ -90,8 +90,7 @@ fun MapScreen(
         if (granted) tracking = tracking.next() else onLocationDenied()
     }
 
-    val selectionMode = state.selection?.let { transitMode(it.routeType) }
-    val selectionColor = selectionMode?.let { Busu.colors.forMode(it) }
+    val selectionColor = state.selection?.let { Busu.colors.forLine(transitMode(it.routeType), it.shortName) }
 
     val density = LocalDensity.current
     Box(

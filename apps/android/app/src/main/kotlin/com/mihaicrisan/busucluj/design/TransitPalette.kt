@@ -30,23 +30,45 @@ enum class BrandTone {
     }
 }
 
-/** One theme's mode shades: tram strongest, bus softest. */
+/** The three shades of the brand tone, deepest to softest. The brand accent is [MID]. */
+enum class TransitShade {
+    DEEP,
+    MID,
+    SOFT,
+    ;
+
+    companion object {
+        private val NightLine = Regex("""\dN$""", RegexOption.IGNORE_CASE)
+
+        /**
+         * Night lines (CTP suffixes them with N: 5N, 25N, 54N) wear the deepest
+         * shade whatever they run on, trams a step lighter, buses and
+         * trolleybuses share the softest. Twin of iOS `TransitShade.forLine`.
+         */
+        fun forLine(mode: TransitMode, shortName: String): TransitShade = when {
+            NightLine.containsMatchIn(shortName) -> DEEP
+            mode == TransitMode.TRAM -> MID
+            else -> SOFT
+        }
+    }
+}
+
+/** One theme's three shades, deepest to softest. */
 @Immutable
-data class ModeShades(val tram: Color, val trolleybus: Color, val bus: Color)
+data class TransitShades(val deep: Color, val mid: Color, val soft: Color)
 
 /**
- * Cluj transit palette — every mode renders in a shade of the brand tone,
- * overriding the per-route colours from the feed. Shade encodes mode *and*
- * adapts to the theme: darker shades on light, lighter on dark, with the
- * ordering preserved (tram strongest, bus softest). Each green matches its
- * purple's luminance, so contrast is the same in either tone. Hexes are the
- * canonical set from `docs/design.md`; change them here only.
+ * Cluj transit palette — every line renders in a shade of the brand tone,
+ * overriding the per-route colours from the feed. The set flips by theme:
+ * darker shades on light, lighter on dark, ordering preserved. Each green
+ * matches its purple's luminance, so contrast is the same in either tone.
+ * Hexes are the canonical set from `docs/design.md`; change them here only.
  */
 object TransitPalette {
-    val PurpleLight = ModeShades(tram = Color(0xFF4B2E83), trolleybus = Color(0xFF6D44B8), bus = Color(0xFF9173D6))
-    val PurpleDark = ModeShades(tram = Color(0xFFA78BEA), trolleybus = Color(0xFFBCA6F0), bus = Color(0xFFD0C2F7))
-    val GreenLight = ModeShades(tram = Color(0xFF154931), trolleybus = Color(0xFF1F6946), bus = Color(0xFF2B9664))
-    val GreenDark = ModeShades(tram = Color(0xFF33AF75), trolleybus = Color(0xFF41C889), bus = Color(0xFF83DBB2))
+    val PurpleLight = TransitShades(deep = Color(0xFF4B2E83), mid = Color(0xFF6D44B8), soft = Color(0xFF9173D6))
+    val PurpleDark = TransitShades(deep = Color(0xFFA78BEA), mid = Color(0xFFBCA6F0), soft = Color(0xFFD0C2F7))
+    val GreenLight = TransitShades(deep = Color(0xFF154931), mid = Color(0xFF1F6946), soft = Color(0xFF2B9664))
+    val GreenDark = TransitShades(deep = Color(0xFF33AF75), mid = Color(0xFF41C889), soft = Color(0xFF83DBB2))
 
     fun shades(tone: BrandTone, dark: Boolean) = when (tone) {
         BrandTone.PURPLE -> if (dark) PurpleDark else PurpleLight
@@ -61,8 +83,8 @@ object TransitPalette {
 }
 
 /**
- * Mode glyph — trolleybus reuses the bus glyph (there is no distinct icon), the
- * shade tells them apart. Mirrors the iOS mapping.
+ * Mode glyph — trolleybus reuses the bus glyph (there is no distinct icon).
+ * Mirrors the iOS mapping.
  */
 @get:DrawableRes
 val TransitMode.iconRes: Int
@@ -78,17 +100,18 @@ val TransitMode.labelRes: Int
     }
 
 /**
- * The Busu colours that Material 3's scheme has no slot for: the three mode
+ * The Busu colours that Material 3's scheme has no slot for: the three transit
  * shades and their ink plus the card surfaces. Resolved per theme and published through
  * [LocalBusuColors] so nothing branches on `isSystemInDarkTheme()` at use sites.
  */
 @Immutable
 data class BusuColors(
     val isDark: Boolean,
-    val tram: Color,
-    val trolleybus: Color,
-    val bus: Color,
-    /** Dark text on a light mode shade. */
+    val deep: Color,
+    /** The brand accent: tints, links, selected states. */
+    val mid: Color,
+    val soft: Color,
+    /** Dark text on a light shade. */
     val ink: Color,
     val cardInterior: Color,
     val cardBorder: Color,
@@ -100,10 +123,10 @@ data class BusuColors(
     val stampFill: Color,
     val rim: LitRim,
 ) {
-    fun forMode(mode: TransitMode) = when (mode) {
-        TransitMode.TRAM -> tram
-        TransitMode.TROLLEYBUS -> trolleybus
-        TransitMode.BUS -> bus
+    fun forLine(mode: TransitMode, shortName: String) = when (TransitShade.forLine(mode, shortName)) {
+        TransitShade.DEEP -> deep
+        TransitShade.MID -> mid
+        TransitShade.SOFT -> soft
     }
 }
 
@@ -122,9 +145,9 @@ data class LitRim(
 
 internal val LightBusuColors = BusuColors(
     isDark = false,
-    tram = TransitPalette.PurpleLight.tram,
-    trolleybus = TransitPalette.PurpleLight.trolleybus,
-    bus = TransitPalette.PurpleLight.bus,
+    deep = TransitPalette.PurpleLight.deep,
+    mid = TransitPalette.PurpleLight.mid,
+    soft = TransitPalette.PurpleLight.soft,
     ink = TransitPalette.ink(BrandTone.PURPLE),
     cardInterior = Color(0xFFFFFFFF),
     cardBorder = Color(0xFFEDEDED),
@@ -142,9 +165,9 @@ internal val LightBusuColors = BusuColors(
 
 internal val DarkBusuColors = BusuColors(
     isDark = true,
-    tram = TransitPalette.PurpleDark.tram,
-    trolleybus = TransitPalette.PurpleDark.trolleybus,
-    bus = TransitPalette.PurpleDark.bus,
+    deep = TransitPalette.PurpleDark.deep,
+    mid = TransitPalette.PurpleDark.mid,
+    soft = TransitPalette.PurpleDark.soft,
     ink = TransitPalette.ink(BrandTone.PURPLE),
     cardInterior = Color(0xFF1C1C1E),
     cardBorder = Color(0xFF0C0C0C),
@@ -164,9 +187,9 @@ internal val DarkBusuColors = BusuColors(
 internal fun busuColors(dark: Boolean, tone: BrandTone): BusuColors {
     val shades = TransitPalette.shades(tone, dark)
     return (if (dark) DarkBusuColors else LightBusuColors).copy(
-        tram = shades.tram,
-        trolleybus = shades.trolleybus,
-        bus = shades.bus,
+        deep = shades.deep,
+        mid = shades.mid,
+        soft = shades.soft,
         ink = TransitPalette.ink(tone),
     )
 }

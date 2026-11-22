@@ -7,6 +7,7 @@ const line = (overrides: Partial<Line> = {}): Line => ({
   shortName: "25",
   longName: "Str. Bucium - Str. Unirii",
   mode: "trolleybus",
+  shade: "soft",
   group: "trolleybus",
   validFrom: "26.10.2026",
   officialUrl: "https://ctpcj.ro",

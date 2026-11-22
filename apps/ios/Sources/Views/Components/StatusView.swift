@@ -101,7 +101,7 @@ struct StatusView: View {
                         .font(.subheadline.weight(.semibold))
                         .buttonStyle(.bordered)
                         .buttonBorderShape(.capsule)
-                        .tint(Color.forRouteType(11))
+                        .tint(Color.brandAccent)
                 }
             }
             .padding(.horizontal, DS.Space.xl)
@@ -279,8 +279,8 @@ struct Stamp<Glyph: View>: View {
     }
 }
 
-/// The stamp's colour family: neutral greys for empty states, or a trolleybus
-/// tint (purple, green on Fridays) for surfaces that should feel a little happier.
+/// The stamp's colour family: neutral greys for empty states, or the brand
+/// accent tint (purple, green on Fridays) for surfaces that should feel a little happier.
 enum StampTone: String, CaseIterable, Codable {
     case neutral
     case purple
@@ -307,15 +307,15 @@ extension Color {
 
     /// computed, so they follow the live brand tone
     static var purpleStampFill: Color {
-        stamp(light: (.trolleybus, 0.16), dark: (.trolleybus, 0.2))
+        stamp(light: (.accent, 0.16), dark: (.accent, 0.2))
     }
 
     static var purpleStampShadow: Color {
-        stamp(light: (.trolleybus, 0.32), dark: (.black, 0.55))
+        stamp(light: (.accent, 0.32), dark: (.black, 0.55))
     }
 
     static var purpleStampHighlight: Color {
-        stamp(light: (.white, 0.9), dark: (.trolleybus, 0.34))
+        stamp(light: (.white, 0.9), dark: (.accent, 0.34))
     }
 
     private static func stamp(light: (UIColor, CGFloat), dark: (UIColor, CGFloat)) -> Color {
@@ -328,8 +328,8 @@ extension Color {
 }
 
 private extension UIColor {
-    static var trolleybus: UIColor {
-        .forRouteType(11)
+    static var accent: UIColor {
+        .transitShade(.mid)
     }
 }
 

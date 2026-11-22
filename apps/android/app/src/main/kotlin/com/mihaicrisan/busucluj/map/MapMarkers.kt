@@ -127,7 +127,7 @@ fun VehicleChip(
     modifier: Modifier = Modifier,
 ) {
     val mode = transitMode(vehicle.routeType)
-    val color = Busu.colors.forMode(mode)
+    val color = Busu.colors.forLine(mode, vehicle.routeShortName)
     val neutral = DotStyle.background
     val scale by animateFloatAsState(
         targetValue = if (selected) SELECTED_SCALE else 1f,
@@ -295,7 +295,7 @@ private fun BoxScope.ClusterGrid(members: List<Vehicle>, activeTripIds: Set<Stri
 
 @Composable
 private fun Bubble(vehicle: Vehicle, activeTripIds: Set<String>, size: Dp, x: Dp, y: Dp) {
-    val color = Busu.colors.forMode(transitMode(vehicle.routeType))
+    val color = Busu.colors.forLine(transitMode(vehicle.routeType), vehicle.routeShortName)
     val content = if (vehicle.runsOtherDirection(activeTripIds)) DotStyle.offDirectionContent else color
     Box(
         modifier = Modifier

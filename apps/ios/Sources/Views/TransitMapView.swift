@@ -912,6 +912,7 @@ class VehicleAnnotationView: MKAnnotationView {
     private var style: VehiclePinStyle = .minimal
     private var isSelectedState = false
     private var routeType = 3
+    private var shortName = ""
     private var offDirection = false
     // skip the (costly) re-layout + rim rebuild on steady data ticks
     private var laidOutStyle: VehiclePinStyle?
@@ -960,6 +961,7 @@ class VehicleAnnotationView: MKAnnotationView {
 
     func configure(vehicle: Vehicle, style: VehiclePinStyle, offDirection: Bool) {
         routeType = vehicle.routeType
+        shortName = vehicle.routeShortName
         self.style = style
         self.offDirection = offDirection
         label.text = vehicle.routeShortName
@@ -1022,7 +1024,7 @@ class VehicleAnnotationView: MKAnnotationView {
     /// chip with white content; unselected = neutral chip with route-colour content,
     /// grayed out when the bus runs the other direction than the one being viewed.
     private func applyColors() {
-        let color = UIColor.forRouteType(routeType)
+        let color = UIColor.forLine(routeType: routeType, shortName: shortName)
         if isSelectedState {
             chip.backgroundColor = style == .minimal ? color.darkened(by: 0.14) : color
             innerFill.backgroundColor = color
@@ -1221,7 +1223,7 @@ class ClusterAnnotationView: MKAnnotationView {
     }
 
     private func routeColor(for vehicle: Vehicle) -> UIColor {
-        UIColor.forRouteType(vehicle.routeType)
+        UIColor.forLine(routeType: vehicle.routeType, shortName: vehicle.routeShortName)
     }
 }
 

@@ -4,6 +4,7 @@ import {
   cleanStopName,
   lineGroup,
   lineMode,
+  lineShade,
   lineTerminals,
   normalizeDepartures,
   type Stop,
@@ -56,6 +57,14 @@ describe("line classification", () => {
     expect(lineGroup("M21", "bus")).toBe("metropolitan");
     expect(lineGroup("24B", "bus")).toBe("bus");
     expect(lineGroup("101", "tram")).toBe("tram");
+  });
+
+  it("colours night lines deepest, trams mid, buses and trolleybuses soft", () => {
+    expect(lineShade("25N", "trolleybus")).toBe("deep");
+    expect(lineShade("54N", "bus")).toBe("deep");
+    expect(lineShade("101", "tram")).toBe("mid");
+    expect(lineShade("25", "trolleybus")).toBe("soft");
+    expect(lineShade("24B", "bus")).toBe("soft");
   });
 });
 

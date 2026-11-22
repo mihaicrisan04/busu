@@ -37,7 +37,7 @@ struct AppTabView: View {
         }
         // brand purple for the selected tab only — each tab's content resets to
         // the app accent so the tint doesn't leak into the screens
-        .tint(Color.forRouteType(11))
+        .tint(Color.brandAccent)
         .sensoryFeedback(.selection, trigger: selectedTab)
         .onChange(of: selectedTab) { _, tab in Telemetry.track(.tabViewed(tab)) }
         .task {

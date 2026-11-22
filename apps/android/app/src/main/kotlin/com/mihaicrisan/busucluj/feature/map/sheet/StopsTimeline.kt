@@ -60,6 +60,7 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.Skeleton
 import com.mihaicrisan.busucluj.design.SkeletonRow
 import com.mihaicrisan.busucluj.design.SkeletonText
+import com.mihaicrisan.busucluj.design.TransitMode
 
 private const val CollapsedChipCount = 4
 private val RailWidth = 22.dp
@@ -300,7 +301,7 @@ private fun StopTimelineRow(
 /** A line serving this stop — its number in the line's colour on a soft tint. */
 @Composable
 private fun ConnectingRouteChip(route: ConnectingRoute, onClick: () -> Unit) {
-    val color = Busu.colors.forMode(transitModeOf(route.routeType))
+    val color = Busu.colors.forLine(transitModeOf(route.routeType), route.routeShortName)
     val label = stringResource(R.string.line_content_description, route.routeShortName)
     Text(
         text = route.routeShortName,
@@ -343,7 +344,7 @@ private fun MoreChip(expanded: Boolean, overflow: Int, onClick: () -> Unit) {
 @Composable
 private fun StopsTimelinePreview() {
     BusuTheme {
-        val color = Busu.colors.trolleybus
+        val color = Busu.colors.forLine(TransitMode.TROLLEYBUS, "31")
         LazyColumn(
             modifier = Modifier.background(Busu.colors.screen).padding(DS.Space.l),
         ) {
@@ -364,7 +365,7 @@ private fun StopsTimelinePreview() {
 @Composable
 private fun StopsTimelineLivePreview() {
     BusuTheme {
-        val color = Busu.colors.trolleybus
+        val color = Busu.colors.forLine(TransitMode.TROLLEYBUS, "31")
         LazyColumn(
             modifier = Modifier.background(Busu.colors.screen).padding(DS.Space.l),
         ) {

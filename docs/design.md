@@ -25,21 +25,22 @@ Served publicly at `busu-cluj.app/design.md`.
 
 ## Colour
 
-### Mode purples — theme-aware
+### Line purples — theme-aware
 
-Tram is the strongest shade, bus the softest, in both themes. The set flips by
-theme so it stays readable (darker purples on light, lighter on dark). Change
-hexes only in the platform token sources, and keep all platforms in sync with
-this table.
+Three shades, deep to soft. Night lines (CTP suffixes them with N: 5N, 25N,
+54N) wear the deep shade whatever they run on, trams the mid one, and buses and
+trolleybuses share the soft one. The set flips by theme so it stays readable
+(darker purples on light, lighter on dark). Change hexes only in the platform
+token sources, and keep all platforms in sync with this table.
 
-| Mode | Light | Dark |
-|---|---|---|
-| Tram | `#4B2E83` | `#A78BEA` |
-| Trolleybus | `#6D44B8` | `#BCA6F0` |
-| Bus | `#9173D6` | `#D0C2F7` |
+| Shade | Lines | Light | Dark |
+|---|---|---|---|
+| Deep | Night | `#4B2E83` | `#A78BEA` |
+| Mid | Tram | `#6D44B8` | `#BCA6F0` |
+| Soft | Bus, trolleybus | `#9173D6` | `#D0C2F7` |
 
 The single brand accent, where a surface needs just one purple (links, CTAs,
-selected states), is the **trolleybus purple** of the active theme.
+selected states), is the **mid purple** of the active theme.
 
 > Contrast caveat: white text on the *dark-theme* (light) purples is
 > low-contrast. Fine for accents (dots, lines, rails); avoid for text-bearing
@@ -48,17 +49,17 @@ selected states), is the **trolleybus purple** of the active theme.
 ### Vinerea Verde greens — Fridays
 
 All of Friday in Cluj time (00:00–23:59 Europe/Bucharest), the app wears
-green: every mode purple swaps for its green, the brand accent included, and an
+green: every line purple swaps for its green, the brand accent included, and an
 open app flips live at midnight. Same structure and rules as the purples; each
 green matches its purple's luminance, so every contrast ratio (against white,
 black and the card surfaces) stays the same. The app icon, the in-app icon art
 and the launch screen stay purple.
 
-| Mode | Light | Dark |
-|---|---|---|
-| Tram | `#154931` | `#33AF75` |
-| Trolleybus | `#1F6946` | `#41C889` |
-| Bus | `#2B9664` | `#83DBB2` |
+| Shade | Lines | Light | Dark |
+|---|---|---|---|
+| Deep | Night | `#154931` | `#33AF75` |
+| Mid | Tram | `#1F6946` | `#41C889` |
+| Soft | Bus, trolleybus | `#2B9664` | `#83DBB2` |
 
 Ink on the light shades (dark text where white loses contrast): `#1B1030` in
 purple, `#0B2217` in green. People can turn the Friday green off in Settings →
@@ -142,10 +143,10 @@ One scale everywhere; don't invent values outside it.
 
 ## Do / don't
 
-- **Do** go through the platform token source (Swift `DS.*`/`forRouteType`,
+- **Do** go through the platform token source (Swift `DS.*`/`forLine`,
   web `@theme` vars) — never hardcode a value that has a token.
 - **Do** test every surface in both light and dark.
 - **Don't** introduce new spacing/radius values without adding them here and
   in the platform tokens.
-- **Don't** use per-route feed colours — modes map to the purple table (the
+- **Don't** use per-route feed colours — lines map to the purple table (the
   green one on Fridays).

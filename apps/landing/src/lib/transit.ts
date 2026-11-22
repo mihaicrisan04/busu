@@ -13,6 +13,7 @@ export {
 } from "./service-day";
 
 export type Mode = "tram" | "trolleybus" | "bus";
+export type Shade = "deep" | "mid" | "soft";
 export type LineGroup = Mode | "metropolitan" | "night";
 export const LINE_GROUPS: LineGroup[] = [
   "tram",
@@ -49,6 +50,7 @@ export interface Line {
   shortName: string;
   longName: string;
   mode: Mode;
+  shade: Shade;
   group: LineGroup;
   validFrom: string; // "DD.MM.YYYY", newest across the line's day files
   officialUrl: string;
@@ -120,10 +122,19 @@ export function lineMode(routeType: number): Mode {
 }
 
 // CTP's own split: night lines end in N (25N, M26N), metropolitan ones start with M
+const isNightLine = (shortName: string) => /\dN$/i.test(shortName);
+
 export function lineGroup(shortName: string, mode: Mode): LineGroup {
-  if (/\dN$/i.test(shortName)) return "night";
+  if (isNightLine(shortName)) return "night";
   if (/^M\d/i.test(shortName)) return "metropolitan";
   return mode;
+}
+
+// night lines wear the deepest shade whatever they run on, trams a step
+// lighter, buses and trolleybuses share the softest (twin of the apps' TransitShade)
+export function lineShade(shortName: string, mode: Mode): Shade {
+  if (isNightLine(shortName)) return "deep";
+  return mode === "tram" ? "mid" : "soft";
 }
 
 // days the line runs at all, in tab order
@@ -313,6 +324,7 @@ async function fetchLines(convexUrl: string): Promise<Line[]> {
       shortName: route.routeShortName,
       longName: schedules[0]?.routeLongName || route.routeLongName,
       mode,
+      shade: lineShade(route.routeShortName, mode),
       group,
       validFrom: newestDate(schedules.map((s) => s.serviceStart)),
       officialUrl: officialUrls.get(slug) ?? groupIndexUrl(group),

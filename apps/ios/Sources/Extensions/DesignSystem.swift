@@ -232,7 +232,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .frame(height: 56)
-            .background(Color.forRouteType(0), in: .rect(cornerRadius: DS.Radii.card))
+            .background(Color.brandDeep, in: .rect(cornerRadius: DS.Radii.card))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .opacity(configuration.isPressed ? 0.9 : 1)
             .animation(.snappy(duration: 0.2), value: configuration.isPressed)

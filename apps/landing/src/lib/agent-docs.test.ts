@@ -12,6 +12,7 @@ const line = (overrides: Partial<Line> = {}): Line => ({
   shortName: "24B",
   longName: "Str. Unirii - Vivo Center",
   mode: "bus",
+  shade: "soft",
   group: "bus",
   validFrom: "01.11.2026",
   officialUrl:

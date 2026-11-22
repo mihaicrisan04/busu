@@ -210,7 +210,7 @@ fun StampedIllustration(painter: Painter, glyphSize: Dp, modifier: Modifier = Mo
     }
 }
 
-/** The stamp's colour family: neutral greys for empty states, or a trolleybus tint (purple, green on Fridays). */
+/** The stamp's colour family: neutral greys for empty states, or the brand accent tint (purple, green on Fridays). */
 enum class StampTone { NEUTRAL, PURPLE }
 
 /**
@@ -223,16 +223,16 @@ fun Stamp(modifier: Modifier = Modifier, tone: StampTone = StampTone.NEUTRAL, co
     val colors = Busu.colors
     val fill = when (tone) {
         StampTone.NEUTRAL -> colors.stampFill
-        StampTone.PURPLE -> colors.trolleybus.copy(alpha = if (colors.isDark) 0.2f else 0.16f)
+        StampTone.PURPLE -> colors.mid.copy(alpha = if (colors.isDark) 0.2f else 0.16f)
     }
     val shadow = when {
         colors.isDark -> Color.Black.copy(alpha = 0.55f)
-        tone == StampTone.PURPLE -> colors.trolleybus.copy(alpha = 0.32f)
+        tone == StampTone.PURPLE -> colors.mid.copy(alpha = 0.32f)
         else -> Color.Black.copy(alpha = 0.14f)
     }
     val highlight = when {
         !colors.isDark -> Color.White.copy(alpha = 0.9f)
-        tone == StampTone.PURPLE -> colors.trolleybus.copy(alpha = 0.34f)
+        tone == StampTone.PURPLE -> colors.mid.copy(alpha = 0.34f)
         else -> Color.White.copy(alpha = 0.12f)
     }
     Box(

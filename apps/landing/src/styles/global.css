@@ -13,15 +13,16 @@
   --color-paper-dark: #1c1c1e;
   --color-mist-dark: #000000;
 
-  /* mode purples — light theme set (dark set below for future dark surfaces) */
-  --color-tram: #4b2e83;
-  --color-trolleybus: #6d44b8;
-  --color-bus: #9173d6;
-  --color-tram-dark: #a78bea;
-  --color-trolleybus-dark: #bca6f0;
-  --color-bus-dark: #d0c2f7;
+  /* the three brand shades, deepest to softest — light theme set, then dark.
+     Lines pick theirs by lineShade() (night deep, tram mid, bus + trolleybus soft) */
+  --color-deep: #4b2e83;
+  --color-mid: #6d44b8;
+  --color-soft: #9173d6;
+  --color-deep-dark: #a78bea;
+  --color-mid-dark: #bca6f0;
+  --color-soft-dark: #d0c2f7;
 
-  /* single brand accent = trolleybus purple of the active theme */
+  /* single brand accent = the mid shade of the active theme */
   --color-accent: #6d44b8;
 
   /* spacing scale (px): 4 / 8 / 12 / 14 / 16 / 24 */
@@ -270,7 +271,7 @@ body {
   color: var(--color-muted);
 }
 .cta-card .store-other {
-  color: color-mix(in srgb, var(--color-tram) 60%, transparent);
+  color: color-mix(in srgb, var(--color-deep) 60%, transparent);
 }
 .store-other a {
   text-decoration: underline;
@@ -297,7 +298,7 @@ body {
   align-items: center;
   gap: 1.5rem;
   border-radius: 2.5rem;
-  background: var(--color-bus-dark);
+  background: var(--color-soft-dark);
   padding: clamp(4.5rem, 12vw, 9rem) 1.5rem;
   text-align: center;
 }
@@ -309,7 +310,7 @@ body {
   align-items: center;
   gap: 1.25rem;
   border-radius: 2.5rem;
-  background: var(--color-trolleybus);
+  background: var(--color-mid);
   color: var(--color-paper);
   padding: clamp(4rem, 12vw, 9rem) 1.5rem;
   text-align: center;
@@ -365,8 +366,8 @@ body {
   height: 1.15rem;
 }
 .vehicle-pill-selected {
-  background: var(--color-bus-dark);
-  color: var(--color-tram);
+  background: var(--color-soft-dark);
+  color: var(--color-deep);
 }
 
 /* hero route — stage hangs off the download button (1800×1000, button at
@@ -394,13 +395,13 @@ body {
 }
 .hero-route-line {
   fill: none;
-  stroke: var(--color-bus-dark);
+  stroke: var(--color-soft-dark);
   stroke-width: 16;
   stroke-linecap: round;
 }
 .hero-route-station {
   fill: var(--color-paper);
-  stroke: var(--color-trolleybus);
+  stroke: var(--color-mid);
   stroke-width: 6;
   transform-box: fill-box;
   transform-origin: center;
@@ -767,7 +768,7 @@ body {
   object-position: top;
 }
 .showcase-purple {
-  background: var(--color-trolleybus);
+  background: var(--color-mid);
   color: var(--color-paper);
 }
 /* wide card: copy beside a pair of phones from 64rem up */

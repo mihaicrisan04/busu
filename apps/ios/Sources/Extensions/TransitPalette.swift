@@ -19,54 +19,72 @@ enum BrandTone: String, CaseIterable {
     }
 }
 
-/// Cluj transit palette — every mode renders in a shade of the brand tone,
-/// overriding the per-route colours from the feed. Shade encodes mode *and*
-/// adapts to the theme:
-///
-/// - **Light theme:** darker shades (deep on white).
-/// - **Dark theme:** lighter shades, so dots / lines / badges stay readable on
-///   the dark background.
-///
-/// Ordering is preserved in both themes — tram is the strongest shade, bus the
-/// softest. Each green matches its purple's luminance, so contrast is the same
-/// in either tone. Hexes are the `docs/design.md` tables; change them here only.
+/// The three shades of the brand tone, deepest to softest. Lines pick theirs by
+/// `forLine`; the brand accent is the mid one.
+enum TransitShade {
+    case deep
+    case mid
+    case soft
+
+    /// Night lines (CTP suffixes them with N: 5N, 25N, 54N) wear the deepest
+    /// shade whatever they run on, trams a step lighter, buses and trolleybuses
+    /// share the softest.
+    static func forLine(routeType: Int, shortName: String) -> TransitShade {
+        if shortName.range(of: #"\dN$"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            return .deep
+        }
+        return routeType == 0 ? .mid : .soft
+    }
+}
+
+/// Cluj transit palette — every line renders in a shade of the brand tone,
+/// overriding the per-route colours from the feed. The set flips by theme:
+/// darker shades on light, lighter ones on dark, ordering preserved. Each green
+/// matches its purple's luminance, so contrast is the same in either tone.
+/// Hexes are the `docs/design.md` tables; change them here only.
 enum TransitPalette {
-    /// Light theme — darker shades. Tram (0) deepest, trolleybus (11) mid,
-    /// bus (3/default) lightest.
-    static func lightHex(forRouteType type: Int, tone: BrandTone) -> String {
-        switch (tone, type) {
-        case (.purple, 0): "4B2E83" // tram
-        case (.purple, 11): "6D44B8" // trolleybus
-        case (.purple, _): "9173D6" // bus
-        case (.green, 0): "154931"
-        case (.green, 11): "1F6946"
-        case (.green, _): "2B9664"
+    static func lightHex(_ shade: TransitShade, tone: BrandTone) -> String {
+        switch (tone, shade) {
+        case (.purple, .deep): "4B2E83"
+        case (.purple, .mid): "6D44B8"
+        case (.purple, .soft): "9173D6"
+        case (.green, .deep): "154931"
+        case (.green, .mid): "1F6946"
+        case (.green, .soft): "2B9664"
         }
     }
 
-    /// Dark theme — lighter shades for readability on dark. Same ordering:
-    /// tram strongest, bus softest.
-    static func darkHex(forRouteType type: Int, tone: BrandTone) -> String {
-        switch (tone, type) {
-        case (.purple, 0): "A78BEA" // tram
-        case (.purple, 11): "BCA6F0" // trolleybus
-        case (.purple, _): "D0C2F7" // bus
-        case (.green, 0): "33AF75"
-        case (.green, 11): "41C889"
-        case (.green, _): "83DBB2"
+    static func darkHex(_ shade: TransitShade, tone: BrandTone) -> String {
+        switch (tone, shade) {
+        case (.purple, .deep): "A78BEA"
+        case (.purple, .mid): "BCA6F0"
+        case (.purple, .soft): "D0C2F7"
+        case (.green, .deep): "33AF75"
+        case (.green, .mid): "41C889"
+        case (.green, .soft): "83DBB2"
         }
     }
 }
 
 extension Color {
-    static func forRouteType(_ type: Int) -> Color {
-        Color(UIColor.forRouteType(type))
+    static func forLine(routeType: Int, shortName: String) -> Color {
+        Color(UIColor.forLine(routeType: routeType, shortName: shortName))
+    }
+
+    /// The single brand accent: tints, links, selected states.
+    static var brandAccent: Color {
+        Color(UIColor.transitShade(.mid))
+    }
+
+    /// The deepest brand shade, for primary buttons and onboarding art.
+    static var brandDeep: Color {
+        Color(UIColor.transitShade(.deep))
     }
 }
 
 extension UIImage {
     /// Mode glyph for a route type — tram vs bus. SF Symbols has no trolleybus
-    /// icon, so trolleybus (11) reuses the bus glyph; the shade distinguishes it.
+    /// icon, so trolleybus (11) reuses the bus glyph.
     static func forRouteType(_ type: Int) -> UIImage? {
         let name = switch type {
         case 0: "tram.fill"
@@ -77,15 +95,19 @@ extension UIImage {
 }
 
 extension UIColor {
-    /// Resolves to the light or dark shade for the current trait, in the live
+    static func forLine(routeType: Int, shortName: String) -> UIColor {
+        transitShade(.forLine(routeType: routeType, shortName: shortName))
+    }
+
+    /// Resolves to the light or dark hex for the current trait, in the live
     /// brand tone, so MapKit overlays and SwiftUI views both follow the active
     /// appearance.
-    static func forRouteType(_ type: Int) -> UIColor {
+    static func transitShade(_ shade: TransitShade) -> UIColor {
         let tone = BrandTheme.shared.tone
         return UIColor { trait in
             let hex = trait.userInterfaceStyle == .dark
-                ? TransitPalette.darkHex(forRouteType: type, tone: tone)
-                : TransitPalette.lightHex(forRouteType: type, tone: tone)
+                ? TransitPalette.darkHex(shade, tone: tone)
+                : TransitPalette.lightHex(shade, tone: tone)
             return UIColor(Color(hex: hex))
         }
     }
