@@ -2,16 +2,19 @@
 
 What runs Busu's backend, as code. Plain folder, not a bun workspace.
 
-## Convex on the vps
+## Convex: prod on the vps, dev on mihais-box
 
-Self-hosted Convex on `mihais-vps` (Hetzner, 4 GB RAM), two Dokploy compose apps built from [`convex/docker-compose.yml`](convex/docker-compose.yml) on `main`:
+Self-hosted Convex, both built from [`convex/docker-compose.yml`](convex/docker-compose.yml); host differences are env settings (`TRAEFIK_NETWORK`, `CERT_RESOLVER`, `WEB_MIDDLEWARES`, `BACKEND_MEM_LIMIT`):
 
 | | prod | dev |
 |---|---|---|
-| Dokploy app | `convex-prod` (environment production) | `convex-dev` (environment development) |
-| API / HTTP actions / dashboard | `api.` / `site.` / `convex.busu-cluj.app` | same under `dev.busu-cluj.app` |
+| Runs on | `mihais-vps` (Hetzner, 4 GB), Dokploy app `convex-prod` | `mihais-box` (home), compose project `busu-convex-dev`, behind the homelab Traefik |
+| API / HTTP actions / dashboard | `api.` / `site.` / `convex.busu-cluj.app` | same under `dev.busu-cluj.app`, **tailnet only** (A records point at the box's tailnet IP) |
+| Settings | Dokploy Environment tab | `/etc/busu/dev.env` on the box (root, 0600) |
 | Document history | 6 h | 1 h |
-| Size, RSS | ~150 MB, ~0.7 GiB | ~300 MB, ~0.4 GiB |
+| Memory | grows with row count (BUSU-115) | capped at 1.5 GB |
+
+Dev on a phone or a CI runner needs Tailscale on. Debug builds talk to dev, TestFlight and release builds to prod.
 
 Why the history is capped: every write is a stored revision until the history window passes. The default 14 days turned 5 MB of data into a 1.5 GB file, 7 GiB of memory and a 15 minute cold start. Hours of history keep a restart at seconds.
 
@@ -20,13 +23,14 @@ Why the history is capped: every write is a stored revision until the history wi
 | What | Trigger | Dev | Prod |
 |---|---|---|---|
 | Backend code, schema, migrations (`packages/backend`) | merge to `main` touching `packages/backend/**`, `package.json` or `bun.lock` | automatic | `gh workflow run backend-deploy.yml --ref main -f target=prod` |
-| Container, compose, retention (`infra/convex/**`) | merge to `main` | automatic (Dokploy watches the path) | `gh workflow run infra-deploy.yml --ref main -f target=prod` |
+| Container, compose, retention (`infra/convex/**`) | by hand | `infra/convex/dev-box.sh up` | `gh workflow run infra-deploy.yml --ref main -f target=prod` |
 
 - Prod ships the commit dev last deployed (tag `deployed/dev`), and only commits that are on `main`. Run it before the app release that needs it.
 - Keep schema and API changes additive: released iOS and Android builds keep calling the old API.
 - A schema push checks existing data and fails the deploy if a row breaks it. A backfill is a mutation you run on dev, then on prod after the deploy.
 - Prod never auto-deploys. A container redeploy restarts the backend, which takes seconds now.
-- Environments `dev` and `production` in GitHub hold the admin key, Dokploy key and URLs. `production` only accepts runs from `main`.
+- Environments `dev` and `production` in GitHub hold the admin key and URL; `production` also the Dokploy key. `production` only accepts runs from `main`. The dev deploy joins the tailnet with `TS_OAUTH_CLIENT_ID` / `TS_OAUTH_SECRET` (`tag:ci`).
+- From a checkout, dev also deploys by hand: `packages/backend/selfhost/env.sh dev bunx convex deploy`.
 
 ## Secrets
 
@@ -34,7 +38,7 @@ Nothing secret is in git. Every item is in 1Password, tagged `busu`.
 
 | Secret | Also lives in |
 |---|---|
-| `INSTANCE_SECRET` (`Busu Convex <env> deployment`) | the Dokploy app's Environment tab. The admin key derives from it. |
+| `INSTANCE_SECRET` (`Busu Convex <env> deployment`) | prod: the Dokploy app's Environment tab; dev: `/etc/busu/dev.env` on mihais-box. The admin key derives from it. |
 | Admin key (`Busu Convex <env> admin key`) | `~/.convex-selfhost/<env>-admin-key`, GitHub environment secret `CONVEX_SELF_HOSTED_ADMIN_KEY` |
 | Convex env vars: `TRANZY_*`, `CLERK_JWT_ISSUER_DOMAIN`, `SENTRY_*`, `HEARTBEAT_URL` (same `deployment` item) | inside each deployment. An export does not carry them, so re-apply after a fresh volume. |
 | Dokploy API key (`Dokploy API key (busu automation)`) | GitHub environment secret `DOKPLOY_API_KEY` |
@@ -46,7 +50,7 @@ Per-app settings (`INSTANCE_NAME`, `BASE_DOMAIN`, `DOCUMENT_RETENTION_DELAY`) ar
 
 - Better Stack heartbeat `busu prod realtime sync` (10 min + 5 min grace): the `realtime-health` cron pings it only while the sync is healthy, so a dead backend, a dead cron and a frozen vehicle feed all end as a missed ping.
 - Better Stack heartbeat `busu prod backup` (24 h + 2 h grace): the nightly backup pings it only after the export is checked, on the HDD and verified on R2 ([`backups/`](backups/README.md)).
-- Better Stack uptime monitors on the prod API, dev API, landing and the Dokploy panel.
+- Better Stack uptime monitors on the prod API, landing and the Dokploy panel. Dev is tailnet-only, so its public monitor is paused.
 - Sentry (`busu-backend`): the `realtime-health` and per-job cron monitors, one issue per incident.
 
 ## Day to day
@@ -71,6 +75,7 @@ The 2026-10-28 cutover took about 4 minutes of downtime, and import is ~30 s for
 
 - `convex/docker-compose.yml`: the compose both apps use
 - `convex/mem-report.sh`: read-only memory snapshot of the vps
+- `convex/dev-box.sh`: ships the compose to mihais-box and runs dev there (`up`, `down`, `ps`, `logs`)
 - `convex/export-manifest.py`: checks an export zip and prints per-table counts and id digests
 - `backups/`: the nightly prod backup on mihais-box, its install and the restore drill
 - Measurements and the incident write-up: [`.claude/docs/shipped/convex-db-bloat-investigation.md`](../.claude/docs/shipped/convex-db-bloat-investigation.md)

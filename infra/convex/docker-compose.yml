@@ -4,6 +4,7 @@ services:
     restart: unless-stopped
     stop_grace_period: 10s
     stop_signal: SIGINT
+    mem_limit: ${BACKEND_MEM_LIMIT:-0}
     expose:
       - "3210"
       - "3211"
@@ -33,23 +34,23 @@ services:
       - dokploy-network
     labels:
       - traefik.enable=true
-      - traefik.docker.network=dokploy-network
+      - traefik.docker.network=${TRAEFIK_NETWORK:-dokploy-network}
       - traefik.http.routers.${INSTANCE_NAME}-api-web.rule=Host(`api.${BASE_DOMAIN}`)
       - traefik.http.routers.${INSTANCE_NAME}-api-web.entrypoints=web
-      - traefik.http.routers.${INSTANCE_NAME}-api-web.middlewares=redirect-to-https@file
+      - traefik.http.routers.${INSTANCE_NAME}-api-web.middlewares=${WEB_MIDDLEWARES:-redirect-to-https@file}
       - traefik.http.routers.${INSTANCE_NAME}-api-web.service=${INSTANCE_NAME}-api
       - traefik.http.routers.${INSTANCE_NAME}-api.rule=Host(`api.${BASE_DOMAIN}`)
       - traefik.http.routers.${INSTANCE_NAME}-api.entrypoints=websecure
-      - traefik.http.routers.${INSTANCE_NAME}-api.tls.certresolver=letsencrypt
+      - traefik.http.routers.${INSTANCE_NAME}-api.tls.certresolver=${CERT_RESOLVER:-letsencrypt}
       - traefik.http.routers.${INSTANCE_NAME}-api.service=${INSTANCE_NAME}-api
       - traefik.http.services.${INSTANCE_NAME}-api.loadbalancer.server.port=3210
       - traefik.http.routers.${INSTANCE_NAME}-site-web.rule=Host(`site.${BASE_DOMAIN}`)
       - traefik.http.routers.${INSTANCE_NAME}-site-web.entrypoints=web
-      - traefik.http.routers.${INSTANCE_NAME}-site-web.middlewares=redirect-to-https@file
+      - traefik.http.routers.${INSTANCE_NAME}-site-web.middlewares=${WEB_MIDDLEWARES:-redirect-to-https@file}
       - traefik.http.routers.${INSTANCE_NAME}-site-web.service=${INSTANCE_NAME}-site
       - traefik.http.routers.${INSTANCE_NAME}-site.rule=Host(`site.${BASE_DOMAIN}`)
       - traefik.http.routers.${INSTANCE_NAME}-site.entrypoints=websecure
-      - traefik.http.routers.${INSTANCE_NAME}-site.tls.certresolver=letsencrypt
+      - traefik.http.routers.${INSTANCE_NAME}-site.tls.certresolver=${CERT_RESOLVER:-letsencrypt}
       - traefik.http.routers.${INSTANCE_NAME}-site.service=${INSTANCE_NAME}-site
       - traefik.http.services.${INSTANCE_NAME}-site.loadbalancer.server.port=3211
   dashboard:
@@ -66,18 +67,19 @@ services:
       - dokploy-network
     labels:
       - traefik.enable=true
-      - traefik.docker.network=dokploy-network
+      - traefik.docker.network=${TRAEFIK_NETWORK:-dokploy-network}
       - traefik.http.routers.${INSTANCE_NAME}-dash-web.rule=Host(`convex.${BASE_DOMAIN}`)
       - traefik.http.routers.${INSTANCE_NAME}-dash-web.entrypoints=web
-      - traefik.http.routers.${INSTANCE_NAME}-dash-web.middlewares=redirect-to-https@file
+      - traefik.http.routers.${INSTANCE_NAME}-dash-web.middlewares=${WEB_MIDDLEWARES:-redirect-to-https@file}
       - traefik.http.routers.${INSTANCE_NAME}-dash-web.service=${INSTANCE_NAME}-dash
       - traefik.http.routers.${INSTANCE_NAME}-dash.rule=Host(`convex.${BASE_DOMAIN}`)
       - traefik.http.routers.${INSTANCE_NAME}-dash.entrypoints=websecure
-      - traefik.http.routers.${INSTANCE_NAME}-dash.tls.certresolver=letsencrypt
+      - traefik.http.routers.${INSTANCE_NAME}-dash.tls.certresolver=${CERT_RESOLVER:-letsencrypt}
       - traefik.http.routers.${INSTANCE_NAME}-dash.service=${INSTANCE_NAME}-dash
       - traefik.http.services.${INSTANCE_NAME}-dash.loadbalancer.server.port=6791
 volumes:
   data: null
 networks:
   dokploy-network:
+    name: ${TRAEFIK_NETWORK:-dokploy-network}
     external: true
