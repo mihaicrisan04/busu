@@ -1,16 +1,16 @@
 name: Infra deploy
 
-# Redeploys the Convex container from infra/convex through Dokploy.
-# Dev also redeploys by itself when infra/convex changes (Dokploy watches the path).
+# Redeploys the prod Convex container from infra/convex through Dokploy.
 # Prod never auto-deploys: a redeploy restarts the backend, so it is a manual, approved run.
+# Dev runs on mihais-box outside Dokploy: infra/convex/dev-box.sh (BUSU-120).
 on:
   workflow_dispatch:
     inputs:
       target:
         description: Deployment to redeploy
         type: choice
-        options: [dev, prod]
-        default: dev
+        options: [prod]
+        default: prod
 
 concurrency:
   group: infra-deploy-${{ inputs.target }}
@@ -22,7 +22,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: ${{ inputs.target == 'prod' && 'production' || 'dev' }}
+    environment: production
     env:
       DOKPLOY_URL: ${{ vars.DOKPLOY_URL }}
       DOKPLOY_COMPOSE_ID: ${{ vars.DOKPLOY_COMPOSE_ID }}

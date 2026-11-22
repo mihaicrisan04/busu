@@ -58,6 +58,15 @@ jobs:
           echo "SHA=$sha" >> "$GITHUB_ENV"
           echo "deploying $sha to $TARGET" >> "$GITHUB_STEP_SUMMARY"
 
+      # dev runs on mihais-box and only answers on the tailnet (BUSU-120)
+      - name: Join the tailnet
+        if: env.TARGET == 'dev'
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json

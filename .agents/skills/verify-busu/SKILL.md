@@ -42,7 +42,7 @@ mise run android:emulator   # boots the busu AVD
 mise run android:run
 ```
 
-Debug builds talk to the shared dev backend (`api.dev.busu-cluj.app`). There is no backend per worktree: `bun dev` or `convex dev` from any worktree overwrites dev for everyone. Push backend code to dev only when the change needs it, and say in the report that you did.
+Debug builds talk to the shared dev backend (`api.dev.busu-cluj.app`), which runs on mihais-box and only answers on the tailnet: the phone needs Tailscale on, simulators and emulators go through the mac's. There is no backend per worktree: `bun dev` or `convex dev` from any worktree overwrites dev for everyone. Push backend code to dev only when the change needs it, and say in the report that you did.
 
 Put the device in Cluj before driving, or the map will not centre on the user:
 

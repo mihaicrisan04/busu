@@ -13,7 +13,7 @@ Every area has its own `AGENTS.md` with its rules, commands and verify loop. **B
 | `packages/backend` | Convex functions, schema, sync from Tranzy and ctpcj.ro | `packages/backend/AGENTS.md` |
 | `apps/landing` | Astro + Tailwind 4, busu-cluj.app (timetables at `/orar`, `status.json`) | `apps/landing/AGENTS.md` |
 | `apps/composer` | Playwright WebKit image composer: App Store shots and social posts | `apps/composer/AGENTS.md` |
-| `infra` | Self-hosted Convex on the vps (Dokploy), deploy flow, restore; rules for `.github/workflows` too | `infra/AGENTS.md` |
+| `infra` | Self-hosted Convex: prod on the vps (Dokploy), dev on mihais-box (tailnet only); deploy flow, restore; rules for `.github/workflows` too | `infra/AGENTS.md` |
 | `docs` | Canonical, tool-neutral docs: `design.md` (brand contract), `copy.md` (RO/EN voice), `media.md`, `app-status.md`, `app-store/`, `play-store/`, `compliance/` | — |
 | `releases` | One `x.y.z.yml` per version: the notes every store and the changelog read | `release` skill |
 | `scripts` | Repo-wide checks (`check-strings`, `check-permissions`, `check-listings`), the release CLI and the What's New feed (`whats-new`) | — |
