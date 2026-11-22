@@ -1,0 +1,7 @@
+# /etc/busu-history/busu-history.conf on mihais-box. The admin key and heartbeat URL are files in /etc/busu-history/credentials/ (README.md).
+CONVEX_URL=https://api.busu-cluj.app
+HISTORY_DB=/srv/busu/history/history.duckdb
+# weekly Parquet archive, in the bucket the backup uses
+R2_ENDPOINT=https://<cloudflare-account-id>.r2.cloudflarestorage.com
+R2_BUCKET=busu-backups
+R2_PREFIX=history

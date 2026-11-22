@@ -43,6 +43,7 @@ Nothing secret is in git. Every item is in 1Password, tagged `busu`.
 | Convex env vars: `TRANZY_*`, `CLERK_JWT_ISSUER_DOMAIN`, `SENTRY_*`, `HEARTBEAT_URL` (same `deployment` item) | inside each deployment. An export does not carry them, so re-apply after a fresh volume. |
 | Dokploy API key (`Dokploy API key (busu automation)`) | GitHub environment secret `DOKPLOY_API_KEY` |
 | Backups: prod admin key, `Busu backup restic password`, `Busu R2 backup token (mihais-box)`, heartbeat URL | `/etc/busu-backup/credentials/` on mihais-box ([`backups/`](backups/README.md)) |
+| ETA history: prod admin key, heartbeat URL (R2 keys shared with the backup) | `/etc/busu-history/credentials/` on mihais-box ([`history/`](history/README.md)) |
 
 Per-app settings (`INSTANCE_NAME`, `BASE_DOMAIN`, `DOCUMENT_RETENTION_DELAY`) are in [`prod.env.example`](convex/prod.env.example) and [`dev.env.example`](convex/dev.env.example). Retention is a backend process setting, not a `convex env set` value.
 
@@ -50,6 +51,7 @@ Per-app settings (`INSTANCE_NAME`, `BASE_DOMAIN`, `DOCUMENT_RETENTION_DELAY`) ar
 
 - Better Stack heartbeat `busu prod realtime sync` (10 min + 5 min grace): the `realtime-health` cron pings it only while the sync is healthy, so a dead backend, a dead cron and a frozen vehicle feed all end as a missed ping.
 - Better Stack heartbeat `busu prod backup` (24 h + 2 h grace): the nightly backup pings it only after the export is checked, on the HDD and verified on R2 ([`backups/`](backups/README.md)).
+- Better Stack heartbeat `busu history pull` (15 min + 45 min grace): each clean ETA history pull on mihais-box pings it ([`history/`](history/README.md)).
 - Better Stack uptime monitors on the prod API, landing and the Dokploy panel. Dev is tailnet-only, so its public monitor is paused.
 - Sentry (`busu-backend`): the `realtime-health` and per-job cron monitors, one issue per incident.
 
@@ -78,4 +80,5 @@ The 2026-10-28 cutover took about 4 minutes of downtime, and import is ~30 s for
 - `convex/dev-box.sh`: ships the compose to mihais-box and runs dev there (`up`, `down`, `ps`, `logs`)
 - `convex/export-manifest.py`: checks an export zip and prints per-table counts and id digests
 - `backups/`: the nightly prod backup on mihais-box, its install and the restore drill
+- `history/`: the ETA history pull and weekly Parquet archive on mihais-box (code in `packages/history`)
 - Measurements and the incident write-up: [`.claude/docs/shipped/convex-db-bloat-investigation.md`](../.claude/docs/shipped/convex-db-bloat-investigation.md)

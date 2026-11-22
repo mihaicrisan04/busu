@@ -1,0 +1,12 @@
+[Unit]
+Description=Busu ETA history: closed service weeks as Parquet to R2
+OnFailure=mihais-box-failed@%n.service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/busu-history/busu-history archive
+PrivateTmp=true
+MemoryMax=2G
+Nice=10
