@@ -11,6 +11,7 @@ Every area has its own `AGENTS.md` with its rules, commands and verify loop. **B
 | `apps/ios` | SwiftUI app, XcodeGen (`project.yml`; the `.xcodeproj` is generated and gitignored) | `apps/ios/AGENTS.md` |
 | `apps/android` | Kotlin + Compose + Mapbox, pure Gradle (versions in `gradle/libs.versions.toml`) | `apps/android/AGENTS.md` |
 | `packages/backend` | Convex functions, schema, sync from Tranzy and ctpcj.ro | `packages/backend/AGENTS.md` |
+| `packages/history` | ETA history store: pulls runs and errors from prod into DuckDB on mihais-box, Parquet to R2 | `packages/history/AGENTS.md` |
 | `apps/landing` | Astro + Tailwind 4, busu-cluj.app (timetables at `/orar`, `status.json`) | `apps/landing/AGENTS.md` |
 | `apps/composer` | Playwright WebKit image composer: App Store shots and social posts | `apps/composer/AGENTS.md` |
 | `infra` | Self-hosted Convex: prod on the vps (Dokploy), dev on mihais-box (tailnet only); deploy flow, restore; rules for `.github/workflows` too | `infra/AGENTS.md` |

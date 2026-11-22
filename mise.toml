@@ -244,6 +244,15 @@ description = "Format and lint Swift sources"
 dir = "{{config_root}}/apps/ios"
 run = ["swiftformat Sources", "swiftlint --fix Sources"]
 
+[tasks."history:pull"]
+description = "Run the ETA history pull on mihais-box now and show its log (infra/history)"
+run = "ssh mihais-box 'sudo systemctl start busu-history-pull; journalctl -u busu-history-pull -n 5 --no-pager -o cat'"
+
+[tasks."history:sql"]
+description = "Read-only SQL over the ETA history store on mihais-box: mise run history:sql \"select count(*) from trip_runs\""
+usage = 'arg "<query>" help="DuckDB SQL"'
+run = 'ssh mihais-box sudo busu-history sql "$(printf %q "$usage_query")"'
+
 [tasks."worktree:setup"]
 description = "Make a fresh git worktree productive: deps, xcodeproj, env files, Android local.properties, the Vercel link and the assets media link"
 usage = '''

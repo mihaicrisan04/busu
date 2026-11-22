@@ -1,0 +1,13 @@
+[Unit]
+Description=Busu ETA history: pull new runs and errors from prod Convex into DuckDB
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/busu-history/busu-history pull
+# prod API over the tailnet, the same hosts file the backup binds
+BindReadOnlyPaths=/etc/busu-backup/hosts:/etc/hosts
+PrivateTmp=true
+MemoryMax=1G
+Nice=10

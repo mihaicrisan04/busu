@@ -22,6 +22,7 @@ import type * as ctp_schedules from "../ctp/schedules.js";
 import type * as etaAccuracy from "../etaAccuracy.js";
 import type * as etaLearning from "../etaLearning.js";
 import type * as etaModel from "../etaModel.js";
+import type * as history from "../history.js";
 import type * as http from "../http.js";
 import type * as liveActivities from "../liveActivities.js";
 import type * as mcp_http from "../mcp/http.js";
@@ -90,6 +91,7 @@ declare const fullApi: ApiFromModules<{
   etaAccuracy: typeof etaAccuracy;
   etaLearning: typeof etaLearning;
   etaModel: typeof etaModel;
+  history: typeof history;
   http: typeof http;
   liveActivities: typeof liveActivities;
   "mcp/http": typeof mcp_http;

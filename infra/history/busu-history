@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# ETA history store on mihais-box (README.md next to this file).
+#   busu-history pull           copy new runs, errors and daily accuracy from Convex, then ping the heartbeat
+#   busu-history archive        closed service weeks as Parquet to R2 (the backup's bucket and token)
+#   busu-history counts         rows per table
+#   busu-history sql "<query>"  read-only SQL over the store, one JSON object per row
+set -euo pipefail
+umask 077
+
+APP=/opt/busu-history
+CONFIG=/etc/busu-history
+set -a
+. "$CONFIG/busu-history.conf"
+set +a
+export CONVEX_ADMIN_KEY_FILE=$CONFIG/credentials/convex-admin-key
+export R2_ACCESS_KEY_ID_FILE=/etc/busu-backup/credentials/r2-access-key-id
+export R2_SECRET_ACCESS_KEY_FILE=/etc/busu-backup/credentials/r2-secret-access-key
+
+# DuckDB takes one writer per file: the pull, the archive and queries wait for each other
+cli() { flock -w "$1" /run/lock/busu-history.lock "$APP/bin/bun" "$APP/src/cli.ts" "${@:2}"; }
+
+case ${1:-} in
+  pull)
+    cli 600 pull
+    url=$CONFIG/credentials/heartbeat-url
+    [[ ! -s $url ]] || curl -fsS -m 10 --retry 3 -o /dev/null "$(tr -d '\r\n' < "$url")" || echo "heartbeat ping failed" >&2
+    ;;
+  archive) cli 1800 archive ;;
+  counts | sql) cli 60 "$@" ;;
+  *) sed -n '2,6p' "$0" >&2; exit 2 ;;
+esac
