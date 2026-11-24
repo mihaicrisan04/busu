@@ -1,14 +1,12 @@
+import { type Locale, type Text, text } from "../core/copy";
 import { page, phone, toHtml } from "../core/page";
 import {
   type Frame,
   frames,
   HANDLE,
-  type Locale,
   type Post,
   type Slide,
-  type Text,
   type Tone,
-  text,
   type Visual,
 } from "./post";
 

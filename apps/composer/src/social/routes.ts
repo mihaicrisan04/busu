@@ -1,6 +1,7 @@
+import type { Locale } from "../core/copy";
 import { html, type Routes } from "../core/server";
 import { sheetHtml, slideHtml } from "./layouts";
-import { type Frame, frames, type Locale } from "./post";
+import { type Frame, frames } from "./post";
 import { posts } from "./posts";
 
 const isFrame = (value = ""): value is Frame => value in frames;

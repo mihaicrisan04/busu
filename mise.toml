@@ -140,6 +140,16 @@ description = "Render social posts for every platform into assets/social/<slug>/
 dir = "{{config_root}}/apps/composer"
 run = ["bunx playwright install webkit", "bun run social:render"]
 
+[tasks."email:render"]
+description = "Render emails from apps/composer/src/email/emails: HTML + text into assets/email/<slug>/, share cards into apps/landing/public/email/ (SLUG=<slug> for one)"
+dir = "{{config_root}}/apps/composer"
+run = ["bunx playwright install webkit", "bun run email:render"]
+
+[tasks."email:broadcast"]
+description = "Create an email as a draft Resend broadcast, never sends: SLUG=<slug> LOCALE=<ro|en> SEGMENT=<segment id> [DRY_RUN=1]; needs RESEND_API_KEY"
+dir = "{{config_root}}/apps/composer"
+run = "bun run email:broadcast"
+
 [tasks."ios:generate"]
 description = "Regenerate Busu.xcodeproj from project.yml"
 dir = "{{config_root}}/apps/ios"
