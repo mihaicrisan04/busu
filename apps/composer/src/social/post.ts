@@ -1,9 +1,7 @@
 // A social post is written once as a list of slides at the 1080×1440 feed size.
 // Every platform renders from the same slides: see `frames` and `platforms`.
 
-export type Locale = "ro" | "en";
-// RO is the default; EN is filled in only for posts that also ship in English
-export type Text = { ro: string; en?: string };
+import { APP_STORE_URL, type Locale, type Text, text } from "../core/copy";
 
 export type Tone = "light" | "brand" | "dark";
 
@@ -60,7 +58,6 @@ export interface Post {
 
 export const post = (p: Post) => p;
 
-export const APP_STORE_URL = "https://apps.apple.com/app/id6826124052";
 export const HANDLE = "@busucluj";
 
 export const frames = {
@@ -110,13 +107,6 @@ export const platforms = {
   },
 } satisfies Record<string, Platform>;
 export type PlatformId = keyof typeof platforms;
-
-export function text(value: Text, locale: Locale) {
-  const out = value[locale];
-  if (out === undefined)
-    throw new Error(`missing ${locale} copy: "${value.ro}"`);
-  return out;
-}
 
 export function slidesFor(p: Post, id: PlatformId) {
   const all = p.slides.map((_, i) => i);

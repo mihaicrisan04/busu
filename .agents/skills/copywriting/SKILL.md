@@ -24,6 +24,7 @@ Write Busu copy that is clear, true, and sounds like Mihai: one person in Cluj w
 | Release notes | `releases/x.y.z.yml` (`notes`, `play`, `testers`, `highlights`) | one change per bullet, what the user sees | `mise run release:notes <v> <appstore\|play\|testflight> <ro\|en>` |
 | Status messages | `status.json` via `app-status` skill | short, honest ETA or none | — |
 | Social | `apps/composer/src/social/posts/*.ts` | also follow `busu-social-content` | `mise run social:render` |
+| Emails | `apps/composer/src/email/emails/*.ts` | maker's voice, plain paragraphs, one CTA link; Resend broadcasts | `mise run email:render` |
 
 Every string ships in RO and EN, on iOS and Android alike (AGENTS.md → Hit every surface). New data collection or permissions also change the privacy policy, help page and listing.
 

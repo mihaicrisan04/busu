@@ -6,6 +6,8 @@
   "scripts": {
     "store:render": "bun src/store/render.ts",
     "social:render": "bun src/social/render.ts",
+    "email:render": "bun src/email/render.ts",
+    "email:broadcast": "bun src/email/broadcast.ts",
     "preview": "bun --watch src/preview.ts",
     "typecheck": "tsc --noEmit"
   },

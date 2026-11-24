@@ -1,4 +1,5 @@
-import { post, type Text } from "../post";
+import type { Text } from "../../core/copy";
+import { post } from "../post";
 
 // 1.1.0 captures from 2026-10-28 (assets/app-store/raw-1.1/INDEX.md); same file names in both locales
 const screen = (name: string): Text => ({
