@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Busu Cluj — real-time public transport for Cluj-Napoca: live vehicles from the Tranzy API (GTFS), timetables scraped from ctpcj.ro. Native iOS (SwiftUI) and Android (Kotlin + Compose) apps on a self-hosted Convex backend, plus the busu-cluj.app landing site. Shipped: iOS on the App Store, Android in progress for Google Play. No accounts (Clerk is deferred), and the app is free (StoreKit 2 is the monetization path when it comes).
+Busu Cluj — real-time public transport for Cluj-Napoca: live vehicles from the Tranzy API (GTFS), timetables scraped from ctpcj.ro. Native iOS (SwiftUI) and Android (Kotlin + Compose) apps on a self-hosted Convex backend, plus the busu-cluj.app landing site. Shipped: iOS on the App Store, Android on Google Play. No accounts (Clerk is deferred), and the app is free (StoreKit 2 is the monetization path when it comes).
 
 ## Start here
 
@@ -13,7 +13,7 @@ Every area has its own `AGENTS.md` with its rules, commands and verify loop. **B
 | `packages/backend` | Convex functions, schema, sync from Tranzy and ctpcj.ro | `packages/backend/AGENTS.md` |
 | `packages/history` | ETA history store: pulls runs and errors from prod into DuckDB on mihais-box, Parquet to R2 | `packages/history/AGENTS.md` |
 | `apps/landing` | Astro + Tailwind 4, busu-cluj.app (timetables at `/orar`, `status.json`) | `apps/landing/AGENTS.md` |
-| `apps/composer` | Playwright WebKit image composer: App Store shots and social posts | `apps/composer/AGENTS.md` |
+| `apps/composer` | Playwright WebKit image composer: store shots, social posts and emails | `apps/composer/AGENTS.md` |
 | `infra` | Self-hosted Convex: prod on the vps (Dokploy), dev on mihais-box (tailnet only); deploy flow, restore; rules for `.github/workflows` too | `infra/AGENTS.md` |
 | `docs` | Canonical, tool-neutral docs: `design.md` (brand contract), `copy.md` (RO/EN voice), `media.md`, `app-status.md`, `app-store/`, `play-store/`, `compliance/` | — |
 | `releases` | One `x.y.z.yml` per version: the notes every store and the changelog read | `release` skill |
@@ -38,6 +38,7 @@ Load the matching skill before the work (Claude: Skill tool; Codex: read `.agent
 | `busu-prod-server` | the Hetzner vps running Convex: health, hcloud, alerts, OOMs, backups hurting prod |
 | `busu-design` | any design work: routes to the brand contract and the surface's guidance |
 | `busu-social-content` / `busu-social-design` | what to post / how posts look and render |
+| `busu-email` | writing or sending an email to users (Resend broadcasts) |
 | `copywriting` | writing or reviewing any user-facing copy, RO and EN: app strings, landing, store listings, release notes, posts |
 | `convex` (vendored) | writing Convex functions, schema or components |
 | `swiftui-expert-skill`, `mapkit` (vendored) | SwiftUI views and state, maps and location |

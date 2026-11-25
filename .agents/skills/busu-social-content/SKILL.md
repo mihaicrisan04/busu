@@ -1,6 +1,6 @@
 ---
 name: busu-social-content
-description: What Busu Cluj posts on social media and how it's written. Post formats (framework, tier list, reverse psychology, countdown, meme, identity photo, product, founder story) with slide-by-slide recipes, hooks, RO/EN copy voice, captions per platform and the weekly mix. Use when planning posts, writing carousel copy, hooks or captions for Instagram, TikTok, Threads, Facebook or X, or deciding what to post next.
+description: What Busu Cluj posts on social media and how it's written. Post formats (framework, tier list, reverse psychology, countdown, meme, identity photo, product, founder story) with slide-by-slide recipes, hooks, RO/EN copy voice, captions per platform and the weekly mix. Use when planning posts, writing carousel copy, hooks or captions for Instagram, TikTok, Threads, Facebook or X, or deciding what to post next. Also for posts outside our accounts: Reddit, Facebook groups, WhatsApp, student orgs, press and their tracked store links.
 ---
 
 # Busu social: content
@@ -45,4 +45,4 @@ Load the `copywriting` skill before writing any slide or caption; its No AI Tell
 - RO first, EN when the post targets Erasmus or tourists. Mihai's voice (singular, "scrie-mi", "reminder", no em dashes).
 - Facts must be true today: ticket prices, the SMS number (7479), line numbers and the Vinerea Verde rules come from the app and `docs/app-store/listing.md`. When unsure, ask.
 
-References: `references/formats.md` (recipes), `references/captions.md` (per platform), `references/inspiration.md` (what Papanca does and why it works; the raw research is local in `.claude/scratch/marketing/papanca/`).
+References: `references/distribution.md` (Reddit, Facebook groups and other channels, campaign links, angles that make people try it), `references/formats.md` (recipes), `references/captions.md` (per platform), `references/inspiration.md` (what Papanca does and why it works; the raw research is local in `.claude/scratch/marketing/papanca/`).

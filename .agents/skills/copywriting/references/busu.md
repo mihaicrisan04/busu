@@ -4,7 +4,7 @@ Facts to write from. When a fact here goes stale (a feature ships, Android goes 
 
 ## What it is
 
-A free transit app for Cluj-Napoca: every bus, tram and trolleybus live on the map, arrivals at each stop, full timetables and favourite lines. iOS is on the App Store; Android is on its way to Google Play (check `docs/app-status.md` and the latest `releases/*.yml` before saying it's out).
+A free transit app for Cluj-Napoca: every bus, tram and trolleybus live on the map, arrivals at each stop, full timetables and favourite lines. It's on the App Store (since 2026-10-26) and Google Play (since 2026-11-24, package `com.mihaicrisan.busucluj`); check the latest `releases/*.yml` before claiming a feature is on both.
 
 What a user can do today:
 - See every vehicle in the city on the map, updated every few seconds, and tap one for its line and route.
@@ -35,6 +35,7 @@ Mihai, alone, in Cluj. The maker speaks in the singular ("scrie-mi", "te anunț"
 - Positions come from the official open data via Tranzy, updated every few seconds.
 - Timetables come from ctpcj.ro.
 - Live on the App Store since 2026-10-26 (ID 6826124052).
+- Live on Google Play since 2026-11-24 (`com.mihaicrisan.busucluj`).
 - No account, no ads, location stays on the phone; usage stats are anonymous, opt-in on the last onboarding page, and can be turned off in Settings.
 
 There are no user counts, ratings or testimonials in the repo. Flag `[NEED: ...]` rather than writing "mii de clujeni" or a quote.

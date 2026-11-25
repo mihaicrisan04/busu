@@ -19,8 +19,4 @@ SLUG=<slug> mise run email:render    # an email's HTML + text into assets/email/
 
 ## Emails
 
-- One manifest per email in `src/email/emails` (`email.ts` has the type): subject, preview line, paragraphs per locale with `[label](url)` links, and `IMAGE` where the share image goes. Copy goes through the `copywriting` skill. `2026-10-ios-launch.ts` is the iOS launch email as sent: keep it as the reference for the layout.
-- The layout (`layout.ts`) is plain paragraphs with inline styles, the markup that went out in October. The share card is 1200 × 630, the look of the site's `og-ro.jpg`, with real screens from `assets/`.
-- Share cards are committed under `apps/landing/public/email/`, so emails load them from busu-cluj.app: merge and deploy the landing before the email goes out (`email:broadcast` refuses while the image is offline or differs from the local card).
-- `mise run email:broadcast` creates a **draft** broadcast for one segment and locale, with the "Busu Cluj news" topic so the footer's unsubscribe works. It writes the exact HTML and text it uploads to `assets/email/<slug>/<locale>/`, and never sends: sending, and the segment's recipients, are Mihai's call. Contacts and segments are still made by hand from the Convex `waitlist` table (BUSU-125 automates it).
-- Preview at `http://localhost:4329/email/<slug>/<locale>`.
+One manifest per email in `src/email/emails`; copy the latest, `2026-10-ios-launch.ts` is the layout reference. The share card is committed to `apps/landing/public/email/`, so the landing must be deployed before sending. `email:broadcast` uploads a Resend draft and never sends. Sending, scheduling and the audience: `busu-email` skill.
