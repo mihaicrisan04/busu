@@ -6,6 +6,7 @@ Write and review copy with the `copywriting` skill (`.agents/skills/copywriting`
 
 - **The maker speaks in the singular.** Busu is made by one person: "scrie-mi", "revin", "te anunț"; in English "I", not "we". The inclusive "we" meaning "us, people of Cluj" stays ("the Tranzy app we should have got").
 - **Never "memento" in Romanian.** Use the loanword "reminder". Mixing English words into Romanian copy is fine and preferred where the Romanian word reads stilted.
+- **Name the vehicle:** "ce bus vine în stația ta", never a bare "ce vine în stația ta", which reads off in Romanian.
 - **Gender agreement:** "Busu e gratuită" (it refers to *aplicația*, feminine). "Transportul e gratuit" stays masculine.
 - **American English** for every EN string: favorite, color, center, canceled.
 - **No em dashes** in copy. Use a comma, a colon or two sentences.
