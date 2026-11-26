@@ -154,7 +154,7 @@ private fun WidgetCanvas.drawStation(context: Context, station: String, rows: Li
     }
     rows.forEachIndexed { index, row ->
         val x = index * (columnWidth + gap)
-        val y = bottom + text(row.line, x, bottom, columnWidth, StationLine, WidgetColors.mode(row.routeType), centered = false) + 2f
+        val y = bottom + text(row.line, x, bottom, columnWidth, StationLine, WidgetColors.line(row.routeType, row.line), centered = false) + 2f
         text(minutes[index], x, y, columnWidth, StationMinutes, WidgetColors.primary, centered = false)
     }
     return station + ". " + rows.indices.joinToString(", ") { "${rows[it].line} ${minutes[it]}" }

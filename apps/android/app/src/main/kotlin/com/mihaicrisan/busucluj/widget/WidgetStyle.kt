@@ -32,7 +32,7 @@ data class DayNight(val day: Color, val night: Color)
 
 /**
  * The widgets wear the app's own neutrals, never Material You: monochrome boards
- * like iOS, with the mode purples only on the station widget's line numbers.
+ * like iOS, with the line purples only on the station widget's line numbers.
  */
 object WidgetColors {
     private val light = lightScheme(TransitPalette.PurpleLight)
@@ -43,9 +43,12 @@ object WidgetColors {
     val secondary = DayNight(light.onSurfaceVariant, dark.onSurfaceVariant)
     val tertiary = DayNight(light.outline, dark.outline)
 
-    fun mode(routeType: Int): DayNight {
+    fun line(routeType: Int, shortName: String): DayNight {
         val mode = transitMode(routeType)
-        return DayNight(TransitPalette.PurpleLight.forMode(mode), TransitPalette.PurpleDark.forMode(mode))
+        return DayNight(
+            TransitPalette.PurpleLight.forLine(mode, shortName),
+            TransitPalette.PurpleDark.forLine(mode, shortName),
+        )
     }
 }
 
