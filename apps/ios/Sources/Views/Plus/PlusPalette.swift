@@ -4,12 +4,12 @@ import UIKit
 /// The Busu+ paywall's colours. Busu+ stays purple on Vinerea Verde Fridays,
 /// like the app icon: it's the brand, not the day.
 enum PlusPalette {
-    /// The hero: flat tram purple in both themes.
-    static let hero = Color(hex: TransitPalette.lightHex(forRouteType: 0, tone: .purple))
-    /// Links, check marks and the maker line: trolleybus purple.
-    static let accent = route(11)
-    /// The plan CTAs: tram purple, the light one in dark mode.
-    static let cta = route(0)
+    /// The hero: flat deep purple in both themes.
+    static let hero = Color(hex: TransitPalette.lightHex(.deep, tone: .purple))
+    /// Links, check marks and the maker line: the brand accent, mid purple.
+    static let accent = shade(.mid)
+    /// The plan CTAs: deep purple, the light one in dark mode.
+    static let cta = shade(.deep)
     static let ctaInk = dynamic(light: "FFFFFF", dark: "1B1030")
     static let chip = dynamic(light: "EEE8FA", dark: "2A2238")
 
@@ -47,8 +47,8 @@ enum PlusPalette {
         })
     }
 
-    private static func route(_ type: Int) -> Color {
-        Color(TransitPalette.color(forRouteType: type, tone: .purple))
+    private static func shade(_ shade: TransitShade) -> Color {
+        Color(TransitPalette.color(shade, tone: .purple))
     }
 
     private static func dynamic(light: String, dark: String) -> Color {

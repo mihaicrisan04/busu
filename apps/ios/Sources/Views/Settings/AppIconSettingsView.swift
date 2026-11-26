@@ -89,14 +89,14 @@ private struct AppIconTile: View {
             .padding(Self.ringGap)
             .overlay {
                 if isSelected {
-                    Self.shape(inset: -Self.ringGap).strokeBorder(Color.forRouteType(11), lineWidth: 3)
+                    Self.shape(inset: -Self.ringGap).strokeBorder(Color.brandAccent, lineWidth: 3)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.title2.weight(.bold))
-                        .foregroundStyle(.white, Color.forRouteType(11))
+                        .foregroundStyle(.white, Color.brandAccent)
                         .background(Color(.systemGroupedBackground), in: .circle)
                         .transition(.scale.combined(with: .opacity))
                 }
