@@ -43,9 +43,16 @@ import com.mihaicrisan.busucluj.plus.PlusPlan
 /**
  * After a purchase: thanks and what's now theirs. A subscription opens on the
  * bus's windows, its passengers facing you; Lifetime on the coffee and the gold icon.
+ * [endsRenewal]: Lifetime replaced a renewing subscription, which won't renew.
  */
 @Composable
-fun PlusThanksScreen(plan: PlusPlan, onDone: () -> Unit, onUseGoldIcon: () -> Unit, modifier: Modifier = Modifier) {
+fun PlusThanksScreen(
+    plan: PlusPlan,
+    onDone: () -> Unit,
+    onUseGoldIcon: () -> Unit,
+    modifier: Modifier = Modifier,
+    endsRenewal: Boolean = false,
+) {
     val colors = PlusPalette.colors
     val isLifetime = plan == PlusPlan.LIFETIME
     Column(modifier.fillMaxSize().background(Busu.colors.screen).systemBarsPadding().padding(bottom = DS.Space.l)) {
@@ -77,6 +84,20 @@ fun PlusThanksScreen(plan: PlusPlan, onDone: () -> Unit, onUseGoldIcon: () -> Un
                         textAlign = TextAlign.Center,
                     )
                 }
+            }
+            if (endsRenewal) {
+                Text(
+                    text = stringResource(R.string.plus_thanks_renewal_ended),
+                    style = plusType(15, FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .padding(top = DS.Space.xl)
+                        .widthIn(max = 340.dp)
+                        .padding(horizontal = 28.dp)
+                        .background(colors.chip, RoundedCornerShape(DS.Radii.card))
+                        .padding(horizontal = DS.Space.card, vertical = DS.Space.m),
+                )
             }
         }
         Column(
@@ -142,5 +163,5 @@ private val PlusPlan.thanksLines: List<Int>
 @PreviewLightDark
 @Composable
 private fun PlusThanksScreenPreview() {
-    BusuTheme { PlusThanksScreen(PlusPlan.LIFETIME, onDone = {}, onUseGoldIcon = {}) }
+    BusuTheme { PlusThanksScreen(PlusPlan.LIFETIME, onDone = {}, onUseGoldIcon = {}, endsRenewal = true) }
 }

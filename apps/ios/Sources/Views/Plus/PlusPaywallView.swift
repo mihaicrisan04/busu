@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 /// The Busu+ paywall (BUSU-57): a purple hero of what Busu+ adds, the plans
@@ -22,6 +23,7 @@ struct PlusPaywallView: View {
     @State private var position = ScrollPosition(edge: .top)
     @State private var planInView: PlusPlan?
     @State private var hasSwipedPlans = false
+    @State private var isManagingSubscription = false
 
     /// How far the plan cards rise into the hero.
     private static let cardsOverlap: CGFloat = 104
@@ -34,8 +36,8 @@ struct PlusPaywallView: View {
 
     var body: some View {
         ZStack {
-            if case let .thanks(plan) = model.phase {
-                PlusThanksView(plan: plan, onDone: close)
+            if case let .thanks(plan, renewingSubscription) = model.phase {
+                PlusThanksView(plan: plan, renewingSubscription: renewingSubscription, onDone: close)
                     .transition(.opacity)
             } else {
                 paywall
@@ -238,6 +240,12 @@ struct PlusPaywallView: View {
             footerRow("arrow.clockwise", "Restore purchases") {
                 Task { await model.restore() }
             }
+            if model.hasPurchase {
+                footerRow("creditcard", "Manage subscription") {
+                    Telemetry.track(.manageSubscriptionOpened)
+                    isManagingSubscription = true
+                }
+            }
             footerRow("hand.raised", "Privacy") { open(AppLinks.privacy) }
             footerRow("doc.text", "Terms") { open(AppLinks.terms) }
         }
@@ -245,6 +253,7 @@ struct PlusPaywallView: View {
         .padding(.horizontal, DS.Space.xl)
         .padding(.bottom, 56)
         .disabled(model.isPurchasing)
+        .manageSubscriptionsSheet(isPresented: $isManagingSubscription)
     }
 
     private func footerRow(

@@ -151,6 +151,7 @@ fun PlusPaywall(
                 LaunchedEffect(Unit) { haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
                 PlusThanksScreen(
                     plan = thanks.plan,
+                    endsRenewal = thanks.endsRenewal,
                     onDone = onClose,
                     onUseGoldIcon = {
                         onUseGoldIcon()
@@ -220,7 +221,7 @@ private fun PaywallPage(store: PlusStore, model: PlusPaywallModel, onClose: () -
                 fold = fold,
                 cardWidth = cardWidth,
                 onYearlyCardHeight = { yearlyCardHeight = it },
-                onContinue = { plan -> activity?.let { model.purchase(it, plan) } },
+                onContinue = { plan -> activity?.let { model.purchase(it, plan, access) } },
             )
             SmallPrint(giftEndsAt)
             Maker()

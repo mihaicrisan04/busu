@@ -110,49 +110,51 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
 
     val greenOnFridays by settings.greenOnFridays.collectAsStateWithLifecycle(true)
     BusuTheme(darkTheme = darkTheme, tone = rememberBrandTone(greenOnFridays)) {
-        // hidden from TalkBack while the app gate covers it
-        Box(Modifier.fillMaxSize().then(if (gate != null) Modifier.clearAndSetSemantics {} else Modifier)) {
-            CompositionLocalProvider(LocalLiveLock provides liveLock) {
-                AppTabHost(
-                    graph = graph,
-                    onOpenSettings = { showSettings = true },
-                    stopIdToOpen = stopIdToOpen,
-                    onStationOpened = onStationOpened,
-                    isCovered = showSettings || onboarded != true || gate != null || paywall != null,
-                )
-            }
+        Box(Modifier.fillMaxSize().hiddenFromTalkBack(gate != null)) {
+            // the app under a paywall is out of TalkBack's reach, so it lands on the paywall
+            Box(Modifier.fillMaxSize().hiddenFromTalkBack(paywall != null)) {
+                CompositionLocalProvider(LocalLiveLock provides liveLock) {
+                    AppTabHost(
+                        graph = graph,
+                        onOpenSettings = { showSettings = true },
+                        stopIdToOpen = stopIdToOpen,
+                        onStationOpened = onStationOpened,
+                        isCovered = showSettings || onboarded != true || gate != null || paywall != null,
+                    )
+                }
 
-            // settings is a pushed full-screen destination, not a sheet — back pops it
-            AnimatedVisibility(
-                visible = showSettings,
-                enter = slideInHorizontally { it / 4 } + fadeIn(),
-                exit = slideOutHorizontally { it / 4 } + fadeOut(),
-            ) {
-                BackHandler { showSettings = false }
-                SettingsScreen(
-                    onClose = { showSettings = false },
-                    // settings slides away first, then onboarding fades in over the app
-                    onReplayOnboarding = {
-                        showSettings = false
-                        scope.launch {
-                            delay(REPLAY_ONBOARDING_DELAY_MS)
-                            settings.setOnboarded(false)
-                        }
-                    },
-                    onNotificationToggle = { enabled -> NotificationService.sync(context, enabled) },
-                    settings = settings,
-                    modifier = Modifier.fillMaxSize(),
-                    plusStatus = if (graph.paywall.isAvailable) plusStatus(graph.plus) else null,
-                    onOpenPlus = { graph.paywall.present(PaywallTrigger.SETTINGS) },
-                    lockScreenNeedsPlus = liveLock.isLocked,
-                    onLockScreenPlus = liveLock.openPaywall,
-                    appIcon = appIcon,
-                    appIconPage = { onBack -> AppIconPage(graph.appIcons, graph.plus, graph.paywall, onBack) },
-                )
-            }
+                // settings is a pushed full-screen destination, not a sheet — back pops it
+                AnimatedVisibility(
+                    visible = showSettings,
+                    enter = slideInHorizontally { it / 4 } + fadeIn(),
+                    exit = slideOutHorizontally { it / 4 } + fadeOut(),
+                ) {
+                    BackHandler { showSettings = false }
+                    SettingsScreen(
+                        onClose = { showSettings = false },
+                        // settings slides away first, then onboarding fades in over the app
+                        onReplayOnboarding = {
+                            showSettings = false
+                            scope.launch {
+                                delay(REPLAY_ONBOARDING_DELAY_MS)
+                                settings.setOnboarded(false)
+                            }
+                        },
+                        onNotificationToggle = { enabled -> NotificationService.sync(context, enabled) },
+                        settings = settings,
+                        modifier = Modifier.fillMaxSize(),
+                        plusStatus = if (graph.paywall.isAvailable) plusStatus(graph.plus) else null,
+                        onOpenPlus = { graph.paywall.present(PaywallTrigger.SETTINGS) },
+                        lockScreenNeedsPlus = liveLock.isLocked,
+                        onLockScreenPlus = liveLock.openPaywall,
+                        appIcon = appIcon,
+                        appIconPage = { onBack -> AppIconPage(graph.appIcons, graph.plus, graph.paywall, onBack) },
+                    )
+                }
 
-            AnimatedVisibility(visible = onboarded == false, enter = fadeIn(tween(500)), exit = fadeOut(tween(350))) {
-                OnboardingScreen(onDone = { scope.launch { settings.setOnboarded(true) } })
+                AnimatedVisibility(visible = onboarded == false, enter = fadeIn(tween(500)), exit = fadeOut(tween(350))) {
+                    OnboardingScreen(onDone = { scope.launch { settings.setOnboarded(true) } })
+                }
             }
 
             // Busu+ rises over whatever is showing, Settings included
@@ -209,6 +211,9 @@ private fun rememberBrandTone(greenOnFridays: Boolean): BrandTone {
     }
     return BrandTone.resolve(forced = override.brandTone, greenOnFridays = greenOnFridays, today = today)
 }
+
+/** Covered by a full-screen layer, so TalkBack skips it. */
+private fun Modifier.hiddenFromTalkBack(hidden: Boolean) = if (hidden) clearAndSetSemantics {} else this
 
 /** Consumes every pointer event its children leave unclaimed. */
 private fun Modifier.swallowTouches() = pointerInput(Unit) {

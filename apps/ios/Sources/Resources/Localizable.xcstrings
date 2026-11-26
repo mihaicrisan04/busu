@@ -1005,6 +1005,17 @@
     "Leaves starred stations off the board, to compare scrolling." : {
       "shouldTranslate" : false
     },
+    "Lifetime already covers you. Your subscription only needs its renewal turned off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busu+ pe viață te acoperă deja. Mai trebuie doar să oprești reînnoirea abonamentului."
+          }
+        }
+      }
+    },
     "Light" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1121,6 +1132,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Localizarea rămâne pe telefon. Cu localizarea pe „Întotdeauna”, Busu învață unde e acasă din vizitele tale, doar pe acest telefon. Nu se trimite nimic nicăieri."
+          }
+        }
+      }
+    },
+    "Manage subscription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestionează abonamentul"
           }
         }
       }
@@ -2079,6 +2101,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Încearcă din nou"
+          }
+        }
+      }
+    },
+    "Turn off renewal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oprește reînnoirea"
           }
         }
       }

@@ -4,12 +4,13 @@ import RevenueCat
 import WidgetKit
 
 /// A Busu+ option as the paywall shows it, with the store's own price.
-struct PlusProduct: Identifiable, Equatable {
+struct PlusProduct: Identifiable {
     let plan: PlusPlan
     let displayPrice: String
     let price: Decimal
-    /// "4,17 lei" for a subscription, in the store's own format.
-    let pricePerMonth: String?
+    /// Words another amount the way the store words this price, "4,17 lei";
+    /// nil when the store gave no format.
+    let format: (Decimal) -> String?
     var id: PlusPlan {
         plan
     }
@@ -111,14 +112,7 @@ final class PlusStore {
         }
         self.packages = packages
         products = PlusPlan.allCases.compactMap { plan in
-            packages[plan].map {
-                PlusProduct(
-                    plan: plan,
-                    displayPrice: $0.storeProduct.localizedPriceString,
-                    price: $0.storeProduct.price,
-                    pricePerMonth: $0.storeProduct.localizedPricePerMonth
-                )
-            }
+            packages[plan].map { Self.product(plan, $0.storeProduct) }
         }
     }
 
@@ -226,6 +220,17 @@ final class PlusStore {
             expiresAt: info.expirationDate,
             willRenew: info.willRenew,
             billingIssue: info.billingIssueDetectedAt != nil
+        )
+    }
+
+    /// Not RevenueCat's `localizedPricePerMonth`, which rounds 6,6658 down to 6,66:
+    /// `PlusOffer` rounds the month half up, like Android.
+    private static func product(_ plan: PlusPlan, _ product: StoreProduct) -> PlusProduct {
+        PlusProduct(
+            plan: plan,
+            displayPrice: product.localizedPriceString,
+            price: product.price,
+            format: { product.priceFormatter?.string(from: $0 as NSDecimalNumber) }
         )
     }
 

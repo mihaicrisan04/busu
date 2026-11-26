@@ -29,6 +29,13 @@ class PlusOfferTest {
     }
 
     @Test
+    fun `a month of the yearly plan rounds half up to the cent, the same as iOS`() {
+        fun perMonth(yearlyMicros: Long) = offers(monthly, PlusProduct(PlusPlan.YEARLY, yearlyMicros, "USD")).first().pricePerMonth
+        assertEquals("$6.67", perMonth(79_990_000))
+        assertEquals("$4.17", perMonth(49_990_000))
+    }
+
+    @Test
     fun `without a monthly price the yearly plan claims no saving`() {
         val offer = offers(yearly).single()
         assertNull(offer.monthsOfMonthly)
