@@ -309,8 +309,8 @@ class TransitDataRepository(
     }
 
     /** Without the day's timetable each line still has its next pass. A dropped connection is
-     *  reported from the third in a row, like the live reads, so a phone offline stays quiet;
-     *  anything else (a server error, a reply it can't decode) at once. */
+     *  reported from the third in a row, like the live reads, so a blip stays quiet (offline or in
+     *  the background [Telemetry] drops it anyway); anything else (a server error, a reply it can't decode) at once. */
     private suspend fun stopDayTimetable(stopId: Int, retry: Resubscribe): List<StopDayLine> = try {
         dayTimetable(stopId, System.currentTimeMillis()).also { retry.received() }
     } catch (e: CancellationException) {

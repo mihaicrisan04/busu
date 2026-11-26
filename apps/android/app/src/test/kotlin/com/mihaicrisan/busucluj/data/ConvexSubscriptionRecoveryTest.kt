@@ -273,6 +273,23 @@ class ConvexSubscriptionRecoveryTest {
     }
 
     @Test
+    fun `a day timetable that can't be reached offline is never reported, even the third time`() = runTest {
+        val backend = backend()
+        backend.network.value = false
+        backend.ffi.action("actions:getStopTimetable") { "[${passJson("35_0", 10)}]" }
+        backend.dayTimetable = { throw java.io.IOException("offline") }
+        recordSubscribes(backend) { _, subscriber -> subscriber.onUpdate("[]") }
+        val collector = launch { backend.repository.stationLines(42).collect {} }
+        runCurrent()
+        repeat(2) {
+            backend.repository.retryStation(42)
+            runCurrent()
+        }
+        assertTrue(backend.reported("stop.dayTimetable").isEmpty())
+        collector.cancel()
+    }
+
+    @Test
     fun `a station shown again merges its live buses with the timetable it last read`() = runTest {
         val backend = backend()
         var timetableUp = true
