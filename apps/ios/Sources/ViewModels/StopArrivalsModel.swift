@@ -11,6 +11,8 @@ import Foundation
 @MainActor
 final class StopArrivalsModel: ObservableObject {
     @Published private var live: [StopArrival] = []
+    /// When `live` landed: its ETAs count from then.
+    private var receivedAt = Date.now
     @Published private var timetable: [StopPass] = []
     @Published private var received = false
     @Published private var timetableAnswered = false
@@ -18,10 +20,12 @@ final class StopArrivalsModel: ObservableObject {
     /// resubscribes to the same one and keeps showing it meanwhile.
     private var stopId: Int?
 
-    var lines: [StationLine] {
+    /// The rows at `date`. Live times age as the clock runs, so a view reads
+    /// them from a `TimelineView` (`StationLine.clock`).
+    func lines(at date: Date) -> [StationLine] {
         StateOverride.current.hidesArrivals
             ? []
-            : StationLine.merge(live: live, timetable: timetable, now: .now)
+            : StationLine.merge(live: live, receivedAt: receivedAt, timetable: timetable, now: date)
     }
 
     /// Live buses show as soon as they land; an empty list waits for the
@@ -55,6 +59,7 @@ final class StopArrivalsModel: ObservableObject {
                         yielding: [StopArrival].self
                     )
                     .values {
+                    receivedAt = .now
                     live = update
                     received = true
                     resubscribe.received()

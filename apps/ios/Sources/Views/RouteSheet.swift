@@ -630,7 +630,7 @@ struct RouteSheet: View {
     @ViewBuilder
     private var lastUpdatedFooter: some View {
         if let lastUpdated {
-            Text("Updated at \(lastUpdated, format: .dateTime.hour().minute())")
+            Text("Updated at \(CityClock.string(lastUpdated))")
                 .font(.caption2)
                 .fontDesign(.default)
                 .foregroundStyle(.tertiary)

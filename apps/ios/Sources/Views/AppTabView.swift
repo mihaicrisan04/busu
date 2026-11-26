@@ -15,11 +15,12 @@ struct AppTabView: View {
     @EnvironmentObject private var repository: TransitDataRepository
     @StateObject private var mapVM = MapViewModel()
     @State private var selectedTab: AppTab = .map
+    @State private var linkedStopId: Int?
 
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab("Map", systemImage: "map.fill", value: AppTab.map) {
-                MapScreen(mapVM: mapVM)
+                MapScreen(mapVM: mapVM, linkedStopId: $linkedStopId)
                     .tint(.accentColor)
             }
             Tab("Schedules", systemImage: "clock.fill", value: AppTab.schedules) {
@@ -40,6 +41,11 @@ struct AppTabView: View {
         .tint(Color.brandAccent)
         .sensoryFeedback(.selection, trigger: selectedTab)
         .onChange(of: selectedTab) { _, tab in Telemetry.track(.tabViewed(tab)) }
+        .onOpenURL { url in
+            guard let stopId = StationLink.stopId(in: url) else { return }
+            linkedStopId = stopId
+            selectedTab = .map
+        }
         .task {
             mapVM.bind(to: repository)
             repository.start()

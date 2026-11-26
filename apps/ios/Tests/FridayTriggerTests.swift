@@ -8,7 +8,7 @@ struct FridayTriggerTests {
     private func date(_ string: String) -> Date {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH:mm"
-        formatter.timeZone = FridayTrigger.timeZone
+        formatter.timeZone = CityClock.timeZone
         return formatter.date(from: string)!
     }
 

@@ -50,12 +50,7 @@ struct WidgetTimetable: Codable {
 
 /// The timetable file in the App Group container shared by the app and the widgets.
 enum WidgetTimetableStore {
-    static let appGroup: String = {
-        guard let group = Bundle.main.object(forInfoDictionaryKey: "BusuAppGroup") as? String, !group.isEmpty else {
-            preconditionFailure("Info.plist is missing BusuAppGroup")
-        }
-        return group
-    }()
+    static let appGroup = Bundle.main.requiredString("BusuAppGroup")
 
     private static var fileURL: URL? {
         FileManager.default

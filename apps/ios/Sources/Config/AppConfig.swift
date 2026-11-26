@@ -12,7 +12,7 @@ enum AppEnvironment: String {
 /// misconfiguration rather than a runtime condition, so it fails loudly.
 enum AppConfig {
     static let environment: AppEnvironment = {
-        let raw = requiredString("BusuEnvironment")
+        let raw = Bundle.main.requiredString("BusuEnvironment")
         guard let environment = AppEnvironment(rawValue: raw) else {
             preconditionFailure("BusuEnvironment has unknown value '\(raw)'")
         }
@@ -20,27 +20,17 @@ enum AppConfig {
     }()
 
     static let convexURL: URL = {
-        let raw = requiredString("BusuConvexURL")
+        let raw = Bundle.main.requiredString("BusuConvexURL")
         guard let url = URL(string: raw) else {
             preconditionFailure("BusuConvexURL is not a URL: '\(raw)'")
         }
         return url
     }()
 
-    static let postHogKey = requiredString("BusuPostHogKey")
-    static let sentryDSN = requiredString("BusuSentryDSN")
+    static let postHogKey = Bundle.main.requiredString("BusuPostHogKey")
+    static let sentryDSN = Bundle.main.requiredString("BusuSentryDSN")
 
     /// Commit the build came from; only builds made through the mise tasks have it.
     static let gitSHA = (Bundle.main.object(forInfoDictionaryKey: "BusuGitSHA") as? String)
         .flatMap { $0.isEmpty ? nil : $0 }
-
-    private static func requiredString(_ key: String) -> String {
-        guard
-            let value = Bundle.main.object(forInfoDictionaryKey: key) as? String,
-            !value.isEmpty
-        else {
-            preconditionFailure("Info.plist is missing \(key)")
-        }
-        return value
-    }
 }

@@ -5,11 +5,13 @@ import SwiftUI
 struct BoardCountdown: View {
     let minutes: Int
     let color: Color
+    /// Worked out from an estimated pass: "~5", read as "about 5".
+    var approximate = false
 
     var body: some View {
         let parts = Countdown.parts(minutes)
         VStack(alignment: .trailing, spacing: -2) {
-            Text(parts.value)
+            TimeText(parts.value, approximate: approximate)
                 .font(.system(size: 40, weight: .heavy, design: .rounded))
                 .foregroundStyle(color)
                 .contentTransition(.numericText(value: Double(minutes)))

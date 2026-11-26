@@ -70,15 +70,8 @@ struct AppGateView: View {
     /// The maintenance ETA as Cluj wall-clock time, 24-hour like every time in the app.
     private var backAround: String? {
         guard case let .maintenance(_, until?) = screen else { return nil }
-        return Self.clujTime.string(from: until)
+        return CityClock.string(until)
     }
-
-    private static let clujTime: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        formatter.timeZone = FridayTrigger.timeZone
-        return formatter
-    }()
 
     @ViewBuilder
     private var action: some View {

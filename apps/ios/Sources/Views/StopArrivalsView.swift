@@ -24,20 +24,24 @@ struct StopArrivalsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                if model.lines.isEmpty, repository.isOffline {
-                    offline
-                } else if !model.hasLoaded {
-                    ArrivalRowsSkeleton()
-                } else if model.lines.isEmpty {
-                    empty
-                } else {
-                    ForEach(model.lines) { line in
-                        StationLineRow(line: line, onSelect: onSelect)
-                            .followable(arrival: line.arrival, stopId: stopId, stopName: repository.stopName(stopId))
+            TimelineView(StationLine.clock) { context in
+                let lines = model.lines(at: context.date)
+                VStack(spacing: 0) {
+                    if lines.isEmpty, repository.isOffline {
+                        offline
+                    } else if !model.hasLoaded {
+                        ArrivalRowsSkeleton()
+                    } else if lines.isEmpty {
+                        empty
+                    } else {
+                        ForEach(lines) { line in
+                            StationLineRow(line: line, onSelect: onSelect)
+                                .followable(arrival: line.arrival, stopId: stopId, stopName: repository.stopName(stopId))
+                        }
+                        estimateNote
                     }
-                    estimateNote
                 }
+                .animation(.snappy, value: lines)
             }
             .padding(.horizontal)
             .padding(.bottom, Self.bottomFade + DS.Space.s)
@@ -51,7 +55,6 @@ struct StopArrivalsView: View {
             scrolled?.wrappedValue = isScrolled
         }
         .task(id: "\(stopId)-\(attempt)") { await model.subscribe(stopId: stopId) }
-        .animation(.snappy, value: model.lines)
         .animation(Skeleton.crossfade, value: model.hasLoaded)
         .sidewaysBoard(isEnabled: boardTitle != nil) {
             // the cover takes this view off screen, and its subscription with it
@@ -136,6 +139,7 @@ struct StationArrivalsSheet: View {
             } title: {
                 Text(station.stopName)
             } trailing: {
+                HeaderWatchButton(station: station)
                 HeaderStarButton(isFavorite: favoriteStations.isFavorite(station.stopId)) {
                     favoriteStations.toggle(stopId: station.stopId, name: station.stopName)
                 }
@@ -150,10 +154,43 @@ struct StationArrivalsSheet: View {
     }
 }
 
+/// Puts the station's next lines on the lock screen as a Live Activity, or
+/// takes them off. Hidden while Live Activities are turned off.
+private struct HeaderWatchButton: View {
+    let station: PlainStop
+
+    private var liveActivities: LiveActivityController {
+        .shared
+    }
+
+    private var isWatching: Bool {
+        liveActivities.watchedStopId == station.stopId
+    }
+
+    var body: some View {
+        if liveActivities.areEnabled {
+            HeaderGlassButton(
+                systemImage: isWatching ? "bell.fill" : "bell",
+                tint: isWatching ? Color.brandAccent : .primary
+            ) {
+                if isWatching {
+                    liveActivities.stopWatching()
+                } else {
+                    liveActivities.watch(stopId: station.stopId, stopName: station.stopName)
+                }
+            }
+            .accessibilityLabel(isWatching ? "Remove from Lock Screen" : "Show on Lock Screen")
+            .sensoryFeedback(.selection, trigger: isWatching)
+        }
+    }
+}
+
 /// One line+direction at a station, board-style: the coloured line number and
 /// where it's headed, then on the right the next bus big in the line colour
-/// with the one after small beneath, or the next scheduled pass as a grey clock
-/// time. Plain rows split by full-width hairlines; a live row moves to its bus.
+/// (minutes while fresh, "~22:58" once its position ages) with the one after
+/// small beneath, or the next scheduled pass as a grey clock time ("~22:58"
+/// unless it's the published departure). Plain rows split by full-width
+/// hairlines; a live row moves to its bus.
 struct StationLineRow: View {
     let line: StationLine
     let onSelect: (StopArrival) -> Void
@@ -196,52 +233,39 @@ struct StationLineRow: View {
         .accessibilityLabel(accessibilityText)
     }
 
-    @ViewBuilder
     private var when: some View {
-        if let arrival = line.arrival {
-            VStack(alignment: .trailing, spacing: 0) {
-                Text(arrival.etaMinutes.shortMinutes)
-                    .font(.title3.weight(.heavy))
-                    .foregroundStyle(line.color)
-                    .rollingMinutes(arrival.etaMinutes)
-                if let following = line.following {
-                    Text(following.etaMinutes.shortMinutes)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                        .rollingMinutes(following.etaMinutes)
-                }
+        VStack(alignment: .trailing, spacing: 0) {
+            WhenText(when: line.when) { Text($0.shortMinutes) }
+                .font(.title3.weight(line.arrival == nil ? .semibold : .heavy))
+                .foregroundStyle(line.color)
+            if let following = line.followingWhen {
+                WhenText(when: following) { Text($0.shortMinutes) }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
-        } else if let pass = line.scheduled {
-            Text(pass.time)
-                .font(.title3.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
         }
     }
 
     private var accessibilityText: String {
-        if let arrival = line.arrival {
-            let next = String(localized: "Line \(line.routeShortName) to \(line.headsign), \(Self.spoken(arrival.etaMinutes))")
-            guard let following = line.following else {
-                return next
-            }
-            return next + ", " + String(localized: "then \(Self.spoken(following.etaMinutes))")
+        let next = String(localized: "Line \(line.routeShortName) to \(line.headsign), \(Self.spoken(line.when))")
+        guard let following = line.followingWhen else {
+            return next
         }
-        return String(localized: "Line \(line.routeShortName) to \(line.headsign), scheduled at \(line.scheduled?.time ?? "")")
+        return next + ", " + String(localized: "then \(Self.spoken(following))")
     }
 
-    private static func spoken(_ minutes: Int) -> String {
-        minutes <= 0
-            ? String(localized: "arriving now")
-            : String(localized: "\(minutes) minutes")
-    }
-}
-
-extension View {
-    /// A live minute count: tabular digits that roll between values.
-    func rollingMinutes(_ minutes: Int) -> some View {
-        monospacedDigit()
-            .contentTransition(.numericText(value: Double(minutes)))
-            .animation(DS.Motion.snappy, value: minutes)
+    private static func spoken(_ when: StationCountdown.When) -> String {
+        switch when {
+        case let .minutes(minutes):
+            minutes <= 0 ? String(localized: "arriving now") : String(localized: "\(minutes) minutes")
+        case let .countdown(arrival):
+            spoken(.minutes(StationCountdown.minutes(until: arrival, from: .now)))
+        case let .estimated(date):
+            String(localized: "about \(CityClock.string(date))")
+        case let .scheduled(date, exact):
+            exact
+                ? String(localized: "scheduled at \(CityClock.string(date))")
+                : String(localized: "scheduled at about \(CityClock.string(date))")
+        }
     }
 }

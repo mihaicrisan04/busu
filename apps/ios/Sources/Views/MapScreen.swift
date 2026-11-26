@@ -9,6 +9,8 @@ struct MapScreen: View {
     @EnvironmentObject private var favorites: FavoritesManager
     @EnvironmentObject private var settings: AppSettings
     @ObservedObject var mapVM: MapViewModel
+    /// A station a widget or Live Activity asked to open, until its sheet is up.
+    @Binding var linkedStopId: Int?
 
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("onboarded") private var onboarded = false
@@ -16,7 +18,7 @@ struct MapScreen: View {
     @State private var isOnScreen = false
     @State private var location = LocationService()
     @State private var showLocationDeniedAlert = false
-    @State private var selectedStation: PlainStop?
+    @State private var stationSheet: StationSheet?
     /// An arrival tapped in the station sheet — selected once the sheet dismisses,
     /// so the route sheet doesn't fight the station sheet's dismissal.
     @State private var pendingArrival: StopArrival?
@@ -39,7 +41,7 @@ struct MapScreen: View {
                 selectionColor: mapVM.selection?.color,
                 activeDirectionTripIds: mapVM.activeDirectionTripIds,
                 stations: repository.allStops,
-                selectedStopId: mapVM.focusedStopId ?? selectedStation?.stopId,
+                selectedStopId: mapVM.focusedStopId ?? stationSheet?.station.stopId,
                 vehiclePinStyle: settings.vehiclePinStyle,
                 tone: BrandTheme.shared.tone,
                 clusterEngine: .current,
@@ -47,7 +49,7 @@ struct MapScreen: View {
                 region: $mapVM.region,
                 shouldCenter: $mapVM.shouldCenterOnSelection,
                 onVehicleTap: { mapVM.selectVehicle($0) },
-                onStationTap: { selectedStation = $0 },
+                onStationTap: { stationSheet = StationSheet(station: $0, origin: .mapStation) },
                 onLocationDenied: { showLocationDeniedAlert = true }
             )
             .ignoresSafeArea()
@@ -101,15 +103,20 @@ struct MapScreen: View {
         }
         // station tap → its arrivals; tapping an arrival defers bus selection to
         // onDismiss so the route sheet presents cleanly after this one closes
-        .sheet(item: $selectedStation, onDismiss: selectPendingArrival) { station in
+        .sheet(item: $stationSheet, onDismiss: selectPendingArrival) { sheet in
             StationArrivalsSheet(
-                station: station,
+                station: sheet.station,
+                origin: sheet.origin,
                 onSelect: { arrival in
                     pendingArrival = arrival
-                    selectedStation = nil
+                    stationSheet = nil
                 },
-                onClose: { selectedStation = nil }
+                onClose: { stationSheet = nil }
             )
+        }
+        // a widget's station, once the stops have loaded on a cold launch
+        .task(id: LinkedStation(stopId: linkedStopId, stopsLoaded: !repository.allStops.isEmpty)) {
+            await openLinkedStation()
         }
         // dragging the sheet to another detent re-frames the focus for the
         // strip of map it leaves visible
@@ -185,9 +192,23 @@ struct MapScreen: View {
         }
     }
 
+    /// Closes whatever sheet is up first: one view can't present two.
+    private func openLinkedStation() async {
+        guard let stopId = linkedStopId,
+              let station = repository.allStops.first(where: { $0.stopId == stopId })
+        else { return }
+        linkedStopId = nil
+        if mapVM.selection != nil || showSettings {
+            mapVM.clearSelection()
+            showSettings = false
+            try? await Task.sleep(for: .milliseconds(600))
+        }
+        stationSheet = StationSheet(station: station, origin: .widget)
+    }
+
     private var isSettledForWhatsNew: Bool {
         isOnScreen && onboarded && scenePhase == .active && !showSettings && !showLocationDeniedAlert
-            && mapVM.selection == nil && selectedStation == nil
+            && mapVM.selection == nil && stationSheet == nil
             && AppGate.shared.screen == nil && !AppGate.shared.isChecking
     }
 
@@ -266,4 +287,20 @@ struct MapScreen: View {
             .interactiveDismissDisabled()
         }
     }
+}
+
+/// The station sheet up on the map, and what opened it.
+private struct StationSheet: Identifiable {
+    let station: PlainStop
+    let origin: AnalyticsEvent.StopViewOrigin
+
+    var id: Int {
+        station.stopId
+    }
+}
+
+/// When a linked station can open: it's set, and the stops it's looked up in have loaded.
+private struct LinkedStation: Equatable {
+    let stopId: Int?
+    let stopsLoaded: Bool
 }

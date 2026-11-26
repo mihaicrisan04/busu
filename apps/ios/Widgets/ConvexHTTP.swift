@@ -3,12 +3,7 @@ import Foundation
 /// Convex over plain HTTP for the widget extension, which can't hold a
 /// subscription: one request per call, to the deployment the app's build uses.
 enum ConvexHTTP {
-    static let url: URL = {
-        guard let raw = Bundle.main.object(forInfoDictionaryKey: "BusuConvexURL") as? String,
-              let url = URL(string: raw)
-        else { preconditionFailure("Info.plist is missing BusuConvexURL") }
-        return url
-    }()
+    static let url = URL(string: Bundle.main.requiredString("BusuConvexURL"))!
 
     enum Kind: String {
         case query, mutation, action

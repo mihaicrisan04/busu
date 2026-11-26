@@ -1,7 +1,8 @@
 {
   "ios": [
     "NSLocationAlwaysAndWhenInUseUsageDescription",
-    "NSLocationWhenInUseUsageDescription"
+    "NSLocationWhenInUseUsageDescription",
+    "aps-environment"
   ],
   "android": [
     "android.permission.ACCESS_COARSE_LOCATION",

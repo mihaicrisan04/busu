@@ -85,7 +85,7 @@ enum NotificationService {
     private static let stampFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
-        formatter.timeZone = FridayTrigger.timeZone
+        formatter.timeZone = CityClock.timeZone
         return formatter
     }()
 

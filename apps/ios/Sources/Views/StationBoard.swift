@@ -2,8 +2,9 @@ import SwiftUI
 
 /// A station's lines as a departure board, for a phone turned sideways: the
 /// station and the clock on top, then one row per line+direction with minutes
-/// to the next bus, or the scheduled clock time when none is out. Always dark,
-/// big rounded type, nothing else.
+/// to the next bus ("~22:58" once its position ages), or the scheduled clock
+/// time ("~22:58" unless it's the published departure) when none is out.
+/// Always dark, big rounded type, nothing else.
 struct StationBoard: View {
     let title: String
     @ObservedObject var model: StopArrivalsModel
@@ -21,7 +22,7 @@ struct StationBoard: View {
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
                 TimelineView(.everyMinute) { context in
-                    Text(context.date, format: .dateTime.hour().minute())
+                    Text(verbatim: CityClock.string(context.date))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .contentTransition(.numericText())
@@ -31,13 +32,15 @@ struct StationBoard: View {
             .font(.system(size: Self.headerSize, weight: .bold, design: .rounded))
 
             ScrollView {
-                // scheduled rows count down from the clock, so they tick too
-                TimelineView(.everyMinute) { _ in
+                // live times age with the clock, so the rows read it too
+                TimelineView(StationLine.clock) { context in
+                    let lines = model.lines(at: context.date)
                     VStack(spacing: DS.Space.l) {
-                        ForEach(model.lines) { line in
+                        ForEach(lines) { line in
                             StationBoardRow(line: line)
                         }
                     }
+                    .animation(reduceMotion ? nil : DS.Motion.snappy, value: lines)
                 }
             }
             .scrollIndicators(.hidden)
@@ -48,7 +51,6 @@ struct StationBoard: View {
         .background(.background)
         .environment(\.colorScheme, .dark)
         .fontDesign(.rounded)
-        .animation(reduceMotion ? nil : DS.Motion.snappy, value: model.lines)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
     }
@@ -75,17 +77,9 @@ private struct StationBoardRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder
     private var when: some View {
-        if let arrival = line.arrival {
-            Text(arrival.etaMinutes <= 0 ? String(localized: "now") : "\(arrival.etaMinutes)′")
-                .fontWeight(.heavy)
-                .rollingMinutes(arrival.etaMinutes)
-        } else if let pass = line.scheduled {
-            Text(pass.time)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-        }
+        WhenText(when: line.when) { Text($0 <= 0 ? String(localized: "now") : "\($0)′") }
+            .fontWeight(line.arrival == nil ? nil : .heavy)
     }
 
     /// The board is always dark but keeps the light theme's purple.

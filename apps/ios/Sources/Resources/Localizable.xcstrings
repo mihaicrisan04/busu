@@ -318,6 +318,17 @@
         }
       }
     },
+    "about %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aproximativ %@"
+          }
+        }
+      }
+    },
     "Add favourite" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -995,17 +1006,6 @@
         }
       }
     },
-    "Line %@ to %@, scheduled at %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Linia %1$@ spre %2$@, după orar la %3$@"
-          }
-        }
-      }
-    },
     "Line %@, %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1484,6 +1484,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PROGRAMAT"
+          }
+        }
+      }
+    },
+    "scheduled at %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "după orar la %@"
+          }
+        }
+      }
+    },
+    "scheduled at about %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "după orar la aproximativ %@"
           }
         }
       }
@@ -2631,6 +2653,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ca să schimbi linia, ține apăsat pe widget, apoi „Editați widgetul”."
+          }
+        }
+      }
+    },
+    "Refresh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizează"
+          }
+        }
+      }
+    },
+    "Live" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live"
+          }
+        }
+      }
+    },
+    "Show on Lock Screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arată pe ecranul blocat"
+          }
+        }
+      }
+    },
+    "Remove from Lock Screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scoate de pe ecranul blocat"
           }
         }
       }

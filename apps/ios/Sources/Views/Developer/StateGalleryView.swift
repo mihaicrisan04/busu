@@ -156,6 +156,25 @@
                             }
                         }
                     }
+                    group("Station widget") {
+                        item("StationWidget · fresh: minutes with a live mark") { stationWidget(seenMinutesAgo: 0) }
+                        item("StationWidget · aging: estimated clock times") { stationWidget(seenMinutesAgo: 5) }
+                        item("StationWidget · stale: timetable, ~ estimated, plain at the first stop") {
+                            stationWidget(seenMinutesAgo: 12)
+                        }
+                        item("StationWidget · nothing coming") {
+                            widgetFrame { StationColumnsBoard(name: "Unirii", rows: [], updatedAt: .now, fillsHeight: true) { StationRefreshGlyph() } }
+                        }
+                    }
+                    group("Live Activities") {
+                        item("StationWatch · lock screen, live") { lockScreen { stationWatch(isStale: false) } }
+                        item("StationWatch · lock screen, stale") { lockScreen { stationWatch(isStale: true) } }
+                        item("StationWatch · lock screen, timetable: ~ estimated, plain at the first stop") {
+                            lockScreen { stationWatchTimetable }
+                        }
+                        item("Follow · lock screen, live") { lockScreen { follow(isStale: false) } }
+                        item("Follow · lock screen, stale") { lockScreen { follow(isStale: true) } }
+                    }
                     group("Empty in context") {
                         item("TimetableView · no timetable") {
                             TimetableView(
@@ -232,6 +251,97 @@
                     .padding(.horizontal)
                 content()
             }
+        }
+
+        /// The widget's rows from the real overlay rules: buses seen this many
+        /// minutes ago, over a timetable where 101 starts at this station.
+        private func stationWidget(seenMinutesAgo: Double) -> some View {
+            let now = Date.now
+            let seenAt = now.addingTimeInterval(-seenMinutesAgo * 60)
+            let live: [StationCountdown.Arrival] = [
+                .init(line: "25", routeType: 3, arrival: seenAt.addingTimeInterval(8 * 60), seenAt: seenAt),
+                .init(line: "35", routeType: 3, arrival: seenAt.addingTimeInterval(13 * 60), seenAt: seenAt)
+            ]
+            let scheduled: [StationCountdown.Pass] = [
+                .init(line: "25", routeType: 3, at: now.addingTimeInterval(4 * 60), exact: false),
+                .init(line: "35", routeType: 3, at: now.addingTimeInterval(11 * 60), exact: false),
+                .init(line: "101", routeType: 0, at: now.addingTimeInterval(9 * 60), exact: true)
+            ]
+            return widgetFrame {
+                StationColumnsBoard(
+                    name: "Unirii",
+                    rows: StationCountdown.rows(live: live, scheduled: scheduled, at: now),
+                    updatedAt: seenAt,
+                    fillsHeight: true
+                ) {
+                    StationRefreshGlyph()
+                }
+            }
+        }
+
+        /// A medium widget's size and margins on a 6.3" iPhone.
+        private func widgetFrame(@ViewBuilder content: () -> some View) -> some View {
+            content()
+                .padding(16)
+                .frame(width: 338, height: 158)
+                .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 22))
+                .frame(maxWidth: .infinity)
+        }
+
+        /// Roughly the lock screen's banner: a dark material card.
+        private func lockScreen(@ViewBuilder content: () -> some View) -> some View {
+            content()
+                .background(.ultraThinMaterial, in: .rect(cornerRadius: 24))
+                .environment(\.colorScheme, .dark)
+                .padding(.horizontal)
+        }
+
+        private func stationWatch(isStale: Bool) -> some View {
+            let now = Date.now
+            let state = StationWatchAttributes.ContentState(rows: [
+                .init(line: "25", routeType: 3, arrivesAt: UnixTime(now.addingTimeInterval(4 * 60)), source: .live),
+                .init(line: "35", routeType: 3, arrivesAt: UnixTime(now.addingTimeInterval(7 * 60)), source: .estimated),
+                .init(line: "101", routeType: 0, arrivesAt: UnixTime(now.addingTimeInterval(9 * 60)), source: .scheduled, exact: false)
+            ], updatedAt: UnixTime(now.addingTimeInterval(isStale ? -4 * 60 : 0)))
+            return stationWatchBoard(state, isStale: isStale)
+        }
+
+        /// No bus out: two passes worked out from their terminals, and 101's
+        /// published departure, since it starts here.
+        private var stationWatchTimetable: some View {
+            let now = Date.now
+            let pass = { (line: String, routeType: Int, minutes: Double, exact: Bool) in
+                StationWatchAttributes.ContentState.Row(
+                    line: line, routeType: routeType, arrivesAt: UnixTime(now.addingTimeInterval(minutes * 60)),
+                    source: .scheduled, exact: exact
+                )
+            }
+            let state = StationWatchAttributes.ContentState(
+                rows: [pass("25", 3, 4, false), pass("101", 0, 9, true), pass("35", 3, 11, false)],
+                updatedAt: UnixTime(now)
+            )
+            return stationWatchBoard(state, isStale: false)
+        }
+
+        private func stationWatchBoard(_ state: StationWatchAttributes.ContentState, isStale: Bool) -> some View {
+            let attributes = StationWatchAttributes(stopId: 155, stopName: "Unirii", tone: .purple, startedAt: .now)
+            return StationWatchBoard(attributes: attributes, state: state, isStale: isStale)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+        }
+
+        private func follow(isStale: Bool) -> some View {
+            let now = Date.now
+            let attributes = FollowAttributes(
+                line: "25", routeType: 3, tone: .purple, headsign: "Bucium", stopId: 155,
+                stopName: "Unirii", vehicleId: "0", startedAt: .now
+            )
+            let state = FollowAttributes.ContentState(
+                arrivesAt: UnixTime(now.addingTimeInterval(6 * 60)),
+                atStation: false,
+                updatedAt: UnixTime(now.addingTimeInterval(isStale ? -4 * 60 : 0))
+            )
+            return FollowLockScreen(attributes: attributes, state: state, isStale: isStale)
         }
 
         private func gate(_ screen: AppGateScreen) -> some View {

@@ -1,7 +1,9 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// One station: the next bus of up to three lines, counting down.
+/// One station: the next bus of up to three lines, live while it can be trusted
+/// and from the timetable otherwise.
 struct StationWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(
@@ -16,30 +18,32 @@ struct StationWidget: Widget {
 struct StationEntry: TimelineEntry {
     let date: Date
     /// Nil until a station is picked.
-    let station: String?
+    let station: StationEntity?
     let rows: [StationCountdown.Row]
+    /// The last successful live fetch.
+    let updatedAt: Date?
 }
 
-/// Fetches the station's arrivals on every reload and counts them down one
-/// entry per minute. ETAs drift, so it asks for a fresh fetch after five minutes.
+/// Fetches the station's arrivals on every reload and redraws once a minute, so
+/// live minutes age into estimated clock times and then into the timetable
+/// without waiting on WidgetKit's reload budget.
 struct StationProvider: AppIntentTimelineProvider {
     private static let reload: TimeInterval = 5 * 60
     /// The backend fetches live vehicles only while some client is active: one
-    /// sync tick (20 s) after a heartbeat, the first fresh list is in.
+    /// sync tick (20 s) after waking it, the first fresh list is in.
     private static let syncTick: Duration = .seconds(21)
 
-    private struct Arrival: Decodable {
-        let routeShortName: String
-        let routeType: Int
-        let etaMinutes: Int
+    private struct Wake: Decodable {
+        let wasIdle: Bool
     }
 
     func placeholder(in _: Context) -> StationEntry {
-        StationEntry(date: Date(), station: "Unirii", rows: [
-            .init(line: "25", routeType: 3, minutes: 2),
-            .init(line: "35", routeType: 3, minutes: 6),
-            .init(line: "101", routeType: 0, minutes: 9)
-        ])
+        let now = Date()
+        return StationEntry(date: now, station: StationEntity(id: 0, name: "Unirii"), rows: [
+            .init(line: "25", routeType: 3, when: .minutes(2)),
+            .init(line: "35", routeType: 3, when: .estimated(now.addingTimeInterval(6 * 60))),
+            .init(line: "101", routeType: 0, when: .scheduled(now.addingTimeInterval(9 * 60), exact: false))
+        ], updatedAt: now)
     }
 
     func snapshot(for configuration: StationWidgetIntent, in context: Context) async -> StationEntry {
@@ -51,31 +55,66 @@ struct StationProvider: AppIntentTimelineProvider {
 
     func timeline(for configuration: StationWidgetIntent, in _: Context) async -> Timeline<StationEntry> {
         guard let station = configuration.station else {
-            return Timeline(entries: [StationEntry(date: Date(), station: nil, rows: [])], policy: .never)
+            return Timeline(entries: [StationEntry(date: Date(), station: nil, rows: [], updatedAt: nil)], policy: .never)
         }
-        let arrivals = await fetch(stopId: station.id)
+        let snapshot = await refreshed(StationSnapshotStore.load(stopId: station.id), stopId: station.id)
+        StationSnapshotStore.save(snapshot, stopId: station.id)
         let now = Date()
-        let entries = StationCountdown.entryDates(arrivals, from: now).map {
-            StationEntry(date: $0, station: station.name, rows: StationCountdown.rows(arrivals, at: $0))
+        let entries = StationCountdown.entryDates(from: now).map {
+            StationEntry(date: $0, station: station, rows: snapshot.rows(at: $0), updatedAt: snapshot.fetchedAt)
         }
         return Timeline(entries: entries, policy: .after(now.addingTimeInterval(Self.reload)))
     }
 
-    /// While idle the backend still serves positions up to five minutes old, so
-    /// every fetch wakes it first and reads the list one sync tick later.
-    private func fetch(stopId: Int) async -> [StationCountdown.Arrival] {
-        _ = try? await ConvexHTTP.call(.mutation, "activity:heartbeat", as: String.self)
-        try? await Task.sleep(for: Self.syncTick)
-        let arrivals = await query(stopId: stopId)
-        let fetchedAt = Date()
-        return (arrivals ?? []).map {
-            let arrival = fetchedAt.addingTimeInterval(Double($0.etaMinutes) * 60)
-            return .init(line: $0.routeShortName, routeType: $0.routeType, arrival: arrival)
+    /// Whatever fails to load keeps what the snapshot already had.
+    private func refreshed(_ snapshot: StationSnapshot, stopId: Int) async -> StationSnapshot {
+        var snapshot = snapshot
+        async let live = fetchLive(stopId: stopId)
+        async let passes = snapshot.needsTimetable(at: Date()) ? fetchPasses(stopId: stopId) : nil
+        if let (arrivals, fetchedAt) = await live {
+            snapshot.live = arrivals
+            snapshot.fetchedAt = fetchedAt
         }
+        if let passes = await passes {
+            snapshot.passes = passes
+            snapshot.passesSavedAt = Date()
+        }
+        return snapshot
     }
 
-    private func query(stopId: Int) async -> [Arrival]? {
-        try? await ConvexHTTP.call(.query, "queries:stopArrivals", args: ["stopId": Double(stopId)], as: [Arrival].self)
+    private func fetchLive(stopId: Int) async -> ([StationCountdown.Arrival], Date)? {
+        if await wake() {
+            try? await Task.sleep(for: Self.syncTick)
+        }
+        guard let rows = try? await ConvexHTTP.call(
+            .query, "queries:stopArrivals", args: ["stopId": Double(stopId)], as: [StationFeed.LiveRow].self
+        ) else { return nil }
+        let fetchedAt = Date()
+        return (rows.map { $0.arrival(fetchedAt: fetchedAt) }, fetchedAt)
+    }
+
+    /// Wakes the backend's live sync, and says whether it was asleep: its
+    /// positions are then up to five minutes old until the next sync tick.
+    private func wake() async -> Bool {
+        let wake = try? await ConvexHTTP.call(.mutation, "activity:wake", as: Wake.self)
+        return wake?.wasIdle == true
+    }
+
+    private func fetchPasses(stopId: Int) async -> [StationCountdown.Pass]? {
+        let args = ["stopId": Double(stopId), "now": Date().timeIntervalSince1970 * 1000]
+        let rows = try? await ConvexHTTP.call(.query, "queries:stopDayTimetable", args: args, as: [StationFeed.DayRow].self)
+        return rows?.flatMap(\.stationPasses)
+    }
+}
+
+/// The widget's refresh button: running it reloads the timeline, which wakes
+/// the backend and fetches again.
+struct RefreshStationIntent: AppIntent {
+    static let title: LocalizedStringResource = "Refresh"
+    static let isDiscoverable = false
+
+    func perform() async throws -> some IntentResult {
+        .result()
     }
 }
 
@@ -85,40 +124,19 @@ struct StationWidgetView: View {
     var body: some View {
         content
             .containerBackground(.background, for: .widget)
+            .widgetURL(entry.station.map { StationLink.url(stopId: $0.id) })
     }
 
     @ViewBuilder
     private var content: some View {
         if let station = entry.station {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: station)
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                HStack(alignment: .bottom, spacing: 12) {
-                    if entry.rows.isEmpty {
-                        Text(verbatim: "—")
-                            .font(.system(size: 28, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.tertiary)
-                    }
-                    ForEach(entry.rows, id: \.line) { row in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: row.line)
-                                .font(.system(size: 28, weight: .heavy, design: .rounded))
-                                .foregroundStyle(Color(TransitPalette.color(
-                                    .forLine(routeType: row.routeType, shortName: row.line), tone: .purple
-                                )))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.6)
-                            minutes(row.minutes)
-                                .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
-                                .contentTransition(.numericText(value: Double(row.minutes)))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+            StationColumnsBoard(name: station.name, rows: entry.rows, updatedAt: entry.updatedAt, fillsHeight: true) {
+                Button(intent: RefreshStationIntent()) {
+                    StationRefreshGlyph()
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Refresh")
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
             VStack(spacing: 4) {
                 Text("Choose a station")
@@ -128,15 +146,6 @@ struct StationWidgetView: View {
                     .foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.center)
-        }
-    }
-
-    @ViewBuilder
-    private func minutes(_ minutes: Int) -> some View {
-        if minutes > 0 {
-            Text("\(minutes) min")
-        } else {
-            Text("now")
         }
     }
 }
