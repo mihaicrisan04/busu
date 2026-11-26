@@ -303,6 +303,7 @@ export const strings = {
       hidePast: "Ascunde plecările trecute",
       route: "Traseu",
       mapAlt: "Harta traseului liniei {n} din Cluj-Napoca",
+      live: "Live",
       promoTitle: "Vezi {n} live pe hartă",
       promoBody: "Unde e acum și în câte minute ajunge în stația ta.",
       promoCta: "Descarcă",
@@ -623,6 +624,7 @@ export const strings = {
       hidePast: "Hide earlier departures",
       route: "Route",
       mapAlt: "Route map of line {n} in Cluj-Napoca",
+      live: "Live",
       promoTitle: "See {n} live on the map",
       promoBody:
         "Where it is now and how many minutes until it reaches your stop.",

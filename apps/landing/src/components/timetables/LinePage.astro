@@ -109,7 +109,7 @@ const breadcrumbs = {
                 ))}
               </div>
             )}
-            <RouteMap directions={routeDirections} alt={fill(tt.mapAlt, { n })} />
+            <RouteMap routeId={line.routeId} shortName={n} mode={line.mode} directions={routeDirections} alt={fill(tt.mapAlt, { n })} liveLabel={tt.live} />
             {routeDirections.map((d, i) => (
               <div data-route-dir={d.id} hidden={i !== 0}>
                 <StopRail stops={d.stops} />

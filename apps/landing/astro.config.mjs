@@ -23,5 +23,14 @@ export default defineConfig({
   },
   vite: {
     plugins: [tailwindcss()],
+    // vercel.json rewrites /live.json to the backend; `astro dev` does the same
+    server: {
+      proxy: {
+        "/live.json": {
+          target: process.env.CONVEX_SITE_URL ?? "https://site.busu-cluj.app",
+          changeOrigin: true,
+        },
+      },
+    },
   },
 });

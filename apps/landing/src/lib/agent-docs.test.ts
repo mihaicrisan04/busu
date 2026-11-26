@@ -8,6 +8,7 @@ import {
 import type { Line } from "./transit";
 
 const line = (overrides: Partial<Line> = {}): Line => ({
+  routeId: 82,
   slug: "24b",
   shortName: "24B",
   longName: "Str. Unirii - Vivo Center",

@@ -3,6 +3,7 @@ import { DESCRIPTION_PX, lineSeo, TITLE_PX, textWidth } from "./seo";
 import type { Line } from "./transit";
 
 const line = (overrides: Partial<Line> = {}): Line => ({
+  routeId: 82,
   slug: "25",
   shortName: "25",
   longName: "Str. Bucium - Str. Unirii",
