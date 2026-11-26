@@ -171,7 +171,7 @@ private struct HeaderWatchButton: View {
         if liveActivities.areEnabled {
             HeaderGlassButton(
                 systemImage: isWatching ? "bell.fill" : "bell",
-                tint: isWatching ? Color.forRouteType(11) : .primary
+                tint: isWatching ? Color.brandAccent : .primary
             ) {
                 if isWatching {
                     liveActivities.stopWatching()

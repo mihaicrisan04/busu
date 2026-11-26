@@ -77,7 +77,7 @@ struct LineNumberText: View {
     var body: some View {
         Text(verbatim: line)
             .font(.system(size: size, weight: .heavy, design: .rounded))
-            .foregroundStyle(Color(TransitPalette.color(forRouteType: routeType, tone: tone)))
+            .foregroundStyle(Color(TransitPalette.color(.forLine(routeType: routeType, shortName: line), tone: tone)))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
     }
@@ -92,7 +92,7 @@ struct StationTimeText: View {
     var body: some View {
         HStack(spacing: 4) {
             if row.when.isLive {
-                LiveMark(routeType: row.routeType, tone: tone)
+                LiveMark(line: row.line, routeType: row.routeType, tone: tone)
             }
             WhenText(when: row.when)
         }
@@ -175,13 +175,14 @@ struct UpdatedAtText: View {
 
 /// The small radio-waves glyph after a live time, in the line's colour.
 struct LiveMark: View {
+    let line: String
     let routeType: Int
     var tone: BrandTone = .purple
 
     var body: some View {
         Image(systemName: "dot.radiowaves.up.forward")
             .font(.system(size: 10, weight: .heavy))
-            .foregroundStyle(Color(TransitPalette.color(forRouteType: routeType, tone: tone)))
+            .foregroundStyle(Color(TransitPalette.color(.forLine(routeType: routeType, shortName: line), tone: tone)))
             .accessibilityLabel("Live")
     }
 }
