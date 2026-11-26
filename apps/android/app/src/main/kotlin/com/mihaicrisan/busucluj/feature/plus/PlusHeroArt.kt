@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
-import com.mihaicrisan.busucluj.design.TransitMode
 
 /** The art is drawn on this canvas and scaled to the screen. */
 internal val HeroArtWidth = 440.dp
@@ -128,7 +127,7 @@ private fun BoxScope.LockScreen() {
         }
     }
     val shape = RoundedCornerShape(24.dp)
-    val bus = Busu.colors.forMode(TransitMode.BUS)
+    val bus = Busu.colors.soft
     Row(
         modifier = Modifier
             .align(Alignment.TopCenter)
@@ -273,7 +272,7 @@ private fun TimetableWidget() {
 /** The station widget: the next buses at one stop, minutes first. */
 @Composable
 private fun StationWidget() {
-    val bus = Busu.colors.forMode(TransitMode.BUS)
+    val bus = Busu.colors.soft
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
         Text(Sample.STATION, style = plusType(16), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {

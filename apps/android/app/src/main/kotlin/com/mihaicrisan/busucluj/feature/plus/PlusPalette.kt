@@ -18,9 +18,9 @@ data class TicketColors(val paper: Color, val stripe: Color, val dots: Color, va
  */
 @Immutable
 data class PlusColors(
-    /** Links, check marks and the maker line: trolleybus purple. */
+    /** Links, check marks and the maker line: the brand accent, mid purple. */
     val accent: Color,
-    /** The plan CTAs: tram purple, the light one in dark mode. */
+    /** The plan CTAs: deep purple, the light one in dark mode. */
     val cta: Color,
     val ctaInk: Color,
     val chip: Color,
@@ -38,8 +38,8 @@ data class PlusColors(
 )
 
 object PlusPalette {
-    /** The hero: flat tram purple in both themes. */
-    val hero = TransitPalette.PurpleLight.tram
+    /** The hero: flat deep purple in both themes. */
+    val hero = TransitPalette.PurpleLight.deep
 
     /** The dark tint behind the lockup and the close button while they float on the hero. */
     val onHeroControl = Color.Black.copy(alpha = 0.28f)
@@ -49,8 +49,8 @@ object PlusPalette {
         get() = if (Busu.colors.isDark) Dark else Light
 
     private val Light = PlusColors(
-        accent = TransitPalette.PurpleLight.trolleybus,
-        cta = TransitPalette.PurpleLight.tram,
+        accent = TransitPalette.PurpleLight.mid,
+        cta = TransitPalette.PurpleLight.deep,
         ctaInk = Color.White,
         chip = Color(0xFFEEE8FA),
         goldCard = Color(0xFFFBF4E3),
@@ -76,8 +76,8 @@ object PlusPalette {
     )
 
     private val Dark = PlusColors(
-        accent = TransitPalette.PurpleDark.trolleybus,
-        cta = TransitPalette.PurpleDark.tram,
+        accent = TransitPalette.PurpleDark.mid,
+        cta = TransitPalette.PurpleDark.deep,
         ctaInk = TransitPalette.ink(BrandTone.PURPLE),
         chip = Color(0xFF2A2238),
         goldCard = Color(0xFF211A0E),
