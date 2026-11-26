@@ -1,7 +1,5 @@
 package com.mihaicrisan.busucluj.plus
 
-import android.net.Uri
-import com.mihaicrisan.busucluj.BuildConfig
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import java.time.Instant
@@ -27,32 +25,32 @@ class PlusPaywallPresenter(
     val model: StateFlow<PlusPaywallModel?> = _model.asStateFlow()
 
     /**
-     * [plan] is the card it opens on: Lifetime for the gold icon. The rest is for
+     * [plan] is the card it opens on: Lifetime for the gold icon; [slide] the hero
+     * slide, the lock screen one for a way into the live notification. The rest is for
      * Settings → Developer, which opens the paywall in any state. Null when
      * Busu+ can't be bought or a paywall is already up.
      */
     fun present(
         trigger: PaywallTrigger,
         plan: PlusPlan = PlusPlan.YEARLY,
+        slide: PlusSlide = PlusSlide.WIDGETS,
         phase: PaywallPhase = PaywallPhase.Plans,
         purchases: PlusPurchases = this.purchases,
         giftEnd: (PlusAccess) -> Instant? = { (it as? PlusAccess.Gift)?.until },
     ): PlusPaywallModel? {
         if (!isAvailable) return null
-        val model = PlusPaywallModel(purchases, scope, trigger, plan, phase, giftEnd)
+        val model = PlusPaywallModel(purchases, scope, trigger, plan, slide, phase, giftEnd)
         if (!_model.compareAndSet(null, model)) return null
         Telemetry.track(AnalyticsEvent.PaywallShown(trigger))
         scope.launch { this@PlusPaywallPresenter.purchases.loadMissingProducts() }
         return model
     }
 
+    /** The paywall a [PlusLink] asks for. */
+    fun open(link: PlusLink): PlusPaywallModel? = present(link.trigger, slide = link.slide)
+
     fun dismiss() {
         val closed = _model.getAndUpdate { null } ?: return
         Telemetry.track(AnalyticsEvent.PaywallDismissed(closed.secondsShown))
-    }
-
-    companion object {
-        /** `busu://plus` (`busu-dev://plus` on debug builds). */
-        fun handles(link: Uri?): Boolean = link?.scheme == BuildConfig.DEEP_LINK_SCHEME && link.host == "plus"
     }
 }

@@ -8,7 +8,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.transformLatest
@@ -25,6 +27,9 @@ sealed interface LiveFrame {
 
     /** The followed bus [arrived], or the 30 minutes are up. */
     data class Ended(val arrived: Boolean) : LiveFrame
+
+    /** Busu+ ended under the watch: the gift ran out and nothing was bought. */
+    data object Locked : LiveFrame
 
     /** How far a followed bus is between the start of the watch and its arrival. */
     data class Progress(val done: Int, val total: Int)
@@ -82,6 +87,13 @@ fun liveFrames(
         frame !is LiveFrame.Ended
     }
 }
+
+/** [frames] until [entitled] turns false, which ends the watch on [LiveFrame.Locked]. */
+fun Flow<LiveFrame>.whileEntitled(entitled: Flow<Boolean>): Flow<LiveFrame> =
+    merge(this, entitled.filter { !it }.map { LiveFrame.Locked }).transformWhile { frame ->
+        emit(frame)
+        frame !is LiveFrame.Ended && frame !is LiveFrame.Locked
+    }
 
 /** Each value with the time, again at its next change, at [endsAt] and at least every [REDRAW_AT_LEAST]. */
 @OptIn(ExperimentalCoroutinesApi::class)

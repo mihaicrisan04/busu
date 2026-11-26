@@ -6,11 +6,15 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.res.Resources
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import com.mihaicrisan.busucluj.MainActivity
 import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.design.SadLock
+import com.mihaicrisan.busucluj.plus.PlusLink
 import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.station.stationTime
+import com.mihaicrisan.busucluj.widget.WidgetColors
 import java.time.Duration
 import java.time.Instant
 
@@ -37,7 +41,7 @@ data class LiveContent(
         private fun station(resources: Resources, watch: LiveWatch.Station, frame: LiveFrame.Station): LiveContent {
             val lines = frame.rows.map { resources.getString(R.string.live_station_row, it.line, resources.stationTime(it.time)) }
             return LiveContent(
-                title = watch.stopName,
+                title = watch.title(resources),
                 text = lines.joinToString("  ·  ").ifEmpty { resources.getString(R.string.live_station_empty) },
                 rows = lines,
                 chip = frame.rows.firstOrNull()?.let { resources.stationTime(it.time) },
@@ -57,7 +61,7 @@ data class LiveContent(
                 }
             }
             return LiveContent(
-                title = resources.getString(R.string.live_bus_title, watch.line, watch.headsign),
+                title = watch.title(resources),
                 text = text,
                 rows = listOf(text),
                 chip = when (reading) {
@@ -75,6 +79,12 @@ data class LiveContent(
     }
 }
 
+/** What the notifications call a watch: the station, or "35 to Zorilor". */
+private fun LiveWatch.title(resources: Resources): String = when (this) {
+    is LiveWatch.Station -> stopName
+    is LiveWatch.Bus -> resources.getString(R.string.live_bus_title, line, headsign)
+}
+
 /**
  * The ongoing notification for a watch. On Android 16 it asks to be promoted to
  * a Live Update (status-bar chip, top of the lock screen); the system decides,
@@ -85,6 +95,7 @@ object LiveNotification {
     const val ID = 732
     const val ENDED_ID = 733
     const val CHANNEL_ID = "live"
+    private const val LOCKED_REQUEST = -1
 
     private val ENDED_TIMEOUT: Duration = Duration.ofMinutes(10)
 
@@ -134,6 +145,33 @@ object LiveNotification {
             .setTimeoutAfter(ENDED_TIMEOUT.toMillis())
             .apply { restart?.let { addAction(0, context.getString(R.string.live_watch_again), it) } }
             .build()
+
+    /**
+     * Shown when Busu+ ends under a watch: an ordinary notification to swipe
+     * away, the sad lock as its large icon. A tap opens the paywall on its lock
+     * screen slide.
+     */
+    fun locked(context: Context, watch: LiveWatch): Notification {
+        val open = PendingIntent.getActivity(
+            context,
+            LOCKED_REQUEST,
+            PlusLink.LIVE.intent(context),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val res = context.resources
+        val lock = SadLock.bitmap(
+            res.getDimensionPixelSize(android.R.dimen.notification_large_icon_width),
+            WidgetColors.tertiary.resolve(res.configuration).toArgb(),
+        )
+        return NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_busu_monochrome)
+            .setLargeIcon(lock)
+            .setContentTitle(watch.title(res))
+            .setContentText(context.getString(R.string.live_locked))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+    }
 
     /** Created at app start, so the channel exists (and its switch can be checked) before the first watch. */
     fun createChannel(context: Context) {

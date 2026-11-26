@@ -12,7 +12,11 @@ enum class PaywallTrigger(val value: String) {
     GIFT_ENDED("gift_ended"),
     PERIODIC("periodic"),
     SETTINGS("settings"),
+    /** A locked widget. */
     WIDGET("widget"),
+
+    /** A way to start the lock screen notification, or the notification that ended when the gift did. */
+    LIVE("live"),
     COSMETIC("cosmetic"),
     DEEP_LINK("deep_link"),
 }
@@ -67,7 +71,8 @@ class PaywallScheduler(private val giftEndsAt: Instant = Plus.giftEndsAt) {
             PaywallTrigger.GIFT_ENDING -> history.copy(giftEndingShownAt = at)
             PaywallTrigger.GIFT_ENDED -> history.copy(giftEndedShownAt = at)
             PaywallTrigger.PERIODIC -> history.copy(periodicShownAt = history.periodicShownAt + at)
-            PaywallTrigger.SETTINGS, PaywallTrigger.WIDGET, PaywallTrigger.COSMETIC, PaywallTrigger.DEEP_LINK -> return history
+            PaywallTrigger.SETTINGS, PaywallTrigger.WIDGET, PaywallTrigger.LIVE, PaywallTrigger.COSMETIC, PaywallTrigger.DEEP_LINK ->
+                return history
         }
         // the gift sheets stand in for the launch one
         return marked.copy(

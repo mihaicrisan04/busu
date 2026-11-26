@@ -58,4 +58,5 @@
     <string name="widgets_step_hold">Touch and hold an empty spot on the home screen.</string>
     <string name="widgets_step_find">Tap Widgets and find Busu.</string>
     <string name="widgets_step_change">To change the line, touch and hold the widget and open its settings.</string>
+    <string name="widget_locked">Sorry, widgets are a Busu+ thing</string>
 </resources>

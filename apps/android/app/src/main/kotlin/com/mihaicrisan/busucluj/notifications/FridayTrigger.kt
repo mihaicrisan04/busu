@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.notifications
 
+import com.mihaicrisan.busucluj.data.City
 import com.mihaicrisan.busucluj.data.LiveStatus
 import java.time.DayOfWeek
 import java.time.Instant
@@ -15,7 +16,7 @@ import java.time.temporal.TemporalAdjusters
  * during Friday service hours, each only once per Friday, and the app wears green all Friday.
  */
 object FridayTrigger {
-    val zone: ZoneId = ZoneId.of("Europe/Bucharest")
+    val zone: ZoneId = City.zone
 
     /** The 07:30 fallback delivery, used when the leave-home path never triggers. */
     val fallbackTime: LocalTime = LocalTime.of(7, 30)

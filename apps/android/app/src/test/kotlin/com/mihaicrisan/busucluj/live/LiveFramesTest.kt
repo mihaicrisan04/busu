@@ -121,4 +121,28 @@ class LiveFramesTest {
         assertEquals(bus to LiveFrame.Ended(arrived = true), runs.shown.first { it.second is LiveFrame.Ended })
         assertEquals(station, runs.shown.last().first)
     }
+
+    @Test
+    fun aWatchEndsLockedOnceBusuPlusGoes() = runTest {
+        val arrivals = MutableStateFlow(Arrivals(listOf(live(360, base)), base))
+        val entitled = MutableStateFlow(true)
+        val seen = mutableListOf<LiveFrame>()
+        val done = backgroundScope.launch { frames(station, arrivals).whileEntitled(entitled).collect { seen += it } }
+        runCurrent()
+        assertTrue(seen.last() is LiveFrame.Station)
+        advanceTimeBy(10 * 60_000L)
+        entitled.value = false
+        runCurrent()
+        assertEquals(LiveFrame.Locked, seen.last())
+        assertTrue(done.isCompleted)
+    }
+
+    @Test
+    fun aWatchStartedWithoutBusuPlusEndsLockedRightAway() = runTest {
+        val arrivals = MutableStateFlow(Arrivals(listOf(live(360, base)), base))
+        val seen = mutableListOf<LiveFrame>()
+        backgroundScope.launch { frames(station, arrivals).whileEntitled(flowOf(false)).collect { seen += it } }
+        runCurrent()
+        assertEquals(LiveFrame.Locked, seen.last())
+    }
 }

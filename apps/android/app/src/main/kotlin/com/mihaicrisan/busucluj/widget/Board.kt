@@ -61,6 +61,15 @@ data class BoardSource(val line: String, val terminals: List<WidgetTimetable.Ter
     }
 }
 
+/** What a locked board says it was set up for: "25 · Clăbucet · Snagov Nord" for one line, "25 · 35" for several. */
+fun List<BoardSource>.setupLabel(): String? = when (size) {
+    0 -> null
+    1 -> (listOf(single().line) + single().terminals.map { TerminalName.display(it.name) }).joinToString(SEPARATOR)
+    else -> joinToString(SEPARATOR) { it.line }
+}
+
+private const val SEPARATOR = " · "
+
 /** A line together with the terminal it leaves from ("35 · Zorilor"), saved as "35#0" like the iOS picker. */
 data class LineTerminal(val line: String, val index: Int) {
     val id: String get() = "$line#$index"

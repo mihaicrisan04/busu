@@ -52,8 +52,8 @@ fun PlusLockup(color: Color, modifier: Modifier = Modifier, size: Int = 18) {
 }
 
 /**
- * A small purple chip, gold for Lifetime: the plan cards' "Best value", the Settings
- * row's "PLUS" and who an app icon is for, behind a lock [icon] until it's theirs.
+ * A small purple chip, gold for Lifetime: the plan cards' "Best value", the
+ * "Busu+" tag ([PlusTag]), and who an app icon is for, behind a lock [icon] until it's theirs.
  */
 @Composable
 fun PlusBadge(text: String, modifier: Modifier = Modifier, isGold: Boolean = false, icon: ImageVector? = null) {
@@ -69,6 +69,12 @@ fun PlusBadge(text: String, modifier: Modifier = Modifier, isGold: Boolean = fal
         if (icon != null) Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(12.dp))
         Text(text, color = ink, style = plusType(13), maxLines = 1)
     }
+}
+
+/** "Busu+" on a way into something that needs it, like starting the live notification after the gift. */
+@Composable
+fun PlusTag(modifier: Modifier = Modifier) {
+    PlusBadge(stringResource(R.string.plus_name), modifier)
 }
 
 /** The bus, drawn two ways: whole from the side over the maker line, and a band of its windows over a subscription's thank-you. */

@@ -160,7 +160,7 @@ private fun AppIconTile(icon: AppIcon, isSelected: Boolean, isLocked: Boolean, o
         val lock = if (isLocked) PlusIcons.Lock else null
         when (icon.audience) {
             AppIcon.Audience.EVERYONE -> Unit
-            AppIcon.Audience.PLUS -> PlusBadge(stringResource(R.string.plus_badge), icon = lock)
+            AppIcon.Audience.PLUS -> PlusBadge(stringResource(R.string.plus_name), icon = lock)
             AppIcon.Audience.LIFETIME -> PlusBadge(stringResource(R.string.plus_plan_lifetime), isGold = true, icon = lock)
         }
     }

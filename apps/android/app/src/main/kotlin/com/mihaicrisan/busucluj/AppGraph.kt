@@ -60,5 +60,9 @@ class AppGraph(context: Context) {
     init {
         // a Busu+ icon goes back to the standard one when its access ends; MainActivity asks again on every start
         mainScope.launch { plus.access.drop(1).collect { appIcons.reconcile() } }
+        // widgets lock when the gift ends and unlock on a purchase
+        scope.launch {
+            plus.entitled.drop(1).collect { BusuWidgets.updateAll(context) }
+        }
     }
 }

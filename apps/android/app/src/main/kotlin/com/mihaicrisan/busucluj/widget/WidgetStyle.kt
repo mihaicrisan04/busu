@@ -3,6 +3,7 @@ package com.mihaicrisan.busucluj.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -28,7 +29,11 @@ import com.mihaicrisan.busucluj.design.lightScheme
 import com.mihaicrisan.busucluj.design.transitMode
 
 /** One colour for the light home screen and one for the dark. */
-data class DayNight(val day: Color, val night: Color)
+data class DayNight(val day: Color, val night: Color) {
+    /** The one [configuration] is showing, for what can't switch by itself, like a notification's large icon. */
+    fun resolve(configuration: Configuration): Color =
+        if (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES) night else day
+}
 
 /**
  * The widgets wear the app's own neutrals, never Material You: monochrome boards

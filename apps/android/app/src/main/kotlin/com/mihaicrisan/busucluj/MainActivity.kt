@@ -17,7 +17,7 @@ import com.mihaicrisan.busucluj.data.prefs.UserSettings
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.notifications.NotificationService
 import com.mihaicrisan.busucluj.plus.PaywallTrigger
-import com.mihaicrisan.busucluj.plus.PlusPaywallPresenter
+import com.mihaicrisan.busucluj.plus.PlusLink
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import com.mihaicrisan.busucluj.ui.BusuApp
@@ -65,9 +65,12 @@ class MainActivity : AppCompatActivity() {
     /** `busu://plus`, once: not when Recents replays the link, and never over onboarding. */
     private fun openPaywallLink(intent: Intent) {
         val isReplayed = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (isReplayed || !PlusPaywallPresenter.handles(intent.data)) return
+        val link = PlusLink.parse(intent.data)?.takeUnless { isReplayed } ?: return
+        if (link.trigger == PaywallTrigger.WIDGET) Telemetry.track(AnalyticsEvent.LockedWidgetTapped)
         lifecycleScope.launch {
-            if (UserSettings(applicationContext).onboarded.first()) graph.paywall.present(PaywallTrigger.DEEP_LINK)
+            // a locked widget or notification that outlived a purchase just opens the app
+            if (link.isFromLockedSurface && graph.plus.isEntitled()) return@launch
+            if (UserSettings(applicationContext).onboarded.first()) graph.paywall.open(link)
         }
     }
 

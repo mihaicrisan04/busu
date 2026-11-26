@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,7 +42,6 @@ fun PlusSettingsRow(status: String, onClick: () -> Unit, modifier: Modifier = Mo
             horizontalArrangement = Arrangement.spacedBy(DS.Space.l),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PlusBadge(stringResource(R.string.plus_badge), Modifier.clearAndSetSemantics {})
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 PlusLockup(accent, size = 22)
                 Text(status, style = plusType(15, FontWeight.SemiBold), color = accent)

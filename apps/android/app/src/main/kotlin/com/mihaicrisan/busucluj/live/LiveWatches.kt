@@ -2,6 +2,7 @@ package com.mihaicrisan.busucluj.live
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -35,12 +36,13 @@ object LiveWatches {
     }
 
     /**
-     * Puts [station] on the lock screen as it opens, when [enabled] in Settings and
-     * notifications are already allowed: it never asks. Answers whether it started.
+     * Puts [station] on the lock screen as it opens, when [enabled] in Settings,
+     * Busu+ is [entitled] and notifications are already allowed: it never asks,
+     * and never shows the paywall. Answers whether it started.
      */
-    fun startOnOpen(context: Context, station: LiveWatch.Station, enabled: Boolean): Boolean {
+    fun startOnOpen(context: Context, station: LiveWatch.Station, enabled: Boolean, entitled: Boolean): Boolean {
         val access = context.notificationAccess(LiveNotification.CHANNEL_ID)
-        if (!startsOnOpen(enabled, access, _current.value, station)) return false
+        if (!startsOnOpen(enabled, entitled, access, _current.value, station)) return false
         return try {
             start(context, station)
             true
@@ -57,18 +59,42 @@ object LiveWatches {
 }
 
 /**
- * Whether opening [station] puts it on the lock screen: on in Settings, allowed
- * without a prompt, not already there, and never in place of a followed bus.
- * Another watched station gives way.
+ * Whether opening [station] puts it on the lock screen: on in Settings, Busu+
+ * on (the gift or a purchase), allowed without a prompt, not already there, and
+ * never in place of a followed bus. Another watched station gives way.
  */
-internal fun startsOnOpen(enabled: Boolean, access: NotificationAccess, current: LiveWatch?, station: LiveWatch.Station): Boolean =
-    enabled && access == NotificationAccess.ALLOWED && current !is LiveWatch.Bus && !station.isSameAs(current)
+internal fun startsOnOpen(
+    enabled: Boolean,
+    entitled: Boolean,
+    access: NotificationAccess,
+    current: LiveWatch?,
+    station: LiveWatch.Station,
+): Boolean = enabled && entitled && access == NotificationAccess.ALLOWED && current !is LiveWatch.Bus && !station.isSameAs(current)
 
-/** A sheet's bell or follow action, on while its watch is the one on the lock screen. */
-class LiveWatchToggle(private val current: LiveWatch?, private val onToggle: (LiveWatch) -> Unit) {
+/**
+ * Whether starting a watch needs Busu+ right now (after the gift, without a
+ * purchase), and where a tap goes then. The app provides it; previews keep the
+ * unlocked default.
+ */
+class LiveLock(val isLocked: Boolean, val openPaywall: () -> Unit)
+
+val LocalLiveLock = compositionLocalOf { LiveLock(isLocked = false, openPaywall = {}) }
+
+/**
+ * A sheet's bell or follow action, on while its watch is the one on the lock
+ * screen. One that [needsPlus] wears a Busu+ tag and opens the paywall instead.
+ */
+class LiveWatchToggle(
+    private val current: LiveWatch?,
+    private val lock: LiveLock,
+    private val onToggle: (LiveWatch) -> Unit,
+) {
     fun isOn(watch: LiveWatch): Boolean = watch.isSameAs(current)
 
-    fun toggle(watch: LiveWatch) = onToggle(watch)
+    /** Stopping stays free; starting needs Busu+ while [LiveLock.isLocked]. */
+    fun needsPlus(watch: LiveWatch): Boolean = lock.isLocked && !isOn(watch)
+
+    fun toggle(watch: LiveWatch) = if (needsPlus(watch)) lock.openPaywall() else onToggle(watch)
 }
 
 /** Turning a watch on asks for notifications first, and for the live channel when it's turned off. */
@@ -77,5 +103,5 @@ fun rememberLiveWatchToggle(): LiveWatchToggle {
     val context = LocalContext.current
     val current by LiveWatches.current.collectAsStateWithLifecycle()
     val whenAllowed = rememberNotificationGate(LiveNotification.CHANNEL_ID)
-    return LiveWatchToggle(current) { LiveWatches.toggle(context, it, whenAllowed) }
+    return LiveWatchToggle(current, LocalLiveLock.current) { LiveWatches.toggle(context, it, whenAllowed) }
 }

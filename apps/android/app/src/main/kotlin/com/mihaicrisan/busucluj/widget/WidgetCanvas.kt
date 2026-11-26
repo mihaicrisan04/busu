@@ -24,6 +24,7 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.design.SadLock
 import kotlin.math.roundToInt
 
 /**
@@ -111,6 +112,11 @@ class WidgetCanvas(private val context: Context, val size: DpSize) {
             val cy = bottom - unit * 0.18f
             canvas.drawArc(cx - r, cy - r, cx + r, cy + r, -80f, 70f, false, stroke)
         }
+    }
+
+    /** The [SadLock], [size] dp square at ([x], [y]). */
+    fun sadLock(x: Float, y: Float, size: Float, color: DayNight) {
+        SadLock.draw(Canvas(layer(color)), x * pxPerDp, y * pxPerDp, size * pxPerDp)
     }
 
     private fun layer(color: DayNight): Bitmap = layers.getOrPut(color) {

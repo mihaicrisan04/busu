@@ -15,6 +15,7 @@ import com.mihaicrisan.busucluj.design.RollingText
 import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.live.LiveWatch
 import com.mihaicrisan.busucluj.live.rememberLiveWatchToggle
+import com.mihaicrisan.busucluj.feature.plus.PlusTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -141,6 +142,7 @@ internal fun StopArrivalsView(
                                 onSelectArrival(arrival)
                             },
                             isFollowed = line.arrival?.let { watches.isOn(it.followed(stopId, stopName)) } == true,
+                            followNeedsPlus = line.arrival?.let { watches.needsPlus(it.followed(stopId, stopName)) } == true,
                             onToggleFollow = { watches.toggle(it.followed(stopId, stopName)) },
                         )
                         HorizontalDivider(thickness = Dp.Hairline, color = MaterialTheme.colorScheme.outline)
@@ -226,6 +228,7 @@ private fun StationLineRow(
     line: StationLine,
     onSelect: (StopArrival) -> Unit,
     isFollowed: Boolean,
+    followNeedsPlus: Boolean,
     onToggleFollow: (StopArrival) -> Unit,
 ) {
     val color = Busu.colors.forLine(transitMode(line.routeType), line.routeShortName)
@@ -299,6 +302,11 @@ private fun StationLineRow(
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                         )
+                    },
+                    trailingIcon = if (followNeedsPlus) {
+                        { PlusTag() }
+                    } else {
+                        null
                     },
                 )
             }
