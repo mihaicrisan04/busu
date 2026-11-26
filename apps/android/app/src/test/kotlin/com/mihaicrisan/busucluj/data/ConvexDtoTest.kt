@@ -3,6 +3,8 @@ package com.mihaicrisan.busucluj.data
 import com.mihaicrisan.busucluj.data.convex.dto.PlainRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
+import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
+import com.mihaicrisan.busucluj.data.convex.dto.StopPass
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -75,11 +77,58 @@ class ConvexDtoTest {
     fun `stop arrival decodes eta counters`() {
         val json = """
             {"vehicleId":"k57a","routeId":29.0,"routeShortName":"35","routeType":3.0,
-             "tripId":"t1","headsign":"Gara","etaMinutes":7.0,"stopsAway":3.0}
+             "tripId":"t1","headsign":"Gara","etaMinutes":7.0,"stopsAway":3.0,"positionAt":1762199400000.0}
         """.trimIndent()
         val arrival = jsonApi.decodeFromString<StopArrival>(json)
         assertEquals(7, arrival.etaMinutes)
         assertEquals(3, arrival.stopsAway)
         assertNull(arrival.label)
+    }
+
+    @Test
+    fun `stop arrival reads the position time, and ignores keys it doesn't know`() {
+        val json = """
+            {"vehicleId":"k57a","routeId":29.0,"routeShortName":"35","routeType":3.0,
+             "tripId":"t1","headsign":"Gara","etaMinutes":7.0,"stopsAway":3.0,
+             "positionAt":1762199400000.0,"etaSource":"learned","confidence":0.8}
+        """.trimIndent()
+        val arrival = jsonApi.decodeFromString<StopArrival>(json)
+        assertEquals(1762199400000.0, arrival.positionAt, 0.0)
+    }
+
+    @Test
+    fun `stop day timetable decodes each line's passes`() {
+        val json = """
+            [{"routeShortName":"25","routeType":3.0,"directionId":0.0,"headsign":"Unirii",
+              "passes":[1762199400000.0,1762200300000.0],"routeId":12.0}]
+        """.trimIndent()
+        val lines = jsonApi.decodeFromString<List<StopDayLine>>(json)
+        assertEquals(listOf(1762199400000.0, 1762200300000.0), lines.single().passes)
+        assertEquals(0, lines.single().directionId)
+    }
+
+    @Test
+    fun `a timetable time is approximate unless the backend says it's the published departure`() {
+        val day = """
+            [{"routeShortName":"25","routeType":3.0,"directionId":0.0,"headsign":"Unirii","passes":[1762199400000.0]},
+             {"routeShortName":"35","routeType":3.0,"directionId":1.0,"headsign":"Gara","passes":[1762199400000.0],"exact":true}]
+        """.trimIndent()
+        assertEquals(listOf(false, true), jsonApi.decodeFromString<List<StopDayLine>>(day).map { it.exact })
+        val pass = """
+            {"routeId":12.0,"routeShortName":"25","routeType":3.0,"tripId":"12_0","directionId":0.0,
+             "headsign":"Unirii","time":"23:05","at":1762199400000.0}
+        """.trimIndent()
+        assertFalse(jsonApi.decodeFromString<StopPass>(pass).exact)
+        assertTrue(jsonApi.decodeFromString<StopPass>(pass.replace("}", ""","exact":true}""")).exact)
+    }
+
+    @Test
+    fun `contextual doubles decode without a registered serializer, as the widgets' plain HTTP reads them`() {
+        val json = """
+            {"vehicleId":"k57a","routeId":29.0,"routeShortName":"35","routeType":3.0,
+             "tripId":"t1","headsign":"Gara","etaMinutes":7.0,"stopsAway":3.0,"positionAt":1762199400000.0}
+        """.trimIndent()
+        val arrival = Json { ignoreUnknownKeys = true }.decodeFromString<StopArrival>(json)
+        assertEquals(1762199400000.0, arrival.positionAt, 0.0)
     }
 }

@@ -150,7 +150,7 @@ class ConvexSubscriptionRecoveryTest {
     @Test
     fun `station lines resubscribe on a decode failure and stop with their collector`() = runTest {
         val backend = backend()
-        val arrival = """{"vehicleId":"v1","routeId":1.0,"routeShortName":"1","routeType":3.0,"tripId":"t","headsign":"H","etaMinutes":4.0,"stopsAway":2.0}"""
+        val arrival = """{"vehicleId":"v1","routeId":1.0,"routeShortName":"1","routeType":3.0,"tripId":"t","headsign":"H","etaMinutes":4.0,"stopsAway":2.0,"positionAt":${System.currentTimeMillis()}.0}"""
         val at = recordSubscribes(backend) { attempt, subscriber ->
             subscriber.onUpdate(if (attempt == 1) "{}" else "[$arrival]")
         }

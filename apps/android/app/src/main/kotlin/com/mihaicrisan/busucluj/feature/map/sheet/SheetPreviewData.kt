@@ -8,6 +8,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainTrip
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
+import com.mihaicrisan.busucluj.data.model.StationArrivals
 import com.mihaicrisan.busucluj.data.model.StationLine
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -107,10 +108,13 @@ internal val previewVehicle = Vehicle(
 
 internal val previewLinesFlow: Flow<List<StationLine>?> = flowOf(
     StationLine.merge(
-        live = listOf(
-            previewArrival("vehicle-1", 31, "31", 11, "Bulevardul Muncii", 0, 0),
-            previewArrival("vehicle-2", 25, "25", 3, "Cartier Bună Ziua", 4, 2),
-            previewArrival("vehicle-3", 1, "1", 0, "Gara Cluj-Napoca", 11, 6),
+        live = StationArrivals(
+            listOf(
+                previewArrival("vehicle-1", 31, "31", 11, "Bulevardul Muncii", 0, 0),
+                previewArrival("vehicle-2", 25, "25", 3, "Cartier Bună Ziua", 4, 2),
+                previewArrival("vehicle-3", 1, "1", 0, "Gara Cluj-Napoca", 11, 6),
+            ),
+            fetchedAt = Instant.now(),
         ),
         timetable = emptyList(),
         now = Instant.now(),
@@ -159,6 +163,7 @@ private fun previewArrival(
     headsign = headsign,
     etaMinutes = etaMinutes,
     stopsAway = stopsAway,
+    positionAt = System.currentTimeMillis().toDouble(),
 )
 
 private fun previewDepartures(startHour: Int, endHour: Int, step: Int): List<String> =

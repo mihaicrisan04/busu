@@ -3,6 +3,8 @@ package com.mihaicrisan.busucluj.feature.map.sheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,19 +14,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.mihaicrisan.busucluj.R
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
+import com.mihaicrisan.busucluj.design.CircleButton
 import com.mihaicrisan.busucluj.design.FavoriteStarButton
+import com.mihaicrisan.busucluj.live.LiveWatch
+import com.mihaicrisan.busucluj.live.rememberLiveWatchToggle
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.flow.Flow
 
 /**
  * A station's lines, raised by tapping a stop pin on the map, a starred station
- * or a station search result. The header carries the station's star.
+ * or a station search result. The header carries the station's star and the
+ * bell that keeps it live on the lock screen.
  *
  * Picking an arrival only reports it — the host must stash it (iOS calls this
  * `pendingArrival`) and select the vehicle *after* this sheet has finished
@@ -51,6 +61,11 @@ fun StationSheet(
             scrolled = scrolled,
             onClose = onClose,
             actions = {
+                WatchStationButton(
+                    stopId = stopId,
+                    stationName = stationName,
+                    modifier = Modifier.align(Alignment.Top),
+                )
                 FavoriteStarButton(
                     isFavorite = isFavorite,
                     outline = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -63,11 +78,32 @@ fun StationSheet(
         }
         StopArrivalsView(
             stopId = stopId,
+            stopName = stationName,
             linesFor = linesFor,
             onSelectArrival = onArrivalPicked,
             contentPadding = sheetContentPadding(),
             boardTitle = stationName,
             onScrolledChange = { scrolled = it },
+        )
+    }
+}
+
+/** Starts or stops watching this station on the lock screen; following a bus to it is a different watch. */
+@Composable
+private fun WatchStationButton(stopId: Int, stationName: String, modifier: Modifier = Modifier) {
+    val live = rememberLiveWatchToggle()
+    val watch = LiveWatch.Station(stopId, stationName)
+    val active = live.isOn(watch)
+    CircleButton(
+        onClick = { live.toggle(watch) },
+        contentDescription = stringResource(if (active) R.string.live_stop_watching else R.string.live_watch_station),
+        contentColor = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    ) {
+        Icon(
+            painter = painterResource(if (active) R.drawable.ic_sheet_bell_active else R.drawable.ic_sheet_bell),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
         )
     }
 }

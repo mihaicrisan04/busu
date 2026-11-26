@@ -1,8 +1,19 @@
 package com.mihaicrisan.busucluj.feature.map.sheet
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import com.mihaicrisan.busucluj.live.LiveWatch
+import com.mihaicrisan.busucluj.live.rememberLiveWatchToggle
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -56,6 +67,7 @@ import com.mihaicrisan.busucluj.feature.status.AsleepStatus
 import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.NoArrivalsStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
+import com.mihaicrisan.busucluj.station.StationTimes
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -63,12 +75,14 @@ import kotlinx.coroutines.flow.Flow
  * ([StationLineRow]), the next live bus or the next scheduled pass when none is
  * out. Subscribes for as long as it is on screen — [linesFor] is the host's
  * `TransitDataRepository::stationLines`. Tapping a live row hands its bus back so
- * the host can move to it. With a [boardTitle], turning the phone sideways shows
- * the lines as a [StationBoard] under that title.
+ * the host can move to it; touching and holding it follows that bus to [stopName]
+ * on the lock screen. With a [boardTitle], turning the phone sideways shows the
+ * lines as a [StationBoard] under that title.
  */
 @Composable
 internal fun StopArrivalsView(
     stopId: Int,
+    stopName: String,
     linesFor: (Int) -> Flow<List<StationLine>?>,
     onSelectArrival: (StopArrival) -> Unit,
     modifier: Modifier = Modifier,
@@ -87,6 +101,7 @@ internal fun StopArrivalsView(
     val live = LocalLiveStatus.current
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
+    val watches = rememberLiveWatchToggle()
     ReportScrolled(listState, onScrolledChange)
     if (boardTitle != null) SidewaysBoard { StationBoard(boardTitle, stopId, linesFor) }
     LazyColumn(
@@ -112,12 +127,12 @@ internal fun StopArrivalsView(
                     Column(Modifier.animateItem()) {
                         StationLineRow(
                             line = line,
-                            onSelect = line.arrival?.let { arrival ->
-                                {
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    onSelectArrival(arrival)
-                                }
+                            onSelect = { arrival ->
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                onSelectArrival(arrival)
                             },
+                            isFollowed = line.arrival?.let { watches.isOn(it.followed(stopId, stopName)) } == true,
+                            onToggleFollow = { watches.toggle(it.followed(stopId, stopName)) },
                         )
                         HorizontalDivider(thickness = Dp.Hairline, color = MaterialTheme.colorScheme.outline)
                     }
@@ -168,80 +183,145 @@ internal fun LazyListScope.arrivalsSkeleton(count: Int = 4) {
 
 private val NumberColumn = 52.dp
 
+private fun StopArrival.followed(stopId: Int, stopName: String) =
+    LiveWatch.Bus(stopId, stopName, vehicleId, routeShortName, routeType, headsign)
+
 /**
  * One line+direction at a station, board-style: the coloured line number and
  * where it's headed, then on the right the next bus big in the line colour with
- * the one after small beneath, or the next scheduled pass as a grey clock time.
- * A live row ([onSelect] set) moves to its bus.
+ * the one after small beneath, minutes while fresh and "~22:58" as it ages, or
+ * the next scheduled pass as a grey clock time, "~" unless it's the published
+ * departure.
+ * A live row moves to its bus; touching and holding it offers to follow that
+ * bus, or to stop following it, marked with a bell.
  */
 @Composable
-private fun StationLineRow(line: StationLine, onSelect: (() -> Unit)?) {
+private fun StationLineRow(
+    line: StationLine,
+    onSelect: (StopArrival) -> Unit,
+    isFollowed: Boolean,
+    onToggleFollow: (StopArrival) -> Unit,
+) {
     val color = Busu.colors.forLine(transitModeOf(line.routeType), line.routeShortName)
     val label = line.accessibilityText()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clearAndSetSemantics { contentDescription = label }
-            .then(if (onSelect != null) Modifier.clickable(onClick = onSelect) else Modifier)
-            .padding(vertical = DS.Space.card),
-        horizontalArrangement = Arrangement.spacedBy(DS.Space.card),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LineNumber(
-            shortName = line.routeShortName,
-            color = color,
-            size = 26.sp,
-            modifier = Modifier.width(NumberColumn),
-        )
-        Text(
-            text = line.headsign,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        val arrival = line.arrival
-        val pass = line.scheduled
-        when {
-            arrival != null -> Column(horizontalAlignment = Alignment.End) {
-                RollingText(shortMinutes(arrival.etaMinutes)) {
-                    Text(text = it, color = color, style = lineNumberStyle(20.sp))
-                }
-                line.following?.let { following ->
-                    RollingText(shortMinutes(following.etaMinutes)) {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                        )
+    val haptics = LocalHapticFeedback.current
+    var menu by remember { mutableStateOf(false) }
+    val followLabel = stringResource(if (isFollowed) R.string.live_stop_following else R.string.live_follow)
+    val arrival = line.arrival
+    Box {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clearAndSetSemantics {
+                    contentDescription = label
+                    if (arrival != null) {
+                        customActions = listOf(CustomAccessibilityAction(followLabel) { onToggleFollow(arrival); true })
                     }
                 }
-            }
-
-            pass != null -> Text(
-                text = pass.time,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                .then(
+                    if (arrival != null) {
+                        Modifier.combinedClickable(
+                            onClick = { onSelect(arrival) },
+                            onLongClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                menu = true
+                            },
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(vertical = DS.Space.card),
+            horizontalArrangement = Arrangement.spacedBy(DS.Space.card),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LineNumber(
+                shortName = line.routeShortName,
+                color = color,
+                size = 26.sp,
+                modifier = Modifier.width(NumberColumn),
             )
+            Text(
+                text = line.headsign,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (isFollowed) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_sheet_bell_active),
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            if (arrival != null) {
+                Column(horizontalAlignment = Alignment.End) {
+                    RollingText(stationRowTime(line.time)) {
+                        Text(text = it, color = color, style = lineNumberStyle(20.sp))
+                    }
+                    line.following?.let { following ->
+                        RollingText(stationRowTime(following)) {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                            )
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    text = stationRowTime(line.time),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (arrival != null) {
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(followLabel) },
+                    onClick = {
+                        menu = false
+                        onToggleFollow(arrival)
+                    },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(if (isFollowed) R.drawable.ic_sheet_bell_active else R.drawable.ic_sheet_bell),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun StationLine.accessibilityText(): String {
-    val arrival = arrival
-        ?: return stringResource(R.string.sheet_line_scheduled_description, routeShortName, headsign, scheduled?.time.orEmpty())
-    val next = stringResource(R.string.sheet_arrival_content_description, routeShortName, headsign, spokenMinutes(arrival.etaMinutes))
+    if (arrival == null) {
+        return stringResource(
+            if (time.isApproximate) R.string.sheet_line_scheduled_approximate_description else R.string.sheet_line_scheduled_description,
+            routeShortName,
+            headsign,
+            StationTimes.clockTime(time.at),
+        )
+    }
+    val next = stringResource(R.string.sheet_arrival_content_description, routeShortName, headsign, spokenTime(time))
     val following = following ?: return next
-    return next + ", " + stringResource(R.string.sheet_line_then, spokenMinutes(following.etaMinutes))
+    return next + ", " + stringResource(R.string.sheet_line_then, spokenTime(following))
 }
 
+/** A live bus as TalkBack says it: "6 minutes" while fresh, "at about 22:58" once it ages. */
 @Composable
-private fun spokenMinutes(minutes: Int): String = if (minutes <= 0) {
-    stringResource(R.string.sheet_arriving_now)
-} else {
-    pluralStringResource(R.plurals.sheet_minutes_accessibility, minutes, minutes)
+private fun spokenTime(time: StationTimes.Time): String = when {
+    time !is StationTimes.Time.Minutes -> stringResource(R.string.sheet_at_about, StationTimes.clockTime(time.at))
+    time.minutes <= 0 -> stringResource(R.string.sheet_arriving_now)
+    else -> pluralStringResource(R.plurals.sheet_minutes_accessibility, time.minutes, time.minutes)
 }
 
 @PreviewLightDark
@@ -250,6 +330,7 @@ private fun StopArrivalsPreview() {
     BusuTheme {
         StopArrivalsView(
             stopId = 1,
+            stopName = "Piața Mihai Viteazu",
             linesFor = { previewLinesFlow },
             onSelectArrival = {},
             modifier = Modifier.background(Busu.colors.screen),

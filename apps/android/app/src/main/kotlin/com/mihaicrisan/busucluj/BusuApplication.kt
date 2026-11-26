@@ -5,6 +5,7 @@ import com.mapbox.common.MapboxOptions
 import com.mapbox.maps.module.telemetry.MapTelemetryImpl
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
+import com.mihaicrisan.busucluj.live.LiveNotification
 import com.mihaicrisan.busucluj.notifications.NotificationService
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import com.mihaicrisan.busucluj.widget.BusuWidgets
@@ -25,6 +26,7 @@ class BusuApplication : Application() {
         WhatsNewStore.install(this)
         graph = AppGraph(this)
         NotificationService.resync(this)
+        LiveNotification.createChannel(this)
         BusuWidgets.publishPreviews(this, BuildConfig.VERSION_CODE)
     }
 }

@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- a station or bus the user chose to watch, live on the lock screen for up to 30 minutes -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <queries>
         <package android:name="com.twentyfourpay" />
@@ -46,6 +50,15 @@
         <meta-data android:name="io.sentry.auto-init" android:value="false" />
 
         <receiver android:name=".notifications.FridayReceiver" android:exported="false" />
+
+        <service
+            android:name=".live.LiveWatchService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Live public transport arrivals for a station or bus the user chose to watch, shown in an ongoing notification for up to 30 minutes" />
+        </service>
         <receiver android:name=".notifications.RearmReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

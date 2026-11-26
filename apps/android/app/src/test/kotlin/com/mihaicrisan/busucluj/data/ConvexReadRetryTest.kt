@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.data
 
+import com.mihaicrisan.busucluj.data.convex.HeartbeatHolder
 import com.mihaicrisan.busucluj.data.convex.ReadKey
 import com.mihaicrisan.busucluj.data.convex.ReadTimeoutException
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
@@ -142,7 +143,7 @@ class ConvexReadRetryTest {
     fun `the heartbeat mutation is never retried`() = runTest {
         ffi.mutationError = droppedChannel
         val convex = convexOver(ffi, backgroundScope)
-        convex.startHeartbeat()
+        convex.startHeartbeat(HeartbeatHolder.APP)
         runCurrent()
         assertEquals(1, ffi.mutations)
         // a retry would come 500-625ms later; the next heartbeat only after 60s
@@ -150,7 +151,22 @@ class ConvexReadRetryTest {
         assertEquals(1, ffi.mutations)
         advanceTimeBy(2)
         assertEquals(2, ffi.mutations)
-        convex.stopHeartbeat()
+        convex.stopHeartbeat(HeartbeatHolder.APP)
+    }
+
+    @Test
+    fun `the heartbeat runs until its last holder lets go`() = runTest {
+        val convex = convexOver(ffi, backgroundScope)
+        convex.startHeartbeat(HeartbeatHolder.APP)
+        convex.startHeartbeat(HeartbeatHolder.LIVE_WATCH)
+        runCurrent()
+        assertEquals(1, ffi.mutations)
+        convex.stopHeartbeat(HeartbeatHolder.APP)
+        advanceTimeBy(60_001)
+        assertEquals(2, ffi.mutations)
+        convex.stopHeartbeat(HeartbeatHolder.LIVE_WATCH)
+        advanceTimeBy(120_000)
+        assertEquals(2, ffi.mutations)
     }
 
     @Test

@@ -89,6 +89,7 @@ class ConvexService(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
     private var heartbeatJob: Job? = null
+    private val heartbeatHolders = mutableSetOf<HeartbeatHolder>()
     private val inFlight = InFlightReads(scope)
 
     /** The client's live socket state; it starts out CONNECTING. */
@@ -148,9 +149,12 @@ class ConvexService(
 
     /**
      * The backend's realtime sync crons are armed by activity:heartbeat and
-     * disarm ~5min after the last one; fire on foreground, repeat while active.
+     * disarm ~5min after the last one; fire as soon as anyone needs live data,
+     * repeat until nobody does.
      */
-    fun startHeartbeat() {
+    @Synchronized
+    fun startHeartbeat(holder: HeartbeatHolder) {
+        heartbeatHolders += holder
         if (heartbeatJob?.isActive == true) return
         heartbeatJob = scope.launch {
             while (isActive) {
@@ -160,8 +164,14 @@ class ConvexService(
         }
     }
 
-    fun stopHeartbeat() {
+    @Synchronized
+    fun stopHeartbeat(holder: HeartbeatHolder) {
+        heartbeatHolders -= holder
+        if (heartbeatHolders.isNotEmpty()) return
         heartbeatJob?.cancel()
         heartbeatJob = null
     }
 }
+
+/** Who keeps the backend's live sync armed: the app on screen, a watch on the lock screen. */
+enum class HeartbeatHolder { APP, LIVE_WATCH }

@@ -4,6 +4,8 @@
     <string name="tab_schedules">Orare</string>
     <string name="tab_search">Căutare</string>
 
+    <string name="action_cancel">Anulează</string>
+
     <string name="friday_channel_name">Notificare Vinerea Verde</string>
     <string name="friday_notification_title">Vinerea Verde 🌿</string>
     <string name="friday_notification_body">Autobuzele, tramvaiele și troleibuzele sunt gratuite azi în Cluj.</string>
@@ -11,5 +13,4 @@
     <string name="location_denied_title">Localizarea este oprită</string>
     <string name="location_denied_body">Activează accesul la localizare din Setări ca să te vezi pe hartă.</string>
     <string name="location_denied_open_settings">Deschide Setările</string>
-    <string name="location_denied_cancel">Anulează</string>
 </resources>

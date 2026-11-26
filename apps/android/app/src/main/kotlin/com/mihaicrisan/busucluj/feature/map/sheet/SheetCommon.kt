@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -46,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
+import com.mihaicrisan.busucluj.station.StationTimes
+import com.mihaicrisan.busucluj.station.stationTime
 import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.data.model.parseDeparture
 import com.mihaicrisan.busucluj.design.CircleButton
@@ -83,6 +86,15 @@ internal fun List<PlainSchedule>.forDay(day: ServiceDay): PlainSchedule? =
 internal fun minutesOfDay(time: String?): Int? = time?.let(::parseDeparture)?.minutesOfDay
 
 internal fun clockText(time: String?): String = time?.let(::parseDeparture)?.text.orEmpty()
+
+/**
+ * A station row's time in the sheet: short minutes while its bus is fresh, else
+ * the station wording every surface shares: "~22:58" for an aging bus or an
+ * approximate pass, "22:58" for the published departure.
+ */
+@Composable
+internal fun stationRowTime(time: StationTimes.Time): String =
+    if (time is StationTimes.Time.Minutes) shortMinutes(time.minutes) else LocalResources.current.stationTime(time)
 
 /**
  * Every live number rolls: the outgoing value slides away and the incoming one

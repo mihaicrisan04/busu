@@ -13,45 +13,60 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.provideContent
 import com.mihaicrisan.busucluj.R
-import com.mihaicrisan.busucluj.data.convex.ConvexHttp
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.station.StationFeed
+import com.mihaicrisan.busucluj.station.StationTimes
+import com.mihaicrisan.busucluj.station.stationRowDescription
+import com.mihaicrisan.busucluj.station.stationTime
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import java.time.Duration
 import java.time.Instant
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 /**
- * One station: the next bus of up to three lines, counting down. Fetches the
- * station's arrivals when the last fetch is five minutes old (ETAs drift) and
- * counts them down between fetches. Twin of iOS `StationWidget`.
+ * One station: the soonest three lines, each its live bus while the data is
+ * fresh and its next scheduled pass otherwise ([StationTimes]). While the
+ * screen is on it fetches every minute; with the screen off it fetches
+ * nothing, and the first redraw after waking catches up. The timetable
+ * underneath is saved once a day, so the rows hold up offline. Twin of iOS
+ * `StationWidget`.
  */
 class StationWidget : BusuGlanceWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val store = WidgetConfigStore(context)
-        suspend fun read(): Pair<FavoriteStation?, List<StationCountdown.Row>> {
-            val station = store.station(appWidgetId)
-            if (station != null && isFetchDue(store.snapshot(appWidgetId), Instant.now()) && context.isInteractive) {
-                refresh(store, appWidgetId, station)
-            }
-            return station to StationCountdown.rows(store.snapshot(appWidgetId)?.arrivals.orEmpty(), Instant.now())
-        }
+        fun read() = store.station(appWidgetId) to store.snapshot(appWidgetId)
         val first = read()
         provideContent {
-            val (station, rows) = rememberWidgetData(first) { read() }
-            StationView(station?.name, rows, widgetTap(context, appWidgetId, setup = station == null, station))
+            // drawn from what's saved first, then again once a due fetch lands
+            val (station, snapshot) = rememberWidgetData(first) {
+                value = read()
+                val station = value.first ?: return@rememberWidgetData
+                if (isFetchDue(value.second, Instant.now()) && context.isInteractive) {
+                    refresh(store, appWidgetId, station)
+                    value = read()
+                    WidgetClock.rearm(context)
+                }
+            }
+            StationView(
+                station = station?.name,
+                rows = StationTimes.rows(snapshot?.live.orEmpty(), snapshot?.timetable?.lines.orEmpty(), Instant.now()),
+                updatedAt = snapshot?.fetchedAtMillis?.let(Instant::ofEpochMilli),
+                tap = widgetTap(context, appWidgetId, setup = station == null, station),
+            )
         }
     }
 
     /** A sample station: the gallery has no arrivals to show. */
     @Composable
     override fun Preview(timetable: WidgetTimetable?) {
-        StationView(StationSample.NAME, StationSample.rows, widgetTap(LocalContext.current, AppWidgetManager.INVALID_APPWIDGET_ID, setup = false))
+        val now = Instant.now()
+        StationView(StationSample.NAME, StationSample.rows(now), now, widgetTap(LocalContext.current, AppWidgetManager.INVALID_APPWIDGET_ID, setup = false))
     }
 
-    /** The next moment a placed station widget's minutes change or its arrivals are due again. */
+    /** The next moment a placed station widget reads differently or is due to fetch. */
     override suspend fun nextChange(context: Context, now: Instant): Instant? {
         val manager = GlanceAppWidgetManager(context)
         val store = WidgetConfigStore(context)
@@ -60,54 +75,52 @@ class StationWidget : BusuGlanceWidget() {
             .filter { store.station(it) != null }
             .map { appWidgetId ->
                 val snapshot = store.snapshot(appWidgetId) ?: return@map now.plus(RETRY)
-                val checkedAt = Instant.ofEpochMilli(snapshot.checkedAtMillis)
-                val tick = StationCountdown.entryDates(snapshot.arrivals, checkedAt).firstOrNull { it.isAfter(now) }
-                val fetch = maxOf(checkedAt.plus(RELOAD), now.plus(RETRY))
-                if (tick != null && tick.isBefore(fetch)) tick else fetch
+                val fetch = maxOf(Instant.ofEpochMilli(snapshot.checkedAtMillis).plus(RELOAD), now.plus(RETRY))
+                val change = StationTimes.nextChange(snapshot.live, snapshot.timetable?.lines.orEmpty(), now)
+                if (change != null && change.isBefore(fetch)) change else fetch
             }
             .minOrNull()
     }
 
     private suspend fun refresh(store: WidgetConfigStore, appWidgetId: Int, station: FavoriteStation) {
-        val previous = store.snapshot(appWidgetId)?.arrivals.orEmpty()
-        val arrivals = try {
-            fetch(station.stopId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Telemetry.report(e, "widget.station")
-            null
+        val previous = store.snapshot(appWidgetId) ?: StationSnapshot()
+        val now = Instant.now()
+        // the timetable loads while an idle backend wakes up, so the fetch fits in Glance's session
+        val (timetable, live) = coroutineScope {
+            val timetable = async {
+                previous.timetable.takeUnless { StationTimes.isTimetableDue(it, now) }
+                    ?: Telemetry.attempt("widget.station.timetable") { StationFeed.timetable(station.stopId, now) }
+                    ?: previous.timetable
+            }
+            val live = Telemetry.attempt("widget.station") {
+                StationFeed.wake()
+                StationFeed.arrivals(station.stopId)
+            }
+            timetable.await() to live
         }
-        store.setSnapshot(appWidgetId, StationSnapshot(arrivals ?: previous, System.currentTimeMillis()))
-    }
-
-    /**
-     * The backend fetches live vehicles only while some client is active, and
-     * while idle it still serves positions up to five minutes old: a heartbeat
-     * wakes it, and one sync tick later the list is fresh.
-     */
-    private suspend fun fetch(stopId: Int): List<StationCountdown.Arrival> {
-        ConvexHttp.heartbeat()
-        delay(SYNC_TICK.toMillis())
-        val arrivals = ConvexHttp.stopArrivals(stopId)
-        val fetchedAt = System.currentTimeMillis()
-        return arrivals.map { StationCountdown.Arrival(it.routeShortName, it.routeType, fetchedAt + it.etaMinutes * 60_000L) }
+        val checkedAt = System.currentTimeMillis()
+        store.setSnapshot(
+            appWidgetId,
+            StationSnapshot(
+                live = live ?: previous.live,
+                fetchedAtMillis = if (live != null) checkedAt else previous.fetchedAtMillis,
+                checkedAtMillis = checkedAt,
+                timetable = timetable,
+            ),
+        )
     }
 
     private companion object {
-        /** ETAs drift, so arrivals are fetched again after this long. */
-        val RELOAD: Duration = Duration.ofMinutes(5)
+        /** Live minutes go stale in two, so a looked-at widget fetches every minute. */
+        val RELOAD: Duration = Duration.ofMinutes(1)
 
         /** The soonest a due fetch is tried again, so a phone that can't fetch never spins. */
         val RETRY: Duration = Duration.ofMinutes(1)
 
-        /** One backend sync tick (20s) after a heartbeat. */
-        val SYNC_TICK: Duration = Duration.ofSeconds(21)
-
         fun isFetchDue(snapshot: StationSnapshot?, now: Instant) =
             snapshot == null || Instant.ofEpochMilli(snapshot.checkedAtMillis).plus(RELOAD) <= now
 
-        /** A phone with its screen off has nobody looking: the countdown waits for the next look. */
+        /** A phone with its screen off has nobody looking: the fetch waits for the next look. */
         val Context.isInteractive: Boolean get() = getSystemService(PowerManager::class.java).isInteractive
     }
 }
@@ -116,46 +129,60 @@ class StationWidget : BusuGlanceWidget() {
 object StationSample {
     const val NAME = "Unirii"
 
-    val rows = listOf(
-        StationCountdown.Row("25", routeType = 3, minutes = 2),
-        StationCountdown.Row("35", routeType = 3, minutes = 6),
-        StationCountdown.Row("101", routeType = 0, minutes = 9),
+    fun rows(now: Instant) = listOf(
+        StationTimes.Row("25", routeType = 3, StationTimes.Time.Minutes(2, now.plusSeconds(120))),
+        StationTimes.Row("35", routeType = 3, StationTimes.Time.Minutes(6, now.plusSeconds(360))),
+        StationTimes.Row("101", routeType = 0, StationTimes.Time.Scheduled(now.plusSeconds(840), exact = false)),
     )
 }
 
-/** Station name over up to three lines, each line number in its mode purple over its minutes. */
+/**
+ * Station name and when it was last updated, over up to three lines: each line
+ * number in its mode purple over its time, live minutes followed by the live mark.
+ */
 @Composable
-fun StationView(station: String?, rows: List<StationCountdown.Row>, tap: Action) {
+fun StationView(station: String?, rows: List<StationTimes.Row>, updatedAt: Instant?, tap: Action) {
     val context = LocalContext.current
     val canvas = WidgetCanvas(context, LocalSize.current.inset())
     val description = if (station == null) {
         canvas.drawMessage(context.getString(R.string.widget_choose_station), context.getString(R.string.widget_tap_to_choose))
     } else {
-        canvas.drawStation(context, station, rows)
+        canvas.drawStation(context, station, rows, updatedAt)
     }
     WidgetSurface(GlanceModifier.clickable(tap)) { canvas.Content(description) }
 }
 
 private val StationName = WidgetType(15f, heavy = true)
+private val StationCaption = WidgetType(11f)
 private val StationLine = WidgetType(28f, heavy = true)
 private val StationMinutes = WidgetType(15f)
+private const val LIVE_MARK = 10f
 
-private fun WidgetCanvas.drawStation(context: Context, station: String, rows: List<StationCountdown.Row>): String {
-    text(station, 0f, 0f, width, StationName, WidgetColors.primary, centered = false)
+private fun WidgetCanvas.drawStation(context: Context, station: String, rows: List<StationTimes.Row>, updatedAt: Instant?): String {
+    val nameHeight = text(station, 0f, 0f, width, StationName, WidgetColors.primary, centered = false)
+    val updated = updatedAt?.let { context.getString(R.string.station_updated_at, StationTimes.clockTime(it)) }
+    updated?.let { text(it, 0f, nameHeight, width, StationCaption, WidgetColors.secondary, centered = false) }
     val bottom = height - lineHeight(StationMinutes) - 2f - lineHeight(StationLine)
+    val spoken = listOfNotNull(station, updated)
     if (rows.isEmpty()) {
         text("—", 0f, height - lineHeight(StationLine), width, StationLine, WidgetColors.tertiary, centered = false)
-        return station
+        return spoken.joinToString(". ")
     }
     val gap = DS.Space.m.value
     val columnWidth = (width - gap * (rows.size - 1)) / rows.size
-    val minutes = rows.map { row ->
-        if (row.minutes > 0) context.getString(R.string.widget_minutes, row.minutes) else context.getString(R.string.sheet_now)
-    }
     rows.forEachIndexed { index, row ->
         val x = index * (columnWidth + gap)
         val y = bottom + text(row.line, x, bottom, columnWidth, StationLine, WidgetColors.line(row.routeType, row.line), centered = false) + 2f
-        text(minutes[index], x, y, columnWidth, StationMinutes, WidgetColors.primary, centered = false)
+        val label = context.resources.stationTime(row.time)
+        val color = if (row.time is StationTimes.Time.Scheduled) WidgetColors.secondary else WidgetColors.primary
+        if (row.time is StationTimes.Time.Minutes) {
+            val textWidth = minOf(textWidth(label, StationMinutes), columnWidth - LIVE_MARK - 3f)
+            text(label, x, y, textWidth + 1f, StationMinutes, color, centered = false)
+            val markTop = y + (lineHeight(StationMinutes) - LIVE_MARK) / 2
+            liveMark(x + textWidth + 3f, markTop, LIVE_MARK, WidgetColors.line(row.routeType, row.line))
+        } else {
+            text(label, x, y, columnWidth, StationMinutes, color, centered = false)
+        }
     }
-    return station + ". " + rows.indices.joinToString(", ") { "${rows[it].line} ${minutes[it]}" }
+    return (spoken + rows.map { context.resources.stationRowDescription(it) }).joinToString(". ")
 }

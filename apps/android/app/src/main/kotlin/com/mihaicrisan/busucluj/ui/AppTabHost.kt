@@ -394,7 +394,7 @@ private fun MapTab(
                 },
                 dismissButton = {
                     TextButton(onClick = { showLocationAlert = false }) {
-                        Text(stringResource(R.string.location_denied_cancel))
+                        Text(stringResource(R.string.action_cancel))
                     }
                 },
             )

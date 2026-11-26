@@ -14,6 +14,7 @@ import com.mihaicrisan.busucluj.data.local.SyncManager
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.data.model.Departure
 import com.mihaicrisan.busucluj.data.model.ServiceDay
+import com.mihaicrisan.busucluj.data.model.StationArrivals
 import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.telemetry.Telemetry
@@ -60,6 +61,7 @@ private const val NETWORK_GRACE_MS = 2_000L
 
 /** How often a stop with no scheduled pass left today asks again. */
 private const val EMPTY_TIMETABLE_RECHECK_MS = 15 * 60_000L
+private const val STATION_CLOCK_MS = 10_000L
 
 /**
  * Main data façade: live vehicles from a reconnecting Convex subscription,
@@ -165,23 +167,29 @@ class TransitDataRepository(
         }
     }
 
+    /** A stop's live arrivals as they change, resubscribed on failure: the lock screen's watch. */
+    fun stopArrivals(stopId: Int): Flow<List<StopArrival>> = convex.stopArrivals(stopId).resubscribing("live.arrivals")
+
     /**
      * A station's lines, one per line+direction ([StationLine.merge]): the live
      * arrivals, resubscribed on failure like the vehicle stream, plus the next
-     * scheduled pass of lines with no bus out, re-merged every minute so passes
-     * that went by drop out. null until loaded: live buses show as soon as they
+     * scheduled pass of lines with no bus worth showing, re-merged on
+     * [stationClock] so a row ages from minutes to "~22:58" to the timetable, and
+     * passes that went by drop out, with no new data. null until loaded: live buses show as soon as they
      * land, an empty list waits for the timetable too, so the empty state never
      * flashes before scheduled rows. Collect it for as long as the station is on
      * screen.
      */
     fun stationLines(stopId: Int): Flow<List<StationLine>?> = combine(
-        convex.stopArrivals(stopId).resubscribing("stop.arrivals").map<_, List<StopArrival>?> { it }.onStart { emit(null) },
+        convex.stopArrivals(stopId).resubscribing("stop.arrivals")
+            .map<_, StationArrivals?> { StationArrivals(it, Instant.now()) }
+            .onStart { emit(null) },
         stopTimetable(stopId).map<_, List<StopPass>?> { it }.onStart { emit(null) },
-        minuteTicks(),
+        stationClock(),
         DebugOverrides.state,
     ) { live, timetable, now, override ->
         when {
-            override.holdsArrivals || live == null || (timetable == null && live.isEmpty()) -> null
+            override.holdsArrivals || live == null || (timetable == null && live.buses.isEmpty()) -> null
             override.hidesArrivals -> emptyList()
             else -> StationLine.merge(live, timetable.orEmpty(), now)
         }
@@ -216,12 +224,11 @@ class TransitDataRepository(
         }
     }
 
-    /** Now, then again at the start of every minute. */
-    private fun minuteTicks(): Flow<Instant> = flow {
+    /** Now, then every 10 s like iOS, so a position turning two minutes old reads "~22:58" within one tick. */
+    private fun stationClock(): Flow<Instant> = flow {
         while (true) {
-            val now = Instant.now()
-            emit(now)
-            delay(60_000 - now.toEpochMilli() % 60_000)
+            emit(Instant.now())
+            delay(STATION_CLOCK_MS)
         }
     }
 

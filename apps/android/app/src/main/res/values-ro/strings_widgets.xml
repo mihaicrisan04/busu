@@ -20,6 +20,15 @@
     <string name="widget_tap_to_choose">Atinge ca să alegi una.</string>
     <string name="widget_minutes">%1$d min</string>
 
+    <!-- a station's rows, on the widget and the lock screen -->
+    <string name="station_updated_at">Actualizat la %1$s</string>
+    <string name="station_approximate_time">~%1$s</string>
+    <string name="station_row_live">%1$s în %2$d min, live</string>
+    <string name="station_row_now">%1$s sosește acum</string>
+    <string name="station_row_estimated">%1$s la aproximativ %2$s</string>
+    <string name="station_row_scheduled">%1$s la %2$s, din orar</string>
+    <string name="station_row_scheduled_approximate">%1$s la aproximativ %2$s, din orar</string>
+
     <!-- picking what a widget shows -->
     <string name="widget_setup_line">Linie</string>
     <string name="widget_setup_first_line">Prima linie</string>

@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -48,6 +49,8 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.Nunito
 import com.mihaicrisan.busucluj.design.lineNumberStyle
+import com.mihaicrisan.busucluj.station.StationTimes
+import com.mihaicrisan.busucluj.station.stationTime
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -118,7 +121,8 @@ private fun HideSystemBars() {
 /**
  * A station's lines as a departure board, for a phone turned sideways: the
  * station and the clock on top, then one row per line+direction with minutes to
- * the next bus, or the scheduled clock time when none is out. Always dark, big
+ * the next bus ("~22:58" once its position ages), or the scheduled clock time
+ * when none is out. Always dark, big
  * rounded type, nothing else. Keeps its own subscription, re-merged every minute.
  * Twin of iOS `StationBoard`.
  */
@@ -184,17 +188,18 @@ private fun BoardRow(line: StationLine, color: Color, modifier: Modifier = Modif
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        val arrival = line.arrival
-        val pass = line.scheduled
-        when {
-            arrival != null -> {
-                val minutes = arrival.etaMinutes
-                RollingText(if (minutes <= 0) stringResource(R.string.sheet_now) else "$minutes′") {
-                    Text(text = it, style = BoardRowStyle.copy(fontWeight = FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onSurface)
-                }
+        val time = line.time
+        if (line.arrival != null) {
+            val text = when {
+                time !is StationTimes.Time.Minutes -> LocalResources.current.stationTime(time)
+                time.minutes <= 0 -> stringResource(R.string.sheet_now)
+                else -> "${time.minutes}′"
             }
-
-            pass != null -> Text(text = pass.time, style = BoardRowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            RollingText(text) {
+                Text(text = it, style = BoardRowStyle.copy(fontWeight = FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onSurface)
+            }
+        } else {
+            Text(text = LocalResources.current.stationTime(time), style = BoardRowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
