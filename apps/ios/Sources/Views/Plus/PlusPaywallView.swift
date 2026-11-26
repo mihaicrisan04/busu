@@ -117,7 +117,7 @@ struct PlusPaywallView: View {
     }
 
     private var hero: some View {
-        PlusHeroCarousel(scale: heroScale * fold.artScale, fold: fold)
+        PlusHeroCarousel(scale: heroScale * fold.artScale, fold: fold, opening: model.openingSlide)
             .padding(.bottom, fold.heroBottom)
             .background(PlusPalette.hero)
             .onGeometryChange(for: CGFloat.self) { [fold, artHeight] in

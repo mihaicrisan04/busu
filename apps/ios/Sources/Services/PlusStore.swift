@@ -38,20 +38,41 @@ final class PlusStore {
         var forcedAccess = PlusDebugOverride.forced {
             didSet {
                 PlusDebugOverride.forced = forcedAccess
-                Telemetry.register(plusAccess: access)
+                accessChanged()
             }
         }
+
+        /// Settings → Developer moved the gift's end.
+        func giftEndMoved() {
+            accessChanged()
+        }
     #endif
+
+    /// Bumped when access changes by itself (the gift ending, a subscription
+    /// running out), so whatever reads `access` redraws right then.
+    private var accessTick = 0
+    @ObservationIgnored private var nextChange: Task<Void, Never>?
 
     private init() {}
 
     var access: PlusAccess {
+        _ = accessTick
+        return gate.access(at: .now)
+    }
+
+    /// Busu+ is off and nothing bought is on record. A purchase that only
+    /// looks lapsed may be a renewal on its way: see `isLockConfirmed`.
+    var isLocked: Bool {
+        _ = accessTick
+        return gate.isSurelyLocked(at: .now)
+    }
+
+    private var gate: PlusGate {
         #if DEBUG
-            if let forcedAccess {
-                return forcedAccess.access()
-            }
+            PlusGate(entitlement: entitlement, forced: forcedAccess)
+        #else
+            PlusGate(entitlement: entitlement)
         #endif
-        return PlusAccess(entitlement: entitlement)
     }
 
     /// RevenueCat's anonymous id, for the backend's Busu+ checks (BUSU-98).
@@ -59,8 +80,14 @@ final class PlusStore {
         isEnabled ? Purchases.shared.appUserID : nil
     }
 
+    /// When access next changes by itself, if it does.
+    var nextAccessChange: Date? {
+        gate.nextChange(after: .now)
+    }
+
     func start() {
         Telemetry.register(plusAccess: access)
+        scheduleNextChange()
         guard let key = AppConfig.revenueCatKey, !isEnabled else { return }
         Purchases.logLevel = .warn
         Purchases.configure(withAPIKey: key)
@@ -148,6 +175,16 @@ final class PlusStore {
         return access
     }
 
+    /// Busu+ is off, and for someone who bought it the store agrees: nothing
+    /// is taken away on the saved copy alone.
+    func isLockConfirmed() async -> Bool {
+        if isLocked {
+            return true
+        }
+        guard !access.isEntitled else { return false }
+        return await confirmedAccess().map { !$0.isEntitled } ?? false
+    }
+
     /// Ties RevenueCat's lifecycle events to the PostHog install only while
     /// analytics consent is on; nil clears the link.
     func linkAnalytics(_ distinctID: String?) {
@@ -160,17 +197,30 @@ final class PlusStore {
         guard next != entitlement else { return }
         entitlement = next
         PlusMirror.save(next)
+        accessChanged()
+    }
+
+    private func accessChanged() {
+        accessTick += 1
         Telemetry.register(plusAccess: access)
         WidgetCenter.shared.reloadAllTimelines()
+        scheduleNextChange()
+    }
+
+    /// Past due while Busu was suspended, it fires as soon as Busu is back.
+    private func scheduleNextChange() {
+        nextChange?.cancel()
+        guard let date = nextAccessChange else { return }
+        nextChange = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow)))
+            guard !Task.isCancelled else { return }
+            self?.accessChanged()
+        }
     }
 
     private static func entitlement(from info: EntitlementInfo?) -> PlusEntitlement? {
         guard let info, info.isActive else { return nil }
-        let plan: PlusPlan = switch info.productIdentifier {
-        case _ where info.expirationDate == nil: .lifetime
-        case let id where id.hasSuffix("yearly"): .yearly
-        default: .monthly
-        }
+        let plan: PlusPlan = info.expirationDate == nil ? .lifetime : PlusPlan(productID: info.productIdentifier) ?? .monthly
         return PlusEntitlement(
             plan: plan,
             expiresAt: info.expirationDate,

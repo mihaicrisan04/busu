@@ -7,7 +7,9 @@ import Observation
 /// watched. Each registers its push token with the backend (`LiveActivityPush`),
 /// which keeps it updated while the app is closed; while the app runs it
 /// updates them itself too, so they stay live on a backend that can't push.
-/// Starting another of the same kind ends the current one.
+/// Starting another of the same kind ends the current one. After the Busu+
+/// gift they're Busu+ only: no start without it, and a running one ends
+/// locked when access does (BUSU-122).
 @MainActor
 @Observable
 final class LiveActivityController {
@@ -46,8 +48,13 @@ final class LiveActivityController {
         }
     }
 
+    /// Starting one needs Busu+: the gift is over and nothing was bought.
+    var isLocked: Bool {
+        PlusStore.shared.isLocked
+    }
+
     func follow(arrival: StopArrival, stopId: Int, stopName: String) {
-        guard areEnabled else { return }
+        guard areEnabled, unlocked() else { return }
         let now = Date()
         let attributes = FollowAttributes(
             line: arrival.routeShortName,
@@ -74,7 +81,7 @@ final class LiveActivityController {
     }
 
     func watch(stopId: Int, stopName: String) {
-        guard areEnabled else { return }
+        guard areEnabled, unlocked() else { return }
         let attributes = StationWatchAttributes(
             stopId: stopId, stopName: stopName, tone: BrandTheme.shared.tone, startedAt: Date()
         )
@@ -90,6 +97,13 @@ final class LiveActivityController {
             }
             self?.finished(\.watched)
         })
+    }
+
+    /// Locked, the paywall opens on its Lock Screen page instead.
+    private func unlocked() -> Bool {
+        guard isLocked else { return true }
+        PlusPaywallPresenter.present(.liveActivity, slide: .lockScreen)
+        return false
     }
 
     func stopWatching() {
@@ -136,7 +150,8 @@ final class LiveActivityController {
             stationName: target.stopName,
             vehicleId: target.vehicleId,
             routeShortName: target.line,
-            expiresAt: target.startedAt.addingTimeInterval(followDuration)
+            expiresAt: target.startedAt.addingTimeInterval(followDuration),
+            appUserId: PlusStore.shared.appUserID
         ), update: updateFollow)
     }
 
@@ -146,38 +161,73 @@ final class LiveActivityController {
             kind: .station,
             stopId: target.stopId,
             stationName: target.stopName,
-            expiresAt: target.startedAt.addingTimeInterval(watchDuration)
+            expiresAt: target.startedAt.addingTimeInterval(watchDuration),
+            appUserId: PlusStore.shared.appUserID
         ), update: updateWatch)
     }
 
+    private enum Ending {
+        case over, locked
+    }
+
     /// Keeps the activity registered for pushes and updated by the app until
-    /// its registration expires, `update` returns, or it's ended or dismissed
-    /// elsewhere.
+    /// its registration expires, `update` returns, it's ended or dismissed
+    /// elsewhere, or Busu+ ends, which ends it on its locked content.
     private static func track<A: ActivityAttributes>(
         _ activity: Activity<A>,
         registration: LiveActivityPush.Registration,
         update: @escaping (Activity<A>) async -> Void
-    ) async {
+    ) async where A.ContentState: LockableContent {
         let push = Task { await LiveActivityPush.shared.keepRegistered(activity, registration) }
-        await withTaskGroup(of: Void.self) { group in
+        let ending = await withTaskGroup(of: Ending.self) { group in
             group.addTask {
                 try? await Task.sleep(for: .seconds(max(0, registration.expiresAt.timeIntervalSinceNow)))
+                return .over
             }
-            group.addTask { await update(activity) }
+            group.addTask {
+                await update(activity)
+                return .over
+            }
             group.addTask {
                 for await state in activity.activityStateUpdates where state == .ended || state == .dismissed {
-                    return
+                    return .over
                 }
+                return .over
             }
-            await group.next()
+            group.addTask {
+                await untilLocked()
+                return .locked
+            }
+            let first = await group.next() ?? .over
             group.cancelAll()
+            return first
         }
         push.cancel()
         // not tied to this task: a replaced activity's registration ends too
         Task { await LiveActivityPush.shared.end(activityId: activity.id) }
         // replaced by a newer one, which ends this itself
         guard !Task.isCancelled else { return }
-        await activity.end(nil, dismissalPolicy: .after(Date().addingTimeInterval(dismissal)))
+        switch ending {
+        case .over:
+            await activity.end(nil, dismissalPolicy: .after(Date().addingTimeInterval(dismissal)))
+        case .locked:
+            var state = activity.content.state
+            state.locked = true
+            await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .default)
+        }
+    }
+
+    /// Returns once Busu+ is off for sure: looked at when access is due to
+    /// change, and every minute for a refund or a Developer override.
+    private static func untilLocked() async {
+        let store = PlusStore.shared
+        while !Task.isCancelled {
+            if await store.isLockConfirmed() {
+                return
+            }
+            let wait = min(store.nextAccessChange?.timeIntervalSinceNow ?? 60, 60)
+            try? await Task.sleep(for: .seconds(max(1, wait)))
+        }
     }
 
     /// Returns once the bus has reached or passed the station: gone from the list
@@ -321,13 +371,21 @@ final class LiveActivityController {
     }
 
     private static func content(_ state: FollowAttributes.ContentState) -> ActivityContent<FollowAttributes.ContentState> {
-        ActivityContent(state: state, staleDate: state.staleDate)
+        ActivityContent(state: state, staleDate: staleDate(state.staleDate))
     }
 
     private static func content(
         _ state: StationWatchAttributes.ContentState
     ) -> ActivityContent<StationWatchAttributes.ContentState> {
-        ActivityContent(state: state, staleDate: state.staleDate)
+        ActivityContent(state: state, staleDate: staleDate(state.staleDate))
+    }
+
+    /// Without a purchase, stale by the gift's end at the latest: the lock
+    /// screen then shows it locked (`showsLocked`), Busu running or not.
+    private static func staleDate(_ date: Date?) -> Date? {
+        let store = PlusStore.shared
+        guard !store.access.hasPurchase, let lock = store.nextAccessChange else { return date }
+        return min(date ?? lock, lock)
     }
 
     private static func running<A: ActivityAttributes>(_: A.Type) -> Activity<A>? {

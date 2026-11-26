@@ -21,6 +21,9 @@ final class LiveActivityPush {
         var vehicleId: String?
         var routeShortName: String?
         let expiresAt: Date
+        /// RevenueCat's id, so the backend keeps pushing to buyers after the
+        /// gift (BUSU-98); nil while the store is off.
+        var appUserId: String?
     }
 
     protocol Backend {
@@ -149,6 +152,9 @@ private struct ConvexBackend: LiveActivityPush.Backend {
         }
         if let routeShortName = registration.routeShortName {
             args["routeShortName"] = routeShortName
+        }
+        if let appUserId = registration.appUserId {
+            args["appUserId"] = appUserId
         }
         return try await client.mutation("liveActivities:start", with: args)
     }

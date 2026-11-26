@@ -38,6 +38,8 @@ struct PlusHeroCarousel: View {
     /// The art is drawn on a 440 pt wide canvas and scaled to the screen.
     let scale: CGFloat
     let fold: PlusFold
+    /// The slide it opens on.
+    var opening: PlusHeroSlide = .widgets
     @State private var position = ScrollPosition()
     @State private var page = 1
     @State private var pageWidth: CGFloat = 0
@@ -86,8 +88,11 @@ struct PlusHeroCarousel: View {
                     page = min(max(current, 0), Self.strip.count - 1)
                 }
             }
-            // opens on the first slide, past the copy at the start
-            .onAppear { position.scrollTo(id: 1, anchor: .leading) }
+            // opens on its slide, past the copy at the start
+            .onAppear {
+                page = opening.rawValue + 1
+                position.scrollTo(id: page, anchor: .leading)
+            }
             .onScrollPhaseChange { _, phase in
                 isTouched = phase == .tracking || phase == .interacting || phase == .decelerating
                 if phase == .idle {

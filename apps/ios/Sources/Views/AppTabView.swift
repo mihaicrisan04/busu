@@ -49,7 +49,7 @@ struct AppTabView: View {
         .onChange(of: selectedTab) { _, tab in Telemetry.track(.tabViewed(tab)) }
         .onOpenURL { url in
             if PlusPaywallPresenter.handles(url) {
-                PlusPaywallPresenter.present(.deepLink)
+                PlusPaywallPresenter.open(url)
                 return
             }
             guard let stopId = StationLink.stopId(in: url) else { return }

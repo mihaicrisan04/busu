@@ -4,7 +4,8 @@ import WidgetKit
 /// One provider for every widget kind: the intent says which lines and
 /// terminals, the family how many rows. Entries are precomputed from the saved
 /// timetable, one per moment a board changes, so a widget never needs a reload
-/// to stay current.
+/// to stay current. After the Busu+ gift a widget without Busu+ shows its
+/// setup locked, from the entry where access ends.
 struct BoardProvider<Configuration: BoardIntent>: AppIntentTimelineProvider {
     /// How far ahead one timeline reaches before WidgetKit asks for the next.
     static var horizon: TimeInterval {
@@ -16,18 +17,22 @@ struct BoardProvider<Configuration: BoardIntent>: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: Configuration, in context: Context) async -> BoardEntry {
-        let entry = timeline(for: configuration, family: context.family, now: Date()).entries[0]
-        if case .lines = entry.content {
-            return entry
+        let entry = await timeline(for: configuration, in: context).entries[0]
+        switch entry.content {
+        case .lines: return entry
+        case .locked where !context.isPreview: return entry
+        default: return placeholder(in: context)
         }
-        return placeholder(in: context)
     }
 
     func timeline(for configuration: Configuration, in context: Context) async -> Timeline<BoardEntry> {
-        timeline(for: configuration, family: context.family, now: Date())
+        let now = Date()
+        return timeline(for: configuration, family: context.family, now: now, gate: await PlusGate.current(at: now))
     }
 
-    private func timeline(for configuration: Configuration, family: WidgetFamily, now: Date) -> Timeline<BoardEntry> {
+    private func timeline(
+        for configuration: Configuration, family: WidgetFamily, now: Date, gate: PlusGate
+    ) -> Timeline<BoardEntry> {
         guard let timetable = WidgetTimetableStore.load() else {
             return Timeline(entries: [BoardEntry(date: now, content: .openApp)], policy: .never)
         }
@@ -39,9 +44,9 @@ struct BoardProvider<Configuration: BoardIntent>: AppIntentTimelineProvider {
         let changes = Set(sources.flatMap { source in
             source.terminals.flatMap { DepartureBoard.changes(for: $0, from: now, to: end) }
         })
-        let dates = [now] + changes.sorted().prefix(240)
-        let entries = dates.map { BoardEntry(sources: sources, at: $0, family: family) }
-        return Timeline(entries: entries, policy: .after(dates.last ?? end))
+        let dates = gate.entryDates([now] + changes.sorted().prefix(240))
+        let entries = BoardEntry.entries(sources: sources, dates: dates, family: family, gate: gate)
+        return Timeline(entries: entries, policy: .after(dates.dropFirst().last ?? end))
     }
 }
 
@@ -54,5 +59,13 @@ struct BoardWidgetView: View {
     var body: some View {
         BoardView(entry: entry, family: family)
             .containerBackground(.background, for: .widget)
+            .widgetURL(isLocked ? PlusLink.url(page: .widgets, trigger: .widget) : nil)
+    }
+
+    private var isLocked: Bool {
+        if case .locked = entry.content {
+            return true
+        }
+        return false
     }
 }
