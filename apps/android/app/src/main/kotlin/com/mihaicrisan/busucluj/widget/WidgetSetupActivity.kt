@@ -60,6 +60,7 @@ import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
+import com.mihaicrisan.busucluj.design.SettingsIcons
 import com.mihaicrisan.busucluj.feature.schedules.color
 import com.mihaicrisan.busucluj.feature.search.MatchableRoute
 import com.mihaicrisan.busucluj.feature.search.QueryBox
@@ -67,7 +68,6 @@ import com.mihaicrisan.busucluj.feature.search.RouteMatching
 import com.mihaicrisan.busucluj.feature.search.StationMatching
 import com.mihaicrisan.busucluj.feature.search.StationSearch
 import com.mihaicrisan.busucluj.feature.settings.BackButton
-import com.mihaicrisan.busucluj.feature.settings.SettingsIcons
 import com.mihaicrisan.busucluj.feature.settings.SettingsRow
 import com.mihaicrisan.busucluj.feature.settings.SettingsSegment
 import com.mihaicrisan.busucluj.feature.settings.segmentShape

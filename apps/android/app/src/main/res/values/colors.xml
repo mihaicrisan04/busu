@@ -3,6 +3,16 @@
     <color name="ic_launcher_background">#6D44B8</color>
     <color name="ic_launcher_bu">#FFFFFF</color>
     <color name="ic_launcher_su">#D0C2F7</color>
+    <!-- the Busu+ icons (BUSU-60), the fills of the iOS icon sets -->
+    <color name="ic_launcher_dark_background">#131316</color>
+    <color name="ic_launcher_dark_bu">#BCA6F0</color>
+    <color name="ic_launcher_dark_su">#D0C2F7</color>
+    <color name="ic_launcher_green_background">#1F6946</color>
+    <color name="ic_launcher_green_bu">#FFFFFF</color>
+    <color name="ic_launcher_green_su">#83DBB2</color>
+    <color name="ic_launcher_gold_background">#C9A24A</color>
+    <color name="ic_launcher_gold_bu">#2E2108</color>
+    <color name="ic_launcher_gold_su">#5C4512</color>
     <color name="busu_icon_background">#6D44B8</color>
     <color name="busu_icon_bu">#FFFFFF</color>
     <color name="busu_icon_su">#D0C2F7</color>

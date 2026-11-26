@@ -12,10 +12,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,11 +41,16 @@ import com.mihaicrisan.busucluj.design.BrandTone
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.onboarding.OnboardingScreen
+import com.mihaicrisan.busucluj.feature.plus.PlusPaywall
+import com.mihaicrisan.busucluj.feature.plus.plusStatus
+import com.mihaicrisan.busucluj.feature.settings.AppIconPage
 import com.mihaicrisan.busucluj.feature.settings.SettingsScreen
 import com.mihaicrisan.busucluj.feature.status.AppGateView
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.notifications.FridayTrigger
 import com.mihaicrisan.busucluj.notifications.NotificationService
+import com.mihaicrisan.busucluj.plus.AppIcon
+import com.mihaicrisan.busucluj.plus.PaywallTrigger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -67,6 +75,11 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
     var showSettings by remember { mutableStateOf(false) }
     // a station link opens on the map, so Settings gets out of its way
     LaunchedEffect(stopIdToOpen) { if (stopIdToOpen != null) showSettings = false }
+    val paywall by graph.paywall.model.collectAsStateWithLifecycle()
+    // the last paywall stays drawn while it slides away
+    var lastPaywall by remember { mutableStateOf(paywall) }
+    if (paywall != null) lastPaywall = paywall
+    val appIcon by graph.appIcons.current.collectAsStateWithLifecycle()
     val gate by graph.appGate.screen.collectAsStateWithLifecycle()
     val gateChecking by graph.appGate.isChecking.collectAsStateWithLifecycle()
     // the last screen stays drawn while the gate fades out
@@ -77,13 +90,15 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
     // system bar icons follow the resolved theme, in-app override included —
     // not just the device setting enableEdgeToEdge() reads on its own
     val activity = LocalActivity.current as? ComponentActivity
-    LaunchedEffect(activity, darkTheme) {
+    // not a LaunchedEffect: it would land after a screen below set its own icons
+    DisposableEffect(activity, darkTheme) {
         val style = if (darkTheme) {
             SystemBarStyle.dark(Color.TRANSPARENT)
         } else {
             SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         }
         activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        onDispose {}
     }
 
     val greenOnFridays by settings.greenOnFridays.collectAsStateWithLifecycle(true)
@@ -95,7 +110,7 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
                 onOpenSettings = { showSettings = true },
                 stopIdToOpen = stopIdToOpen,
                 onStationOpened = onStationOpened,
-                isCovered = showSettings || onboarded != true || gate != null,
+                isCovered = showSettings || onboarded != true || gate != null || paywall != null,
             )
 
             // settings is a pushed full-screen destination, not a sheet — back pops it
@@ -118,11 +133,32 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
                     onNotificationToggle = { enabled -> NotificationService.sync(context, enabled) },
                     settings = settings,
                     modifier = Modifier.fillMaxSize(),
+                    plusStatus = if (graph.paywall.isAvailable) plusStatus(graph.plus) else null,
+                    onOpenPlus = { graph.paywall.present(PaywallTrigger.SETTINGS) },
+                    appIcon = appIcon,
+                    appIconPage = { onBack -> AppIconPage(graph.appIcons, graph.plus, graph.paywall, onBack) },
                 )
             }
 
             AnimatedVisibility(visible = onboarded == false, enter = fadeIn(tween(500)), exit = fadeOut(tween(350))) {
                 OnboardingScreen(onDone = { scope.launch { settings.setOnboarded(true) } })
+            }
+
+            // Busu+ rises over whatever is showing, Settings included
+            AnimatedVisibility(
+                visible = paywall != null,
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut(),
+            ) {
+                lastPaywall?.let { model ->
+                    PlusPaywall(
+                        store = graph.plus,
+                        model = model,
+                        onClose = graph.paywall::dismiss,
+                        onUseGoldIcon = { graph.appIcons.select(AppIcon.GOLD) },
+                        modifier = Modifier.fillMaxSize().swallowTouches(),
+                    )
+                }
             }
         }
 

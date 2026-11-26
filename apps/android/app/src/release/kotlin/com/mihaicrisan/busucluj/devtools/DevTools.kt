@@ -14,6 +14,9 @@ import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewFeed
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewTuning
 import com.mihaicrisan.busucluj.map.cluster.VehicleClusterEngine
 import com.mihaicrisan.busucluj.plus.PlusForced
+import com.mihaicrisan.busucluj.plus.PlusProduct
+import com.mihaicrisan.busucluj.plus.PlusPurchases
+import com.mihaicrisan.busucluj.plus.PlusStore
 import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,12 +30,21 @@ object DebugOverrides {
 }
 
 @Suppress("UNUSED_PARAMETER", "UnusedReceiverParameter")
-internal fun LazyListScope.developerSection(onOpenGallery: () -> Unit, onOpenWhatsNew: () -> Unit, onClose: () -> Unit) = Unit
+internal fun LazyListScope.developerSection(
+    onOpenGallery: () -> Unit,
+    onOpenWhatsNew: () -> Unit,
+    onOpenPlus: () -> Unit,
+    onClose: () -> Unit,
+) = Unit
 
 /** Busu+ follows the store and the shipping gift date. */
 object PlusDebug {
     val forced: StateFlow<PlusForced?> = MutableStateFlow(null)
     val giftEndsAt: StateFlow<Instant?> = MutableStateFlow(null)
+
+    fun placeholderProducts(): List<PlusProduct> = emptyList()
+
+    fun purchases(store: PlusStore): PlusPurchases = store
 }
 
 /** The shipping What's New look, untuned, and the real feed. */
@@ -54,6 +66,10 @@ internal fun WhatsNewDevPage(onBack: () -> Unit) = Unit
 @Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun StateGalleryPage(onBack: () -> Unit) = Unit
+
+@Suppress("UNUSED_PARAMETER")
+@Composable
+internal fun PlusDevPage(onBack: () -> Unit) = Unit
 
 /** The shipping engine, untuned. */
 @Composable

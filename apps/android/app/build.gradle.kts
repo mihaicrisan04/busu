@@ -93,16 +93,21 @@ android {
             applicationIdSuffix = ".dev"
             buildConfigField("String", "ENVIRONMENT", "\"development\"")
             buildConfigField("String", "CONVEX_URL", "\"https://api.dev.busu-cluj.app\"")
-            // RevenueCat public SDK key (goog_…); empty turns purchases off and
-            // Busu+ follows the gift alone (BUSU-56)
-            buildConfigField("String", "REVENUECAT_KEY", "\"\"")
+            // RevenueCat public SDK keys (BUSU-56): the Test Store here, the Play
+            // Store app in release; empty turns purchases off
+            buildConfigField("String", "REVENUECAT_KEY", "\"test_BxkKMzwDaCktikCtBhQOHnzbFBk\"")
             buildConfigField("double", "TRACES_SAMPLE_RATE", "1.0")
+            // busu-dev://plus, so links reach the dev app while the Play build is installed
+            buildConfigField("String", "DEEP_LINK_SCHEME", "\"busu-dev\"")
+            manifestPlaceholders["deepLinkScheme"] = "busu-dev"
         }
         release {
             buildConfigField("String", "ENVIRONMENT", "\"production\"")
             buildConfigField("String", "CONVEX_URL", "\"https://api.busu-cluj.app\"")
-            buildConfigField("String", "REVENUECAT_KEY", "\"\"")
+            buildConfigField("String", "REVENUECAT_KEY", "\"goog_NFzYzbGdwxDfRPXBCNGYWAJjyRN\"")
             buildConfigField("double", "TRACES_SAMPLE_RATE", "0.2")
+            buildConfigField("String", "DEEP_LINK_SCHEME", "\"busu\"")
+            manifestPlaceholders["deepLinkScheme"] = "busu"
             isMinifyEnabled = true
             // without keystore.properties the release artifacts come out unsigned
             signingConfig = signingConfigs.findByName("release")

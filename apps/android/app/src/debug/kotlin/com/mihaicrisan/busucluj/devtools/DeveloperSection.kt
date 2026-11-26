@@ -40,7 +40,7 @@ import com.mihaicrisan.busucluj.data.LiveStatus
 import com.mihaicrisan.busucluj.data.StateOverride
 import com.mihaicrisan.busucluj.design.BrandTone
 import com.mihaicrisan.busucluj.design.DS
-import com.mihaicrisan.busucluj.feature.settings.SettingsIcons
+import com.mihaicrisan.busucluj.design.SettingsIcons
 import com.mihaicrisan.busucluj.feature.settings.SettingsRow
 import com.mihaicrisan.busucluj.feature.settings.SwitchRow
 import com.mihaicrisan.busucluj.feature.settings.section
@@ -71,8 +71,13 @@ private val ForcedGates = listOf(
     AppGateOverride.MAINTENANCE to "Maintenance",
 )
 
-/** Pins the real screens in a loading, empty, night, offline or app gate state or the Friday green, and opens the gallery of every state and the What's New tools. */
-internal fun LazyListScope.developerSection(onOpenGallery: () -> Unit, onOpenWhatsNew: () -> Unit, onClose: () -> Unit) {
+/** Pins the real screens in a loading, empty, night, offline or app gate state or the Friday green, and opens the gallery of every state, the What's New tools and the Busu+ paywall tools. */
+internal fun LazyListScope.developerSection(
+    onOpenGallery: () -> Unit,
+    onOpenWhatsNew: () -> Unit,
+    onOpenPlus: () -> Unit,
+    onClose: () -> Unit,
+) {
     section(R.string.devtools_section) {
         row {
             SettingsRow(
@@ -88,6 +93,14 @@ internal fun LazyListScope.developerSection(onOpenGallery: () -> Unit, onOpenWha
                 title = "What’s New",
                 subtitle = "Show the sheet, replay the update rules and tune every knob.",
                 onClick = onOpenWhatsNew,
+            )
+        }
+        row {
+            SettingsRow(
+                icon = DevIcons.Lock,
+                title = "Busu+ paywall",
+                subtitle = "Open the paywall in any state, force access, move the gift's end.",
+                onClick = onOpenPlus,
             )
         }
         row {
@@ -150,7 +163,6 @@ internal fun LazyListScope.developerSection(onOpenGallery: () -> Unit, onOpenWha
                 update = { override, on -> override.copy(forceEmpty = on) },
             )
         }
-        plusDevRows()
         row { MapScaleSwitch() }
         row { SoloCutoffRow() }
         row {

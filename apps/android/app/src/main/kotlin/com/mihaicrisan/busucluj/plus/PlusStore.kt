@@ -10,6 +10,7 @@ import com.mihaicrisan.busucluj.BuildConfig
 import com.mihaicrisan.busucluj.devtools.PlusDebug
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
+import com.revenuecat.purchases.CacheFetchPolicy
 import com.revenuecat.purchases.CustomerInfo
 import com.revenuecat.purchases.EntitlementInfo
 import com.revenuecat.purchases.LogLevel
@@ -21,6 +22,7 @@ import com.revenuecat.purchases.PurchasesConfiguration
 import com.revenuecat.purchases.PurchasesErrorCode
 import com.revenuecat.purchases.PurchasesException
 import com.revenuecat.purchases.PurchasesTransactionException
+import com.revenuecat.purchases.awaitCustomerInfo
 import com.revenuecat.purchases.awaitOfferings
 import com.revenuecat.purchases.awaitPurchase
 import com.revenuecat.purchases.awaitRestore
@@ -40,23 +42,35 @@ import kotlinx.serialization.json.Json
 private val Context.plusStore by preferencesDataStore(name = "plus")
 private val ENTITLEMENT = stringPreferencesKey("entitlement")
 
-/** A Busu+ option as the paywall shows it, with the store's own price. */
-data class PlusProduct(val plan: PlusPlan, val displayPrice: String, val priceMicros: Long)
+/** A Busu+ option with the store's price; [PlusOffer] words it in the app's language. */
+data class PlusProduct(val plan: PlusPlan, val priceMicros: Long, val currencyCode: String)
+
+/** What the paywall needs from the store, so a debug build can pretend and a test can stand in. */
+interface PlusPurchases {
+    enum class PurchaseOutcome { PURCHASED, CANCELLED, PENDING, FAILED }
+
+    enum class RestoreOutcome { RESTORED, NOTHING_TO_RESTORE, FAILED }
+
+    /** Asks the store for its products again when the last try came back empty. */
+    suspend fun loadMissingProducts()
+
+    suspend fun purchase(activity: Activity, plan: PlusPlan): PurchaseOutcome
+
+    suspend fun restore(): RestoreOutcome
+}
 
 /**
  * Busu+ purchases through RevenueCat (BUSU-59). The only file that imports
  * RevenueCat, so swapping to Play Billing stays a one-file change. Without a
  * `REVENUECAT_KEY` the store stays off and access follows the gift alone.
  */
-class PlusStore(context: Context, private val scope: CoroutineScope) {
-    enum class PurchaseOutcome { PURCHASED, CANCELLED, PENDING, FAILED }
-
+class PlusStore(context: Context, private val scope: CoroutineScope) : PlusPurchases {
     private val app = context.applicationContext
     private val _entitlement = MutableStateFlow<PlusEntitlement?>(null)
     val entitlement: StateFlow<PlusEntitlement?> = _entitlement.asStateFlow()
     private val _products = MutableStateFlow<List<PlusProduct>>(emptyList())
     val products: StateFlow<List<PlusProduct>> = _products.asStateFlow()
-    private var packages: Map<PlusPlan, Package> = emptyMap()
+    @Volatile private var packages: Map<PlusPlan, Package> = emptyMap()
 
     /** RevenueCat is configured. */
     val isEnabled = BuildConfig.REVENUECAT_KEY.isNotBlank()
@@ -89,51 +103,72 @@ class PlusStore(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    suspend fun loadProducts() {
+    override suspend fun loadMissingProducts() {
+        if (_products.value.isEmpty()) loadProducts()
+    }
+
+    private suspend fun loadProducts() {
         if (!isEnabled) return
         val offering = runCatching { Purchases.sharedInstance.awaitOfferings().current }
             .onFailure { Log.w(TAG, "offerings failed", it) }
             .getOrNull() ?: return
         packages = offering.availablePackages.mapNotNull { pkg -> planOf(pkg)?.let { it to pkg } }.toMap()
         _products.value = PlusPlan.entries.mapNotNull { plan ->
-            packages[plan]?.let { PlusProduct(plan, it.product.price.formatted, it.product.price.amountMicros) }
+            packages[plan]?.product?.price?.let { PlusProduct(plan, it.amountMicros, it.currencyCode) }
         }
     }
 
-    suspend fun purchase(activity: Activity, plan: PlusPlan): PurchaseOutcome {
-        val pkg = packages[plan] ?: return PurchaseOutcome.FAILED
+    override suspend fun purchase(activity: Activity, plan: PlusPlan): PlusPurchases.PurchaseOutcome {
+        val pkg = packages[plan] ?: return PlusPurchases.PurchaseOutcome.FAILED
         val duringGift = access.value is PlusAccess.Gift
         Telemetry.track(AnalyticsEvent.PurchaseStarted(plan, duringGift))
         return try {
             apply(Purchases.sharedInstance.awaitPurchase(PurchaseParams.Builder(activity, pkg).build()).customerInfo)
             Telemetry.track(AnalyticsEvent.PurchaseCompleted(plan, duringGift))
-            PurchaseOutcome.PURCHASED
+            PlusPurchases.PurchaseOutcome.PURCHASED
         } catch (e: PurchasesTransactionException) {
             when {
                 e.userCancelled -> {
                     Telemetry.track(AnalyticsEvent.PurchaseCancelled(plan, duringGift))
-                    PurchaseOutcome.CANCELLED
+                    PlusPurchases.PurchaseOutcome.CANCELLED
                 }
-                e.code == PurchasesErrorCode.PaymentPendingError -> PurchaseOutcome.PENDING
+                e.code == PurchasesErrorCode.PaymentPendingError -> PlusPurchases.PurchaseOutcome.PENDING
                 else -> {
                     Telemetry.track(AnalyticsEvent.PurchaseFailed(plan, duringGift))
-                    PurchaseOutcome.FAILED
+                    PlusPurchases.PurchaseOutcome.FAILED
                 }
             }
         }
     }
 
-    /** True when the restore found Busu+. */
-    suspend fun restore(): Boolean {
-        if (!isEnabled) return false
+    override suspend fun restore(): PlusPurchases.RestoreOutcome {
+        if (!isEnabled) return PlusPurchases.RestoreOutcome.FAILED
         val info = try {
             Purchases.sharedInstance.awaitRestore()
         } catch (e: PurchasesException) {
             Log.w(TAG, "restore failed", e)
-            return false
+            return PlusPurchases.RestoreOutcome.FAILED
         }
         apply(info)
-        return (_entitlement.value != null).also { if (it) Telemetry.track(AnalyticsEvent.RestoreSucceeded) }
+        if (_entitlement.value == null) return PlusPurchases.RestoreOutcome.NOTHING_TO_RESTORE
+        Telemetry.track(AnalyticsEvent.RestoreSucceeded)
+        return PlusPurchases.RestoreOutcome.RESTORED
+    }
+
+    /**
+     * Access as the store reports it right now; null when the store can't be
+     * reached, so nothing is taken away on the saved copy alone.
+     */
+    suspend fun confirmedAccess(): PlusAccess? {
+        if (PlusDebug.forced.value != null || !isEnabled) return access.value
+        val info = try {
+            Purchases.sharedInstance.awaitCustomerInfo(CacheFetchPolicy.FETCH_CURRENT)
+        } catch (e: PurchasesException) {
+            Log.w(TAG, "customer info failed", e)
+            return null
+        }
+        apply(info)
+        return PlusAccess.of(_entitlement.value)
     }
 
     private fun apply(info: CustomerInfo) {

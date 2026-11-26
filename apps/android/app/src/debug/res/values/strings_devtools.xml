@@ -8,4 +8,6 @@
     <string name="devtools_whats_new_rows">Rows</string>
     <string name="devtools_whats_new_motion">Motion</string>
     <string name="devtools_whats_new_reset">Shipping defaults</string>
+    <string name="devtools_plus_paywall">Paywall</string>
+    <string name="devtools_plus_access">Access</string>
 </resources>

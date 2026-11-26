@@ -45,6 +45,7 @@ import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.PageDots
+import com.mihaicrisan.busucluj.design.SettingsIcons
 import com.mihaicrisan.busucluj.widget.BusuWidget
 import com.mihaicrisan.busucluj.widget.GlancePreview
 import com.mihaicrisan.busucluj.widget.WidgetTimetable

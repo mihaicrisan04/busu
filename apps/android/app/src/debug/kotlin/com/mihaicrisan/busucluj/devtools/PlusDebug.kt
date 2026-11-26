@@ -3,6 +3,25 @@ package com.mihaicrisan.busucluj.devtools
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.design.Busu
+import com.mihaicrisan.busucluj.feature.settings.BackButton
+import com.mihaicrisan.busucluj.feature.settings.section
+import android.app.Activity
+import androidx.activity.compose.LocalActivity
+import com.mihaicrisan.busucluj.plus.PaywallPhase
+import com.mihaicrisan.busucluj.plus.PaywallTrigger
+import com.mihaicrisan.busucluj.plus.PlusPaywallPresenter
+import com.mihaicrisan.busucluj.plus.PlusPlan
+import com.mihaicrisan.busucluj.plus.PlusProduct
+import com.mihaicrisan.busucluj.plus.PlusPurchases
+import com.mihaicrisan.busucluj.plus.PlusStore
+import kotlinx.coroutines.delay
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +75,105 @@ object PlusDebug {
         _giftEndsAt.value = value
         prefs?.edit { if (value != null) putLong(GIFT_ENDS_AT, value.toEpochMilli()) else remove(GIFT_ENDS_AT) }
     }
+
+    /** The mockup prices, shown while there's no RevenueCat key so the paywall can be laid out and tried. */
+    fun placeholderProducts(): List<PlusProduct> = listOf(
+        PlusProduct(PlusPlan.MONTHLY, 9_990_000, "RON"),
+        PlusProduct(PlusPlan.YEARLY, 49_990_000, "RON"),
+        PlusProduct(PlusPlan.LIFETIME, 249_990_000, "RON"),
+    )
+
+    /** The store with a RevenueCat key; without one Continue pretends to buy and forces that access. */
+    fun purchases(store: PlusStore): PlusPurchases = if (store.isEnabled) store else PretendPurchases()
+}
+
+/** Stands in for the store: [buys] forces the bought plan's access, otherwise the purchase backs out like a cancel. */
+private class PretendPurchases(private val millis: Long = 1_500, private val buys: Boolean = true) : PlusPurchases {
+    override suspend fun loadMissingProducts() = Unit
+
+    override suspend fun purchase(activity: Activity, plan: PlusPlan): PlusPurchases.PurchaseOutcome {
+        delay(millis)
+        if (!buys) return PlusPurchases.PurchaseOutcome.CANCELLED
+        PlusDebug.force(
+            when (plan) {
+                PlusPlan.MONTHLY -> PlusForced.MONTHLY
+                PlusPlan.YEARLY -> PlusForced.YEARLY
+                PlusPlan.LIFETIME -> PlusForced.LIFETIME
+            },
+        )
+        return PlusPurchases.PurchaseOutcome.PURCHASED
+    }
+
+    /** Finds the forced access when it's a bought one. */
+    override suspend fun restore(): PlusPurchases.RestoreOutcome =
+        if (PlusDebug.forced.value?.access()?.hasPurchase == true) {
+            PlusPurchases.RestoreOutcome.RESTORED
+        } else {
+            PlusPurchases.RestoreOutcome.NOTHING_TO_RESTORE
+        }
+}
+
+/** A paywall state Settings → Developer opens the screen straight into. */
+private enum class PaywallPreset(val label: String) {
+    FREE("Default (no gift)"),
+    GIFT("During the gift"),
+    PURCHASING("Purchasing (3 s, then back)"),
+    THANKS_YEARLY("Thank-you, yearly"),
+    THANKS_LIFETIME("Thank-you, Lifetime"),
+    ;
+
+    fun present(paywall: PlusPaywallPresenter, activity: Activity?) {
+        val trigger = PaywallTrigger.SETTINGS
+        when (this) {
+            FREE -> paywall.present(trigger, giftEnd = { null })
+            GIFT -> paywall.present(trigger, giftEnd = { Plus.giftEndsAt })
+            PURCHASING -> activity?.let {
+                paywall.present(trigger, purchases = PretendPurchases(millis = 3_000, buys = false))?.purchase(it, PlusPlan.YEARLY)
+            }
+            THANKS_YEARLY -> paywall.present(trigger, phase = PaywallPhase.Thanks(PlusPlan.YEARLY))
+            THANKS_LIFETIME -> paywall.present(trigger, phase = PaywallPhase.Thanks(PlusPlan.LIFETIME))
+        }
+    }
+}
+
+/**
+ * Settings → Developer → Busu+ paywall: the paywall in any state, what the
+ * store knows, a forced access state and the gift end. Twin of iOS `PlusDevView`.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PlusDevPage(onBack: () -> Unit) {
+    val paywall = (LocalContext.current.applicationContext as BusuApplication).graph.paywall
+    val activity = LocalActivity.current
+    Scaffold(
+        containerColor = Busu.colors.screen,
+        topBar = {
+            TopAppBar(
+                title = { Text("Busu+ paywall") },
+                navigationIcon = { BackButton(onBack) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Busu.colors.screen),
+            )
+        },
+    ) { padding ->
+        LazyColumn(contentPadding = padding) {
+            section(
+                R.string.devtools_plus_paywall,
+                footer = {
+                    Text(
+                        "No RevenueCat key: Continue pretends to buy and forces that access, and Restore finds a forced " +
+                            "purchase. Force Busu+ access → Off undoes it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            ) {
+                PaywallPreset.entries.forEach { preset ->
+                    row { SettingsRow(icon = DevIcons.Lock, title = preset.label, onClick = { preset.present(paywall, activity) }) }
+                }
+            }
+            section(R.string.devtools_plus_access) { plusDevRows() }
+        }
+    }
 }
 
 private val GiftEnds = listOf<Pair<String, () -> Instant?>>(
@@ -66,8 +184,7 @@ private val GiftEnds = listOf<Pair<String, () -> Instant?>>(
 
 private val dateTime = DateTimeFormatter.ofPattern("d MMM yyyy HH:mm").withZone(ZoneId.systemDefault())
 
-/** Settings → Developer: what the store knows, a forced access state and the gift end. */
-internal fun SettingsGroup.plusDevRows() {
+private fun SettingsGroup.plusDevRows() {
     row { PlusStateRow() }
     row {
         val forced by PlusDebug.forced.collectAsStateWithLifecycle()
@@ -99,7 +216,7 @@ private fun PlusStateRow() {
     SettingsRow(
         icon = DevIcons.Lock,
         title = "Busu+: ${describe(access)}",
-        subtitle = listOf(revenueCat, products.joinToString { "${it.plan.value} ${it.displayPrice}" })
+        subtitle = listOf(revenueCat, products.joinToString { "${it.plan.value} ${it.priceMicros / 1_000_000.0} ${it.currencyCode}" })
             .filter { it.isNotBlank() }
             .joinToString("\n"),
     )

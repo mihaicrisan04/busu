@@ -82,10 +82,15 @@ import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuIcon
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.SettingsIcons
+import com.mihaicrisan.busucluj.design.openUrl
+import com.mihaicrisan.busucluj.devtools.PlusDevPage
 import com.mihaicrisan.busucluj.devtools.StateGalleryPage
 import com.mihaicrisan.busucluj.devtools.WhatsNewDevPage
 import com.mihaicrisan.busucluj.devtools.developerSection
+import com.mihaicrisan.busucluj.feature.plus.PlusSettingsRow
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewContent
+import com.mihaicrisan.busucluj.plus.AppIcon
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewIcons
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewSheet
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
@@ -94,7 +99,7 @@ import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private enum class SettingsPage { Root, Widgets, VinereaVerde, StateGallery, WhatsNew }
+private enum class SettingsPage { Root, Widgets, VinereaVerde, AppIcon, StateGallery, WhatsNew, PlusTools }
 
 /**
  * The settings destination — a plain list under a collapsing large title, with
@@ -110,6 +115,10 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     onNotificationToggle: (Boolean) -> Unit = {},
     settings: UserSettings = rememberUserSettings(),
+    plusStatus: String? = null,
+    onOpenPlus: () -> Unit = {},
+    appIcon: AppIcon = AppIcon.STANDARD,
+    appIconPage: @Composable (onBack: () -> Unit) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -201,6 +210,10 @@ fun SettingsScreen(
         onReplayOnboarding = onReplayOnboarding,
         onClose = onClose,
         modifier = modifier,
+        plusStatus = plusStatus,
+        onOpenPlus = onOpenPlus,
+        appIcon = appIcon,
+        appIconPage = appIconPage,
     )
 }
 
@@ -226,6 +239,10 @@ private fun SettingsContent(
     onReplayOnboarding: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    plusStatus: String? = null,
+    onOpenPlus: () -> Unit = {},
+    appIcon: AppIcon = AppIcon.STANDARD,
+    appIconPage: @Composable (onBack: () -> Unit) -> Unit = {},
 ) {
     var page by rememberSaveable { mutableStateOf(SettingsPage.Root) }
     BackHandler(enabled = page != SettingsPage.Root) { page = SettingsPage.Root }
@@ -248,6 +265,10 @@ private fun SettingsContent(
                 stationOnLockScreen = stationOnLockScreen,
                 stationLinesOnMap = stationLinesOnMap,
                 shareUsageData = shareUsageData,
+                plusStatus = plusStatus,
+                onOpenPlus = onOpenPlus,
+                appIcon = appIcon,
+                onOpenAppIcon = { page = SettingsPage.AppIcon },
                 onAppearanceChange = onAppearanceChange,
                 onDetailedMarkersChange = onDetailedMarkersChange,
                 onShowBuyTicketsChange = onShowBuyTicketsChange,
@@ -258,6 +279,7 @@ private fun SettingsContent(
                 onOpenVinereaVerde = { page = SettingsPage.VinereaVerde },
                 onOpenStateGallery = { page = SettingsPage.StateGallery },
                 onOpenWhatsNewTools = { page = SettingsPage.WhatsNew },
+                onOpenPlusTools = { page = SettingsPage.PlusTools },
                 onReplayOnboarding = onReplayOnboarding,
                 onClose = onClose,
             )
@@ -273,9 +295,13 @@ private fun SettingsContent(
                 onBack = { page = SettingsPage.Root },
             )
 
+            SettingsPage.AppIcon -> appIconPage { page = SettingsPage.Root }
+
             SettingsPage.StateGallery -> StateGalleryPage(onBack = { page = SettingsPage.Root })
 
             SettingsPage.WhatsNew -> WhatsNewDevPage(onBack = { page = SettingsPage.Root })
+
+            SettingsPage.PlusTools -> PlusDevPage(onBack = { page = SettingsPage.Root })
         }
     }
 }
@@ -289,6 +315,10 @@ private fun RootPage(
     stationOnLockScreen: Boolean,
     stationLinesOnMap: Boolean,
     shareUsageData: Boolean,
+    plusStatus: String?,
+    onOpenPlus: () -> Unit,
+    appIcon: AppIcon,
+    onOpenAppIcon: () -> Unit,
     onAppearanceChange: (Appearance) -> Unit,
     onDetailedMarkersChange: (Boolean) -> Unit,
     onShowBuyTicketsChange: (Boolean) -> Unit,
@@ -299,6 +329,7 @@ private fun RootPage(
     onOpenVinereaVerde: () -> Unit,
     onOpenStateGallery: () -> Unit,
     onOpenWhatsNewTools: () -> Unit,
+    onOpenPlusTools: () -> Unit,
     onReplayOnboarding: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -325,6 +356,10 @@ private fun RootPage(
         },
     ) { padding ->
         LazyColumn(contentPadding = padding) {
+            if (plusStatus != null) {
+                item(key = "plus") { PlusSettingsRow(plusStatus, onOpenPlus, Modifier.padding(top = DS.Space.s)) }
+            }
+
             section(R.string.settings_section_map) {
                 row {
                     SwitchRow(
@@ -383,6 +418,14 @@ private fun RootPage(
 
             section(R.string.settings_section_appearance) {
                 row { ThemeRow(selected = appearance, onSelect = onAppearanceChange) }
+                row {
+                    SettingsRow(
+                        icon = SettingsIcons.AppIcon,
+                        title = stringResource(R.string.settings_app_icon),
+                        value = stringResource(appIcon.nameRes),
+                        onClick = onOpenAppIcon,
+                    )
+                }
                 row { LanguageRow() }
             }
 
@@ -505,7 +548,12 @@ private fun RootPage(
                 }
             }
 
-            developerSection(onOpenGallery = onOpenStateGallery, onOpenWhatsNew = onOpenWhatsNewTools, onClose = onClose)
+            developerSection(
+                onOpenGallery = onOpenStateGallery,
+                onOpenWhatsNew = onOpenWhatsNewTools,
+                onOpenPlus = onOpenPlusTools,
+                onClose = onClose,
+            )
 
             // one quiet line and the app icon to sign off the page
             item(key = "signature") {
@@ -873,10 +921,6 @@ private fun Footnote(text: String, modifier: Modifier = Modifier) {
 }
 
 private fun appVersion() = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-
-private fun Context.openUrl(url: String) {
-    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-}
 
 /** False when no mail app takes the `mailto:` intent. */
 private fun Context.sendFeedback(): Boolean {
