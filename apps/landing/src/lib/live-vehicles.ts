@@ -1,11 +1,12 @@
 // Browser-side: a line's vehicles out of /live.json, the city-wide snapshot
 // the backend serves through the CDN (packages/backend/convex/live.ts), placed
-// on the route map's frame.
+// on the route map's frame. A vehicle without a trip has no direction and is
+// left out (BUSU-129).
 import { MAP_HEIGHT, MAP_WIDTH, type MapFrame, projector } from "./route-map";
 
 export interface VehicleDot {
   label: string;
-  tripId: string | null;
+  tripId: string;
   x: number;
   y: number;
 }
@@ -33,6 +34,7 @@ export function lineDots(
     if (
       route !== routeId ||
       typeof label !== "string" ||
+      typeof tripId !== "string" ||
       typeof lat !== "number" ||
       typeof lon !== "number"
     ) {
@@ -47,8 +49,6 @@ export function lineDots(
     ) {
       return [];
     }
-    return [
-      { label, tripId: typeof tripId === "string" ? tripId : null, x, y },
-    ];
+    return [{ label, tripId, x, y }];
   });
 }

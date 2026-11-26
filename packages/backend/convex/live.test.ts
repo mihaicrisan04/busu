@@ -1,4 +1,6 @@
 /// <reference types="vite/client" />
+
+import rateLimiter from "@convex-dev/rate-limiter/test";
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { liveSnapshot } from "./live";
@@ -24,10 +26,12 @@ describe("liveSnapshot", () => {
     });
   });
 
-  test("a vehicle without a trip keeps its route; one without a label is left out", () => {
-    expect(liveSnapshot([{ ...fix, label: "12" }, fix]).vehicles).toEqual([
-      { label: "12", routeId: 82, tripId: null, lat: 46.77012, lon: 23.58999 },
-    ]);
+  test("a vehicle without a trip or without a label is left out", () => {
+    const vehicles = [
+      { ...fix, label: "12" },
+      { ...fix, tripId: "82_0" },
+    ];
+    expect(liveSnapshot(vehicles).vehicles).toEqual([]);
   });
 });
 
@@ -42,6 +46,7 @@ describe("GET /live.json", () => {
 
   test("serves the vehicles on the map, lets the CDN keep them for a few seconds and wakes nothing", async () => {
     const t = convexTest(schema, modules);
+    rateLimiter.register(t);
     await t.run(async (ctx) => {
       await ctx.db.insert("routes", {
         routeId: 82,
@@ -77,5 +82,43 @@ describe("GET /live.json", () => {
       ctx.db.query("clientActivity").collect(),
     );
     expect(activity).toEqual([]);
+  });
+
+  test("turns a query string away, since each one would be a new CDN entry", async () => {
+    const t = convexTest(schema, modules);
+    rateLimiter.register(t);
+
+    const response = await t.fetch("/live.json?x=1");
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get("CDN-Cache-Control")).toBeNull();
+  });
+
+  test("a caller going around the CDN is asked to wait", async () => {
+    const t = convexTest(schema, modules);
+    rateLimiter.register(t);
+    const ask = () =>
+      t.fetch("/live.json", { headers: { "x-forwarded-for": "203.0.113.7" } });
+
+    for (let i = 0; i < 15; i++) expect((await ask()).status).toBe(200);
+    const refused = await ask();
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("Retry-After")).toBe("2");
+  });
+
+  test("a caller over its limit takes nothing from everyone else", async () => {
+    const t = convexTest(schema, modules);
+    rateLimiter.register(t);
+    const ask = (client: string) =>
+      t.fetch("/live.json", { headers: { "x-forwarded-for": client } });
+
+    // the global bucket holds 60: one caller hammering must not empty it
+    for (let i = 0; i < 100; i++) await ask("203.0.113.7");
+
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 15; j++) {
+        expect((await ask(`198.51.100.${i}`)).status).toBe(200);
+      }
+    }
   });
 });
