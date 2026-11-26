@@ -67,3 +67,24 @@ struct StationWatchBoard: View {
         )
     }
 }
+
+/// A Live Activity that ended when Busu+ did: the bus or station in the corner,
+/// the sad lock, one line. A tap opens Busu+ on its Lock Screen page.
+struct LockedActivity: View {
+    let title: String
+
+    var body: some View {
+        LockedBoard(title: title, message: .liveLocked, size: .activity)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
+    }
+
+    static let url = PlusLink.url(page: .lockScreen, trigger: .liveActivity)
+}
+
+extension FollowAttributes {
+    /// "25 · Bucium"
+    var lockedTitle: String {
+        "\(line) · \(headsign)"
+    }
+}

@@ -5,16 +5,24 @@ import WidgetKit
 /// A watched station on the lock screen and in the Dynamic Island: its next
 /// three lines, live minutes counting down on their own, timetable passes as
 /// clock times. Once stale it says when it was last updated and shows clock
-/// times only.
+/// times only. Locked once Busu+ ends (`LockableContent`).
 struct StationWatchLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: StationWatchAttributes.self) { context in
-            StationWatchBoard(attributes: context.attributes, state: context.state, isStale: context.isStale)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 16)
-                .widgetURL(StationLink.url(stopId: context.attributes.stopId))
+            if context.state.showsLocked(isStale: context.isStale) {
+                LockedActivity(title: context.attributes.stopName)
+                    .widgetURL(LockedActivity.url)
+            } else {
+                StationWatchBoard(attributes: context.attributes, state: context.state, isStale: context.isStale)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                    .widgetURL(StationLink.url(stopId: context.attributes.stopId))
+            }
         } dynamicIsland: { context in
-            DynamicIsland {
+            if context.state.showsLocked(isStale: context.isStale) {
+                return DynamicIsland.locked(title: context.attributes.stopName)
+            }
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {
                     StationWatchBoard(
                         attributes: context.attributes,

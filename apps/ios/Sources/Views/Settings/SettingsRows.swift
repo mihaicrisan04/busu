@@ -8,6 +8,8 @@ struct SettingsRowLabel: View {
     let title: LocalizedStringKey
     var subtitle: LocalizedStringKey?
     var tint: Color = .primary
+    /// A Busu+ chip after the title: the setting needs Busu+ (BUSU-122).
+    var needsPlus = false
 
     var body: some View {
         HStack(spacing: DS.Space.m) {
@@ -15,7 +17,12 @@ struct SettingsRowLabel: View {
                 .font(.title3.weight(.medium))
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                HStack(spacing: DS.Space.s) {
+                    Text(title)
+                    if needsPlus {
+                        PlusBadge(text: Text(verbatim: "Busu+"))
+                    }
+                }
                 if let subtitle {
                     Text(subtitle)
                         .font(.footnote)
@@ -45,8 +52,6 @@ struct PlusSettingsRow: View {
 
     var body: some View {
         HStack(spacing: DS.Space.l) {
-            PlusBadge(text: Text(verbatim: "PLUS"))
-                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 PlusLockup(size: 22)
                 Text(status)

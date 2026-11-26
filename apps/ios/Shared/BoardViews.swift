@@ -34,6 +34,15 @@ struct BoardView: View {
             BoardMessage(title: "Open Busu", detail: "Open the app once to load the timetables.", family: family)
         case .chooseLine:
             BoardMessage(title: "Choose a line", detail: "Touch and hold the widget, then Edit Widget.", family: family)
+        case let .locked(setup):
+            switch family {
+            case .accessoryCircular: LockedCircularBoard(line: setup.lines.first ?? "")
+            case .accessoryRectangular: LockedRectangularBoard(title: setup.shortTitle)
+            case .accessoryInline: LockedInlineBoard(line: setup.lines.first ?? "")
+            case .systemSmall: LockedBoard(title: setup.title, message: .widgetsLocked, size: .small)
+            case .systemLarge: LockedBoard(title: setup.title, message: .widgetsLocked, size: .large)
+            default: LockedBoard(title: setup.title, message: .widgetsLocked, size: .medium)
+            }
         }
     }
 }

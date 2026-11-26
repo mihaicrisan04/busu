@@ -154,12 +154,27 @@ struct SettingsView: View {
         }
     }
 
+    /// Off without Busu+ after the gift, and switching it on opens the paywall.
+    private var opensOnLockScreen: Binding<Bool> {
+        let live = LiveActivityController.shared
+        return Binding {
+            opensStationsOnLockScreen && !live.isLocked
+        } set: { on in
+            if on, live.isLocked {
+                PlusPaywallPresenter.present(.liveActivity, slide: .lockScreen)
+            } else {
+                opensStationsOnLockScreen = on
+            }
+        }
+    }
+
     private var stationPageSection: some View {
         Section {
-            Toggle(isOn: $opensStationsOnLockScreen) {
-                rowLabel(
-                    "platter.filled.bottom.iphone", "Lock Screen",
-                    "Opening a station puts its next buses on the Lock Screen for 30 minutes."
+            Toggle(isOn: opensOnLockScreen) {
+                SettingsRowLabel(
+                    icon: "platter.filled.bottom.iphone", title: "Lock Screen",
+                    subtitle: "Opening a station puts its next buses on the Lock Screen for 30 minutes.",
+                    needsPlus: LiveActivityController.shared.isLocked
                 )
             }
             .tint(Color.brandAccent)

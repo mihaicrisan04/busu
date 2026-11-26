@@ -3,14 +3,23 @@ import SwiftUI
 import WidgetKit
 
 /// A followed bus on the lock screen and in the Dynamic Island: the line, where
-/// it's headed and the minutes until it reaches the station.
+/// it's headed and the minutes until it reaches the station. Locked once
+/// Busu+ ends (`LockableContent`).
 struct FollowLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FollowAttributes.self) { context in
-            FollowLockScreen(attributes: context.attributes, state: context.state, isStale: context.isStale)
-                .widgetURL(StationLink.url(stopId: context.attributes.stopId))
+            if context.state.showsLocked(isStale: context.isStale) {
+                LockedActivity(title: context.attributes.lockedTitle)
+                    .widgetURL(LockedActivity.url)
+            } else {
+                FollowLockScreen(attributes: context.attributes, state: context.state, isStale: context.isStale)
+                    .widgetURL(StationLink.url(stopId: context.attributes.stopId))
+            }
         } dynamicIsland: { context in
-            DynamicIsland {
+            if context.state.showsLocked(isStale: context.isStale) {
+                return DynamicIsland.locked(title: context.attributes.lockedTitle)
+            }
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     LineNumberText(following: context.attributes, size: 34)
                         .padding(.leading, 4)

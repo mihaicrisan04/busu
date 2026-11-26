@@ -9,6 +9,8 @@ enum PaywallTrigger: String, Codable, CaseIterable {
     case periodic
     case settings
     case widget
+    /// following a bus or watching a station without Busu+, or an ended one tapped
+    case liveActivity = "live"
     case cosmetic
     /// `busu://plus`
     case deepLink = "deep_link"
@@ -79,7 +81,7 @@ struct PaywallScheduler {
         case .giftEnding: history.giftEndingShownAt = now
         case .giftEnded: history.giftEndedShownAt = now
         case .periodic: history.periodicShownAt.append(now)
-        case .settings, .widget, .cosmetic, .deepLink: return
+        case .settings, .widget, .liveActivity, .cosmetic, .deepLink: return
         }
         // the gift sheets stand in for the launch one
         if history.launchShownAt == nil {

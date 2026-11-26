@@ -18,17 +18,34 @@ enum PlusPaywallPresenter {
 
     /// `busu://plus` (`busu-dev://plus` on dev builds).
     static func handles(_ url: URL) -> Bool {
-        url.scheme == StationLink.scheme && url.host() == "plus"
+        url.scheme == StationLink.scheme && url.host() == PlusLink.host
     }
 
-    /// `plan` is the card it opens on: Lifetime for the gold icon.
-    static func present(_ trigger: PaywallTrigger, preset: PaywallPreset? = nil, plan: PlusPlan = .yearly) {
-        guard isAvailable, let top = topViewController, !(top is PaywallHostingController) else { return }
-        let model = PlusPaywallModel(trigger: trigger, preset: preset, openingPlan: plan)
+    /// Opens on the link's page; a locked widget's tap is counted once it's up.
+    static func open(_ url: URL) {
+        let slide: PlusHeroSlide = PlusLink.page(in: url) == .lockScreen ? .lockScreen : .widgets
+        let trigger = PlusLink.trigger(in: url) ?? .deepLink
+        if present(trigger, slide: slide), trigger == .widget {
+            Telemetry.track(.lockedWidgetTapped)
+        }
+    }
+
+    /// `plan` is the card it opens on: Lifetime for the gold icon. `slide` is
+    /// the hero's first page. False when it couldn't open.
+    @discardableResult
+    static func present(
+        _ trigger: PaywallTrigger,
+        preset: PaywallPreset? = nil,
+        plan: PlusPlan = .yearly,
+        slide: PlusHeroSlide = .widgets
+    ) -> Bool {
+        guard isAvailable, let top = topViewController, !(top is PaywallHostingController) else { return false }
+        let model = PlusPaywallModel(trigger: trigger, preset: preset, openingPlan: plan, openingSlide: slide)
         let controller = PaywallHostingController(model: model)
         let appearance = UserDefaults.standard.string(forKey: "appearance").flatMap(AppAppearance.init(rawValue:))
         controller.overrideUserInterfaceStyle = (appearance ?? .system).userInterfaceStyle
         top.present(controller, animated: true)
+        return true
     }
 
     private static var topViewController: UIViewController? {

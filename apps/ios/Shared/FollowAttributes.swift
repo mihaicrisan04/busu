@@ -19,6 +19,21 @@ struct UnixTime: Codable, Hashable {
     }
 }
 
+/// A Live Activity's content that can end locked behind Busu+ (BUSU-122).
+protocol LockableContent: Codable, Hashable {
+    /// Set on the last content when Busu+ ran out while it was live.
+    var locked: Bool { get set }
+}
+
+extension LockableContent {
+    /// Ended locked by the app, or gone stale after the gift with nothing
+    /// bought: the backend stops updating it then, and the app may not be
+    /// running to end it. A purchase that only looks lapsed may be renewing.
+    func showsLocked(isStale: Bool, gate: PlusGate = .saved, at date: Date = .now) -> Bool {
+        locked || (isStale && gate.isSurelyLocked(at: date))
+    }
+}
+
 /// One bus followed to one station: the Live Activity the app starts and the
 /// widget extension draws. The backend pushes the same `ContentState` JSON.
 struct FollowAttributes: ActivityAttributes {
@@ -31,10 +46,11 @@ struct FollowAttributes: ActivityAttributes {
     let vehicleId: String
     let startedAt: Date
 
-    struct ContentState: Codable, Hashable {
+    struct ContentState: LockableContent {
         let arrivesAt: UnixTime
         let atStation: Bool
         let updatedAt: UnixTime
+        @FalseIfMissing var locked: Bool = false
 
         /// Whole minutes left, rounded like the app's arrival list.
         func minutes(at date: Date) -> Int {
@@ -73,7 +89,7 @@ struct StationWatchAttributes: ActivityAttributes {
     let tone: BrandTone
     let startedAt: Date
 
-    struct ContentState: Codable, Hashable {
+    struct ContentState: LockableContent {
         struct Row: Codable, Hashable {
             let line: String
             let routeType: Int
@@ -95,6 +111,7 @@ struct StationWatchAttributes: ActivityAttributes {
 
         let rows: [Row]
         let updatedAt: UnixTime
+        @FalseIfMissing var locked: Bool = false
 
         var staleDate: Date {
             Freshness.activityStaleDate(updatedAt: updatedAt.date)

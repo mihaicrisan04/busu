@@ -23,13 +23,21 @@ struct StationEntry: TimelineEntry {
     let rows: [StationCountdown.Row]
     /// The last successful live fetch.
     let updatedAt: Date?
+    /// Busu+ only, after the gift (BUSU-122).
+    var isLocked = false
+
+    static func locked(_ station: StationEntity, at date: Date) -> StationEntry {
+        StationEntry(date: date, station: station, rows: [], updatedAt: nil, isLocked: true)
+    }
 }
 
 /// Fetches the station's arrivals on every reload and redraws once a minute, so
 /// live minutes age into estimated clock times and then into the timetable
-/// without waiting on WidgetKit's reload budget.
+/// without waiting on WidgetKit's reload budget. Locked, it fetches nothing.
 struct StationProvider: AppIntentTimelineProvider {
     private static let reload: TimeInterval = 5 * 60
+    /// A purchase reloads every timeline, so a locked one hardly needs to.
+    private static let lockedReload: TimeInterval = 6 * 60 * 60
     /// The backend fetches live vehicles only while some client is active: one
     /// sync tick (20 s) after waking it, the first fresh list is in.
     private static let syncTick: Duration = .seconds(21)
@@ -57,7 +65,7 @@ struct StationProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: StationWidgetIntent, in context: Context) async -> StationEntry {
-        if context.isPreview, configuration.station == nil {
+        if context.isPreview, configuration.station == nil || PlusGate.saved.isLocked(at: Date()) {
             return placeholder(in: context)
         }
         return await timeline(for: configuration, in: context).entries[0]
@@ -67,14 +75,23 @@ struct StationProvider: AppIntentTimelineProvider {
         guard let station = configuration.station else {
             return Timeline(entries: [StationEntry(date: Date(), station: nil, rows: [], updatedAt: nil)], policy: .never)
         }
+        let gate = await PlusGate.current()
+        guard !gate.isLocked(at: Date()) else {
+            return Timeline(
+                entries: [.locked(station, at: Date())], policy: .after(Date().addingTimeInterval(Self.lockedReload))
+            )
+        }
         let snapshot = await refreshed(StationSnapshotStore.load(stopId: station.id), stopId: station.id)
         StationSnapshotStore.save(snapshot, stopId: station.id)
         let now = Date()
         let starred = Set(WidgetTimetableStore.favorites)
-        let entries = StationCountdown.entryDates(from: now).map {
-            StationEntry(
-                date: $0, station: station, rows: snapshot.rows(at: $0, starred: starred), updatedAt: snapshot.fetchedAt
-            )
+        let entries = gate.entryDates(StationCountdown.entryDates(from: now)).map { date in
+            gate.isLocked(at: date)
+                ? .locked(station, at: date)
+                : StationEntry(
+                    date: date, station: station, rows: snapshot.rows(at: date, starred: starred),
+                    updatedAt: snapshot.fetchedAt
+                )
         }
         return Timeline(entries: entries, policy: .after(now.addingTimeInterval(Self.reload)))
     }
@@ -139,12 +156,18 @@ struct StationWidgetView: View {
     var body: some View {
         content
             .containerBackground(.background, for: .widget)
-            .widgetURL(entry.station.map { StationLink.url(stopId: $0.id) })
+            .widgetURL(
+                entry.isLocked
+                    ? PlusLink.url(page: .widgets, trigger: .widget)
+                    : entry.station.map { StationLink.url(stopId: $0.id) }
+            )
     }
 
     @ViewBuilder
     private var content: some View {
-        if let station = entry.station {
+        if let station = entry.station, entry.isLocked {
+            LockedBoard(title: station.name, message: .widgetsLocked, size: family == .systemLarge ? .large : .medium)
+        } else if let station = entry.station {
             if family == .systemLarge {
                 StationRowsBoard(
                     name: station.name, rows: entry.rows, updatedAt: entry.updatedAt, slots: StationSnapshot.rowLimit

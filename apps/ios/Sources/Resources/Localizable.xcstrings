@@ -1868,6 +1868,28 @@
     "Solo cut-off" : {
       "shouldTranslate" : false
     },
+    "Sorry, live tracking is a Busu+ thing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scuze, urmărirea live e în Busu+"
+          }
+        }
+      }
+    },
+    "Sorry, widgets are a Busu+ thing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scuze, widgeturile sunt în Busu+"
+          }
+        }
+      }
+    },
     "State gallery" : {
       "shouldTranslate" : false
     },

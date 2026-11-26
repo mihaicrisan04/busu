@@ -107,15 +107,23 @@ final class PlusPaywallModel {
     let trigger: PaywallTrigger
     /// The plan card the paywall opens on.
     let openingPlan: PlusPlan
+    /// The hero page it opens on.
+    let openingSlide: PlusHeroSlide
     private(set) var phase: PaywallPhase = .plans
     var notice: Notice?
     private let store = PlusStore.shared
     private let preset: PaywallPreset?
     private let shownAt = Date.now
 
-    init(trigger: PaywallTrigger, preset: PaywallPreset? = nil, openingPlan: PlusPlan = .yearly) {
+    init(
+        trigger: PaywallTrigger,
+        preset: PaywallPreset? = nil,
+        openingPlan: PlusPlan = .yearly,
+        openingSlide: PlusHeroSlide = .widgets
+    ) {
         self.trigger = trigger
         self.openingPlan = openingPlan
+        self.openingSlide = openingSlide
         self.preset = preset
         switch preset {
         case .purchasing: phase = .purchasing(.yearly)

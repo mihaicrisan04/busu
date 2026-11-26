@@ -69,7 +69,7 @@
                     Text(verbatim: "Force access")
                 }
             } footer: {
-                Text(verbatim: "Everything that reads PlusStore.access sees this state.")
+                Text(verbatim: "Everything that reads PlusStore.access sees this state, the widgets and Live Activities too.")
             }
         }
 
@@ -107,6 +107,7 @@
         private func setGiftEnd(_ date: Date?) {
             PlusDebugOverride.giftEndsAt = date
             giftEndsAt = Plus.giftEndsAt
+            store.giftEndMoved()
         }
 
         private func value(_ label: String, _ value: String) -> some View {

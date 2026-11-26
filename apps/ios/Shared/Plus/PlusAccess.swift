@@ -20,10 +20,20 @@ enum Plus {
 
     /// The RevenueCat entitlement every product unlocks.
     static let entitlementID = "plus"
+
+    /// The App Group's defaults, so the app and its widgets read the same Busu+ state.
+    static let defaults: UserDefaults? = (Bundle.main.object(forInfoDictionaryKey: "BusuAppGroup") as? String)
+        .flatMap { $0.isEmpty ? nil : UserDefaults(suiteName: $0) }
 }
 
 enum PlusPlan: String, Codable, CaseIterable {
     case monthly, yearly, lifetime
+
+    /// The plan a store product sells: `com.mihaicrisan.busucluj.yearly` is yearly.
+    init?(productID: String) {
+        guard let plan = Self.allCases.first(where: { productID.hasSuffix($0.rawValue) }) else { return nil }
+        self = plan
+    }
 }
 
 /// What the store says someone bought, without any store SDK types.
@@ -33,6 +43,11 @@ struct PlusEntitlement: Codable, Equatable {
     var expiresAt: Date?
     var willRenew: Bool
     var billingIssue: Bool
+
+    /// Not run out at `date`; lifetime never does.
+    func isActive(at date: Date) -> Bool {
+        expiresAt.map { $0 > date } ?? true
+    }
 }
 
 /// Who has Busu+ right now. Pure: the app, the widgets and the tests compute it
@@ -48,7 +63,7 @@ enum PlusAccess: Equatable {
         switch entitlement {
         case let entitlement? where entitlement.plan == .lifetime:
             self = .lifetime
-        case let entitlement? where entitlement.expiresAt.map { $0 > now } ?? true:
+        case let entitlement? where entitlement.isActive(at: now):
             self = .subscribed(
                 plan: entitlement.plan,
                 until: entitlement.expiresAt,
@@ -73,6 +88,15 @@ enum PlusAccess: Equatable {
         }
     }
 
+    /// The next moment access changes by itself after `now`: the gift ending
+    /// or a subscription running out. Nil when nothing is due to change.
+    static func nextChange(entitlement: PlusEntitlement?, after now: Date, giftEndsAt: Date = Plus.giftEndsAt) -> Date? {
+        let access = { PlusAccess(entitlement: entitlement, now: $0, giftEndsAt: giftEndsAt) }
+        let current = access(now)
+        return [giftEndsAt, entitlement?.expiresAt].compactMap(\.self).filter { $0 > now }.sorted()
+            .first { access($0) != current }
+    }
+
     /// The `plus_access` analytics value: free, gift, monthly, yearly or lifetime.
     var analyticsValue: String {
         switch self {
@@ -89,20 +113,15 @@ enum PlusAccess: Equatable {
 enum PlusMirror {
     private static let key = "plus.entitlement"
 
-    private static var defaults: UserDefaults? {
-        (Bundle.main.object(forInfoDictionaryKey: "BusuAppGroup") as? String)
-            .flatMap { $0.isEmpty ? nil : UserDefaults(suiteName: $0) }
-    }
-
     static func load() -> PlusEntitlement? {
-        defaults?.data(forKey: key).flatMap { try? JSONDecoder().decode(PlusEntitlement.self, from: $0) }
+        Plus.defaults?.data(forKey: key).flatMap { try? JSONDecoder().decode(PlusEntitlement.self, from: $0) }
     }
 
     static func save(_ entitlement: PlusEntitlement?) {
         if let entitlement, let data = try? JSONEncoder().encode(entitlement) {
-            defaults?.set(data, forKey: key)
+            Plus.defaults?.set(data, forKey: key)
         } else {
-            defaults?.removeObject(forKey: key)
+            Plus.defaults?.removeObject(forKey: key)
         }
     }
 }
@@ -110,7 +129,8 @@ enum PlusMirror {
 #if DEBUG
 
     /// Settings → Developer → Busu+: a forced access state and an earlier or
-    /// later gift end, so every state can be looked at on a device.
+    /// later gift end, so every state can be looked at on a device. Kept in
+    /// the App Group, so the widgets and Live Activities follow them too.
     enum PlusDebugOverride {
         enum Forced: String, CaseIterable {
             case free, gift, monthly, yearly, lifetime, billingIssue
@@ -132,13 +152,13 @@ enum PlusMirror {
         private static let giftEndsAtKey = "debug.plus.giftEndsAt"
 
         static var forced: Forced? {
-            get { UserDefaults.standard.string(forKey: forcedKey).flatMap(Forced.init(rawValue:)) }
-            set { UserDefaults.standard.set(newValue?.rawValue, forKey: forcedKey) }
+            get { Plus.defaults?.string(forKey: forcedKey).flatMap(Forced.init(rawValue:)) }
+            set { Plus.defaults?.set(newValue?.rawValue, forKey: forcedKey) }
         }
 
         static var giftEndsAt: Date? {
-            get { UserDefaults.standard.object(forKey: giftEndsAtKey) as? Date }
-            set { UserDefaults.standard.set(newValue, forKey: giftEndsAtKey) }
+            get { Plus.defaults?.object(forKey: giftEndsAtKey) as? Date }
+            set { Plus.defaults?.set(newValue, forKey: giftEndsAtKey) }
         }
     }
 

@@ -12,6 +12,25 @@ struct BoardEntry: TimelineEntry {
         case openApp
         /// Nothing picked and no favourite to fall back on.
         case chooseLine
+        /// Busu+ only, after the gift (BUSU-122): what was set up, no times.
+        case locked(Setup)
+    }
+
+    /// What a widget was set up with: its lines, and for a single line the
+    /// terminals it shows.
+    struct Setup {
+        let lines: [String]
+        let terminals: [String]
+
+        /// "25 · Clăbucet · Snagov Nord" for one line, "25 · 35" for several.
+        var title: String {
+            (lines.count == 1 ? lines + terminals : lines).joined(separator: " · ")
+        }
+
+        /// The line and its first terminal: "25 · Clăbucet".
+        var shortTitle: String {
+            ([lines.first] + [terminals.first]).compactMap(\.self).joined(separator: " · ")
+        }
     }
 
     struct Line {
@@ -52,6 +71,13 @@ extension BoardSource {
     }
 }
 
+extension BoardEntry.Setup {
+    init(_ sources: [BoardSource]) {
+        lines = sources.map(\.line)
+        terminals = sources.count == 1 ? sources[0].terminals.map { TerminalName.display($0.name) } : []
+    }
+}
+
 extension BoardEntry {
     init(sources: [BoardSource], at date: Date, family: WidgetFamily) {
         let rows = family.boardRows(lines: sources.count)
@@ -63,6 +89,20 @@ extension BoardEntry {
                 )
             })
         }))
+    }
+}
+
+extension BoardEntry {
+    /// One entry per date (from `PlusGate.entryDates`), each locked or not by
+    /// access at that moment.
+    static func entries(
+        sources: [BoardSource], dates: [Date], family: WidgetFamily, gate: PlusGate
+    ) -> [BoardEntry] {
+        dates.map { date in
+            gate.isLocked(at: date)
+                ? BoardEntry(date: date, content: .locked(Setup(sources)))
+                : BoardEntry(sources: sources, at: date, family: family)
+        }
     }
 }
 

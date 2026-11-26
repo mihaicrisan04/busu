@@ -81,7 +81,8 @@ struct StationArrivalsSheet: View {
     private func openOnLockScreen() {
         guard !didOpen else { return }
         didOpen = true
-        guard opensOnLockScreen, actions.canWatch, !actions.isWatching else { return }
+        // without Busu+ it would open the paywall on every station: it just doesn't
+        guard opensOnLockScreen, actions.canWatch, !actions.isLocked, !actions.isWatching else { return }
         actions.toggleWatching()
         LockScreenAnnouncement.shared.show(station)
     }
@@ -170,6 +171,11 @@ struct StationActions {
         liveActivities.watchedStopId == station.stopId
     }
 
+    /// Busu+ only after the gift: watching opens the paywall instead.
+    var isLocked: Bool {
+        liveActivities.isLocked
+    }
+
     func toggleFavorite() {
         favoriteStations.toggle(stopId: station.stopId, name: station.stopName)
     }
@@ -201,12 +207,15 @@ private struct StationActionsMenu: View {
                 actions.toggleFavorite()
             }
             if actions.canWatch {
-                Button(
-                    actions.isWatching ? "Remove from Lock Screen" : "Show on Lock Screen",
-                    systemImage: "platter.filled.bottom.iphone"
-                ) {
+                Button {
                     taps += 1
                     actions.toggleWatching()
+                } label: {
+                    Label(
+                        actions.isWatching ? "Remove from Lock Screen" : "Show on Lock Screen",
+                        systemImage: "platter.filled.bottom.iphone"
+                    )
+                    PlusMenuTag(isShown: actions.isLocked && !actions.isWatching)
                 }
             }
         } label: {
