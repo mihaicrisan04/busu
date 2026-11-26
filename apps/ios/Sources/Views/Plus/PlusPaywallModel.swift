@@ -55,18 +55,19 @@ struct PlusOffer: Identifiable, Equatable {
             )
         }
         let months = NSDecimalNumber(decimal: product.price / monthly.price).doubleValue
+        let perMonth = month(ofYearly: product.price)
         return PlusOffer(
             plan: product.plan,
             price: product.displayPrice,
-            pricePerMonth: product.pricePerMonth,
+            pricePerMonth: product.format(perMonth),
             savingsPercent: Int((100 - months / 12 * 100).rounded()),
             monthsOfMonthly: Int(months.rounded()),
-            ticketsPerMonth: TicketCount(perMonth: perMonth(of: product.price))
+            ticketsPerMonth: TicketCount(perMonth: perMonth)
         )
     }
 
-    /// A year's price over twelve months, rounded to the bani like the store shows it.
-    private static func perMonth(of yearly: Decimal) -> Decimal {
+    /// A year's price over twelve months, rounded half up to the bani: 79,99 a year is 6,67 a month.
+    private static func month(ofYearly yearly: Decimal) -> Decimal {
         var exact = yearly / 12
         var rounded = Decimal()
         NSDecimalRound(&rounded, &exact, 2, .plain)
@@ -78,12 +79,14 @@ struct PlusOffer: Identifiable, Equatable {
 enum PaywallPhase: Equatable {
     case plans
     case purchasing(PlusPlan)
-    case thanks(PlusPlan)
+    /// `renewingSubscription`: Lifetime bought while a subscription still
+    /// renews, which only they can turn off (BUSU-57).
+    case thanks(PlusPlan, renewingSubscription: Bool = false)
 }
 
 /// A paywall state Settings → Developer opens the sheet straight into.
 enum PaywallPreset: String, CaseIterable, Identifiable {
-    case free, gift, purchasing, thanksYearly, thanksLifetime
+    case free, gift, purchasing, thanksYearly, thanksLifetime, thanksLifetimeOverSubscription
 
     var id: String {
         rawValue
@@ -129,6 +132,7 @@ final class PlusPaywallModel {
         case .purchasing: phase = .purchasing(.yearly)
         case .thanksYearly: phase = .thanks(.yearly)
         case .thanksLifetime: phase = .thanks(.lifetime)
+        case .thanksLifetimeOverSubscription: phase = .thanks(.lifetime, renewingSubscription: true)
         case .free, .gift, nil: break
         }
     }
@@ -148,6 +152,12 @@ final class PlusPaywallModel {
             return until
         }
         return nil
+    }
+
+    /// Something is bought, so the footer offers to manage the subscription:
+    /// after Lifetime too, since a yearly bought before it keeps renewing until they turn it off.
+    var hasPurchase: Bool {
+        store.access.hasPurchase
     }
 
     var isPurchasing: Bool {
@@ -178,17 +188,18 @@ final class PlusPaywallModel {
     func purchase(_ plan: PlusPlan) async {
         guard !isPurchasing else { return }
         phase = .purchasing(plan)
+        let renewingSubscription = plan == .lifetime && store.access.renewsSubscription
         #if DEBUG
             if !store.isEnabled {
                 try? await Task.sleep(for: .seconds(1.5))
                 store.forcedAccess = .init(plan)
-                phase = .thanks(plan)
+                phase = .thanks(plan, renewingSubscription: renewingSubscription)
                 return
             }
         #endif
         switch await store.purchase(plan) {
         case .purchased:
-            phase = .thanks(plan)
+            phase = .thanks(plan, renewingSubscription: renewingSubscription)
         case .cancelled:
             phase = .plans
         case .pending:
@@ -218,23 +229,15 @@ final class PlusPaywallModel {
         /// DEBUG/preview fallback: the StoreKit configuration's prices, shown
         /// while there's no RevenueCat key so the paywall can be laid out and tried.
         static var placeholders: [PlusProduct] {
-            func product(_ plan: PlusPlan, _ price: String, perMonth: String?) -> PlusProduct {
+            func product(_ plan: PlusPlan, _ price: String) -> PlusProduct {
                 let language = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
-                let lei = { (value: String) in
-                    "\(Decimal(string: value)!.formatted(.number.precision(.fractionLength(2)).locale(language))) lei"
+                let lei = { (value: Decimal) in
+                    "\(value.formatted(.number.precision(.fractionLength(2)).locale(language))) lei"
                 }
-                return PlusProduct(
-                    plan: plan,
-                    displayPrice: lei(price),
-                    price: Decimal(string: price)!,
-                    pricePerMonth: perMonth.map(lei)
-                )
+                let price = Decimal(string: price)!
+                return PlusProduct(plan: plan, displayPrice: lei(price), price: price, format: lei)
             }
-            return [
-                product(.monthly, "9.99", perMonth: "9.99"),
-                product(.yearly, "49.99", perMonth: "4.17"),
-                product(.lifetime, "249.99", perMonth: nil)
-            ]
+            return [product(.monthly, "9.99"), product(.yearly, "49.99"), product(.lifetime, "249.99")]
         }
     }
 

@@ -20,7 +20,8 @@ sealed interface PaywallPhase {
 
     data class Purchasing(val plan: PlusPlan) : PaywallPhase
 
-    data class Thanks(val plan: PlusPlan) : PaywallPhase
+    /** [endsRenewal]: Lifetime bought over a renewing subscription, whose renewal the backend cancels (BUSU-59). */
+    data class Thanks(val plan: PlusPlan, val endsRenewal: Boolean = false) : PaywallPhase
 }
 
 enum class PaywallNotice { PURCHASE_FAILED, PURCHASE_PENDING, RESTORED, NOTHING_TO_RESTORE, RESTORE_FAILED }
@@ -63,12 +64,14 @@ class PlusPaywallModel(
         Telemetry.track(AnalyticsEvent.PlanSelected(plan))
     }
 
-    fun purchase(activity: Activity, plan: PlusPlan) {
+    /** [access] is what they have before buying [plan]. */
+    fun purchase(activity: Activity, plan: PlusPlan, access: PlusAccess) {
         if (isBusy) return
         phase = PaywallPhase.Purchasing(plan)
+        val endsRenewal = plan == PlusPlan.LIFETIME && access.renewsSubscription
         scope.launch {
             val outcome = purchases.purchase(activity, plan)
-            phase = if (outcome == PurchaseOutcome.PURCHASED) PaywallPhase.Thanks(plan) else PaywallPhase.Plans
+            phase = if (outcome == PurchaseOutcome.PURCHASED) PaywallPhase.Thanks(plan, endsRenewal) else PaywallPhase.Plans
             notice = when (outcome) {
                 PurchaseOutcome.PENDING -> PaywallNotice.PURCHASE_PENDING
                 PurchaseOutcome.FAILED -> PaywallNotice.PURCHASE_FAILED

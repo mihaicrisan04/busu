@@ -49,7 +49,7 @@ class PlusPaywallPresenterTest {
     fun `the model and its phase survive a new screen instance`() {
         presenter.present(PaywallTrigger.SETTINGS)
         val first = Screen(presenter)
-        first.model.purchase(Activity(), PlusPlan.LIFETIME)
+        first.model.purchase(Activity(), PlusPlan.LIFETIME, PlusAccess.Free)
         assertEquals(PaywallPhase.Purchasing(PlusPlan.LIFETIME), first.model.phase)
 
         // the activity is recreated while the bank app is in front
@@ -64,6 +64,21 @@ class PlusPaywallPresenterTest {
         // and again on the thank-you
         second.destroy()
         assertEquals(PaywallPhase.Thanks(PlusPlan.LIFETIME), Screen(presenter).model.phase)
+    }
+
+    @Test
+    fun `Lifetime over a renewing subscription says the renewal ends, over a lapsing one it doesn't`() {
+        val yearly = PlusAccess.Subscribed(PlusPlan.YEARLY, until = null, renews = true, inGrace = false)
+        store.purchase.complete(PurchaseOutcome.PURCHASED)
+        fun thanksAfterLifetime(over: PlusAccess): PaywallPhase {
+            val model = presenter.present(PaywallTrigger.SETTINGS)!!
+            model.purchase(Activity(), PlusPlan.LIFETIME, over)
+            presenter.dismiss()
+            return model.phase
+        }
+        assertEquals(PaywallPhase.Thanks(PlusPlan.LIFETIME, endsRenewal = true), thanksAfterLifetime(yearly))
+        assertEquals(PaywallPhase.Thanks(PlusPlan.LIFETIME), thanksAfterLifetime(yearly.copy(renews = false)))
+        assertEquals(PaywallPhase.Thanks(PlusPlan.LIFETIME), thanksAfterLifetime(PlusAccess.Free))
     }
 
     @Test
@@ -99,7 +114,7 @@ class PlusPaywallPresenterTest {
     @Test
     fun `a failed purchase goes back to the plans with a notice, a cancelled one without`() {
         val model = presenter.present(PaywallTrigger.SETTINGS)!!
-        model.purchase(Activity(), PlusPlan.YEARLY)
+        model.purchase(Activity(), PlusPlan.YEARLY, PlusAccess.Free)
         store.purchase.complete(PurchaseOutcome.FAILED)
         assertEquals(PaywallPhase.Plans, model.phase)
         assertEquals(PaywallNotice.PURCHASE_FAILED, model.notice)
@@ -120,7 +135,7 @@ class PlusPaywallPresenterTest {
         model.restore()
         model.restore()
         assertTrue(model.isBusy)
-        model.purchase(Activity(), PlusPlan.YEARLY)
+        model.purchase(Activity(), PlusPlan.YEARLY, PlusAccess.Free)
         assertEquals(PaywallPhase.Plans, model.phase)
         assertEquals(1, store.restores)
 

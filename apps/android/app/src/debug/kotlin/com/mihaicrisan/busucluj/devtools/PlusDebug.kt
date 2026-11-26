@@ -120,6 +120,7 @@ private enum class PaywallPreset(val label: String) {
     PURCHASING("Purchasing (3 s, then back)"),
     THANKS_YEARLY("Thank-you, yearly"),
     THANKS_LIFETIME("Thank-you, Lifetime"),
+    THANKS_LIFETIME_OVER_SUBSCRIPTION("Thank-you, Lifetime over a subscription"),
     ;
 
     fun present(paywall: PlusPaywallPresenter, activity: Activity?) {
@@ -128,10 +129,13 @@ private enum class PaywallPreset(val label: String) {
             FREE -> paywall.present(trigger, giftEnd = { null })
             GIFT -> paywall.present(trigger, giftEnd = { Plus.giftEndsAt })
             PURCHASING -> activity?.let {
-                paywall.present(trigger, purchases = PretendPurchases(millis = 3_000, buys = false))?.purchase(it, PlusPlan.YEARLY)
+                paywall.present(trigger, purchases = PretendPurchases(millis = 3_000, buys = false))
+                    ?.purchase(it, PlusPlan.YEARLY, PlusAccess.Free)
             }
             THANKS_YEARLY -> paywall.present(trigger, phase = PaywallPhase.Thanks(PlusPlan.YEARLY))
             THANKS_LIFETIME -> paywall.present(trigger, phase = PaywallPhase.Thanks(PlusPlan.LIFETIME))
+            THANKS_LIFETIME_OVER_SUBSCRIPTION ->
+                paywall.present(trigger, phase = PaywallPhase.Thanks(PlusPlan.LIFETIME, endsRenewal = true))
         }
     }
 }

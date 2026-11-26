@@ -80,6 +80,14 @@ enum PlusAccess: Equatable {
         self != .free
     }
 
+    /// A subscription that bills again when it runs out.
+    var renewsSubscription: Bool {
+        if case .subscribed(_, _, renews: true, _) = self {
+            return true
+        }
+        return false
+    }
+
     /// Paid for, gift or not: paywalls stay away.
     var hasPurchase: Bool {
         switch self {

@@ -59,6 +59,9 @@ sealed interface PlusAccess {
     /** Busu+ features are on. */
     val isEntitled: Boolean get() = this != Free
 
+    /** A subscription that bills again when it runs out. */
+    val renewsSubscription: Boolean get() = this is Subscribed && renews
+
     /** Paid for, gift or not: paywalls stay away. */
     val hasPurchase: Boolean get() = this is Lifetime || this is Subscribed
 

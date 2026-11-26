@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 /// After a purchase: thanks and what's now theirs. A subscription opens on
@@ -5,7 +6,12 @@ import SwiftUI
 /// icon and the coffee.
 struct PlusThanksView: View {
     let plan: PlusPlan
+    /// Lifetime was bought while a subscription still renews: one tap opens
+    /// Apple's sheet to turn the renewal off, since the app can't.
+    var renewingSubscription = false
     let onDone: () -> Void
+
+    @State private var isManagingSubscription = false
 
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 36
     @ScaledMetric(relativeTo: .body) private var lineSize: CGFloat = 18
@@ -34,6 +40,9 @@ struct PlusThanksView: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: 340)
                     .padding(.horizontal, 32)
+                    if renewingSubscription {
+                        renewalNote
+                    }
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
@@ -67,6 +76,28 @@ struct PlusThanksView: View {
                 .scaledToFit()
                 .frame(maxWidth: .infinity)
         }
+    }
+
+    private var renewalNote: some View {
+        VStack(spacing: DS.Space.m) {
+            Text("Lifetime already covers you. Your subscription only needs its renewal turned off.")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Button("Turn off renewal") {
+                Telemetry.track(.manageSubscriptionOpened)
+                isManagingSubscription = true
+            }
+            .font(.headline.weight(.bold))
+            .foregroundStyle(PlusPalette.accent)
+            .buttonStyle(PressScaleStyle())
+        }
+        .padding(.vertical, DS.Space.m)
+        .padding(.horizontal, DS.Space.card)
+        .frame(maxWidth: 340)
+        .background(PlusPalette.chip, in: .rect(cornerRadius: DS.Radii.card))
+        .padding(.top, DS.Space.xl)
+        .padding(.horizontal, 28)
+        .manageSubscriptionsSheet(isPresented: $isManagingSubscription)
     }
 
     private var lines: [Text] {
