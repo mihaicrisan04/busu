@@ -281,9 +281,9 @@ fun MapboxTransitMap(
 
     val routeColor = selectionColor ?: MaterialTheme.colorScheme.primary
     val stationFill = MaterialTheme.colorScheme.onSurfaceVariant
-    // the trolleybus shade, as on iOS: the brand tone's purple (or Friday green)
-    val openStationFill = Busu.colors.trolleybus
-    val modeShades = Busu.colors.modes
+    // the brand accent, as on iOS: the brand tone's purple (or Friday green)
+    val openStationFill = Busu.colors.mid
+    val shades = Busu.colors.shades
     val onStationHit by rememberUpdatedState(onStationTap)
     // a tapped stop on the selected line names itself in a callout; the map
     // doesn't move and the sheet is left alone, like iOS
@@ -303,7 +303,7 @@ fun MapboxTransitMap(
     // spelled out rather than passed as trailing lambdas: the applier each one
     // runs under only propagates from an explicitly typed value
     val routes: @Composable @MapboxMapComposable () -> Unit = {
-        StationRoutes(stationRoutes, modeShades, darkTheme)
+        StationRoutes(stationRoutes, shades, darkTheme)
         RouteOverlay(
             shapes = routeShapes,
             color = routeColor,

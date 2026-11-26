@@ -299,7 +299,7 @@ private fun WidgetCanvas.drawRows(context: Context, station: String, updated: St
 private fun WidgetCanvas.drawRow(context: Context, row: StationTimes.Row, top: Float, slotHeight: Float, numberWidth: Float) {
     val res = context.resources
     val scheduled = row.time is StationTimes.Time.Scheduled
-    val color = WidgetColors.mode(row.routeType)
+    val color = WidgetColors.line(row.routeType, row.line)
     val alpha = if (scheduled) SCHEDULED_ALPHA else 1f
     val next = RowType.next(scheduled)
     val timesHeight = lineHeight(next) + lineHeight(RowType.later)

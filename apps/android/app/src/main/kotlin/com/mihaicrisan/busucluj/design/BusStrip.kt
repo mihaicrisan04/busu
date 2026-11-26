@@ -134,7 +134,7 @@ private fun BusStripItem(line: StationLine, size: TextUnit) {
         horizontalArrangement = Arrangement.spacedBy(with(LocalDensity.current) { (size * 0.2f).toDp() }),
     ) {
         RollingText(line.routeShortName, Modifier.alignByBaseline().baseline(numberStyle)) {
-            LineNumber(it, Busu.colors.forMode(transitMode(line.routeType)), size = size)
+            LineNumber(it, Busu.colors.forLine(transitMode(line.routeType), line.routeShortName), size = size)
         }
         RollingText(resources.stationRowTime(line.time), Modifier.alignByBaseline().baseline(timeStyle)) {
             Text(

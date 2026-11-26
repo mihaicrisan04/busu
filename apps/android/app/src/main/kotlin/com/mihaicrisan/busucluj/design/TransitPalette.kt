@@ -52,18 +52,22 @@ enum class TransitShade {
          * shade whatever they run on, trams a step lighter, buses and
          * trolleybuses share the softest. Twin of iOS `TransitShade.forLine`.
          */
-        fun forLine(mode: TransitMode, shortName: String): TransitShade = when {
-            NightLine.containsMatchIn(shortName) -> DEEP
-            mode == TransitMode.TRAM -> MID
-            else -> SOFT
-        }
+        fun forLine(mode: TransitMode, shortName: String): TransitShade =
+            if (NightLine.containsMatchIn(shortName)) DEEP else forMode(mode)
+
+        /** A mode's shade where no line is named: trams mid, the rest soft. */
+        fun forMode(mode: TransitMode): TransitShade = if (mode == TransitMode.TRAM) MID else SOFT
     }
 }
 
 /** One theme's three shades, deepest to softest. */
 @Immutable
 data class TransitShades(val deep: Color, val mid: Color, val soft: Color) {
-    fun forLine(mode: TransitMode, shortName: String) = when (TransitShade.forLine(mode, shortName)) {
+    fun forLine(mode: TransitMode, shortName: String) = of(TransitShade.forLine(mode, shortName))
+
+    fun forMode(mode: TransitMode) = of(TransitShade.forMode(mode))
+
+    fun of(shade: TransitShade) = when (shade) {
         TransitShade.DEEP -> deep
         TransitShade.MID -> mid
         TransitShade.SOFT -> soft

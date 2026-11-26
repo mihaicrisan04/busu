@@ -43,8 +43,8 @@ import com.mapbox.maps.extension.compose.style.sources.generated.rememberGeoJson
 import com.mapbox.maps.extension.style.expressions.generated.Expression
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.model.Coordinate
-import com.mihaicrisan.busucluj.design.ModeShades
 import com.mihaicrisan.busucluj.design.TransitMode
+import com.mihaicrisan.busucluj.design.TransitShades
 import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.feature.map.StationRoute
 import kotlinx.coroutines.launch
@@ -202,7 +202,7 @@ private val MapLandDark = Color(0xFF292929)
  */
 @Composable
 @MapboxMapComposable
-internal fun StationRoutes(routes: List<StationRoute>, colors: ModeShades, dark: Boolean) {
+internal fun StationRoutes(routes: List<StationRoute>, colors: TransitShades, dark: Boolean) {
     val land = if (dark) MapLandDark else MapLandLight
     TransitMode.entries.forEach { mode ->
         key(mode) {
