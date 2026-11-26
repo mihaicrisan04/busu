@@ -189,7 +189,7 @@ private struct AppGateRoot: View {
     }
 }
 
-private extension AppAppearance {
+extension AppAppearance {
     var userInterfaceStyle: UIUserInterfaceStyle {
         switch self {
         case .system: .unspecified

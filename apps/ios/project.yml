@@ -34,6 +34,9 @@ packages:
   Sentry:
     url: https://github.com/getsentry/sentry-cocoa
     from: "9.30.2"
+  RevenueCat:
+    url: https://github.com/RevenueCat/purchases-ios-spm
+    from: "5.100.0"
 
 targets:
   Busu:
@@ -58,10 +61,14 @@ targets:
         product: PostHog
       - package: Sentry
         product: Sentry
+      - package: RevenueCat
+        product: RevenueCat
     scheme:
       testTargets:
         - BusuTests
       gatherCoverageData: false
+      # local purchases without App Store Connect (Debug runs from Xcode)
+      storeKitConfiguration: Busu.storekit
     info:
       path: Sources/Info.plist
       properties:
@@ -79,6 +86,7 @@ targets:
         BusuConvexURL: $(BUSU_CONVEX_URL)
         BusuPostHogKey: $(BUSU_POSTHOG_KEY)
         BusuSentryDSN: $(BUSU_SENTRY_DSN)
+        BusuRevenueCatKey: $(BUSU_REVENUECAT_KEY)
         BusuGitSHA: $(BUSU_GIT_SHA)
         BusuAppGroup: $(BUSU_APP_GROUP)
         BusuURLScheme: $(BUSU_URL_SCHEME)
@@ -91,6 +99,9 @@ targets:
         DEVELOPMENT_TEAM: QJLTVSB2G4
         CODE_SIGN_STYLE: Automatic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # the icons Settings → App icon switches to (AppIcon.all); named one by
+        # one so the dev icon stays out of release bundles
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconDark AppIconGreen AppIconGold
         # public, write-only client keys (safe to ship); both builds report,
         # tagged with BUSU_ENVIRONMENT so dev traffic filters out
         BUSU_POSTHOG_KEY: phc_BES44iWvKUuQfYLGKvstitJjQ7ortUL2JQVxic3d9xj8
@@ -118,9 +129,13 @@ targets:
           ASSETCATALOG_COMPILER_APPICON_NAME: AppIconDev
           BUSU_ENVIRONMENT: development
           BUSU_APS_ENVIRONMENT: development
+          # RevenueCat public SDK keys (BUSU-56): the Test Store for the dev
+          # app, the App Store app for release; empty turns purchases off
+          BUSU_REVENUECAT_KEY: test_BxkKMzwDaCktikCtBhQOHnzbFBk
         release:
           BUSU_ENVIRONMENT: production
           BUSU_APS_ENVIRONMENT: production
+          BUSU_REVENUECAT_KEY: appl_JnvxlDPFSYQHhLfTWmqJvuiOQcq
 
   BusuWidgets:
     type: app-extension

@@ -1,0 +1,115 @@
+{
+  "appPolicies": {
+    "eula": "",
+    "policies": [
+      {
+        "locale": "en_US",
+        "policyText": "",
+        "policyURL": ""
+      }
+    ]
+  },
+  "identifier": "6E1F3C2A",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "249.99",
+      "familyShareable": true,
+      "internalID": "6826124101",
+      "localizations": [
+        {
+          "description": "Busu+ forever, one payment.",
+          "displayName": "Busu+ for life",
+          "locale": "en_US"
+        },
+        {
+          "description": "Busu+ pentru totdeauna, o singur\u0103 plat\u0103.",
+          "displayName": "Busu+ pe via\u021b\u0103",
+          "locale": "ro"
+        }
+      ],
+      "productID": "com.mihaicrisan.busucluj.lifetime",
+      "referenceName": "Lifetime",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_askToBuyEnabled": false,
+    "_billingGracePeriodEnabled": true,
+    "_billingIssuesEnabled": false,
+    "_disableDialogs": false,
+    "_failTransactionsEnabled": false,
+    "_locale": "ro",
+    "_renewalBillingIssuesEnabled": false,
+    "_storefront": "ROU",
+    "_storeKitErrors": [],
+    "_timeRate": 0
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21588271",
+      "localizations": [],
+      "name": "Busu",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "49.99",
+          "familyShareable": true,
+          "groupNumber": 1,
+          "internalID": "6826124102",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Busu+ for a year.",
+              "displayName": "Busu+ yearly",
+              "locale": "en_US"
+            },
+            {
+              "description": "Busu+ pentru un an.",
+              "displayName": "Busu+ anual",
+              "locale": "ro"
+            }
+          ],
+          "productID": "com.mihaicrisan.busucluj.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Yearly",
+          "subscriptionGroupID": "21588271",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "9.99",
+          "familyShareable": true,
+          "groupNumber": 1,
+          "internalID": "6826124103",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Busu+ for a month.",
+              "displayName": "Busu+ monthly",
+              "locale": "en_US"
+            },
+            {
+              "description": "Busu+ pentru o lun\u0103.",
+              "displayName": "Busu+ lunar",
+              "locale": "ro"
+            }
+          ],
+          "productID": "com.mihaicrisan.busucluj.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly",
+          "subscriptionGroupID": "21588271",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

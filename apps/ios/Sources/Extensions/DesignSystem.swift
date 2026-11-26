@@ -149,17 +149,22 @@ extension View {
     /// status bar — and dissolve over `height` there instead of hard-clipping
     /// or sliding under a navigation bar. The bottom stays untouched: the mask
     /// runs on through the bottom safe area so rows still pass under the tab bar.
-    func topFade(_ height: CGFloat = 64) -> some View {
+    /// `strength` eases it in: 0 is no fade at all.
+    func topFade(_ height: CGFloat = 64, strength: Double = 1) -> some View {
         scrollClipDisabled()
             .mask {
-                GeometryReader { geo in
-                    VStack(spacing: 0) {
-                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                            .frame(height: height)
-                        Color.black
+                ZStack {
+                    Color.black.opacity(1 - strength)
+                        .ignoresSafeArea()
+                    GeometryReader { geo in
+                        VStack(spacing: 0) {
+                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                                .frame(height: height)
+                            Color.black
+                        }
+                        .padding(.top, -height)
+                        .padding(.bottom, -geo.safeAreaInsets.bottom)
                     }
-                    .padding(.top, -height)
-                    .padding(.bottom, -geo.safeAreaInsets.bottom)
                 }
             }
     }
@@ -224,15 +229,18 @@ extension View {
 }
 
 /// The full-width primary CTA: a flat purple fill under a bold white label,
-/// with the `PressScaleStyle` press-down.
+/// with the `PressScaleStyle` press-down. Busu+ passes its own fill and ink.
 struct PrimaryButtonStyle: ButtonStyle {
+    var fill = Color.brandDeep
+    var ink = Color.white
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.title3.weight(.bold))
-            .foregroundStyle(.white)
+            .foregroundStyle(ink)
             .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .background(Color.brandDeep, in: .rect(cornerRadius: DS.Radii.card))
+            .frame(minHeight: 56)
+            .background(fill, in: .rect(cornerRadius: DS.Radii.card))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .opacity(configuration.isPressed ? 0.9 : 1)
             .animation(.snappy(duration: 0.2), value: configuration.isPressed)

@@ -3,7 +3,7 @@ import Foundation
 /// Times as the city reads them: Cluj's 24-hour clock, whatever the phone's
 /// time zone or 12/24-hour setting.
 enum CityClock {
-    static let timeZone = TimeZone(identifier: "Europe/Bucharest")!
+    static let timeZone = City.timeZone
 
     /// "22:58"
     static func string(_ date: Date) -> String {

@@ -16,6 +16,7 @@ struct BusuApp: App {
 
     init() {
         Telemetry.start()
+        PlusStore.shared.start()
         WhatsNewStore.shared.bootstrap(onboarded: UserDefaults.standard.bool(forKey: "onboarded"))
         Self.configureNavigationBarFont()
         #if DEBUG
@@ -92,6 +93,9 @@ struct BusuApp: App {
             .fontDesign(.rounded)
             .preferredColorScheme(appearance.colorScheme)
             .task { await BrandTheme.shared.followClujDays() }
+            .onChange(of: PlusStore.shared.access) {
+                Task { await AppIconStore.shared.reconcile() }
+            }
         }
         .modelContainer(container)
         .onChange(of: scenePhase) { _, phase in
@@ -99,6 +103,8 @@ struct BusuApp: App {
                 BrandTheme.shared.refresh()
                 ConvexService.shared.startHeartbeat()
                 LiveActivityController.shared.resume()
+                // the gift or a subscription may have ended while Busu was away
+                Task { await AppIconStore.shared.reconcile() }
                 Task { await repository.recover() }
                 Task { await WidgetTimetableSync.refresh(using: repository) }
                 let enabled = UserDefaults.standard.bool(forKey: NotificationService.enabledKey)

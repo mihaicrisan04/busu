@@ -15,6 +15,14 @@ packages as resources; keep the generated project out of source control.
 Legacy default/dark/tinted catalog images support the app's older iOS target.
 `BusuIcon.imageset` supplies production light/dark identity imagery in-app.
 
+The icons people can switch to (Settings → Appearance → App icon, BUSU-60) are
+listed once in `Models/AppIcon.swift`: name, icon set, in-app preview and who
+can wear it (everyone, Busu+, Lifetime). Each alternate is an
+`AppIcon<Name>.icon` package plus a legacy `AppIcon<Name>.appiconset`, named in
+`ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` in `project.yml`; its preview
+is a `PlusIcon<Name>` image set. New art is an asset swap; a new icon is one
+more entry in `AppIcon.all` and `project.yml` (`AppIconTests` checks both).
+
 Follow `assets/brand-kit/icon-exploration-2026-10/final/busu-block/ICON-COMPOSER.md`
 for editing and regeneration. Geometry stays in the separate outlined SVG
 rows; masks and native materials belong to Composer. Palette and Android/web
