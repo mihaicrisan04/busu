@@ -1,5 +1,10 @@
 package com.mihaicrisan.busucluj.telemetry
 
+import com.mihaicrisan.busucluj.plus.PaywallTrigger
+import com.mihaicrisan.busucluj.plus.PlusPlan
+
+private fun purchase(plan: PlusPlan, duringGift: Boolean) = mapOf("plan" to plan.value, "during_gift" to duringGift)
+
 /**
  * Every product event the app sends, named and shaped exactly like iOS so both
  * platforms land in the same PostHog funnels. Lifecycle events (installed,
@@ -45,6 +50,29 @@ sealed class AnalyticsEvent(val name: String, val properties: Map<String, Any> =
 
     class WhatsNewChangelogOpened(version: String) :
         AnalyticsEvent("whats_new_changelog_opened", mapOf("version" to version))
+
+    // Busu+ funnel (BUSU-57/59); renewals, cancellations and refunds come from RevenueCat's PostHog integration
+    class PaywallShown(trigger: PaywallTrigger) : AnalyticsEvent("paywall_shown", mapOf("trigger" to trigger.value))
+
+    class PaywallDismissed(seconds: Int) : AnalyticsEvent("paywall_dismissed", mapOf("seconds" to seconds))
+
+    class PlanSelected(plan: PlusPlan) : AnalyticsEvent("plan_selected", mapOf("plan" to plan.value))
+
+    class PurchaseStarted(plan: PlusPlan, duringGift: Boolean) : AnalyticsEvent("purchase_started", purchase(plan, duringGift))
+
+    class PurchaseCompleted(plan: PlusPlan, duringGift: Boolean) : AnalyticsEvent("purchase_completed", purchase(plan, duringGift))
+
+    class PurchaseFailed(plan: PlusPlan, duringGift: Boolean) : AnalyticsEvent("purchase_failed", purchase(plan, duringGift))
+
+    class PurchaseCancelled(plan: PlusPlan, duringGift: Boolean) : AnalyticsEvent("purchase_cancelled", purchase(plan, duringGift))
+
+    data object RestoreTapped : AnalyticsEvent("restore_tapped")
+
+    data object RestoreSucceeded : AnalyticsEvent("restore_succeeded")
+
+    data object ManageSubscriptionOpened : AnalyticsEvent("manage_subscription_opened")
+
+    data object LockedWidgetTapped : AnalyticsEvent("locked_widget_tapped")
 
     /** How a line got on the map's sheet: a bus, a station's row or a
      *  connection on the map, or a pick in Schedules or Search. */

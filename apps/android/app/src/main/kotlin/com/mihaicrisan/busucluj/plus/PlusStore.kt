@@ -1,0 +1,171 @@
+package com.mihaicrisan.busucluj.plus
+
+import android.app.Activity
+import android.content.Context
+import android.util.Log
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.mihaicrisan.busucluj.BuildConfig
+import com.mihaicrisan.busucluj.devtools.PlusDebug
+import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
+import com.mihaicrisan.busucluj.telemetry.Telemetry
+import com.revenuecat.purchases.CustomerInfo
+import com.revenuecat.purchases.EntitlementInfo
+import com.revenuecat.purchases.LogLevel
+import com.revenuecat.purchases.Package
+import com.revenuecat.purchases.PackageType
+import com.revenuecat.purchases.PurchaseParams
+import com.revenuecat.purchases.Purchases
+import com.revenuecat.purchases.PurchasesConfiguration
+import com.revenuecat.purchases.PurchasesErrorCode
+import com.revenuecat.purchases.PurchasesException
+import com.revenuecat.purchases.PurchasesTransactionException
+import com.revenuecat.purchases.awaitOfferings
+import com.revenuecat.purchases.awaitPurchase
+import com.revenuecat.purchases.awaitRestore
+import com.revenuecat.purchases.interfaces.UpdatedCustomerInfoListener
+import com.posthog.PostHog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+
+private val Context.plusStore by preferencesDataStore(name = "plus")
+private val ENTITLEMENT = stringPreferencesKey("entitlement")
+
+/** A Busu+ option as the paywall shows it, with the store's own price. */
+data class PlusProduct(val plan: PlusPlan, val displayPrice: String, val priceMicros: Long)
+
+/**
+ * Busu+ purchases through RevenueCat (BUSU-59). The only file that imports
+ * RevenueCat, so swapping to Play Billing stays a one-file change. Without a
+ * `REVENUECAT_KEY` the store stays off and access follows the gift alone.
+ */
+class PlusStore(context: Context, private val scope: CoroutineScope) {
+    enum class PurchaseOutcome { PURCHASED, CANCELLED, PENDING, FAILED }
+
+    private val app = context.applicationContext
+    private val _entitlement = MutableStateFlow<PlusEntitlement?>(null)
+    val entitlement: StateFlow<PlusEntitlement?> = _entitlement.asStateFlow()
+    private val _products = MutableStateFlow<List<PlusProduct>>(emptyList())
+    val products: StateFlow<List<PlusProduct>> = _products.asStateFlow()
+    private var packages: Map<PlusPlan, Package> = emptyMap()
+
+    /** RevenueCat is configured. */
+    val isEnabled = BuildConfig.REVENUECAT_KEY.isNotBlank()
+
+    val access: StateFlow<PlusAccess> = combine(_entitlement, PlusDebug.forced, PlusDebug.giftEndsAt) { entitlement, forced, _ ->
+        forced?.access() ?: PlusAccess.of(entitlement)
+    }.stateIn(scope, SharingStarted.Eagerly, PlusAccess.of(null))
+
+    /** RevenueCat's anonymous id, for the backend's Busu+ checks (BUSU-98). */
+    val appUserId: String? get() = if (isEnabled) Purchases.sharedInstance.appUserID else null
+
+    init {
+        scope.launch {
+            val cached = app.plusStore.data.first()[ENTITLEMENT]
+                ?.let { runCatching { json.decodeFromString<PlusEntitlement>(it) }.getOrNull() }
+            if (_entitlement.value == null) _entitlement.value = cached
+        }
+        scope.launch { access.collect(Telemetry::registerPlusAccess) }
+        if (isEnabled) {
+            Purchases.logLevel = LogLevel.WARN
+            Purchases.configure(PurchasesConfiguration.Builder(app, BuildConfig.REVENUECAT_KEY).build())
+            Purchases.sharedInstance.updatedCustomerInfoListener = UpdatedCustomerInfoListener(::apply)
+            scope.launch { loadProducts() }
+            // RevenueCat's lifecycle events reach PostHog tied to this install only with consent
+            scope.launch {
+                Telemetry.enabled.collect { on ->
+                    Purchases.sharedInstance.setAttributes(mapOf("\$posthogUserId" to if (on) PostHog.distinctId() else ""))
+                }
+            }
+        }
+    }
+
+    suspend fun loadProducts() {
+        if (!isEnabled) return
+        val offering = runCatching { Purchases.sharedInstance.awaitOfferings().current }
+            .onFailure { Log.w(TAG, "offerings failed", it) }
+            .getOrNull() ?: return
+        packages = offering.availablePackages.mapNotNull { pkg -> planOf(pkg)?.let { it to pkg } }.toMap()
+        _products.value = PlusPlan.entries.mapNotNull { plan ->
+            packages[plan]?.let { PlusProduct(plan, it.product.price.formatted, it.product.price.amountMicros) }
+        }
+    }
+
+    suspend fun purchase(activity: Activity, plan: PlusPlan): PurchaseOutcome {
+        val pkg = packages[plan] ?: return PurchaseOutcome.FAILED
+        val duringGift = access.value is PlusAccess.Gift
+        Telemetry.track(AnalyticsEvent.PurchaseStarted(plan, duringGift))
+        return try {
+            apply(Purchases.sharedInstance.awaitPurchase(PurchaseParams.Builder(activity, pkg).build()).customerInfo)
+            Telemetry.track(AnalyticsEvent.PurchaseCompleted(plan, duringGift))
+            PurchaseOutcome.PURCHASED
+        } catch (e: PurchasesTransactionException) {
+            when {
+                e.userCancelled -> {
+                    Telemetry.track(AnalyticsEvent.PurchaseCancelled(plan, duringGift))
+                    PurchaseOutcome.CANCELLED
+                }
+                e.code == PurchasesErrorCode.PaymentPendingError -> PurchaseOutcome.PENDING
+                else -> {
+                    Telemetry.track(AnalyticsEvent.PurchaseFailed(plan, duringGift))
+                    PurchaseOutcome.FAILED
+                }
+            }
+        }
+    }
+
+    /** True when the restore found Busu+. */
+    suspend fun restore(): Boolean {
+        if (!isEnabled) return false
+        val info = try {
+            Purchases.sharedInstance.awaitRestore()
+        } catch (e: PurchasesException) {
+            Log.w(TAG, "restore failed", e)
+            return false
+        }
+        apply(info)
+        return (_entitlement.value != null).also { if (it) Telemetry.track(AnalyticsEvent.RestoreSucceeded) }
+    }
+
+    private fun apply(info: CustomerInfo) {
+        val next = entitlementOf(info.entitlements[Plus.ENTITLEMENT])
+        if (next == _entitlement.value) return
+        _entitlement.value = next
+        scope.launch {
+            app.plusStore.edit { prefs ->
+                next?.let { prefs[ENTITLEMENT] = json.encodeToString(it) } ?: prefs.remove(ENTITLEMENT)
+            }
+        }
+    }
+
+    private fun entitlementOf(info: EntitlementInfo?): PlusEntitlement? {
+        if (info == null || !info.isActive) return null
+        val plan = when {
+            info.expirationDate == null -> PlusPlan.LIFETIME
+            info.productIdentifier.endsWith("yearly") -> PlusPlan.YEARLY
+            else -> PlusPlan.MONTHLY
+        }
+        return PlusEntitlement(plan, info.expirationDate?.time, info.willRenew, info.billingIssueDetectedAt != null)
+    }
+
+    private fun planOf(pkg: Package): PlusPlan? = when (pkg.packageType) {
+        PackageType.ANNUAL -> PlusPlan.YEARLY
+        PackageType.MONTHLY -> PlusPlan.MONTHLY
+        PackageType.LIFETIME -> PlusPlan.LIFETIME
+        else -> null
+    }
+
+    private companion object {
+        const val TAG = "PlusStore"
+        val json = Json { ignoreUnknownKeys = true }
+    }
+}

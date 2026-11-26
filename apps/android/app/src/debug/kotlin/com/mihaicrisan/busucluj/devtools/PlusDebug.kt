@@ -1,0 +1,144 @@
+package com.mihaicrisan.busucluj.devtools
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.edit
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mihaicrisan.busucluj.BusuApplication
+import com.mihaicrisan.busucluj.feature.settings.SettingsGroup
+import com.mihaicrisan.busucluj.feature.settings.SettingsRow
+import com.mihaicrisan.busucluj.plus.Plus
+import com.mihaicrisan.busucluj.plus.PlusAccess
+import com.mihaicrisan.busucluj.plus.PlusForced
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** A forced Busu+ access state and an earlier or later gift end, persisted. Twin of iOS `PlusDebugOverride`. */
+object PlusDebug {
+    private const val FORCED = "forced"
+    private const val GIFT_ENDS_AT = "giftEndsAt"
+
+    private var prefs: SharedPreferences? = null
+    private val _forced = MutableStateFlow<PlusForced?>(null)
+    val forced: StateFlow<PlusForced?> = _forced.asStateFlow()
+    private val _giftEndsAt = MutableStateFlow<Instant?>(null)
+    val giftEndsAt: StateFlow<Instant?> = _giftEndsAt.asStateFlow()
+
+    fun install(context: Context) {
+        prefs = context.getSharedPreferences("debug.plus", Context.MODE_PRIVATE).also { stored ->
+            _forced.value = stored.getString(FORCED, null)?.let { name -> PlusForced.entries.firstOrNull { it.name == name } }
+            _giftEndsAt.value = stored.getLong(GIFT_ENDS_AT, 0).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
+        }
+    }
+
+    fun force(value: PlusForced?) {
+        _forced.value = value
+        prefs?.edit { if (value != null) putString(FORCED, value.name) else remove(FORCED) }
+    }
+
+    fun moveGiftEnd(value: Instant?) {
+        _giftEndsAt.value = value
+        prefs?.edit { if (value != null) putLong(GIFT_ENDS_AT, value.toEpochMilli()) else remove(GIFT_ENDS_AT) }
+    }
+}
+
+private val GiftEnds = listOf<Pair<String, () -> Instant?>>(
+    "Shipping date" to { null },
+    "In 5 days" to { Instant.now() + Duration.ofDays(5) },
+    "Ended yesterday" to { Instant.now() - Duration.ofDays(1) },
+)
+
+private val dateTime = DateTimeFormatter.ofPattern("d MMM yyyy HH:mm").withZone(ZoneId.systemDefault())
+
+/** Settings → Developer: what the store knows, a forced access state and the gift end. */
+internal fun SettingsGroup.plusDevRows() {
+    row { PlusStateRow() }
+    row {
+        val forced by PlusDebug.forced.collectAsStateWithLifecycle()
+        MenuRow(
+            title = "Force Busu+ access",
+            subtitle = "Everything that reads PlusStore.access sees this state.",
+            value = forced?.label ?: "Off (real)",
+            options = listOf<Pair<String, () -> Unit>>("Off (real)" to { PlusDebug.force(null) }) +
+                PlusForced.entries.map { it.label to { PlusDebug.force(it) } },
+        )
+    }
+    row {
+        val moved by PlusDebug.giftEndsAt.collectAsStateWithLifecycle()
+        MenuRow(
+            title = "Busu+ gift ends",
+            subtitle = dateTime.format(moved ?: Plus.SHIPPING_GIFT_ENDS_AT),
+            value = if (moved == null) "Shipping" else "Moved",
+            options = GiftEnds.map { (label, at) -> label to { PlusDebug.moveGiftEnd(at()) } },
+        )
+    }
+}
+
+@Composable
+private fun PlusStateRow() {
+    val store = (LocalContext.current.applicationContext as BusuApplication).graph.plus
+    val access by store.access.collectAsStateWithLifecycle()
+    val products by store.products.collectAsStateWithLifecycle()
+    val revenueCat = if (store.isEnabled) "RevenueCat on, ${store.appUserId}" else "RevenueCat off (no REVENUECAT_KEY)"
+    SettingsRow(
+        icon = DevIcons.Lock,
+        title = "Busu+: ${describe(access)}",
+        subtitle = listOf(revenueCat, products.joinToString { "${it.plan.value} ${it.displayPrice}" })
+            .filter { it.isNotBlank() }
+            .joinToString("\n"),
+    )
+}
+
+private fun describe(access: PlusAccess): String = when (access) {
+    PlusAccess.Lifetime -> "lifetime"
+    is PlusAccess.Subscribed -> buildString {
+        append("${access.plan.value} until ${access.until?.let(dateTime::format) ?: "?"}")
+        if (access.renews) append(", renews")
+        if (access.inGrace) append(", in grace")
+    }
+    is PlusAccess.Gift -> "gift until ${dateTime.format(access.until)}"
+    PlusAccess.Free -> "free"
+}
+
+@Composable
+private fun MenuRow(title: String, subtitle: String, value: String, options: List<Pair<String, () -> Unit>>) {
+    var expanded by remember { mutableStateOf(false) }
+    SettingsRow(
+        icon = DevIcons.Lock,
+        title = title,
+        subtitle = subtitle,
+        onClick = { expanded = true },
+        trailingContent = {
+            Box {
+                Text(value, style = MaterialTheme.typography.bodyMedium)
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    options.forEach { (label, select) ->
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            onClick = {
+                                select()
+                                expanded = false
+                            },
+                        )
+                    }
+                }
+            }
+        },
+    )
+}

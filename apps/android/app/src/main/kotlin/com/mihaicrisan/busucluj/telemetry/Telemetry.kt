@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.core.content.edit
 import com.mihaicrisan.busucluj.BuildConfig
 import com.mihaicrisan.busucluj.data.hasUsableNetwork
+import com.mihaicrisan.busucluj.plus.PlusAccess
 import com.posthog.PersonProfiles
 import com.posthog.PostHog
 import com.posthog.android.PostHogAndroid
@@ -99,6 +100,11 @@ object Telemetry {
             options.isAttachViewHierarchy = false
             options.tracesSampleRate = BuildConfig.TRACES_SAMPLE_RATE
         }
+    }
+
+    /** The `plus_access` super property every event carries. */
+    fun registerPlusAccess(access: PlusAccess) {
+        PostHog.register("plus_access", access.analyticsValue)
     }
 
     fun track(event: AnalyticsEvent) {
