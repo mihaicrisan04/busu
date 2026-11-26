@@ -1,10 +1,6 @@
 package com.mihaicrisan.busucluj.feature.map.sheet
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,25 +18,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,8 +41,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -72,8 +62,6 @@ import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
-import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
-import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.model.ServiceDay
@@ -84,21 +72,12 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.labelRes
-import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
+import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
-import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
-import com.mihaicrisan.busucluj.telemetry.Telemetry
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-
-/**
- * Where the route detail was opened from. Away from the map the timetable
- * offers a "View on map" shortcut back to the live view.
- */
-enum class RoutePresentation { Map, Schedules }
 
 /** The line the sheet is showing — identity plus what it takes to colour it. */
 @Immutable
@@ -111,20 +90,18 @@ data class RouteSheetSelection(
 private typealias LazyListScopeBlock = LazyListScope.() -> Unit
 
 /**
- * The shared line detail — raised by a bus tap on the map and by a route tap in the
- * schedules tab. Shows one direction at a time; a route view (no live bus) flips
- * directions via the title menu, the timetable's swap or its wheel. Tapping a stop swaps the
- * content for that stop's arrivals in place rather than pushing a screen, and
- * reports the stop through [onFocusStop] so the host can centre the map and light
- * up its pin. [onShowMap] jumps to the live map with this line selected — offered
- * only when the sheet isn't already on the map. In an [AnchoredSheet], [rise]
+ * A line in the map's sheet — opened by a bus, a station's row or a connection on
+ * the map, or a pick in Schedules or Search. Shows one direction at a time; a route
+ * view (no live bus) flips directions via the title menu, the timetable's swap or
+ * its wheel, each asking the host through [onDirectionChange] to show another
+ * [direction]. A tapped stop goes to [onSelectStop], which opens that station.
+ * [onBack] leads the header on a screen pushed onto another. In an [AnchoredSheet], [rise]
  * drives the bottom fade and the compact header, and [bottomInset]
  * is the system bar the sheet's bottom edge sits on.
  */
 @Composable
 fun RouteSheet(
     selection: RouteSheetSelection,
-    presentation: RoutePresentation,
     bundle: RouteBundle?,
     route: LocalRoute?,
     vehicle: Vehicle?,
@@ -133,26 +110,24 @@ fun RouteSheet(
     schedule: List<PlainSchedule>,
     isLoading: Boolean,
     isFavorite: Boolean,
-    initialDirection: Int,
-    linesFor: (Int) -> Flow<List<StationLine>?>,
+    /** The direction on show: a live bus's own, else the one picked last. */
+    direction: Int,
     onToggleFavorite: () -> Unit,
     onClose: () -> Unit,
     onSelectConnectingRoute: (Int) -> Unit,
-    onFocusStop: (PlainStopWithTime?) -> Unit,
-    onSelectArrival: (StopArrival) -> Unit,
+    onSelectStop: (PlainStopWithTime) -> Unit,
     onDirectionChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    onShowMap: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
     rise: SheetRise = SheetRise.Open,
     bottomInset: Dp = 0.dp,
     onPeekHeightChange: (Dp) -> Unit = {},
 ) {
-    var selectedStop by remember(selection.routeId) { mutableStateOf<PlainStopWithTime?>(null) }
-    var currentDirection by remember(selection.routeId) { mutableIntStateOf(initialDirection) }
-    var day by remember(selection.routeId) { mutableStateOf(ServiceDay.current()) }
+    // saved, so a line covered by another screen comes back on the day it was left at
+    var day by rememberSaveable(selection.routeId) { mutableStateOf(ServiceDay.current()) }
     var scrolled by remember(selection.routeId) { mutableStateOf(false) }
 
-    val mode = transitModeOf(selection.routeType)
+    val mode = transitMode(selection.routeType)
     val color = Busu.colors.forLine(mode, selection.shortName)
     val isLiveBus = vehicle != null
     val override by DebugOverrides.state.collectAsStateWithLifecycle()
@@ -179,13 +154,6 @@ fun RouteSheet(
         derivedStateOf { !showBuyTickets && rise.rise < compactPx }
     }
     val timetable = if (override.holdLoading || override.forceEmpty) emptyList() else schedule
-    // a live bus follows its own direction, resolved once the bundle lands; a route
-    // view follows the title menu
-    val displayDirection = if (isLiveBus) {
-        bundle?.activeTrip?.directionId ?: initialDirection
-    } else {
-        currentDirection
-    }
     val directions = remember(bundle, directionStops) {
         bundle?.trips?.map { it.directionId }?.distinct()?.sorted()?.takeIf { it.isNotEmpty() }
             ?: directionStops.keys.sorted()
@@ -196,27 +164,12 @@ fun RouteSheet(
             ?.let { RouteTitle.Endpoints(it) }
             ?: RouteTitle.Headsign(headsign(dir, bundle, directionStops, route) ?: fallbackHeadsign)
     }
-    val selectDirection: (Int) -> Unit = {
-        currentDirection = it
-        onDirectionChange(it)
-    }
     val timetableDirections = timetableDirections(
-        directions = if (isLiveBus) listOf(displayDirection) else directions.ifEmpty { listOf(0, 1) },
+        directions = if (isLiveBus) listOf(direction) else directions.ifEmpty { listOf(0, 1) },
         schedule = schedule,
         endpoints = { dir -> directionEndpoints(dir, directionStops[dir].orEmpty(), schedule) },
         headsign = { dir -> headsign(dir, bundle, directionStops, route) ?: fallbackHeadsign },
     )
-
-    LaunchedEffect(selection.routeId) {
-        Telemetry.track(AnalyticsEvent.LineViewed(selection.shortName, presentation.name.lowercase(), liveBus = isLiveBus))
-    }
-    LaunchedEffect(selectedStop) {
-        onFocusStop(selectedStop)
-        if (selectedStop != null) Telemetry.track(AnalyticsEvent.StopViewed(AnalyticsEvent.StopViewOrigin.Line))
-    }
-    // Android back grammar: back pops the in-place stop detail before anything
-    // closes the sheet (the host owns that layer)
-    BackHandler(enabled = selectedStop != null) { selectedStop = null }
 
     Column(modifier = modifier.fillMaxSize()) {
         // the two forms cross over the sheet's own opaque surface, switched by
@@ -225,81 +178,54 @@ fun RouteSheet(
             RouteSheetHeader(
                 shortName = selection.shortName,
                 color = color,
-                stopName = selectedStop?.stopName,
                 title = title,
                 directions = directions,
-                displayDirection = displayDirection,
+                displayDirection = direction,
                 canSwitchDirection = !isLiveBus && directions.size > 1,
                 scrolled = scrolled,
                 compact = compact,
-                onBack = { selectedStop = null },
+                onBack = onBack,
                 onClose = onClose,
-                onSelectDirection = selectDirection,
+                onSelectDirection = onDirectionChange,
                 modifier = if (compact) Modifier else Modifier.onSizeChanged { headerHeight = it.height },
             )
         }
         Box(modifier = Modifier.weight(1f)) {
             // a direction flip crossfades the rows inside the list (they're keyed
             // by direction), so the wheel and the scroll position stay put
-            Crossfade(
-                targetState = selectedStop,
-                modifier = Modifier.fillMaxSize(),
-                animationSpec = DS.Motion.fade(),
-                label = "route sheet content",
-            ) { stop ->
-                if (stop != null) {
-                    StopArrivalsView(
-                        stopId = stop.stopId,
-                        stopName = stop.stopName,
-                        linesFor = linesFor,
-                        onSelectArrival = { arrival ->
-                            // clearing matters when the bus is on this same line: the sheet
-                            // isn't re-presented, so it has to swap back to route content here
-                            selectedStop = null
-                            onSelectArrival(arrival)
-                        },
-                        contentPadding = sheetContentPadding(bottomInset = bottomInset),
-                        onScrolledChange = { scrolled = it },
-                    )
-                } else {
-                    RouteContent(
-                        selection = selection,
-                        mode = mode,
-                        color = color,
-                        direction = displayDirection,
-                        directions = timetableDirections,
-                        stops = if (override.holdLoading) emptyList() else directionStops[displayDirection].orEmpty(),
-                        stopRoutes = stopRoutes,
-                        schedule = timetable,
-                        vehicle = vehicle,
-                        isLoading = isLoading || override.holdLoading,
-                        day = day,
-                        isFavorite = isFavorite,
-                        showBuyTickets = showBuyTickets,
-                        bottomInset = bottomInset,
-                        onDayChange = { day = it },
-                        onToggleFavorite = onToggleFavorite,
-                        onSelectDirection = selectDirection,
-                        onShowMap = onShowMap?.takeIf { presentation != RoutePresentation.Map },
-                        onSelectConnectingRoute = onSelectConnectingRoute,
-                        onSelectStop = { selectedStop = it },
-                        onScrolledChange = { scrolled = it },
-                        onTicketsHeightChange = { ticketsHeight = it },
-                    )
-                }
-            }
-            if (selectedStop == null) {
-                // rows dissolve into the sheet's bottom edge; at a peek that ends
-                // on the ticket tiles there is nothing to dissolve
-                val risen by rise.progress(0.dp..FadeRise)
-                BottomFade(
-                    height = BottomFadeHeight,
-                    bottomInset = bottomInset,
-                    strength = { if (showBuyTickets) risen else 1f },
-                    risen = { risen },
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
+            RouteContent(
+                selection = selection,
+                mode = mode,
+                color = color,
+                direction = direction,
+                directions = timetableDirections,
+                stops = if (override.holdLoading) emptyList() else directionStops[direction].orEmpty(),
+                stopRoutes = stopRoutes,
+                schedule = timetable,
+                vehicle = vehicle,
+                isLoading = isLoading || override.holdLoading,
+                day = day,
+                isFavorite = isFavorite,
+                showBuyTickets = showBuyTickets,
+                bottomInset = bottomInset,
+                onDayChange = { day = it },
+                onToggleFavorite = onToggleFavorite,
+                onSelectDirection = onDirectionChange,
+                onSelectConnectingRoute = onSelectConnectingRoute,
+                onSelectStop = onSelectStop,
+                onScrolledChange = { scrolled = it },
+                onTicketsHeightChange = { ticketsHeight = it },
+            )
+            // rows dissolve into the sheet's bottom edge; at a peek that ends
+            // on the ticket tiles there is nothing to dissolve
+            val risen by rise.progress(0.dp..FadeRise)
+            BottomFade(
+                height = BottomFadeHeight,
+                bottomInset = bottomInset,
+                strength = { if (showBuyTickets) risen else 1f },
+                risen = { risen },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
 }
@@ -342,10 +268,7 @@ private const val FadeFloor = 0.3f
 
 /** The fade is in within the first few dp of rise off the peek: what enters
  *  under the ticket tiles is already dissolving. */
-private val FadeRise = DS.Space.xs
-
-/** Below this much rise off a header-only peek, the header keeps its compact form. */
-private val CompactRise = 48.dp
+internal val FadeRise = DS.Space.xs
 
 private const val PEEK_SETTLE_MS = 150L
 
@@ -412,7 +335,6 @@ private fun RouteContent(
     onDayChange: (ServiceDay) -> Unit,
     onToggleFavorite: () -> Unit,
     onSelectDirection: (Int) -> Unit,
-    onShowMap: (() -> Unit)?,
     onSelectConnectingRoute: (Int) -> Unit,
     onSelectStop: (PlainStopWithTime) -> Unit,
     onScrolledChange: (Boolean) -> Unit,
@@ -456,7 +378,6 @@ private fun RouteContent(
             onDayChange = onDayChange,
             onToggleFavorite = onToggleFavorite,
             onSelectDirection = onSelectDirection,
-            onShowMap = onShowMap,
         )
     }
 
@@ -525,64 +446,43 @@ private fun RouteTitle.destinationText(): AnnotatedString = when (this) {
 }
 
 /**
- * Line number · "Origin to Destination" · close; while a stop is open, back ·
- * stop name · close. A route view with two directions makes the whole title the
- * direction menu.
+ * Back (when pushed onto another screen) · line number · "Origin to
+ * Destination" · close. A route view with two directions makes the whole title
+ * the direction menu.
  */
 @Composable
 private fun RouteSheetHeader(
     shortName: String,
     color: Color,
-    stopName: String?,
     title: (Int) -> RouteTitle,
     directions: List<Int>,
     displayDirection: Int,
     canSwitchDirection: Boolean,
     scrolled: Boolean,
     compact: Boolean,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onClose: () -> Unit,
     onSelectDirection: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val titleLines = if (compact) 1 else 2
     SheetHeader(
         modifier = modifier,
         scrolled = scrolled,
         compact = compact,
+        onBack = onBack,
         onClose = onClose,
-        leading = {
-            if (stopName != null) {
-                IconButton(onClick = onBack, modifier = Modifier.padding(start = DS.Space.s)) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_sheet_arrow_back),
-                        contentDescription = stringResource(R.string.sheet_back_to_line),
-                    )
-                }
-            } else {
-                LineNumber(
-                    shortName = shortName,
-                    color = color,
-                    size = 28.sp,
-                    modifier = Modifier.padding(start = DS.Space.l),
-                )
-            }
-        },
+        leading = { LineNumber(shortName = shortName, color = color, size = 28.sp) },
     ) {
-        if (stopName != null) {
-            SheetTitle(stopName, Modifier.weight(1f), maxLines = titleLines)
-        } else {
-            DirectionTitle(
-                title = title,
-                directions = directions,
-                displayDirection = displayDirection,
-                canSwitch = canSwitchDirection,
-                compact = compact,
-                color = color,
-                onSelectDirection = onSelectDirection,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        DirectionTitle(
+            title = title,
+            directions = directions,
+            displayDirection = displayDirection,
+            canSwitch = canSwitchDirection,
+            compact = compact,
+            color = color,
+            onSelectDirection = onSelectDirection,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -710,11 +610,10 @@ private fun timetableDirections(
 
 @PreviewLightDark
 @Composable
-private fun RouteSheetMapPreview() {
+private fun RouteSheetBusPreview() {
     BusuTheme {
         RouteSheet(
             selection = previewSelection,
-            presentation = RoutePresentation.Map,
             bundle = previewBundle,
             route = null,
             vehicle = previewVehicle,
@@ -723,13 +622,11 @@ private fun RouteSheetMapPreview() {
             schedule = previewSchedule,
             isLoading = false,
             isFavorite = true,
-            initialDirection = 0,
-            linesFor = { previewLinesFlow },
+            direction = 0,
             onToggleFavorite = {},
             onClose = {},
             onSelectConnectingRoute = {},
-            onFocusStop = {},
-            onSelectArrival = {},
+            onSelectStop = {},
             onDirectionChange = {},
             modifier = Modifier.background(Busu.colors.screen),
         )
@@ -738,11 +635,10 @@ private fun RouteSheetMapPreview() {
 
 @PreviewLightDark
 @Composable
-private fun RouteSheetSchedulesPreview() {
+private fun RouteSheetRoutePreview() {
     BusuTheme {
         RouteSheet(
             selection = previewSelection,
-            presentation = RoutePresentation.Schedules,
             bundle = previewBundle,
             route = null,
             vehicle = null,
@@ -751,13 +647,11 @@ private fun RouteSheetSchedulesPreview() {
             schedule = previewSchedule,
             isLoading = false,
             isFavorite = false,
-            initialDirection = 0,
-            linesFor = { previewLinesFlow },
+            direction = 0,
             onToggleFavorite = {},
             onClose = {},
             onSelectConnectingRoute = {},
-            onFocusStop = {},
-            onSelectArrival = {},
+            onSelectStop = {},
             onDirectionChange = {},
             modifier = Modifier.background(Busu.colors.screen),
         )

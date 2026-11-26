@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -57,10 +58,13 @@ import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.RollingText
 import com.mihaicrisan.busucluj.design.Skeleton
 import com.mihaicrisan.busucluj.design.SkeletonRow
 import com.mihaicrisan.busucluj.design.SkeletonText
 import com.mihaicrisan.busucluj.design.TransitMode
+import com.mihaicrisan.busucluj.design.transitMode
+import com.mihaicrisan.busucluj.station.shortMinutes
 
 private const val CollapsedChipCount = 4
 private val RailWidth = 22.dp
@@ -179,7 +183,7 @@ private fun stopTrailingText(
     val target = minutesOfDay(stops[index].arrivalTime)
     if (base == null || target == null) return clockText(stops[index].arrivalTime)
     val eta = (target - base).coerceAtLeast(0)
-    return shortMinutes(eta)
+    return LocalResources.current.shortMinutes(eta)
 }
 
 /** Other lines at a stop — this one dropped, tram/trolley before bus, then by name. */
@@ -301,7 +305,7 @@ private fun StopTimelineRow(
 /** A line serving a stop — its number in the line's colour on a soft tint; tappable with [onClick]. */
 @Composable
 internal fun ConnectingRouteChip(route: ConnectingRoute, onClick: (() -> Unit)? = null) {
-    val color = Busu.colors.forLine(transitModeOf(route.routeType), route.routeShortName)
+    val color = Busu.colors.forLine(transitMode(route.routeType), route.routeShortName)
     val label = stringResource(R.string.line_content_description, route.routeShortName)
     Text(
         text = route.routeShortName,

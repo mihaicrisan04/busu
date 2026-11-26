@@ -72,7 +72,7 @@ enum class BusuWidget(
         StationWidgetReceiver::class,
         StationWidget(),
         R.string.widget_station_title,
-        R.string.widgets_sizes_medium,
+        R.string.widgets_sizes_medium_large,
         MediumSize,
     ),
     ;

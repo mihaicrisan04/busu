@@ -1,6 +1,7 @@
 package com.mihaicrisan.busucluj.data
 
 import android.content.SharedPreferences
+import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.local.LocalSchedule
 import com.mihaicrisan.busucluj.data.local.LocalShape
@@ -25,7 +26,13 @@ class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L) {
     val sync = SyncManager(routeDao, shapeDao, scheduleDao, FakePrefs(), now = { now })
     val network = MutableStateFlow(true)
     private val reporter = ErrorReporter(isEnabled = { true }, canReachNetwork = { network.value }) { error, context, _ -> reports += error to context }
-    val repository = TransitDataRepository(convex, sync, scope, network, reporter::report)
+    val starredRouteIds = MutableStateFlow(emptySet<Int>())
+
+    /** The day's timetable per stop; none by default, so a station shows its next passes alone. */
+    var dayTimetable: suspend (stopId: Int) -> List<StopDayLine> = { emptyList() }
+    val repository = TransitDataRepository(convex, sync, scope, network, reporter::report, starredRouteIds) { stopId, _ ->
+        dayTimetable(stopId)
+    }
 
     fun reported(context: String) = reports.filter { it.second == context }.map { it.first }
 }

@@ -1,14 +1,8 @@
 package com.mihaicrisan.busucluj.feature.search
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -44,14 +38,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -76,8 +69,8 @@ import com.mihaicrisan.busucluj.data.LoadState
 import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
-import com.mihaicrisan.busucluj.data.local.toFavorite
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStationsStore
 import com.mihaicrisan.busucluj.design.SegmentedPills
 import com.mihaicrisan.busucluj.design.Busu
@@ -94,10 +87,9 @@ import com.mihaicrisan.busucluj.design.lineNumberStyle
 import com.mihaicrisan.busucluj.design.litCard
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
-import com.mihaicrisan.busucluj.feature.schedules.LineDetailScreen
 import com.mihaicrisan.busucluj.feature.schedules.color
 import com.mihaicrisan.busucluj.feature.schedules.mode
-import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.NoFavoritesStatus
 import com.mihaicrisan.busucluj.feature.status.NoMatchStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
@@ -117,44 +109,34 @@ private enum class SearchMode { Lines, Stations }
 /**
  * Dial-a-line search. A keypad builds a query; matching lines update live above
  * it as tappable cards. Matching is fuzzy and order-independent — typing "31M"
- * finds "M31". Picking a line opens its detail over the list, so closing returns
- * to the query; from there [onShowMap] jumps to the live map. A Lines | Stations
- * switch on top swaps the keypad for a station name search, whose picks go to
- * [onOpenStation].
+ * finds "M31". A picked line goes to [onShowLine]; the query stays for when you
+ * come back. A Lines | Stations switch on top swaps the keypad for a station name
+ * search, whose picks go to [onShowStation].
  */
 @Composable
 fun SearchScreen(
     repository: TransitDataRepository,
     favorites: FavoriteRouteDao,
     favoriteStations: FavoriteStationsStore,
-    onShowMap: (LocalRoute) -> Unit,
-    onOpenStation: (PlainStop) -> Unit,
+    onShowLine: (LocalRoute) -> Unit,
+    onShowStation: (PlainStop) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val routes by repository.routes.collectAsStateWithLifecycle()
     val routesState by repository.routesState.collectAsStateWithLifecycle()
     val favoriteRows by remember(favorites) { favorites.observeAll() }.collectAsStateWithLifecycle(emptyList())
     val override by DebugOverrides.state.collectAsStateWithLifecycle()
-    val favoriteIds = remember(favoriteRows) { favoriteRows.map { it.routeId }.toSet() }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    var query by remember { mutableStateOf("") }
-    var stack by remember { mutableStateOf(emptyList<LocalRoute>()) }
+    var query by rememberSaveable { mutableStateOf("") }
     var mode by rememberSaveable { mutableStateOf(SearchMode.Lines) }
+    val modeStates = rememberSaveableStateHolder()
     val allStops by repository.allStops.collectAsStateWithLifecycle()
-    val starred by favoriteStations.stations.collectAsStateWithLifecycle(emptyList())
+    val starred by favoriteStations.stations.collectAsStateWithLifecycle<List<FavoriteStation>?>(null)
 
     // warms the lines per station before Stations is picked
     LaunchedEffect(allStops.size) {
         if (allStops.isNotEmpty()) repository.fetchStopRoutes(allStops.map { it.stopId })
-    }
-
-    BackHandler(enabled = stack.isNotEmpty()) { stack = stack.dropLast(1) }
-    val onSelectLine: (Int) -> Unit = { routeId ->
-        repository.route(routeId)?.let {
-            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-            stack = stack + it
-        }
     }
 
     val sorted = remember(routes) { routes.sortedWith(compareBy(NaturalOrder) { it.shortName }) }
@@ -174,27 +156,28 @@ fun SearchScreen(
         Telemetry.track(AnalyticsEvent.SearchNoResults(query))
     }
 
-    Box(modifier.fillMaxSize().background(Busu.colors.screen)) {
-        Column(Modifier.fillMaxSize()) {
-            // opaque, so rows the list stops drawing under it never show through
-            SegmentedPills(
-                options = SearchMode.entries,
-                selected = mode,
-                color = MaterialTheme.colorScheme.primary,
-                label = {
-                    stringResource(if (it == SearchMode.Lines) R.string.search_mode_lines else R.string.search_mode_stations)
-                },
-                onSelect = {
-                    if (it != mode) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    mode = it
-                },
-                modifier = Modifier
-                    .background(Busu.colors.screen)
-                    .statusBarsPadding()
-                    .padding(horizontal = DS.Space.l)
-                    .padding(top = DS.Space.s),
-            )
-            Box(Modifier.weight(1f)) {
+    Column(modifier.fillMaxSize().background(Busu.colors.screen)) {
+        // opaque, so rows the list stops drawing under it never show through
+        SegmentedPills(
+            options = SearchMode.entries,
+            selected = mode,
+            color = MaterialTheme.colorScheme.primary,
+            label = {
+                stringResource(if (it == SearchMode.Lines) R.string.search_mode_lines else R.string.search_mode_stations)
+            },
+            onSelect = {
+                if (it != mode) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                mode = it
+            },
+            modifier = Modifier
+                .background(Busu.colors.screen)
+                .statusBarsPadding()
+                .padding(horizontal = DS.Space.l)
+                .padding(top = DS.Space.s),
+        )
+        // each mode keeps its query and scroll position while the other one shows
+        Box(Modifier.weight(1f)) {
+            modeStates.SaveableStateProvider(mode) {
                 when (mode) {
                     SearchMode.Lines -> SearchContent(
                         query = query,
@@ -204,8 +187,11 @@ fun SearchScreen(
                         routesFailed = routesState == LoadState.FAILED,
                         onRetry = { scope.launch { repository.recover() } },
                         onSelectLine = { routeId ->
-                            repository.route(routeId)?.let { Telemetry.track(AnalyticsEvent.SearchLineSelected(query, it.shortName)) }
-                            onSelectLine(routeId)
+                            repository.route(routeId)?.let {
+                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                Telemetry.track(AnalyticsEvent.SearchLineSelected(query, it.shortName))
+                                onShowLine(it)
+                            }
                         },
                         onQueryChange = { query = it },
                     )
@@ -216,35 +202,10 @@ fun SearchScreen(
                         onRetry = { scope.launch { repository.recover() } },
                         onSelect = {
                             haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                            onOpenStation(it)
+                            onShowStation(it)
                         },
                     )
                 }
-            }
-        }
-        AnimatedContent(
-            targetState = stack.lastOrNull(),
-            transitionSpec = {
-                slideInVertically(DS.Motion.snappy()) { it } + fadeIn(DS.Motion.fade()) togetherWith
-                    fadeOut(DS.Motion.fade())
-            },
-            label = "line-detail",
-        ) { route ->
-            if (route != null) {
-                LineDetailScreen(
-                    route = route,
-                    initialDirection = 0,
-                    repository = repository,
-                    isFavorite = route.routeId in favoriteIds,
-                    onToggleFavorite = { shapeId ->
-                        scope.launch {
-                            favorites.toggle(route.toFavorite(shapeId), isFavorite = route.routeId in favoriteIds)
-                        }
-                    },
-                    onSelectRoute = onSelectLine,
-                    onClose = { stack = stack.dropLast(1) },
-                    onShowMap = { onShowMap(route) },
-                )
             }
         }
     }
@@ -285,7 +246,7 @@ private fun SearchContent(
 
     // the list keeps its scroll anchor across filtering, which can leave the
     // best match parked above the fold — snap back to the top on every keystroke
-    LaunchedEffect(query) {
+    OnQueryChange(query) {
         listState.scrollToItem(0)
         if (query.isEmpty()) dialHidden = false
     }

@@ -1,4 +1,4 @@
-package com.mihaicrisan.busucluj.feature.status
+package com.mihaicrisan.busucluj.data
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -6,8 +6,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mihaicrisan.busucluj.data.LiveStatus
-import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import kotlinx.coroutines.delay
 

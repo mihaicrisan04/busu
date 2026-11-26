@@ -11,8 +11,8 @@ sealed class AnalyticsEvent(val name: String, val properties: Map<String, Any> =
 
     class TabViewed(tab: String) : AnalyticsEvent("tab_viewed", mapOf("tab" to tab))
 
-    class LineViewed(line: String, from: String, liveBus: Boolean) :
-        AnalyticsEvent("line_viewed", mapOf("line" to line, "from" to from, "live_bus" to liveBus))
+    class LineViewed(line: String, from: LineViewOrigin, liveBus: Boolean) :
+        AnalyticsEvent("line_viewed", mapOf("line" to line, "from" to from.value, "live_bus" to liveBus))
 
     class StopViewed(from: StopViewOrigin) : AnalyticsEvent("stop_viewed", mapOf("from" to from.value))
 
@@ -46,6 +46,11 @@ sealed class AnalyticsEvent(val name: String, val properties: Map<String, Any> =
     class WhatsNewChangelogOpened(version: String) :
         AnalyticsEvent("whats_new_changelog_opened", mapOf("version" to version))
 
+    /** How a line got on the map's sheet: a bus, a station's row or a
+     *  connection on the map, or a pick in Schedules or Search. */
+    enum class LineViewOrigin(val value: String) { Map("map"), Schedules("schedules"), Search("search") }
+
+    /** [Widget] is a station widget or the live notification. */
     enum class StopViewOrigin(val value: String) { Line("line"), MapStation("map_station"), Favorites("favorites"), Search("search"), Widget("widget") }
 
     enum class TicketMethod(val value: String) { Sms("sms"), Pay24("24pay") }

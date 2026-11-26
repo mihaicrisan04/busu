@@ -10,6 +10,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import com.mihaicrisan.busucluj.design.RollingNumber
+import com.mihaicrisan.busucluj.design.RollingText
+import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.live.LiveWatch
 import com.mihaicrisan.busucluj.live.rememberLiveWatchToggle
 import androidx.compose.foundation.layout.Arrangement
@@ -29,20 +32,23 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,17 +70,20 @@ import com.mihaicrisan.busucluj.design.SkeletonRow
 import com.mihaicrisan.busucluj.design.SkeletonText
 import com.mihaicrisan.busucluj.design.lineNumberStyle
 import com.mihaicrisan.busucluj.feature.status.AsleepStatus
-import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.NoArrivalsStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.station.StationTimes
-import kotlinx.coroutines.flow.Flow
+import com.mihaicrisan.busucluj.station.laterTimes
+import com.mihaicrisan.busucluj.station.spokenTime
+import com.mihaicrisan.busucluj.station.stationTime
+import com.mihaicrisan.busucluj.station.spokenLater
 
 /**
- * The lines serving a stop, soonest first: one row per line+direction
- * ([StationLineRow]), the next live bus or the next scheduled pass when none is
- * out. Subscribes for as long as it is on screen — [linesFor] is the host's
- * `TransitDataRepository::stationLines`. Tapping a live row hands its bus back so
+ * The lines serving a stop, one row per line+direction ([StationLineRow]):
+ * starred lines first, then the ones with a live bus, then the timetable's, each
+ * with its next live bus or its next scheduled pass when none is out; [lines]
+ * null while they load. Tapping a live row hands its bus back so
  * the host can move to it; touching and holding it follows that bus to [stopName]
  * on the lock screen. With a [boardTitle], turning the phone sideways shows the
  * lines as a [StationBoard] under that title.
@@ -83,27 +92,27 @@ import kotlinx.coroutines.flow.Flow
 internal fun StopArrivalsView(
     stopId: Int,
     stopName: String,
-    linesFor: (Int) -> Flow<List<StationLine>?>,
+    lines: List<StationLine>?,
     onSelectArrival: (StopArrival) -> Unit,
+    /** "Try again" while offline with nothing to show. */
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(DS.Space.l),
     boardTitle: String? = null,
     onScrolledChange: (Boolean) -> Unit = {},
 ) {
-    // keyed on the stop alone: a host lambda that is recreated on recomposition
-    // must not tear down and re-open the subscription
-    val source by rememberUpdatedState(linesFor)
-    // bumped by "Try again" to re-open the subscription
-    var attempt by remember { mutableIntStateOf(0) }
-    val lines by produceState<List<StationLine>?>(null, stopId, attempt) {
-        source(stopId).collect { value = it }
-    }
     val live = LocalLiveStatus.current
     val listState = rememberLazyListState()
+    val atTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 } }
+    // a list keeps its first row in view, so a line landing above it (a starred
+    // one whose timetable came after the live rows) would open out of sight;
+    // asked before the next layout anchors on the old row
+    val firstLine = lines?.firstOrNull()?.tripId
+    SideEffect { if (firstLine != null && atTop && !listState.isScrollInProgress) listState.requestScrollToItem(0) }
     val haptics = LocalHapticFeedback.current
     val watches = rememberLiveWatchToggle()
     ReportScrolled(listState, onScrolledChange)
-    if (boardTitle != null) SidewaysBoard { StationBoard(boardTitle, stopId, linesFor) }
+    if (boardTitle != null) SidewaysBoard { StationBoard(boardTitle, lines.orEmpty()) }
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxWidth(),
@@ -112,7 +121,7 @@ internal fun StopArrivalsView(
         val loaded = lines
         when {
             loaded.isNullOrEmpty() && live.isOffline -> item(key = "arrivals-offline") {
-                OfflineStatus(onRetry = { attempt++ })
+                OfflineStatus(onRetry = onRetry)
             }
 
             loaded == null -> arrivalsSkeleton()
@@ -151,13 +160,14 @@ internal fun StopArrivalsView(
     }
 }
 
-/** [StationLineRow]'s geometry in blocks, so nothing jumps when arrivals land. */
+/** [StationLineRow]'s geometry in blocks, so nothing jumps when arrivals land.
+ *  They don't fade in: the station's sheet rising is their entrance. */
 internal fun LazyListScope.arrivalsSkeleton(count: Int = 4) {
     items(count, key = { "arrival-skeleton-$it" }) { index ->
-        SkeletonRow(index, Modifier.animateItem()) {
+        SkeletonRow(index, Modifier.animateItem(), fadesIn = false) {
             Column {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = DS.Space.card),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = RowPadding),
                     horizontalArrangement = Arrangement.spacedBy(DS.Space.card),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -168,12 +178,15 @@ internal fun LazyListScope.arrivalsSkeleton(count: Int = 4) {
                         modifier = Modifier.weight(1f),
                         widthFraction = Skeleton.width(index),
                     )
-                    SkeletonText(
-                        lineNumberStyle(20.sp),
-                        height = 14.dp,
-                        width = if (index % 3 == 1) 30.dp else 40.dp,
-                        shape = RoundedCornerShape(5.dp),
-                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        SkeletonText(
+                            nextStyle(scheduled = false),
+                            height = 15.dp,
+                            width = if (index % 3 == 1) 34.dp else 46.dp,
+                            shape = RoundedCornerShape(5.dp),
+                        )
+                        SkeletonText(laterStyle(), height = 8.dp, width = 64.dp)
+                    }
                 }
                 HorizontalDivider(thickness = Dp.Hairline, color = MaterialTheme.colorScheme.outline)
             }
@@ -182,16 +195,29 @@ internal fun LazyListScope.arrivalsSkeleton(count: Int = 4) {
 }
 
 private val NumberColumn = 52.dp
+private val RowPadding = DS.Space.s
+
+/** How a line with nothing but its timetable fades its number and next time. */
+private const val SCHEDULED_ALPHA = 0.5f
+
+@Composable
+private fun nextStyle(scheduled: Boolean): TextStyle =
+    lineNumberStyle(22.sp).copy(fontWeight = if (scheduled) FontWeight.Bold else FontWeight.ExtraBold, fontFeatureSettings = "tnum")
+
+@Composable
+private fun unitStyle(): TextStyle = lineNumberStyle(15.sp).copy(fontWeight = FontWeight.Bold)
+
+@Composable
+private fun laterStyle(): TextStyle =
+    MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
 
 private fun StopArrival.followed(stopId: Int, stopName: String) =
     LiveWatch.Bus(stopId, stopName, vehicleId, routeShortName, routeType, headsign)
 
 /**
  * One line+direction at a station, board-style: the coloured line number and
- * where it's headed, then on the right the next bus big in the line colour with
- * the one after small beneath, minutes while fresh and "~22:58" as it ages, or
- * the next scheduled pass as a grey clock time, "~" unless it's the published
- * departure.
+ * where it's headed, then on the right [StationTimesColumn]. A line with nothing
+ * but its timetable keeps the shape, its number and time paler.
  * A live row moves to its bus; touching and holding it offers to follow that
  * bus, or to stop following it, marked with a bell.
  */
@@ -202,7 +228,7 @@ private fun StationLineRow(
     isFollowed: Boolean,
     onToggleFollow: (StopArrival) -> Unit,
 ) {
-    val color = Busu.colors.forLine(transitModeOf(line.routeType), line.routeShortName)
+    val color = Busu.colors.forLine(transitMode(line.routeType), line.routeShortName)
     val label = line.accessibilityText()
     val haptics = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
@@ -231,13 +257,14 @@ private fun StationLineRow(
                         Modifier
                     },
                 )
-                .padding(vertical = DS.Space.card),
+                .padding(vertical = RowPadding),
             horizontalArrangement = Arrangement.spacedBy(DS.Space.card),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val tint = if (arrival == null) color.copy(alpha = SCHEDULED_ALPHA) else color
             LineNumber(
                 shortName = line.routeShortName,
-                color = color,
+                color = tint,
                 size = 26.sp,
                 modifier = Modifier.width(NumberColumn),
             )
@@ -256,29 +283,7 @@ private fun StationLineRow(
                     modifier = Modifier.size(16.dp),
                 )
             }
-            if (arrival != null) {
-                Column(horizontalAlignment = Alignment.End) {
-                    RollingText(stationRowTime(line.time)) {
-                        Text(text = it, color = color, style = lineNumberStyle(20.sp))
-                    }
-                    line.following?.let { following ->
-                        RollingText(stationRowTime(following)) {
-                            Text(
-                                text = it,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                            )
-                        }
-                    }
-                }
-            } else {
-                Text(
-                    text = stationRowTime(line.time),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            StationTimesColumn(time = line.time, later = line.later, color = tint)
         }
         if (arrival != null) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -301,27 +306,64 @@ private fun StationLineRow(
     }
 }
 
+/**
+ * A row's times: the next bus big in the line colour ("5 min" with a small unit,
+ * "now", "~22:58"), over the two buses after it small and grey as clock times
+ * ("~9:49 · 9:56"). The second line always holds its height, so a row doesn't
+ * jump when its later buses come or go. Twin of iOS `StationTimesColumn`.
+ */
+@Composable
+private fun StationTimesColumn(time: StationTimes.Time, later: List<StationTimes.Later>, color: Color) {
+    val resources = LocalResources.current
+    val scheduled = time is StationTimes.Time.Scheduled
+    Column(horizontalAlignment = Alignment.End) {
+        if (time is StationTimes.Time.Minutes && time.minutes > 0) {
+            // one text, so the unit sits on the number's baseline: aligning two texts
+            // by baseline breaks while the number rolls
+            val unit = stringResource(R.string.sheet_minutes_unit_short)
+            val unitSpan = unitStyle().toSpanStyle()
+            RollingNumber(time.minutes) { minutes ->
+                Text(
+                    text = buildAnnotatedString {
+                        append("$minutes\u2009")
+                        withStyle(unitSpan) { append(unit) }
+                    },
+                    color = color,
+                    style = nextStyle(scheduled),
+                    maxLines = 1,
+                )
+            }
+        } else {
+            RollingText(resources.stationTime(time)) {
+                Text(text = it, color = color, style = nextStyle(scheduled), maxLines = 1)
+            }
+        }
+        RollingText(resources.laterTimes(later).ifEmpty { " " }) {
+            Text(
+                text = it,
+                style = laterStyle(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 @Composable
 private fun StationLine.accessibilityText(): String {
-    if (arrival == null) {
-        return stringResource(
+    val resources = LocalResources.current
+    val next = if (arrival == null) {
+        stringResource(
             if (time.isApproximate) R.string.sheet_line_scheduled_approximate_description else R.string.sheet_line_scheduled_description,
             routeShortName,
             headsign,
             StationTimes.clockTime(time.at),
         )
+    } else {
+        stringResource(R.string.sheet_arrival_content_description, routeShortName, headsign, resources.spokenTime(time))
     }
-    val next = stringResource(R.string.sheet_arrival_content_description, routeShortName, headsign, spokenTime(time))
-    val following = following ?: return next
-    return next + ", " + stringResource(R.string.sheet_line_then, spokenTime(following))
-}
-
-/** A live bus as TalkBack says it: "6 minutes" while fresh, "at about 22:58" once it ages. */
-@Composable
-private fun spokenTime(time: StationTimes.Time): String = when {
-    time !is StationTimes.Time.Minutes -> stringResource(R.string.sheet_at_about, StationTimes.clockTime(time.at))
-    time.minutes <= 0 -> stringResource(R.string.sheet_arriving_now)
-    else -> pluralStringResource(R.plurals.sheet_minutes_accessibility, time.minutes, time.minutes)
+    if (later.isEmpty()) return next
+    return next + ", " + stringResource(R.string.sheet_line_then, later.joinToString(", ") { resources.spokenLater(it) })
 }
 
 @PreviewLightDark
@@ -331,8 +373,9 @@ private fun StopArrivalsPreview() {
         StopArrivalsView(
             stopId = 1,
             stopName = "Piața Mihai Viteazu",
-            linesFor = { previewLinesFlow },
+            lines = previewLines,
             onSelectArrival = {},
+            onRetry = {},
             modifier = Modifier.background(Busu.colors.screen),
         )
     }

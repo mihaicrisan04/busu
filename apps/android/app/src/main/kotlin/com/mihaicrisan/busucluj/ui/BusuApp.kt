@@ -33,7 +33,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.mihaicrisan.busucluj.AppGraph
 import com.mihaicrisan.busucluj.data.prefs.Appearance
-import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.BrandTone
 import com.mihaicrisan.busucluj.design.BusuTheme
@@ -51,7 +50,7 @@ import java.time.Duration
 import java.time.Instant
 
 @Composable
-fun BusuApp(graph: AppGraph, stationToOpen: FavoriteStation? = null, onStationOpened: () -> Unit = {}) {
+fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> Unit = {}) {
     val settings = rememberUserSettings()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -66,6 +65,8 @@ fun BusuApp(graph: AppGraph, stationToOpen: FavoriteStation? = null, onStationOp
     LaunchedEffect(onboarded) { onboarded?.let(WhatsNewStore::bootstrap) }
 
     var showSettings by remember { mutableStateOf(false) }
+    // a station link opens on the map, so Settings gets out of its way
+    LaunchedEffect(stopIdToOpen) { if (stopIdToOpen != null) showSettings = false }
     val gate by graph.appGate.screen.collectAsStateWithLifecycle()
     val gateChecking by graph.appGate.isChecking.collectAsStateWithLifecycle()
     // the last screen stays drawn while the gate fades out
@@ -92,7 +93,7 @@ fun BusuApp(graph: AppGraph, stationToOpen: FavoriteStation? = null, onStationOp
             AppTabHost(
                 graph = graph,
                 onOpenSettings = { showSettings = true },
-                stationToOpen = stationToOpen,
+                stopIdToOpen = stopIdToOpen,
                 onStationOpened = onStationOpened,
                 isCovered = showSettings || onboarded != true || gate != null,
             )

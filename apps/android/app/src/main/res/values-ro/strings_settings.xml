@@ -11,6 +11,12 @@
     <string name="settings_buy_tickets">Cumpără bilet</string>
     <string name="settings_buy_tickets_subtitle">Arată scurtăturile pentru bilet prin SMS și 24pay în partea de sus a fiecărei linii.</string>
 
+    <string name="settings_section_station_page">Pagina stației</string>
+    <string name="settings_station_on_lock_screen">Ecranul de blocare</string>
+    <string name="settings_station_on_lock_screen_subtitle">Când deschizi o stație, următoarele autobuze apar pe ecranul de blocare 30 de minute.</string>
+    <string name="settings_station_lines_on_map">Liniile pe hartă</string>
+    <string name="settings_station_lines_on_map_subtitle">Arată discret pe hartă pe unde merg liniile din stație.</string>
+
     <string name="settings_section_appearance">Aspect</string>
     <string name="settings_theme">Temă</string>
     <string name="settings_green_on_fridays">Verde vinerea</string>

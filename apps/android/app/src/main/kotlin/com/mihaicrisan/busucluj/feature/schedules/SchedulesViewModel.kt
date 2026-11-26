@@ -13,13 +13,11 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
-import com.mihaicrisan.busucluj.data.local.toFavorite
 import com.mihaicrisan.busucluj.data.model.ServiceDay
-import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.search.NaturalOrder
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.mihaicrisan.busucluj.station.LiveStationsFeed
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,9 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -43,10 +39,6 @@ data class ScheduleRow(
     val summary: RouteScheduleSummary?,
     val isLoaded: Boolean,
 )
-
-/** A starred station on the board, with its lines once they've loaded. */
-@Immutable
-data class StationRow(val station: FavoriteStation, val lines: List<StationLine>?)
 
 @Immutable
 data class SchedulesUiState(
@@ -61,8 +53,8 @@ data class SchedulesUiState(
  * Backs the schedules list: one bulk fetch of today's rows for every line
  * (replacing ~170 per-line calls). When the bulk fetch fails (offline), rows fall
  * back to the lazy per-line path, which serves the Room cache. Whatever failed
- * loads again on recovery. It also holds the starred stations' live feeds, so a
- * lazy row scrolling in and out never opens and closes its station's subscription.
+ * loads again on recovery. It also holds the starred stations' live lines
+ * ([stationFeed]), so a lazy row scrolling in and out keeps its buses.
  */
 class SchedulesViewModel(
     private val repository: TransitDataRepository,
@@ -128,23 +120,16 @@ class SchedulesViewModel(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SchedulesUiState())
 
-    /** Starred stations, newest first, each subscribed for as long as the board is on screen. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val stations: StateFlow<List<StationRow>> =
+    /** Starred stations, newest first. */
+    val stations: StateFlow<List<FavoriteStation>> =
         combine(favoriteStations, DebugOverrides.state) { stations, override ->
             if (override.forceEmpty) emptyList() else stations
         }
             .distinctUntilChanged()
-            .flatMapLatest { listed ->
-                if (listed.isEmpty()) {
-                    flowOf(emptyList())
-                } else {
-                    combine(listed.map { station -> repository.stationLines(station.stopId).map { StationRow(station, it) } }) {
-                        it.toList()
-                    }
-                }
-            }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The starred stations' lines; the screen follows the ones it lists. */
+    val stationFeed = LiveStationsFeed(viewModelScope, repository::stationLines)
 
     /** Drives the countdowns. The list order is not re-sorted on the tick. */
     val nowMinutes: StateFlow<Int> = flow {
@@ -160,21 +145,24 @@ class SchedulesViewModel(
      * so the per-row fallback kicks in.
      */
     fun loadAll() {
+        viewModelScope.launch { loadDay() }
+    }
+
+    private suspend fun loadDay() {
         if (bulkLoad.state.value == LoadState.LOADED) return
-        viewModelScope.launch {
-            bulkLoad.run {
-                val rows = repository.fetchDaySchedules(ServiceDay.current().raw)
-                if (rows.isNullOrEmpty()) return@run false
-                daySummaries.value = rows.associateBy({ it.routeShortName }, { it.toSummary() })
-                true
-            }
+        bulkLoad.run {
+            val rows = repository.fetchDaySchedules(ServiceDay.current().raw)
+            if (rows.isNullOrEmpty()) return@run false
+            daySummaries.value = rows.associateBy({ it.routeShortName }, { it.toSummary() })
+            true
         }
     }
 
     /**
-     * Per-line fallback — only fires while the bulk load hasn't succeeded. Shows
-     * the cached timetable right away, then the current one; a failed fetch is
-     * retried on recovery, and with nothing cached leaves the row unloaded until then.
+     * Per-line fallback. Shows the cached timetable right away, then waits for
+     * the bulk load's try rather than racing it with a fetch of its own, and
+     * fetches the line only when that failed; a failed fetch is retried on
+     * recovery, and with nothing cached leaves the row unloaded until then.
      */
     fun load(route: LocalRoute) {
         val id = route.routeId
@@ -183,6 +171,8 @@ class SchedulesViewModel(
             try {
                 val cached = repository.cachedRouteSchedule(route.shortName)
                 if (cached.isNotEmpty()) show(cached, id)
+                if (bulkLoad.state.value != LoadState.FAILED) loadDay()
+                if (daySummaries.value != null) return@launch
                 val rows = repository.fetchRouteSchedule(route.shortName)
                 if (rows == null) {
                     failedRows[id] = route
@@ -200,12 +190,6 @@ class SchedulesViewModel(
     private fun show(rows: List<PlainSchedule>, routeId: Int) {
         val today = rows.firstOrNull { it.serviceDay == ServiceDay.current().raw }
         lineSummaries.update { it + (routeId to today?.toSummary()) }
-    }
-
-    fun toggleFavorite(route: LocalRoute, shapeId: String? = null) {
-        viewModelScope.launch {
-            favorites.toggle(route.toFavorite(shapeId), isFavorite = route.routeId in uiState.value.favoriteIds)
-        }
     }
 
     companion object {

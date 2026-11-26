@@ -28,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -38,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -45,13 +45,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.TransitDataRepository
-import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
+import com.mihaicrisan.busucluj.design.BusStrip
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.ListSectionHeader
@@ -61,37 +65,61 @@ import com.mihaicrisan.busucluj.design.SkeletonText
 import com.mihaicrisan.busucluj.design.litCard
 import com.mihaicrisan.busucluj.feature.map.sheet.ConnectingRouteChip
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
-import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.NoStationStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
+import com.mihaicrisan.busucluj.station.FollowStations
+import com.mihaicrisan.busucluj.station.LiveStationsFeed
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 
 /**
- * Search's Stations mode: starred stations then every station until a name is
- * typed, then the matches, each with the lines that stop there. The name field
- * floats over the bottom edge, on the keyboard; scrolling the results puts the
- * keyboard away. Picking a station hands it to [onSelect]. Twin of iOS
- * `StationSearchView`.
+ * Search's Stations mode. Until a name is typed: the stations nearest the phone
+ * (when location is already allowed) and the starred ones, each with its next
+ * buses live, then every station with the lines that stop there. Typed, the
+ * first [LIVE_MATCHES] matches show their buses live too and where they go,
+ * the rest their lines. The name field floats over the bottom edge, on the
+ * keyboard; scrolling the results puts the keyboard away. Picking a station
+ * hands it to [onSelect]. Twin of iOS `StationSearchView`.
  */
 @Composable
 internal fun StationSearch(
     repository: TransitDataRepository,
-    starred: List<FavoriteStation>,
+    /** Null until read: the list follows its stations only once it knows them all. */
+    starred: List<FavoriteStation>?,
     onRetry: () -> Unit,
     onSelect: (PlainStop) -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: StationSearchViewModel = viewModel(factory = StationSearchViewModel.factory(repository)),
 ) {
     val stops by repository.allStops.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
-    // lines per stop for every station, in one batch the repository caches
-    val lines by produceState(emptyMap<Int, List<ConnectingRoute>>(), stops.size) {
-        if (stops.isNotEmpty()) repository.fetchStopRoutes(stops.map { it.stopId })?.let { value = it }
-    }
-    val all = remember(stops, lines) { StationMatching.results(StationMatching.sortedByName(stops), lines) }
+    val lines by viewModel.stopLines.collectAsStateWithLifecycle()
+    val all = remember(stops, lines) { StationMatching.results(StationMatching.sortedByName(stops), lines.orEmpty()) }
     val matches = remember(stops, lines, query) {
-        if (query.isBlank()) emptyList() else StationMatching.results(StationMatching.filter(stops, query), lines)
+        if (query.isBlank()) emptyList() else StationMatching.results(StationMatching.filter(stops, query), lines.orEmpty())
     }
-    val starredResults = remember(starred, all) { starred.mapNotNull { fav -> all.firstOrNull { it.stop.stopId == fav.stopId } } }
+    val starredResults = remember(starred, all) {
+        starred.orEmpty().mapNotNull { fav -> all.firstOrNull { it.stop.stopId == fav.stopId } }
+    }
+    FollowWalkOrigin(viewModel.origin)
+    val origin by viewModel.origin
+    val nearby = remember(all, origin) {
+        origin?.let { from -> all.sortedBy { Walk.between(from, it.stop.coordinate).meters }.take(NEARBY_COUNT) }.orEmpty()
+    }
+    val liveMatches = matches.take(LIVE_MATCHES)
+    val liveStopIds = remember(query.isBlank(), nearby, starredResults, liveMatches) {
+        (if (query.isBlank()) nearby + starredResults else liveMatches).map { it.stop.stopId }.distinct()
+    }
+    // the rows settle once the lines and starred stations are read: a station missing from a first
+    // guess would count as gone and load again from nothing. Nearby and starred ones subscribe at
+    // once; typed matches wait a moment, so ones typed past never do
+    if (lines != null && starred != null) {
+        FollowStations(viewModel.feed, liveStopIds, if (query.isBlank()) Duration.ZERO else TYPED_DELAY)
+    }
+
     val offline = LocalLiveStatus.current.isOffline
     val listState = rememberLazyListState()
     val focusManager = LocalFocusManager.current
@@ -99,9 +127,19 @@ internal fun StationSearch(
     val haptics = LocalHapticFeedback.current
 
     LaunchedEffect(Unit) { focus.requestFocus() }
-    LaunchedEffect(query) { listState.scrollToItem(0) }
+    var scrolled by remember { mutableStateOf(false) }
+    OnQueryChange(query) { listState.scrollToItem(0) }
     LaunchedEffect(listState) {
-        listState.interactionSource.interactions.filterIsInstance<DragInteraction.Start>().collect { focusManager.clearFocus() }
+        listState.interactionSource.interactions.filterIsInstance<DragInteraction.Start>().collect {
+            scrolled = true
+            focusManager.clearFocus()
+        }
+    }
+    // a fix landing after the list is up puts Nearby above where it rests: bring it in unless the list was moved
+    var hadNearby by remember { mutableStateOf(nearby.isNotEmpty()) }
+    LaunchedEffect(nearby.isNotEmpty()) {
+        if (nearby.isNotEmpty() && !hadNearby && !scrolled) listState.scrollToItem(0)
+        hadNearby = nearby.isNotEmpty()
     }
 
     Box(modifier.fillMaxSize().imePadding()) {
@@ -116,14 +154,26 @@ internal fun StationSearch(
             ),
             verticalArrangement = Arrangement.spacedBy(DS.Space.s),
         ) {
-            val linesLoading = lines.isEmpty()
+            val linesLoading = lines.isNullOrEmpty()
+            val feed = viewModel.feed
             when {
                 stops.isEmpty() && offline -> item(key = "offline") { OfflineStatus(onRetry) }
                 stops.isEmpty() -> stationRowsSkeleton()
                 query.isBlank() -> {
+                    if (nearby.isNotEmpty()) {
+                        item(key = "header-nearby") { ListSectionHeader(stringResource(R.string.search_nearby)) }
+                        liveRows(nearby, "nearby", feed, origin, onSelect)
+                    }
                     if (starredResults.isNotEmpty()) {
-                        item(key = "header-favorites") { ListSectionHeader(stringResource(R.string.schedules_favorites)) }
-                        stationRows(starredResults, "favorites", linesLoading, onSelect)
+                        item(key = "header-favorites") {
+                            ListSectionHeader(
+                                stringResource(R.string.schedules_favorites),
+                                Modifier.padding(top = if (nearby.isEmpty()) 0.dp else DS.Space.s),
+                            )
+                        }
+                        liveRows(starredResults, "favorites", feed, origin, onSelect)
+                    }
+                    if (nearby.isNotEmpty() || starredResults.isNotEmpty()) {
                         item(key = "header-all") {
                             ListSectionHeader(stringResource(R.string.search_all_stations), Modifier.padding(top = DS.Space.s))
                         }
@@ -131,7 +181,10 @@ internal fun StationSearch(
                     stationRows(all, "all", linesLoading, onSelect)
                 }
                 matches.isEmpty() -> item(key = "no-station-$query") { NoStationStatus(query) }
-                else -> stationRows(matches, "results", linesLoading, onSelect)
+                else -> {
+                    liveRows(liveMatches, "live", feed, origin, onSelect, showsDestinations = true)
+                    stationRows(matches.drop(LIVE_MATCHES), "results", linesLoading, onSelect)
+                }
             }
         }
         QueryBox(
@@ -150,6 +203,11 @@ internal fun StationSearch(
     }
 }
 
+/** Matches past these show their lines, not live buses, so typing keeps the live subscriptions few. */
+private const val LIVE_MATCHES = 6
+private const val NEARBY_COUNT = 3
+private val TYPED_DELAY = 250.milliseconds
+
 /**
  * Starred stations also appear under "All stations"; the section prefix keeps
  * every key in the one lazy list unique.
@@ -163,6 +221,130 @@ private fun LazyListScope.stationRows(
     items(results, key = { "$section-${it.stop.stopId}" }) { result ->
         StationResultRow(result, linesLoading, Modifier.animateItem()) { onSelect(result.stop) }
     }
+}
+
+/** Rows whose buses [feed] holds, so they keep their times scrolled away and back. */
+private fun LazyListScope.liveRows(
+    results: List<StationResult>,
+    section: String,
+    feed: LiveStationsFeed,
+    origin: Coordinate?,
+    onSelect: (PlainStop) -> Unit,
+    showsDestinations: Boolean = false,
+) {
+    items(results, key = { "$section-${it.stop.stopId}" }) { result ->
+        LiveStationRow(
+            stop = result.stop,
+            lines = feed.flow(result.stop.stopId),
+            walk = origin?.let { Walk.between(it, result.stop.coordinate) },
+            showsDestinations = showsDestinations,
+            modifier = Modifier.animateItem(),
+        ) { onSelect(result.stop) }
+    }
+}
+
+/**
+ * A station with its next buses live ([BusStrip]), starred lines first: its
+ * name and how far a walk it is, or, for a typed match, its name over where its
+ * buses go, so same-named stops on either side of the street tell apart. The
+ * list's [LiveStationsFeed] keeps the station subscribed, so a row scrolled
+ * away and back still has its times.
+ */
+@Composable
+private fun LiveStationRow(
+    stop: PlainStop,
+    lines: StateFlow<List<StationLine>?>,
+    walk: Walk?,
+    showsDestinations: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val current by lines.collectAsStateWithLifecycle()
+    StationCard(modifier.clickable(onClick = onClick)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DS.Space.xs)) {
+            if (showsDestinations) {
+                StationName(stop.stopName)
+                DestinationsLine(current.orEmpty(), walk)
+            } else {
+                NameAndWalk(stop.stopName, walk?.descriptions().orEmpty())
+            }
+            BusStrip(current)
+        }
+        Chevron()
+    }
+}
+
+/** "to Clăbucet, Bucium, VIVO · 2 min walk", a line tall even while empty. */
+@Composable
+private fun DestinationsLine(lines: List<StationLine>, walk: Walk?) {
+    val destinations = StationLine.destinations(lines)
+    val parts = listOfNotNull(
+        destinations.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.search_station_to, it.joinToString(", ")) },
+        walk?.short(),
+    )
+    StationDetail(parts.joinToString(" · "))
+}
+
+/**
+ * The name, then the longest of the walk's [descriptions] that fits beside it on
+ * their shared baseline. When even the shortest doesn't, the name gives way:
+ * how far away it is matters more than the end of a long name.
+ */
+@Composable
+private fun NameAndWalk(name: String, descriptions: List<String>) {
+    Layout(
+        content = {
+            StationName(name)
+            descriptions.forEach { StationDetail(it) }
+        },
+    ) { measurables, constraints ->
+        val gap = DS.Space.s.roundToPx()
+        val loose = constraints.copy(minWidth = 0)
+        val options = measurables.drop(1).map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
+        val nameWidth = measurables[0].maxIntrinsicWidth(Constraints.Infinity)
+        val walk = options.firstOrNull { nameWidth + gap + it.width <= constraints.maxWidth } ?: options.lastOrNull()
+        val walkSpace = walk?.let { it.width + gap } ?: 0
+        val title = measurables[0].measure(loose.copy(maxWidth = (constraints.maxWidth - walkSpace).coerceAtLeast(0)))
+        val baseline = title[FirstBaseline]
+        val walkTop = walk?.let { baseline - it[FirstBaseline] } ?: 0
+        val height = maxOf(title.height, walk?.let { walkTop + it.height } ?: 0)
+        layout(constraints.maxWidth, height) {
+            title.placeRelative(0, 0)
+            walk?.placeRelative(title.width + gap, walkTop)
+        }
+    }
+}
+
+@Composable
+private fun StationName(name: String) {
+    Text(
+        text = name,
+        style = MaterialTheme.typography.titleMedium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** A station's small grey second word: the walk, where its buses go. */
+@Composable
+private fun StationDetail(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun Chevron() {
+    Icon(
+        imageVector = BusuIcons.ChevronRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.outline,
+        modifier = Modifier.size(16.dp),
+    )
 }
 
 /**
@@ -187,12 +369,7 @@ private fun StationResultRow(
             .clearAndSetSemantics { contentDescription = label },
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DS.Space.s)) {
-            Text(
-                text = result.stop.stopName,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            StationName(result.stop.stopName)
             if (linesLoading && result.lines.isEmpty()) {
                 ChipsSkeleton(result.stop.stopId)
             } else {
@@ -201,12 +378,7 @@ private fun StationResultRow(
                 }
             }
         }
-        Icon(
-            imageVector = BusuIcons.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.outline,
-            modifier = Modifier.size(16.dp),
-        )
+        Chevron()
     }
 }
 

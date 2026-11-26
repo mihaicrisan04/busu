@@ -1,7 +1,5 @@
 package com.mihaicrisan.busucluj.feature.map
 
-import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -30,19 +28,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import com.mihaicrisan.busucluj.R
-import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
-import com.mihaicrisan.busucluj.feature.schedules.transitMode
-import com.mihaicrisan.busucluj.feature.status.LocalLiveStatus
+import com.mihaicrisan.busucluj.design.transitMode
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.MapStatusSlot
+import com.mihaicrisan.busucluj.location.LocationPermissions
+import com.mihaicrisan.busucluj.location.hasLocationPermission
 import com.mihaicrisan.busucluj.map.CompassOrnamentClearance
 import com.mihaicrisan.busucluj.map.CompassOrnamentSize
 import com.mihaicrisan.busucluj.map.LocationTracking
@@ -51,15 +49,10 @@ import com.mihaicrisan.busucluj.map.MapboxTransitMap
 import com.mihaicrisan.busucluj.map.VehiclePinStyle
 import com.mihaicrisan.busucluj.map.next
 
-private val LocationPermissions = arrayOf(
-    Manifest.permission.ACCESS_FINE_LOCATION,
-    Manifest.permission.ACCESS_COARSE_LOCATION,
-)
-
 /**
  * The map tab: a full-bleed live map with the location and settings controls
- * floating on top. Tapping a bus or a stop raises a sheet — which sheet, and how,
- * is the host's business; this screen only reports what was tapped.
+ * floating on top. Tapping a bus or a stop tops the view model's path; the host
+ * draws the sheet for it.
  */
 @Composable
 fun MapScreen(
@@ -68,9 +61,6 @@ fun MapScreen(
     isCovered: Boolean = false,
     /** The navigation bar's height when shown: the map runs under it, its ornaments stay above. */
     ornamentsBottomInset: Dp = 0.dp,
-    onShowStationSheet: (PlainStop) -> Unit = {},
-    /** The station whose sheet is open: highlighted, and never inside a group. */
-    openStationId: Int? = null,
     onOpenSettings: () -> Unit = {},
     onLocationDenied: () -> Unit = {},
 ) {
@@ -98,17 +88,18 @@ fun MapScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .onSizeChanged { viewModel.mapHeightChanged(with(density) { it.height.toDp().value }) },
+            .onSizeChanged { with(density) { viewModel.mapSizeChanged(it.width.toDp().value, it.height.toDp().value) } },
     ) {
         MapboxTransitMap(
             vehicles = vehicles,
             selectedVehicleId = state.selection?.tappedVehicleId,
-            routeShapes = state.routeShapes,
-            routeStops = state.routeStops,
+            routeShapes = state.shownShapes,
+            routeStops = state.shownStops,
             selectionColor = selectionColor,
             activeDirectionTripIds = state.activeDirectionTripIds,
             stations = stations,
-            selectedStopId = state.focusedStopId ?: openStationId,
+            selectedStopId = state.selectedStopId,
+            stationRoutes = state.shownStationRoutes,
             region = region,
             shouldCenter = shouldCenter,
             tracking = tracking,
@@ -116,7 +107,7 @@ fun MapScreen(
             vehiclePinStyle = if (detailedMarkers) VehiclePinStyle.DETAILED else VehiclePinStyle.MINIMAL,
             onCenterHandled = viewModel::onCenterHandled,
             onVehicleTap = viewModel::selectVehicle,
-            onStationTap = onShowStationSheet,
+            onStationTap = viewModel::selectStation,
             onRegionChange = viewModel::onRegionChange,
             onUserFix = viewModel::autoCenterOnUser,
         )
@@ -180,8 +171,5 @@ private fun MapControl(
         Icon(imageVector = icon, contentDescription = label, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
-
-private fun android.content.Context.hasLocationPermission() =
-    LocationPermissions.any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
 
 private val MapControlSize = 44.dp

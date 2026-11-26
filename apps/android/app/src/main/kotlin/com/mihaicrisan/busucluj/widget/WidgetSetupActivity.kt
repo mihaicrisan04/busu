@@ -265,7 +265,7 @@ class WidgetSetupActivity : AppCompatActivity() {
     @Composable
     private fun StationSetup(onPick: (FavoriteStation) -> Unit) {
         val scope = rememberCoroutineScope()
-        val starred by graph.favoriteStations.stations.collectAsStateWithLifecycle(emptyList())
+        val starred by graph.favoriteStations.stations.collectAsStateWithLifecycle<List<FavoriteStation>?>(null)
         LaunchedEffect(Unit) { graph.repository.recover() }
         Scaffold(
             containerColor = Busu.colors.screen,

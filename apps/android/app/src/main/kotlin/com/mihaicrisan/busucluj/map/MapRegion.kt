@@ -5,6 +5,7 @@ import com.mapbox.maps.CameraOptions
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.log2
 import kotlin.math.min
@@ -57,20 +58,45 @@ fun nearestIndex(coordinates: List<Coordinate>, target: Coordinate): Int? =
  * The region a set of coordinates fits into, with iOS's 1.3x breathing room.
  * [sheetCoverage] is the fraction of the viewport a bottom sheet hides: the span
  * widens and the centre shifts south so the whole set sits in the strip above it.
+ * [heightPerWidth] is the viewport's shape, 0 when unknown ([visibleLatitudeSpan]).
  */
-fun fitRegion(coordinates: List<Coordinate>, sheetCoverage: Double = 0.0): MapRegion? {
+fun fitRegion(coordinates: List<Coordinate>, sheetCoverage: Double = 0.0, heightPerWidth: Double = 0.0): MapRegion? {
     if (coordinates.isEmpty()) return null
     val minLat = coordinates.minOf { it.latitude }
     val maxLat = coordinates.maxOf { it.latitude }
     val minLon = coordinates.minOf { it.longitude }
     val maxLon = coordinates.maxOf { it.longitude }
-    val latitudeSpan = ((maxLat - minLat) * 1.3 + 0.005) / (1 - sheetCoverage)
+    val longitudeSpan = (maxLon - minLon) * 1.3 + 0.005
+    val latitudeSpan = maxOf(
+        ((maxLat - minLat) * 1.3 + 0.005) / (1 - sheetCoverage),
+        visibleLatitudeSpan(longitudeSpan, (minLat + maxLat) / 2, heightPerWidth),
+    )
     return MapRegion(
         center = Coordinate((minLat + maxLat) / 2 - latitudeSpan * sheetCoverage / 2, (minLon + maxLon) / 2),
         latitudeSpan = latitudeSpan,
-        longitudeSpan = (maxLon - minLon) * 1.3 + 0.005,
+        longitudeSpan = longitudeSpan,
     )
 }
+
+/** [span] degrees each way around [target], which sits mid-way up the strip
+ *  above a sheet hiding [sheetCoverage] of the viewport. */
+fun centeredRegion(target: Coordinate, span: Double, sheetCoverage: Double, heightPerWidth: Double): MapRegion {
+    val latitudeSpan = maxOf(span, visibleLatitudeSpan(span, target.latitude, heightPerWidth))
+    return MapRegion(
+        center = Coordinate(target.latitude - latitudeSpan * sheetCoverage / 2, target.longitude),
+        latitudeSpan = latitudeSpan,
+        longitudeSpan = span,
+    )
+}
+
+/**
+ * The latitude a viewport [heightPerWidth] times as tall as it is wide shows
+ * when [longitudeSpan] fills its width. The camera fits both of a region's
+ * spans, so on a portrait phone the width decides and the map shows more
+ * latitude than asked for: a centre shifted by the asked span lands too low.
+ */
+fun visibleLatitudeSpan(longitudeSpan: Double, latitude: Double, heightPerWidth: Double): Double =
+    longitudeSpan * cos(Math.toRadians(latitude)) * heightPerWidth
 
 fun regionBetween(northWest: Coordinate, southEast: Coordinate) = MapRegion(
     center = Coordinate(

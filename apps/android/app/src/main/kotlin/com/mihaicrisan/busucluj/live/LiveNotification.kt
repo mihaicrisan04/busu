@@ -9,7 +9,6 @@ import android.content.res.Resources
 import androidx.core.app.NotificationCompat
 import com.mihaicrisan.busucluj.MainActivity
 import com.mihaicrisan.busucluj.R
-import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.station.stationTime
 import java.time.Duration
@@ -93,7 +92,7 @@ object LiveNotification {
         val open = PendingIntent.getActivity(
             context,
             watch.stopId,
-            MainActivity.openingStation(context, FavoriteStation(watch.stopId, watch.stopName)),
+            MainActivity.openingStation(context, watch.stopId),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val stop = LiveWatchService.stopAction(context)

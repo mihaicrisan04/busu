@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.devtools
 
+import android.appwidget.AppWidgetManager
 import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -29,6 +30,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.AppGateScreen
@@ -60,7 +63,7 @@ import com.mihaicrisan.busucluj.feature.map.sheet.TimetableDirection
 import com.mihaicrisan.busucluj.feature.map.sheet.arrivalsSkeleton
 import com.mihaicrisan.busucluj.feature.map.sheet.stopsSkeletonSection
 import com.mihaicrisan.busucluj.feature.map.sheet.timetableSection
-import com.mihaicrisan.busucluj.feature.map.sheet.transitModeOf
+import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.feature.schedules.ScheduleRouteRow
 import com.mihaicrisan.busucluj.feature.schedules.scheduleRowsSkeleton
 import com.mihaicrisan.busucluj.feature.search.lineCardsSkeleton
@@ -71,7 +74,8 @@ import com.mihaicrisan.busucluj.feature.settings.BackButton
 import com.mihaicrisan.busucluj.feature.status.AppGateView
 import com.mihaicrisan.busucluj.feature.status.AsleepStatus
 import com.mihaicrisan.busucluj.feature.status.LiveStatusPill
-import com.mihaicrisan.busucluj.feature.status.LiveStatusState
+import com.mihaicrisan.busucluj.feature.status.LockScreenPillLabel
+import com.mihaicrisan.busucluj.data.LiveStatusState
 import com.mihaicrisan.busucluj.feature.status.DayOffStatus
 import com.mihaicrisan.busucluj.feature.status.NoArrivalsStatus
 import com.mihaicrisan.busucluj.feature.status.NoDeparturesStatus
@@ -81,8 +85,20 @@ import com.mihaicrisan.busucluj.feature.status.NoStationStatus
 import com.mihaicrisan.busucluj.feature.status.NoTimetableStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.feature.status.VinereaVerdePillLabel
+import com.mihaicrisan.busucluj.widget.BusuWidget
+import com.mihaicrisan.busucluj.widget.GlancePreview
+import com.mihaicrisan.busucluj.widget.StationSample
+import com.mihaicrisan.busucluj.widget.StationView
+import com.mihaicrisan.busucluj.widget.widgetTap
 import java.time.Instant
+import kotlinx.coroutines.delay
 import java.util.Locale
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import com.mihaicrisan.busucluj.design.BusStrip
+import com.mihaicrisan.busucluj.data.model.StationLine
+import com.mihaicrisan.busucluj.station.StationTimes
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
 
 private const val SAMPLE_DEPARTURE = "05:12"
 private val SampleMaintenance = AppStatus.Message(
@@ -203,6 +219,13 @@ private fun LazyListScope.galleryItems() {
     labeled("LiveStatusPill · asleep") { Pill(LiveStatusState(LiveStatus.ASLEEP)) }
     labeled("LiveStatusPill · offline") { Pill(LiveStatusState(LiveStatus.OFFLINE)) }
 
+    group("LockScreenPill")
+    labeled("LockScreenPill · a station just opened") {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            LockScreenPillLabel(stationName = "Academia de Muzică", onTurnOff = {})
+        }
+    }
+
     group("VinereaVerdePill")
     labeled("VinereaVerdePill") {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { VinereaVerdePillLabel() }
@@ -230,6 +253,28 @@ private fun LazyListScope.galleryItems() {
     labeled("FavoriteStationRow · nothing coming") {
         FavoriteStationRow(FavoriteStation(0, "P-ța Mihai Viteazu"), lines = emptyList(), onSelect = {})
     }
+
+    group("BusStrip")
+    labeled("BusStrip · loading") { StripSample(lines = null) }
+    labeled("BusStrip · offline") {
+        CompositionLocalProvider(LocalLiveStatus provides LiveStatusState(LiveStatus.OFFLINE)) { StripSample(lines = null) }
+    }
+    labeled("BusStrip · nothing coming") { StripSample(lines = emptyList()) }
+    labeled("BusStrip · live, aging, timetable") { StripSample(SampleStrip) }
+    labeled("BusStrip · 200dp, trailing ones drop") { StripSample(SampleStrip, Modifier.width(200.dp)) }
+    labeled("BusStrip · tap: new order, slots roll in place") {
+        var reordered by remember { mutableStateOf(false) }
+        StripSample(
+            lines = if (reordered) SampleStripReordered else SampleStrip,
+            modifier = Modifier.clickable { reordered = !reordered },
+        )
+    }
+
+    group("Station widget")
+    labeled("StationView · 4×2: three lines side by side") { StationWidgetSample(BusuWidget.STATION.previewSize) }
+    labeled("StationView · 4×3 and up: a row per line, the buses after, a long number") { StationWidgetSample(TallStationSize) }
+    labeled("StationView · rows, nothing coming") { StationWidgetSample(TallStationSize, hasRows = false) }
+    labeled("StationView · no station chosen") { StationWidgetSample(BusuWidget.STATION.previewSize, station = null) }
 
     group("Empty in context")
     labeled("timetableSection · no timetable") { SampleTimetable(emptyList(), isLoading = false, directions = emptyList()) }
@@ -270,12 +315,53 @@ private fun LazyListScope.labeled(name: String, content: @Composable () -> Unit)
 }
 
 @Composable
+private fun StripSample(lines: List<StationLine>?, modifier: Modifier = Modifier) {
+    BusStrip(lines, Modifier.padding(horizontal = DS.Space.l).then(modifier))
+}
+
+private fun sampleStripLine(line: String, routeType: Int, time: StationTimes.Time) = StationLine(
+    tripId = "${line}_0",
+    routeId = line.hashCode(),
+    routeShortName = line,
+    routeType = routeType,
+    headsign = "",
+    arrival = null,
+    time = time,
+    later = emptyList(),
+    minutesAway = 0,
+)
+
+private val SampleStripNow = Instant.now()
+private fun minutes(minutes: Int) = StationTimes.Time.Minutes(minutes, SampleStripNow.plusSeconds(minutes * 60L))
+private fun clock(minutes: Long) = SampleStripNow.plusSeconds(minutes * 60)
+
+/** Live, about due, aging and from the timetable, more than a narrow strip fits. */
+private val SampleStrip = listOf(
+    sampleStripLine("25", 3, minutes(1)),
+    sampleStripLine("24B", 3, minutes(5)),
+    sampleStripLine("101", 0, minutes(0)),
+    sampleStripLine("6", 11, StationTimes.Time.Estimated(clock(9))),
+    sampleStripLine("29S", 3, StationTimes.Time.Scheduled(clock(14), exact = false)),
+    sampleStripLine("43P", 3, StationTimes.Time.Scheduled(clock(22), exact = true)),
+)
+
+/** The same buses, starred and soonest shuffled: each slot rolls to its new line. */
+private val SampleStripReordered = listOf(
+    sampleStripLine("6", 11, minutes(2)),
+    sampleStripLine("25", 3, minutes(12)),
+    sampleStripLine("24B", 3, minutes(4)),
+    sampleStripLine("29S", 3, StationTimes.Time.Estimated(clock(15))),
+    sampleStripLine("101", 0, minutes(7)),
+    sampleStripLine("43P", 3, StationTimes.Time.Scheduled(clock(22), exact = true)),
+)
+
+@Composable
 private fun SampleTimetable(
     schedule: List<PlainSchedule>,
     isLoading: Boolean,
     directions: List<TimetableDirection> = SampleDirections,
 ) {
-    val color = Busu.colors.forLine(transitModeOf(SampleRoute.routeType), SampleRoute.shortName)
+    val color = Busu.colors.forLine(transitMode(SampleRoute.routeType), SampleRoute.shortName)
     var direction by remember { mutableIntStateOf(0) }
     MiniList {
         timetableSection(
@@ -290,8 +376,41 @@ private fun SampleTimetable(
             onDayChange = {},
             onToggleFavorite = {},
             onSelectDirection = { direction = it },
-            onShowMap = {},
         )
+    }
+}
+
+/** A 4×3 station widget on a Pixel: tall enough for the rows layout ([com.mihaicrisan.busucluj.widget.StationRows]). */
+private val TallStationSize = DpSize(338.dp, 343.dp)
+
+/** One row of each kind: live minutes, arriving now with a long number, aging, approximate and exact timetable. */
+private fun sampleStationRows(now: Instant): List<StationTimes.Row> {
+    fun at(minutes: Long) = now.plusSeconds(minutes * 60)
+    fun later(vararg minutes: Long) = minutes.map { StationTimes.Later(at(it), approximate = it > 20) }
+    return listOf(
+        StationTimes.Row("M26", 3, StationTimes.Time.Minutes(0, now), "Aeroport", later(9, 24)),
+        StationTimes.Row("25", 3, StationTimes.Time.Minutes(2, at(2)), "Disp. Clăbucet", later(12, 22)),
+        StationTimes.Row("35", 3, StationTimes.Time.Estimated(at(6)), "Zorilor", later(21, 36)),
+        StationTimes.Row("101", 0, StationTimes.Time.Scheduled(at(14), exact = false), "Disp. Bucium", later(24, 34)),
+        StationTimes.Row("9", 11, StationTimes.Time.Scheduled(at(18), exact = true), "P-ța Gării", emptyList()),
+    )
+}
+
+/** The station widget drawn by its own Glance code, as the launcher shows it, redrawn each minute as the widget is. */
+@Composable
+private fun StationWidgetSample(size: DpSize, station: String? = StationSample.NAME, hasRows: Boolean = true) {
+    val context = LocalContext.current
+    val now by produceState(Instant.now()) {
+        while (true) {
+            delay(60_000 - System.currentTimeMillis() % 60_000)
+            value = Instant.now()
+        }
+    }
+    val rows = remember(hasRows, now) { if (hasRows) sampleStationRows(now) else emptyList() }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        GlancePreview(size, key = Triple(station, rows, now), modifier = Modifier.clip(RoundedCornerShape(22.dp))) {
+            StationView(station, rows, now, widgetTap(context, AppWidgetManager.INVALID_APPWIDGET_ID, setup = false))
+        }
     }
 }
 

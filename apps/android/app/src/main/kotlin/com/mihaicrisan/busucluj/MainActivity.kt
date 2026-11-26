@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.mihaicrisan.busucluj.data.convex.HeartbeatHolder
-import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.notifications.NotificationService
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
@@ -25,32 +24,37 @@ import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity() {
     private val graph get() = (application as BusuApplication).graph
 
-    /** A station tapped on its home-screen widget, until the tabs open it. */
-    private var stationToOpen by mutableStateOf<FavoriteStation?>(null)
+    /** A station tapped on its widget or live notification, until the map opens it. Saved, so
+     *  a rotation while the stops still load doesn't drop it. */
+    private var stopIdToOpen by mutableStateOf<Int?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            BusuApp(graph = graph, stationToOpen = stationToOpen, onStationOpened = { stationToOpen = null })
+            BusuApp(graph = graph, stopIdToOpen = stopIdToOpen, onStationOpened = { stopIdToOpen = null })
         }
         if (savedInstanceState == null) {
             trackReminderOpen(intent)
-            stationToOpen = intent.station()
+            stopIdToOpen = intent.stopId()
+        } else {
+            stopIdToOpen = savedInstanceState.getInt(STATE_STOP_ID, -1).takeIf { it >= 0 }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        stopIdToOpen?.let { outState.putInt(STATE_STOP_ID, it) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         trackReminderOpen(intent)
-        stationToOpen = intent.station()
+        stopIdToOpen = intent.stopId()
     }
 
-    private fun Intent.station(): FavoriteStation? {
-        val stopId = getIntExtra(EXTRA_STOP_ID, -1).takeIf { it >= 0 } ?: return null
-        return FavoriteStation(stopId, getStringExtra(EXTRA_STOP_NAME).orEmpty())
-    }
+    private fun Intent.stopId(): Int? = getIntExtra(EXTRA_STOP_ID, -1).takeIf { it >= 0 }
 
     private fun trackReminderOpen(intent: Intent) {
         if (intent.getBooleanExtra(NotificationService.EXTRA_FROM_FRIDAY_REMINDER, false)) {
@@ -80,14 +84,13 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val EXTRA_STOP_ID = "com.mihaicrisan.busucluj.STOP_ID"
-        private const val EXTRA_STOP_NAME = "com.mihaicrisan.busucluj.STOP_NAME"
+        private const val STATE_STOP_ID = "stopIdToOpen"
 
-        /** Opens the app on [station]'s sheet, reusing the running app rather than stacking a second one. */
-        fun openingStation(context: Context, station: FavoriteStation): Intent = Intent(context, MainActivity::class.java)
+        /** Opens the app on [stopId]'s station, reusing the running app rather than stacking a second one. */
+        fun openingStation(context: Context, stopId: Int): Intent = Intent(context, MainActivity::class.java)
             // each station its own intent, so two widgets never share one tap
-            .setData(Uri.parse("busu://station/${station.stopId}"))
-            .putExtra(EXTRA_STOP_ID, station.stopId)
-            .putExtra(EXTRA_STOP_NAME, station.name)
+            .setData(Uri.parse("busu://station/$stopId"))
+            .putExtra(EXTRA_STOP_ID, stopId)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

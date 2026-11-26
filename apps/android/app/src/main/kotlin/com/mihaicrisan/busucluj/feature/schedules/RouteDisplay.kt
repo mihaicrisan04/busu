@@ -7,13 +7,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.TransitMode
-
-/** GTFS route types as Tranzy publishes them for Cluj. */
-fun transitMode(routeType: Int): TransitMode = when (routeType) {
-    0 -> TransitMode.TRAM
-    11 -> TransitMode.TROLLEYBUS
-    else -> TransitMode.BUS
-}
+import com.mihaicrisan.busucluj.design.transitMode
 
 val LocalRoute.mode: TransitMode get() = transitMode(routeType)
 

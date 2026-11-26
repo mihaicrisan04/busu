@@ -61,12 +61,3 @@ data class FavoriteRoute(
     val shapeId: String? = null,
     val addedAt: Long,
 )
-
-fun LocalRoute.toFavorite(shapeId: String? = null) = FavoriteRoute(
-    routeId = routeId,
-    shortName = shortName,
-    routeColor = routeColor,
-    routeType = routeType,
-    shapeId = shapeId,
-    addedAt = System.currentTimeMillis(),
-)

@@ -14,4 +14,7 @@
     <string name="search_station_placeholder">Type a station</string>
     <string name="search_no_station">No station “%1$s”</string>
     <string name="station_result_content_description">Station %1$s, lines %2$s</string>
+    <string name="search_nearby">Nearby</string>
+    <string name="search_walk_minutes">%1$d min walk</string>
+    <string name="search_station_to">to %1$s</string>
 </resources>

@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mihaicrisan.busucluj.notifications.NotificationAccess
+import com.mihaicrisan.busucluj.notifications.notificationAccess
 import com.mihaicrisan.busucluj.notifications.rememberNotificationGate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +23,7 @@ object LiveWatches {
         _current.value = watch
     }
 
-    /** Starts [watch], replacing any other. Call it from a user's tap: Android lets only a visible app start it. */
+    /** Starts [watch], replacing any other. Call it while the app is visible: Android lets only a visible app start it. */
     fun start(context: Context, watch: LiveWatch) {
         ContextCompat.startForegroundService(context, LiveWatchService.startIntent(context, watch))
     }
@@ -32,11 +34,35 @@ object LiveWatches {
         context.startService(LiveWatchService.stopIntent(context))
     }
 
+    /**
+     * Puts [station] on the lock screen as it opens, when [enabled] in Settings and
+     * notifications are already allowed: it never asks. Answers whether it started.
+     */
+    fun startOnOpen(context: Context, station: LiveWatch.Station, enabled: Boolean): Boolean {
+        val access = context.notificationAccess(LiveNotification.CHANNEL_ID)
+        if (!startsOnOpen(enabled, access, _current.value, station)) return false
+        return try {
+            start(context, station)
+            true
+        } catch (_: IllegalStateException) {
+            // the app went to the background between the screen opening and this start
+            false
+        }
+    }
+
     /** Stops [watch] when it's the one on, otherwise starts it once [whenAllowed] lets it. */
     fun toggle(context: Context, watch: LiveWatch, whenAllowed: (() -> Unit) -> Unit) {
         if (watch.isSameAs(_current.value)) stop(context) else whenAllowed { start(context, watch) }
     }
 }
+
+/**
+ * Whether opening [station] puts it on the lock screen: on in Settings, allowed
+ * without a prompt, not already there, and never in place of a followed bus.
+ * Another watched station gives way.
+ */
+internal fun startsOnOpen(enabled: Boolean, access: NotificationAccess, current: LiveWatch?, station: LiveWatch.Station): Boolean =
+    enabled && access == NotificationAccess.ALLOWED && current !is LiveWatch.Bus && !station.isSameAs(current)
 
 /** A sheet's bell or follow action, on while its watch is the one on the lock screen. */
 class LiveWatchToggle(private val current: LiveWatch?, private val onToggle: (LiveWatch) -> Unit) {

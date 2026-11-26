@@ -49,7 +49,8 @@ import com.mapbox.maps.extension.compose.animation.viewport.MapViewportState
 import com.mapbox.maps.extension.compose.animation.viewport.rememberMapViewportState
 import com.mapbox.maps.extension.compose.annotation.ViewAnnotation
 import com.mapbox.maps.extension.compose.rememberMapState
-import com.mapbox.maps.extension.compose.style.MapStyle
+import com.mapbox.maps.extension.compose.style.GenericStyle
+import com.mapbox.maps.extension.compose.style.layerPositionedContent
 import com.mapbox.maps.extension.compose.style.MapboxStyleComposable
 import com.mapbox.maps.plugin.PuckBearing
 import com.mapbox.maps.plugin.gestures.OnMapClickListener
@@ -66,11 +67,14 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.feature.map.StationRoute
+import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.devtools.MapScaleOverlay
 import com.mihaicrisan.busucluj.devtools.rememberClusterEngine
 import com.mihaicrisan.busucluj.feature.map.sheet.clockText
 import com.mihaicrisan.busucluj.map.cluster.ScreenRect
+import com.mihaicrisan.busucluj.map.cluster.ClusterNode
 import com.mihaicrisan.busucluj.map.cluster.StationClusterEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -147,6 +151,8 @@ fun MapboxTransitMap(
     activeDirectionTripIds: Set<String>,
     stations: List<PlainStop>,
     selectedStopId: Int?,
+    /** The open station's lines, drawn faintly under everything else. */
+    stationRoutes: List<StationRoute>,
     region: MapRegion,
     shouldCenter: Boolean,
     tracking: LocationTracking,
@@ -185,7 +191,7 @@ fun MapboxTransitMap(
     val latestSelectedStop by rememberUpdatedState(selectedStopId)
     val stationsAllowed by rememberUpdatedState(selectionColor == null)
 
-    SideEffect { camera.bind(mapView, mapViewportState, viewport, density) }
+    SideEffect { camera.bind(mapView, mapViewportState, density) }
 
     val recluster = {
         val map = mapView?.mapboxMap
@@ -211,23 +217,23 @@ fun MapboxTransitMap(
         }
     }
 
-    // stations that would touch on screen group up, with the bus layer's solo cut-off
+    // zoomed in, stations that would touch on screen group up with the bus
+    // layer's solo cut-off; further out only the open station stays
     val refreshStations = {
         val current = camera.currentRegion()
         val map = mapView?.mapboxMap
         val projection = map?.clusterProjection(viewport.width, viewport.height, density)
-        val shown = stationsAllowed && latestStations.isNotEmpty() &&
-            current != null && current.latitudeSpan < STATION_ZOOM_THRESHOLD && projection != null
         stationHost.apply(
-            if (shown) {
-                StationClusterEngine(soloBelowMetersPerUnit = latestEngine.soloBelowMetersPerUnit).items(
+            when {
+                !stationsAllowed || current == null || projection == null -> emptyList()
+                current.latitudeSpan >= STATION_ZOOM_THRESHOLD ->
+                    latestStations.filter { it.stopId == latestSelectedStop }.map { ClusterNode.Solo(StationItem(it)) }
+                else -> StationClusterEngine(soloBelowMetersPerUnit = latestEngine.soloBelowMetersPerUnit).items(
                     stations = latestStations.cullTo(current, STATION_CULL_MARGIN).map(::StationItem),
                     projection = projection,
                     metersPerUnit = map.cameraState.metersPerDp(),
                     keepingSolo = latestSelectedStop?.toString(),
                 )
-            } else {
-                emptyList()
             },
         )
     }
@@ -275,6 +281,9 @@ fun MapboxTransitMap(
 
     val routeColor = selectionColor ?: MaterialTheme.colorScheme.primary
     val stationFill = MaterialTheme.colorScheme.onSurfaceVariant
+    // the brand accent, as on iOS: the brand tone's purple (or Friday green)
+    val openStationFill = Busu.colors.mid
+    val shades = Busu.colors.shades
     val onStationHit by rememberUpdatedState(onStationTap)
     // a tapped stop on the selected line names itself in a callout; the map
     // doesn't move and the sheet is left alone, like iOS
@@ -293,14 +302,17 @@ fun MapboxTransitMap(
 
     // spelled out rather than passed as trailing lambdas: the applier each one
     // runs under only propagates from an explicitly typed value
-    val style: @Composable @MapboxStyleComposable () -> Unit = { TransitMapStyle(darkTheme) }
-    val content: @Composable @MapboxMapComposable MapboxMapScope.() -> Unit = {
+    val routes: @Composable @MapboxMapComposable () -> Unit = {
+        StationRoutes(stationRoutes, shades, darkTheme)
         RouteOverlay(
             shapes = routeShapes,
             color = routeColor,
             splitIndex = splitIndexFor(routeShapes, vehicles, selectedVehicleId),
         )
-        StationBadges(stationHost.markers, selectedStopId, stationFill, darkTheme)
+    }
+    val style: @Composable @MapboxStyleComposable () -> Unit = { TransitMapStyle(darkTheme, routes) }
+    val content: @Composable @MapboxMapComposable MapboxMapScope.() -> Unit = {
+        StationBadges(stationHost.markers, selectedStopId, stationFill, openStationFill, darkTheme)
 
         routeStops.forEach { stop ->
             key(stop.stopId) {
@@ -385,7 +397,11 @@ fun MapboxTransitMap(
     }
 
     MapboxMap(
-        modifier = modifier.fillMaxSize().onSizeChanged { viewport = it },
+        modifier = modifier.fillMaxSize().onSizeChanged {
+            // the camera needs the size before the effects keyed on it run, which is before SideEffect
+            camera.resize(it)
+            viewport = it
+        },
         mapViewportState = mapViewportState,
         mapState = mapState,
         style = style,
@@ -420,11 +436,18 @@ fun MapboxTransitMap(
     )
 }
 
+/** The lines go under the street names, as iOS lays them over roads but under labels. */
 @Composable
 @MapboxStyleComposable
-private fun TransitMapStyle(dark: Boolean) {
-    MapStyle(if (dark) Style.DARK else Style.LIGHT)
+private fun TransitMapStyle(dark: Boolean, routes: @Composable @MapboxMapComposable () -> Unit) {
+    GenericStyle(
+        style = if (dark) Style.DARK else Style.LIGHT,
+        layerPositionedContent = layerPositionedContent { belowLayer(FIRST_LABEL_LAYER, routes) },
+    )
 }
+
+/** The lowest label layer in the classic light and dark styles. */
+private const val FIRST_LABEL_LAYER = "road-label-simple"
 
 /** The classic styles' shops, restaurants and Mapbox's own transit stops, which
  *  would compete with our buses and stations; streets keep their names. */
@@ -531,11 +554,14 @@ private class CameraBridge {
     private var size = IntSize.Zero
     private var density = 1f
 
-    fun bind(view: MapView?, state: MapViewportState, viewport: IntSize, displayDensity: Float) {
+    fun bind(view: MapView?, state: MapViewportState, displayDensity: Float) {
         map = view?.mapboxMap
         viewportState = state
-        size = viewport
         density = displayDensity
+    }
+
+    fun resize(viewport: IntSize) {
+        size = viewport
     }
 
     // Mapbox zoom is defined against logical pixels; feeding device pixels

@@ -21,11 +21,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.LiveStatus
+import com.mihaicrisan.busucluj.data.LiveStatusState
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.StatusIllustration
 
 internal val StatusPillShape = RoundedCornerShape(20.dp)
+
+/** The map's status pills' flat card: the map controls' surface inside a hairline. */
+@Composable
+internal fun Modifier.statusPill(): Modifier =
+    background(Busu.colors.cardInterior, StatusPillShape).border(1.dp, Busu.colors.cardBorder, StatusPillShape)
 
 /**
  * The map's status pill for one non-running status: "Loading buses…", "Buses are
@@ -35,8 +41,7 @@ internal val StatusPillShape = RoundedCornerShape(20.dp)
 fun LiveStatusPill(state: LiveStatusState, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
-            .background(Busu.colors.cardInterior, StatusPillShape)
-            .border(1.dp, Busu.colors.cardBorder, StatusPillShape)
+            .statusPill()
             .padding(horizontal = DS.Space.card, vertical = DS.Space.s)
             .semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(DS.Space.s),

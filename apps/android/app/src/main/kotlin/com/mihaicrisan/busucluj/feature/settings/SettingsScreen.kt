@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -117,6 +118,8 @@ fun SettingsScreen(
     val detailedMarkers by settings.detailedBusMarkers.collectAsStateWithLifecycle(false)
     val showBuyTickets by settings.showBuyTickets.collectAsStateWithLifecycle(true)
     val greenOnFridays by settings.greenOnFridays.collectAsStateWithLifecycle(true)
+    val stationOnLockScreen by settings.stationOnLockScreen.collectAsStateWithLifecycle(true)
+    val stationLinesOnMap by settings.stationLinesOnMap.collectAsStateWithLifecycle(false)
     val shareUsageData by Telemetry.enabled.collectAsStateWithLifecycle()
     var notificationsDenied by remember { mutableStateOf(false) }
 
@@ -156,6 +159,8 @@ fun SettingsScreen(
         notificationsDenied = notificationsDenied,
         detailedMarkersEnabled = detailedMarkers,
         showBuyTickets = showBuyTickets,
+        stationOnLockScreen = stationOnLockScreen,
+        stationLinesOnMap = stationLinesOnMap,
         greenOnFridays = greenOnFridays,
         shareUsageData = shareUsageData,
         onAppearanceChange = {
@@ -169,6 +174,14 @@ fun SettingsScreen(
         onShowBuyTicketsChange = {
             scope.launch { settings.setShowBuyTickets(it) }
             Telemetry.track(AnalyticsEvent.SettingChanged("show_buy_tickets", it.toString()))
+        },
+        onStationOnLockScreenChange = {
+            scope.launch { settings.setStationOnLockScreen(it) }
+            Telemetry.track(AnalyticsEvent.SettingChanged("station_on_lock_screen", it.toString()))
+        },
+        onStationLinesOnMapChange = {
+            scope.launch { settings.setStationLinesOnMap(it) }
+            Telemetry.track(AnalyticsEvent.SettingChanged("station_lines_on_map", it.toString()))
         },
         onGreenOnFridaysChange = {
             scope.launch { settings.setGreenOnFridays(it) }
@@ -198,11 +211,15 @@ private fun SettingsContent(
     notificationsDenied: Boolean,
     detailedMarkersEnabled: Boolean,
     showBuyTickets: Boolean,
+    stationOnLockScreen: Boolean,
+    stationLinesOnMap: Boolean,
     greenOnFridays: Boolean,
     shareUsageData: Boolean,
     onAppearanceChange: (Appearance) -> Unit,
     onDetailedMarkersChange: (Boolean) -> Unit,
     onShowBuyTicketsChange: (Boolean) -> Unit,
+    onStationOnLockScreenChange: (Boolean) -> Unit,
+    onStationLinesOnMapChange: (Boolean) -> Unit,
     onGreenOnFridaysChange: (Boolean) -> Unit,
     onShareUsageDataChange: (Boolean) -> Unit,
     onVinereaVerdeChange: (Boolean) -> Unit,
@@ -228,10 +245,14 @@ private fun SettingsContent(
                 appearance = appearance,
                 detailedMarkersEnabled = detailedMarkersEnabled,
                 showBuyTickets = showBuyTickets,
+                stationOnLockScreen = stationOnLockScreen,
+                stationLinesOnMap = stationLinesOnMap,
                 shareUsageData = shareUsageData,
                 onAppearanceChange = onAppearanceChange,
                 onDetailedMarkersChange = onDetailedMarkersChange,
                 onShowBuyTicketsChange = onShowBuyTicketsChange,
+                onStationOnLockScreenChange = onStationOnLockScreenChange,
+                onStationLinesOnMapChange = onStationLinesOnMapChange,
                 onShareUsageDataChange = onShareUsageDataChange,
                 onOpenWidgets = { page = SettingsPage.Widgets },
                 onOpenVinereaVerde = { page = SettingsPage.VinereaVerde },
@@ -265,10 +286,14 @@ private fun RootPage(
     appearance: Appearance,
     detailedMarkersEnabled: Boolean,
     showBuyTickets: Boolean,
+    stationOnLockScreen: Boolean,
+    stationLinesOnMap: Boolean,
     shareUsageData: Boolean,
     onAppearanceChange: (Appearance) -> Unit,
     onDetailedMarkersChange: (Boolean) -> Unit,
     onShowBuyTicketsChange: (Boolean) -> Unit,
+    onStationOnLockScreenChange: (Boolean) -> Unit,
+    onStationLinesOnMapChange: (Boolean) -> Unit,
     onShareUsageDataChange: (Boolean) -> Unit,
     onOpenWidgets: () -> Unit,
     onOpenVinereaVerde: () -> Unit,
@@ -320,6 +345,27 @@ private fun RootPage(
                         subtitle = stringResource(R.string.settings_buy_tickets_subtitle),
                         checked = showBuyTickets,
                         onCheckedChange = onShowBuyTicketsChange,
+                    )
+                }
+            }
+
+            section(R.string.settings_section_station_page) {
+                row {
+                    SwitchRow(
+                        icon = ImageVector.vectorResource(R.drawable.ic_sheet_bell_active),
+                        title = stringResource(R.string.settings_station_on_lock_screen),
+                        subtitle = stringResource(R.string.settings_station_on_lock_screen_subtitle),
+                        checked = stationOnLockScreen,
+                        onCheckedChange = onStationOnLockScreenChange,
+                    )
+                }
+                row {
+                    SwitchRow(
+                        icon = SettingsIcons.Route,
+                        title = stringResource(R.string.settings_station_lines_on_map),
+                        subtitle = stringResource(R.string.settings_station_lines_on_map_subtitle),
+                        checked = stationLinesOnMap,
+                        onCheckedChange = onStationLinesOnMapChange,
                     )
                 }
             }
@@ -854,6 +900,8 @@ private fun SettingsScreenPreview() {
         var reminder by remember { mutableStateOf(true) }
         var detailed by remember { mutableStateOf(false) }
         var tickets by remember { mutableStateOf(true) }
+        var stationLockScreen by remember { mutableStateOf(true) }
+        var stationLines by remember { mutableStateOf(false) }
         var green by remember { mutableStateOf(true) }
         var usage by remember { mutableStateOf(true) }
         SettingsContent(
@@ -862,11 +910,15 @@ private fun SettingsScreenPreview() {
             notificationsDenied = false,
             detailedMarkersEnabled = detailed,
             showBuyTickets = tickets,
+            stationOnLockScreen = stationLockScreen,
+            stationLinesOnMap = stationLines,
             greenOnFridays = green,
             shareUsageData = usage,
             onAppearanceChange = { appearance = it },
             onDetailedMarkersChange = { detailed = it },
             onShowBuyTicketsChange = { tickets = it },
+            onStationOnLockScreenChange = { stationLockScreen = it },
+            onStationLinesOnMapChange = { stationLines = it },
             onGreenOnFridaysChange = { green = it },
             onShareUsageDataChange = { usage = it },
             onVinereaVerdeChange = { reminder = it },

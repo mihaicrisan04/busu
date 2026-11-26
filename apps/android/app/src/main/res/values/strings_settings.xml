@@ -11,6 +11,12 @@
     <string name="settings_buy_tickets">Buy a ticket</string>
     <string name="settings_buy_tickets_subtitle">Show SMS and 24pay ticket shortcuts at the top of each line.</string>
 
+    <string name="settings_section_station_page">Station page</string>
+    <string name="settings_station_on_lock_screen">Lock screen</string>
+    <string name="settings_station_on_lock_screen_subtitle">Opening a station puts its next buses on the lock screen for 30 minutes.</string>
+    <string name="settings_station_lines_on_map">Lines on the map</string>
+    <string name="settings_station_lines_on_map_subtitle">Shows faintly where the station\'s lines go.</string>
+
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_green_on_fridays">Green on Fridays</string>

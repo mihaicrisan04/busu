@@ -50,6 +50,7 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.CircleButton
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.FavoriteStarButton
+import com.mihaicrisan.busucluj.design.RollingNumber
 import com.mihaicrisan.busucluj.design.SegmentedPills
 import com.mihaicrisan.busucluj.design.SkeletonBlock
 import com.mihaicrisan.busucluj.design.SkeletonRow
@@ -92,7 +93,6 @@ internal fun LazyListScope.timetableSection(
     onDayChange: (ServiceDay) -> Unit,
     onToggleFavorite: () -> Unit,
     onSelectDirection: (Int) -> Unit,
-    onShowMap: (() -> Unit)?,
 ) {
     val hasNoTimetable = schedule.isEmpty() && !isLoading
     item(key = "timetable-header") {
@@ -105,7 +105,6 @@ internal fun LazyListScope.timetableSection(
                 otherDirection = directions.firstOrNull { it.id != directionId }?.id,
                 isFavorite = isFavorite,
                 onSelectDirection = onSelectDirection,
-                onShowMap = onShowMap,
                 onToggleFavorite = onToggleFavorite,
             )
             if (!hasNoTimetable) {
@@ -182,14 +181,13 @@ internal fun LazyListScope.timetableSection(
     stickyHeader(key = "timetable-columns-end") {}
 }
 
-/** "Timetable", then swap · view on map · favourite, each when it applies. */
+/** "Timetable", then swap (when the line runs both ways) and favourite. */
 @Composable
 private fun TimetableTitleRow(
     color: Color,
     otherDirection: Int?,
     isFavorite: Boolean,
     onSelectDirection: (Int) -> Unit,
-    onShowMap: (() -> Unit)?,
     onToggleFavorite: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DS.Space.xs)) {
@@ -200,13 +198,6 @@ private fun TimetableTitleRow(
                 contentDescription = stringResource(R.string.sheet_swap_direction),
                 contentColor = color,
             ) { ActionGlyph(R.drawable.ic_sheet_swap_vertical) }
-        }
-        if (onShowMap != null) {
-            CircleButton(
-                onClick = onShowMap,
-                contentDescription = stringResource(R.string.sheet_view_on_map),
-                contentColor = color,
-            ) { ActionGlyph(R.drawable.ic_sheet_map) }
         }
         FavoriteStarButton(isFavorite = isFavorite, outline = color, onToggle = onToggleFavorite)
     }
@@ -407,7 +398,6 @@ private fun TimetablePreview() {
                 onDayChange = { day = it },
                 onToggleFavorite = { isFavorite = !isFavorite },
                 onSelectDirection = { direction = it },
-                onShowMap = {},
             )
         }
     }

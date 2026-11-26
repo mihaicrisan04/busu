@@ -1,11 +1,7 @@
 package com.mihaicrisan.busucluj.feature.settings
 
 import android.appwidget.AppWidgetManager
-import android.content.Context
-import android.content.res.Configuration
 import android.text.format.DateUtils
-import android.widget.FrameLayout
-import android.widget.RemoteViews
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,7 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
@@ -44,16 +39,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.GlanceRemoteViews
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.PageDots
 import com.mihaicrisan.busucluj.widget.BusuWidget
+import com.mihaicrisan.busucluj.widget.GlancePreview
 import com.mihaicrisan.busucluj.widget.WidgetTimetable
 import com.mihaicrisan.busucluj.widget.widgetTimetables
 import java.time.Instant
@@ -229,35 +222,22 @@ private val BoxHeight = 180.dp
  * One widget kind rendered by the widget's own Glance code at a 6.1" phone's
  * size, then scaled down to fit the page.
  */
-@OptIn(ExperimentalGlanceRemoteViewsApi::class)
 @Composable
 private fun WidgetPreview(widget: BusuWidget, timetable: WidgetTimetable?) {
-    val context = LocalContext.current
-    val dark = Busu.colors.isDark
     val size = widget.previewSize
-    val views by produceState<RemoteViews?>(null, widget, timetable, dark) {
-        value = GlanceRemoteViews().compose(context.withNightMode(dark), size) { widget.widget.Preview(timetable) }.remoteViews
-    }
     val scale = minOf(1f, PageWidth / size.width, BoxHeight / size.height)
     Box(Modifier.size(PageWidth, BoxHeight), contentAlignment = Alignment.Center) {
-        views?.let { remote ->
-            AndroidView(
-                factory = { FrameLayout(it) },
-                update = { frame ->
-                    frame.removeAllViews()
-                    frame.addView(remote.apply(context.withNightMode(dark), frame))
-                },
-                modifier = Modifier
-                    .requiredSize(size)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        shadowElevation = 16.dp.toPx()
-                        shape = RoundedCornerShape(22.dp)
-                        clip = true
-                    },
-            )
-        }
+        GlancePreview(
+            size = size,
+            key = widget to timetable,
+            modifier = Modifier.graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                shadowElevation = 16.dp.toPx()
+                shape = RoundedCornerShape(22.dp)
+                clip = true
+            },
+        ) { widget.widget.Preview(timetable) }
     }
 }
 
@@ -270,12 +250,4 @@ private fun relativeTime(time: Instant): String {
     } else {
         DateUtils.getRelativeTimeSpanString(time.toEpochMilli(), now, DateUtils.MINUTE_IN_MILLIS).toString()
     }
-}
-
-/** The previews follow the app's theme, which can differ from the phone's. */
-private fun Context.withNightMode(dark: Boolean): Context {
-    val config = Configuration(resources.configuration)
-    config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
-        if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
-    return createConfigurationContext(config)
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -60,6 +61,9 @@ enum class SheetAnchor { Peek, Half, Full }
  */
 val RouteSheetPeekHeight = 220.dp
 
+/** A station's peek: its compact header, iOS's pill. */
+val StationPeekHeight = CompactHeaderHeight
+
 @Stable
 class AnchoredSheetState internal constructor(initialAnchor: SheetAnchor) : SheetRise {
     internal val draggable = AnchoredDraggableState(initialAnchor)
@@ -79,6 +83,10 @@ class AnchoredSheetState internal constructor(initialAnchor: SheetAnchor) : Shee
 
     suspend fun moveTo(anchor: SheetAnchor) {
         draggable.animateTo(anchor)
+    }
+
+    suspend fun snapTo(anchor: SheetAnchor) {
+        draggable.snapTo(anchor)
     }
 }
 
@@ -289,7 +297,6 @@ private fun AnchoredSheetPreview() {
             AnchoredSheet(state = rememberAnchoredSheetState()) {
                 RouteSheet(
                     selection = previewSelection,
-                    presentation = RoutePresentation.Map,
                     bundle = previewBundle,
                     route = null,
                     vehicle = previewVehicle,
@@ -298,13 +305,11 @@ private fun AnchoredSheetPreview() {
                     schedule = previewSchedule,
                     isLoading = false,
                     isFavorite = false,
-                    initialDirection = 0,
-                    linesFor = { previewLinesFlow },
+                    direction = 0,
                     onToggleFavorite = {},
                     onClose = {},
                     onSelectConnectingRoute = {},
-                    onFocusStop = {},
-                    onSelectArrival = {},
+                    onSelectStop = {},
                     onDirectionChange = {},
                 )
             }

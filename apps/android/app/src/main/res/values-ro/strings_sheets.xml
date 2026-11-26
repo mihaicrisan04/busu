@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sheet_close">Închide</string>
-    <string name="sheet_back_to_line">Înapoi la linie</string>
+    <string name="sheet_back">Înapoi</string>
     <string name="sheet_add_favourite">Adaugă la favorite</string>
     <string name="sheet_remove_favourite">Elimină de la favorite</string>
     <string name="sheet_route_to">spre</string>
@@ -11,7 +11,6 @@
     <string name="sheet_sms_ticket">Bilet prin SMS</string>
     <string name="sheet_send_to_7479">Trimite %1$s la 7479</string>
     <string name="sheet_swap_direction">Schimbă direcția</string>
-    <string name="sheet_view_on_map">Vezi pe hartă</string>
 
     <string name="sheet_stops">Stații</string>
     <string name="sheet_stops_remaining">încă %1$d</string>
@@ -57,7 +56,6 @@
     <string name="sheet_line_then">apoi %1$s</string>
     <string name="sheet_line_scheduled_description">Linia %1$s spre %2$s, după orar la %3$s</string>
     <string name="sheet_line_scheduled_approximate_description">Linia %1$s spre %2$s, după orar la aproximativ %3$s</string>
-    <string name="sheet_approximately">aproximativ %1$s</string>
     <string name="sheet_at_about">la aproximativ %1$s</string>
     <string name="sheet_arriving_now">sosește acum</string>
     <plurals name="sheet_minutes_accessibility">
@@ -66,4 +64,11 @@
         <item quantity="other">%1$d de minute</item>
     </plurals>
     <string name="sheet_no_buses_message">Autobuzele apar aici când vin spre stație.</string>
+
+    <!-- the station's header -->
+    <string name="sheet_more">Mai multe</string>
+    <string name="sheet_on_lock_screen">Pe ecranul de blocare</string>
+
+    <!-- the unit beside a station row's minutes, "5 min" -->
+    <string name="sheet_minutes_unit_short">min</string>
 </resources>
