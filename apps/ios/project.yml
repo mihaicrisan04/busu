@@ -129,13 +129,13 @@ targets:
           ASSETCATALOG_COMPILER_APPICON_NAME: AppIconDev
           BUSU_ENVIRONMENT: development
           BUSU_APS_ENVIRONMENT: development
-          # RevenueCat public SDK key (appl_…) of the dev app; empty turns
-          # purchases off and Busu+ follows the gift alone (BUSU-56)
-          BUSU_REVENUECAT_KEY: ""
+          # RevenueCat public SDK keys (BUSU-56): the Test Store for the dev
+          # app, the App Store app for release; empty turns purchases off
+          BUSU_REVENUECAT_KEY: test_BxkKMzwDaCktikCtBhQOHnzbFBk
         release:
           BUSU_ENVIRONMENT: production
           BUSU_APS_ENVIRONMENT: production
-          BUSU_REVENUECAT_KEY: ""
+          BUSU_REVENUECAT_KEY: appl_JnvxlDPFSYQHhLfTWmqJvuiOQcq
 
   BusuWidgets:
     type: app-extension
