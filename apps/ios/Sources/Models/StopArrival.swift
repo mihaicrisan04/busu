@@ -63,7 +63,7 @@ struct StationLine: Identifiable, Equatable {
     }
 
     var color: Color {
-        Color.forRouteType(routeType)
+        Color.forLine(routeType: routeType, shortName: routeShortName)
     }
 
     /// Live rows win; a scheduled row only for a line+direction with no live bus

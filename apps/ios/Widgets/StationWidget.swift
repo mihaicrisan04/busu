@@ -106,7 +106,7 @@ struct StationWidgetView: View {
                             Text(verbatim: row.line)
                                 .font(.system(size: 28, weight: .heavy, design: .rounded))
                                 .foregroundStyle(Color(TransitPalette.color(
-                                    forRouteType: row.routeType, tone: .purple
+                                    .forLine(routeType: row.routeType, shortName: row.line), tone: .purple
                                 )))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)

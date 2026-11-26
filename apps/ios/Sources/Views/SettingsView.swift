@@ -409,7 +409,7 @@ struct SettingsView: View {
                 Toggle(isOn: $overrides.hidesScheduleStations) {
                     rowLabel("tram.fill", "Hide stations on Schedules", "Leaves starred stations off the board, to compare scrolling.")
                 }
-                .tint(Color.forRouteType(11))
+                .tint(Color.brandAccent)
                 .settingsRow()
                 soloCutoffRow
                 Button {

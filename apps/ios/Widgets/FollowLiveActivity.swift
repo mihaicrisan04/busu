@@ -56,7 +56,9 @@ private struct FollowLine: View {
     var body: some View {
         Text(verbatim: attributes.line)
             .font(.system(size: size, weight: .heavy, design: .rounded))
-            .foregroundStyle(Color(TransitPalette.color(forRouteType: attributes.routeType, tone: attributes.tone)))
+            .foregroundStyle(Color(TransitPalette.color(
+                .forLine(routeType: attributes.routeType, shortName: attributes.line), tone: attributes.tone
+            )))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
     }

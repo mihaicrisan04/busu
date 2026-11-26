@@ -90,6 +90,6 @@ private struct StationBoardRow: View {
 
     /// The board is always dark but keeps the light theme's purple.
     private var lightPurple: Color {
-        Color(UIColor.forRouteType(line.routeType).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)))
+        Color(UIColor.forLine(routeType: line.routeType, shortName: line.routeShortName).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)))
     }
 }
