@@ -27,13 +27,10 @@ struct TimetableView: View {
     /// The swap button, a wheel column and the sheet's title menu all pick the
     /// direction through here.
     var onSelectDirection: (Int) -> Void = { _ in }
-    /// "View on map", when the host can show it.
-    var onShowMap: (() -> Void)?
     /// Every minute sits in the same fixed cell — wide enough for the next-departure
     /// pill — so the minutes line up in columns down the table and the pill never
     /// reaches into a neighbour.
     @ScaledMetric(relativeTo: .callout) private var minuteCellWidth: CGFloat = 32
-    @ScaledMetric(relativeTo: .headline) private var actionGlyph: CGFloat = 20
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func row(_ day: ServiceDay) -> PlainSchedule? {
@@ -127,16 +124,7 @@ struct TimetableView: View {
                     Image(systemName: "arrow.up.arrow.down")
                 }
             }
-            if let onShowMap {
-                actionButton("View on map", action: onShowMap) {
-                    Image(systemName: "map.fill")
-                }
-            }
-            actionButton(isFavorite ? "Remove favourite" : "Add favourite", action: onToggleFavorite) {
-                FavoriteStarGlyph(isFavorite: isFavorite, outline: color)
-            }
-            .sensoryFeedback(.selection, trigger: isFavorite)
-            .animation(DS.Motion.snappy, value: isFavorite)
+            FavoriteStarButton(isFavorite: isFavorite, color: color, action: onToggleFavorite)
         }
     }
 
@@ -146,16 +134,9 @@ struct TimetableView: View {
         @ViewBuilder label glyph: () -> some View
     ) -> some View {
         Button(action: action) {
-            glyph()
-                .foregroundStyle(color)
-                .frame(width: actionGlyph, height: actionGlyph)
+            glyph().modifier(SheetActionGlyph(color: color))
         }
-        // neutral grey circles, like the sheet's close button: the glyphs carry
-        // the line colour, and the favourite's yellow never sits on it
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
-        .tint(Color(.systemGray))
-        .font(.headline)
+        .sheetActionCircle()
         .accessibilityLabel(label)
     }
 

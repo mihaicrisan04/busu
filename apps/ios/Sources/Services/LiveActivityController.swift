@@ -246,7 +246,7 @@ final class LiveActivityController {
         func redraw() async {
             let now = Date()
             let state = StationWatchAttributes.ContentState(
-                StationCountdown.rows(live: live, scheduled: passes, at: now, countsDown: true), at: now
+                StationCountdown.watchRows(live: live, scheduled: passes, at: now), at: now
             )
             guard state.shown(at: now) != current.shown(at: now) || isDue(current.updatedAt, at: now) else { return }
             current = state
@@ -287,13 +287,8 @@ final class LiveActivityController {
     private static func dayPasses(stopId: Int) async -> [StationCountdown.Pass] {
         var retry = Resubscribe()
         while !Task.isCancelled {
-            let args: [String: ConvexEncodable?] = ["stopId": Double(stopId), "now": Date().timeIntervalSince1970 * 1000]
             do {
-                for try await rows in ConvexService.shared.client
-                    .subscribe(to: "queries:stopDayTimetable", with: args, yielding: [StationFeed.DayRow].self)
-                    .values {
-                    return rows.flatMap(\.stationPasses)
-                }
+                return try await ConvexService.shared.dayTimetable(stopId: stopId).flatMap(\.stationPasses)
             } catch {
                 if retry.failed() {
                     Telemetry.report(error, "watch.timetable")

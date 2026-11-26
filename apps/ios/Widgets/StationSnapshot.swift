@@ -9,15 +9,21 @@ struct StationSnapshot: Codable, Equatable {
     var live: [StationCountdown.Arrival] = []
     var fetchedAt: Date?
 
-    /// The day's timetable is fetched again on a new day, or once its passes
-    /// have run out (past midnight it may still have been the day before's service).
+    /// The day's timetable is fetched again on a new day, once its passes
+    /// have run out (past midnight it may still have been the day before's
+    /// service), or when it was saved before passes named their destination.
     func needsTimetable(at date: Date, calendar: Calendar = .current) -> Bool {
         guard let passesSavedAt else { return true }
-        return !calendar.isDate(passesSavedAt, inSameDayAs: date) || !passes.contains { $0.at > date }
+        return !calendar.isDate(passesSavedAt, inSameDayAs: date)
+            || !passes.contains { $0.at > date }
+            || passes.contains { $0.headsign == nil }
     }
 
-    func rows(at date: Date) -> [StationCountdown.Row] {
-        StationCountdown.rows(live: live, scheduled: passes, at: date)
+    /// As many rows as the large widget shows; the medium one takes the first three.
+    static let rowLimit = 7
+
+    func rows(at date: Date, starred: Set<String>) -> [StationCountdown.Row] {
+        StationCountdown.rows(live: live, scheduled: passes, at: date, limit: Self.rowLimit, starred: starred)
     }
 }
 

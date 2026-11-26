@@ -51,6 +51,17 @@
         }
       }
     },
+    "%lld min walk" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min pe jos"
+          }
+        }
+      }
+    },
     "%lld minutes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -362,6 +373,16 @@
         }
       }
     },
+    "All lines (%lld)" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toate liniile (%lld)"
+          }
+        }
+      }
+    },
     "All stations" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -406,6 +427,16 @@
         }
       }
     },
+    "Back" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Înapoi"
+          }
+        }
+      }
+    },
     "Back around %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -419,16 +450,6 @@
     },
     "Back to line" : {
       "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Înapoi la linie"
-          }
-        }
-      }
-    },
-    "Back to the line" : {
       "localizations" : {
         "ro" : {
           "stringUnit" : {
@@ -1132,6 +1153,18 @@
         }
       }
     },
+    "More" : {
+      "comment" : "Accessibility label of the station's \"…\" menu button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mai multe"
+          }
+        }
+      }
+    },
     "No station “%@”" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1150,6 +1183,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "NIMIC AZI"
+          }
+        }
+      }
+    },
+    "Nearby" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "În apropiere"
           }
         }
       }
@@ -2050,16 +2094,6 @@
         }
       }
     },
-    "View on map" : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vezi pe hartă"
-          }
-        }
-      }
-    },
     "Vinerea Verde" : {
       "extractionState" : "manual",
       "shouldTranslate" : false
@@ -2221,6 +2255,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "apoi %@"
+          }
+        }
+      }
+    },
+    "to %@" : {
+      "comment" : "Under a station's name: where its lines go, e.g. \"to Clăbucet, Bucium, VIVO\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "spre %@"
           }
         }
       }
@@ -2741,6 +2787,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Următoarele autobuze din stația aleasă."
+          }
+        }
+      }
+    },
+    "Turn off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oprește"
+          }
+        }
+      }
+    },
+    "On your Lock Screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pe ecranul blocat"
+          }
+        }
+      }
+    },
+    "Station page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina stației"
+          }
+        }
+      }
+    },
+    "Opening a station puts its next buses on the Lock Screen for 30 minutes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Când deschizi o stație, următoarele autobuze apar pe ecranul blocat 30 de minute."
+          }
+        }
+      }
+    },
+    "Lines on the map" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liniile pe hartă"
+          }
+        }
+      }
+    },
+    "Shows faintly where the station's lines go." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arată discret pe hartă pe unde merg liniile din stație."
           }
         }
       }

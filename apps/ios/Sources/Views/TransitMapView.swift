@@ -6,6 +6,8 @@ struct TransitMapView: UIViewRepresentable {
     let vehicles: [Vehicle]
     let selectedVehicleId: String?
     let routeShapes: [RouteShape]
+    /// The open station's lines, faint and thin under everything else.
+    let stationRoutes: [StationRoute]
     let routeStops: [PlainStopWithTime]
     let selectionColor: Color?
     /// Trips on the sheet's viewed direction — those buses' chips get the tint.
@@ -93,6 +95,7 @@ struct TransitMapView: UIViewRepresentable {
         )
         let vehicleLocation = vehicles.first { $0.id == selectedVehicleId }?.coordinate
         context.coordinator.updateOverlays(on: map, shapes: routeShapes, color: selectionColor ?? .blue, vehicle: vehicleLocation)
+        context.coordinator.updateStationRoutes(on: map, routes: stationRoutes, tone: tone)
         context.coordinator.updateStops(on: map, stops: routeStops, color: selectionColor ?? .blue)
         // stations are secondary context — only with no active route selection
         context.coordinator.updateStations(on: map, stations: stations, allowed: selectionColor == nil)
@@ -137,6 +140,8 @@ struct TransitMapView: UIViewRepresentable {
         private var cameraIdleWork: DispatchWorkItem?
 
         private var currentPolylines: [MKPolyline] = []
+        private var currentStationRoutes: [StationRoutesOverlay] = []
+        private var stationRoutesSignature: String?
         private var currentStops: [StopAnnotation] = []
         private var stopColor: UIColor = .systemBlue
         private var overlaySignature: String?
@@ -270,6 +275,9 @@ struct TransitMapView: UIViewRepresentable {
             }
             if toneChanged, let selectionColor {
                 recolorRoute(on: map, color: UIColor(selectionColor))
+            }
+            if toneChanged {
+                markOpenStop(on: map, animated: false)
             }
             scheduleRecompute(on: map, immediate: selectionChanged || engineChanged || toneChanged)
         }
@@ -530,6 +538,33 @@ struct TransitMapView: UIViewRepresentable {
             }
         }
 
+        /// One overlay per mode, so where its lines share a street the street
+        /// doesn't darken.
+        func updateStationRoutes(on map: MKMapView, routes: [StationRoute], tone: BrandTone) {
+            let signature = "\(tone)|" + routes.map(\.shapeId).joined(separator: ";")
+            guard signature != stationRoutesSignature else { return }
+            stationRoutesSignature = signature
+
+            let byType = Dictionary(grouping: routes, by: \.routeType).sorted { $0.key < $1.key }
+            let overlays = byType.map { routeType, routes in
+                let overlay = StationRoutesOverlay(routes.map { route in
+                    var coordinates = route.coordinates
+                    return MKPolyline(coordinates: &coordinates, count: coordinates.count)
+                })
+                overlay.color = .transitShade(.forMode(routeType))
+                return overlay
+            }
+            let old = currentStationRoutes
+            currentStationRoutes = overlays
+            // the same runloop hop as the line's overlays
+            DispatchQueue.main.async {
+                map.removeOverlays(old)
+                for overlay in overlays {
+                    map.addOverlay(overlay, level: .aboveRoads)
+                }
+            }
+        }
+
         private func coloredLine(_ coords: [CLLocationCoordinate2D], color: UIColor, style: RouteLineStyle) -> ColoredPolyline {
             var c = coords
             let line = ColoredPolyline(coordinates: &c, count: c.count)
@@ -584,30 +619,30 @@ struct TransitMapView: UIViewRepresentable {
             refreshStations(on: map)
         }
 
-        /// Show the station layer only when allowed and zoomed in past the
-        /// threshold; cull to the (padded) visible rect, group stations that
-        /// would touch, and diff by item so a pan/zoom only touches the markers
-        /// that actually changed.
+        /// The station layer while allowed (a line draws its own stops), diffed
+        /// by item so a pan/zoom only touches the markers that actually changed.
         private func refreshStations(on map: MKMapView) {
-            let show = stationsAllowed
-                && !latestStations.isEmpty
-                && map.region.span.latitudeDelta < stationZoomThreshold
-            var items: [StationItem] = []
-            if show {
-                let rect = map.visibleMapRect.insetBy(
-                    dx: -map.visibleMapRect.size.width * 0.2,
-                    dy: -map.visibleMapRect.size.height * 0.2
-                )
-                let nearby = latestStations.filter { rect.contains(MKMapPoint($0.coordinate)) }
-                let engine = StationClusterEngine(soloBelowMetersPerPoint: VehicleClusterEngine.current.soloBelowMetersPerPoint)
-                items = engine.items(
-                    for: nearby,
-                    in: map.visibleMapRect,
-                    zoomScale: map.bounds.width / map.visibleMapRect.size.width,
-                    keepingSolo: selectedStopId
-                )
+            applyStations(stationsAllowed ? stationItems(on: map) : [], on: map)
+        }
+
+        /// Zoomed in past the threshold: the stations in the (padded) visible
+        /// rect, those that would touch grouped. Further out: the open one alone.
+        private func stationItems(on map: MKMapView) -> [StationItem] {
+            guard map.region.span.latitudeDelta < stationZoomThreshold else {
+                return latestStations.filter { $0.stopId == selectedStopId }.map(StationItem.station)
             }
-            applyStations(items, on: map)
+            let rect = map.visibleMapRect.insetBy(
+                dx: -map.visibleMapRect.size.width * 0.2,
+                dy: -map.visibleMapRect.size.height * 0.2
+            )
+            let nearby = latestStations.filter { rect.contains(MKMapPoint($0.coordinate)) }
+            let engine = StationClusterEngine(soloBelowMetersPerPoint: VehicleClusterEngine.current.soloBelowMetersPerPoint)
+            return engine.items(
+                for: nearby,
+                in: map.visibleMapRect,
+                zoomScale: map.bounds.width / map.visibleMapRect.size.width,
+                keepingSolo: selectedStopId
+            )
         }
 
         /// Diff the station layer and animate it the way the buses move: a
@@ -711,15 +746,20 @@ struct TransitMapView: UIViewRepresentable {
         func updateStopSelection(on map: MKMapView, selectedStopId: Int?) {
             guard selectedStopId != self.selectedStopId else { return }
             self.selectedStopId = selectedStopId
+            // before the layer changes, so one leaving it goes back to grey
+            markOpenStop(on: map, animated: true)
             // the open station steps out of its group
             refreshStations(on: map)
+        }
+
+        private func markOpenStop(on map: MKMapView, animated: Bool) {
             for annotation in currentStops {
                 (map.view(for: annotation) as? StopAnnotationView)?
-                    .setActive(annotation.stopId == selectedStopId)
+                    .setActive(annotation.stopId == selectedStopId, animated: animated)
             }
             for annotation in currentStations.values.compactMap({ $0 as? StationAnnotation }) {
                 (map.view(for: annotation) as? StopAnnotationView)?
-                    .setActive(annotation.stop.stopId == selectedStopId)
+                    .setActive(annotation.stop.stopId == selectedStopId, animated: animated)
             }
         }
 
@@ -834,6 +874,15 @@ struct TransitMapView: UIViewRepresentable {
                 renderer.lineJoin = .round
                 return renderer
             }
+            if let routes = overlay as? StationRoutesOverlay {
+                let renderer = MKMultiPolylineRenderer(multiPolyline: routes)
+                renderer.strokeColor = routes.color
+                renderer.alpha = 0.3
+                renderer.lineWidth = 3
+                renderer.lineCap = .round
+                renderer.lineJoin = .round
+                return renderer
+            }
             return MKOverlayRenderer(overlay: overlay)
         }
 
@@ -904,6 +953,11 @@ class StopAnnotationView: MKAnnotationView {
     private let size: CGFloat = 18
     private let cornerRadius: CGFloat = 5
     private var isSelectedState = false
+    private var color: UIColor = .secondaryLabel
+    /// The pin's colour while it's the open one; nil keeps its own.
+    var activeColor: UIColor? {
+        nil
+    }
 
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
@@ -951,20 +1005,25 @@ class StopAnnotationView: MKAnnotationView {
     }
 
     func configure(color: UIColor) {
-        pin.backgroundColor = color
+        self.color = color
+        pin.backgroundColor = isSelectedState ? activeColor ?? color : color
     }
 
-    /// Active pin: scales up and rises above the others. Idempotent so a recycled
-    /// view can be reset without animation in `viewFor`.
+    /// Active pin: scales up, takes its `activeColor` and rises above the
+    /// others. Idempotent so a recycled view can be reset without animation in
+    /// `viewFor`.
     func setActive(_ selected: Bool, animated: Bool = true) {
         zPriority = selected ? .max : .defaultUnselected
         isSelectedState = selected
         let apply = {
             self.transform = selected ? CGAffineTransform(scaleX: 1.4, y: 1.4) : .identity
             self.pin.layer.shadowOpacity = selected ? 0.35 : 0.2
+            self.pin.backgroundColor = selected ? self.activeColor ?? self.color : self.color
         }
         if animated {
-            UIView.animate(withDuration: 0.2, animations: apply)
+            UIView.animate(
+                withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .allowUserInteraction], animations: apply
+            )
         } else {
             apply()
         }
@@ -994,6 +1053,11 @@ class StationAnnotationView: StopAnnotationView {
         canShowCallout = false
         // the cluster engine owns density: never let MapKit collision-hide one
         displayPriority = .required
+    }
+
+    /// The open station in brand purple among the grey ones.
+    override var activeColor: UIColor? {
+        .brandAccent
     }
 
     @available(*, unavailable)
@@ -1419,6 +1483,11 @@ enum RouteLineStyle {
     case upcoming // ahead of the bus — full width + direction arrows
     case traveled // behind the bus — plain, dimmed
     case inactive // opposite direction — thinner, dimmer
+}
+
+/// A station's lines of one mode, drawn as one faint stroke.
+class StationRoutesOverlay: MKMultiPolyline {
+    var color: UIColor = .systemPurple
 }
 
 class ColoredPolyline: MKPolyline {

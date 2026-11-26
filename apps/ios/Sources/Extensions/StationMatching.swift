@@ -10,6 +10,38 @@ struct StationResult: Identifiable, Equatable {
     }
 }
 
+/// A station row in Search's one list. A starred station also shows under
+/// All stations, and a typed match moves between the live and the plain rows,
+/// so the id carries the section: the list reuses a row by id alone.
+/// `position` is the row's place in its section, for paging.
+struct StationRow: Identifiable, Equatable {
+    let id: String
+    let position: Int
+    let result: StationResult
+
+    var stop: PlainStop {
+        result.stop
+    }
+
+    static func rows(_ results: some Sequence<StationResult>, section: String) -> [StationRow] {
+        results.enumerated().map { offset, result in
+            StationRow(id: "\(section)-\(result.id)", position: offset, result: result)
+        }
+    }
+}
+
+/// A long station list is laid out a page at a time: the next page once a
+/// row this close to the end of the current one shows.
+enum StationPaging {
+    static let pageSize = 30
+    static let lookahead = 10
+
+    static func limit(afterShowing position: Int, current: Int, total: Int) -> Int {
+        guard current < total, position >= current - lookahead else { return current }
+        return min(current + pageSize, total)
+    }
+}
+
 /// Station search by name, case and diacritics aside: "cipa" finds
 /// "P-ța Cipariu Sud", "mihai" finds "Piața Mihai Viteazul".
 enum StationMatching {

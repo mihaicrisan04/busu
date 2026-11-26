@@ -2,8 +2,9 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// One station: the next bus of up to three lines, live while it can be trusted
-/// and from the timetable otherwise.
+/// One station: the next bus of up to three lines (medium) or up to seven with
+/// where each goes and the two buses after (large), live while it can be
+/// trusted and from the timetable otherwise. Starred lines lead.
 struct StationWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(
@@ -11,7 +12,7 @@ struct StationWidget: Widget {
         ) { StationWidgetView(entry: $0) }
             .configurationDisplayName("Station")
             .description("The next buses at the station you pick.")
-            .supportedFamilies([.systemMedium])
+            .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
 
@@ -39,10 +40,19 @@ struct StationProvider: AppIntentTimelineProvider {
 
     func placeholder(in _: Context) -> StationEntry {
         let now = Date()
+        let later = { (minutes: Double) in
+            [StationCountdown.Later(at: now.addingTimeInterval(minutes * 60), approximate: true)]
+        }
         return StationEntry(date: now, station: StationEntity(id: 0, name: "Unirii"), rows: [
-            .init(line: "25", routeType: 3, when: .minutes(2)),
-            .init(line: "35", routeType: 3, when: .estimated(now.addingTimeInterval(6 * 60))),
-            .init(line: "101", routeType: 0, when: .scheduled(now.addingTimeInterval(9 * 60), exact: false))
+            .init(line: "25", routeType: 3, when: .minutes(2), headsign: "Disp. Clăbucet", later: later(12)),
+            .init(
+                line: "35", routeType: 3, when: .estimated(now.addingTimeInterval(6 * 60)),
+                headsign: "Zorilor", later: later(21)
+            ),
+            .init(
+                line: "101", routeType: 0, when: .scheduled(now.addingTimeInterval(9 * 60), exact: false),
+                headsign: "Disp. Bucium", later: later(24)
+            )
         ], updatedAt: now)
     }
 
@@ -60,8 +70,11 @@ struct StationProvider: AppIntentTimelineProvider {
         let snapshot = await refreshed(StationSnapshotStore.load(stopId: station.id), stopId: station.id)
         StationSnapshotStore.save(snapshot, stopId: station.id)
         let now = Date()
+        let starred = Set(WidgetTimetableStore.favorites)
         let entries = StationCountdown.entryDates(from: now).map {
-            StationEntry(date: $0, station: station, rows: snapshot.rows(at: $0), updatedAt: snapshot.fetchedAt)
+            StationEntry(
+                date: $0, station: station, rows: snapshot.rows(at: $0, starred: starred), updatedAt: snapshot.fetchedAt
+            )
         }
         return Timeline(entries: entries, policy: .after(now.addingTimeInterval(Self.reload)))
     }
@@ -121,6 +134,8 @@ struct RefreshStationIntent: AppIntent {
 struct StationWidgetView: View {
     let entry: StationEntry
 
+    @Environment(\.widgetFamily) private var family
+
     var body: some View {
         content
             .containerBackground(.background, for: .widget)
@@ -130,12 +145,19 @@ struct StationWidgetView: View {
     @ViewBuilder
     private var content: some View {
         if let station = entry.station {
-            StationColumnsBoard(name: station.name, rows: entry.rows, updatedAt: entry.updatedAt, fillsHeight: true) {
-                Button(intent: RefreshStationIntent()) {
-                    StationRefreshGlyph()
+            if family == .systemLarge {
+                StationRowsBoard(
+                    name: station.name, rows: entry.rows, updatedAt: entry.updatedAt, slots: StationSnapshot.rowLimit
+                ) {
+                    refresh
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Refresh")
+            } else {
+                StationColumnsBoard(
+                    name: station.name, rows: Array(entry.rows.prefix(Self.mediumRows)), updatedAt: entry.updatedAt,
+                    fillsHeight: true
+                ) {
+                    refresh
+                }
             }
         } else {
             VStack(spacing: 4) {
@@ -147,5 +169,15 @@ struct StationWidgetView: View {
             }
             .multilineTextAlignment(.center)
         }
+    }
+
+    private static let mediumRows = 3
+
+    private var refresh: some View {
+        Button(intent: RefreshStationIntent()) {
+            StationRefreshGlyph()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Refresh")
     }
 }

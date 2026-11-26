@@ -2,12 +2,13 @@ import ConvexMobile
 import Foundation
 
 /// A station's lines: the live feed of buses approaching it, grouped per
-/// line+direction, plus the next scheduled pass for lines with no bus out.
+/// line+direction, over the day's timetable, which gives lines with no bus out
+/// their next pass and every line the buses after its next one.
 /// `queries:stopArrivals` reads the realtime `vehicles` table, so the
 /// subscription pushes a fresh, re-sorted list on every sync (~20s while a
-/// client is active); the timetable is read once and again only after its
-/// soonest pass goes by. View-scoped: drive it from `.task(id: stopId)` so
-/// SwiftUI tears both down on disappear or when the stop changes.
+/// client is active); the timetable is read again every quarter hour.
+/// Driven from a view's `.task(id: stopId)`, or for a list's rows by
+/// `LiveStationsFeed`, so both end on disappear or when the stop changes.
 @MainActor
 final class StopArrivalsModel: ObservableObject {
     @Published private var live: [StopArrival] = []
@@ -16,16 +17,22 @@ final class StopArrivalsModel: ObservableObject {
     @Published private var timetable: [StopPass] = []
     @Published private var received = false
     @Published private var timetableAnswered = false
-    /// The station the data above belongs to. A row scrolling back into view
-    /// resubscribes to the same one and keeps showing it meanwhile.
+    /// The station the data above belongs to. Resubscribing to the same one,
+    /// like a list coming back on screen, keeps showing it meanwhile.
     private var stopId: Int?
 
-    /// The rows at `date`. Live times age as the clock runs, so a view reads
-    /// them from a `TimelineView` (`StationLine.clock`).
-    func lines(at date: Date) -> [StationLine] {
+    /// The rows at `date`, `starred` route ids first. Live times age as the
+    /// clock runs, so a view reads them from a `TimelineView` (`StationLine.clock`).
+    func lines(at date: Date, starred: Set<Int> = []) -> [StationLine] {
         StateOverride.current.hidesArrivals
             ? []
-            : StationLine.merge(live: live, receivedAt: receivedAt, timetable: timetable, now: date)
+            : StationLine.merge(live: live, receivedAt: receivedAt, timetable: timetable, now: date, starred: starred)
+    }
+
+    /// The buses heading here, for the map; nil until the feed first answers.
+    var liveVehicleIds: Set<String>? {
+        guard received else { return nil }
+        return StateOverride.current.hidesArrivals ? [] : Set(live.map(\.vehicleId))
     }
 
     /// Live buses show as soon as they land; an empty list waits for the
@@ -77,16 +84,18 @@ final class StopArrivalsModel: ObservableObject {
         }
     }
 
-    /// Read again once the soonest pass goes by, or every so often while none
-    /// is left today; a failed read retries with the same backoff as the feed.
+    /// Read again every quarter hour; a failed read retries with the same
+    /// backoff as the feed.
     private func loadTimetable(stopId: Int) async {
         var retry = Resubscribe()
         while !Task.isCancelled {
             do {
-                timetable = try await ConvexService.shared.read(
+                async let next: [StopPass] = ConvexService.shared.read(
                     "actions:getStopTimetable",
                     with: ["stopId": Double(stopId)]
                 )
+                async let day = Self.dayTimetable(stopId: stopId)
+                timetable = try await StopPass.day(await day, next: next)
                 retry.received()
             } catch {
                 timetableAnswered = true
@@ -98,10 +107,19 @@ final class StopArrivalsModel: ObservableObject {
                 continue
             }
             timetableAnswered = true
-            let wait = timetable.map(\.date).min().map { max($0.timeIntervalSinceNow + 60, 60) } ?? Self.emptyTimetableRecheck
-            try? await Task.sleep(for: .seconds(wait))
+            try? await Task.sleep(for: Self.timetableRecheck)
         }
     }
 
-    private static let emptyTimetableRecheck: TimeInterval = 15 * 60
+    /// Without the day's timetable each line still has its next pass.
+    private static func dayTimetable(stopId: Int) async -> [StationFeed.DayRow] {
+        do {
+            return try await ConvexService.shared.dayTimetable(stopId: stopId)
+        } catch {
+            Telemetry.report(error, "stop.dayTimetable")
+            return []
+        }
+    }
+
+    private static let timetableRecheck: Duration = .seconds(15 * 60)
 }

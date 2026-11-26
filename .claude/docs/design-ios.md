@@ -47,6 +47,9 @@ identity rules are in the canonical `docs/design.md`.
   `.systemGray6` (pills/chips), `.systemGray4` (inactive dots),
   `.systemFill` (pressed dial key),
   `.yellow` (favourite star), `.white` (text on coloured badges).
+- `Color.onBrandFill` — glyphs and text on a filled brand shade: white in
+  light, the tone's ink (`TransitPalette.inkHex`) in dark, where white loses
+  contrast on the light purples.
 - `litCard(cornerRadius:shadow:)` — the lit-edge rim (white top → clear →
   black bottom; dark 0.18/0.04, light 0.5/0.08; shadow radius 5, y 2,
   black 0.15). For cards/surfaces only — never on buttons.
@@ -63,11 +66,13 @@ identity rules are in the canonical `docs/design.md`.
 | Component | File | Use for |
 |---|---|---|
 | `LineNumber` / `LineChip` / `LineCard` | `Views/LineComponents.swift` | The line identity family: bold coloured number (nav bars, rows), small inline chip (subtitles, connections), tappable card (search grid). |
+| `BusStrip` | `Views/Components/BusStrip.swift` | A station's next buses on one line, "25 1m  24B 5m": `[StationLine]` in the model's order (starred first), each place stays put and its number and time roll when the order changes, trailing pairs drop when the width runs out; loading/offline/empty keep its height. Schedules station rows, station search. |
+| `SheetHeader` actions | `Views/Components/SheetHeader.swift`, `FavoriteStar.swift` | Top-right of the map sheets' pinned header, in one `GlassRow` at `HeaderGlassButton.glassSize`: round glass `HeaderGlassButton` (close, back), the station's `FavoriteStarButton` (the line sheet's star: grey `.sheetActionCircle()`, outline in the sheet's colour, yellow when starred), and the `HeaderLiveActivityButton` capsule (Lock Screen glyph + "Live": glass while off, flat brand fill with `onBrandFill` content while on). The capsule keeps its label only while the title fits at full size beside it (`sheetHeaderHasRoom`), else it's the glyph alone. Hidden while Live Activities are off. |
 | `Card` / `.card()` | `Views/Card.swift` | Bevel container for grouped content. **WIP — not finalised.** |
 | `litCard` surface | `Extensions/DesignSystem.swift` | Section surfaces in sheets (see Colour & surfaces above). |
 | `BuyTicketsSection` | `Views/Components/BuyTicketsSection.swift` | Hero ticket shortcuts atop the route sheet (SMS 7479 + 24pay tiles, brand-coloured borders). |
 | `StopsSection` + timeline | `Views/Components/StopsSection.swift`, `Views/StopsView.swift` | Transit-style stops rail (thick coloured rail, white dots, connecting-route chips). |
-| `TimetableView` | `Views/TimetableView.swift` | The route sheet's timetable: title row with the line's tinted circle actions (swap, map, favourite), the departure wheel, then the day-tabbed hour/minutes grid for the selected direction; full day, past dimmed, next highlighted. |
+| `TimetableView` | `Views/TimetableView.swift` | The route sheet's timetable: title row with the line's tinted circle actions (swap, favourite), the departure wheel, then the day-tabbed hour/minutes grid for the selected direction; full day, past dimmed, next highlighted. |
 | `DepartureWheel` | `Views/Components/DepartureWheel.swift` | Today's departures as snapping wheels, one per direction, each between the terminal it leaves from and the one it ends at, resting on its next departure. Tapping a wheel selects its direction. |
 | `LeadInSubtitle` | `Views/Components/LeadInSubtitle.swift` | Section lead-ins with an inline chip, e.g. "Buy a ticket for [chip]". |
 | `DialPad` / `DialKey` | `Views/DialPad.swift` | Phone-style line keypad: bare 26pt glyphs on the page in 52pt cells, a `systemFill` tile only while pressed, function glyphs secondary. |

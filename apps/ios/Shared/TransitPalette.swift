@@ -25,10 +25,12 @@ enum TransitShade {
     /// shade whatever they run on, trams a step lighter, buses and trolleybuses
     /// share the softest.
     static func forLine(routeType: Int, shortName: String) -> TransitShade {
-        if isNightLine(shortName) {
-            return .deep
-        }
-        return routeType == 0 ? .mid : .soft
+        isNightLine(shortName) ? .deep : forMode(routeType)
+    }
+
+    /// A mode's shade where no line is named: trams mid, the rest soft.
+    static func forMode(_ routeType: Int) -> TransitShade {
+        routeType == 0 ? .mid : .soft
     }
 
     /// A digit then N at the end (runs on every map tick, so no regex).
@@ -68,6 +70,22 @@ enum TransitPalette {
 }
 
 extension TransitPalette {
+    /// Near-black in the tone's hue, for content on the dark theme's light
+    /// shades, where white loses contrast.
+    static func inkHex(tone: BrandTone) -> String {
+        switch tone {
+        case .purple: "1B1030"
+        case .green: "0B2217"
+        }
+    }
+
+    /// Glyphs and text on a filled shade: white in light, ink in dark.
+    static func onFill(tone: BrandTone) -> UIColor {
+        UIColor { trait in
+            trait.userInterfaceStyle == .dark ? UIColor(Color(hex: inkHex(tone: tone))) : .white
+        }
+    }
+
     /// A shade in `tone`, resolving light or dark with the trait it's drawn in.
     static func color(_ shade: TransitShade, tone: BrandTone) -> UIColor {
         UIColor { trait in

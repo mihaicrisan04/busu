@@ -1,12 +1,12 @@
 import MapKit
 import SwiftUI
 
-/// The map tab: a full-bleed live map and a profile button. Tapping a bus raises
-/// the route-detail sheet; the map filters to the selected line while a
-/// selection is live. Search lives in the floating tab bar, not on the map.
+/// The map tab: a full-bleed live map and a profile button. Tapping a bus or a
+/// station raises the map's sheet, where lines and stations push onto each
+/// other; the map shows the buses of whichever is on top. Search lives in the
+/// floating tab bar, not on the map.
 struct MapScreen: View {
     @EnvironmentObject private var repository: TransitDataRepository
-    @EnvironmentObject private var favorites: FavoritesManager
     @EnvironmentObject private var settings: AppSettings
     @ObservedObject var mapVM: MapViewModel
     /// A station a widget or Live Activity asked to open, until its sheet is up.
@@ -18,15 +18,11 @@ struct MapScreen: View {
     @State private var isOnScreen = false
     @State private var location = LocationService()
     @State private var showLocationDeniedAlert = false
-    @State private var stationSheet: StationSheet?
-    /// An arrival tapped in the station sheet — selected once the sheet dismisses,
-    /// so the route sheet doesn't fight the station sheet's dismissal.
-    @State private var pendingArrival: StopArrival?
     @State private var whatsNew = WhatsNewStore.shared
-    /// The route sheet is up and settled. Its pill peek floats where the tab
-    /// bar lives, so the bar hides while the sheet is up: after the
+    /// The map's sheet is up and settled. A line's pill peek floats where the
+    /// tab bar lives, so the bar hides while the sheet is up: after the
     /// presentation, not inside it, or the sheet morphs in from the bar.
-    @State private var routeSheetSettled = false
+    @State private var sheetSettled = false
     /// The bottom safe area with the tab bar in place: the map's attribution
     /// keeps sitting on it while the bar is hidden.
     @State private var tabBarInset: CGFloat = 0
@@ -36,12 +32,13 @@ struct MapScreen: View {
             TransitMapView(
                 vehicles: mapVM.vehicles,
                 selectedVehicleId: mapVM.selection?.tappedVehicleId,
-                routeShapes: mapVM.routeShapes,
-                routeStops: mapVM.routeStops,
+                routeShapes: mapVM.shownShapes,
+                stationRoutes: mapVM.shownStationRoutes,
+                routeStops: mapVM.shownStops,
                 selectionColor: mapVM.selection?.color,
                 activeDirectionTripIds: mapVM.activeDirectionTripIds,
                 stations: repository.allStops,
-                selectedStopId: mapVM.focusedStopId ?? stationSheet?.station.stopId,
+                selectedStopId: mapVM.selectedStopId,
                 vehiclePinStyle: settings.vehiclePinStyle,
                 tone: BrandTheme.shared.tone,
                 clusterEngine: .current,
@@ -49,16 +46,16 @@ struct MapScreen: View {
                 region: $mapVM.region,
                 shouldCenter: $mapVM.shouldCenterOnSelection,
                 onVehicleTap: { mapVM.selectVehicle($0) },
-                onStationTap: { stationSheet = StationSheet(station: $0, origin: .mapStation) },
+                onStationTap: { mapVM.selectStation($0) },
                 onLocationDenied: { showLocationDeniedAlert = true }
             )
             .ignoresSafeArea()
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mapVM.mapHeight = $0 }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { mapVM.mapSize = $0 }
 
             // settings shares the controls' top inset (8) so they line up
             VStack(alignment: .leading, spacing: DS.Space.s) {
                 settingsButton
-                    .sheet(isPresented: $showSettings) {
+                    .sheet(isPresented: $showSettings, onDismiss: openLinkedStation) {
                         SettingsView()
                     }
                 #if DEBUG
@@ -77,46 +74,30 @@ struct MapScreen: View {
                 .padding(.horizontal, 68)
                 .padding(.top, 8)
         }
-        // presented via isPresented (not item) so selecting another line from a
-        // connecting chip swaps the sheet content in place instead of dismissing
-        // it (an item-identity change would fire onDismiss → clearSelection).
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { inset in
-            if !routeSheetSettled {
+            if !sheetSettled {
                 tabBarInset = inset
             }
         }
-        .toolbarVisibility(routeSheetSettled ? .hidden : .automatic, for: .tabBar)
-        .sheet(isPresented: routeSheetPresented) {
-            routeSheet
+        .toolbarVisibility(sheetSettled ? .hidden : .automatic, for: .tabBar)
+        .sheet(item: presentedPath) { presented in
+            MapSheet(path: presented.path, mapVM: mapVM)
                 .task {
                     try? await Task.sleep(for: .milliseconds(600))
                     if !Task.isCancelled {
-                        withAnimation(.easeInOut(duration: 0.3)) { routeSheetSettled = true }
+                        withAnimation(.easeInOut(duration: 0.3)) { sheetSettled = true }
                     }
                 }
         }
         // the bar comes back as the sheet starts to leave, not once it has gone
-        .onChange(of: mapVM.selection == nil) { _, cleared in
-            if cleared {
-                withAnimation(.easeInOut(duration: 0.3)) { routeSheetSettled = false }
+        .onChange(of: mapVM.path.isEmpty) { _, closed in
+            if closed {
+                withAnimation(.easeInOut(duration: 0.3)) { sheetSettled = false }
             }
         }
-        // station tap → its arrivals; tapping an arrival defers bus selection to
-        // onDismiss so the route sheet presents cleanly after this one closes
-        .sheet(item: $stationSheet, onDismiss: selectPendingArrival) { sheet in
-            StationArrivalsSheet(
-                station: sheet.station,
-                origin: sheet.origin,
-                onSelect: { arrival in
-                    pendingArrival = arrival
-                    stationSheet = nil
-                },
-                onClose: { stationSheet = nil }
-            )
-        }
         // a widget's station, once the stops have loaded on a cold launch
-        .task(id: LinkedStation(stopId: linkedStopId, stopsLoaded: !repository.allStops.isEmpty)) {
-            await openLinkedStation()
+        .onChange(of: LinkedStation(stopId: linkedStopId, stopsLoaded: !repository.allStops.isEmpty), initial: true) {
+            openLinkedStation()
         }
         // dragging the sheet to another detent re-frames the focus for the
         // strip of map it leaves visible
@@ -169,7 +150,7 @@ struct MapScreen: View {
     private func autoCenterIfAppropriate(on fix: CLLocation?) {
         guard let fix,
               !mapVM.didAutoCenterOnUser,
-              mapVM.selection == nil,
+              mapVM.path.isEmpty,
               LocationService.isInCluj(fix.coordinate)
         else { return }
         mapVM.didAutoCenterOnUser = true
@@ -180,44 +161,34 @@ struct MapScreen: View {
         mapVM.shouldCenterOnSelection = true
     }
 
-    /// Move to the bus tapped in a station's arrivals (resolved after the station
-    /// sheet has dismissed). Falls back to the line if the vehicle just vanished.
-    private func selectPendingArrival() {
-        guard let arrival = pendingArrival else { return }
-        pendingArrival = nil
-        if let vehicle = repository.vehicles.first(where: { $0.id == arrival.vehicleId }) {
-            mapVM.selectVehicle(vehicle)
-        } else if let route = repository.route(for: arrival.routeId) {
-            mapVM.selectLine(route)
-        }
-    }
-
-    /// Closes whatever sheet is up first: one view can't present two.
-    private func openLinkedStation() async {
+    /// Settings closes first, and this runs again once it has: one view can't
+    /// present two sheets.
+    private func openLinkedStation() {
         guard let stopId = linkedStopId,
               let station = repository.allStops.first(where: { $0.stopId == stopId })
         else { return }
-        linkedStopId = nil
-        if mapVM.selection != nil || showSettings {
-            mapVM.clearSelection()
+        guard !showSettings else {
             showSettings = false
-            try? await Task.sleep(for: .milliseconds(600))
+            return
         }
-        stationSheet = StationSheet(station: station, origin: .widget)
+        linkedStopId = nil
+        mapVM.openStation(station, from: .widget)
     }
 
     private var isSettledForWhatsNew: Bool {
         isOnScreen && onboarded && scenePhase == .active && !showSettings && !showLocationDeniedAlert
-            && mapVM.selection == nil && stationSheet == nil
+            && mapVM.path.isEmpty
             && AppGate.shared.screen == nil && !AppGate.shared.isChecking
     }
 
-    private var routeSheetPresented: Binding<Bool> {
+    /// The sheet's identity never changes, so a new path updates it in place;
+    /// it keeps the last one it was given while it closes.
+    private var presentedPath: Binding<PresentedPath?> {
         Binding(
-            get: { mapVM.selection != nil },
+            get: { mapVM.path.isEmpty ? nil : PresentedPath(path: mapVM.path) },
             set: {
-                if !$0 {
-                    mapVM.clearSelection()
+                if $0 == nil {
+                    mapVM.close()
                 }
             }
         )
@@ -234,68 +205,13 @@ struct MapScreen: View {
         .glassCircleButton()
         .accessibilityLabel("Settings")
     }
-
-    /// Reads live from `mapVM` (not the sheet's captured item) so selecting a bus
-    /// of the already-selected line updates the sheet in place.
-    @ViewBuilder
-    private var routeSheet: some View {
-        if let selection = mapVM.selection {
-            RouteSheet(
-                selection: selection,
-                source: .map,
-                route: mapVM.selectedRoute,
-                bundle: mapVM.bundle,
-                vehicle: mapVM.selectedVehicle,
-                directionStops: mapVM.directionStops,
-                stopRoutes: mapVM.stopRoutes,
-                schedule: mapVM.schedule,
-                isLoading: mapVM.isLoadingDetails,
-                isFavorite: favorites.isFavorite(routeId: selection.routeId),
-                onToggleFavorite: {
-                    favorites.toggleFavorite(
-                        routeId: selection.routeId,
-                        shortName: selection.shortName,
-                        routeColor: selection.routeColorHex,
-                        routeType: selection.routeType,
-                        shapeId: mapVM.bundle?.activeTrip?.shapeId
-                    )
-                },
-                onClose: { mapVM.clearSelection() },
-                onSelectRoute: { routeId in
-                    if let route = repository.route(for: routeId) {
-                        mapVM.selectLine(route)
-                    }
-                },
-                onFocusStop: { mapVM.focusStop($0) },
-                onSelectArrival: { arrival in
-                    if let vehicle = repository.vehicles.first(where: { $0.id == arrival.vehicleId }) {
-                        mapVM.selectVehicle(vehicle)
-                    } else if let route = repository.route(for: arrival.routeId) {
-                        mapVM.selectLine(route)
-                    }
-                },
-                onDirectionChange: { mapVM.selectDirection($0) },
-                onPeekHeightChange: { mapVM.peekHeightChanged($0) },
-                initialDirection: mapVM.activeDirection
-            )
-            .id(selection.routeId)
-            .fontDesign(.rounded)
-            .presentationDetents([mapVM.lowDetent, .medium, .large], selection: $mapVM.routeDetent)
-            .presentationDragIndicator(.visible)
-            .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-            // dismiss only via the sheet's X button (drag still resizes between detents)
-            .interactiveDismissDisabled()
-        }
-    }
 }
 
-/// The station sheet up on the map, and what opened it.
-private struct StationSheet: Identifiable {
-    let station: PlainStop
-    let origin: AnalyticsEvent.StopViewOrigin
+private struct PresentedPath: Identifiable {
+    let path: [MapDestination]
 
     var id: Int {
-        station.stopId
+        0
     }
 }
 

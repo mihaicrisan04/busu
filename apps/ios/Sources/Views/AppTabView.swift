@@ -9,8 +9,8 @@ enum AppTab: String {
 
 /// Root navigation: native `TabView` with Map + Schedules, plus a separated search
 /// tab (`role: .search`) that the system pins to the bottom-right on iOS 26.
-/// Tapping a line anywhere opens its detail cover; "View on map" in that cover
-/// lands here — switch to the map with the line selected.
+/// Everything opens on the map: a line or a station picked in Schedules or
+/// Search switches to the map with it in the map's sheet.
 struct AppTabView: View {
     @EnvironmentObject private var repository: TransitDataRepository
     @StateObject private var mapVM = MapViewModel()
@@ -24,16 +24,22 @@ struct AppTabView: View {
                     .tint(.accentColor)
             }
             Tab("Schedules", systemImage: "clock.fill", value: AppTab.schedules) {
-                SchedulesView(onShowMap: showOnMap, onShowArrival: showOnMap)
-                    .tint(.accentColor)
+                SchedulesView(
+                    onShowLine: { showLine($0, direction: $1, from: .schedules) },
+                    onShowStation: { showStation($0, from: .favorites) }
+                )
+                .tint(.accentColor)
             }
             // News tab hidden until the feature is developed.
             // Tab("News", systemImage: "newspaper.fill", value: AppTab.news) {
             //     NewsView()
             // }
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
-                SearchView(onShowMap: showOnMap, onShowArrival: showOnMap)
-                    .tint(.accentColor)
+                SearchView(
+                    onShowLine: { showLine($0, from: .search) },
+                    onShowStation: { showStation($0, from: .search) }
+                )
+                .tint(.accentColor)
             }
         }
         // brand purple for the selected tab only — each tab's content resets to
@@ -52,22 +58,13 @@ struct AppTabView: View {
         }
     }
 
-    private func showOnMap(_ selection: RouteSelection) {
-        if let route = repository.route(for: selection.routeId) {
-            mapVM.selectLine(route)
-        }
-        mapVM.routeDetent = mapVM.lowDetent // keep the framed route visible
+    private func showLine(_ route: Route, direction: Int? = nil, from origin: AnalyticsEvent.LineViewOrigin) {
+        mapVM.openLine(route, direction: direction, from: origin)
         selectedTab = .map
     }
 
-    /// A bus tapped in a station sheet off the map: the map with that bus
-    /// selected, or its line when the bus has gone from the feed.
-    private func showOnMap(_ arrival: StopArrival) {
-        if let vehicle = repository.vehicles.first(where: { $0.id == arrival.vehicleId }) {
-            mapVM.selectVehicle(vehicle)
-        } else if let route = repository.route(for: arrival.routeId) {
-            mapVM.selectLine(route)
-        }
+    private func showStation(_ station: PlainStop, from origin: AnalyticsEvent.StopViewOrigin) {
+        mapVM.openStation(station, from: origin)
         selectedTab = .map
     }
 }

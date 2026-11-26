@@ -26,3 +26,49 @@ struct PlainStop: Decodable, Identifiable, Equatable {
         lhs.stopId == rhs.stopId
     }
 }
+
+extension PlainStop: Hashable {
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(stopId)
+    }
+}
+
+extension PlainStop {
+    /// A starred station's stop: the loaded one, or one made from what the
+    /// favourite kept when the stop list hasn't loaded.
+    init(favorite: FavoriteStation, in stops: [PlainStop]) {
+        if let stop = stops.first(where: { $0.stopId == favorite.stopId }) {
+            self = stop
+        } else {
+            self.init(
+                _id: "",
+                stopId: favorite.stopId,
+                stopName: favorite.name,
+                stopDesc: nil,
+                stopLat: 0,
+                stopLon: 0,
+                locationType: nil,
+                stopCode: nil
+            )
+        }
+    }
+
+    /// One of a line's stops, as the station it is.
+    init(_ stop: PlainStopWithTime) {
+        self.init(
+            _id: stop._id,
+            stopId: stop.stopId,
+            stopName: stop.stopName,
+            stopDesc: stop.stopDesc,
+            stopLat: stop.stopLat,
+            stopLon: stop.stopLon,
+            locationType: stop.locationType,
+            stopCode: stop.stopCode
+        )
+    }
+
+    /// False for a starred station that arrived before the stops that locate it.
+    var isLocated: Bool {
+        stopLat != 0 || stopLon != 0
+    }
+}

@@ -1,10 +1,16 @@
+import CoreLocation
 import SwiftUI
 
-/// Search's Stations mode: starred stations then every station until a name
-/// is typed, then the matches, each with the lines that stop there. The name
-/// field floats over the bottom edge like the line query, on the system
-/// keyboard. Picking a station opens its arrivals sheet.
+/// Search's Stations mode. Until a name is typed: the stations nearest the
+/// phone (when location is already allowed) and the starred ones, each with
+/// its next buses live, then every station with the lines that stop there.
+/// Typed, the first matches show their buses live too and where they go, the
+/// rest their lines. The name field floats over the bottom edge like the line
+/// query, on the system keyboard. Picking a station opens its arrivals sheet.
 struct StationSearchView: View {
+    /// Shown, not just built: built with Search, so the list and the first
+    /// rows' buses are ready before Stations is picked.
+    let isActive: Bool
     let onSelect: (PlainStop) -> Void
 
     @EnvironmentObject private var repository: TransitDataRepository
@@ -14,21 +20,39 @@ struct StationSearchView: View {
     @State private var lines: [Int: [ConnectingRoute]] = [:]
     /// Every station by name, built once per load instead of on every keystroke.
     @State private var all: [StationResult] = []
-    /// The typed name's stations, worked out when the name or the list changes:
-    /// the repository's live updates re-render this tab even while it's hidden.
-    @State private var matches: [StationResult] = []
+    /// Each section's rows, built when its data changes: the repository's live
+    /// updates re-render this view every few seconds, even while it's hidden.
+    @State private var allRows: [StationRow] = []
+    @State private var nearbyRows: [StationRow] = []
+    @State private var starredRows: [StationRow] = []
+    @State private var liveMatchRows: [StationRow] = []
+    @State private var matchRows: [StationRow] = []
+    /// How many of All stations, or of the matches past the live ones, are
+    /// laid out: a page more as the list nears its end.
+    @State private var limit = StationPaging.pageSize
     @FocusState private var focused: Bool
     /// A new query starts the list again from the top.
     @State private var position = ScrollPosition(edge: .top)
+    @State private var location = LocationService()
+    /// Where walks count from: a fix in Cluj, moved on only every few dozen
+    /// metres so the lists don't reshuffle on every fix.
+    @State private var origin: CLLocation?
+    @StateObject private var feed = LiveStationsFeed()
+
+    /// Matches past these show their lines, not live buses, so typing keeps
+    /// the number of live subscriptions small.
+    private static let liveMatches = 6
+    private static let nearbyCount = 3
 
     private var isQueryEmpty: Bool {
         query.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
-    private var starred: [StationResult] {
-        favoriteStations.listed.compactMap { favorite in
-            all.first { $0.stop.stopId == favorite.stopId }
-        }
+    /// The stations showing their buses, each once.
+    private var liveStopIds: [Int] {
+        let rows = isQueryEmpty ? nearbyRows + starredRows : liveMatchRows
+        var seen = Set<Int>()
+        return rows.map(\.stop.stopId).filter { seen.insert($0).inserted }
     }
 
     var body: some View {
@@ -52,27 +76,73 @@ struct StationSearchView: View {
         .overlay(alignment: .bottom) { field }
         .onChange(of: query) {
             position.scrollTo(edge: .top)
+            limit = StationPaging.pageSize
             search()
         }
+        .onChange(of: favoriteStations.listed) { findStarred() }
+        // stations typed past within a keystroke or two never subscribe
+        .following(liveStopIds, in: feed, after: .milliseconds(250))
         .task(id: repository.allStops.count) {
             guard !repository.allStops.isEmpty else { return }
-            listAll() // names first; the lines fill in when they arrive
+            await listAll() // names first; the lines fill in when they arrive
             lines = await repository.fetchStopRoutes(stopIds: repository.allStops.map(\.stopId)) ?? lines
-            listAll()
+            await listAll()
         }
-        .onAppear { focused = true }
+        .onChange(of: isActive) { focused = isActive }
+        .onAppear {
+            focused = isActive
+            if LocationService.isAuthorized {
+                location.start()
+            }
+        }
+        .onDisappear { location.stop() }
+        .onChange(of: location.latest) { _, fix in
+            guard let fix, LocationService.isInCluj(fix.coordinate),
+                  origin.map({ fix.distance(from: $0) > 25 }) ?? true else { return }
+            origin = fix
+            findNearby()
+        }
         .sensoryFeedback(.selection, trigger: query)
     }
 
-    private func listAll() {
-        all = StationMatching.results(StationMatching.sortedByName(repository.allStops), lines: lines)
+    /// Sorting and matching a thousand names is too slow for the main thread.
+    private func listAll() async {
+        let stops = repository.allStops
+        let lines = lines
+        all = await Task.detached(priority: .userInitiated) {
+            StationMatching.results(StationMatching.sortedByName(stops), lines: lines)
+        }.value
+        allRows = StationRow.rows(all, section: "all")
         search()
+        findNearby()
+        findStarred()
+    }
+
+    private func findNearby() {
+        guard let origin else { return }
+        let nearest = all
+            .map { (result: $0, walk: Walk(from: origin, to: $0.stop)) }
+            .sorted { $0.walk.meters < $1.walk.meters }
+            .prefix(Self.nearbyCount)
+            .map(\.result)
+        nearbyRows = StationRow.rows(nearest, section: "nearby")
+    }
+
+    private func findStarred() {
+        let byId = Dictionary(all.map { ($0.id, $0) }) { first, _ in first }
+        starredRows = StationRow.rows(favoriteStations.listed.compactMap { byId[$0.stopId] }, section: "favorites")
+    }
+
+    private func walk(to stop: PlainStop) -> Walk? {
+        origin.map { Walk(from: $0, to: stop) }
     }
 
     private func search() {
-        matches = isQueryEmpty
+        let matches = isQueryEmpty
             ? []
             : StationMatching.results(StationMatching.filter(repository.allStops, query: query), lines: lines)
+        liveMatchRows = StationRow.rows(matches.prefix(Self.liveMatches), section: "live")
+        matchRows = StationRow.rows(matches.dropFirst(Self.liveMatches), section: "results")
     }
 
     @ViewBuilder
@@ -84,24 +154,48 @@ struct StationSearchView: View {
                 StationRowsSkeleton()
             }
         } else if isQueryEmpty {
-            if !starred.isEmpty {
-                ListSectionHeader(title: "Favorites")
-                rows(starred, section: "favorites")
+            if !nearbyRows.isEmpty {
+                ListSectionHeader(title: "Nearby")
+                liveRows(nearbyRows)
+            }
+            if !starredRows.isEmpty {
+                ListSectionHeader(title: "Favorites").padding(.top, nearbyRows.isEmpty ? 0 : DS.Space.s)
+                liveRows(starredRows)
+            }
+            if !nearbyRows.isEmpty || !starredRows.isEmpty {
                 ListSectionHeader(title: "All stations").padding(.top, DS.Space.s)
             }
-            rows(all, section: "all")
-        } else if matches.isEmpty {
+            pagedRows(allRows)
+        } else if liveMatchRows.isEmpty {
             StatusView.noStation(query).id(query)
         } else {
-            rows(matches, section: "results")
+            liveRows(liveMatchRows, showsDestinations: true)
+            pagedRows(matchRows)
         }
     }
 
-    /// Starred stations also appear under "All stations"; the section prefix
-    /// keeps every row id in the one LazyVStack unique.
-    private func rows(_ results: [StationResult], section: String) -> some View {
-        ForEach(results.map { (id: "\(section)-\($0.id)", result: $0) }, id: \.id) { entry in
-            StationResultRow(result: entry.result, linesLoading: lines.isEmpty) { onSelect(entry.result.stop) }
+    private func liveRows(_ rows: [StationRow], showsDestinations: Bool = false) -> some View {
+        ForEach(rows) { row in
+            LiveStationRow(
+                stop: row.stop,
+                model: feed.model(for: row.stop.stopId),
+                walk: walk(to: row.stop),
+                showsDestinations: showsDestinations
+            ) {
+                onSelect(row.stop)
+            }
+            .equatable()
+        }
+    }
+
+    /// The first `limit` rows; showing one near the end lays out the next page.
+    private func pagedRows(_ rows: [StationRow]) -> some View {
+        ForEach(rows.prefix(limit)) { row in
+            StationResultRow(result: row.result, linesLoading: lines.isEmpty) { onSelect(row.stop) }
+                .equatable()
+                .onAppear {
+                    limit = StationPaging.limit(afterShowing: row.position, current: limit, total: rows.count)
+                }
         }
     }
 
@@ -129,33 +223,101 @@ struct StationSearchView: View {
 
 /// A station result: its name and as many of the lines that stop there as fit
 /// one row, so every result is the same height.
-private struct StationResultRow: View {
+private struct StationResultRow: View, Equatable {
     let result: StationResult
     /// The lines per station are still on their way: chips show as blocks.
     let linesLoading: Bool
     let action: () -> Void
 
+    /// The action is a new closure on every parent render, doing the same thing.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.result == rhs.result && lhs.linesLoading == rhs.linesLoading
+    }
+
+    var body: some View {
+        StationCard(action: action) {
+            VStack(alignment: .leading, spacing: DS.Space.s) {
+                StationName(name: result.stop.stopName)
+                if linesLoading, result.lines.isEmpty {
+                    StationChipsSkeleton(index: result.id)
+                } else {
+                    FlowLayout(spacing: 6, maxRows: 1) {
+                        ForEach(result.lines) { route in
+                            ConnectingRouteLabel(route: route)
+                        }
+                    }
+                    .clipped()
+                }
+            }
+        }
+    }
+}
+
+/// A station with its next buses live (`BusStrip`), starred lines first:
+/// its name and how far a walk it is, or, for a typed match, its name over
+/// where its buses go, so same-named stops on either side of the street tell
+/// apart. The list keeps its station subscribed (`LiveStationsFeed`).
+private struct LiveStationRow: View, Equatable {
+    let stop: PlainStop
+    @ObservedObject var model: StopArrivalsModel
+    let walk: Walk?
+    var showsDestinations = false
+    let action: () -> Void
+
+    /// The action is a new closure on every parent render, doing the same thing.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.stop == rhs.stop && lhs.model === rhs.model && lhs.walk == rhs.walk
+            && lhs.showsDestinations == rhs.showsDestinations
+    }
+
+    @EnvironmentObject private var favorites: FavoritesManager
+
+    var body: some View {
+        StationCard(action: action) {
+            TimelineView(StationLine.clock) { context in
+                let lines = model.lines(at: context.date, starred: favorites.favoriteIds)
+                VStack(alignment: .leading, spacing: DS.Space.xs) {
+                    if showsDestinations {
+                        StationName(name: stop.stopName)
+                        subtitle(lines)
+                    } else {
+                        HStack(alignment: .firstTextBaseline, spacing: DS.Space.s) {
+                            StationName(name: stop.stopName)
+                                .layoutPriority(1)
+                            if let walk {
+                                ViewThatFits(in: .horizontal) {
+                                    ForEach(walk.descriptions, id: \.self) { Text($0) }
+                                }
+                                .modifier(StationDetailStyle())
+                            }
+                        }
+                    }
+                    BusStrip(lines: lines, isLoading: !model.hasLoaded)
+                }
+            }
+        }
+    }
+
+    /// "to Clăbucet, Bucium, VIVO · 2 min walk", a line tall even while empty.
+    private func subtitle(_ lines: [StationLine]) -> some View {
+        let parts = [StationLine.destinationsText(StationLine.destinations(lines)), walk?.short].compactMap(\.self)
+        return ZStack(alignment: .leading) {
+            Text(verbatim: " ")
+            Text(verbatim: parts.joined(separator: " · "))
+        }
+        .modifier(StationDetailStyle())
+    }
+}
+
+/// A station row's card: its content, then a chevron.
+private struct StationCard<Content: View>: View {
+    let action: () -> Void
+    @ViewBuilder let content: Content
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: DS.Space.s) {
-                VStack(alignment: .leading, spacing: DS.Space.s) {
-                    Text(result.stop.stopName)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    if linesLoading, result.lines.isEmpty {
-                        StationChipsSkeleton(index: result.id)
-                    } else {
-                        FlowLayout(spacing: 6, maxRows: 1) {
-                            ForEach(result.lines) { route in
-                                ConnectingRouteChip(route: route) {}
-                                    .allowsHitTesting(false) // the row is the button
-                            }
-                        }
-                        .clipped()
-                    }
-                }
-                Spacer(minLength: 0)
+                content.frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.bold))
                     .foregroundStyle(.tertiary)
@@ -168,6 +330,27 @@ private struct StationResultRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct StationName: View {
+    let name: String
+
+    var body: some View {
+        Text(name)
+            .font(.headline)
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+    }
+}
+
+/// A station's small grey second word: the walk, where its buses go.
+private struct StationDetailStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
     }
 }
 

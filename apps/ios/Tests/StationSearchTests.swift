@@ -1,6 +1,6 @@
+@testable import Busu
 import Foundation
 import Testing
-@testable import Busu
 
 struct StationMatchingTests {
     private func stop(_ id: Int, _ name: String) -> PlainStop {
@@ -66,6 +66,29 @@ struct StationMatchingTests {
         let lines = [1: [line(3, "M26"), line(1, "25"), line(2, "9")]]
         let result = StationMatching.results([stop(1, "A")], lines: lines)
         #expect(result.first?.lines.map(\.routeShortName) == ["9", "25", "M26"])
+    }
+
+    @Test func rowsKeyBySectionAndCountPositionsWithinIt() {
+        let results = StationMatching.results([stop(1, "A"), stop(2, "B"), stop(3, "C")], lines: [:])
+        let rows = StationRow.rows(results.dropFirst(), section: "results")
+        #expect(rows.map(\.id) == ["results-2", "results-3"])
+        #expect(rows.map(\.position) == [0, 1])
+        #expect(StationRow.rows(results.prefix(1), section: "favorites").map(\.id) == ["favorites-1"])
+    }
+}
+
+struct StationPagingTests {
+    @Test(arguments: [
+        (0, 30, 100, 30), // the first rows keep the first page
+        (19, 30, 100, 30),
+        (20, 30, 100, 60), // ten from the end lays out the next
+        (29, 30, 100, 60),
+        (80, 90, 100, 100), // the last page is what's left
+        (95, 100, 100, 100), // everything's out
+        (5, 30, 12, 30) // a short list never grows
+    ])
+    func growsAPageAsTheEndNears(position: Int, current: Int, total: Int, expected: Int) {
+        #expect(StationPaging.limit(afterShowing: position, current: current, total: total) == expected)
     }
 }
 
