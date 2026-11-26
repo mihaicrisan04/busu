@@ -2,6 +2,7 @@ import { internal } from "../_generated/api";
 import type { ActionCtx } from "../_generated/server";
 import { PLUS } from "./config";
 import type { CustomerRow } from "./customers";
+import { callRevenueCat, subscriberUrl } from "./rest";
 import {
   accessFrom,
   type Customer,
@@ -19,13 +20,7 @@ async function lookup(
   key: string,
 ): Promise<Customer | null> {
   try {
-    const response = await fetch(
-      `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(appUserId)}`,
-      {
-        headers: { authorization: `Bearer ${key}` },
-        signal: AbortSignal.timeout(10_000),
-      },
-    );
+    const response = await callRevenueCat(subscriberUrl(appUserId), key);
     if (!response.ok) {
       console.warn("RevenueCat lookup failed:", response.status);
       return null;

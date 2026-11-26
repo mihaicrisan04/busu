@@ -4,7 +4,9 @@ import {
   internalMutation,
   type MutationCtx,
 } from "../_generated/server";
+import { isAppUserId } from "./access";
 import { loadCustomer, saveCustomer } from "./customers";
+import { buysLifetimeOnPlay } from "./playRenewal";
 import {
   dayOf,
   FREE,
@@ -56,6 +58,16 @@ export const record = internalMutation({
       for (const id of ids) if (id) await apply(ctx, id, event);
     }
     await count(ctx, event);
+    const { appUserId } = event;
+    if (appUserId && isAppUserId(appUserId) && buysLifetimeOnPlay(event)) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.plus.playRenewal.cancelRenewals,
+        {
+          appUserId,
+        },
+      );
+    }
     return "recorded";
   },
 });
