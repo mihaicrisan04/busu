@@ -7,6 +7,7 @@ import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.notifications.NotificationService
 import com.mihaicrisan.busucluj.telemetry.Telemetry
+import com.mihaicrisan.busucluj.widget.BusuWidgets
 
 class BusuApplication : Application() {
     lateinit var graph: AppGraph
@@ -24,5 +25,6 @@ class BusuApplication : Application() {
         WhatsNewStore.install(this)
         graph = AppGraph(this)
         NotificationService.resync(this)
+        BusuWidgets.publishPreviews(this, BuildConfig.VERSION_CODE)
     }
 }

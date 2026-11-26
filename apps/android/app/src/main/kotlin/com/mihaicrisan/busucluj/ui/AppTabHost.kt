@@ -102,6 +102,9 @@ fun AppTabHost(
     modifier: Modifier = Modifier,
     /** Settings or onboarding is drawn over the tabs. */
     isCovered: Boolean = false,
+    /** A station tapped on its widget: it opens over Schedules, where starred stations live. */
+    stationToOpen: FavoriteStation? = null,
+    onStationOpened: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(AppTab.Map) }
     val favorites = remember(graph) { graph.database.favoriteRouteDao() }
@@ -145,11 +148,24 @@ fun AppTabHost(
     // canonical bottom-nav back behavior: secondary tabs funnel through the
     // start tab before the system takes over
     BackHandler(enabled = tab != AppTab.Map) { tab = AppTab.Map }
+    // a station asked for while switching tabs waits for the switch, which closes any other
+    var stationAfterSwitch by remember { mutableStateOf<PlainStop?>(null) }
     LaunchedEffect(Unit) {
         snapshotFlow { tab }.drop(1).collect {
-            tabStation = null
+            tabStation = stationAfterSwitch?.let { stop -> stop to AnalyticsEvent.StopViewOrigin.Widget }
+            stationAfterSwitch = null
             Telemetry.track(AnalyticsEvent.TabViewed(it.name.lowercase()))
         }
+    }
+    LaunchedEffect(stationToOpen) {
+        val stop = stationToOpen?.toStop(graph.repository.allStops.value) ?: return@LaunchedEffect
+        if (tab == AppTab.Schedules) {
+            tabStation = stop to AnalyticsEvent.StopViewOrigin.Widget
+        } else {
+            stationAfterSwitch = stop
+            tab = AppTab.Schedules
+        }
+        onStationOpened()
     }
 
     // tabs draw under the status bar (the map goes edge to edge); each screen

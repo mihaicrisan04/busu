@@ -91,7 +91,7 @@ import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private enum class SettingsPage { Root, VinereaVerde, StateGallery, WhatsNew }
+private enum class SettingsPage { Root, Widgets, VinereaVerde, StateGallery, WhatsNew }
 
 /**
  * The settings destination — a plain list under a collapsing large title, with
@@ -230,12 +230,15 @@ private fun SettingsContent(
                 onDetailedMarkersChange = onDetailedMarkersChange,
                 onShowBuyTicketsChange = onShowBuyTicketsChange,
                 onShareUsageDataChange = onShareUsageDataChange,
+                onOpenWidgets = { page = SettingsPage.Widgets },
                 onOpenVinereaVerde = { page = SettingsPage.VinereaVerde },
                 onOpenStateGallery = { page = SettingsPage.StateGallery },
                 onOpenWhatsNewTools = { page = SettingsPage.WhatsNew },
                 onReplayOnboarding = onReplayOnboarding,
                 onClose = onClose,
             )
+
+            SettingsPage.Widgets -> WidgetSettingsPage(onBack = { page = SettingsPage.Root })
 
             SettingsPage.VinereaVerde -> VinereaVerdePage(
                 greenOnFridays = greenOnFridays,
@@ -264,6 +267,7 @@ private fun RootPage(
     onDetailedMarkersChange: (Boolean) -> Unit,
     onShowBuyTicketsChange: (Boolean) -> Unit,
     onShareUsageDataChange: (Boolean) -> Unit,
+    onOpenWidgets: () -> Unit,
     onOpenVinereaVerde: () -> Unit,
     onOpenStateGallery: () -> Unit,
     onOpenWhatsNewTools: () -> Unit,
@@ -313,6 +317,17 @@ private fun RootPage(
                         subtitle = stringResource(R.string.settings_buy_tickets_subtitle),
                         checked = showBuyTickets,
                         onCheckedChange = onShowBuyTicketsChange,
+                    )
+                }
+            }
+
+            section(R.string.settings_section_widgets) {
+                row {
+                    SettingsRow(
+                        icon = SettingsIcons.Widgets,
+                        title = stringResource(R.string.settings_widgets_row),
+                        trailing = SettingsIcons.ChevronRight,
+                        onClick = onOpenWidgets,
                     )
                 }
             }
@@ -624,12 +639,12 @@ internal fun LazyListScope.section(
 }
 
 @Composable
-private fun SettingsSegment(shape: Shape, content: @Composable () -> Unit) {
+internal fun SettingsSegment(shape: Shape, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxWidth().clip(shape).background(Busu.colors.cardInterior)) { content() }
 }
 
 /** Outer corners round the whole group; the joins between rows stay tight. */
-private fun segmentShape(index: Int, lastIndex: Int) = RoundedCornerShape(
+internal fun segmentShape(index: Int, lastIndex: Int) = RoundedCornerShape(
     topStart = if (index == 0) SegmentOuterRadius else SegmentInnerRadius,
     topEnd = if (index == 0) SegmentOuterRadius else SegmentInnerRadius,
     bottomStart = if (index == lastIndex) SegmentOuterRadius else SegmentInnerRadius,

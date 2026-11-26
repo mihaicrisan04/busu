@@ -46,7 +46,7 @@ sealed class AnalyticsEvent(val name: String, val properties: Map<String, Any> =
     class WhatsNewChangelogOpened(version: String) :
         AnalyticsEvent("whats_new_changelog_opened", mapOf("version" to version))
 
-    enum class StopViewOrigin(val value: String) { Line("line"), MapStation("map_station"), Favorites("favorites"), Search("search") }
+    enum class StopViewOrigin(val value: String) { Line("line"), MapStation("map_station"), Favorites("favorites"), Search("search"), Widget("widget") }
 
     enum class TicketMethod(val value: String) { Sms("sms"), Pay24("24pay") }
 }

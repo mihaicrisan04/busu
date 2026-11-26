@@ -61,6 +61,8 @@ class FakeScheduleDao : ScheduleDao {
 
     override suspend fun forServiceDay(serviceDay: String) = rows.filter { it.serviceDay == serviceDay }
 
+    override suspend fun all() = rows
+
     override suspend fun deleteForRoute(routeShortName: String) {
         rows = rows.filter { it.routeShortName != routeShortName }
     }
@@ -95,10 +97,11 @@ class FakeShapeDao : ShapeDao {
     }
 }
 
-/** Only what the schedule-cache version check touches; already on the current
- *  version, so seeded schedule rows aren't purged. */
+/** Only what the schedule cache touches; already on the current version, so
+ *  seeded schedule rows aren't purged. */
 class FakePrefs : SharedPreferences {
     private val ints = mutableMapOf("scheduleCacheVersion" to Int.MAX_VALUE)
+    private val longs = mutableMapOf<String, Long>()
 
     override fun getInt(key: String, defValue: Int) = ints[key] ?: defValue
 
@@ -108,20 +111,20 @@ class FakePrefs : SharedPreferences {
         override fun commit() = true
         override fun putString(key: String, value: String?) = this
         override fun putStringSet(key: String, values: MutableSet<String>?) = this
-        override fun putLong(key: String, value: Long) = this
+        override fun putLong(key: String, value: Long) = apply { longs[key] = value }
         override fun putFloat(key: String, value: Float) = this
         override fun putBoolean(key: String, value: Boolean) = this
-        override fun remove(key: String) = this
+        override fun remove(key: String) = apply { longs.remove(key) }
         override fun clear() = this
     }
 
     override fun getAll(): MutableMap<String, *> = ints
     override fun getString(key: String, defValue: String?) = defValue
     override fun getStringSet(key: String, defValues: MutableSet<String>?) = defValues
-    override fun getLong(key: String, defValue: Long) = defValue
+    override fun getLong(key: String, defValue: Long) = longs[key] ?: defValue
     override fun getFloat(key: String, defValue: Float) = defValue
     override fun getBoolean(key: String, defValue: Boolean) = defValue
-    override fun contains(key: String) = key in ints
+    override fun contains(key: String) = key in ints || key in longs
     override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
     override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
 }

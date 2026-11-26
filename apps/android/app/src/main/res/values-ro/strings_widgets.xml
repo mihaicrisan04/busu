@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the widget picker -->
+    <string name="widget_terminal_title">Linie</string>
+    <string name="widget_terminal_description">Plecările unei linii din capătul ales.</string>
+    <string name="widget_line_title">Linie, ambele capete</string>
+    <string name="widget_line_description">Plecările unei linii din ambele capete.</string>
+    <string name="widget_two_lines_title">Două linii</string>
+    <string name="widget_two_lines_description">Plecările a două linii din ambele capete.</string>
+    <string name="widget_four_lines_title">Patru linii</string>
+    <string name="widget_four_lines_description">Plecările a patru linii din ambele capete.</string>
+    <string name="widget_station_title">Stație</string>
+    <string name="widget_station_description">Următoarele autobuze din stația aleasă.</string>
+
+    <!-- on the widgets -->
+    <string name="widget_open_app">Deschide Busu</string>
+    <string name="widget_open_app_detail">Deschide aplicația o dată ca să încarce orarele.</string>
+    <string name="widget_choose_line">Alege o linie</string>
+    <string name="widget_choose_station">Alege o stație</string>
+    <string name="widget_tap_to_choose">Atinge ca să alegi una.</string>
+    <string name="widget_minutes">%1$d min</string>
+
+    <!-- picking what a widget shows -->
+    <string name="widget_setup_line">Linie</string>
+    <string name="widget_setup_first_line">Prima linie</string>
+    <string name="widget_setup_second_line">A doua linie</string>
+    <string name="widget_setup_third_line">A treia linie</string>
+    <string name="widget_setup_fourth_line">A patra linie</string>
+    <string name="widget_setup_from_favorites">Din favorite</string>
+    <string name="widget_setup_search_lines">Tastează o linie sau un capăt</string>
+
+    <!-- Settings → Widgets -->
+    <string name="settings_section_widgets">Widgeturi</string>
+    <string name="settings_widgets_row">Widgeturi cu orare</string>
+    <string name="widgets_line_gallery_title">Ambele capete</string>
+    <string name="widgets_sizes_small">Mic</string>
+    <string name="widgets_sizes_medium">Mediu</string>
+    <string name="widgets_sizes_medium_large">Mediu · Mare</string>
+    <string name="widgets_sizes_large">Mare</string>
+    <string name="widgets_gallery_footnote">Arată cele mai noi favorite până alegi o linie.</string>
+    <string name="widgets_add_to_home">Adaugă pe ecranul principal</string>
+    <string name="widgets_section_timetables">Orare</string>
+    <string name="widgets_saved_lines">Linii salvate</string>
+    <string name="widgets_updated">Actualizat</string>
+    <string name="widgets_not_saved">Încă nesalvate</string>
+    <string name="widgets_not_saved_detail">Busu le salvează data viitoare când se deschide cu internet.</string>
+    <string name="widgets_update_now">Actualizează acum</string>
+    <string name="widgets_update_failed">Nu s-au putut actualiza. Verifică conexiunea și încearcă din nou.</string>
+    <string name="widgets_section_add">Adaugă un widget</string>
+    <string name="widgets_step_hold">Ține apăsat pe un loc liber de pe ecranul principal.</string>
+    <string name="widgets_step_find">Atinge „Widgeturi” și caută Busu.</string>
+    <string name="widgets_step_change">Ca să schimbi linia, ține apăsat pe widget și deschide-i setările.</string>
+</resources>

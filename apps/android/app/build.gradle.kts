@@ -166,6 +166,7 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.datastore.preferences)
+    implementation(libs.glance.appwidget)
     implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.mapbox.maps)

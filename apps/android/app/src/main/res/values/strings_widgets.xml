@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the widget picker -->
+    <string name="widget_terminal_title">Line</string>
+    <string name="widget_terminal_description">Departures of a line from the terminal you pick.</string>
+    <string name="widget_line_title">Line, both terminals</string>
+    <string name="widget_line_description">Departures of a line from both terminals.</string>
+    <string name="widget_two_lines_title">Two lines</string>
+    <string name="widget_two_lines_description">Departures of two lines from both terminals.</string>
+    <string name="widget_four_lines_title">Four lines</string>
+    <string name="widget_four_lines_description">Departures of four lines from both terminals.</string>
+    <string name="widget_station_title">Station</string>
+    <string name="widget_station_description">The next buses at the station you pick.</string>
+
+    <!-- on the widgets -->
+    <string name="widget_open_app">Open Busu</string>
+    <string name="widget_open_app_detail">Open the app once to load the timetables.</string>
+    <string name="widget_choose_line">Choose a line</string>
+    <string name="widget_choose_station">Choose a station</string>
+    <string name="widget_tap_to_choose">Tap to pick one.</string>
+    <string name="widget_minutes">%1$d min</string>
+
+    <!-- picking what a widget shows -->
+    <string name="widget_setup_line">Line</string>
+    <string name="widget_setup_first_line">First line</string>
+    <string name="widget_setup_second_line">Second line</string>
+    <string name="widget_setup_third_line">Third line</string>
+    <string name="widget_setup_fourth_line">Fourth line</string>
+    <string name="widget_setup_from_favorites">From your favorites</string>
+    <string name="widget_setup_search_lines">Type a line or terminal</string>
+
+    <!-- Settings → Widgets -->
+    <string name="settings_section_widgets">Widgets</string>
+    <string name="settings_widgets_row">Timetable widgets</string>
+    <string name="widgets_line_gallery_title">Both terminals</string>
+    <string name="widgets_sizes_small">Small</string>
+    <string name="widgets_sizes_medium">Medium</string>
+    <string name="widgets_sizes_medium_large">Medium · Large</string>
+    <string name="widgets_sizes_large">Large</string>
+    <string name="widgets_gallery_footnote">Shows your newest favorites until you pick a line.</string>
+    <string name="widgets_add_to_home">Add to home screen</string>
+    <string name="widgets_section_timetables">Timetables</string>
+    <string name="widgets_saved_lines">Saved lines</string>
+    <string name="widgets_updated">Updated</string>
+    <string name="widgets_not_saved">Not saved yet</string>
+    <string name="widgets_not_saved_detail">Busu saves them the next time it opens with internet.</string>
+    <string name="widgets_update_now">Update now</string>
+    <string name="widgets_update_failed">Couldn\'t update. Check your connection and try again.</string>
+    <string name="widgets_section_add">Add a widget</string>
+    <string name="widgets_step_hold">Touch and hold an empty spot on the home screen.</string>
+    <string name="widgets_step_find">Tap Widgets and find Busu.</string>
+    <string name="widgets_step_change">To change the line, touch and hold the widget and open its settings.</string>
+</resources>

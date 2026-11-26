@@ -1,0 +1,71 @@
+package com.mihaicrisan.busucluj.data.convex
+
+import com.mihaicrisan.busucluj.BuildConfig
+import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+
+/**
+ * Convex over plain HTTP for the home-screen widgets: one request per call, no
+ * socket left open in a process the system woke only to redraw a widget. Twin of
+ * the iOS widget extension's `ConvexHTTP`. The app itself goes through [ConvexService].
+ */
+object ConvexHttp {
+    private const val TIMEOUT_MS = 10_000
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private class Failure(message: String) : Exception(message)
+
+    private enum class Kind { QUERY, MUTATION }
+
+    /** Numeric args go over as doubles, like [ConvexService]: Convex numbers are float64. */
+    private suspend fun call(kind: Kind, path: String, args: Map<String, Double> = emptyMap()): JsonElement? =
+        withContext(Dispatchers.IO) {
+            val connection = URL("${BuildConfig.CONVEX_URL}/api/${kind.name.lowercase()}").openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = "POST"
+                connection.connectTimeout = TIMEOUT_MS
+                connection.readTimeout = TIMEOUT_MS
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                val body = buildJsonObject {
+                    put("path", path)
+                    put("args", JsonObject(args.mapValues { JsonPrimitive(it.value) }))
+                    put("format", "json")
+                }
+                connection.outputStream.use { it.write(body.toString().toByteArray()) }
+                val code = connection.responseCode
+                val stream = (if (code in 200..299) connection.inputStream else connection.errorStream) ?: throw Failure("HTTP $code")
+                val text = stream.bufferedReader().use { it.readText() }
+                val response = runCatching { json.parseToJsonElement(text) }.getOrNull() as? JsonObject
+                    ?: throw Failure("HTTP $code: not a Convex response")
+                val status = response["status"]?.jsonPrimitive?.content
+                if (status != "success") throw Failure(response["errorMessage"]?.jsonPrimitive?.content ?: "status $status")
+                response["value"]
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+    /** The buses heading for a stop, like the app's `queries:stopArrivals` subscription. */
+    suspend fun stopArrivals(stopId: Int): List<StopArrival> =
+        call(Kind.QUERY, "queries:stopArrivals", mapOf("stopId" to stopId.toDouble()))
+            ?.let { json.decodeFromJsonElement<List<StopArrival>>(it) }
+            .orEmpty()
+
+    /** Arms the backend's live sync for a few minutes, as the app's heartbeat does while open. */
+    suspend fun heartbeat() {
+        call(Kind.MUTATION, "activity:heartbeat")
+    }
+}

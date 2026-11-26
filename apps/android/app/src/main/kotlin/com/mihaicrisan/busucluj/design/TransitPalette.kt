@@ -55,7 +55,13 @@ enum class TransitShade {
 
 /** One theme's three shades, deepest to softest. */
 @Immutable
-data class TransitShades(val deep: Color, val mid: Color, val soft: Color)
+data class TransitShades(val deep: Color, val mid: Color, val soft: Color) {
+    fun forLine(mode: TransitMode, shortName: String) = when (TransitShade.forLine(mode, shortName)) {
+        TransitShade.DEEP -> deep
+        TransitShade.MID -> mid
+        TransitShade.SOFT -> soft
+    }
+}
 
 /**
  * Cluj transit palette — every line renders in a shade of the brand tone,
@@ -107,10 +113,7 @@ val TransitMode.labelRes: Int
 @Immutable
 data class BusuColors(
     val isDark: Boolean,
-    val deep: Color,
-    /** The brand accent: tints, links, selected states. */
-    val mid: Color,
-    val soft: Color,
+    val shades: TransitShades,
     /** Dark text on a light shade. */
     val ink: Color,
     val cardInterior: Color,
@@ -125,11 +128,13 @@ data class BusuColors(
     val skeletonFill: Color,
     val rim: LitRim,
 ) {
-    fun forLine(mode: TransitMode, shortName: String) = when (TransitShade.forLine(mode, shortName)) {
-        TransitShade.DEEP -> deep
-        TransitShade.MID -> mid
-        TransitShade.SOFT -> soft
-    }
+    val deep: Color get() = shades.deep
+
+    /** The brand accent: tints, links, selected states. */
+    val mid: Color get() = shades.mid
+    val soft: Color get() = shades.soft
+
+    fun forLine(mode: TransitMode, shortName: String) = shades.forLine(mode, shortName)
 }
 
 /**
@@ -147,9 +152,7 @@ data class LitRim(
 
 internal val LightBusuColors = BusuColors(
     isDark = false,
-    deep = TransitPalette.PurpleLight.deep,
-    mid = TransitPalette.PurpleLight.mid,
-    soft = TransitPalette.PurpleLight.soft,
+    shades = TransitPalette.PurpleLight,
     ink = TransitPalette.ink(BrandTone.PURPLE),
     cardInterior = Color(0xFFFFFFFF),
     cardBorder = Color(0xFFEDEDED),
@@ -168,9 +171,7 @@ internal val LightBusuColors = BusuColors(
 
 internal val DarkBusuColors = BusuColors(
     isDark = true,
-    deep = TransitPalette.PurpleDark.deep,
-    mid = TransitPalette.PurpleDark.mid,
-    soft = TransitPalette.PurpleDark.soft,
+    shades = TransitPalette.PurpleDark,
     ink = TransitPalette.ink(BrandTone.PURPLE),
     cardInterior = Color(0xFF1C1C1E),
     cardBorder = Color(0xFF0C0C0C),
@@ -189,11 +190,8 @@ internal val DarkBusuColors = BusuColors(
 
 /** The theme's colours in [tone]. */
 internal fun busuColors(dark: Boolean, tone: BrandTone): BusuColors {
-    val shades = TransitPalette.shades(tone, dark)
     return (if (dark) DarkBusuColors else LightBusuColors).copy(
-        deep = shades.deep,
-        mid = shades.mid,
-        soft = shades.soft,
+        shades = TransitPalette.shades(tone, dark),
         ink = TransitPalette.ink(tone),
     )
 }

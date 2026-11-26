@@ -52,5 +52,73 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- home-screen widgets: four timetable boards and a station -->
+        <receiver
+            android:name=".widget.TerminalWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_terminal_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_terminal" />
+        </receiver>
+        <receiver
+            android:name=".widget.LineWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_line_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_line" />
+        </receiver>
+        <receiver
+            android:name=".widget.TwoLinesWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_two_lines_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_two_lines" />
+        </receiver>
+        <receiver
+            android:name=".widget.FourLinesWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_four_lines_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_four_lines" />
+        </receiver>
+        <receiver
+            android:name=".widget.StationWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_station_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_station" />
+        </receiver>
+        <!-- the widgets' clock: its own alarm, plus anything that moves the board or its words -->
+        <receiver android:name=".widget.WidgetClock$Receiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <activity
+            android:name=".widget.WidgetSetupActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
