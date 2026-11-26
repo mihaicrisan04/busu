@@ -124,7 +124,7 @@ struct SettingsView: View {
                     "Opening a station puts its next buses on the Lock Screen for 30 minutes."
                 )
             }
-            .tint(Color.forRouteType(11))
+            .tint(Color.brandAccent)
             .settingsRow()
             Toggle(isOn: $showsStationLinesOnMap) {
                 rowLabel(
@@ -132,7 +132,7 @@ struct SettingsView: View {
                     "Shows faintly where the station's lines go."
                 )
             }
-            .tint(Color.forRouteType(11))
+            .tint(Color.brandAccent)
             .settingsRow()
         } header: {
             Text("Station page")

@@ -551,7 +551,7 @@ struct TransitMapView: UIViewRepresentable {
                     var coordinates = route.coordinates
                     return MKPolyline(coordinates: &coordinates, count: coordinates.count)
                 })
-                overlay.color = UIColor(Color.forRouteType(routeType))
+                overlay.color = .transitShade(.forMode(routeType))
                 return overlay
             }
             let old = currentStationRoutes
@@ -1057,7 +1057,7 @@ class StationAnnotationView: StopAnnotationView {
 
     /// The open station in brand purple among the grey ones.
     override var activeColor: UIColor? {
-        .forRouteType(11)
+        .brandAccent
     }
 
     @available(*, unavailable)

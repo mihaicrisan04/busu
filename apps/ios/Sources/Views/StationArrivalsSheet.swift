@@ -139,7 +139,7 @@ struct StationTitle: View {
             if isOnLockScreen {
                 Image(systemName: "platter.filled.bottom.iphone")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Color.forRouteType(11))
+                    .foregroundStyle(Color.brandAccent)
                     .transition(.scale.combined(with: .opacity))
                     .accessibilityLabel("On your Lock Screen")
             }

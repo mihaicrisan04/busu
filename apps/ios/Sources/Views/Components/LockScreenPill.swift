@@ -32,7 +32,7 @@ struct LockScreenPillLabel: View {
     var body: some View {
         HStack(spacing: DS.Space.s) {
             Image(systemName: "platter.filled.bottom.iphone")
-                .foregroundStyle(Color.forRouteType(11))
+                .foregroundStyle(Color.brandAccent)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text("On your Lock Screen")
@@ -49,7 +49,7 @@ struct LockScreenPillLabel: View {
                 onTurnOff()
             }
             .font(.footnote.weight(.bold))
-            .foregroundStyle(Color.forRouteType(11))
+            .foregroundStyle(Color.brandAccent)
             .buttonStyle(.plain)
             .padding(.horizontal, DS.Space.s)
             .frame(minHeight: 36)

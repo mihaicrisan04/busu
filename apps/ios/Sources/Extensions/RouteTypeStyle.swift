@@ -23,7 +23,7 @@ extension Color {
         Color(UIColor.transitShade(.deep))
     }
 
-    /// Content on a `forRouteType` fill, in the live brand tone.
+    /// Content on a line or brand fill, in the live brand tone.
     static var onBrandFill: Color {
         Color(TransitPalette.onFill(tone: BrandTheme.shared.tone))
     }

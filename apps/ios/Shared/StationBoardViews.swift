@@ -125,7 +125,7 @@ private struct StationRowView: View {
     let tone: BrandTone
 
     private var color: Color {
-        Color(TransitPalette.color(forRouteType: row.routeType, tone: tone))
+        Color(TransitPalette.color(.forLine(routeType: row.routeType, shortName: row.line), tone: tone))
     }
 
     var body: some View {

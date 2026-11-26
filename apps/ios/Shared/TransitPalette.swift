@@ -25,10 +25,12 @@ enum TransitShade {
     /// shade whatever they run on, trams a step lighter, buses and trolleybuses
     /// share the softest.
     static func forLine(routeType: Int, shortName: String) -> TransitShade {
-        if isNightLine(shortName) {
-            return .deep
-        }
-        return routeType == 0 ? .mid : .soft
+        isNightLine(shortName) ? .deep : forMode(routeType)
+    }
+
+    /// A mode's shade where no line is named: trams mid, the rest soft.
+    static func forMode(_ routeType: Int) -> TransitShade {
+        routeType == 0 ? .mid : .soft
     }
 
     /// A digit then N at the end (runs on every map tick, so no regex).
