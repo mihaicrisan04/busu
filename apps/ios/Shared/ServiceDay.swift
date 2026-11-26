@@ -22,7 +22,11 @@ enum ServiceDay: String, CaseIterable, Identifiable {
     /// Today's service day in the device calendar. (CTP runs the Sunday schedule
     /// on public holidays, but the CSVs don't encode holidays — out of scope.)
     static var current: ServiceDay {
-        switch Calendar.current.component(.weekday, from: Date()) {
+        on(Date())
+    }
+
+    static func on(_ date: Date, calendar: Calendar = .current) -> ServiceDay {
+        switch calendar.component(.weekday, from: date) {
         case 1: .sunday // Calendar weekday: 1 = Sunday
         case 7: .saturday // 7 = Saturday
         default: .weekday
@@ -55,7 +59,7 @@ struct Departure: Identifiable, Hashable {
         let parts = raw.split(separator: ":")
         guard parts.count >= 2,
               let h = Int(parts[0]), let m = Int(parts[1].prefix(2)),
-              (0...23).contains(h), (0...59).contains(m)
+              (0 ... 23).contains(h), (0 ... 59).contains(m)
         else { return nil }
         hour = h
         minute = m

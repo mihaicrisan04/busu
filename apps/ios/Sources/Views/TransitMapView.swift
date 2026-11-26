@@ -39,11 +39,17 @@ struct TransitMapView: UIViewRepresentable {
         map.showsUserLocation = true
         map.showsCompass = false // replaced by our own MKCompassButton (placement control)
         map.insetsLayoutMarginsFromSafeArea = false
+        // streets and their names only: shops, restaurants and Apple's own
+        // transit stops would compete with our buses and stations
+        let configuration = MKStandardMapConfiguration()
+        configuration.pointOfInterestFilter = .excludingAll
+        map.preferredConfiguration = configuration
         map.setRegion(region, animated: false)
 
         map.register(VehicleAnnotationView.self, forAnnotationViewWithReuseIdentifier: VehicleAnnotationView.id)
         map.register(StopAnnotationView.self, forAnnotationViewWithReuseIdentifier: StopAnnotationView.id)
         map.register(StationAnnotationView.self, forAnnotationViewWithReuseIdentifier: StationAnnotationView.reuseId)
+        map.register(StationClusterAnnotationView.self, forAnnotationViewWithReuseIdentifier: StationClusterAnnotationView.reuseId)
         map.register(ClusterAnnotationView.self, forAnnotationViewWithReuseIdentifier: ClusterAnnotationView.id)
 
         addControls(to: map, coordinator: context.coordinator)
@@ -138,7 +144,8 @@ struct TransitMapView: UIViewRepresentable {
         // global station layer — shown zoomed in with no selection, keyed by stopId
         private var latestStations: [PlainStop] = []
         private var stationsAllowed = false
-        private var currentStations: [Int: StationAnnotation] = [:]
+        /// The station layer's markers by `StationItem.id`: lone stations and groups.
+        private var currentStations: [String: MKAnnotation] = [:]
         /// region span (latitudeDelta) below which the station layer appears
         private let stationZoomThreshold = 0.02
 
@@ -454,11 +461,11 @@ struct TransitMapView: UIViewRepresentable {
         /// major map app behaves. A pile-up at one stop would collapse to a
         /// near-zero rect and zoom to the max, so it lands at street level
         /// instead, where every bus is its own marker.
-        private func zoomToFit(_ members: [Vehicle], on map: MKMapView) {
-            guard !members.isEmpty else { return }
+        private func zoomToFit(_ coordinates: [CLLocationCoordinate2D], on map: MKMapView) {
+            guard !coordinates.isEmpty else { return }
             var rect = MKMapRect.null
-            for member in members {
-                let point = MKMapPoint(member.coordinate)
+            for coordinate in coordinates {
+                let point = MKMapPoint(coordinate)
                 rect = rect.union(MKMapRect(x: point.x, y: point.y, width: 0, height: 0))
             }
             let center = MKMapPoint(x: rect.midX, y: rect.midY)
@@ -578,47 +585,125 @@ struct TransitMapView: UIViewRepresentable {
         }
 
         /// Show the station layer only when allowed and zoomed in past the
-        /// threshold; cull to the (padded) visible rect and diff by stopId so a
-        /// pan/zoom only touches the dots that actually entered or left.
+        /// threshold; cull to the (padded) visible rect, group stations that
+        /// would touch, and diff by item so a pan/zoom only touches the markers
+        /// that actually changed.
         private func refreshStations(on map: MKMapView) {
             let show = stationsAllowed
                 && !latestStations.isEmpty
                 && map.region.span.latitudeDelta < stationZoomThreshold
-            guard show else {
-                if !currentStations.isEmpty {
-                    map.removeAnnotations(Array(currentStations.values))
-                    currentStations.removeAll()
+            var items: [StationItem] = []
+            if show {
+                let rect = map.visibleMapRect.insetBy(
+                    dx: -map.visibleMapRect.size.width * 0.2,
+                    dy: -map.visibleMapRect.size.height * 0.2
+                )
+                let nearby = latestStations.filter { rect.contains(MKMapPoint($0.coordinate)) }
+                let engine = StationClusterEngine(soloBelowMetersPerPoint: VehicleClusterEngine.current.soloBelowMetersPerPoint)
+                items = engine.items(
+                    for: nearby,
+                    in: map.visibleMapRect,
+                    zoomScale: map.bounds.width / map.visibleMapRect.size.width,
+                    keepingSolo: selectedStopId
+                )
+            }
+            applyStations(items, on: map)
+        }
+
+        /// Diff the station layer and animate it the way the buses move: a
+        /// station joining a group slides into it and fades, a station leaving
+        /// one slides out from where the group stood, groups pop in and shrink
+        /// away, and stations crossing the view's edge just fade.
+        private func applyStations(_ items: [StationItem], on map: MKMapView) {
+            let wanted = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+            // where each station sits now, and where it's headed: its own spot
+            // or its group's centre
+            var was: [Int: CLLocationCoordinate2D] = [:]
+            for annotation in currentStations.values {
+                if let group = annotation as? StationClusterAnnotation {
+                    for member in group.members {
+                        was[member.stopId] = group.coordinate
+                    }
                 }
-                return
+            }
+            var headed: [Int: CLLocationCoordinate2D] = [:]
+            for item in items {
+                if case let .cluster(_, coordinate, members) = item {
+                    for member in members {
+                        headed[member.stopId] = coordinate
+                    }
+                }
             }
 
-            let rect = map.visibleMapRect.insetBy(
-                dx: -map.visibleMapRect.size.width * 0.2,
-                dy: -map.visibleMapRect.size.height * 0.2
-            )
-            var wanted: [Int: PlainStop] = [:]
-            for stop in latestStations where rect.contains(MKMapPoint(stop.coordinate)) {
-                wanted[stop.stopId] = stop
-            }
-
-            var toRemove: [StationAnnotation] = []
+            var leaving: [(MKAnnotation, CLLocationCoordinate2D?)] = []
             for (id, annotation) in currentStations where wanted[id] == nil {
-                toRemove.append(annotation)
+                let destination = (annotation as? StationAnnotation).flatMap { headed[$0.stop.stopId] }
+                leaving.append((annotation, destination))
                 currentStations.removeValue(forKey: id)
             }
-            var toAdd: [StationAnnotation] = []
-            for (id, stop) in wanted where currentStations[id] == nil {
-                let annotation = StationAnnotation(stop: stop)
+            var arriving: [MKAnnotation] = []
+            for (id, item) in wanted where currentStations[id] == nil {
+                let annotation: MKAnnotation
+                switch item {
+                case let .station(stop):
+                    // one leaving a group starts where the group stood
+                    let station = StationAnnotation(stop: stop)
+                    if let origin = was[stop.stopId] {
+                        station.coordinate = origin
+                    }
+                    annotation = station
+                case let .cluster(_, coordinate, members):
+                    annotation = StationClusterAnnotation(coordinate: coordinate, members: members)
+                }
                 currentStations[id] = annotation
-                toAdd.append(annotation)
+                arriving.append(annotation)
             }
-            if !toRemove.isEmpty {
-                map.removeAnnotations(toRemove)
-            }
-            if !toAdd.isEmpty {
-                map.addAnnotations(toAdd)
+            guard !leaving.isEmpty || !arriving.isEmpty else { return }
+
+            // off the view-update pass, so the motion animates (see `apply`)
+            DispatchQueue.main.async { [weak map] in
+                guard let map else { return }
+                if !arriving.isEmpty {
+                    map.addAnnotations(arriving)
+                    // stations leaving a group slide out once their markers
+                    // exist: moving one while MapKit makes its view orphans it
+                    let sliding = arriving.compactMap { $0 as? StationAnnotation }.filter {
+                        $0.coordinate.latitude != $0.stop.coordinate.latitude
+                            || $0.coordinate.longitude != $0.stop.coordinate.longitude
+                    }
+                    if !sliding.isEmpty {
+                        DispatchQueue.main.async {
+                            UIView.animate(withDuration: Self.stationMotion) {
+                                for station in sliding {
+                                    station.coordinate = station.stop.coordinate
+                                }
+                            }
+                        }
+                    }
+                }
+                for (annotation, destination) in leaving {
+                    let view = map.view(for: annotation)
+                    if let group = view as? StationClusterAnnotationView {
+                        group.playDisappear()
+                        continue
+                    }
+                    UIView.animate(withDuration: Self.stationMotion) {
+                        if let destination, let station = annotation as? StationAnnotation {
+                            station.coordinate = destination
+                        }
+                        view?.alpha = 0
+                    }
+                }
+                if !leaving.isEmpty {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Self.stationMotion) {
+                        map.removeAnnotations(leaving.map(\.0))
+                    }
+                }
             }
         }
+
+        private static let stationMotion: TimeInterval = 0.3
 
         /// Toggle the active state on the focused pin (route-stop or station). New
         /// pins read `selectedStopId` straight from `viewFor`; this only retints
@@ -626,11 +711,13 @@ struct TransitMapView: UIViewRepresentable {
         func updateStopSelection(on map: MKMapView, selectedStopId: Int?) {
             guard selectedStopId != self.selectedStopId else { return }
             self.selectedStopId = selectedStopId
+            // the open station steps out of its group
+            refreshStations(on: map)
             for annotation in currentStops {
                 (map.view(for: annotation) as? StopAnnotationView)?
                     .setActive(annotation.stopId == selectedStopId)
             }
-            for annotation in currentStations.values {
+            for annotation in currentStations.values.compactMap({ $0 as? StationAnnotation }) {
                 (map.view(for: annotation) as? StopAnnotationView)?
                     .setActive(annotation.stop.stopId == selectedStopId)
             }
@@ -648,6 +735,19 @@ struct TransitMapView: UIViewRepresentable {
                     ?? StationAnnotationView(annotation: station, reuseIdentifier: StationAnnotationView.reuseId)
                 view.configure(color: .secondaryLabel)
                 view.setActive(station.stop.stopId == selectedStopId, animated: false)
+                // fades in; one leaving a group also slides out (`applyStations`)
+                view.alpha = 0
+                UIView.animate(withDuration: Self.stationMotion) {
+                    view.alpha = 1
+                }
+                return view
+            }
+
+            if let group = annotation as? StationClusterAnnotation {
+                let view = map.dequeueReusableAnnotationView(withIdentifier: StationClusterAnnotationView.reuseId, for: group) as? StationClusterAnnotationView
+                    ?? StationClusterAnnotationView(annotation: group, reuseIdentifier: StationClusterAnnotationView.reuseId)
+                view.configure(count: group.members.count)
+                view.playAppear()
                 return view
             }
 
@@ -700,11 +800,13 @@ struct TransitMapView: UIViewRepresentable {
             map.deselectAnnotation(view.annotation, animated: false)
 
             if let cluster = view.annotation as? VehicleClusterAnnotation {
-                zoomToFit(cluster.members, on: map)
+                zoomToFit(cluster.members.map(\.coordinate), on: map)
             } else if let annotation = view.annotation as? VehicleAnnotation {
                 parent.onVehicleTap(annotation.vehicle)
             } else if let station = view.annotation as? StationAnnotation {
                 parent.onStationTap(station.stop)
+            } else if let group = view.annotation as? StationClusterAnnotation {
+                zoomToFit(group.members.map(\.coordinate), on: map)
             }
         }
 
@@ -890,11 +992,97 @@ class StationAnnotationView: StopAnnotationView {
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
         canShowCallout = false
+        // the cluster engine owns density: never let MapKit collision-hide one
+        displayPriority = .required
     }
 
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError()
+    }
+}
+
+/// Stations close enough to touch on screen, drawn as one marker until the map
+/// zooms in past the cluster cut-off; a tap zooms to them.
+class StationClusterAnnotation: MKPointAnnotation {
+    let members: [PlainStop]
+
+    init(coordinate: CLLocationCoordinate2D, members: [PlainStop]) {
+        self.members = members
+        super.init()
+        self.coordinate = coordinate
+    }
+}
+
+/// A station chip widened to hold how many stations it stands for.
+class StationClusterAnnotationView: MKAnnotationView {
+    static let reuseId = "StationCluster"
+
+    private let pin = UIView()
+    private let label = UILabel()
+    private let height: CGFloat = 20
+    private let cornerRadius: CGFloat = 6
+
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        collisionMode = .circle
+        displayPriority = .required
+        isAccessibilityElement = true
+
+        pin.backgroundColor = .secondaryLabel
+        pin.layer.cornerRadius = cornerRadius
+        pin.layer.cornerCurve = .continuous
+        pin.layer.shadowColor = UIColor.black.cgColor
+        pin.layer.shadowOffset = CGSize(width: 0, height: 1)
+        pin.layer.shadowRadius = 1.5
+        pin.layer.shadowOpacity = 0.2
+        addSubview(pin)
+
+        label.textAlignment = .center
+        label.textColor = .white
+        label.font = DotStyle.roundedFont(size: 11, weight: .heavy)
+        pin.addSubview(label)
+
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: StationClusterAnnotationView, _: UITraitCollection) in
+            view.applyRim()
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError()
+    }
+
+    func configure(count: Int) {
+        pin.transform = .identity // a recycled view may still be shrunk from leaving
+        label.text = "\(count)"
+        accessibilityLabel = String(localized: "\(count) stations")
+        let width = max(height, label.intrinsicContentSize.width + 12)
+        frame = CGRect(x: 0, y: 0, width: width, height: height)
+        pin.frame = bounds
+        label.frame = pin.bounds
+        applyRim()
+    }
+
+    private func applyRim() {
+        DotStyle.applyLitRim(to: pin, dark: traitCollection.userInterfaceStyle == .dark, cornerRadius: cornerRadius)
+    }
+
+    /// Pops in as its stations slide together, scaling the chip, not the view.
+    func playAppear() {
+        alpha = 0
+        pin.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
+        UIView.animate(withDuration: 0.26, delay: 0, options: [.curveEaseOut]) {
+            self.alpha = 1
+            self.pin.transform = .identity
+        }
+    }
+
+    func playDisappear() {
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseIn]) {
+            self.alpha = 0
+            self.pin.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
+        }
     }
 }
 

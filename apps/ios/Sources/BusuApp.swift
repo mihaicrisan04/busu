@@ -9,6 +9,7 @@ struct BusuApp: App {
     @StateObject private var repository: TransitDataRepository
     @StateObject private var favorites: FavoritesManager
     @StateObject private var settings = AppSettings()
+    @State private var favoriteStations = FavoriteStationsStore()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appearance") private var appearance: AppAppearance = .system
     @AppStorage("onboarded") private var onboarded = false
@@ -87,6 +88,7 @@ struct BusuApp: App {
             .environmentObject(repository)
             .environmentObject(favorites)
             .environmentObject(settings)
+            .environment(favoriteStations)
             .fontDesign(.rounded)
             .preferredColorScheme(appearance.colorScheme)
             .task { await BrandTheme.shared.followClujDays() }
@@ -96,7 +98,9 @@ struct BusuApp: App {
             if phase == .active {
                 BrandTheme.shared.refresh()
                 ConvexService.shared.startHeartbeat()
+                LiveActivityController.shared.resume()
                 Task { await repository.recover() }
+                Task { await WidgetTimetableSync.refresh(using: repository) }
                 let enabled = UserDefaults.standard.bool(forKey: NotificationService.enabledKey)
                 Task { await NotificationService.syncFallback(enabled: enabled) }
             } else {

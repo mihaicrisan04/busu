@@ -17,7 +17,7 @@ bun scripts/check-permissions.ts ios   # entitlements + usage strings vs docs/co
 
 ## Layout
 
-- `Sources/Extensions/DesignSystem.swift`, `TransitPalette.swift`: design tokens (colours, spacing, radii, type). Never hardcode a value that has a token.
+- `Sources/Extensions/DesignSystem.swift`, `Shared/TransitPalette.swift` (shared with the widgets): design tokens (colours, spacing, radii, type). Never hardcode a value that has a token.
 - `Sources/Views`: screens and components. `Sources/ViewModels`, `Sources/Services`, `Sources/Models`: state, Convex/location/notification services, transit models.
 - `Sources/Resources/Localizable.xcstrings`, `InfoPlist.xcstrings`: every string in RO and EN.
 

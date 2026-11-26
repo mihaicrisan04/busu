@@ -24,6 +24,7 @@ struct SettingsView: View {
             List {
                 mapSection
                 linePageSection
+                widgetsSection
                 appearanceSection
                 notificationsSection
                 privacySection
@@ -124,6 +125,19 @@ struct SettingsView: View {
             .settingsRow()
         } header: {
             Text("Appearance")
+        }
+    }
+
+    private var widgetsSection: some View {
+        Section {
+            NavigationLink {
+                WidgetSettingsView()
+            } label: {
+                rowLabel("square.grid.2x2.fill", "Timetable widgets")
+            }
+            .settingsRow()
+        } header: {
+            Text("Widgets")
         }
     }
 
@@ -389,6 +403,11 @@ struct SettingsView: View {
                         "ruler.fill", "Map zoom readout",
                         "Metres per point, metres across and whether buses cluster, under the settings button."
                     )
+                }
+                .tint(Color.brandAccent)
+                .settingsRow()
+                Toggle(isOn: $overrides.hidesScheduleStations) {
+                    rowLabel("tram.fill", "Hide stations on Schedules", "Leaves starred stations off the board, to compare scrolling.")
                 }
                 .tint(Color.brandAccent)
                 .settingsRow()

@@ -1,11 +1,12 @@
 import UIKit
 import UserNotifications
 
-/// Exists for two reasons: visit monitoring relaunches a terminated app and the
+/// Exists for three reasons: visit monitoring relaunches a terminated app and the
 /// pending visit event is only delivered if the `CLLocationManager` is recreated
-/// in that same launch, and foreground notification presentation needs a
+/// in that same launch, foreground notification presentation needs a
 /// `UNUserNotificationCenterDelegate` (without one, iOS silently swallows any
-/// notification that fires while the app is open).
+/// notification that fires while the app is open), and the station board turns
+/// sideways through `OrientationLock`.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(
         _: UIApplication,
@@ -17,6 +18,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             HomeInferenceService.shared.start()
         }
         return true
+    }
+
+    func application(_: UIApplication, supportedInterfaceOrientationsFor _: UIWindow?) -> UIInterfaceOrientationMask {
+        OrientationLock.mask
     }
 
     func userNotificationCenter(

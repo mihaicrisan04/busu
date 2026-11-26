@@ -5,13 +5,22 @@ import SwiftUI
 /// Matching is fuzzy and order-independent — typing "31M" finds "M31". Picking a
 /// line opens its detail cover in place (same as the Schedules tab), so closing
 /// it returns to the query; "View on map" inside the cover jumps to the map.
+/// A Lines | Stations switch on top swaps the keypad for a station name search.
 struct SearchView: View {
     @EnvironmentObject private var repository: TransitDataRepository
     @EnvironmentObject private var favorites: FavoritesManager
     /// "View on map" tapped inside the detail cover — the cover is already
     /// dismissed; the host switches to the map with the line selected.
     let onShowMap: (RouteSelection) -> Void
+    /// A bus tapped in a found station's sheet — the host shows it on the map.
+    let onShowArrival: (StopArrival) -> Void
 
+    private enum Mode {
+        case lines, stations
+    }
+
+    @State private var mode = Mode.lines
+    @State private var station: PlainStop?
     @State private var query = ""
     @State private var selected: RouteSelection?
     /// Scrolling the results tucks the dial away (keyboard-style) so the list
@@ -35,28 +44,48 @@ struct SearchView: View {
     /// gesture, not trail it on a long spring.
     private let dialAnimation: Animation = .easeOut(duration: 0.2)
 
-    /// How far above the results' top edge rows stay visible while fading —
-    /// roughly the status-bar strip.
-    private let statusBarFade: CGFloat = 64
-
-    private let queryBarHeight: CGFloat = 48
-    /// The query bar floats over the list's bottom edge, this far above the pad.
-    private let queryBarInset = DS.Space.s
-    /// Rows run under the query bar and dissolve over this distance, reaching
-    /// nothing at the bar's middle — the list slides under the query and is gone.
-    private let bottomFade: CGFloat = 72
-    /// Where the fade lands: the bar's lower half plus its inset stay fully clear.
-    private var fadeTail: CGFloat {
-        queryBarHeight / 2 + queryBarInset
+    var body: some View {
+        VStack(spacing: 0) {
+            modePicker
+            switch mode {
+            case .lines:
+                lineSearch
+            case .stations:
+                StationSearchView { station = $0 }
+            }
+        }
+        .background(Color(.systemGroupedBackground))
+        .stationSheet($station, from: .search, onSelectArrival: onShowArrival)
+        // warms the lines per station before Stations is picked
+        .task(id: repository.allStops.count) {
+            guard !repository.allStops.isEmpty else { return }
+            _ = await repository.fetchStopRoutes(stopIds: repository.allStops.map(\.stopId))
+        }
+        .sensoryFeedback(.selection, trigger: mode)
+        .fontDesign(.rounded)
     }
 
-    var body: some View {
+    /// Opaque, so rows the list stops drawing under it never show through.
+    private var modePicker: some View {
+        Picker("Search", selection: $mode) {
+            Text("Lines").tag(Mode.lines)
+            Text("Stations").tag(Mode.stations)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .padding(.horizontal)
+        .padding(.top, DS.Space.s)
+        // ends at the switch's own bottom edge, so rows slide under the switch
+        .background(Color(.systemGroupedBackground).ignoresSafeArea(edges: .top))
+        .zIndex(1)
+    }
+
+    private var lineSearch: some View {
         VStack(spacing: 0) {
             results
                 .overlay(alignment: .bottom) { queryBar }
             dialSlot
         }
-        .background(Color(.systemGroupedBackground))
         .onChange(of: query) { _, newValue in
             resultsPosition.scrollTo(edge: .top)
             if newValue.isEmpty {
@@ -88,7 +117,6 @@ struct SearchView: View {
         // commit threshold either way — but not on the post-release reset
         .sensoryFeedback(.impact(weight: .light, intensity: 0.4), trigger: dialHidden)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.3), trigger: dragPastBreakpoint) { _, _ in dialDrag > 0 }
-        .fontDesign(.rounded)
     }
 
     // MARK: - Dial slot
@@ -151,8 +179,9 @@ struct SearchView: View {
                     cards(matches, section: "results")
                 }
             }
-            .padding([.horizontal, .top])
-            .padding(.bottom, fadeTail + bottomFade + DS.Space.s)
+            .padding(.horizontal)
+            .padding(.top, SearchChrome.resultsTopInset)
+            .padding(.bottom, SearchChrome.resultsBottomInset(barHeight: SearchChrome.queryBarHeight))
             .animation(Skeleton.crossfade, value: repository.hasLines)
         }
         .frame(maxHeight: .infinity)
@@ -163,25 +192,7 @@ struct SearchView: View {
                 withAnimation(dialAnimation) { dialHidden = true }
             }
         }
-        .scrollClipDisabled()
-        // rows keep drawing above the top edge — under the status bar — and
-        // dissolve there instead of hard-clipping; at the bottom they fade out
-        // under the query bar and are gone by its middle
-        .mask {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                    .frame(height: statusBarFade)
-                Color.black
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: bottomFade)
-                Color.clear
-                    .frame(height: fadeTail)
-            }
-            .padding(.top, -statusBarFade)
-        }
-        // unclipped rows keep being laid out under the query bar, the pad and
-        // the tab bar; the mask hides them but doesn't stop taps — this does
-        .contentShape(.rect)
+        .searchResultsFade(barHeight: SearchChrome.queryBarHeight)
     }
 
     /// Favourites also appear under "All lines", so a bare routeId would repeat
@@ -219,23 +230,18 @@ struct SearchView: View {
     /// bottom edge, where the rows have already dissolved beneath it.
     private var queryBar: some View {
         Text(query.isEmpty ? String(localized: "Type a line") : query)
-            .font(.system(size: 24, weight: .semibold, design: .rounded))
+            .font(SearchChrome.queryFont)
             .foregroundStyle(query.isEmpty ? .secondary : .primary)
             .padding(.horizontal, 44)
             .frame(maxWidth: .infinity)
-            .frame(height: queryBarHeight)
+            .frame(height: SearchChrome.queryBarHeight)
             .overlay(alignment: .trailing) {
                 if !query.isEmpty {
-                    Button { query = "" } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.title3)
-                            .foregroundStyle(.secondary)
-                    }
-                    .accessibilityLabel("Clear")
+                    ClearQueryButton(query: $query)
                 }
             }
             .padding(.horizontal)
-            .padding(.bottom, queryBarInset)
+            .padding(.bottom, SearchChrome.queryBarInset)
             .contentShape(.rect)
             .onTapGesture {
                 withAnimation(dialAnimation) { dialHidden = false }
