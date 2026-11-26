@@ -232,6 +232,11 @@ type RestEntitlement = {
 };
 type RestPurchase = {
   store?: string;
+  // a string on Play, a number on the App Store
+  store_transaction_id?: string | number | null;
+  expires_date?: string | null;
+  auto_resume_date?: string | null;
+  refunded_at?: string | null;
   is_sandbox?: boolean;
   unsubscribe_detected_at?: string | null;
   billing_issues_detected_at?: string | null;
@@ -244,7 +249,7 @@ export type RestSubscriber = {
   };
 };
 
-const time = (date: string | null | undefined) =>
+export const time = (date: string | null | undefined) =>
   date ? Date.parse(date) : undefined;
 
 // `GET /v1/subscribers/{id}` as a customer.

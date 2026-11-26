@@ -6,6 +6,7 @@ import type { ActionCtx } from "../_generated/server";
 import schema from "../schema";
 import { plusAccess, plusAccessMany } from "./access";
 import { PLUS } from "./config";
+import { renewingOnPlay } from "./playRenewal";
 import {
   accessFrom,
   type Customer,
@@ -729,5 +730,188 @@ describe("plusAccess", () => {
       kind: "free",
     });
     expect(calls).toEqual([]);
+  });
+});
+
+describe("Lifetime on Play cancels a renewing subscription", () => {
+  const iso = (at: number) => new Date(at).toISOString();
+  const playLifetime = {
+    id: "lifetime-1",
+    type: "NON_RENEWING_PURCHASE",
+    product_id: "lifetime",
+    expiration_at_ms: null,
+    store: "PLAY_STORE",
+  };
+  // Get Customer keys a Play subscription by its id, the base plan apart
+  const subscriber = (fields: Record<string, unknown> = {}) => ({
+    subscriber: {
+      subscriptions: {
+        plus: {
+          store: "play_store",
+          product_plan_identifier: "yearly",
+          store_transaction_id: "GPA.3309-9122-6177-45730",
+          purchase_date: iso(T0 - 10 * DAY),
+          expires_date: iso(T0 + 355 * DAY),
+          unsubscribe_detected_at: null,
+          ...fields,
+        },
+        "com.mihaicrisan.busucluj.monthly": {
+          store: "app_store",
+          store_transaction_id: 170000869511114,
+          expires_date: iso(T0 + 20 * DAY),
+        },
+      },
+      non_subscriptions: { lifetime: [{ store: "play_store" }] },
+    },
+  });
+  const cancelUrl = `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(USER)}/subscriptions/GPA.3309-9122-6177-45730/cancel`;
+
+  // RevenueCat answers `lookup` and `cancel`; Sentry envelopes are kept apart
+  function stubPlayRenewal(
+    lookup: () => Response,
+    cancel: () => Response = () => new Response("{}"),
+  ) {
+    const calls: string[] = [];
+    const reported: { message?: { formatted?: string } }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (url.startsWith("https://sentry.test/")) {
+        reported.push(JSON.parse(String(init?.body).split("\n")[2]));
+        return new Response("{}");
+      }
+      const method = init?.method ?? "GET";
+      calls.push(`${method} ${url}`);
+      return method === "POST" ? cancel() : lookup();
+    });
+    return { calls, reported };
+  }
+
+  const setup = () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    vi.stubEnv("REVENUECAT_WEBHOOK_AUTH", AUTH);
+    vi.stubEnv("SENTRY_DSN", "https://public@sentry.test/1");
+    vi.stubEnv("SENTRY_ENVIRONMENT", "test");
+    return newTest();
+  };
+  const settle = (t: TestConvex) =>
+    t.finishAllScheduledFunctions(vi.runAllTimers);
+
+  test("cancels the renewing yearly once, however often the event is retried", async () => {
+    const t = setup();
+    vi.stubEnv("REVENUECAT_SECRET_KEY", "sk_test");
+    const { calls, reported } = stubPlayRenewal(() =>
+      Response.json(subscriber()),
+    );
+    expect((await send(t, playLifetime)).status).toBe(200);
+    expect((await send(t, playLifetime)).status).toBe(200);
+    await settle(t);
+    expect(calls).toEqual([
+      `GET https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(USER)}`,
+      `POST ${cancelUrl}`,
+    ]);
+    expect(reported).toEqual([]);
+    expect(await customers(t)).toMatchObject([{ kind: "lifetime" }]);
+  });
+
+  test("a subscription already cancelled isn't cancelled again", async () => {
+    const t = setup();
+    vi.stubEnv("REVENUECAT_SECRET_KEY", "sk_test");
+    const { calls } = stubPlayRenewal(() =>
+      Response.json(subscriber({ unsubscribe_detected_at: iso(T0 - DAY) })),
+    );
+    await send(t, playLifetime);
+    await settle(t);
+    expect(calls.filter((c) => c.startsWith("POST"))).toEqual([]);
+  });
+
+  test("Lifetime from the App Store, a Play subscription or another one-time product cancels nothing", async () => {
+    const t = setup();
+    vi.stubEnv("REVENUECAT_SECRET_KEY", "sk_test");
+    const { calls } = stubPlayRenewal(() => Response.json(subscriber()));
+    await send(t, {
+      ...playLifetime,
+      store: "APP_STORE",
+      product_id: LIFETIME,
+    });
+    await send(t, {
+      id: "yearly",
+      store: "PLAY_STORE",
+      product_id: "plus:yearly",
+    });
+    await send(t, { ...playLifetime, id: "tip", product_id: "tip_small" });
+    await settle(t);
+    expect(calls).toEqual([]);
+  });
+
+  test("paused or on hold still charges; no transaction id is skipped", () => {
+    const past = iso(T0 - DAY);
+    const ids = (fields: Record<string, unknown>) =>
+      renewingOnPlay(subscriber({ expires_date: past, ...fields }), T0);
+    expect(ids({})).toEqual([]);
+    expect(ids({ auto_resume_date: iso(T0 + DAY) })).toEqual([
+      "GPA.3309-9122-6177-45730",
+    ]);
+    expect(ids({ billing_issues_detected_at: past })).toHaveLength(1);
+    expect(
+      renewingOnPlay(subscriber({ store_transaction_id: null }), T0),
+    ).toEqual([]);
+  });
+
+  test("without a secret key it logs, reports and skips", async () => {
+    const t = setup();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { calls, reported } = stubPlayRenewal(() =>
+      Response.json(subscriber()),
+    );
+    expect((await send(t, playLifetime)).status).toBe(200);
+    await settle(t);
+    expect(calls).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("no REVENUECAT_SECRET_KEY"),
+      expect.anything(),
+    );
+    expect(reported).toMatchObject([
+      {
+        level: "warning",
+        message: {
+          formatted: "Play renewal not cancelled: no REVENUECAT_SECRET_KEY",
+        },
+      },
+    ]);
+    warn.mockRestore();
+  });
+
+  test("a refused cancel, a refused lookup or a network error never throws", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const cases: [() => Response, () => Response, string][] = [
+      [
+        () => Response.json(subscriber()),
+        () => Response.json({ code: 7225 }, { status: 403 }),
+        "cancel refused",
+      ],
+      [
+        () => new Response("{}", { status: 401 }),
+        () => new Response("{}"),
+        "lookup failed",
+      ],
+      [
+        () => {
+          throw new TypeError("fetch failed");
+        },
+        () => new Response("{}"),
+        "request failed",
+      ],
+    ];
+    for (const [lookup, cancel, reason] of cases) {
+      const t = setup();
+      vi.stubEnv("REVENUECAT_SECRET_KEY", "sk_test");
+      const { reported } = stubPlayRenewal(lookup, cancel);
+      expect((await send(t, playLifetime)).status).toBe(200);
+      await settle(t);
+      expect(reported.map((r) => r.message?.formatted)).toEqual([
+        `Play renewal not cancelled: ${reason}`,
+      ]);
+    }
+    vi.restoreAllMocks();
   });
 });

@@ -36,6 +36,8 @@ import type * as outbound from "../outbound.js";
 import type * as plus_access from "../plus/access.js";
 import type * as plus_config from "../plus/config.js";
 import type * as plus_customers from "../plus/customers.js";
+import type * as plus_playRenewal from "../plus/playRenewal.js";
+import type * as plus_rest from "../plus/rest.js";
 import type * as plus_state from "../plus/state.js";
 import type * as plus_stats from "../plus/stats.js";
 import type * as plus_webhook from "../plus/webhook.js";
@@ -111,6 +113,8 @@ declare const fullApi: ApiFromModules<{
   "plus/access": typeof plus_access;
   "plus/config": typeof plus_config;
   "plus/customers": typeof plus_customers;
+  "plus/playRenewal": typeof plus_playRenewal;
+  "plus/rest": typeof plus_rest;
   "plus/state": typeof plus_state;
   "plus/stats": typeof plus_stats;
   "plus/webhook": typeof plus_webhook;
