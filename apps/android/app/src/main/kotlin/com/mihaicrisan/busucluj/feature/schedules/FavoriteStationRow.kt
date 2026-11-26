@@ -94,7 +94,7 @@ internal fun FavoriteStationRow(
                     color = if (next.arrival == null) {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
-                        Busu.colors.forMode(transitModeOf(next.routeType))
+                        Busu.colors.forLine(transitModeOf(next.routeType), next.routeShortName)
                     },
                 )
 
@@ -107,7 +107,7 @@ internal fun FavoriteStationRow(
 @Composable
 private fun NextBus(line: StationLine) {
     Row(horizontalArrangement = Arrangement.spacedBy(DS.Space.s), verticalAlignment = Alignment.CenterVertically) {
-        LineNumber(line.routeShortName, Busu.colors.forMode(transitModeOf(line.routeType)), size = BusNumberSize)
+        LineNumber(line.routeShortName, Busu.colors.forLine(transitModeOf(line.routeType), line.routeShortName), size = BusNumberSize)
         Text(
             text = line.headsign,
             style = MaterialTheme.typography.titleSmall,

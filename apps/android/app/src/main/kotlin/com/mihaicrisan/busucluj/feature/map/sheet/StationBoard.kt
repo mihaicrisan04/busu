@@ -155,7 +155,7 @@ internal fun StationBoard(title: String, stopId: Int, linesFor: (Int) -> Flow<Li
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(DS.Space.l)) {
                 items(lines, key = { it.tripId }) { line ->
-                    BoardRow(line, lineColors.forMode(transitModeOf(line.routeType)), Modifier.animateItem())
+                    BoardRow(line, lineColors.forLine(transitModeOf(line.routeType), line.routeShortName), Modifier.animateItem())
                 }
             }
         }

@@ -143,8 +143,8 @@ private fun FavoriteStarButtonPreview() {
             horizontalArrangement = Arrangement.spacedBy(DS.Space.l),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FavoriteStarButton(isFavorite, Busu.colors.trolleybus, onToggle = { isFavorite = !isFavorite })
-            FavoriteStarButton(isFavorite = true, outline = Busu.colors.trolleybus, onToggle = {})
+            FavoriteStarButton(isFavorite, Busu.colors.mid, onToggle = { isFavorite = !isFavorite })
+            FavoriteStarButton(isFavorite = true, outline = Busu.colors.mid, onToggle = {})
         }
     }
 }

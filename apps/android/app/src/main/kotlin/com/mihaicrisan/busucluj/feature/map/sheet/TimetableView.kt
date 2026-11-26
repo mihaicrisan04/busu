@@ -53,6 +53,7 @@ import com.mihaicrisan.busucluj.design.FavoriteStarButton
 import com.mihaicrisan.busucluj.design.SegmentedPills
 import com.mihaicrisan.busucluj.design.SkeletonBlock
 import com.mihaicrisan.busucluj.design.SkeletonRow
+import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.feature.status.DayOffStatus
 import com.mihaicrisan.busucluj.feature.status.NoDeparturesStatus
 import com.mihaicrisan.busucluj.feature.status.NoTimetableStatus

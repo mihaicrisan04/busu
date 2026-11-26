@@ -275,7 +275,7 @@ private fun SampleTimetable(
     isLoading: Boolean,
     directions: List<TimetableDirection> = SampleDirections,
 ) {
-    val color = Busu.colors.forMode(transitModeOf(SampleRoute.routeType))
+    val color = Busu.colors.forLine(transitModeOf(SampleRoute.routeType), SampleRoute.shortName)
     var direction by remember { mutableIntStateOf(0) }
     MiniList {
         timetableSection(
