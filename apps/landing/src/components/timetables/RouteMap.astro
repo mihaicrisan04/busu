@@ -123,7 +123,7 @@ const images = map ? await mapImages(map) : null;
           markers.set(dot.label, el);
           layer.append(el);
         }
-        el.dataset.trip = dot.tripId ?? "";
+        el.dataset.trip = dot.tripId;
         el.style.left = `${((dot.x / MAP_WIDTH) * 100).toFixed(2)}%`;
         el.style.top = `${((dot.y / MAP_HEIGHT) * 100).toFixed(2)}%`;
       }

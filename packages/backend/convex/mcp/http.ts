@@ -1,5 +1,6 @@
 import { api, internal } from "../_generated/api";
 import { type ActionCtx, httpAction } from "../_generated/server";
+import { secondsToWait } from "../limits";
 import { sendEvent } from "../sentry";
 import { fail, handleMessage, MAX_BATCH, type Outcome } from "./protocol";
 import type { Reader } from "./tools";
@@ -23,12 +24,6 @@ const json = (
     status,
     headers: { "Content-Type": "application/json", ...CORS, ...headers },
   });
-
-// the first X-Forwarded-For hop is the caller as Vercel or the proxy saw it
-const clientOf = (request: Request) =>
-  request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-  request.headers.get("x-real-ip") ||
-  "unknown";
 
 const readerFor = (ctx: ActionCtx): Reader => ({
   routes: () => ctx.runQuery(api.queries.routes, {}),
@@ -77,15 +72,8 @@ export const mcpPost = httpAction(async (ctx, request) => {
     return json(fail(null, -32600, `Send 1 to ${MAX_BATCH} messages`), 400);
   }
 
-  // a burst hard enough to make the limiter's own writes conflict is over the limit too
-  const limit = await ctx
-    .runMutation(internal.mcp.limits.take, {
-      client: clientOf(request),
-      count: messages.length,
-    })
-    .catch(() => ({ ok: false, retryAfter: 1000 }));
-  if (!limit.ok) {
-    const seconds = Math.max(1, Math.ceil(limit.retryAfter / 1000));
+  const seconds = await secondsToWait(ctx, "mcp", request, messages.length);
+  if (seconds > 0) {
     return json(
       fail(null, -32000, `Too many requests, retry in ${seconds}s`),
       429,

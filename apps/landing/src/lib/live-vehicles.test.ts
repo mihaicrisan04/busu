@@ -29,14 +29,20 @@ describe("lineDots", () => {
     expect(dot.y).toBeCloseTo(map.routes[0].stops[0].y, 0);
   });
 
-  it("keeps only the line's vehicles, with or without a trip", () => {
+  it("keeps only the line's vehicles that are running a trip", () => {
     const dots = lineDots(
-      { vehicles: [vehicle("851", 82, null), vehicle("77", 9, "9_0")] },
+      {
+        vehicles: [
+          vehicle("851", 82, "82_1"),
+          vehicle("852", 82, null),
+          vehicle("77", 9, "9_0"),
+        ],
+      },
       82,
       map,
     );
     expect(dots).toEqual([
-      expect.objectContaining({ label: "851", tripId: null }),
+      expect.objectContaining({ label: "851", tripId: "82_1" }),
     ]);
   });
 
