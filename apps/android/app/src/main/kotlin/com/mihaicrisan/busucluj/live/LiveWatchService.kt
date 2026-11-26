@@ -76,8 +76,10 @@ class LiveWatchService : Service() {
         super.onDestroy()
     }
 
+    /** Its frames, until Busu+ ends under it (BUSU-123). */
     private fun frames(watch: LiveWatch): Flow<LiveFrame> =
         liveFrames(watch, Instant.now(), arrivals(watch.stopId), timetable(watch.stopId))
+            .whileEntitled(graph.plus.entitled)
 
     private fun arrivals(stopId: Int): Flow<Arrivals> = graph.repository.stopArrivals(stopId).map { list ->
         val now = Instant.now()
@@ -99,17 +101,21 @@ class LiveWatchService : Service() {
     }
 
     private fun show(watch: LiveWatch, frame: LiveFrame) {
-        if (frame is LiveFrame.Ended) {
-            val text = when {
-                watch is LiveWatch.Bus && frame.arrived -> getString(R.string.live_bus_arrived, watch.line, watch.stopName)
-                watch is LiveWatch.Bus -> getString(R.string.live_follow_ended, watch.line)
-                else -> getString(R.string.live_watch_ended)
+        when (frame) {
+            is LiveFrame.Ended -> {
+                val text = when {
+                    watch is LiveWatch.Bus && frame.arrived -> getString(R.string.live_bus_arrived, watch.line, watch.stopName)
+                    watch is LiveWatch.Bus -> getString(R.string.live_follow_ended, watch.line)
+                    else -> getString(R.string.live_watch_ended)
+                }
+                val restart = if (watch is LiveWatch.Station) restartIntent(this, watch) else null
+                notifyIfAllowed(LiveNotification.ENDED_ID, LiveNotification.ended(this, watch, text, restart))
             }
-            val restart = if (watch is LiveWatch.Station) restartIntent(this, watch) else null
-            notifyIfAllowed(LiveNotification.ENDED_ID, LiveNotification.ended(this, watch, text, restart))
-        } else {
-            val content = LiveContent.of(resources, watch, frame) ?: return
-            notifyIfAllowed(LiveNotification.ID, LiveNotification.build(this, watch, content))
+            LiveFrame.Locked -> notifyIfAllowed(LiveNotification.ENDED_ID, LiveNotification.locked(this, watch))
+            else -> {
+                val content = LiveContent.of(resources, watch, frame) ?: return
+                notifyIfAllowed(LiveNotification.ID, LiveNotification.build(this, watch, content))
+            }
         }
     }
 

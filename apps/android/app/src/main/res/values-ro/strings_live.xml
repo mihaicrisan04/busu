@@ -27,4 +27,5 @@
     <string name="live_bus_arrived">%1$s a ajuns la %2$s.</string>
     <string name="live_follow_ended">Nu mai urmăresc %1$s, au trecut 30 de minute.</string>
     <string name="live_turn_off">Oprește</string>
+    <string name="live_locked">Scuze, urmărirea live e în Busu+</string>
 </resources>

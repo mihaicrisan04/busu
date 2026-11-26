@@ -1,20 +1,26 @@
 package com.mihaicrisan.busucluj.plus
 
+import com.mihaicrisan.busucluj.data.City
 import com.mihaicrisan.busucluj.devtools.PlusDebug
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.serialization.Serializable
 
 /** Busu+ facts the app and its widgets share (BUSU-16, BUSU-59). */
 object Plus {
     /**
-     * Everyone has Busu+ until this moment, 00:00 Europe/Bucharest. Compiled in
+     * Everyone has Busu+ until this moment, 00:00 in Cluj. Compiled in
      * and shown, never remote. Placeholder until the BUSU-16 review gate; iOS and
      * the backend's `PLUS.giftEndsAt` hold the same date.
      */
-    val SHIPPING_GIFT_ENDS_AT: Instant = LocalDate.of(2027, 3, 8).atStartOfDay(ZoneId.of("Europe/Bucharest")).toInstant()
+    val SHIPPING_GIFT_ENDS_AT: Instant = LocalDate.of(2027, 3, 8).atStartOfDay(City.zone).toInstant()
 
     /** Debug builds can move it from Settings → Developer. */
     val giftEndsAt: Instant get() = PlusDebug.giftEndsAt.value ?: SHIPPING_GIFT_ENDS_AT
@@ -79,6 +85,28 @@ sealed interface PlusAccess {
         }
     }
 }
+
+/** How often a running app checks whether the gift has ended: the clock a long wait runs on stops while the phone sleeps. */
+private val GIFT_END_CHECK: Duration = Duration.ofMinutes(1)
+
+/**
+ * Access as the entitlement, a forced debug state or a moved gift end change,
+ * and again once the gift ends, so it flips at [Plus.giftEndsAt] while the app runs.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun plusAccess(
+    entitlement: Flow<PlusEntitlement?>,
+    forced: Flow<PlusForced?>,
+    giftEndsAt: Flow<Instant>,
+    clock: () -> Instant = Instant::now,
+): Flow<PlusAccess> = combine(entitlement, forced, giftEndsAt, ::Triple)
+    .transformLatest { (entitlement, forced, giftEnd) ->
+        fun read() = clock().let { forced?.access(it) ?: PlusAccess.of(entitlement, it, giftEnd) }
+        emit(read())
+        while (clock() < giftEnd) delay(minOf(Duration.between(clock(), giftEnd), GIFT_END_CHECK).toMillis().coerceAtLeast(1))
+        emit(read())
+    }
+    .distinctUntilChanged()
 
 /** The access states Settings → Developer → Busu+ can force in debug builds. */
 enum class PlusForced(val label: String) {

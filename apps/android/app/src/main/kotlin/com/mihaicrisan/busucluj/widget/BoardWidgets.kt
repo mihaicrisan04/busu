@@ -12,6 +12,7 @@ import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.provideContent
+import com.mihaicrisan.busucluj.plus.PlusSlide
 import java.time.Duration
 import java.time.Instant
 
@@ -26,11 +27,15 @@ abstract class BoardWidget(private val kind: BoardKind) : BusuGlanceWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val store = WidgetConfigStore(context)
-        suspend fun read() = Board(context.widgetTimetables.load(), store.slots(appWidgetId, kind), Instant.now())
+        suspend fun read() = Board(context.widgetTimetables.load(), store.slots(appWidgetId, kind), Instant.now(), context.isWidgetLocked())
         val first = read()
         provideContent {
             val board = rememberWidgetData(first) { justOpened -> if (!justOpened) value = read() }
-            BoardCard(kind, appWidgetId) { rows -> kind.content(board.timetable, board.picked, board.time, rows) }
+            if (board.locked) {
+                LockedWidget(board.timetable?.let { kind.sources(it, board.picked) }.orEmpty().setupLabel(), PlusSlide.WIDGETS)
+            } else {
+                BoardCard(kind, appWidgetId) { rows -> kind.content(board.timetable, board.picked, board.time, rows) }
+            }
         }
     }
 
@@ -59,7 +64,7 @@ abstract class BoardWidget(private val kind: BoardKind) : BusuGlanceWidget() {
             .minOrNull() ?: end
     }
 
-    private data class Board(val timetable: WidgetTimetable?, val picked: List<String?>, val time: Instant)
+    private data class Board(val timetable: WidgetTimetable?, val picked: List<String?>, val time: Instant, val locked: Boolean)
 
     private companion object {
         val HORIZON: Duration = Duration.ofHours(6)

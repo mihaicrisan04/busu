@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
+import com.mihaicrisan.busucluj.plus.PlusSlide
 
 /** The art is drawn on this canvas and scaled to the screen. */
 internal val HeroArtWidth = 440.dp
@@ -67,16 +68,16 @@ private val PopShadow = 12.dp
  * size. Everything inside is laid out in canvas dp, [scale]d through the density.
  */
 @Composable
-fun PlusHeroArt(slide: PlusHeroSlide, scale: Float, modifier: Modifier = Modifier) {
+fun PlusHeroArt(slide: PlusSlide, scale: Float, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     Box(modifier.size(HeroArtWidth * scale, HeroArtHeight * scale).clipToBounds()) {
         CompositionLocalProvider(LocalDensity provides Density(density.density * scale, fontScale = 1f)) {
             Box(Modifier.fillMaxSize()) {
                 when (slide) {
-                    PlusHeroSlide.WIDGETS -> HomeScreen { TimetableWidget() }
-                    PlusHeroSlide.STATION -> HomeScreen { StationWidget() }
-                    PlusHeroSlide.LOCK_SCREEN -> LockScreen()
-                    PlusHeroSlide.ICONS -> Icons()
+                    PlusSlide.WIDGETS -> HomeScreen { TimetableWidget() }
+                    PlusSlide.STATION -> HomeScreen { StationWidget() }
+                    PlusSlide.LOCK_SCREEN -> LockScreen()
+                    PlusSlide.ICONS -> Icons()
                 }
             }
         }
@@ -304,7 +305,7 @@ private fun StationWidget() {
 private fun PlusHeroArtPreview() {
     BusuTheme {
         Column(Modifier.background(PlusPalette.hero)) {
-            PlusHeroSlide.entries.forEach { PlusHeroArt(it, scale = 0.6f) }
+            PlusSlide.entries.forEach { PlusHeroArt(it, scale = 0.6f) }
         }
     }
 }

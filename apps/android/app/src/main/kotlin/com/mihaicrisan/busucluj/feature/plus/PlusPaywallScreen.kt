@@ -211,7 +211,7 @@ private fun PaywallPage(store: PlusStore, model: PlusPaywallModel, onClose: () -
                     .background(PlusPalette.hero)
                     .onSizeChanged { heroHeight = it.height / density },
             ) {
-                PlusHeroCarousel(artScale = heroScale * fold.artScale, fold = fold)
+                PlusHeroCarousel(artScale = heroScale * fold.artScale, fold = fold, opening = model.openingSlide)
                 Spacer(Modifier.height(fold.heroBottom.dp - CardsOverlap))
             }
             Plans(

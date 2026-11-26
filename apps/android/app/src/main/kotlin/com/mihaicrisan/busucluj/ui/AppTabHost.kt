@@ -64,6 +64,7 @@ import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.feature.status.LockScreenAnnouncement
 import com.mihaicrisan.busucluj.live.LiveWatch
 import com.mihaicrisan.busucluj.live.LiveWatches
+import com.mihaicrisan.busucluj.plus.PlusStore
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.devtools.WhatsNewDebug
@@ -109,7 +110,7 @@ fun AppTabHost(
                 MapViewModel(
                     repository = graph.repository,
                     linesOnMap = settings.stationLinesOnMap,
-                    openOnLockScreen = { stop -> openOnLockScreen(context, settings, stop) },
+                    openOnLockScreen = { stop -> openOnLockScreen(context, settings, graph.plus, stop) },
                 )
             }
         },
@@ -315,10 +316,11 @@ private fun MapTab(
     }
 }
 
-/** Puts a station just opened on the lock screen, Settings and notifications allowing, and the map says so. */
-private suspend fun openOnLockScreen(context: Context, settings: UserSettings, stop: PlainStop) {
+/** Puts a station just opened on the lock screen, Settings, Busu+ and notifications allowing, and the map says so. */
+private suspend fun openOnLockScreen(context: Context, settings: UserSettings, plus: PlusStore, stop: PlainStop) {
     val station = LiveWatch.Station(stop.stopId, stop.stopName)
-    if (LiveWatches.startOnOpen(context, station, enabled = settings.stationOnLockScreen.first())) {
+    val enabled = settings.stationOnLockScreen.first()
+    if (LiveWatches.startOnOpen(context, station, enabled, entitled = plus.isEntitled())) {
         LockScreenAnnouncement.show(station)
     }
 }

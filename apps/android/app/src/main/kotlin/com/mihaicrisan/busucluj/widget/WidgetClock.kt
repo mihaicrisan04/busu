@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.edit
 import androidx.glance.appwidget.updateAll
+import com.mihaicrisan.busucluj.plus.Plus
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.flow.update
@@ -14,7 +15,8 @@ import kotlinx.coroutines.flow.update
 /**
  * Glance has no timeline, so the widgets get a clock: one alarm toward the next
  * moment any placed widget changes (a minute after a departure, midnight, a
- * station's next minute or fetch), then only the kinds that are due redraw.
+ * station's next minute or fetch, the Busu+ gift's end), then only the kinds
+ * that are due redraw.
  *
  * The alarm is non-waking and inexact, so it costs nothing while the screen is
  * off and needs no exact-alarm permission. The system may hold it: usually by
@@ -35,10 +37,18 @@ object WidgetClock {
         return if (wait > FINAL_STEP) now.plus(wait.dividedBy(2)) else target
     }
 
-    /** Works out each placed kind's next change and sets the alarm for the soonest. */
+    /**
+     * Works out each placed kind's next change and sets the alarm for the soonest,
+     * the Busu+ gift's end included. Locked widgets don't change until access does,
+     * which redraws them itself.
+     */
     suspend fun rearm(context: Context) {
         val now = Instant.now()
-        val targets = BusuWidget.entries.associateWith { it.widget.nextChange(context, now) }
+        val locked = context.isWidgetLocked()
+        val giftEnd = Plus.giftEndsAt.takeIf { it.isAfter(now) }
+        val targets = BusuWidget.entries.associateWith { widget ->
+            if (locked) null else listOfNotNull(widget.widget.nextChange(context, now), giftEnd).minOrNull()
+        }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit {
             clear()

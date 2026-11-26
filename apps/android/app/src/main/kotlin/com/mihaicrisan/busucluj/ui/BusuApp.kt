@@ -18,6 +18,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,7 +51,10 @@ import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.notifications.FridayTrigger
 import com.mihaicrisan.busucluj.notifications.NotificationService
 import com.mihaicrisan.busucluj.plus.AppIcon
+import com.mihaicrisan.busucluj.live.LiveLock
+import com.mihaicrisan.busucluj.live.LocalLiveLock
 import com.mihaicrisan.busucluj.plus.PaywallTrigger
+import com.mihaicrisan.busucluj.plus.PlusLink
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -80,6 +84,9 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
     var lastPaywall by remember { mutableStateOf(paywall) }
     if (paywall != null) lastPaywall = paywall
     val appIcon by graph.appIcons.current.collectAsStateWithLifecycle()
+    // unlocked until the saved purchase loads, so a buyer never sees the Busu+ tags flash
+    val entitled by remember(graph) { graph.plus.entitled }.collectAsStateWithLifecycle(true)
+    val liveLock = remember(entitled) { LiveLock(isLocked = !entitled, openPaywall = { graph.paywall.open(PlusLink.LIVE) }) }
     val gate by graph.appGate.screen.collectAsStateWithLifecycle()
     val gateChecking by graph.appGate.isChecking.collectAsStateWithLifecycle()
     // the last screen stays drawn while the gate fades out
@@ -105,13 +112,15 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
     BusuTheme(darkTheme = darkTheme, tone = rememberBrandTone(greenOnFridays)) {
         // hidden from TalkBack while the app gate covers it
         Box(Modifier.fillMaxSize().then(if (gate != null) Modifier.clearAndSetSemantics {} else Modifier)) {
-            AppTabHost(
-                graph = graph,
-                onOpenSettings = { showSettings = true },
-                stopIdToOpen = stopIdToOpen,
-                onStationOpened = onStationOpened,
-                isCovered = showSettings || onboarded != true || gate != null || paywall != null,
-            )
+            CompositionLocalProvider(LocalLiveLock provides liveLock) {
+                AppTabHost(
+                    graph = graph,
+                    onOpenSettings = { showSettings = true },
+                    stopIdToOpen = stopIdToOpen,
+                    onStationOpened = onStationOpened,
+                    isCovered = showSettings || onboarded != true || gate != null || paywall != null,
+                )
+            }
 
             // settings is a pushed full-screen destination, not a sheet — back pops it
             AnimatedVisibility(
@@ -135,6 +144,8 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
                     modifier = Modifier.fillMaxSize(),
                     plusStatus = if (graph.paywall.isAvailable) plusStatus(graph.plus) else null,
                     onOpenPlus = { graph.paywall.present(PaywallTrigger.SETTINGS) },
+                    lockScreenNeedsPlus = liveLock.isLocked,
+                    onLockScreenPlus = liveLock.openPaywall,
                     appIcon = appIcon,
                     appIconPage = { onBack -> AppIconPage(graph.appIcons, graph.plus, graph.paywall, onBack) },
                 )

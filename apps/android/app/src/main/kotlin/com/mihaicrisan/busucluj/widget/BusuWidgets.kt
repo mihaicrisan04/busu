@@ -180,6 +180,10 @@ internal fun <T> rememberWidgetData(initial: T, produce: suspend ProduceStateSco
 val Context.widgetTimetables: WidgetTimetables
     get() = (applicationContext as BusuApplication).graph.widgetTimetables
 
+/** After the Busu+ gift, widgets are Busu+ only: someone without it sees [LockedWidget]. */
+internal suspend fun Context.isWidgetLocked(): Boolean =
+    !(applicationContext as BusuApplication).graph.plus.isEntitled()
+
 /**
  * Glance's receiver, plus the clock: a widget added, resized or removed changes
  * when the next redraw is due. (Glance holds the broadcast open itself, so the

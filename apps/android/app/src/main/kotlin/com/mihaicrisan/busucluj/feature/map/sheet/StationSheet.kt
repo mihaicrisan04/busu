@@ -49,6 +49,7 @@ import com.mihaicrisan.busucluj.design.FavoriteStarGlyph
 import com.mihaicrisan.busucluj.feature.status.LockScreenAnnouncement
 import com.mihaicrisan.busucluj.live.LiveWatch
 import com.mihaicrisan.busucluj.live.rememberLiveWatchToggle
+import com.mihaicrisan.busucluj.feature.plus.PlusTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
@@ -101,6 +102,7 @@ fun StationSheet(
                     StationMenu(
                         isFavorite = isFavorite,
                         isWatched = isWatched,
+                        needsPlus = live.needsPlus(watch),
                         onToggleFavorite = onToggleFavorite,
                         onToggleWatch = { live.toggle(watch) },
                     )
@@ -193,11 +195,12 @@ private fun StationTitle(
 /** How far the name shrinks before it ellipsizes. */
 private const val MIN_TITLE_SCALE = 0.7f
 
-/** Favourite and the lock screen behind one "more" button. */
+/** Favourite and the lock screen behind one "more" button; the lock screen wears a Busu+ tag when it [needsPlus]. */
 @Composable
 private fun StationMenu(
     isFavorite: Boolean,
     isWatched: Boolean,
+    needsPlus: Boolean,
     onToggleFavorite: () -> Unit,
     onToggleWatch: () -> Unit,
 ) {
@@ -228,6 +231,11 @@ private fun StationMenu(
                         tint = if (isWatched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
                     )
+                },
+                trailingIcon = if (needsPlus) {
+                    { PlusTag() }
+                } else {
+                    null
                 },
                 onClick = {
                     expanded = false

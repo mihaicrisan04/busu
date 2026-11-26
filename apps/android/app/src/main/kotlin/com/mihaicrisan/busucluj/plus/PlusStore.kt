@@ -28,13 +28,20 @@ import com.revenuecat.purchases.awaitPurchase
 import com.revenuecat.purchases.awaitRestore
 import com.revenuecat.purchases.interfaces.UpdatedCustomerInfoListener
 import com.posthog.PostHog
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -75,18 +82,45 @@ class PlusStore(context: Context, private val scope: CoroutineScope) : PlusPurch
     /** RevenueCat is configured. */
     val isEnabled = BuildConfig.REVENUECAT_KEY.isNotBlank()
 
-    val access: StateFlow<PlusAccess> = combine(_entitlement, PlusDebug.forced, PlusDebug.giftEndsAt) { entitlement, forced, _ ->
-        forced?.access() ?: PlusAccess.of(entitlement)
-    }.stateIn(scope, SharingStarted.Eagerly, PlusAccess.of(null))
+    private val savedLoaded = CompletableDeferred<Unit>()
+    private val currentAccess = plusAccess(_entitlement, PlusDebug.forced, PlusDebug.giftEndsAt.map { Plus.giftEndsAt })
+
+    /** Who has Busu+ now. Starts from the gift alone until the saved purchase loads; flips when the gift ends. */
+    val access: StateFlow<PlusAccess> = currentAccess.stateIn(scope, SharingStarted.Eagerly, PlusAccess.of(null))
+
+    /**
+     * Whether Busu+ things work, for what locks without it: widgets, the live
+     * notification and the ways to start it. It waits for the saved purchase, so
+     * a cold start never reads a buyer as free, and a saved subscription that
+     * looks lapsed (a renewal the store hasn't told us about yet) locks only once
+     * the store confirms it.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val entitled: Flow<Boolean> = flow {
+        savedLoaded.await()
+        emitAll(currentAccess)
+    }.mapLatest { access -> access.isEntitled || isLapsedPurchaseStillOn() }.distinctUntilChanged()
+
+    suspend fun isEntitled(): Boolean = entitled.first()
+
+    /** A saved purchase that reads as over: on, unless the store says it ended. Unreachable keeps it on. */
+    private suspend fun isLapsedPurchaseStillOn(): Boolean {
+        if (_entitlement.value == null || PlusDebug.forced.value != null || !isEnabled) return false
+        return confirmedAccess()?.isEntitled != false
+    }
 
     /** RevenueCat's anonymous id, for the backend's Busu+ checks (BUSU-98). */
     val appUserId: String? get() = if (isEnabled) Purchases.sharedInstance.appUserID else null
 
     init {
         scope.launch {
-            val cached = app.plusStore.data.first()[ENTITLEMENT]
-                ?.let { runCatching { json.decodeFromString<PlusEntitlement>(it) }.getOrNull() }
-            if (_entitlement.value == null) _entitlement.value = cached
+            try {
+                val cached = app.plusStore.data.first()[ENTITLEMENT]
+                    ?.let { runCatching { json.decodeFromString<PlusEntitlement>(it) }.getOrNull() }
+                if (_entitlement.value == null) _entitlement.value = cached
+            } finally {
+                savedLoaded.complete(Unit)
+            }
         }
         scope.launch { access.collect(Telemetry::registerPlusAccess) }
         if (isEnabled) {

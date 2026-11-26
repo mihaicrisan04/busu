@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -89,6 +90,7 @@ import com.mihaicrisan.busucluj.devtools.StateGalleryPage
 import com.mihaicrisan.busucluj.devtools.WhatsNewDevPage
 import com.mihaicrisan.busucluj.devtools.developerSection
 import com.mihaicrisan.busucluj.feature.plus.PlusSettingsRow
+import com.mihaicrisan.busucluj.feature.plus.PlusTag
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewContent
 import com.mihaicrisan.busucluj.plus.AppIcon
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewIcons
@@ -117,6 +119,9 @@ fun SettingsScreen(
     settings: UserSettings = rememberUserSettings(),
     plusStatus: String? = null,
     onOpenPlus: () -> Unit = {},
+    /** After the gift without Busu+: the lock screen switch shows off with a Busu+ tag, and a tap calls [onLockScreenPlus]. */
+    lockScreenNeedsPlus: Boolean = false,
+    onLockScreenPlus: () -> Unit = {},
     appIcon: AppIcon = AppIcon.STANDARD,
     appIconPage: @Composable (onBack: () -> Unit) -> Unit = {},
 ) {
@@ -168,7 +173,8 @@ fun SettingsScreen(
         notificationsDenied = notificationsDenied,
         detailedMarkersEnabled = detailedMarkers,
         showBuyTickets = showBuyTickets,
-        stationOnLockScreen = stationOnLockScreen,
+        stationOnLockScreen = stationOnLockScreen && !lockScreenNeedsPlus,
+        lockScreenNeedsPlus = lockScreenNeedsPlus,
         stationLinesOnMap = stationLinesOnMap,
         greenOnFridays = greenOnFridays,
         shareUsageData = shareUsageData,
@@ -185,8 +191,12 @@ fun SettingsScreen(
             Telemetry.track(AnalyticsEvent.SettingChanged("show_buy_tickets", it.toString()))
         },
         onStationOnLockScreenChange = {
-            scope.launch { settings.setStationOnLockScreen(it) }
-            Telemetry.track(AnalyticsEvent.SettingChanged("station_on_lock_screen", it.toString()))
+            if (lockScreenNeedsPlus) {
+                onLockScreenPlus()
+            } else {
+                scope.launch { settings.setStationOnLockScreen(it) }
+                Telemetry.track(AnalyticsEvent.SettingChanged("station_on_lock_screen", it.toString()))
+            }
         },
         onStationLinesOnMapChange = {
             scope.launch { settings.setStationLinesOnMap(it) }
@@ -227,6 +237,7 @@ private fun SettingsContent(
     stationOnLockScreen: Boolean,
     stationLinesOnMap: Boolean,
     greenOnFridays: Boolean,
+    lockScreenNeedsPlus: Boolean = false,
     shareUsageData: Boolean,
     onAppearanceChange: (Appearance) -> Unit,
     onDetailedMarkersChange: (Boolean) -> Unit,
@@ -263,6 +274,7 @@ private fun SettingsContent(
                 detailedMarkersEnabled = detailedMarkersEnabled,
                 showBuyTickets = showBuyTickets,
                 stationOnLockScreen = stationOnLockScreen,
+                lockScreenNeedsPlus = lockScreenNeedsPlus,
                 stationLinesOnMap = stationLinesOnMap,
                 shareUsageData = shareUsageData,
                 plusStatus = plusStatus,
@@ -313,6 +325,7 @@ private fun RootPage(
     detailedMarkersEnabled: Boolean,
     showBuyTickets: Boolean,
     stationOnLockScreen: Boolean,
+    lockScreenNeedsPlus: Boolean,
     stationLinesOnMap: Boolean,
     shareUsageData: Boolean,
     plusStatus: String?,
@@ -392,6 +405,11 @@ private fun RootPage(
                         subtitle = stringResource(R.string.settings_station_on_lock_screen_subtitle),
                         checked = stationOnLockScreen,
                         onCheckedChange = onStationOnLockScreenChange,
+                        titleTag = if (lockScreenNeedsPlus) {
+                            { PlusTag() }
+                        } else {
+                            null
+                        },
                     )
                 }
                 row {
@@ -766,9 +784,16 @@ internal fun SettingsRow(
     trailing: ImageVector? = null,
     onClick: (() -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
+    /** Beside the title, like the Busu+ tag on something that needs it. */
+    titleTag: (@Composable () -> Unit)? = null,
 ) {
     ListItem(
-        headlineContent = { Text(title) },
+        headlineContent = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DS.Space.s)) {
+                Text(title, modifier = Modifier.weight(1f, fill = false))
+                titleTag?.invoke()
+            }
+        },
         modifier = modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         supportingContent = subtitle?.let { { Text(it) } },
         leadingContent = { Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp)) },
@@ -799,6 +824,7 @@ internal fun SwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    titleTag: (@Composable () -> Unit)? = null,
 ) {
     SettingsRow(
         icon = icon,
@@ -807,6 +833,7 @@ internal fun SwitchRow(
         subtitle = subtitle,
         onClick = { onCheckedChange(!checked) },
         trailingContent = { Switch(checked = checked, onCheckedChange = onCheckedChange) },
+        titleTag = titleTag,
     )
 }
 

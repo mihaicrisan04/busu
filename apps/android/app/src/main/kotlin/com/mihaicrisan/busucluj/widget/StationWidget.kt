@@ -14,6 +14,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.provideContent
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
+import com.mihaicrisan.busucluj.plus.PlusSlide
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.station.StationFeed
 import com.mihaicrisan.busucluj.station.StationTimes
@@ -39,31 +40,40 @@ class StationWidget : BusuGlanceWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val store = WidgetConfigStore(context)
-        suspend fun read() = Saved(store.station(appWidgetId), store.snapshot(appWidgetId), context.widgetTimetables.starredLines())
+        suspend fun read() = Saved(
+            store.station(appWidgetId),
+            store.snapshot(appWidgetId),
+            context.widgetTimetables.starredLines(),
+            context.isWidgetLocked(),
+        )
         val first = read()
         provideContent {
             // drawn from what's saved first, then again once a due fetch lands
-            val (station, snapshot, starred) = rememberWidgetData(first) {
+            val (station, snapshot, starred, locked) = rememberWidgetData(first) {
                 value = read()
-                val station = value.station ?: return@rememberWidgetData
+                val station = value.station?.takeUnless { value.locked } ?: return@rememberWidgetData
                 if (isFetchDue(value.snapshot, Instant.now()) && context.isInteractive) {
                     refresh(store, appWidgetId, station)
                     value = read()
                     WidgetClock.rearm(context)
                 }
             }
-            StationView(
-                station = station?.name,
-                rows = StationTimes.rows(
-                    live = snapshot?.live.orEmpty(),
-                    scheduled = snapshot?.timetable?.lines.orEmpty(),
-                    now = Instant.now(),
-                    limit = StationRows.MAX,
-                    starred = starred,
-                ),
-                updatedAt = snapshot?.fetchedAtMillis?.let(Instant::ofEpochMilli),
-                tap = widgetTap(context, appWidgetId, setup = station == null, station),
-            )
+            if (locked) {
+                LockedWidget(station?.name, PlusSlide.STATION)
+            } else {
+                StationView(
+                    station = station?.name,
+                    rows = StationTimes.rows(
+                        live = snapshot?.live.orEmpty(),
+                        scheduled = snapshot?.timetable?.lines.orEmpty(),
+                        now = Instant.now(),
+                        limit = StationRows.MAX,
+                        starred = starred,
+                    ),
+                    updatedAt = snapshot?.fetchedAtMillis?.let(Instant::ofEpochMilli),
+                    tap = widgetTap(context, appWidgetId, setup = station == null, station),
+                )
+            }
         }
     }
 
@@ -118,8 +128,8 @@ class StationWidget : BusuGlanceWidget() {
         )
     }
 
-    /** What a placed widget draws from: its station, the last fetch, and the lines you starred. */
-    private data class Saved(val station: FavoriteStation?, val snapshot: StationSnapshot?, val starred: Set<String>)
+    /** What a placed widget draws from: its station, the last fetch, the lines you starred, and whether Busu+ locks it. */
+    private data class Saved(val station: FavoriteStation?, val snapshot: StationSnapshot?, val starred: Set<String>, val locked: Boolean)
 
     private companion object {
         /** Live minutes go stale in two, so a looked-at widget fetches every minute. */
