@@ -18,10 +18,14 @@ export interface RouteInput {
   stops: LatLon[];
 }
 
-export interface RouteMap {
+// the map's centre and zoom: all it takes to place a coordinate on it
+export interface MapFrame {
   lat: number;
   lon: number;
   zoom: number;
+}
+
+export interface RouteMap extends MapFrame {
   // per input route, in order: SVG path of the line and its stop positions
   routes: { path: string; stops: { x: number; y: number }[] }[];
 }
@@ -34,6 +38,17 @@ const worldY = (lat: number) => {
 const lonOf = (x: number) => x * 360 - 180;
 const latOf = (y: number) =>
   (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+
+// Where a coordinate lands on a frame's map, in SVG units. The build draws
+// routes and stops with it and the browser places live vehicles with it.
+export function projector(frame: MapFrame) {
+  const scale = TILE * 2 ** frame.zoom;
+  const [cx, cy] = [worldX(frame.lon), worldY(frame.lat)];
+  return ([lat, lon]: LatLon): [number, number] => [
+    (worldX(lon) - cx) * scale + MAP_WIDTH / 2,
+    (worldY(lat) - cy) * scale + MAP_HEIGHT / 2,
+  ];
+}
 
 // Douglas–Peucker in screen pixels: drops points the eye can't see
 function simplify(
@@ -78,17 +93,15 @@ export function routeMap(routes: RouteInput[]): RouteMap | null {
     (MAP_HEIGHT - 2 * PADDING) / ((maxY - minY || 1e-9) * TILE),
   );
   const zoom = Math.min(MAX_ZOOM, Math.floor(Math.log2(fit) * 100) / 100);
-  const scale = TILE * 2 ** zoom;
-  const [cx, cy] = [(minX + maxX) / 2, (minY + maxY) / 2];
-  const project = ([lat, lon]: LatLon): [number, number] => [
-    (worldX(lon) - cx) * scale + MAP_WIDTH / 2,
-    (worldY(lat) - cy) * scale + MAP_HEIGHT / 2,
-  ];
+  const frame = {
+    lat: latOf((minY + maxY) / 2),
+    lon: lonOf((minX + maxX) / 2),
+    zoom,
+  };
+  const project = projector(frame);
   const round = (n: number) => Math.round(n * 10) / 10;
   return {
-    lat: latOf(cy),
-    lon: lonOf(cx),
-    zoom,
+    ...frame,
     routes: routes.map(({ shape, stops }) => {
       const line = simplify(
         (shape.length > 1 ? shape : stops).map(project),

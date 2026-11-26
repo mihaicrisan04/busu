@@ -53,6 +53,15 @@
       ]
     },
     {
+      "source": "/live.json",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        }
+      ]
+    },
+    {
       "source": "/status.json",
       "headers": [
         {
@@ -84,6 +93,10 @@
     {
       "source": "/mcp/",
       "destination": "https://site.busu-cluj.app/mcp"
+    },
+    {
+      "source": "/live.json",
+      "destination": "https://site.busu-cluj.app/live.json"
     }
   ]
 }

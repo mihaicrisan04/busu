@@ -24,6 +24,7 @@ import type * as etaLearning from "../etaLearning.js";
 import type * as etaModel from "../etaModel.js";
 import type * as history from "../history.js";
 import type * as http from "../http.js";
+import type * as live from "../live.js";
 import type * as liveActivities from "../liveActivities.js";
 import type * as mcp_http from "../mcp/http.js";
 import type * as mcp_limits from "../mcp/limits.js";
@@ -101,6 +102,7 @@ declare const fullApi: ApiFromModules<{
   etaModel: typeof etaModel;
   history: typeof history;
   http: typeof http;
+  live: typeof live;
   liveActivities: typeof liveActivities;
   "mcp/http": typeof mcp_http;
   "mcp/limits": typeof mcp_limits;

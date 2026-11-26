@@ -32,8 +32,10 @@ export interface Stop {
 
 export type LatLon = [number, number];
 
-// what one direction's GTFS trip contributes: its stops and drawn route
+// what one direction's GTFS trip contributes: its stops and drawn route, and
+// the id live vehicles on it report
 export interface Trip {
+  tripId?: string;
   stops: Stop[];
   shape: LatLon[];
 }
@@ -46,6 +48,7 @@ export interface Direction extends Trip {
 }
 
 export interface Line {
+  routeId: number;
   slug: string;
   shortName: string;
   longName: string;
@@ -309,17 +312,26 @@ async function fetchLines(convexUrl: string): Promise<Line[]> {
     const trips = new Map<number, Trip>([
       [
         activeDirection,
-        { stops: stopsFor(base), shape: shapeOf(activeTrip?.tripId) },
+        {
+          tripId: activeTrip?.tripId,
+          stops: stopsFor(base),
+          shape: shapeOf(activeTrip?.tripId),
+        },
       ],
       [
         otherTrip?.directionId ?? 1 - activeDirection,
-        { stops: stopsFor(other), shape: shapeOf(otherTrip?.tripId) },
+        {
+          tripId: otherTrip?.tripId,
+          stops: stopsFor(other),
+          shape: shapeOf(otherTrip?.tripId),
+        },
       ],
     ]);
     const mode = lineMode(route.routeType);
     const group = lineGroup(route.routeShortName, mode);
     const slug = lineSlug(route.routeShortName);
     return {
+      routeId: route.routeId,
       slug,
       shortName: route.routeShortName,
       longName: schedules[0]?.routeLongName || route.routeLongName,
@@ -391,7 +403,7 @@ export function buildDirections(
       if (times.length > 0) departures[row.serviceDay] = times;
     }
     if (Object.keys(departures).length === 0) continue;
-    const { stops, shape } = trips.get(id) ?? { stops: [], shape: [] };
+    const { tripId, stops, shape } = trips.get(id) ?? { stops: [], shape: [] };
     directions.push({
       id,
       from:
@@ -400,6 +412,7 @@ export function buildDirections(
       to:
         stops.at(-1)?.name ??
         cleanStopName(id === 0 ? csv.outStopName : csv.inStopName),
+      tripId,
       stops,
       shape,
       departures,
