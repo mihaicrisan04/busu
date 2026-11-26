@@ -15,12 +15,12 @@ Research-backed choices made when scaffolding the repo. Revisit if the ecosystem
 - Web (landing/admin): `ConvexProviderWithClerk` from `convex/react-clerk`.
 - Refs: https://clerk.com/docs/ios/reference/native-mobile/integrations/convex · https://docs.convex.dev/auth/clerk
 
-## Monetization: native StoreKit 2 (rail decided 2026-07-31, strategy 2026-08-01)
+## Monetization: Busu+ through RevenueCat (decided 2026-10-30, backend joins 2026-11-04)
 
-- **StoreKit 2 one-time "Pro" unlock (29.99 RON), no Polar/Stripe.** No user accounts needed — entitlements ride the Apple ID via on-device `Transaction.currentEntitlements`, restore is automatic, zero backend.
-- Sequencing: v1 ships **fully free** (non-trader DSA, unlimited favourites); Pro arrives in a later update with additive features only (widgets, cosmetics, then Live Activities + arrival alerts). Optional supporter yearly later if demand shows.
-- Polar/Stripe rejected for v1: external payments would force user accounts + web checkout for a purely in-app product. Revisit only if web checkout ever matters — the Convex components (`@convex-dev/polar`, Stripe) still exist.
-- Full decision + roadmap: BUSU-16.
+- **Busu+ subscriptions (yearly, monthly) and a lifetime purchase, sold by the stores through RevenueCat.** No Stripe/Polar: Apple and Google stay merchant of record, and web checkout would force accounts. No accounts: RevenueCat's anonymous app user id, restore through the store. Strategy, prices and the launch gift: BUSU-16.
+- **Apps:** only `PlusStore` imports the RevenueCat SDK (iOS BUSU-57, Android BUSU-59), so swapping to native StoreKit 2 / Play Billing stays a one-file change. `PlusAccess` is pure and decides lifetime / subscribed / gift / free from the store state and `Plus.giftEndsAt`.
+- **Backend (since 2026-11-04):** Convex knows who has Busu+, for monitoring and to gate server-side features (Live Activity pushes, later learned ETAs) after the gift. RevenueCat webhooks land on `POST /revenuecat/webhook` (`convex/plus/webhook.ts`, `REVENUECAT_WEBHOOK_AUTH`), every event once in `plusEvents`, current state in `plusCustomers`, daily counts in `plusDaily`. `plusAccess` (`convex/plus/access.ts`) answers from webhook state, else the gift (`PLUS.giftEndsAt` in `convex/plus/config.ts`), else a cached RevenueCat REST lookup (`REVENUECAT_SECRET_KEY`). Without the keys everyone has the gift, then free. `plus/stats:overview` is the monitoring view.
+- Superseded: the 2026-07-31 one-time StoreKit 2 "Pro" unlock with zero backend.
 
 ## iOS without Xcode
 
