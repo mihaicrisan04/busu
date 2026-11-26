@@ -7,6 +7,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopRoutes
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
+import com.mihaicrisan.busucluj.data.convex.dto.StopPass
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import dev.convex.android.ConvexClient
 import dev.convex.android.InternalError
@@ -136,6 +137,9 @@ class ConvexService(
 
     suspend fun getDaySchedules(serviceDay: String): List<PlainSchedule> =
         read("actions:getDaySchedules", mapOf("serviceDay" to serviceDay))
+
+    suspend fun getStopTimetable(stopId: Int): List<StopPass> =
+        read("actions:getStopTimetable", mapOf("stopId" to stopId.toDouble()))
 
     suspend fun getStopRoutes(stopIds: List<Int>): List<PlainStopRoutes> =
         read("actions:getStopRoutes", mapOf("stopIds" to stopIds.map(Int::toDouble)))

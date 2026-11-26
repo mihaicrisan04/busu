@@ -29,6 +29,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,6 +47,7 @@ import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.AppGateScreen
 import com.mihaicrisan.busucluj.data.AppStatus
 import com.mihaicrisan.busucluj.data.LiveStatus
+import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.design.Busu
@@ -53,6 +55,8 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.ListSectionHeader
 import com.mihaicrisan.busucluj.design.StatusStyle
+import com.mihaicrisan.busucluj.feature.map.sheet.DepartureWheelSkeleton
+import com.mihaicrisan.busucluj.feature.map.sheet.TimetableDirection
 import com.mihaicrisan.busucluj.feature.map.sheet.arrivalsSkeleton
 import com.mihaicrisan.busucluj.feature.map.sheet.stopsSkeletonSection
 import com.mihaicrisan.busucluj.feature.map.sheet.timetableSection
@@ -60,6 +64,9 @@ import com.mihaicrisan.busucluj.feature.map.sheet.transitModeOf
 import com.mihaicrisan.busucluj.feature.schedules.ScheduleRouteRow
 import com.mihaicrisan.busucluj.feature.schedules.scheduleRowsSkeleton
 import com.mihaicrisan.busucluj.feature.search.lineCardsSkeleton
+import com.mihaicrisan.busucluj.feature.search.stationRowsSkeleton
+import com.mihaicrisan.busucluj.feature.schedules.FavoriteStationRow
+import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.feature.settings.BackButton
 import com.mihaicrisan.busucluj.feature.status.AppGateView
 import com.mihaicrisan.busucluj.feature.status.AsleepStatus
@@ -70,6 +77,7 @@ import com.mihaicrisan.busucluj.feature.status.NoArrivalsStatus
 import com.mihaicrisan.busucluj.feature.status.NoDeparturesStatus
 import com.mihaicrisan.busucluj.feature.status.NoFavoritesStatus
 import com.mihaicrisan.busucluj.feature.status.NoMatchStatus
+import com.mihaicrisan.busucluj.feature.status.NoStationStatus
 import com.mihaicrisan.busucluj.feature.status.NoTimetableStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.feature.status.VinereaVerdePillLabel
@@ -82,6 +90,31 @@ private val SampleMaintenance = AppStatus.Message(
     en = "Moving the server to a new machine. Live buses are back right after.",
 )
 private val SampleRoute = LocalRoute(25, 0, "25", "Bucium – Piața Mihai Viteazu", 3, lastSyncedAt = 0)
+private val SampleDirections = listOf(
+    TimetableDirection(0, origin = "Bucium", destination = "P-ța Mihai Viteazu"),
+    TimetableDirection(1, origin = "P-ța Mihai Viteazu", destination = "Bucium"),
+)
+
+/** Today's timetable for the sample line, a bus every 12 minutes from each end. */
+private val SampleSchedule: List<PlainSchedule>
+    get() {
+        fun times(from: Int) = (from..23 * 60 step 12).map { "%02d:%02d".format(it / 60, it % 60) }
+        val day = ServiceDay.current().raw
+        return listOf(
+            PlainSchedule(
+                id = "25_$day",
+                routeShortName = SampleRoute.shortName,
+                serviceDay = day,
+                routeLongName = SampleRoute.longName,
+                serviceName = "",
+                serviceStart = "01.11.2026",
+                inStopName = "Bucium",
+                outStopName = "P-ța Mihai Viteazu",
+                inDepartures = times(from = 5 * 60),
+                outDepartures = times(from = 5 * 60 + 25),
+            ),
+        )
+    }
 
 /** Every [com.mihaicrisan.busucluj.design.StatusView] the app shows, by name. */
 private val States: List<Pair<String, @Composable (StatusStyle) -> Unit>> = listOf(
@@ -89,6 +122,7 @@ private val States: List<Pair<String, @Composable (StatusStyle) -> Unit>> = list
     "asleep" to { style -> AsleepStatus(SAMPLE_DEPARTURE, style = style) },
     "noArrivals" to { style -> NoArrivalsStatus(style = style) },
     "noMatch" to { style -> NoMatchStatus("99", style = style) },
+    "noStation" to { style -> NoStationStatus("Cipa", style = style) },
     "noFavorites" to { style -> NoFavoritesStatus(style = style) },
     "noTimetable" to { style -> NoTimetableStatus(style = style) },
     "dayOff" to { style ->
@@ -181,25 +215,24 @@ private fun LazyListScope.galleryItems() {
     labeled("stopsSkeletonSection · line sheet") { MiniList(inset = true, spacing = 0.dp) { stopsSkeletonSection() } }
     labeled("lineCardsSkeleton · Search") { MiniList(inset = true) { lineCardsSkeleton(count = 3) } }
 
-    group("Empty in context")
-    labeled("timetableSection · no timetable") {
-        val mode = transitModeOf(SampleRoute.routeType)
-        val color = Busu.colors.forLine(mode, SampleRoute.shortName)
-        MiniList {
-            timetableSection(
-                schedule = emptyList(),
-                isLoading = false,
-                directionId = 0,
-                shortName = SampleRoute.shortName,
-                mode = mode,
-                color = color,
-                day = ServiceDay.current(),
-                isFavorite = false,
-                onDayChange = {},
-                onToggleFavorite = {},
-            )
-        }
+    group("Timetable")
+    labeled("timetableSection · loading, two directions") { SampleTimetable(emptyList(), isLoading = true) }
+    labeled("DepartureWheelSkeleton · one direction (live bus)") {
+        DepartureWheelSkeleton(columns = 1, modifier = Modifier.padding(horizontal = DS.Space.l))
     }
+    labeled("timetableSection · today") { SampleTimetable(SampleSchedule, isLoading = false) }
+
+    group("Stations")
+    labeled("stationRowsSkeleton · station search") { MiniList(inset = true) { stationRowsSkeleton(count = 3) } }
+    labeled("FavoriteStationRow · loading") {
+        FavoriteStationRow(FavoriteStation(0, "P-ța Mihai Viteazu"), lines = null, onSelect = {})
+    }
+    labeled("FavoriteStationRow · nothing coming") {
+        FavoriteStationRow(FavoriteStation(0, "P-ța Mihai Viteazu"), lines = emptyList(), onSelect = {})
+    }
+
+    group("Empty in context")
+    labeled("timetableSection · no timetable") { SampleTimetable(emptyList(), isLoading = false, directions = emptyList()) }
     labeled("ScheduleRouteRow · no timetable today") {
         ScheduleRouteRow(SampleRoute, summary = null, isLoaded = true, nowMinutes = 0, onSelect = {})
     }
@@ -233,6 +266,32 @@ private fun LazyListScope.labeled(name: String, content: @Composable () -> Unit)
             )
             content()
         }
+    }
+}
+
+@Composable
+private fun SampleTimetable(
+    schedule: List<PlainSchedule>,
+    isLoading: Boolean,
+    directions: List<TimetableDirection> = SampleDirections,
+) {
+    val color = Busu.colors.forLine(transitModeOf(SampleRoute.routeType), SampleRoute.shortName)
+    var direction by remember { mutableIntStateOf(0) }
+    MiniList {
+        timetableSection(
+            schedule = schedule,
+            isLoading = isLoading,
+            directionId = direction,
+            directions = directions,
+            shortName = SampleRoute.shortName,
+            color = color,
+            day = ServiceDay.current(),
+            isFavorite = false,
+            onDayChange = {},
+            onToggleFavorite = {},
+            onSelectDirection = { direction = it },
+            onShowMap = {},
+        )
     }
 }
 

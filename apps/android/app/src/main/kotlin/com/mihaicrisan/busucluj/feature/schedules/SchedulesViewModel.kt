@@ -15,16 +15,22 @@ import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.local.toFavorite
 import com.mihaicrisan.busucluj.data.model.ServiceDay
+import com.mihaicrisan.busucluj.data.model.StationLine
+import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.search.NaturalOrder
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -37,6 +43,10 @@ data class ScheduleRow(
     val summary: RouteScheduleSummary?,
     val isLoaded: Boolean,
 )
+
+/** A starred station on the board, with its lines once they've loaded. */
+@Immutable
+data class StationRow(val station: FavoriteStation, val lines: List<StationLine>?)
 
 @Immutable
 data class SchedulesUiState(
@@ -51,11 +61,13 @@ data class SchedulesUiState(
  * Backs the schedules list: one bulk fetch of today's rows for every line
  * (replacing ~170 per-line calls). When the bulk fetch fails (offline), rows fall
  * back to the lazy per-line path, which serves the Room cache. Whatever failed
- * loads again on recovery.
+ * loads again on recovery. It also holds the starred stations' live feeds, so a
+ * lazy row scrolling in and out never opens and closes its station's subscription.
  */
 class SchedulesViewModel(
     private val repository: TransitDataRepository,
     private val favorites: FavoriteRouteDao,
+    favoriteStations: Flow<List<FavoriteStation>>,
 ) : ViewModel() {
     /** Today's summary per line short name from the bulk fetch; null until it succeeds. */
     private val daySummaries = MutableStateFlow<Map<String, RouteScheduleSummary>?>(null)
@@ -115,6 +127,24 @@ class SchedulesViewModel(
                 isLoadingRoutes = routes.isEmpty() || override.withholdsLines,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SchedulesUiState())
+
+    /** Starred stations, newest first, each subscribed for as long as the board is on screen. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val stations: StateFlow<List<StationRow>> =
+        combine(favoriteStations, DebugOverrides.state) { stations, override ->
+            if (override.forceEmpty) emptyList() else stations
+        }
+            .distinctUntilChanged()
+            .flatMapLatest { listed ->
+                if (listed.isEmpty()) {
+                    flowOf(emptyList())
+                } else {
+                    combine(listed.map { station -> repository.stationLines(station.stopId).map { StationRow(station, it) } }) {
+                        it.toList()
+                    }
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Drives the countdowns. The list order is not re-sorted on the tick. */
     val nowMinutes: StateFlow<Int> = flow {
@@ -179,8 +209,12 @@ class SchedulesViewModel(
     }
 
     companion object {
-        fun factory(repository: TransitDataRepository, favorites: FavoriteRouteDao): ViewModelProvider.Factory =
-            viewModelFactory { initializer { SchedulesViewModel(repository, favorites) } }
+        fun factory(
+            repository: TransitDataRepository,
+            favorites: FavoriteRouteDao,
+            favoriteStations: Flow<List<FavoriteStation>>,
+        ): ViewModelProvider.Factory =
+            viewModelFactory { initializer { SchedulesViewModel(repository, favorites, favoriteStations) } }
     }
 }
 

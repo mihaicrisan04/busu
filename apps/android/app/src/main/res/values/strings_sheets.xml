@@ -11,7 +11,6 @@
     <string name="sheet_sms_ticket">SMS ticket</string>
     <string name="sheet_send_to_7479">Send %1$s to 7479</string>
     <string name="sheet_24pay" translatable="false">24pay</string>
-    <string name="sheet_next_bus">Next bus</string>
     <string name="sheet_swap_direction">Swap direction</string>
     <string name="sheet_view_on_map">View on map</string>
 
@@ -30,8 +29,6 @@
     </plurals>
 
     <string name="sheet_timetable">Timetable</string>
-    <string name="sheet_the_next">The next</string>
-    <string name="sheet_leaves_at">leaves at:</string>
     <string name="sheet_service_day">Service day</string>
     <string name="sheet_day_weekday">Mon–Fri</string>
     <string name="sheet_day_saturday">Sat</string>
@@ -56,12 +53,9 @@
 
     <string name="sheet_no_buses">No buses approaching right now</string>
     <string name="sheet_estimates_note">Arrival times are estimates</string>
-    <string name="sheet_at_the_stop">at the stop</string>
-    <plurals name="sheet_stops_away">
-        <item quantity="one">%1$d stop away</item>
-        <item quantity="other">%1$d stops away</item>
-    </plurals>
     <string name="sheet_arrival_content_description">Line %1$s to %2$s, %3$s</string>
+    <string name="sheet_line_then">then %1$s</string>
+    <string name="sheet_line_scheduled_description">Line %1$s to %2$s, scheduled at %3$s</string>
     <string name="sheet_arriving_now">arriving now</string>
     <plurals name="sheet_minutes_accessibility">
         <item quantity="one">%1$d minute</item>

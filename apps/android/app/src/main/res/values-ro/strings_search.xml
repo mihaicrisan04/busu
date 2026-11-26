@@ -8,4 +8,10 @@
     <string name="line_card_content_description">Linia %1$s, %2$s</string>
     <string name="dial_pad_delete">Șterge</string>
     <string name="dial_pad_hide">Ascunde tastatura</string>
+    <string name="search_mode_lines">Linii</string>
+    <string name="search_mode_stations">Stații</string>
+    <string name="search_all_stations">Toate stațiile</string>
+    <string name="search_station_placeholder">Tastează o stație</string>
+    <string name="search_no_station">Nicio stație „%1$s”</string>
+    <string name="station_result_content_description">Stația %1$s, liniile %2$s</string>
 </resources>

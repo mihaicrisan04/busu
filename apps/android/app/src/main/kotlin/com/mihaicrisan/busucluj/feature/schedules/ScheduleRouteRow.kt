@@ -214,9 +214,8 @@ private fun DirectionPage(
             }
         }
         Spacer(Modifier.width(DS.Space.s))
-        NextDepartureCountdown(
-            next = direction.next(nowMinutes),
-            nowMinutes = nowMinutes,
+        BoardCountdown(
+            minutes = direction.next(nowMinutes)?.let { (it.minutesOfDay - nowMinutes).coerceAtLeast(0) },
             color = color,
             modifier = Modifier.alpha(minutesAlpha),
         )
@@ -259,15 +258,16 @@ private fun SkeletonPage(index: Int, modifier: Modifier = Modifier, number: @Com
     }
 }
 
-/** The countdown value + its unit, or a dash and "no more today" past the last run. */
+/**
+ * The board's big countdown: the minutes, with their unit beneath under an hour,
+ * rolling as they change; a dash and "no more today" when [minutes] is null.
+ */
 @Composable
-private fun NextDepartureCountdown(
-    next: Departure?,
-    nowMinutes: Int,
+internal fun BoardCountdown(
+    minutes: Int?,
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    val minutes = next?.let { (it.minutesOfDay - nowMinutes).coerceAtLeast(0) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy((-2).dp)) {
         RollingNumber(
@@ -339,7 +339,7 @@ private fun PageDots(count: Int, current: Int, color: Color, modifier: Modifier 
     }
 }
 
-private val CountdownValueStyle = TextStyle(
+internal val CountdownValueStyle = TextStyle(
     fontFamily = Nunito,
     fontWeight = FontWeight.ExtraBold,
     fontSize = 40.sp,

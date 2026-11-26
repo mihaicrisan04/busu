@@ -27,6 +27,6 @@ bun scripts/check-strings.ts               # RO/EN strings (also part of `mise r
 
 Read `docs/design.md` (brand contract) before UI work. Same rules as iOS (`apps/ios/AGENTS.md`), translated to Material 3:
 
-- Tonal surfaces and hairlines instead of iOS glass. Text on purple must keep contrast in dark mode (dark text on light purple, as `readableOn()` in `feature/map/sheet/RouteSheet.kt` does).
+- Tonal surfaces and hairlines instead of iOS glass. Text on purple must keep contrast in dark mode (dark text on light purple: the dark scheme's `onPrimary` is the tone's ink).
 - CTAs are flat solid fills; no gradients, glows or lit edges on buttons. No looping decorative motion. Live numbers animate when they change. Map markers glide on every data tick.
 - Nunito (rounded) for type, with the roles that opt out defined in `Theme.kt`.

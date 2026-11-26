@@ -298,9 +298,9 @@ private fun StopTimelineRow(
     }
 }
 
-/** A line serving this stop — its number in the line's colour on a soft tint. */
+/** A line serving a stop — its number in the line's colour on a soft tint; tappable with [onClick]. */
 @Composable
-private fun ConnectingRouteChip(route: ConnectingRoute, onClick: () -> Unit) {
+internal fun ConnectingRouteChip(route: ConnectingRoute, onClick: (() -> Unit)? = null) {
     val color = Busu.colors.forLine(transitModeOf(route.routeType), route.routeShortName)
     val label = stringResource(R.string.line_content_description, route.routeShortName)
     Text(
@@ -308,7 +308,7 @@ private fun ConnectingRouteChip(route: ConnectingRoute, onClick: () -> Unit) {
         modifier = Modifier
             .clearAndSetSemantics { contentDescription = label }
             .clip(CircleShape)
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .background(color.copy(alpha = 0.14f), CircleShape)
             .border(1.dp, color.copy(alpha = 0.28f), CircleShape)
             .padding(horizontal = DS.Space.s, vertical = DS.Space.xs),

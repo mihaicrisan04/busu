@@ -20,14 +20,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -45,17 +43,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -82,6 +77,9 @@ import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.local.toFavorite
+import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.prefs.FavoriteStationsStore
+import com.mihaicrisan.busucluj.design.SegmentedPills
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
@@ -94,7 +92,6 @@ import com.mihaicrisan.busucluj.design.SkeletonText
 import com.mihaicrisan.busucluj.design.labelRes
 import com.mihaicrisan.busucluj.design.lineNumberStyle
 import com.mihaicrisan.busucluj.design.litCard
-import com.mihaicrisan.busucluj.design.topFade
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
 import com.mihaicrisan.busucluj.feature.schedules.LineDetailScreen
@@ -115,17 +112,23 @@ import kotlinx.coroutines.launch
 /** The only non-digit prefixes Cluj line short names actually use. */
 private val LetterKeys = listOf("B", "M", "N", "P", "S")
 
+private enum class SearchMode { Lines, Stations }
+
 /**
  * Dial-a-line search. A keypad builds a query; matching lines update live above
  * it as tappable cards. Matching is fuzzy and order-independent — typing "31M"
  * finds "M31". Picking a line opens its detail over the list, so closing returns
- * to the query; from there [onShowMap] jumps to the live map.
+ * to the query; from there [onShowMap] jumps to the live map. A Lines | Stations
+ * switch on top swaps the keypad for a station name search, whose picks go to
+ * [onOpenStation].
  */
 @Composable
 fun SearchScreen(
     repository: TransitDataRepository,
     favorites: FavoriteRouteDao,
+    favoriteStations: FavoriteStationsStore,
     onShowMap: (LocalRoute) -> Unit,
+    onOpenStation: (PlainStop) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val routes by repository.routes.collectAsStateWithLifecycle()
@@ -137,6 +140,14 @@ fun SearchScreen(
     val haptics = LocalHapticFeedback.current
     var query by remember { mutableStateOf("") }
     var stack by remember { mutableStateOf(emptyList<LocalRoute>()) }
+    var mode by rememberSaveable { mutableStateOf(SearchMode.Lines) }
+    val allStops by repository.allStops.collectAsStateWithLifecycle()
+    val starred by favoriteStations.stations.collectAsStateWithLifecycle(emptyList())
+
+    // warms the lines per station before Stations is picked
+    LaunchedEffect(allStops.size) {
+        if (allStops.isNotEmpty()) repository.fetchStopRoutes(allStops.map { it.stopId })
+    }
 
     BackHandler(enabled = stack.isNotEmpty()) { stack = stack.dropLast(1) }
     val onSelectLine: (Int) -> Unit = { routeId ->
@@ -164,19 +175,53 @@ fun SearchScreen(
     }
 
     Box(modifier.fillMaxSize().background(Busu.colors.screen)) {
-        SearchContent(
-            query = query,
-            favoriteRoutes = favoriteRoutes,
-            matches = matches,
-            isLoadingRoutes = routes.isEmpty() || override.withholdsLines,
-            routesFailed = routesState == LoadState.FAILED,
-            onRetry = { scope.launch { repository.recover() } },
-            onSelectLine = { routeId ->
-                repository.route(routeId)?.let { Telemetry.track(AnalyticsEvent.SearchLineSelected(query, it.shortName)) }
-                onSelectLine(routeId)
-            },
-            onQueryChange = { query = it },
-        )
+        Column(Modifier.fillMaxSize()) {
+            // opaque, so rows the list stops drawing under it never show through
+            SegmentedPills(
+                options = SearchMode.entries,
+                selected = mode,
+                color = MaterialTheme.colorScheme.primary,
+                label = {
+                    stringResource(if (it == SearchMode.Lines) R.string.search_mode_lines else R.string.search_mode_stations)
+                },
+                onSelect = {
+                    if (it != mode) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    mode = it
+                },
+                modifier = Modifier
+                    .background(Busu.colors.screen)
+                    .statusBarsPadding()
+                    .padding(horizontal = DS.Space.l)
+                    .padding(top = DS.Space.s),
+            )
+            Box(Modifier.weight(1f)) {
+                when (mode) {
+                    SearchMode.Lines -> SearchContent(
+                        query = query,
+                        favoriteRoutes = favoriteRoutes,
+                        matches = matches,
+                        isLoadingRoutes = routes.isEmpty() || override.withholdsLines,
+                        routesFailed = routesState == LoadState.FAILED,
+                        onRetry = { scope.launch { repository.recover() } },
+                        onSelectLine = { routeId ->
+                            repository.route(routeId)?.let { Telemetry.track(AnalyticsEvent.SearchLineSelected(query, it.shortName)) }
+                            onSelectLine(routeId)
+                        },
+                        onQueryChange = { query = it },
+                    )
+
+                    SearchMode.Stations -> StationSearch(
+                        repository = repository,
+                        starred = if (override.forceEmpty) emptyList() else starred,
+                        onRetry = { scope.launch { repository.recover() } },
+                        onSelect = {
+                            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            onOpenStation(it)
+                        },
+                    )
+                }
+            }
+        }
         AnimatedContent(
             targetState = stack.lastOrNull(),
             transitionSpec = {
@@ -207,16 +252,6 @@ fun SearchScreen(
 
 /** Fast ease-out for the dial show/hide — it keeps up with the gesture instead of trailing it. */
 private val DialMotion = tween<Float>(DS.Motion.QuickMillis, easing = EaseOut)
-
-/** How far below the top edge results dissolve — roughly the status-bar strip. */
-
-private val QueryBarHeight = 48.dp
-
-/** Results are fully gone from the query bar's vertical middle down... */
-private val BottomFadeTail = QueryBarHeight / 2 + DS.Space.s
-
-/** ...having dissolved over this much above it. */
-private val BottomFade = 72.dp
 
 /** A downward flick this fast tucks the dial regardless of distance. */
 private const val DialFlingDpPerSecond = 500f
@@ -270,15 +305,15 @@ private fun SearchContent(
     }
 
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).topFade(Busu.colors.screen)) {
+        Box(Modifier.weight(1f)) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().bottomFade(),
+                modifier = Modifier.fillMaxSize().searchResultsFade(SearchChrome.QueryBarHeight),
                 contentPadding = PaddingValues(
                     start = DS.Space.l,
                     end = DS.Space.l,
-                    top = DS.Space.l + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
-                    bottom = BottomFadeTail + BottomFade + DS.Space.s,
+                    top = SearchChrome.ResultsTopInset,
+                    bottom = SearchChrome.resultsBottomInset(SearchChrome.QueryBarHeight),
                 ),
                 verticalArrangement = Arrangement.spacedBy(DS.Space.s),
             ) {
@@ -372,27 +407,6 @@ private fun SearchContent(
 }
 
 /**
- * Results dissolve into the query bar floating over their bottom edge. A real
- * alpha mask rather than a colour wash, so it reads the same in both themes.
- */
-private fun Modifier.bottomFade(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        val tail = BottomFadeTail.toPx()
-        val fadeEnd = size.height - tail
-        val fadeStart = fadeEnd - BottomFade.toPx()
-        drawRect(
-            brush = Brush.verticalGradient(
-                0f to Color.Black,
-                1f to Color.Transparent,
-                startY = fadeStart,
-                endY = fadeEnd,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
-    }
-
-/**
  * Tapping the bar raises a hidden dial; dragging it moves the dial like the
  * system keyboard. Translation is measured in root coordinates: the bar itself
  * moves with the shrinking layout, so a local-space delta would feed back into
@@ -438,13 +452,13 @@ private fun QueryBar(
             }
             // the bottom inset stays inside the hit area: rows faded out beneath
             // the bar must never catch a tap
-            .padding(start = DS.Space.l, end = DS.Space.l, bottom = DS.Space.s)
-            .height(QueryBarHeight),
+            .padding(start = DS.Space.l, end = DS.Space.l, bottom = SearchChrome.QueryBarInset)
+            .height(SearchChrome.QueryBarHeight),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = query.ifEmpty { stringResource(R.string.search_placeholder) },
-            fontSize = 24.sp,
+            fontSize = SearchChrome.QueryFontSize,
             fontWeight = FontWeight.SemiBold,
             color = if (query.isEmpty()) {
                 MaterialTheme.colorScheme.onSurfaceVariant

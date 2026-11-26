@@ -7,16 +7,19 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainShapePoint
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
+import com.mihaicrisan.busucluj.data.convex.dto.StopPass
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.local.SyncManager
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.data.model.Departure
 import com.mihaicrisan.busucluj.data.model.ServiceDay
+import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import dev.convex.android.WebSocketState
 import io.sentry.ITransaction
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
@@ -31,10 +34,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
@@ -54,6 +57,9 @@ private const val OFFLINE_GRACE_MS = 10_000L
 
 /** Network drops shorter than this (a wifi to cell handover) never read as offline. */
 private const val NETWORK_GRACE_MS = 2_000L
+
+/** How often a stop with no scheduled pass left today asks again. */
+private const val EMPTY_TIMETABLE_RECHECK_MS = 15 * 60_000L
 
 /**
  * Main data façade: live vehicles from a reconnecting Convex subscription,
@@ -159,19 +165,65 @@ class TransitDataRepository(
         }
     }
 
-    /** Live, ETA-ordered arrivals at a stop. Resubscribes on failure like the
-     *  vehicle stream; collect it for as long as the stop sheet is open. */
-    fun stopArrivals(stopId: Int): Flow<List<StopArrival>> =
-        convex.stopArrivals(stopId)
-            .resubscribing("stop.arrivals")
-            .combine(DebugOverrides.state) { arrivals, override ->
-                when {
-                    override.holdsArrivals -> null
-                    override.hidesArrivals -> emptyList()
-                    else -> arrivals
-                }
+    /**
+     * A station's lines, one per line+direction ([StationLine.merge]): the live
+     * arrivals, resubscribed on failure like the vehicle stream, plus the next
+     * scheduled pass of lines with no bus out, re-merged every minute so passes
+     * that went by drop out. null until loaded: live buses show as soon as they
+     * land, an empty list waits for the timetable too, so the empty state never
+     * flashes before scheduled rows. Collect it for as long as the station is on
+     * screen.
+     */
+    fun stationLines(stopId: Int): Flow<List<StationLine>?> = combine(
+        convex.stopArrivals(stopId).resubscribing("stop.arrivals").map<_, List<StopArrival>?> { it }.onStart { emit(null) },
+        stopTimetable(stopId).map<_, List<StopPass>?> { it }.onStart { emit(null) },
+        minuteTicks(),
+        DebugOverrides.state,
+    ) { live, timetable, now, override ->
+        when {
+            override.holdsArrivals || live == null || (timetable == null && live.isEmpty()) -> null
+            override.hidesArrivals -> emptyList()
+            else -> StationLine.merge(live, timetable.orEmpty(), now)
+        }
+    }.distinctUntilChanged()
+
+    /**
+     * The stop's next scheduled passes, read again once the soonest goes by, or
+     * every [EMPTY_TIMETABLE_RECHECK_MS] while none is left today. A failed read
+     * keeps the last answer (empty at first, so the sheet can settle) and retries
+     * with [Resubscribe]'s backoff.
+     */
+    private fun stopTimetable(stopId: Int): Flow<List<StopPass>> = flow {
+        val retry = Resubscribe()
+        var last = emptyList<StopPass>()
+        while (true) {
+            val passes = try {
+                convex.getStopTimetable(stopId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emit(last)
+                if (retry.failed()) report(e, "stop.timetable")
+                delay(retry.delayMs)
+                retry.waited()
+                continue
             }
-            .filterNotNull()
+            retry.received()
+            last = passes
+            emit(passes)
+            val soonest = passes.minOfOrNull { it.at }
+            delay(soonest?.let { (it - System.currentTimeMillis() + 60_000).toLong().coerceAtLeast(60_000) } ?: EMPTY_TIMETABLE_RECHECK_MS)
+        }
+    }
+
+    /** Now, then again at the start of every minute. */
+    private fun minuteTicks(): Flow<Instant> = flow {
+        while (true) {
+            val now = Instant.now()
+            emit(now)
+            delay(60_000 - now.toEpochMilli() % 60_000)
+        }
+    }
 
     /** Successful updates; a query error is reported and the stream stays open,
      *  a dropped subscription is retried with [Resubscribe]'s backoff, which only

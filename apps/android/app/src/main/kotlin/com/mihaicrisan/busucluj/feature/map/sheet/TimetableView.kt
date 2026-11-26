@@ -1,7 +1,7 @@
 package com.mihaicrisan.busucluj.feature.map.sheet
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,30 +11,34 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
@@ -43,44 +47,52 @@ import com.mihaicrisan.busucluj.data.model.Departure
 import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
+import com.mihaicrisan.busucluj.design.CircleButton
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.FavoriteStarButton
-import com.mihaicrisan.busucluj.design.LeadInSubtitle
-import com.mihaicrisan.busucluj.design.LineChip
+import com.mihaicrisan.busucluj.design.SegmentedPills
+import com.mihaicrisan.busucluj.design.SkeletonBlock
+import com.mihaicrisan.busucluj.design.SkeletonRow
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.feature.status.DayOffStatus
 import com.mihaicrisan.busucluj.feature.status.NoDeparturesStatus
 import com.mihaicrisan.busucluj.feature.status.NoTimetableStatus
 
 private val HourColumnWidth = 60.dp
+private val HourRowMinHeight = 46.dp
+private val LegendHeight = 28.dp
+private val DayTabsHeight = 40.dp
+private const val SkeletonHourRows = 6
 private const val HairlineAlpha = 0.2f
-
-/** Hour rows follow the timetable title and the sticky column legend. */
-internal const val TimetableHourRowsOffset = 2
 
 /** The pinned "Hour | Minutes" legend — it doubles as the header divider while stuck. */
 internal const val TimetableLegendKey = "timetable-columns"
 
 /**
- * The printed-timetable block: a day switcher (Mon–Fri / Sat / Sun) over a grid of
- * hour → that hour's departure minutes. The grid bleeds full width — route-tinted
- * hairlines run edge to edge — while the title and tabs keep the sheet inset. The
- * column legend sticks to the top while the rows scroll under it. On today's tab,
- * passed departures are dimmed and the next one is highlighted. The title row
- * always renders (it carries the favourite star); a line with no published
- * timetable gets a calm note in place of the tabs and grid.
+ * The line's timetable: a title row carrying the line's actions (swap, view on
+ * map, favourite), today's departure wheel for every direction, then a day
+ * switcher (Mon–Fri / Sat / Sun) over a grid of hour → that hour's departure
+ * minutes for the selected direction. The grid bleeds full width — route-tinted
+ * hairlines run edge to edge — while the title, wheel and tabs keep the sheet
+ * inset. The column legend sticks to the top while the rows scroll under it. On
+ * today's tab, passed departures are dimmed and the next one is highlighted.
+ * The title row always renders; a line with no published timetable gets a calm
+ * note in place of the wheel, tabs and grid. [directions] are the wheel's
+ * columns, in order.
  */
 internal fun LazyListScope.timetableSection(
     schedule: List<PlainSchedule>,
     isLoading: Boolean,
     directionId: Int,
+    directions: List<TimetableDirection>,
     shortName: String,
-    mode: TransitMode,
     color: Color,
     day: ServiceDay,
     isFavorite: Boolean,
     onDayChange: (ServiceDay) -> Unit,
     onToggleFavorite: () -> Unit,
+    onSelectDirection: (Int) -> Unit,
+    onShowMap: (() -> Unit)?,
 ) {
     val hasNoTimetable = schedule.isEmpty() && !isLoading
     item(key = "timetable-header") {
@@ -88,30 +100,50 @@ internal fun LazyListScope.timetableSection(
             modifier = Modifier.padding(horizontal = DS.Space.l),
             verticalArrangement = Arrangement.spacedBy(DS.Space.card),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(DS.Space.xs),
-                ) {
-                    SectionTitle(stringResource(R.string.sheet_timetable))
-                    if (!hasNoTimetable) {
-                        LeadInSubtitle {
-                            Text(stringResource(R.string.sheet_the_next))
-                            LineChip(shortName = shortName, mode = mode, color = color)
-                            Text(stringResource(R.string.sheet_leaves_at))
+            TimetableTitleRow(
+                color = color,
+                otherDirection = directions.firstOrNull { it.id != directionId }?.id,
+                isFavorite = isFavorite,
+                onSelectDirection = onSelectDirection,
+                onShowMap = onShowMap,
+                onToggleFavorite = onToggleFavorite,
+            )
+            if (!hasNoTimetable) {
+                Crossfade(schedule.isEmpty(), animationSpec = DS.Motion.fade(), label = "timetable loading") { loading ->
+                    Column(verticalArrangement = Arrangement.spacedBy(DS.Space.card)) {
+                        if (loading) {
+                            DepartureWheelSkeleton(columns = directions.size.coerceAtLeast(1))
+                            SkeletonBlock(Modifier.fillMaxWidth().height(DayTabsHeight), RoundedCornerShape(DS.Radii.pill))
+                        } else {
+                            val today = schedule.forDay(ServiceDay.current())
+                            DepartureWheel(
+                                columns = directions.map { direction ->
+                                    // side by side, each wheel shows only its own column, never
+                                    // the other direction's times under its terminals
+                                    WheelColumn(
+                                        direction = direction,
+                                        departures = today?.departures(direction.id, fallingBack = directions.size == 1)
+                                            .orEmpty(),
+                                    )
+                                },
+                                selected = directionId,
+                                color = color,
+                                onSelect = onSelectDirection,
+                            )
+                            ServiceDayTabs(day = day, color = color, onDayChange = onDayChange)
                         }
                     }
                 }
-                FavoriteStarButton(isFavorite = isFavorite, onToggle = onToggleFavorite)
-            }
-            if (schedule.isNotEmpty()) {
-                ServiceDayTabs(day = day, color = color, onDayChange = onDayChange)
             }
         }
     }
 
     if (schedule.isEmpty()) {
-        if (hasNoTimetable) item(key = "timetable-none") { NoTimetableStatus() }
+        if (hasNoTimetable) {
+            item(key = "timetable-none") { NoTimetableStatus() }
+        } else {
+            timetableSkeleton(color)
+        }
         return
     }
 
@@ -128,13 +160,15 @@ internal fun LazyListScope.timetableSection(
         return
     }
     if (departures.isEmpty()) {
-        item(key = "timetable-empty") { NoDeparturesStatus(Modifier.padding(horizontal = DS.Space.l)) }
+        item(key = "timetable-empty-$directionId") { NoDeparturesStatus(Modifier.padding(horizontal = DS.Space.l)) }
         return
     }
 
     val byHour = departures.groupBy { it.hour }.toSortedMap().toList()
-    stickyHeader(key = TimetableLegendKey) { TimetableColumnHeader(color) }
-    items(byHour, key = { (hour, _) -> "hour-$hour" }) { (hour, minutes) ->
+    val origin = directions.firstOrNull { it.id == directionId }?.origin.orEmpty()
+    stickyHeader(key = TimetableLegendKey) { TimetableColumnHeader(color, origin) }
+    // keyed by direction too, so a flip crossfades the grid instead of reshuffling it
+    items(byHour, key = { (hour, _) -> "hour-$directionId-$hour" }) { (hour, minutes) ->
         HourRow(
             hour = hour,
             minutes = minutes,
@@ -148,52 +182,90 @@ internal fun LazyListScope.timetableSection(
     stickyHeader(key = "timetable-columns-end") {}
 }
 
+/** "Timetable", then swap · view on map · favourite, each when it applies. */
 @Composable
-private fun ServiceDayTabs(day: ServiceDay, color: Color, onDayChange: (ServiceDay) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(DS.Radii.pill))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        ServiceDay.entries.forEach { entry ->
-            val selected = entry == day
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(DS.Radii.pill))
-                    .background(if (selected) color else Color.Transparent)
-                    .clickable { onDayChange(entry) }
-                    .padding(vertical = 7.dp),
-                contentAlignment = Alignment.Center,
+private fun TimetableTitleRow(
+    color: Color,
+    otherDirection: Int?,
+    isFavorite: Boolean,
+    onSelectDirection: (Int) -> Unit,
+    onShowMap: (() -> Unit)?,
+    onToggleFavorite: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DS.Space.xs)) {
+        SectionTitle(stringResource(R.string.sheet_timetable), Modifier.weight(1f))
+        if (otherDirection != null) {
+            CircleButton(
+                onClick = { onSelectDirection(otherDirection) },
+                contentDescription = stringResource(R.string.sheet_swap_direction),
+                contentColor = color,
+            ) { ActionGlyph(R.drawable.ic_sheet_swap_vertical) }
+        }
+        if (onShowMap != null) {
+            CircleButton(
+                onClick = onShowMap,
+                contentDescription = stringResource(R.string.sheet_view_on_map),
+                contentColor = color,
+            ) { ActionGlyph(R.drawable.ic_sheet_map) }
+        }
+        FavoriteStarButton(isFavorite = isFavorite, outline = color, onToggle = onToggleFavorite)
+    }
+}
+
+@Composable
+private fun ActionGlyph(iconRes: Int) {
+    Icon(painter = painterResource(iconRes), contentDescription = null, modifier = Modifier.size(20.dp))
+}
+
+/** The legend and hour rows in blocks while the timetable loads, laid out where they'll land. */
+private fun LazyListScope.timetableSkeleton(color: Color) {
+    item(key = "timetable-skeleton-legend") {
+        Box(Modifier.fillMaxWidth().height(LegendHeight).tableRow(color))
+    }
+    items(SkeletonHourRows, key = { "timetable-skeleton-$it" }) { index ->
+        SkeletonRow(index) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(HourRowMinHeight).tableRow(color),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(entry.labelRes),
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                )
+                Box(Modifier.width(HourColumnWidth), contentAlignment = Alignment.Center) {
+                    SkeletonBlock(Modifier.size(width = 26.dp, height = 16.dp), RoundedCornerShape(5.dp))
+                }
+                Row(
+                    modifier = Modifier.padding(horizontal = DS.Space.card),
+                    horizontalArrangement = Arrangement.spacedBy(DS.Space.m),
+                ) {
+                    repeat(3 + index % 4) {
+                        SkeletonBlock(Modifier.size(width = 20.dp, height = 12.dp), RoundedCornerShape(4.dp))
+                    }
+                }
             }
         }
     }
 }
 
+@Composable
+private fun ServiceDayTabs(day: ServiceDay, color: Color, onDayChange: (ServiceDay) -> Unit) {
+    SegmentedPills(
+        options = ServiceDay.entries,
+        selected = day,
+        color = color,
+        label = { stringResource(it.labelRes) },
+        onSelect = onDayChange,
+    )
+}
+
 /**
- * "Hour | Minutes" legend — the grid doesn't read as one without it. Opaque sheet
- * background so rows vanish under it while stuck.
+ * "Hour | Minutes" legend — the grid doesn't read as one without it — with where
+ * the departures leave from on the right. Opaque sheet background so rows vanish
+ * under it while stuck.
  */
 @Composable
-private fun TimetableColumnHeader(color: Color) {
+private fun TimetableColumnHeader(color: Color, origin: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(28.dp)
+            .height(LegendHeight)
             .background(Busu.colors.screen)
             .tableRow(color),
         verticalAlignment = Alignment.CenterVertically,
@@ -215,6 +287,16 @@ private fun TimetableColumnHeader(color: Color) {
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Text(
+            text = "$origin →".uppercase(),
+            modifier = Modifier.weight(1f).padding(end = DS.Space.l),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = color,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -231,7 +313,7 @@ private fun HourRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 46.dp)
+            .defaultMinSize(minHeight = HourRowMinHeight)
             .tableRow(color),
     ) {
         Text(
@@ -308,6 +390,7 @@ private fun TimetablePreview() {
     BusuTheme {
         var day by remember { mutableStateOf(ServiceDay.WEEKDAY) }
         var isFavorite by remember { mutableStateOf(false) }
+        var direction by remember { mutableIntStateOf(0) }
         val color = Busu.colors.forLine(TransitMode.TROLLEYBUS, "31")
         LazyColumn(
             modifier = Modifier.background(Busu.colors.screen).padding(vertical = DS.Space.l),
@@ -315,14 +398,16 @@ private fun TimetablePreview() {
             timetableSection(
                 schedule = previewSchedule,
                 isLoading = false,
-                directionId = 0,
+                directionId = direction,
+                directions = previewDirections,
                 shortName = "31",
-                mode = TransitMode.TROLLEYBUS,
                 color = color,
                 day = day,
                 isFavorite = isFavorite,
                 onDayChange = { day = it },
                 onToggleFavorite = { isFavorite = !isFavorite },
+                onSelectDirection = { direction = it },
+                onShowMap = {},
             )
         }
     }

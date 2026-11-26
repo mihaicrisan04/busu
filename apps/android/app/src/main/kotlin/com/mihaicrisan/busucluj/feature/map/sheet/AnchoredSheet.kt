@@ -299,7 +299,7 @@ private fun AnchoredSheetPreview() {
                     isLoading = false,
                     isFavorite = false,
                     initialDirection = 0,
-                    arrivalsFor = { previewArrivalsFlow },
+                    linesFor = { previewLinesFlow },
                     onToggleFavorite = {},
                     onClose = {},
                     onSelectConnectingRoute = {},

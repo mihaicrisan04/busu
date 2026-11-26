@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.map.cluster.ClusterItem
@@ -27,27 +28,35 @@ data class VehicleItem(val vehicle: Vehicle) : ClusterItem {
     override val lon: Double get() = vehicle.longitude
 }
 
-private val ClusterNode<VehicleItem>.coordinate: Coordinate
+/** A station as the cluster engine sees it. */
+data class StationItem(val stop: PlainStop) : ClusterItem {
+    override val id: String get() = stop.stopId.toString()
+    override val lat: Double get() = stop.stopLat
+    override val lon: Double get() = stop.stopLon
+}
+
+private val ClusterNode<*>.coordinate: Coordinate
     get() = when (this) {
         is ClusterNode.Solo -> Coordinate(item.lat, item.lon)
         is ClusterNode.Cluster -> Coordinate(lat, lon)
     }
 
 /**
- * One thing on the map: a solo bus dot or a cluster bubble. Its position is never
+ * One thing on the map: a solo dot or a cluster bubble. Its position is never
  * bound straight to the data — it is always the interpolation between where the
  * marker was and where it is going, driven by [travel]. Reading [position] inside
  * composition is what turns a data tick into a 300 ms glide.
  */
 @Stable
-class VehicleMarker internal constructor(
+class MapMarker<T : ClusterItem> internal constructor(
     val id: String,
     val isCluster: Boolean,
     spawn: Coordinate,
 ) {
-    var vehicle by mutableStateOf<Vehicle?>(null)
+    /** The lone item, for a solo marker. */
+    var item by mutableStateOf<T?>(null)
         internal set
-    var members by mutableStateOf<List<Vehicle>>(emptyList())
+    var members by mutableStateOf<List<T>>(emptyList())
         internal set
 
     private var origin by mutableStateOf(spawn)
@@ -101,23 +110,24 @@ class VehicleMarker internal constructor(
 
 /**
  * Keeps what is drawn in step with what the cluster engine emits, the way iOS's
- * `Coordinator.apply` does: markers that survive a tick move, a dot swallowed by
+ * `Coordinator.apply` does, for the buses and the stations alike: markers that
+ * survive a tick move, a dot swallowed by
  * a cluster slides into that cluster's centroid while fading, a dot breaking off
  * one is born at the bubble it left and slides out, and bubbles pop in and out.
  * Nothing is ever removed and re-added in place — that is what would make the
  * map flicker instead of flow.
  */
 @Stable
-class VehicleMarkerHost(private val scope: CoroutineScope) {
-    private val markersById = mutableStateMapOf<String, VehicleMarker>()
+class MarkerHost<T : ClusterItem>(private val scope: CoroutineScope) {
+    private val markersById = mutableStateMapOf<String, MapMarker<T>>()
 
-    /** Which marker each vehicle belonged to last tick — the spawn point for a
+    /** Which marker each item belonged to last tick — the spawn point for a
      *  dot that has just broken out of a cluster. */
-    private var ownerOfVehicle: Map<String, String> = emptyMap()
+    private var ownerOfItem: Map<String, String> = emptyMap()
 
-    val markers: List<VehicleMarker> get() = markersById.values.toList()
+    val markers: List<MapMarker<T>> get() = markersById.values.toList()
 
-    fun apply(nodes: List<ClusterNode<VehicleItem>>) {
+    fun apply(nodes: List<ClusterNode<T>>) {
         val destinations = HashMap<String, Coordinate>()
         val owners = HashMap<String, String>()
         nodes.forEach { node ->
@@ -145,10 +155,10 @@ class VehicleMarkerHost(private val scope: CoroutineScope) {
             retire(markersById.getValue(id), destinations)
         }
 
-        ownerOfVehicle = owners
+        ownerOfItem = owners
     }
 
-    private fun reuse(marker: VehicleMarker, node: ClusterNode<VehicleItem>) {
+    private fun reuse(marker: MapMarker<T>, node: ClusterNode<T>) {
         marker.bind(node)
         val wasLeaving = marker.exit != null
         marker.exit?.cancel()
@@ -160,9 +170,9 @@ class VehicleMarkerHost(private val scope: CoroutineScope) {
         scope.launch { marker.glideTo(node.coordinate) }
     }
 
-    private fun spawn(node: ClusterNode<VehicleItem>) {
+    private fun spawn(node: ClusterNode<T>) {
         val landing = node.coordinate
-        val marker = VehicleMarker(node.id, node is ClusterNode.Cluster, spawnPoint(node, landing))
+        val marker = MapMarker<T>(node.id, node is ClusterNode.Cluster, spawnPoint(node, landing))
         marker.bind(node)
         markersById[node.id] = marker
         scope.launch { marker.playEntrance() }
@@ -172,15 +182,15 @@ class VehicleMarkerHost(private val scope: CoroutineScope) {
 
     /** A solo that just left a cluster starts life where that bubble sits, so it
      *  slides out of it; everything else simply appears where it belongs. */
-    private fun spawnPoint(node: ClusterNode<VehicleItem>, landing: Coordinate): Coordinate {
+    private fun spawnPoint(node: ClusterNode<T>, landing: Coordinate): Coordinate {
         if (node !is ClusterNode.Solo) return landing
-        val previous = ownerOfVehicle[node.item.id] ?: return landing
+        val previous = ownerOfItem[node.item.id] ?: return landing
         return markersById[previous]?.takeIf { it.isCluster }?.position ?: landing
     }
 
-    private fun retire(marker: VehicleMarker, destinations: Map<String, Coordinate>) {
+    private fun retire(marker: MapMarker<T>, destinations: Map<String, Coordinate>) {
         if (marker.exit != null) return
-        val merged = marker.vehicle?.id?.let { destinations[it] }
+        val merged = marker.item?.id?.let { destinations[it] }
         if (merged != null) scope.launch { marker.glideTo(merged) }
         if (marker.isCluster) scope.launch { marker.playShrink() }
         marker.exit = scope.launch {
@@ -192,13 +202,13 @@ class VehicleMarkerHost(private val scope: CoroutineScope) {
     fun clear() {
         markersById.values.forEach { it.exit?.cancel() }
         markersById.clear()
-        ownerOfVehicle = emptyMap()
+        ownerOfItem = emptyMap()
     }
 }
 
-private fun VehicleMarker.bind(node: ClusterNode<VehicleItem>) {
+private fun <T : ClusterItem> MapMarker<T>.bind(node: ClusterNode<T>) {
     when (node) {
-        is ClusterNode.Solo -> vehicle = node.item.vehicle
-        is ClusterNode.Cluster -> members = node.members.map { it.vehicle }
+        is ClusterNode.Solo -> item = node.item
+        is ClusterNode.Cluster -> members = node.members
     }
 }

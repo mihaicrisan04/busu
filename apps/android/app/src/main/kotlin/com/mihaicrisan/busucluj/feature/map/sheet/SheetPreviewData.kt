@@ -8,6 +8,8 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainTrip
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
+import com.mihaicrisan.busucluj.data.model.StationLine
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -40,6 +42,11 @@ internal val previewStopRoutes = mapOf(
     ),
     2 to listOf(ConnectingRoute(3, "3", 11), ConnectingRoute(5, "5", 3)),
     5 to listOf(ConnectingRoute(1, "1", 0), ConnectingRoute(6, "6", 3)),
+)
+
+internal val previewDirections = listOf(
+    TimetableDirection(0, origin = "Piața Unirii", destination = "Bulevardul Muncii"),
+    TimetableDirection(1, origin = "Bulevardul Muncii", destination = "Piața Unirii"),
 )
 
 internal val previewSchedule = listOf(
@@ -98,11 +105,15 @@ internal val previewVehicle = Vehicle(
     routeType = 11,
 )
 
-internal val previewArrivalsFlow: Flow<List<StopArrival>> = flowOf(
-    listOf(
-        previewArrival("vehicle-1", 31, "31", 11, "Bulevardul Muncii", 0, 0),
-        previewArrival("vehicle-2", 25, "25", 3, "Cartier Bună Ziua", 4, 2),
-        previewArrival("vehicle-3", 1, "1", 0, "Gara Cluj-Napoca", 11, 6),
+internal val previewLinesFlow: Flow<List<StationLine>?> = flowOf(
+    StationLine.merge(
+        live = listOf(
+            previewArrival("vehicle-1", 31, "31", 11, "Bulevardul Muncii", 0, 0),
+            previewArrival("vehicle-2", 25, "25", 3, "Cartier Bună Ziua", 4, 2),
+            previewArrival("vehicle-3", 1, "1", 0, "Gara Cluj-Napoca", 11, 6),
+        ),
+        timetable = emptyList(),
+        now = Instant.now(),
     ),
 )
 

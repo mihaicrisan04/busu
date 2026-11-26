@@ -55,7 +55,7 @@ class SchedulesRecoveryTest {
     }
 
     private fun TestScope.schedules(backend: FakeBackend): SchedulesViewModel {
-        val vm = ViewModelProvider(store, SchedulesViewModel.factory(backend.repository, NoFavorites))[SchedulesViewModel::class.java]
+        val vm = ViewModelProvider(store, SchedulesViewModel.factory(backend.repository, NoFavorites, flowOf(emptyList())))[SchedulesViewModel::class.java]
         backgroundScope.launch { vm.uiState.collect {} }
         return vm
     }

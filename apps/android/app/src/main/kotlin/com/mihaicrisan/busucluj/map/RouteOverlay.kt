@@ -6,7 +6,11 @@ import android.graphics.Paint
 import android.graphics.Path
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -18,7 +22,7 @@ import com.mapbox.maps.extension.compose.style.BooleanValue
 import com.mapbox.maps.extension.compose.style.ColorValue
 import com.mapbox.maps.extension.compose.style.DoubleValue
 import com.mapbox.maps.extension.compose.style.StyleImage
-import com.mapbox.maps.extension.compose.style.Transition
+import com.mapbox.maps.extension.compose.style.layers.Filter
 import com.mapbox.maps.extension.compose.style.layers.ImageValue
 import com.mapbox.maps.extension.compose.style.layers.generated.LineCapValue
 import com.mapbox.maps.extension.compose.style.layers.generated.LineJoinValue
@@ -28,13 +32,10 @@ import com.mapbox.maps.extension.compose.style.layers.generated.SymbolLayer
 import com.mapbox.maps.extension.compose.style.layers.generated.SymbolLayerState
 import com.mapbox.maps.extension.compose.style.layers.generated.SymbolPlacementValue
 import com.mapbox.maps.extension.compose.style.sources.GeoJSONData
-import com.mapbox.maps.extension.compose.style.sources.generated.GeoJsonSourceState
 import com.mapbox.maps.extension.compose.style.sources.generated.rememberGeoJsonSourceState
+import com.mapbox.maps.extension.style.expressions.generated.Expression
 import com.mihaicrisan.busucluj.R
-import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.model.Coordinate
-import com.mihaicrisan.busucluj.design.DS
-import kotlinx.coroutines.delay
 
 /**
  * One direction's drawable polyline. `isActive` is the direction shown in the
@@ -176,19 +177,19 @@ private fun arrowImage(density: Float): StyleImage {
 private const val SELECTED_STATION_SCALE = 1.4
 
 /**
- * The city-wide stop layer — neutral badges with a white transit glyph, only
- * drawn zoomed in with no route selected. Two rasterized icons carry the whole
- * layer: there are ~900 stops and a few hundred can be on screen at once, which
- * is far too many view annotations.
- *
- * The unselected layer lets Mapbox collide badges away when they crowd, the way
- * MapKit thins low-priority pins on iOS; the focused one is a layer of its own so
- * it draws larger, on top, and is never culled.
+ * The city-wide stop layer — neutral badges with a white transit glyph, and
+ * groups of close stations as a wider badge carrying their count, only drawn
+ * zoomed in with no route selected. [markers] come from the station
+ * [MarkerHost], which glides stations into and out of their groups; their
+ * positions, fades and pops are fed into the style every frame they move, so
+ * hundreds of stops still cost a handful of style images instead of hundreds of
+ * view annotations. The engine owns density, so nothing here collides away.
+ * The focused station is a layer of its own so it draws larger and on top.
  */
 @Composable
 @MapboxMapComposable
 @OptIn(MapboxDelicateApi::class)
-internal fun StationBadges(stations: List<PlainStop>, selectedStopId: Int?, fill: Color, dark: Boolean) {
+internal fun StationBadges(markers: List<MapMarker<StationItem>>, selectedStopId: Int?, fill: Color, dark: Boolean) {
     val source = rememberGeoJsonSourceState(sourceId = "busu-stations")
     val selectedSource = rememberGeoJsonSourceState(sourceId = "busu-station-selected")
 
@@ -207,48 +208,72 @@ internal fun StationBadges(stations: List<PlainStop>, selectedStopId: Int?, fill
         )
     }
 
-    val layer = remember(badge) { stationBadgeState(badge, scale = 1.0, alwaysVisible = false) }
-    val selectedLayer = remember(badge) {
-        stationBadgeState(badge, scale = SELECTED_STATION_SCALE, alwaysVisible = true)
-    }
-
-    LaunchedEffect(stations, selectedStopId, layer, selectedLayer) {
-        if (stations.isEmpty()) {
-            layer.iconOpacity = DoubleValue(0.0)
-            selectedLayer.iconOpacity = DoubleValue(0.0)
-            // Keep the geometry until the native opacity transition finishes.
-            delay(DS.Motion.StandardMillis.toLong())
-        }
-        source.setPoints(stations.map { it.coordinate })
-        selectedSource.setPoints(stations.filter { it.stopId == selectedStopId }.map { it.coordinate })
-        if (stations.isNotEmpty()) {
-            layer.iconOpacity = DoubleValue(1.0)
-            selectedLayer.iconOpacity = DoubleValue(1.0)
+    val latestMarkers by rememberUpdatedState(markers)
+    val latestSelected by rememberUpdatedState(selectedStopId)
+    LaunchedEffect(source, selectedSource) {
+        snapshotFlow { latestMarkers.map { it.feature(latestSelected) } to latestSelected }.collect { (features, selected) ->
+            source.data = GeoJSONData(features.filterNotNull())
+            selectedSource.data = GeoJSONData(
+                latestMarkers.filter { it.item?.stop?.stopId == selected && selected != null }
+                    .map { Feature.fromGeometry(it.position.toPoint()) },
+            )
         }
     }
 
     SymbolLayer(
         sourceState = source,
         layerId = "busu-stations-layer",
-        symbolLayerState = layer,
+        symbolLayerState = remember(badge) { stationLayerState(badge, Expression.eq(Expression.get(KIND), Expression.literal(STATION))) },
     )
+    // one layer per group size on screen, each with its own rasterized count
+    val counts = markers.filter { it.isCluster }.map { it.members.size }.distinct().sorted()
+    counts.forEach { count ->
+        key(count) {
+            val group = remember(context, density, dark, fill, count) { stationGroupBadge(context, count, fill, dark, density) }
+            SymbolLayer(
+                sourceState = source,
+                layerId = "busu-station-group-$count-layer",
+                symbolLayerState = remember(group) {
+                    stationLayerState(group, Expression.eq(Expression.get(COUNT), Expression.literal(count.toLong())))
+                },
+            )
+        }
+    }
     SymbolLayer(
         sourceState = selectedSource,
         layerId = "busu-station-selected-layer",
-        symbolLayerState = selectedLayer,
+        symbolLayerState = remember(badge) {
+            SymbolLayerState().apply {
+                iconImage = ImageValue(badge)
+                iconSize = DoubleValue(SELECTED_STATION_SCALE)
+                iconAllowOverlap = BooleanValue(true)
+                iconIgnorePlacement = BooleanValue(true)
+            }
+        },
     )
 }
 
-private fun stationBadgeState(badge: StyleImage, scale: Double, alwaysVisible: Boolean) =
-    SymbolLayerState().apply {
-        iconImage = ImageValue(badge)
-        iconSize = DoubleValue(scale)
-        iconOpacity = DoubleValue(1.0)
-        iconOpacityTransition = Transition(durationMillis = DS.Motion.StandardMillis.toLong())
-        iconAllowOverlap = BooleanValue(alwaysVisible)
-        iconIgnorePlacement = BooleanValue(alwaysVisible)
-    }
+private const val KIND = "kind"
+private const val STATION = "station"
+private const val COUNT = "count"
+private const val OPACITY = "opacity"
+private const val SCALE = "scale"
 
-private fun GeoJsonSourceState.setPoints(coordinates: List<Coordinate>) {
-    data = GeoJSONData(coordinates.map { Feature.fromGeometry(it.toPoint()) })
+/** A station's or group's feature as it stands this frame; the open station draws in its own layer. */
+private fun MapMarker<StationItem>.feature(selectedStopId: Int?): Feature? {
+    if (selectedStopId != null && item?.stop?.stopId == selectedStopId) return null
+    return Feature.fromGeometry(position.toPoint()).apply {
+        if (isCluster) addNumberProperty(COUNT, members.size) else addStringProperty(KIND, STATION)
+        addNumberProperty(OPACITY, opacity)
+        addNumberProperty(SCALE, bubbleScale)
+    }
+}
+
+private fun stationLayerState(image: StyleImage, filter: Expression) = SymbolLayerState().apply {
+    this.filter = Filter(filter)
+    iconImage = ImageValue(image)
+    iconSize = DoubleValue(Expression.get(SCALE))
+    iconOpacity = DoubleValue(Expression.get(OPACITY))
+    iconAllowOverlap = BooleanValue(true)
+    iconIgnorePlacement = BooleanValue(true)
 }
