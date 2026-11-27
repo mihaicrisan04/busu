@@ -131,7 +131,8 @@ export default defineSchema({
 
   // Per-line departure timetables scraped from ctpcj.ro CSVs (Tranzy has no
   // schedule data). One row per (line, service day); departures are two
-  // independent per-terminal lists. Joined to `routes` by routeShortName.
+  // independent per-terminal lists, oriented at ingest so `in` is GTFS
+  // direction 0's terminal. Joined to `routes` by routeShortName.
   // See convex/ctp/ and ios-route-sheet-redesign.md (Track B).
   schedules: defineTable({
     routeShortName: v.string(), // join key to routes (== CTP line code)
@@ -139,10 +140,10 @@ export default defineSchema({
     routeLongName: v.string(),
     serviceName: v.string(), // "Luni-Vineri" | "Sambata" | "Duminica"
     serviceStart: v.string(), // valid-from, "DD.MM.YYYY"
-    inStopName: v.string(), // terminal A
-    outStopName: v.string(), // terminal B
-    inDepartures: v.array(v.string()), // "HH:MM" from terminal A
-    outDepartures: v.array(v.string()), // "HH:MM" from terminal B
+    inStopName: v.string(), // direction 0's terminal
+    outStopName: v.string(), // direction 1's terminal
+    inDepartures: v.array(v.string()), // "HH:MM" from direction 0's terminal
+    outDepartures: v.array(v.string()), // "HH:MM" from direction 1's terminal
     syncedAt: v.number(),
   })
     .index("by_short_name", ["routeShortName"])

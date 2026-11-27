@@ -64,8 +64,8 @@ extension Date {
 }
 
 extension PlainSchedule {
-    /// Departures for a direction. Direction→terminal column is a heuristic
-    /// (0→in, 1→out); by default falls back to the non-empty column.
+    /// Departures for a direction: the backend orients timetables so 0 is
+    /// `in` and 1 is `out`. By default falls back to the non-empty column.
     func departures(directionId: Int, fallingBack: Bool = true) -> [Departure] {
         let outbound = directionId == 1
         let primary = outbound ? outDepartures : inDepartures

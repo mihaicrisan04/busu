@@ -77,29 +77,78 @@ export function serviceTime(at: number, timeZone: string): ServiceTime {
   };
 }
 
-const normalized = (name: string) =>
+const terminalKey = (name: string) =>
   name
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
+    .replace(/^M(\s*-\s*|\s+)/i, "")
     .replace(/[^a-z0-9]/gi, "")
     .toLowerCase();
 
-// Departures from the terminal a trip starts at. CTP's in/out columns usually
-// map to GTFS direction 0/1, but not on every line, so the trip's first stop
-// decides when its name matches a terminal. `matched` says it did: only then
-// are the departures known to be this stop's.
+// Tranzy and CTP spell a terminal differently ("P-ța Gării Sud" and
+// "P-ta Garii", "VIVO" and "VIVO! Cluj-Napoca"), so names match on their
+// first letters.
+export function sameTerminal(stopName: string, terminalName: string) {
+  const [a, b] = [terminalKey(stopName), terminalKey(terminalName)];
+  const n = Math.min(a.length, b.length, 8);
+  return n > 0 && a.slice(0, n) === b.slice(0, n);
+}
+
+type Terminals = Pick<
+  Doc<"schedules">,
+  "inStopName" | "outStopName" | "inDepartures" | "outDepartures"
+>;
+
+export type TripStart = { directionId: number; name: string };
+
+// which terminal a stop is, when it is plainly one of the two
+function terminalSide(stopName: string, schedule: Terminals) {
+  const atIn = sameTerminal(stopName, schedule.inStopName);
+  const atOut = sameTerminal(stopName, schedule.outStopName);
+  if (atIn === atOut) return undefined;
+  return atIn ? "in" : "out";
+}
+
+// CTP lists a line's terminals in its own order, which can be the reverse of
+// GTFS's directions. Swaps the columns when the line's trips start at the
+// terminals the other way round, so `in` is always direction 0's terminal:
+// the apps and every other reader rely on that.
+export function orientToDirections<T extends Terminals>(
+  schedule: T,
+  tripStarts: TripStart[],
+): T {
+  let asListed = 0;
+  let reversed = 0;
+  for (const { directionId, name } of tripStarts) {
+    const side = terminalSide(name, schedule);
+    if (side === undefined) continue;
+    if ((side === "in") === (directionId === 0)) asListed++;
+    else reversed++;
+  }
+  if (reversed <= asListed) return schedule;
+  return {
+    ...schedule,
+    inStopName: schedule.outStopName,
+    outStopName: schedule.inStopName,
+    inDepartures: schedule.outDepartures,
+    outDepartures: schedule.inDepartures,
+  };
+}
+
+// Departures from the terminal a trip starts at: its direction's column, or
+// the other one when its first stop is plainly the other terminal. `matched`
+// says the first stop is a terminal: only then are the departures known to be
+// this stop's.
 export function terminalDepartures(
-  schedule: Doc<"schedules">,
+  schedule: Terminals,
   firstStopName: string,
   directionId: number,
 ): { departures: string[]; matched: boolean } {
-  const first = normalized(firstStopName);
-  const atIn = first === normalized(schedule.inStopName);
-  const atOut = first === normalized(schedule.outStopName);
-  const fromIn = atIn || (!atOut && directionId === 0);
+  const side = terminalSide(firstStopName, schedule);
+  const fromIn = (side ?? (directionId === 0 ? "in" : "out")) === "in";
   return {
     departures: fromIn ? schedule.inDepartures : schedule.outDepartures,
-    matched: atIn || atOut,
+    matched: side !== undefined,
   };
 }
 
