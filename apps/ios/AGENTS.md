@@ -20,6 +20,8 @@ bun scripts/check-permissions.ts ios   # entitlements + usage strings vs docs/co
 - `Sources/Extensions/DesignSystem.swift`, `Shared/TransitPalette.swift` (shared with the widgets): design tokens (colours, spacing, radii, type). Never hardcode a value that has a token.
 - `Sources/Views`: screens and components. `Sources/ViewModels`, `Sources/Services`, `Sources/Models`: state, Convex/location/notification services, transit models.
 - `Sources/Resources/Localizable.xcstrings`, `InfoPlist.xcstrings`: every string in RO and EN.
+- `Widgets/`: the `BusuWidgets` extension (`com.mihaicrisan.busucluj.widgets`): home and lock screen widgets and the Live Activities. It shares `Shared/` and the App Group `BUSU_APP_GROUP` with the app; the app also carries push (`aps-environment`) for Live Activity updates. Release signing for the extension: `release` skill, step 6.
+- Busu+ (BUSU-57): `Shared/Plus/` (`PlusAccess`, the gift date, `PaywallScheduler`, `PlusGate`), `Sources/Services/PlusStore.swift` (the only file that imports RevenueCat; key `BUSU_REVENUECAT_KEY` per configuration in `project.yml`), `Sources/Views/Plus/` (paywall). Debug runs from Xcode buy against `Busu.storekit`. Dev tools: Settings → Developer → Busu+ paywall.
 
 ## UI rules
 
