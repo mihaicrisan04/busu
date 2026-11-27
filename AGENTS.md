@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Busu Cluj — real-time public transport for Cluj-Napoca: live vehicles from the Tranzy API (GTFS), timetables scraped from ctpcj.ro. Native iOS (SwiftUI) and Android (Kotlin + Compose) apps on a self-hosted Convex backend, plus the busu-cluj.app landing site. Shipped: iOS on the App Store, Android on Google Play. No accounts (Clerk is deferred), and the app is free (StoreKit 2 is the monetization path when it comes).
+Busu Cluj — real-time public transport for Cluj-Napoca: live vehicles from the Tranzy API (GTFS), timetables scraped from ctpcj.ro. Native iOS (SwiftUI) and Android (Kotlin + Compose) apps on a self-hosted Convex backend, plus the busu-cluj.app landing site. Shipped: iOS on the App Store, Android on Google Play. No accounts (Clerk is deferred). The core app is free; Busu+ (widgets, the lock screen, app icons: yearly, monthly or lifetime through RevenueCat, BUSU-16) ships in 1.3.
 
 ## Start here
 
@@ -57,7 +57,7 @@ mise tasks                   # everything else; per-area commands are in each ar
 
 - **Plans-first, in Linear**: every plan, backlog item and its status is a Linear issue in team `Busu Cluj` (key `BUSU`, `linear` MCP server). `BUSU-12` anywhere in the repo means that issue. No plan files in the repo; `.claude/scratch/` is for throwaway local notes (`working-with-plans`).
 - **Branches/PRs**: trunk-based, branch named after the issue (`busu-12` in it), PRs target `main`, say `Fixes BUSU-12`, and are squash-merged; releases live on `release/x.y` branches and `vx.y.z` tags. Titles are conventional and plain: `fix(ios): favourites no longer jump when a bus arrives`. Details in `busu-cluj-conventions`.
-- **Deploys**: merging to `main` deploys the dev backend and the landing site. The prod backend only ships by a manual workflow run on Mihai's say-so. Pushing to dev from a checkout (`bun dev`, `convex dev`) is fine; nothing reaches prod outside the workflow. Flow, secrets and restore: `infra/README.md`.
+- **Deploys**: merging to `main` deploys the dev backend and the landing site, when GitHub Actions runs. The prod backend only ships on Mihai's say-so: the manual workflow run, or by hand from a checkout when Actions is down (`infra/README.md`). Pushing to dev from a checkout (`bun dev`, `convex dev`) is fine. Flow, secrets and restore: `infra/README.md`.
 - **Media is not in git.** `assets/` is a gitignored symlink to iCloud Drive "Busu Media" (`docs/media.md`), reference images included. Commit code, config, copy and docs only.
 - **bun everywhere** for JS. Stage `package.json` + `bun.lock` together. Lint is biome (`bun run lint`), typecheck via turbo (`bun run typecheck`).
 - Code style: clean and concise, minimal comments, no unnecessary abstractions, no backward-compat remnants.

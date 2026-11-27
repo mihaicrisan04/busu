@@ -13,8 +13,20 @@ Default language **Romanian – ro-RO**, plus the translation **English (United 
 | App name | `Busu Cluj` |
 | Default language | Romanian – ro-RO |
 | App or game | App |
-| Free or paid | Free (permanent; in-app purchases stay possible later) |
+| Free or paid | Free (permanent; Busu+ is in-app purchases from 1.3) |
 | Declarations | tick Developer Program Policies and US export laws |
+
+## Busu+ products (1.3)
+
+**Monetize with Play → Products.** Ids are permanent (BUSU-16). RevenueCat entitlement `plus`, offering `default`.
+
+| Product | Type | Price |
+|---|---|---|
+| `plus`, base plan `yearly` | subscription | 49.99 RON/year |
+| `plus`, base plan `monthly` | subscription | 9.99 RON/month |
+| `lifetime` | one-time product | 249.99 RON |
+
+Grace period and account hold on. Everyone has Busu+ free until 2027-03-08 (`Plus.SHIPPING_GIFT_ENDS_AT`).
 
 ## Store settings
 
@@ -127,7 +139,7 @@ Skip the 7- and 10-inch tablet, Chromebook and Android XR slots: the app is phon
 
 ### App access
 
-- **All functionality is available without any access restrictions.** No login, no paywall, no location needed (the map opens on Cluj-Napoca).
+- **All functionality is available without any access restrictions.** No login, no location needed (the map opens on Cluj-Napoca). From 1.3 the Busu+ features (widgets, the live lock screen notification, app icons) are in-app purchases, not a login, and everything is unlocked for everyone until 2027-03-08.
 
 ### Ads
 
@@ -145,7 +157,7 @@ Skip the 7- and 10-inch tablet, Chromebook and Android XR slots: the app is phon
 | Gambling (real or simulated) | No |
 | Users interact or exchange content (chat, UGC, sharing) | No |
 | Shares the user's current location with other users | No |
-| Lets users purchase digital goods | No. Ticket buttons hand off to the SMS app (7479) or the 24pay app; nothing is paid inside Busu |
+| Lets users purchase digital goods | **Yes for 1.3**: Busu+ through Play Billing. Tickets still hand off to the SMS app (7479) or the 24pay app |
 | Unrestricted internet access (web browser or search engine) | No |
 | Promotes or sells age-restricted products (alcohol, tobacco, …) | No |
 
@@ -172,7 +184,7 @@ See the dedicated section below.
 
 ### Financial features
 
-- **My app doesn't provide any financial features.** No payments, loans, banking or crypto. Tickets are bought outside the app (SMS or 24pay).
+- **My app doesn't provide any financial features.** No loans, banking or crypto. Busu+ is a Play Billing in-app purchase, which isn't a financial feature. Tickets are bought outside the app (SMS or 24pay).
 
 ### Health apps
 
@@ -182,33 +194,41 @@ See the dedicated section below.
 
 - **No**, Busu is not a news app.
 
+### Foreground service permissions (1.3)
+
+- Type **special use**, for `live/LiveWatchService.kt` (subtype in the manifest): live arrivals for a station or bus the user chose to watch, in an ongoing notification for up to 30 minutes.
+- For 1.3 the declaration and its video also cover the automatic start: opening a station starts the notification while "Lock screen" is on in Settings (on by default, BUSU-111). It ends from the notification, the bell, or after 30 minutes.
+
 ### Cards that should not appear
 
-The manifest needs none of these, so Play shouldn't ask: foreground service, full-screen intent, exact alarm (`setAndAllowWhileIdle` is inexact, no `SCHEDULE_EXACT_ALARM`), background location, photo and video permissions. If one shows up, a dependency added a permission: run `bun scripts/check-permissions.ts android` after `mise run android:build`.
+The manifest needs none of these, so Play shouldn't ask: full-screen intent, exact alarm (`setAndAllowWhileIdle` is inexact, no `SCHEDULE_EXACT_ALARM`), background location, photo and video permissions. If one shows up, a dependency added a permission: run `bun scripts/check-permissions.ts android` after `mise run android:build`.
 
-Merged manifest (debug) permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` (from a dependency), `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` (foreground only), `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, plus the app-internal `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
+Merged manifest (debug) permissions, as in `docs/compliance/permissions.json`: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` and `WAKE_LOCK` (from dependencies), `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` (foreground only), `POST_NOTIFICATIONS`, `POST_PROMOTED_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `com.android.vending.BILLING` (RevenueCat), plus the app-internal `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
 
 ## Data safety
 
 **Policy → App content → Data safety.** Questions in Play's form order. Sources: PostHog (EU) for usage stats, Sentry (EU) for crashes and performance. Both start only after the user turns on "Share anonymous usage data" (`Telemetry.kt`: PostHog `optOut = true` and no Sentry init until then) and stop when it's turned off in Settings.
 
+**For 1.3**, Busu+ adds RevenueCat (US, a processor under its DPA), which runs whatever the analytics choice (`plus/PlusStore.kt`). It gets an anonymous app user id and the Play purchase tokens to check what was bought. The tables below already include it.
+
 ### 1. Data collection and security
 
 | Question | Answer | Why |
 |---|---|---|
-| Does your app collect or share any of the required user data types? | **Yes** | usage events, search queries, crash and performance reports, a random install id |
-| Is all of the user data collected by your app encrypted in transit? | **Yes** | PostHog (`https://eu.i.posthog.com`) and Sentry (`*.ingest.de.sentry.io`) are HTTPS only |
+| Does your app collect or share any of the required user data types? | **Yes** | usage events, search queries, crash and performance reports, a random install id; from 1.3 purchase history and the RevenueCat app user id |
+| Is all of the user data collected by your app encrypted in transit? | **Yes** | PostHog (`https://eu.i.posthog.com`), Sentry (`*.ingest.de.sentry.io`) and RevenueCat are HTTPS only |
 | Which methods of account creation does your app support? | **My app does not allow users to create an account** | no accounts at all |
 | Data deletion | **OPEN QUESTION 1**, see below | |
 
 ### 2. Data types
 
-Tick only these. Every other category (Location, Personal info, Financial info, Health and fitness, Messages, Photos and videos, Audio, Files and docs, Calendar, Contacts, Web browsing) stays unticked.
+Tick only these. Every other category (Location, Personal info, Health and fitness, Messages, Photos and videos, Audio, Files and docs, Calendar, Contacts, Web browsing) stays unticked, and so does Financial info except Purchase history from 1.3.
 
 | Category | Data type | Ticked |
 |---|---|---|
 | Location | Approximate location | **no** (default, see OPEN QUESTION 2) |
 | Location | Precise location | no. Used on the device for the map dot and nearby stops, never sent |
+| Financial info | Purchase history | **yes, from 1.3** (Busu+ through RevenueCat) |
 | App activity | App interactions | **yes** |
 | App activity | In-app search history | **yes** |
 | App activity | Installed apps, Other user-generated content, Other actions | no |
@@ -225,6 +245,8 @@ Same three answers for every ticked type:
 - **Is this data processed ephemerally?** **No.** It's stored: usage stats up to 12 months, crash reports up to 90 days (privacy policy).
 - **Is this data required for your app, or can users choose whether it's collected?** **Users can choose whether this data is collected.** The onboarding toggle and Settings → "Share anonymous usage data".
 
+From 1.3, Purchase history and Device or other IDs are **Collected**, not shared (RevenueCat is a service provider), stored, and **required**: RevenueCat needs them to deliver what was bought, with or without the analytics toggle.
+
 Purposes:
 
 | Data type | Why is it collected? | Source in the code |
@@ -233,11 +255,12 @@ Purposes:
 | In-app search history | **Analytics** | `search_line_selected` and `search_no_results` carry the typed `query` (`SearchScreen.kt`) |
 | Crash logs | **App functionality**, **Analytics** | Sentry, Java and native (NDK) crashes, `Telemetry.report` errors |
 | Diagnostics | **App functionality**, **Analytics** | Sentry performance traces (`tracesSampleRate` 0.2 in release) and device/OS/app version on every event |
-| Device or other IDs | **App functionality**, **Analytics** | the random install ids: PostHog's anonymous distinct id and Sentry's installation id (`user.id` on the events). Declared even though iOS says "not collected": Google's definition includes app-scoped ids |
+| Device or other IDs | **App functionality**, **Analytics** | the random install ids: PostHog's anonymous distinct id and Sentry's installation id (`user.id` on the events), and from 1.3 RevenueCat's anonymous app user id. Declared even though iOS says "not collected": Google's definition includes app-scoped ids |
+| Purchase history (1.3) | **App functionality**, **Analytics** | RevenueCat checks Busu+ purchases; with the analytics toggle on, `paywall_shown`, `purchase_completed` and the rest reach PostHog (`AnalyticsEvent.kt`) |
 
 ### 4. Preview
 
-Check the preview matches: "No data shared with third parties", "Data is encrypted in transit", collected: App activity, App info and performance, Device or other IDs. **Save**.
+Check the preview matches: "No data shared with third parties", "Data is encrypted in transit", collected: App activity, App info and performance, Device or other IDs, and from 1.3 Financial info. **Save**.
 
 ### What the "location not collected" answer rests on
 

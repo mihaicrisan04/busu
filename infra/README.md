@@ -32,6 +32,20 @@ Why the history is capped: every write is a stored revision until the history wi
 - Environments `dev` and `production` in GitHub hold the admin key and URL; `production` also the Dokploy key. `production` only accepts runs from `main`. The dev deploy joins the tailnet with `TS_OAUTH_CLIENT_ID` / `TS_OAUTH_SECRET` (`tag:ci`).
 - From a checkout, dev also deploys by hand: `packages/backend/selfhost/env.sh dev bunx convex deploy`.
 
+### Deploying without Actions
+
+When GitHub Actions can't run (billing, an outage), do what `backend-deploy.yml` does, from a clean worktree of the commit. Prod still only on Mihai's explicit go. Needs the admin key at `~/.convex-selfhost/<env>-admin-key`, and Tailscale for dev.
+
+```bash
+git fetch origin && git checkout --detach <sha>           # prod: deployed/dev, unless Mihai names a commit
+git merge-base --is-ancestor HEAD origin/main             # only commits on main
+bun install --frozen-lockfile
+cd packages/backend && bun run typecheck && bun run test
+./selfhost/env.sh <env> bunx convex deploy --yes
+curl --fail --silent --show-error --max-time 10 https://api.busu-cluj.app/version   # dev: https://api.dev.busu-cluj.app
+git tag -f deployed/<env> HEAD && git push -f origin deployed/<env>
+```
+
 ## Secrets
 
 Nothing secret is in git. Every item is in 1Password, tagged `busu`.

@@ -1,4 +1,4 @@
-# App Store listing — Busu Cluj 1.0
+# App Store listing — Busu Cluj
 
 Source of truth for everything typed into App Store Connect. Edit here first, then paste. `bun scripts/check-listings.ts` checks the length limits (also part of `mise run check`).
 
@@ -14,9 +14,21 @@ Primary language **Romanian**, plus **English (U.S.)**. Screenshots: `ro/01–07
 | Secondary category | Travel |
 | Content rights | Contains third-party content: **yes**, and I have the rights (Tranzy open-data terms) |
 | Age rating | answer every question **No / None** → 4+ (no web browser, no user-to-user messaging, no UGC, no ads, no gambling, no medical) |
-| Price | Free, all territories |
-| DSA | non-trader |
+| Price | Free, all territories (Busu+ in-app purchases from 1.3) |
+| DSA | non-trader today; **trader** before Busu+ sells in the EU (in progress, BUSU-56) |
 | Copyright | 2026 Mihai Crișan |
+
+## Busu+ in-app purchases (1.3)
+
+Ids are permanent (BUSU-16). RevenueCat entitlement `plus`, offering `default`. Each product needs a review screenshot and has to be attached to the 1.3 version on its first submission.
+
+| Product | Type | Price |
+|---|---|---|
+| `com.mihaicrisan.busucluj.yearly` | auto-renewable, group "Busu" | 49.99 RON/year |
+| `com.mihaicrisan.busucluj.monthly` | auto-renewable, group "Busu", same level | 9.99 RON/month |
+| `com.mihaicrisan.busucluj.lifetime` | non-consumable | 249.99 RON |
+
+Everyone has Busu+ free until 2027-03-08, 00:00 Cluj (`Plus.shippingGiftEndsAt`), compiled into the build.
 
 ## Romanian (primary)
 
@@ -134,6 +146,13 @@ Tracking: **No** (no ad SDKs, no data broker sharing, no ATT prompt).
 
 Everything else **not collected**: location (stays on device, GeoIP disabled, PostHog discards IPs), contact info, identifiers (the random install id isn't a device-level ID and can't be tied to a person), purchases, user content. Sources: PostHog (EU) with `personProfiles = .never`, no replay or screen views; Sentry with `sendDefaultPii = false`, traces on.
 
+**For 1.3**, Busu+ adds two rows. RevenueCat (US, processor under its DPA) runs whatever the analytics choice and gets an anonymous app user id and the store receipts. A running Live Activity also sends that id to the Busu server (`liveActivities:start`), so Live Activity updates stop after the gift for non-buyers.
+
+| Data type | Purpose | Linked to user | Tracking |
+|---|---|---|---|
+| Purchases → Purchase History | App Functionality, Analytics | No | No |
+| Identifiers → User ID | App Functionality | No | No |
+
 ## App Review information
 
 - Sign-in required: **No**
@@ -151,6 +170,12 @@ Location: when-in-use only shows the user's position and nearby stops. The optio
 Tickets: the buttons on a line's page open the operator's official ticketing channels (SMS shortcode 7479 and the 24pay app). No payment happens in the app.
 
 Analytics: anonymous usage stats (PostHog, EU) and crash reports (Sentry), not linked to identity, no tracking. Nothing is sent until the user makes a choice with the toggle on the last onboarding page; it can be changed anytime in Settings → Privacy.
+```
+
+Add for 1.3:
+
+```
+Busu+ (in-app purchases): widgets, Lock Screen widgets, Live Activities and alternate app icons. Yearly (49.99 RON) and monthly (9.99 RON) subscriptions and a one-time Lifetime purchase (249.99 RON). Every user gets Busu+ free until March 8, 2027, a date compiled into the build and shown in the app, so during review everything is unlocked. The paywall is at Settings → Busu+, with Restore purchases and Manage subscription. The map, arrivals, timetables, favourites and search stay free.
 ```
 
 ## TestFlight test information

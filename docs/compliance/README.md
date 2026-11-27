@@ -20,5 +20,5 @@ exported from apps.tranzy.ai while logged in:
 ## `apple/` — developer account paperwork
 
 - enrollment confirmation (individual account)
-- DSA non-trader declaration confirmation (screenshot of the compliance page)
+- DSA status (screenshot of the compliance page). Busu was a non-trader through 1.2; trader status for Busu+ is in progress (phone verification pending with Apple Support, BUSU-56)
 - anything App Review sends worth keeping (rejection/resolution threads)

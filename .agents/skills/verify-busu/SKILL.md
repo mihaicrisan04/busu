@@ -73,6 +73,7 @@ There are no deep links or launch arguments on `main`: reach screens by tapping 
 | onboarding | `OnboardingView.swift` / `feature/onboarding/` | Developer → Replay onboarding |
 | status states, app gate | `AppGateView.swift` / `feature/status/` | Developer → Force live status / Force app gate; `docs/app-status.md` |
 | Friday reminder, What's New | `FridayTrigger`, `WhatsNew/` / `notifications/`, `feature/whatsnew/` | Developer → Simulate Friday departure, What's New |
+| Busu+ (paywall, gift, locked widgets and lock screen) | `Views/Plus/`, `Shared/Plus/`, `Views/Developer/PlusDevView.swift` / `plus/`, `feature/plus/`, `devtools/PlusDebug.kt` | Developer → Busu+ paywall: paywall presets (no gift, during the gift, purchasing, the thank-you screens), force access, move the gift's end; iOS also shows the paywall cadence and resets its history |
 
 States that are hard to reach live are forced from the bottom of Settings (debug builds, both apps): loading, offline, night, empty, hold loading, the state gallery. On iOS that is two sections, `Debug` (backend, Simulate Friday departure, Replay onboarding) and `Developer` (the rest, ending in Reset all).
 
@@ -97,6 +98,6 @@ Mihai has had to ask for this: do it every time.
 
 ## Not verifiable here
 
-Widgets and Live Activities (not on main), push delivery, TestFlight and store builds, real performance. Maestro smoke flows and an offline fixture backend are in PR #176: once merged, `mise run e2e:ios` and `e2e:android` become the first Drive step and this skill should say so.
+Widgets, Live Activities and the Android lock screen notification over real time (forcing Busu+ access shows their locked and unlocked states, not refresh or push), real purchases (sandbox and Play test purchases need Mihai's phone), push delivery, TestFlight and store builds, real performance. Maestro smoke flows and an offline fixture backend are in PR #176: once merged, `mise run e2e:ios` and `e2e:android` become the first Drive step and this skill should say so.
 
 Last full run: 2026-11-18 at `3468f58`, iOS only. Doctor, recreating `busu-dev`, `ios:run`, the location command, onboarding, the location prompt, the map centred on Cluj with live vehicles, Search, Settings, a debug override, Reset all and Cleanup all ran. Not run: Android, a line or stop sheet, RO, dark mode, backend, landing.

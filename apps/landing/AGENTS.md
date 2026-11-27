@@ -1,6 +1,6 @@
 # apps/landing — AGENTS.md
 
-Astro + Tailwind 4, live at busu-cluj.app (apex is the primary domain; `www` redirects). Merging to `main` deploys it (`landing-deploy.yml`, plus a rebuild twice a day so `/orar` timetables stay fresh). `mise run landing:deploy` is the manual path, only when asked.
+Astro + Tailwind 4, live at busu-cluj.app (apex is the primary domain; `www` redirects). Merging to `main` deploys it (`landing-deploy.yml`, plus a rebuild twice a day so `/orar` timetables stay fresh). `mise run landing:deploy` is the manual path, only when asked. Merge deploys and the rebuilds need GitHub Actions; while it can't run, `landing:deploy` (local, Vercel CLI) is the only path.
 
 ## Verify
 

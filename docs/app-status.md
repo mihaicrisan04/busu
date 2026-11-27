@@ -29,7 +29,7 @@ mise run app:status
 mise run app:maintenance on ["ro message"] [HH:MM | ISO 8601] [--en "en message"]
 mise run app:maintenance off
 mise run app:min-version <ios|android> <x.y.z>
-mise run landing:deploy          # makes the change live now (a merge to main also deploys it)
+mise run landing:deploy          # makes the change live now (a merge to main also deploys it, while GitHub Actions runs)
 ```
 
 `HH:MM` is the next such time in Cluj. A missing message in either language
