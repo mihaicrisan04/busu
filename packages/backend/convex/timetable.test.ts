@@ -1,10 +1,16 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
 import { describe, expect, test } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
-import { nextPass, serviceClock, terminalDepartures } from "./timetable";
+import {
+  nextPass,
+  orientToDirections,
+  sameTerminal,
+  serviceClock,
+  terminalDepartures,
+} from "./timetable";
 
 const modules = import.meta.glob("./**/*.ts");
 
@@ -51,6 +57,18 @@ describe("terminalDepartures", () => {
     });
   });
 
+  test("gives each direction of an oriented line its own terminal", () => {
+    const oriented = orientToDirections(line20, line20Starts);
+    expect(terminalDepartures(oriented, "Biserica Borhanci Est", 0)).toEqual({
+      departures: ["05:45", "06:25"],
+      matched: true,
+    });
+    expect(terminalDepartures(oriented, "Posada", 1)).toEqual({
+      departures: ["06:05", "06:45"],
+      matched: false,
+    });
+  });
+
   test("lets the first stop's name override the direction", () => {
     expect(terminalDepartures(row, "Str. Unirii", 0)).toEqual({
       departures: schedule.outDepartures,
@@ -60,6 +78,66 @@ describe("terminalDepartures", () => {
       departures: schedule.inDepartures,
       matched: true,
     });
+  });
+});
+
+// line 20 on weekdays since 02.11.2026: CTP lists Opera first, while GTFS
+// direction 0 leaves from Biserica Borhanci Est and direction 1 from Posada
+const line20 = {
+  ...schedule,
+  routeShortName: "20",
+  inStopName: "Opera",
+  outStopName: "Biserica Borhanci Est",
+  inDepartures: ["06:05", "06:45"],
+  outDepartures: ["05:45", "06:25"],
+};
+const line20Starts = [
+  { directionId: 0, name: "Biserica Borhanci Est" },
+  { directionId: 1, name: "Posada" },
+];
+
+describe("sameTerminal", () => {
+  test("matches Tranzy's and CTP's spellings of one terminal", () => {
+    expect(sameTerminal("P-ța Gării Sud", "P-ta Garii")).toBe(true);
+    expect(sameTerminal("VIVO", "VIVO! Cluj-Napoca")).toBe(true);
+    expect(
+      sameTerminal("M-Florești Cetate Plecare", "M-Floresti Cetate Pl."),
+    ).toBe(true);
+    expect(sameTerminal("Disp. Bucium", "Disp. Clabucet")).toBe(false);
+    expect(sameTerminal("Posada", "Opera")).toBe(false);
+  });
+});
+
+describe("orientToDirections", () => {
+  test("swaps the columns when direction 0 leaves from CTP's second terminal", () => {
+    expect(orientToDirections(line20, line20Starts)).toMatchObject({
+      inStopName: "Biserica Borhanci Est",
+      outStopName: "Opera",
+      inDepartures: ["05:45", "06:25"],
+      outDepartures: ["06:05", "06:45"],
+    });
+  });
+
+  test("keeps CTP's order when it already follows the directions", () => {
+    const starts = [
+      { directionId: 0, name: "Disp. Bucium" },
+      { directionId: 1, name: "Str. Unirii" },
+    ];
+    expect(orientToDirections(schedule, starts)).toBe(schedule);
+  });
+
+  test("keeps CTP's order on a tie", () => {
+    const starts = [
+      { directionId: 0, name: "Biserica Borhanci Est" },
+      { directionId: 0, name: "Opera" },
+    ];
+    expect(orientToDirections(line20, starts)).toBe(line20);
+  });
+
+  test("keeps CTP's order when no trip starts at a terminal", () => {
+    const starts = [{ directionId: 0, name: "Somewhere" }];
+    expect(orientToDirections(line20, starts)).toBe(line20);
+    expect(orientToDirections(line20, [])).toBe(line20);
   });
 });
 
@@ -177,5 +255,65 @@ describe("stopDayTimetable", () => {
         passes: [at(7, 11), at(8, 11), at(24, 1), at(24, 31)],
       },
     ]);
+  });
+});
+
+describe("updateSchedules", () => {
+  test("stores each timetable oriented to the line's directions", async () => {
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("routes", {
+        routeId: 7,
+        agencyId: 2,
+        routeShortName: "20",
+        routeLongName: "Col. Borhanci - str. Posada",
+        routeType: 3,
+      });
+      for (const [directionId, stopId, stopName] of [
+        [0, 1, "Biserica Borhanci Est"],
+        [1, 2, "Posada"],
+      ] as const) {
+        const tripId = `7_${directionId}`;
+        await ctx.db.insert("trips", {
+          routeId: 7,
+          tripId,
+          tripHeadsign: "",
+          directionId,
+          shapeId: tripId,
+        });
+        await ctx.db.insert("stops", {
+          stopId,
+          stopName,
+          stopLat: 46.75,
+          stopLon: 23.6,
+        });
+        await ctx.db.insert("stopTimes", { tripId, stopId, stopSequence: 1 });
+      }
+    });
+    await t.mutation(internal.syncHealth.begin, {
+      job: "sync-schedules",
+      startedAt: 1_000,
+    });
+
+    const { syncedAt: _, ...scraped } = line20;
+    const sync = () =>
+      t.mutation(internal.schedules.updateSchedules, {
+        schedules: [scraped],
+        kept: [],
+        runStartedAt: 1_000,
+      });
+    expect(await sync()).toMatchObject({ inserted: 1 });
+    // the next scrape brings CTP's order again: nothing to write
+    expect(await sync()).toMatchObject({ inserted: 0, updated: 0 });
+
+    const [row] = await t.query(api.queries.routeSchedule, {
+      routeShortName: "20",
+    });
+    expect(row).toMatchObject({
+      inStopName: "Biserica Borhanci Est",
+      inDepartures: ["05:45", "06:25"],
+      outStopName: "Opera",
+      outDepartures: ["06:05", "06:45"],
+    });
   });
 });

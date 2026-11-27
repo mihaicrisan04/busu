@@ -25,8 +25,8 @@ data class PlainSchedule(
     val outDepartures: List<String>,
 ) {
     /**
-     * Departures for a direction. Direction→terminal column is a heuristic
-     * (0→in, 1→out); unless [fallingBack] is off, an empty column falls back
+     * Departures for a direction: the backend orients timetables so 0 is `in`
+     * and 1 is `out`. Unless [fallingBack] is off, an empty column falls back
      * to the other one.
      */
     fun departures(directionId: Int, fallingBack: Boolean = true): List<Departure> {
