@@ -3,6 +3,7 @@
 import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
+import retiredLines from "./integrations/retired-lines";
 import routeMaps from "./integrations/route-maps";
 
 export default defineConfig({
@@ -13,6 +14,7 @@ export default defineConfig({
   integrations: [
     sitemap({ filter: (page) => !page.endsWith("/404/") }),
     routeMaps(),
+    retiredLines(),
   ],
   i18n: {
     locales: ["ro", "en"],

@@ -310,6 +310,8 @@ export const strings = {
       source:
         "Orar valabil din {date}, preluat de pe ctpcj.ro și actualizat zilnic. Busu nu e aplicația oficială CTP.",
       officialLink: "Pagina oficială a liniei {n}",
+      replaced: "Linia {n} a înlocuit liniile {lines} pe {date}.",
+      handedOver: "Din {date}, stațiile {stops} sunt pe linia {line}.",
       // search snippets: plain hyphens (typed queries never contain U+2011);
       // lib/seo.ts picks the richest variant that fits Google's widths
       seo: {
@@ -632,6 +634,8 @@ export const strings = {
       source:
         "Timetable valid from {date}, taken from ctpcj.ro and refreshed daily. Busu isn't the official CTP app.",
       officialLink: "Official line {n} page",
+      replaced: "Line {n} replaced lines {lines} on {date}.",
+      handedOver: "Since {date}, the {stops} stops are on line {line}.",
       seo: {
         title: "{mode} {n} Cluj timetable: {from} – {to}",
         titleShort: "{mode} {n} Cluj timetable",

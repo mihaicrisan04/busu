@@ -3,7 +3,8 @@ import type { Locale } from "../../i18n";
 import { APP_STORE_URL, fill, otherLocale, PLAY_STORE_URL, pagePath, t, timetablePath } from "../../i18n";
 import { lineMarkdownPath } from "../../lib/agent-docs";
 import { lineSeo } from "../../lib/seo";
-import { CITY_TIME_ZONE, type Line, lineDays, lineTerminals } from "../../lib/transit";
+import { replacedLines } from "../../lib/retired-lines";
+import { CITY_TIME_ZONE, type Line, lineDays, lineSlug, lineTerminals } from "../../lib/transit";
 import RouteMap from "./RouteMap.astro";
 import StopRail from "./StopRail.astro";
 import DepartureColumns from "./DepartureColumns.astro";
@@ -28,6 +29,14 @@ const routeDirections = line.directions.filter((d) => d.stops.length > 0);
 const modeName = tt.modes[line.mode];
 const { title, description } = lineSeo(line, locale);
 const [from, to] = lineTerminals(line);
+const replaced = replacedLines(n);
+const list = new Intl.ListFormat(locale === "ro" ? "ro-RO" : "en-GB");
+const replacedNote = replaced && fill(tt.replaced, { n, lines: list.format(replaced.lines), date: replaced.on });
+const handedOver = replaced?.handedOver;
+// "{line}" stays in the text and becomes a link to that line's page
+const [handedOverBefore, handedOverAfter] = handedOver
+  ? fill(tt.handedOver, { date: handedOver.on, stops: list.format(handedOver.stops), line: "{line}" }).split("{line}")
+  : [];
 
 const breadcrumbs = {
   "@context": "https://schema.org",
@@ -63,6 +72,19 @@ const breadcrumbs = {
       <span class="tt-num">{n}</span>
       <span class="tt-terminals">{from}&nbsp;– {to}</span>
     </h1>
+
+    {
+      replacedNote && (
+        <p class="tt-secondary tt-inset mt-1 text-sm">
+          {replacedNote}
+          {handedOver && (
+            <>
+              {` ${handedOverBefore}`}<a href={timetablePath(locale, lineSlug(handedOver.to))} class="underline">{handedOver.to}</a>{handedOverAfter}
+            </>
+          )}
+        </p>
+      )
+    }
 
     <div class="tt-seg tt-days" role="group" aria-label={tt.serviceDay}>
       {
