@@ -10,14 +10,14 @@ struct FollowLiveActivity: Widget {
         ActivityConfiguration(for: FollowAttributes.self) { context in
             if context.state.showsLocked(isStale: context.isStale) {
                 LockedActivity(title: context.attributes.lockedTitle)
-                    .widgetURL(LockedActivity.url)
+                    .widgetURL(LockedActivity.url(.lockScreen))
             } else {
                 FollowLockScreen(attributes: context.attributes, state: context.state, isStale: context.isStale)
                     .widgetURL(StationLink.url(stopId: context.attributes.stopId))
             }
         } dynamicIsland: { context in
             if context.state.showsLocked(isStale: context.isStale) {
-                return DynamicIsland.locked(title: context.attributes.lockedTitle)
+                return DynamicIsland.locked(title: context.attributes.lockedTitle, page: .lockScreen)
             }
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {

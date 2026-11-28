@@ -1,13 +1,22 @@
 import SwiftUI
 
-/// The line's timetable: a title row carrying the line's actions, today's
-/// departure wheel for every direction, then a native segmented day switcher
-/// (Mon–Fri / Sat / Sun) over an old-school printed-style grid for the selected
-/// direction — a shaded hour column on the left and that hour's minutes on the
-/// right. Not internally scrollable — it lays out inline and grows the page.
+/// The line's timetable, in the style Settings → Developer picks (Release
+/// ships `TimetableStyle.shipping`).
+///
+/// Wheels only: a title row carrying the line's actions, the native day
+/// switcher (Mon–Fri / Sat / Sun) driving a drum per direction, and an hour
+/// rail that shows the whole day and jumps the drums to any hour. The drums
+/// keep the time of day across days (`TimetableAnchor`).
+///
+/// Classic: today's departure wheel for every direction, then the day
+/// switcher over an old-school printed-style grid for the selected direction
+/// — a shaded hour column on the left and that hour's minutes on the right.
 /// Today's tab shows the full day: passed departures dimmed, the next one
-/// highlighted. The title row always renders; a line with no published
-/// timetable gets a calm note in place of the wheel, switcher and grid.
+/// highlighted.
+///
+/// Not internally scrollable — it lays out inline and grows the page. The
+/// title row always renders; a line with no published timetable gets a calm
+/// note in its place.
 struct TimetableView: View {
     let schedule: [PlainSchedule]
     let isLoading: Bool
@@ -19,6 +28,10 @@ struct TimetableView: View {
     let color: Color
     /// Owned by the sheet so the picked day survives a direction flip.
     @Binding var day: ServiceDay
+    /// Each direction's anchor minute (wheels only): where its drum rests on
+    /// any day. A missing entry follows now. Owned by the sheet; nil keeps
+    /// them here (the state gallery).
+    var anchors: Binding<[Int: Int]>?
     /// Live scroll position from the host sheet — drives the sticky column
     /// header. Nil (previews, other hosts) renders the header in place.
     var scrollMetrics: ScrollMetrics?
@@ -32,6 +45,8 @@ struct TimetableView: View {
     /// reaches into a neighbour.
     @ScaledMetric(relativeTo: .callout) private var minuteCellWidth: CGFloat = 32
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var localAnchors: [Int: Int] = [:]
+    @State private var indexCache = TimetableIndexCache()
 
     private func row(_ day: ServiceDay) -> PlainSchedule? {
         schedule.first { $0.serviceDay == day.rawValue }
@@ -46,6 +61,65 @@ struct TimetableView: View {
     }
 
     var body: some View {
+        switch TimetableStyle.current {
+        case .wheels: wheelsBody
+        case .classic: classicBody
+        }
+    }
+
+    /// Room under the rail's hour labels before the next section, as in Paper.
+    private static let wheelsBottom = DS.Space.xl
+
+    private var wheelsBody: some View {
+        VStack(alignment: .leading, spacing: DS.Space.card) {
+            titleRow
+                .padding(.horizontal)
+            if hasNoTimetable {
+                noTimetable
+            } else if !schedule.isEmpty {
+                WheelsTimetable(
+                    index: indexCache.index(for: schedule),
+                    directionId: directionId,
+                    directions: directions,
+                    shortName: shortName,
+                    color: color,
+                    day: $day,
+                    anchors: anchors ?? $localAnchors,
+                    onSelectDirection: onSelectDirection
+                )
+                .padding(.bottom, Self.wheelsBottom)
+            } else {
+                wheelsLoading
+                    .padding(.bottom, Self.wheelsBottom)
+            }
+        }
+        .animation(Skeleton.crossfade, value: schedule.isEmpty)
+    }
+
+    /// The switcher, drums and rail in blocks, laid out where they'll land.
+    private var wheelsLoading: some View {
+        VStack(spacing: DS.Space.l) {
+            SkeletonBlock(cornerRadius: 9)
+                .frame(height: 32)
+            DepartureWheelSkeleton(columns: max(directions.count, 1), rows: DayStrip.rows)
+            VStack(spacing: DS.Space.s) {
+                SkeletonBlock(cornerRadius: 4)
+                    .frame(height: 20)
+                HStack(spacing: 0) {
+                    ForEach(0 ..< 6, id: \.self) { _ in
+                        SkeletonBlock(cornerRadius: 3)
+                            .frame(width: 16, height: 10)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+            .padding(.top, DS.Space.xl - DS.Space.l)
+        }
+        .padding(.horizontal)
+        .transition(.opacity)
+    }
+
+    private var classicBody: some View {
         VStack(alignment: .leading, spacing: DS.Space.card) {
             titleRow
                 .padding(.horizontal)
@@ -314,7 +388,9 @@ struct TimetableView: View {
             .contentTransition(.numericText(value: Double(departure.minute)))
             // a hierarchical style, not opacity: the map's glass sheet draws
             // .primary vibrantly and ignores an opacity on top of it
-            .foregroundStyle(isNext ? AnyShapeStyle(.white) : isPast ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))
+            .foregroundStyle(
+                isNext ? AnyShapeStyle(.white) : isPast ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary)
+            )
             .lineLimit(1)
             .fixedSize()
             .padding(.vertical, 3)
@@ -332,4 +408,197 @@ struct TimetableView: View {
     }
 
     @ScaledMetric(relativeTo: .callout) private var minuteDigitsWidth: CGFloat = 20
+}
+
+/// The wheels-only timetable under the title row: the day switcher, a drum per
+/// direction and the hour rail, or the "doesn't run" note in their place at
+/// their height. Owns the rules for writing anchors: a flick moves its own
+/// drum's, the rail moves both, the Now chip clears them.
+private struct WheelsTimetable: View {
+    let index: TimetableIndex
+    let directionId: Int
+    let directions: [TimetableDirection]
+    let shortName: String
+    let color: Color
+    @Binding var day: ServiceDay
+    @Binding var anchors: [Int: Int]
+    let onSelectDirection: (Int) -> Void
+
+    @State private var jump = DrumJump.spring
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: DS.Space.l) {
+            Picker("Service day", selection: $day) {
+                ForEach(ServiceDay.allCases) { day in
+                    Text(day.shortLabel).tag(day)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            TimelineView(.everyMinute) { context in
+                wheels(now: context.date.minutesOfDay, today: ServiceDay.on(context.date))
+            }
+        }
+    }
+
+    private func wheels(now: Int, today: ServiceDay) -> some View {
+        let isToday = day == today
+        let isOff = !index.runs(on: day)
+        let columns = columns(now: now, today: today)
+        let selected = columns.first { $0.id == directionId } ?? columns.first
+        // the note sits centred where the drums and rail were, so Stops stay put
+        return ZStack {
+            VStack(spacing: DS.Space.xl) {
+                drums(columns, dimBefore: isToday ? now : nil, isOff: isOff)
+                rail(columns, selected: selected, isToday: isToday, now: now)
+            }
+            .padding(.horizontal)
+            .opacity(isOff ? 0 : 1)
+            .accessibilityHidden(isOff)
+            if isOff {
+                StatusView.dayOff(
+                    line: shortName,
+                    day: day,
+                    runsOn: ServiceDay.allCases.filter(index.runs)
+                ) { day = $0 }
+                    .transition(.opacity)
+            }
+        }
+        // the drums spin out first, then the note fades in where they were
+        .animation(
+            reduceMotion ? DrumMotion.crossfade : DrumMotion.ticks.delay(isOff ? 0.3 : 0),
+            value: isOff
+        )
+    }
+
+    private func drums(_ columns: [DepartureDrums.Column], dimBefore: Int?, isOff: Bool) -> some View {
+        DepartureDrums(
+            columns: columns,
+            day: day,
+            dimBefore: dimBefore,
+            isOff: isOff,
+            selected: directionId,
+            jump: jump,
+            color: color,
+            onSelect: onSelectDirection,
+            onFlick: { direction, minute in
+                var moved = anchors
+                moved[direction] = minute
+                write(moved)
+            },
+            onAdjust: { direction, minute in
+                var moved = anchors
+                moved[direction] = minute
+                write(moved, jump: .spring)
+            }
+        )
+    }
+
+    private func rail(
+        _ columns: [DepartureDrums.Column],
+        selected: DepartureDrums.Column?,
+        isToday: Bool,
+        now: Int
+    ) -> some View {
+        let thumb = selected.flatMap { column in column.resting.map { column.departures[$0].minutesOfDay } }
+        let leftNow = selected.map { $0.resting != TimetableAnchor.nextIndex(in: $0.departures, now: now) } ?? false
+        return HourRail(
+            range: index.rail,
+            ticks: selected?.departures.map(\.minutesOfDay) ?? [],
+            ticksKey: "\(day.rawValue)-\(selected?.id ?? 0)",
+            dimBefore: isToday ? now : nil,
+            thumb: thumb,
+            now: now,
+            showsNow: !isToday || leftNow,
+            color: color,
+            onScrub: { scrub(to: $0, columns: columns) },
+            onScrubEnd: { endScrub(at: $0, columns: columns) },
+            onTap: { jumpAll(to: $0, columns: columns) },
+            onNow: backToNow,
+            onStep: { step in
+                let hour = TimetableAnchor.wholeHour(from: thumb ?? now, step: step)
+                let bounds = index.rail.minutes
+                jumpAll(to: min(max(hour, bounds.lowerBound), bounds.upperBound), columns: columns)
+            }
+        )
+    }
+
+    private func columns(now: Int, today: ServiceDay) -> [DepartureDrums.Column] {
+        let fallingBack = directions.count == 1
+        return directions.map { direction in
+            let departures = index.departures(on: day, direction: direction.id, fallingBack: fallingBack)
+            let todays = index.departures(on: today, direction: direction.id, fallingBack: fallingBack)
+            let todayNext = TimetableAnchor.nextIndex(in: todays, now: now).map { todays[$0].minutesOfDay }
+            return DepartureDrums.Column(
+                direction: direction,
+                departures: departures,
+                resting: TimetableAnchor.restingIndex(
+                    in: departures,
+                    anchor: anchors[direction.id],
+                    isToday: day == today,
+                    now: now,
+                    todayNext: todayNext
+                )
+            )
+        }
+    }
+
+    /// Both drums follow the finger. Each anchor moves to its drum's resolved
+    /// departure, so the binding changes once per departure crossed, not per point.
+    private func scrub(to minute: Int, columns: [DepartureDrums.Column]) {
+        var moved = anchors
+        for column in columns {
+            if let landing = TimetableAnchor.landingIndex(in: column.departures, anchor: minute) {
+                moved[column.id] = column.departures[landing].minutesOfDay
+            }
+        }
+        write(moved, jump: .instant)
+    }
+
+    /// A drum with nothing to land on keeps the finger's time for other days.
+    private func endScrub(at minute: Int, columns: [DepartureDrums.Column]) {
+        var moved = anchors
+        for column in columns where column.departures.isEmpty {
+            moved[column.id] = minute
+        }
+        write(moved, jump: .instant)
+    }
+
+    private func jumpAll(to minute: Int, columns: [DepartureDrums.Column]) {
+        var moved = anchors
+        for column in columns {
+            moved[column.id] = minute
+        }
+        write(moved, jump: .spring)
+    }
+
+    private func backToNow() {
+        write([:], jump: .spring)
+        day = .current
+    }
+
+    private func write(_ moved: [Int: Int], jump newJump: DrumJump? = nil) {
+        if let newJump, newJump != jump {
+            jump = newJump
+        }
+        if moved != anchors {
+            anchors = moved
+        }
+    }
+}
+
+/// The parsed timetable, rebuilt only when the schedule changes. A reference
+/// held in `@State`, so reading it in `body` never invalidates anything.
+private final class TimetableIndexCache {
+    private var schedule: [PlainSchedule]?
+    private var index = TimetableIndex([])
+
+    func index(for schedule: [PlainSchedule]) -> TimetableIndex {
+        if schedule != self.schedule {
+            self.schedule = schedule
+            index = TimetableIndex(schedule)
+        }
+        return index
+    }
 }

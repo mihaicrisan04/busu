@@ -16,11 +16,6 @@ struct SemanticVersion: Comparable, CustomStringConvertible {
         (major, minor, patch) = (padded[0], padded[1], padded[2])
     }
 
-    /// The version people talk about: "2" for a major release, "1.2" otherwise, never the patch.
-    var short: String {
-        minor == 0 && patch == 0 ? "\(major)" : "\(major).\(minor)"
-    }
-
     var description: String {
         "\(major).\(minor).\(patch)"
     }

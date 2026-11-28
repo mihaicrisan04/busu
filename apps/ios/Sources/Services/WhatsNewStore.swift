@@ -1,10 +1,18 @@
 import Foundation
 import Observation
 
-/// Shows the What's New sheet once after an update (BUSU-25). A fresh install
-/// starts with this version marked seen; an update shows every release since
-/// the last one seen, merged, once the map has settled. The version is marked
-/// seen when the sheet comes up, so a kill mid-sheet doesn't bring it back.
+/// Where the sheet came from, for `whats_new_shown`.
+enum WhatsNewSource: String {
+    /// The map, after an update.
+    case update
+    /// Settings → About → What's new.
+    case settings
+}
+
+/// Shows the What's New sheet once after an update (BUSU-25, BUSU-137). A fresh
+/// install starts with this version marked seen; an update shows every release
+/// since the last one seen, merged, once the map has settled. The version is
+/// marked seen when the sheet comes up, so a kill mid-sheet doesn't bring it back.
 @MainActor @Observable
 final class WhatsNewStore {
     static let shared = WhatsNewStore()
@@ -21,15 +29,17 @@ final class WhatsNewStore {
     /// notification, so the sheet waits for the next one.
     var isDeferredThisLaunch = false
 
-    /// What the map last showed, for the dismissal event (the sheet's item is nil by then).
-    private var shown: WhatsNewContent?
+    /// The version seen before `markSeen` moved it to this one, for the next
+    /// `whats_new_shown`; nil when this one was already seen.
+    private var seenBefore: String?
 
     private init() {
         lastSeen = UserDefaults.standard.string(forKey: Self.lastSeenKey)
     }
 
     /// Run at launch, before onboarding can finish: someone onboarded before
-    /// this feature existed has seen nothing yet, a fresh install has nothing to catch up on.
+    /// this feature existed has seen nothing yet, a fresh install has nothing
+    /// to catch up on (its onboarding is the whole first run).
     func bootstrap(onboarded: Bool) {
         guard lastSeen == nil else { return }
         lastSeen = onboarded ? "0" : SemanticVersion.current.description
@@ -46,23 +56,45 @@ final class WhatsNewStore {
         WhatsNewRules.latest(in: feed, current: SemanticVersion.current, cap: tuning.itemCap)
     }
 
+    /// The copy for this reader: their Busu+ access, or the Debug override.
+    var variant: WhatsNewVariant {
+        tuning.variant ?? WhatsNewVariant(access: PlusStore.shared.access)
+    }
+
     func markSeen() {
-        lastSeen = SemanticVersion.current.description
+        let current = SemanticVersion.current.description
+        if lastSeen != current {
+            seenBefore = lastSeen
+        }
+        lastSeen = current
     }
 
     /// The map is settled with nothing on top of it: show what's pending.
     func presentPending() {
         guard presented == nil, !isDeferredThisLaunch, let content = pending else { return }
-        Telemetry.track(.whatsNewShown(from: lastSeen ?? "", to: content.version, hero: content.hero ?? "default"))
         markSeen()
-        shown = content
         presented = content
     }
 
-    func didDismiss() {
-        guard let shown else { return }
-        Telemetry.track(.whatsNewDismissed(version: shown.version))
-        self.shown = nil
+    /// The sheet is up, from the map after an update or from Settings. `from`
+    /// is the version seen before this one, or this one when it's a re-read.
+    func didShow(_ content: WhatsNewContent, source: WhatsNewSource, variant: WhatsNewVariant) {
+        Telemetry.track(.whatsNewShown(
+            from: seenBefore ?? lastSeen ?? "", to: content.version, variant: variant.event,
+            items: content.items.count, source: source
+        ))
+        seenBefore = nil
+    }
+
+    /// An item became current for the first time in this presentation.
+    func didView(_ page: WhatsNewPage, at index: Int, version: String) {
+        Telemetry.track(.whatsNewItemViewed(version: version, index: index + 1, item: page.graphic?.rawValue ?? "legacy"))
+    }
+
+    /// A presentation went away, `lastIndex` the furthest item it reached;
+    /// `finished` when "Got it" closed it.
+    func didDismiss(version: String, lastIndex: Int, finished: Bool) {
+        Telemetry.track(.whatsNewDismissed(version: version, lastIndex: lastIndex + 1, finished: finished))
     }
 
     private var tuning: WhatsNewTuning {
@@ -94,7 +126,7 @@ final class WhatsNewStore {
             let current = SemanticVersion.current
             let previous = current.previousMinor
             let release = { (version: String, items: [Item]) in
-                Release(version: version, platforms: ["ios", "android"], hero: nil, items: items)
+                Release(version: version, platforms: ["ios", "android"], items: items)
             }
             switch demo {
             case .off: return nil

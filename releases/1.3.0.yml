@@ -1,0 +1,61 @@
+version: 1.3.0
+released: null
+platforms: [ios, android]
+notes:
+  ro:
+    - "Busu+: widgeturi pe ecranul principal și pe ecranul de blocare, Live Activities și iconițe noi pentru aplicație. Ți-l dau cadou până pe 8 martie, n-ai nimic de făcut."
+    - Widgetul de stație îți arată în câte minute vin următoarele autobuze din stația ta, fără să deschizi Busu. Widgetul de orar îți arată următoarele plecări ale liniei tale.
+    - Când deschizi o stație, următoarele autobuze apar pe ecranul de blocare. Ține apăsat pe o linie ca s-o urmărești până în stație.
+    - "Stațiile au foaia lor: vezi ce autobuze vin, iar pe hartă apar autobuzele care se îndreaptă spre stație. Apasă steluța ca s-o ții în Orare."
+    - Întoarce telefonul într-o stație și vezi plecările pe un panou mare.
+    - "Orarul unei linii e nou: derulezi orele pe o roată și treci ușor de la o zi la alta."
+    - Liniile de noapte au culoarea lor, iar troleibuzele au aceeași culoare ca autobuzele.
+    - Busu te întâmpină cu o prezentare nouă la prima deschidere, iar Setările sunt reorganizate.
+    - Orarul se actualizează de fiecare dată când deschizi o linie, iar ilustrațiile din ecranele goale și de eroare se citesc mai ușor.
+  en:
+    - "Busu+: widgets on your Home Screen and Lock Screen, Live Activities and new app icons. It’s a gift from me until March 8, nothing to do."
+    - The station widget shows how many minutes until the next buses at your stop, without opening Busu. The timetable widget shows your line’s next departures.
+    - Open a station and its next buses show up on the Lock Screen. Touch and hold a line to follow it to your stop.
+    - "Stations get their own sheet: see which buses are coming, and the buses on their way show up on the map. Tap the star to keep it in Schedules."
+    - Turn your phone sideways at a station for a big departures board.
+    - "A line’s timetable is new: scroll the hours on a wheel and move easily from one day to the next."
+    - Night lines get their own color, and trolleybuses now match buses.
+    - Busu greets you with a new introduction the first time you open it, and Settings are reorganized.
+    - Timetables refresh every time you open a line, and the empty and error screens are easier to read.
+play:
+  ro: "Busu+: widgeturi pe ecranul principal, o notificare live cu următoarele autobuze din stație și iconițe noi pentru aplicație, cadou de la mine până pe 8 martie. Stațiile au foaia lor, cu autobuzele care vin spre ele pe hartă. Apasă steluța ca s-o ții în Orare. Orarul liniei e nou, iar liniile de noapte au culoarea lor."
+  en: "Busu+: Home Screen widgets, a live notification with a station’s next buses and new app icons, a gift from me until March 8. Stations get their own sheet, with the buses on their way on the map. Tap the star to keep one in Schedules. A line’s timetable is new, and night lines get their own color."
+testers:
+  ro: Spune-mi cum ți se par widgeturile și ecranul de blocare, dacă foaia stației arată bine pe telefonul tău și dacă Ce e nou se citește ușor, mai ales în română.
+  en: Tell me how the widgets and the Lock Screen feel, whether the station sheet looks right on your phone, and whether What’s New reads well, especially in Romanian.
+highlights:
+  items:
+    - icon: widget
+      graphic: homeScreen
+      tab: { ro: Busu+, en: Busu+ }
+      chip: gift
+      title: { ro: Busu+ e deja activ, en: Busu+ is already on }
+      body: { ro: "N-ai nimic de făcut, e cadou de la mine. Adaugă un widget și vezi următorul autobuz fără să deschizi Busu.", en: "Nothing to do, it’s a gift from me. Add a widget and see your next bus without opening Busu." }
+      action: addWidget
+      afterGift:
+        title: { ro: Busu+ e aici, en: Busu+ is here }
+        body: { ro: "Widgeturile și ecranul de blocare îți arată următorul autobuz fără să deschizi Busu. Harta și orarele rămân gratuite.", en: "Widgets and the Lock Screen show your next bus without opening Busu. The map and timetables stay free." }
+        action: paywall
+    - icon: notification
+      graphic: lockScreen
+      tab: { ro: Ecran de blocare, en: Lock Screen }
+      chip: inPlus
+      title: { ro: "Autobuzul tău, pe ecranul de blocare", en: "Your bus, on the Lock Screen" }
+      body: { ro: "Când deschizi o stație, următoarele autobuze apar acolo. Ține apăsat pe o linie ca s-o urmărești până în stație.", en: "Open a station and its next buses show up there. Touch and hold a line to follow it to your stop." }
+      android:
+        title: { ro: "Autobuzul tău, pe ecranul de blocare", en: "Your bus, on the lock screen" }
+        body: { ro: "Când deschizi o stație, următoarele autobuze apar acolo într-o notificare live. Ține apăsat pe o linie ca s-o urmărești până în stație.", en: "Open a station and its next buses show up there in a live notification. Touch and hold a line to follow it to your stop." }
+      afterGift:
+        title: { ro: "Autobuzul tău, pe ecranul de blocare", en: "Your bus, on the Lock Screen" }
+        body: { ro: "Face parte din Busu+. Când deschizi o stație, următoarele autobuze apar acolo. Ține apăsat pe o linie ca s-o urmărești până în stație.", en: "It’s part of Busu+. Open a station and its next buses show up there. Touch and hold a line to follow it to your stop." }
+    - icon: stop
+      graphic: station
+      tab: { ro: Stații, en: Stations }
+      title: { ro: Deschide o stație și vezi ce autobuze vin, en: "Open a station, see every bus on its way" }
+      body: { ro: "Apasă steluța ca s-o ții în Orare sau întoarce telefonul pentru un panou mare.", en: "Star it to keep it in Schedules, or turn your phone sideways for a big board." }
+      action: findStation

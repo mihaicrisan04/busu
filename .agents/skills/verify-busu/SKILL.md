@@ -58,7 +58,7 @@ Taps, typing, screenshots and recordings go through the T3 device tools (`device
 There are no deep links or launch arguments on `main`: reach screens by tapping from the map.
 
 - `agent-device open com.mihaicrisan.busucluj.dev` first; snapshots and taps need it.
-- A fresh install opens on onboarding: Skip, then `alert accept` for the location prompt. Turn off "Share anonymous usage data" on the last onboarding page so agent runs stay out of analytics.
+- A fresh install opens on onboarding: Skip, Continue on Location, then `alert accept` for the location prompt. Turn off "Share anonymous usage data" on the Usage data page so agent runs stay out of analytics, then Continue and Get started (on the Busu+ gift page while the gift runs, on Usage data after it).
 - Pressing a switch row by its ref taps the label and does not toggle it. Tap the switch itself by coordinates (`press <x> <y>` from a screenshot), then read the state back from a snapshot.
 
 | feature | iOS / Android entry | how to reach it |

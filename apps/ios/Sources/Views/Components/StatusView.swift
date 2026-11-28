@@ -171,8 +171,7 @@ extension StatusView {
     static var noFavorites: StatusView {
         StatusView(
             illustration: .noFavorites,
-            title: "No favourites yet",
-            message: "Tap the star on a line to keep it here.",
+            title: "No favorites yet",
             style: .compact
         )
     }

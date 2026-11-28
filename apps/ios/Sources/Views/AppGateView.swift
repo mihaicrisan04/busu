@@ -83,7 +83,7 @@ struct AppGateView: View {
                 ZStack {
                     Text("Try again").opacity(isChecking ? 0 : 1)
                     if isChecking {
-                        ProgressView().tint(.white)
+                        ProgressView().tint(Color.onBrandFill)
                     }
                 }
             }

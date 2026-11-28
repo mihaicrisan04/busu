@@ -9,7 +9,7 @@ struct PlusOffer: Identifiable, Equatable {
     let pricePerMonth: String?
     /// How much less a year costs than twelve months.
     let savingsPercent: Int?
-    /// A year costs about this many months.
+    /// A year costs this many months, when it's that within a twentieth of a month.
     let monthsOfMonthly: Int?
     /// A month of the yearly plan in Cluj bus tickets, "≈ 1¼".
     let ticketsPerMonth: TicketCount?
@@ -55,13 +55,15 @@ struct PlusOffer: Identifiable, Equatable {
             )
         }
         let months = NSDecimalNumber(decimal: product.price / monthly.price).doubleValue
+        let wholeMonths = months.rounded()
         let perMonth = month(ofYearly: product.price)
         return PlusOffer(
             plan: product.plan,
             price: product.displayPrice,
             pricePerMonth: product.format(perMonth),
             savingsPercent: Int((100 - months / 12 * 100).rounded()),
-            monthsOfMonthly: Int(months.rounded()),
+            // 5.4 months doesn't read "the price of 5"
+            monthsOfMonthly: abs(months - wholeMonths) <= 0.05 ? Int(wholeMonths) : nil,
             ticketsPerMonth: TicketCount(perMonth: perMonth)
         )
     }
@@ -122,7 +124,7 @@ final class PlusPaywallModel {
         trigger: PaywallTrigger,
         preset: PaywallPreset? = nil,
         openingPlan: PlusPlan = .yearly,
-        openingSlide: PlusHeroSlide = .widgets
+        openingSlide: PlusHeroSlide = .station
     ) {
         self.trigger = trigger
         self.openingPlan = openingPlan
@@ -148,10 +150,7 @@ final class PlusPaywallModel {
         case .free: return nil
         default: break
         }
-        if case let .gift(until) = store.access {
-            return until
-        }
-        return nil
+        return store.access.giftEndsAt
     }
 
     /// Something is bought, so the footer offers to manage the subscription:

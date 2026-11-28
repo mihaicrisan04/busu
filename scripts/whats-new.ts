@@ -1,7 +1,7 @@
 // Bundles every release's `highlights` into the apps' What's New feed (BUSU-25).
 // The landing content schema validates the highlights themselves.
 //   bun scripts/whats-new.ts           write the feed into both apps
-//   bun scripts/whats-new.ts --check   fail if a bundled feed is stale or an app misses an icon or hero id
+//   bun scripts/whats-new.ts --check   fail if a bundled feed is stale, an app misses an id, or a tab is too long
 import {
   existsSync,
   mkdirSync,
@@ -12,8 +12,12 @@ import {
 import { dirname } from "node:path";
 import {
   type ReleaseNotes,
+  WHATS_NEW_ACTIONS,
+  WHATS_NEW_CHIPS,
+  WHATS_NEW_GRAPHICS,
   WHATS_NEW_HEROES,
   WHATS_NEW_ICONS,
+  WHATS_NEW_TAB_MAX,
 } from "../apps/landing/src/release-notes";
 
 const OUTPUTS = [
@@ -22,19 +26,27 @@ const OUTPUTS = [
 ];
 const WHATS_NEW =
   "apps/android/app/src/main/kotlin/com/mihaicrisan/busucluj/feature/whatsnew";
+const caseLine = (id: string) => new RegExp(`^\\s*case ${id}$`, "m");
 // where each app maps an id, and how that mapping reads in its source
+// (Android maps graphics, chips and actions once it follows the 1.3 sheet)
 const ID_SOURCES = [
   {
-    file: "apps/ios/Sources/Views/WhatsNew/WhatsNewSheet.swift",
+    file: "apps/ios/Sources/Views/WhatsNew/WhatsNewGraphic.swift",
     ids: WHATS_NEW_ICONS,
     kind: "icon",
     has: (id: string) => `"${id}": "`,
   },
   {
-    file: "apps/ios/Sources/Views/WhatsNew/WhatsNewHero.swift",
-    ids: WHATS_NEW_HEROES,
-    kind: "hero",
-    has: (id: string) => new RegExp(`^\\s*case ${id}$`, "m"),
+    file: "apps/ios/Sources/Views/WhatsNew/WhatsNewGraphic.swift",
+    ids: WHATS_NEW_GRAPHICS,
+    kind: "graphic",
+    has: caseLine,
+  },
+  {
+    file: "apps/ios/Sources/Models/WhatsNew.swift",
+    ids: [...WHATS_NEW_CHIPS, ...WHATS_NEW_ACTIONS],
+    kind: "chip or action",
+    has: caseLine,
   },
   {
     file: `${WHATS_NEW}/WhatsNewIcons.kt`,
@@ -96,6 +108,17 @@ for (const { file, ids, kind, has } of ID_SOURCES) {
         ? source.includes(pattern)
         : pattern.test(source);
     if (!found) problems.push(`${file} has no ${kind} "${id}"`);
+  }
+}
+
+for (const { version, highlights } of releases) {
+  for (const item of highlights?.items ?? []) {
+    for (const [locale, tab] of Object.entries(item.tab ?? {})) {
+      if (tab.length > WHATS_NEW_TAB_MAX)
+        problems.push(
+          `releases/${version}.yml: tab "${tab}" (${locale}) is over ${WHATS_NEW_TAB_MAX} characters`,
+        );
+    }
   }
 }
 

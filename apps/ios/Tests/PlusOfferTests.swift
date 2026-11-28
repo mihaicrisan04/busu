@@ -14,4 +14,17 @@ struct PlusOfferTests {
         #expect(offer?.plan == .yearly)
         #expect(offer?.pricePerMonth == month)
     }
+
+    @Test func aYearAtFiveMonthsOfMonthlyReadsTwelveForThePriceOfFive() {
+        let offer = PlusOffer.offers(from: [product(.monthly, "9.99"), product(.yearly, "49.99")]).first
+        #expect(offer?.monthsOfMonthly == 5)
+        #expect(offer?.savingsPercent == 58)
+    }
+
+    @Test(arguments: ["54.00", "45.00"])
+    func aYearBetweenWholeMonthsHidesThePriceOfMonths(yearly: String) {
+        let offer = PlusOffer.offers(from: [product(.monthly, "9.99"), product(.yearly, yearly)]).first
+        #expect(offer?.plan == .yearly)
+        #expect(offer?.monthsOfMonthly == nil)
+    }
 }

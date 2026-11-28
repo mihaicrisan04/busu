@@ -8,15 +8,27 @@ struct WhatsNewFeed: Decodable, Equatable {
     struct Release: Decodable, Equatable {
         let version: String
         let platforms: [String]
-        /// A hero id from `WhatsNewHero`; nil or unknown draws the tuned stamp.
-        let hero: String?
         let items: [Item]
     }
 
+    /// One page of the sheet. Ids stay strings so a feed naming one this build
+    /// doesn't know still decodes; `resolved(for:)` drops what it can't draw.
     struct Item: Decodable, Hashable {
         let icon: String
         let title: Localized
         let body: Localized
+        var graphic: String?
+        var tab: Localized?
+        var chip: String?
+        var action: String?
+        var afterGift: AfterGift?
+    }
+
+    /// An item's copy once the gift is over, and its action for someone who bought nothing.
+    struct AfterGift: Decodable, Hashable {
+        let title: Localized
+        let body: Localized
+        var action: String?
     }
 
     struct Localized: Decodable, Hashable {
@@ -38,11 +50,102 @@ struct WhatsNewFeed: Decodable, Equatable {
     }()
 }
 
+/// The chip over an item's text while the gift runs. Every id in `WHATS_NEW_CHIPS`.
+enum WhatsNewChip: String {
+    /// "Free until 8 March"
+    case gift
+    /// "In Busu+, free until 8 March"
+    case inPlus
+}
+
+/// An item's secondary button. Every id in `WHATS_NEW_ACTIONS`.
+enum WhatsNewAction: String {
+    case addWidget
+    case findStation
+    case paywall
+
+    /// The analytics name.
+    var event: String {
+        switch self {
+        case .addWidget: "add_widget"
+        case .findStation: "find_station"
+        case .paywall: "paywall"
+        }
+    }
+}
+
+/// Who's reading, as far as the sheet's copy goes. Resolved when it appears.
+enum WhatsNewVariant: String, CaseIterable, Codable {
+    /// Busu+ is on as the launch gift.
+    case gift
+    /// The gift is over and nothing was bought.
+    case afterGift
+    /// A subscription or Lifetime.
+    case bought
+
+    init(access: PlusAccess, now: Date = .now) {
+        switch access {
+        case let .gift(until): self = now < until ? .gift : .afterGift
+        case .free: self = .afterGift
+        case .lifetime, .subscribed: self = .bought
+        }
+    }
+
+    /// The analytics name.
+    var event: String {
+        switch self {
+        case .gift: "gift"
+        case .afterGift: "after_gift"
+        case .bought: "bought"
+        }
+    }
+}
+
+/// One page as this reader sees it.
+struct WhatsNewPage: Hashable {
+    let icon: String
+    let graphic: WhatsNewGraphicKind?
+    let tab: String
+    let title: String
+    let body: String
+    let chip: WhatsNewChip?
+    let action: WhatsNewAction?
+
+    /// The title as the description's bold lead: "Busu+ is already on."
+    var lead: String {
+        guard let last = title.last, !".?!".contains(last) else { return title }
+        return title + "."
+    }
+}
+
+extension WhatsNewFeed.Item {
+    /// The page for `variant`. The gift's chip and copy only show during it;
+    /// after it, the `afterGift` copy, and its action for someone who bought
+    /// nothing. `canSell` false (no store in this build) swaps "See plans"
+    /// for "Add a widget".
+    func resolved(for variant: WhatsNewVariant, canSell: Bool = true) -> WhatsNewPage {
+        let late = variant == .gift ? nil : afterGift
+        var action = (variant == .afterGift ? late?.action ?? action : action).flatMap(WhatsNewAction.init(rawValue:))
+        if action == .paywall, !canSell {
+            action = .addWidget
+        }
+        let title = (late?.title ?? title).text
+        return WhatsNewPage(
+            icon: icon,
+            graphic: graphic.flatMap(WhatsNewGraphicKind.init(rawValue:)),
+            tab: tab?.text ?? title,
+            title: title,
+            body: (late?.body ?? body).text,
+            chip: variant == .gift ? chip.flatMap(WhatsNewChip.init(rawValue:)) : nil,
+            action: action
+        )
+    }
+}
+
 /// What one presentation of the sheet shows: the items of one or more releases,
-/// newest first, under the newest release's version and hero.
+/// newest first, under the newest release's version.
 struct WhatsNewContent: Identifiable, Equatable {
     let version: String
-    let hero: String?
     let items: [WhatsNewFeed.Item]
 
     var id: String {
@@ -77,7 +180,6 @@ enum WhatsNewRules {
         guard let newest = releases.first else { return nil }
         return WhatsNewContent(
             version: newest.1.version,
-            hero: newest.1.hero,
             items: Array(releases.flatMap(\.1.items).prefix(max(cap, 1)))
         )
     }

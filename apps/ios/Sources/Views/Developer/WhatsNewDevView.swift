@@ -2,11 +2,12 @@
 
     import SwiftUI
 
-    /// Settings → Developer → What's New: show the sheet, replay the update
-    /// rules, and tune every knob of the look. The same knobs ride along on the
-    /// sheet's own slider button.
+    /// Settings → Developer → What's New: show the sheet as each reader would
+    /// see it, replay the update rules, and tune the timing. The same knobs
+    /// ride along on the sheet's own slider button.
     struct WhatsNewDevView: View {
         @State private var store = WhatsNewStore.shared
+        @State private var debug = DebugWhatsNewTuning.shared
         @State private var shown: WhatsNewContent?
 
         var body: some View {
@@ -22,18 +23,23 @@
 
         private var showSection: some View {
             Section {
-                ForEach(WhatsNewStamp.allCases, id: \.self) { stamp in
+                Button {
+                    shown = sample
+                } label: {
+                    row("Show", sample.map { "\($0.items.count) items, \($0.version), as \(store.variant.rawValue)" })
+                }
+                ForEach(WhatsNewVariant.allCases, id: \.self) { variant in
                     Button {
-                        DebugWhatsNewTuning.shared.value.stamp = stamp
+                        debug.value.variant = variant
                         shown = sample
                     } label: {
-                        row("Show with the \(stamp.rawValue) stamp", sample.map { "\($0.items.count) items, \($0.version)" })
+                        row("Show as \(variant.rawValue)", nil)
                     }
                 }
             } header: {
                 Text(verbatim: "Show")
             } footer: {
-                Text(verbatim: "Shows what an update would, else the latest release, else the four-item demo. Tap the slider button on the sheet to tune it live.")
+                Text(verbatim: "Shows what an update would, else the latest release, else the four-item demo. \"Show as\" pins the copy (below, under Sheet) until you set it back to access.")
             }
         }
 
@@ -64,6 +70,12 @@
                 } label: {
                     row("Mark this version seen", "Like a fresh install: nothing shows")
                 }
+                Button {
+                    store.lastSeen = nil
+                    store.bootstrap(onboarded: false)
+                } label: {
+                    row("Replay a fresh install", "Bootstraps before onboarding: \(freshInstallShows)")
+                }
             } header: {
                 Text(verbatim: "Update rules")
             } footer: {
@@ -75,6 +87,15 @@
             store.pending ?? store.latest ?? WhatsNewFeed.demo(.four).flatMap {
                 WhatsNewRules.latest(in: $0, current: SemanticVersion.current, cap: WhatsNewTuning.current.itemCap)
             }
+        }
+
+        /// What a fresh install's bootstrap leaves pending: must be nothing.
+        private var freshInstallShows: String {
+            let seen = SemanticVersion.current
+            let pending = WhatsNewRules.unseen(
+                in: .bundled, lastSeen: seen, current: seen, cap: WhatsNewTuning.current.itemCap
+            )
+            return pending.map { "\($0.items.count) items (wrong)" } ?? "nothing (right)"
         }
 
         private func row(_ title: String, _ subtitle: String?) -> some View {
@@ -96,27 +117,26 @@
         var body: some View {
             @Bindable var debug = debug
             Section {
-                picker("Stamp", $debug.value.stamp, WhatsNewStamp.allCases)
-                picker("Tone", $debug.value.tone, StampTone.allCases)
-                picker("Version on the stamp", $debug.value.versionStyle, WhatsNewTuning.VersionStyle.allCases)
-                slider("Size", $debug.value.heroSize, 80 ... 240, step: 5, unit: "pt")
-            } header: {
-                Text(verbatim: "Hero")
-            }
-            Section {
-                picker("Icons", $debug.value.icons, WhatsNewTuning.IconStyle.allCases)
-                slider("Icon size", $debug.value.iconSize, 18 ... 48, step: 1, unit: "pt")
+                Picker(selection: $debug.value.variant) {
+                    Text(verbatim: "Busu+ access").tag(WhatsNewVariant?.none)
+                    ForEach(WhatsNewVariant.allCases, id: \.self) { Text(verbatim: $0.rawValue).tag(Optional($0)) }
+                } label: {
+                    Text(verbatim: "Copy for")
+                }
+                .pickerStyle(.menu)
+                Stepper(value: $debug.value.startItem, in: 0 ... 3) {
+                    Text(verbatim: "Opens on item \(debug.value.startItem + 1)")
+                }
                 Stepper(value: $debug.value.itemCap, in: 1 ... 6) {
                     Text(verbatim: "At most \(debug.value.itemCap) items")
                 }
                 picker("Demo content", $debug.value.demo, WhatsNewDemo.allCases)
             } header: {
-                Text(verbatim: "Rows")
+                Text(verbatim: "Sheet")
             }
             Section {
-                Toggle(isOn: $debug.value.reveal) { Text(verbatim: "Reveal on appear") }
-                    .tint(Color.brandAccent)
-                slider("Row stagger", $debug.value.stagger, 0 ... 0.2, step: 0.01, unit: "s")
+                slider("Tab fill", $debug.value.fillDuration, 0.5 ... 6, step: 0.1, unit: "s")
+                slider("Graphic beat", $debug.value.beatAt, 0 ... 6, step: 0.1, unit: "s")
                 slider("Delay after the map settles", $debug.value.showDelay, 0 ... 3, step: 0.1, unit: "s")
             } header: {
                 Text(verbatim: "Motion")

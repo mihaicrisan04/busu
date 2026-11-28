@@ -3,7 +3,7 @@ import WidgetKit
 
 extension DynamicIsland {
     /// A Live Activity that ended with Busu+: the lock alone when compact.
-    static func locked(title: String) -> DynamicIsland {
+    static func locked(title: String, page: PlusLink.Page) -> DynamicIsland {
         DynamicIsland {
             DynamicIslandExpandedRegion(.bottom) {
                 LockedBoard(title: title, message: .liveLocked, size: .activity)
@@ -15,6 +15,6 @@ extension DynamicIsland {
         } minimal: {
             SadLock().frame(width: 18, height: 18)
         }
-        .widgetURL(LockedActivity.url)
+        .widgetURL(LockedActivity.url(page))
     }
 }

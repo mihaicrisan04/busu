@@ -108,8 +108,14 @@ enum PlusLink {
     static let host = "plus"
 
     enum Page: String {
+        /// The station widget.
+        case station
+        /// The timetable widgets.
         case widgets
+        /// Following a bus on the Lock Screen.
         case lockScreen = "lockscreen"
+        /// A watched station's Live Activity.
+        case stationWatch = "live"
     }
 
     /// `trigger` says where the tap came from: `.widget` or `.liveActivity`.

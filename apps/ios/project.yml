@@ -78,6 +78,9 @@ targets:
         LSApplicationQueriesSchemes: [payby24pay]
         # following a bus or watching a station (LiveActivityController)
         NSSupportsLiveActivities: true
+        # the system grouped background, light or dark, like the first screen
+        UILaunchScreen:
+          UIColorName: LaunchBackground
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # per-configuration values, read back through AppConfig — iOS has no
@@ -114,7 +117,6 @@ targets:
         SWIFT_EMIT_LOC_STRINGS: YES
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Busu uses your location to show where you are on the map and find buses near you."
         INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription: "With Always access, Busu can notice when you leave home on Friday mornings and remind you that public transport is free that day. Location is processed on your device only."
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
         TARGETED_DEVICE_FAMILY: "1"
       configs:

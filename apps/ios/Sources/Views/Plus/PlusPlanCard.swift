@@ -171,19 +171,21 @@ struct PlusPlanCard: View {
 
     private var rows: [(symbol: String, text: Text)] {
         let check = "checkmark.circle.fill"
+        let widgets = (check, Text("Widgets and Live Activities"))
         switch offer.plan {
         case .yearly:
-            var rows = [(check, Text("Everything in Busu+"))]
+            var rows = [widgets, (check, Text("App icons"))]
             if let months = offer.monthsOfMonthly {
                 rows.append((check, Text("12 months for the price of \(months)")))
             }
             return rows
         case .monthly:
-            return [(check, Text("Everything in Busu+")), (check, Text("Switch to Yearly whenever you like"))]
+            return [widgets, (check, Text("App icons")), (check, Text("Switch to Yearly whenever you like"))]
         case .lifetime:
             return [
-                (check, Text("All of Busu+, and what I add next")),
-                ("star.fill", Text("The gold icon")),
+                widgets,
+                ("star.fill", Text("App icons, the gold one too")),
+                (check, Text("And what I add next")),
                 ("cup.and.saucer.fill", Text("Coffee in Cluj, my treat"))
             ]
         }

@@ -1,14 +1,27 @@
 import Foundation
 
 /// CTP service days — the three timetable tabs. Raw values match the scraped
-/// `schedules.serviceDay` ("lv"/"s"/"d").
-enum ServiceDay: String, CaseIterable, Identifiable {
+/// `schedules.serviceDay` ("lv"/"s"/"d"). Ordered Mon–Fri < Saturday < Sunday,
+/// the way the tabs read and the timetable's drums spin.
+enum ServiceDay: String, CaseIterable, Identifiable, Comparable {
     case weekday = "lv"
     case saturday = "s"
     case sunday = "d"
 
     var id: String {
         rawValue
+    }
+
+    static func < (lhs: ServiceDay, rhs: ServiceDay) -> Bool {
+        lhs.order < rhs.order
+    }
+
+    private var order: Int {
+        switch self {
+        case .weekday: 0
+        case .saturday: 1
+        case .sunday: 2
+        }
     }
 
     var shortLabel: String {
@@ -49,7 +62,12 @@ struct Departure: Identifiable, Hashable {
     }
 
     var text: String {
-        String(format: "%02d:%02d", hour, minute)
+        Self.clock(minutesOfDay)
+    }
+
+    /// "HH:MM" for minutes since midnight.
+    static func clock(_ minutesOfDay: Int) -> String {
+        String(format: "%02d:%02d", minutesOfDay / 60, minutesOfDay % 60)
     }
 
     /// Tolerates scrambled cached cells from an old scraper bug (e.g. "15:5200",
@@ -58,11 +76,11 @@ struct Departure: Identifiable, Hashable {
     init?(_ raw: String) {
         let parts = raw.split(separator: ":")
         guard parts.count >= 2,
-              let h = Int(parts[0]), let m = Int(parts[1].prefix(2)),
-              (0 ... 23).contains(h), (0 ... 59).contains(m)
+              let hour = Int(parts[0]), let minute = Int(parts[1].prefix(2)),
+              (0 ... 23).contains(hour), (0 ... 59).contains(minute)
         else { return nil }
-        hour = h
-        minute = m
+        self.hour = hour
+        self.minute = minute
     }
 }
 

@@ -175,7 +175,7 @@ Analytics: anonymous usage stats (PostHog, EU) and crash reports (Sentry), not l
 Add for 1.3:
 
 ```
-Busu+ (in-app purchases): widgets, Lock Screen widgets, Live Activities and alternate app icons. Yearly (49.99 RON) and monthly (9.99 RON) subscriptions and a one-time Lifetime purchase (249.99 RON). Every user gets Busu+ free until March 8, 2027, a date compiled into the build and shown in the app, so during review everything is unlocked. The paywall is at Settings → Busu+, with Restore purchases and Manage subscription. The map, arrivals, timetables, favourites and search stay free.
+Busu+ (in-app purchases): widgets, Lock Screen widgets, Live Activities and alternate app icons. Yearly (49.99 RON) and monthly (9.99 RON) subscriptions and a one-time Lifetime purchase (249.99 RON). Every user gets Busu+ free until March 8, 2027, a date compiled into the build and shown in the app, so during review everything is unlocked. The paywall is at Settings → Busu+ → See plans (while the gift runs), with Restore purchases and Manage subscription. The map, arrivals, timetables, favorites and search stay free.
 ```
 
 ## TestFlight test information

@@ -54,6 +54,25 @@ struct StateOverride: Equatable {
     }
 }
 
+/// How a line's page shows its timetable. Debug builds pick it in Settings →
+/// Developer; Release always ships `shipping`.
+enum TimetableStyle: String, CaseIterable {
+    /// Wheels driven by the day switcher, and an hour rail.
+    case wheels
+    /// Today's wheels over the day-tabbed hour/minutes grid.
+    case classic
+
+    static let shipping = TimetableStyle.wheels
+
+    @MainActor static var current: TimetableStyle {
+        #if DEBUG
+            DebugOverrides.shared.timetableStyle
+        #else
+            shipping
+        #endif
+    }
+}
+
 /// The app gate screens Settings → Developer can force.
 enum AppGateOverride: CaseIterable {
     case updateRequired
@@ -100,6 +119,11 @@ enum AppGateOverride: CaseIterable {
             didSet { defaults.set(hidesScheduleStations, forKey: Key.hidesScheduleStations) }
         }
 
+        /// Outside `value` so "Reset all" keeps it.
+        var timetableStyle: TimetableStyle {
+            didSet { defaults.set(timetableStyle.rawValue, forKey: Key.timetableStyle) }
+        }
+
         static let shippingSoloCutoff = VehicleClusterEngine().soloBelowMetersPerPoint
 
         private let defaults = UserDefaults.standard
@@ -116,6 +140,7 @@ enum AppGateOverride: CaseIterable {
             soloCutoff = defaults.object(forKey: Key.soloCutoff) as? Double ?? Self.shippingSoloCutoff
             showsMapScale = defaults.bool(forKey: Key.showsMapScale)
             hidesScheduleStations = defaults.bool(forKey: Key.hidesScheduleStations)
+            timetableStyle = defaults.string(forKey: Key.timetableStyle).flatMap(TimetableStyle.init(rawValue:)) ?? .shipping
             BrandTheme.shared.forcedTone = value.brandTone
         }
 
@@ -142,6 +167,7 @@ enum AppGateOverride: CaseIterable {
             static let soloCutoff = "debug.soloCutoff"
             static let showsMapScale = "debug.showsMapScale"
             static let hidesScheduleStations = "debug.hidesScheduleStations"
+            static let timetableStyle = "debug.timetableStyle"
         }
     }
 

@@ -11,8 +11,8 @@ import Sentry
 enum Telemetry {
     static let enabledKey = "pref.shareUsageData"
 
-    /// Unset until the user answers the toggle on the last onboarding page, so
-    /// nothing is sent before they've chosen.
+    /// Unset until the user answers the toggle on onboarding's usage data
+    /// page, so nothing is sent before they've chosen.
     static var isEnabled: Bool {
         UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? false
     }

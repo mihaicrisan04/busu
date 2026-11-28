@@ -23,9 +23,8 @@ enum PlusPaywallPresenter {
 
     /// Opens on the link's page; a locked widget's tap is counted once it's up.
     static func open(_ url: URL) {
-        let slide: PlusHeroSlide = PlusLink.page(in: url) == .lockScreen ? .lockScreen : .widgets
         let trigger = PlusLink.trigger(in: url) ?? .deepLink
-        if present(trigger, slide: slide), trigger == .widget {
+        if present(trigger, slide: PlusHeroSlide(page: PlusLink.page(in: url))), trigger == .widget {
             Telemetry.track(.lockedWidgetTapped)
         }
     }
@@ -37,7 +36,7 @@ enum PlusPaywallPresenter {
         _ trigger: PaywallTrigger,
         preset: PaywallPreset? = nil,
         plan: PlusPlan = .yearly,
-        slide: PlusHeroSlide = .widgets
+        slide: PlusHeroSlide = .station
     ) -> Bool {
         guard isAvailable, let top = topViewController, !(top is PaywallHostingController) else { return false }
         let model = PlusPaywallModel(trigger: trigger, preset: preset, openingPlan: plan, openingSlide: slide)
