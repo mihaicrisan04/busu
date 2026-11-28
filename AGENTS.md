@@ -12,7 +12,7 @@ Every area has its own `AGENTS.md` with its rules, commands and verify loop. **B
 | `apps/android` | Kotlin + Compose + Mapbox, pure Gradle (versions in `gradle/libs.versions.toml`) | `apps/android/AGENTS.md` |
 | `packages/backend` | Convex functions, schema, sync from Tranzy and ctpcj.ro | `packages/backend/AGENTS.md` |
 | `packages/history` | ETA history store: pulls runs and errors from prod into DuckDB on mihais-box, Parquet to R2 | `packages/history/AGENTS.md` |
-| `apps/landing` | Astro + Tailwind 4, busu-cluj.app (timetables at `/orar`, `status.json`) | `apps/landing/AGENTS.md` |
+| `apps/landing` | Astro + Tailwind 4, busu-cluj.app on a Cloudflare Worker (timetables at `/orar`, `status.json`) | `apps/landing/AGENTS.md` |
 | `apps/composer` | Playwright WebKit image composer: store shots, social posts and emails | `apps/composer/AGENTS.md` |
 | `infra` | Self-hosted Convex: prod on the vps (Dokploy), dev on mihais-box (tailnet only); deploy flow, restore; rules for `.github/workflows` too | `infra/AGENTS.md` |
 | `docs` | Canonical, tool-neutral docs: `design.md` (brand contract), `copy.md` (RO/EN voice), `media.md`, `app-status.md`, `app-store/`, `play-store/`, `compliance/` | — |

@@ -14,6 +14,8 @@ Self-hosted Convex, both built from [`convex/docker-compose.yml`](convex/docker-
 | Document history | 6 h | 1 h |
 | Memory | grows with row count (BUSU-115) | capped at 1.5 GB |
 
+DNS for busu-cluj.app is a Cloudflare zone (BUSU-140): these records are DNS-only, so traffic goes straight to the servers; only the landing (apex) and `www` are proxied. The domain is registered at Vercel, which only holds the nameserver setting.
+
 Dev on a phone or a CI runner needs Tailscale on. Debug builds talk to dev, TestFlight and release builds to prod.
 
 Why the history is capped: every write is a stored revision until the history window passes. The default 14 days turned 5 MB of data into a 1.5 GB file, 7 GiB of memory and a 15 minute cold start. Hours of history keep a restart at seconds.
