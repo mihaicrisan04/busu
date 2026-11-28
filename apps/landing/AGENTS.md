@@ -21,6 +21,7 @@ mise run landing:seo   # build + how every /orar page shows on Google
 - `src/pages`: home, `/orar` (timetables per line), `/changelog` (reads `releases/*.yml` at the repo root), `/android`, `/help`, `/privacy`, `/terms`; `en/` mirrors them.
 - Agent-facing files, all generated from the same data as `/orar` (never hand-edit, BUSU-99/BUSU-100): `/llms.txt`, one `/orar/<line>.md` per line, `/.well-known/ard.json` and `/.well-known/mcp/server-card.json` (`src/lib/agent-docs.ts`). `/mcp/` is proxied to the backend's MCP server by `worker/index.ts`. The forms carry WebMCP attributes (`toolname`, `tooldescription`): keep them when changing a form.
 - Line pages draw the line's live vehicles on the route map (`RouteMap.astro`, `src/lib/live-vehicles.ts`, BUSU-128). They poll `/live.json`, which `worker/index.ts` proxies to the backend and the edge caches for 5 s; `astro dev` proxies it to prod, or to `CONVEX_SITE_URL` when set (`https://site.dev.busu-cluj.app` for dev).
+- Lines CTP withdraws go in `src/lib/retired-lines.ts` with the line that replaced them: the build writes `_redirects` (301 to the replacement's page) and the replacement's page names the lines it took over.
 - Visits are counted by Cloudflare Web Analytics: the beacon is in `src/layouts/Base.astro` (manual install, since the zone's automatic injection skips Worker responses). The privacy policy describes it.
 - `public/status.json`: the apps' maintenance and forced-update switch. Edit it only through `mise run app:*` (`app-status` skill).
 
