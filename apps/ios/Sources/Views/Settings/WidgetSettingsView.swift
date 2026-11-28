@@ -3,7 +3,7 @@ import WidgetKit
 
 /// Settings → Widgets, a grouped list like the rest of Settings: a gallery of
 /// every widget drawn with your own favourites, the timetables the widgets read
-/// offline, and how to add one (the shared `AddWidgetSteps`).
+/// offline, and how to add one (the guide's rows, as native sections).
 struct WidgetSettingsView: View {
     @EnvironmentObject private var repository: TransitDataRepository
     @State private var timetable = WidgetTimetableStore.load()
@@ -11,14 +11,13 @@ struct WidgetSettingsView: View {
     @State private var failed = false
     @State private var page: WidgetPreview.Kind?
     @State private var galleryWidth: CGFloat = 0
-    /// The list's leading row inset, so the steps line up with the rows above.
-    @State private var rowInset = AddWidgetSteps.sheetMargin
 
     var body: some View {
         List {
             gallerySection
             timetablesSection
-            stepsSection
+            homeScreenSection
+            lockScreenSection
         }
         .listStyle(.grouped)
         .scrollContentBackground(.hidden)
@@ -107,7 +106,6 @@ struct WidgetSettingsView: View {
                     }
                 }
                 .contentShape(.rect)
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minX } action: { rowInset = $0 }
             }
             .disabled(refreshing)
             .settingsRow()
@@ -116,15 +114,24 @@ struct WidgetSettingsView: View {
         }
     }
 
-    private var stepsSection: some View {
+    private var homeScreenSection: some View {
         Section {
-            // the same gap above "Home Screen" as above every other header here
-            AddWidgetSteps(margin: rowInset, firstHeaderHeight: 36)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+            ForEach(AddWidgetStepRow.homeScreen.indices, id: \.self) { index in
+                AddWidgetStepRow(index: index)
+                    .settingsRow()
+            }
+        } header: {
+            Text("Home Screen")
         }
-        .listSectionSeparator(.hidden)
+    }
+
+    private var lockScreenSection: some View {
+        Section {
+            AddWidgetLockScreenRow()
+                .settingsRow()
+        } header: {
+            Text("Lock Screen")
+        }
     }
 
     private func refresh() async {

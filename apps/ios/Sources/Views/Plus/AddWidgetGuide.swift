@@ -38,53 +38,59 @@ struct AddWidgetGuide: View {
     }
 }
 
-/// The guide's two sections without the sheet chrome, for Settings → Widgets:
-/// drop it in a List row with zero insets and a clear background, and pass the
-/// list's row inset as `margin` so it lines up with the rows above.
+/// The guide's two sections without the sheet chrome. Settings → Widgets lays
+/// out the same rows as native list sections instead.
 struct AddWidgetSteps: View {
     /// The sections' side inset in the guide's sheet.
     static let sheetMargin = DS.Space.sheet
-    var margin = Self.sheetMargin
-    /// The band above "Home Screen": its room under the guide's title. A list
-    /// passes less, since its own section gap already sits above.
-    var firstHeaderHeight: CGFloat = 46
-    private static let numberColumn: CGFloat = 28
+    private let margin = Self.sheetMargin
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SettingsSectionHeader(title: "Home Screen", minHeight: firstHeaderHeight, margin: margin)
+            SettingsSectionHeader(title: "Home Screen", minHeight: 46, margin: margin)
             Hairline()
-            step(1, "Touch and hold an empty spot on the Home Screen.")
-            stepHairline
-            step(2, "Tap Edit, then Add Widget, and search for Busu.")
-            stepHairline
-            step(3, "To change the line, touch and hold the widget, then Edit Widget.")
-            stepHairline
+            ForEach(AddWidgetStepRow.homeScreen.indices, id: \.self) { index in
+                AddWidgetStepRow(index: index)
+                    .padding(.vertical, DS.Space.card)
+                    .padding(.horizontal, margin)
+                Hairline()
+                    .padding(.leading, margin + AddWidgetStepRow.numberColumn + DS.Space.m)
+            }
             SettingsSectionHeader(title: "Lock Screen", margin: margin)
             Hairline()
-            lockScreenRow
+            AddWidgetLockScreenRow()
+                .padding(.vertical, DS.Space.card)
+                .padding(.horizontal, margin)
         }
     }
+}
 
-    private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
+/// One Home Screen step: its number in a disc, then what to do.
+struct AddWidgetStepRow: View {
+    static let homeScreen: [LocalizedStringKey] = [
+        "Touch and hold an empty spot on the Home Screen.",
+        "Tap Edit, then Add Widget, and search for Busu.",
+        "To change the line, touch and hold the widget, then Edit Widget."
+    ]
+    static let numberColumn: CGFloat = 28
+
+    let index: Int
+
+    var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Space.m) {
-            StepNumber(number: number)
+            StepNumber(number: index + 1)
                 .frame(width: Self.numberColumn)
-            Text(text)
+            Text(Self.homeScreen[index])
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.vertical, DS.Space.card)
-        .padding(.horizontal, margin)
         .accessibilityElement(children: .combine)
     }
+}
 
-    private var stepHairline: some View {
-        Hairline()
-            .padding(.leading, margin + Self.numberColumn + DS.Space.m)
-    }
-
-    private var lockScreenRow: some View {
+/// The Lock Screen step: the widget as it sits under the clock, then how.
+struct AddWidgetLockScreenRow: View {
+    var body: some View {
         HStack(spacing: DS.Space.m) {
             BoardView(entry: WidgetSamples.line25(.accessoryRectangular), family: .accessoryRectangular)
                 .frame(width: 150, height: 64)
@@ -97,8 +103,6 @@ struct AddWidgetSteps: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.vertical, DS.Space.card)
-        .padding(.horizontal, margin)
     }
 }
 
