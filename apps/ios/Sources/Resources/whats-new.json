@@ -82,12 +82,12 @@
             "en": "Stations"
           },
           "title": {
-            "ro": "Deschide o stație și vezi ce autobuze vin",
-            "en": "Open a station, see every bus on its way"
+            "ro": "Stațiile pot mult mai multe acum",
+            "en": "Stations do a lot more now"
           },
           "body": {
-            "ro": "Apasă steluța ca s-o ții în Orare sau întoarce telefonul pentru un panou mare.",
-            "en": "Star it to keep it in Schedules, or turn your phone sideways for a big board."
+            "ro": "Vezi fiecare autobuz care vine spre stația ta, pe hartă și în listă. Apasă pe unul ca să-i vezi linia, apoi te întorci la stație.",
+            "en": "See every bus on its way to your station, on the map and in the list. Tap one to see its line, then come back to the station."
           },
           "action": "findStation"
         }
