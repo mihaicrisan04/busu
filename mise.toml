@@ -74,8 +74,9 @@ run = "ssh -o ConnectTimeout=8 mihais-vps 'bash -s' < infra/convex/mem-report.sh
 [tasks."landing:deploy"]
 description = "Deploy the landing page from this checkout by hand (main deploys itself on merge: landing-deploy.yml)"
 dir = "{{config_root}}/apps/landing"
-# built here, not on Vercel: the changelog reads releases/ at the repo root, outside the uploaded folder
-run = "vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod"
+# needs MAPBOX_TOKEN in apps/landing/.env (the build fails without it) and wrangler logged in
+env = { LANDING_DEPLOY = "1" }
+run = ["bun run build", "bunx wrangler deploy"]
 
 [tasks."landing:seo"]
 description = "Build the landing and report how every /orar page shows on Google (title/description widths, duplicates, hreflang)"
@@ -264,7 +265,7 @@ usage = 'arg "<query>" help="DuckDB SQL"'
 run = 'ssh mihais-box sudo busu-history sql "$(printf %q "$usage_query")"'
 
 [tasks."worktree:setup"]
-description = "Make a fresh git worktree productive: deps, xcodeproj, env files, Android local.properties, the Vercel link and the assets media link"
+description = "Make a fresh git worktree productive: deps, xcodeproj, env files, Android local.properties and the assets media link"
 usage = '''
 flag "--no-install" help="Skip bun install"
 flag "--no-xcode" help="Skip generating the Xcode project"
@@ -290,7 +291,7 @@ MAIN=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
 if [ "$MAIN" = "$(git rev-parse --show-toplevel)" ]; then
   report "env files, local.properties: skipped (this is the main checkout)"
 else
-  env_files=$(cd "$MAIN" && git ls-files --others --ignored --exclude-standard | grep -E '(^|/)\.env[^/]*$|(^|/)\.vercel/project\.json$' || true)
+  env_files=$(cd "$MAIN" && git ls-files --others --ignored --exclude-standard | grep -E '(^|/)\.env[^/]*$' || true)
   while IFS= read -r f; do
     [ -z "$f" ] || copy_from_main "$f"
   done <<EOF

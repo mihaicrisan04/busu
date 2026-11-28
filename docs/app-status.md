@@ -9,8 +9,8 @@ and block themselves with one of two screens:
   app's language (or a generic line) and "Back around HH:MM" (Cluj time) when
   `until` is set and still ahead.
 
-The file lives on Vercel, not Convex, so it answers while the backend is down.
-It's cached for 60 s (`vercel.json`). The apps check it at launch, on every
+The file lives on Cloudflare with the landing page, not Convex, so it answers while the backend is down.
+It's cached for 60 s (`apps/landing/public/_headers`). The apps check it at launch, on every
 return to the foreground, when the live status turns offline, and every 60 s
 while the maintenance screen is up, so the screen lifts by itself.
 

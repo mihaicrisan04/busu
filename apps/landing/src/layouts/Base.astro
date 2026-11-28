@@ -1,5 +1,4 @@
 ---
-import Analytics from "@vercel/analytics/astro";
 import "../styles/global.css";
 import type { Locale } from "../i18n";
 import { APP_STORE_ID, pagePath, SITE_URL, t } from "../i18n";
@@ -71,7 +70,12 @@ const website = {
     <meta name="twitter:card" content="summary_large_image" />
     {isHome && <script is:inline type="application/ld+json" set:html={JSON.stringify(website)} />}
     <slot name="head" />
-    <Analytics />
+    <script
+      is:inline
+      defer
+      src="https://static.cloudflareinsights.com/beacon.min.js"
+      data-cf-beacon='{"token": "a3d1d90effbb4f909a34968b650a3219"}'
+    ></script>
   </head>
   <body class={bodyClass}>
     <slot />

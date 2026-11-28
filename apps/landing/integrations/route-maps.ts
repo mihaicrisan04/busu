@@ -25,7 +25,7 @@ function htmlFiles(dir: string): string[] {
 }
 
 const MISSING_TOKEN =
-  "MAPBOX_TOKEN is not set: the /orar pages build without route maps. Add it to apps/landing/.env, or on Vercel with `vercel env add MAPBOX_TOKEN <environment> --no-sensitive`.";
+  "MAPBOX_TOKEN is not set: the /orar pages build without route maps. Add it to apps/landing/.env, or as the MAPBOX_TOKEN secret of the GitHub `production` environment.";
 
 export default function routeMaps(): AstroIntegration {
   return {
@@ -39,8 +39,7 @@ export default function routeMaps(): AstroIntegration {
           "MAPBOX_",
         );
         if (env.MAPBOX_TOKEN) return;
-        if (process.env.VERCEL_ENV === "production")
-          throw new Error(MISSING_TOKEN);
+        if (process.env.LANDING_DEPLOY) throw new Error(MISSING_TOKEN);
         logger.warn(MISSING_TOKEN);
       },
       // dev: serve the cached maps straight from the build cache

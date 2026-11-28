@@ -56,6 +56,8 @@ Nothing secret is in git. Every item is in 1Password, tagged `busu`.
 | Admin key (`Busu Convex <env> admin key`) | `~/.convex-selfhost/<env>-admin-key`, GitHub environment secret `CONVEX_SELF_HOSTED_ADMIN_KEY` |
 | Convex env vars: `TRANZY_*`, `CLERK_JWT_ISSUER_DOMAIN`, `SENTRY_*`, `HEARTBEAT_URL`, `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_SECRET_KEY` (same `deployment` item) | inside each deployment. An export does not carry them, so re-apply after a fresh volume. |
 | Dokploy API key (`Dokploy API key (busu automation)`) | GitHub environment secret `DOKPLOY_API_KEY` |
+| Cloudflare deploy token (`Edit Cloudflare Workers` template, zone busu-cluj.app) | GitHub environment secret `CLOUDFLARE_API_TOKEN`; the account ID is the variable `CLOUDFLARE_ACCOUNT_ID`. Local deploys use `wrangler login`. |
+| Mapbox token for the landing's route maps | GitHub environment secret `MAPBOX_TOKEN`, `apps/landing/.env` |
 | Backups: prod admin key, `Busu backup restic password`, `Busu R2 backup token (mihais-box)`, heartbeat URL | `/etc/busu-backup/credentials/` on mihais-box ([`backups/`](backups/README.md)) |
 | ETA history: prod admin key, heartbeat URL (R2 keys shared with the backup) | `/etc/busu-history/credentials/` on mihais-box ([`history/`](history/README.md)) |
 
