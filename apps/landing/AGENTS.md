@@ -11,6 +11,7 @@ bun run build          # full static build, ~230 pages
 mise run landing:seo   # build + how every /orar page shows on Google
 ```
 
+- Something broke after a deploy: `bunx wrangler deployments list`, then `bunx wrangler rollback <version-id>` (or the dashboard: Workers → busu-landing → Deployments). It switches traffic back in seconds, no rebuild. Zone settings (DNS, the www redirect rule, cache TTL) aren't versioned and a rollback leaves them as they are. Worker requests (`/live.json`, `/mcp/`) are in Workers Logs (dashboard, 3 days) or live with `bunx wrangler tail`; Better Stack watches the home page and `/live.json`.
 - The build reads the **prod** backend's public queries for the timetables. Reading is fine; it never writes.
 - `/orar` route maps need `MAPBOX_TOKEN` at build time. Without it the build warns and the pages ship with no map; deploy builds (`LANDING_DEPLOY` set: the deploy workflow and `landing:deploy`) fail instead. CI checks build without it. CI reads it from the `MAPBOX_TOKEN` secret of the GitHub `production` environment; locally it goes in `apps/landing/.env`. Check it by clearing `node_modules/.cache/busu-maps` and rebuilding.
 
