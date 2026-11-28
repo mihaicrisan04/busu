@@ -5,15 +5,22 @@ import {
   appStoreText,
   PLAY_LIMIT,
   playText,
+  WHATS_NEW_ACTIONS,
+  WHATS_NEW_CHIPS,
+  WHATS_NEW_GRAPHICS,
   WHATS_NEW_HEROES,
   WHATS_NEW_ICONS,
   WHATS_NEW_MAX_ITEMS,
+  WHATS_NEW_TAB_MAX,
 } from "./release-notes";
 
 // One file per version in releases/ at the repo root. The website changelog, App Store and
 // TestFlight text, Play notes and the GitHub Release all come from it (bun scripts/release-notes.ts).
+// Strict, so an unquoted comma in `{ ro: a, b, en: c }` fails as a stray key instead of cutting the text.
 const perLanguage = <T extends z.ZodTypeAny>(value: T) =>
-  z.object({ ro: value, en: value });
+  z.object({ ro: value, en: value }).strict();
+
+const text = perLanguage(z.string().min(1));
 
 const releases = defineCollection({
   loader: glob({ pattern: "*.yml", base: "../../releases" }),
@@ -33,8 +40,22 @@ const releases = defineCollection({
             .array(
               z.object({
                 icon: z.enum(WHATS_NEW_ICONS),
-                title: perLanguage(z.string().min(1)),
-                body: perLanguage(z.string().min(1)),
+                title: text,
+                body: text,
+                graphic: z.enum(WHATS_NEW_GRAPHICS).optional(),
+                tab: perLanguage(
+                  z.string().min(1).max(WHATS_NEW_TAB_MAX),
+                ).optional(),
+                chip: z.enum(WHATS_NEW_CHIPS).optional(),
+                action: z.enum(WHATS_NEW_ACTIONS).optional(),
+                android: z.object({ title: text, body: text }).optional(),
+                afterGift: z
+                  .object({
+                    title: text,
+                    body: text,
+                    action: z.enum(WHATS_NEW_ACTIONS).optional(),
+                  })
+                  .optional(),
               }),
             )
             .min(1)
