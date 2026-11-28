@@ -1,6 +1,7 @@
 package com.mihaicrisan.busucluj.feature.whatsnew
 
 import com.mihaicrisan.busucluj.data.SemanticVersion
+import com.mihaicrisan.busucluj.plus.PlusAccess
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -20,8 +21,26 @@ data class WhatsNewFeed(val releases: List<Release>) {
         val items: List<Item>,
     )
 
+    /**
+     * The feed's other item fields (`graphic`, `tab`, `chip`, `action`) belong
+     * to iOS's paged sheet and are skipped until Android follows it.
+     */
     @Serializable
-    data class Item(val icon: String, val title: Localized, val body: Localized)
+    data class Item(
+        val icon: String,
+        val title: Localized,
+        val body: Localized,
+        /** Android's wording where the platforms differ. */
+        val android: Copy? = null,
+        /** The wording once the gift is over, for anyone outside it. */
+        val afterGift: Copy? = null,
+    ) {
+        /** What this reader sees: [afterGift] outside the gift, then [android], then the shared copy. */
+        fun copy(access: PlusAccess): Copy = afterGift.takeUnless { access is PlusAccess.Gift } ?: android ?: Copy(title, body)
+    }
+
+    @Serializable
+    data class Copy(val title: Localized, val body: Localized)
 
     @Serializable
     data class Localized(val ro: String, val en: String) {

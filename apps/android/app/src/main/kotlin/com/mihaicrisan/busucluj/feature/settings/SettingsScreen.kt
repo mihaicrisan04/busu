@@ -93,6 +93,7 @@ import com.mihaicrisan.busucluj.feature.plus.PlusSettingsRow
 import com.mihaicrisan.busucluj.feature.plus.PlusTag
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewContent
 import com.mihaicrisan.busucluj.plus.AppIcon
+import com.mihaicrisan.busucluj.plus.PlusAccess
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewIcons
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewSheet
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
@@ -118,6 +119,8 @@ fun SettingsScreen(
     onNotificationToggle: (Boolean) -> Unit = {},
     settings: UserSettings = rememberUserSettings(),
     plusStatus: String? = null,
+    /** Picks What's New's wording: the gift's, or the one after it. */
+    plusAccess: PlusAccess = PlusAccess.of(null),
     onOpenPlus: () -> Unit = {},
     /** After the gift without Busu+: the lock screen switch shows off with a Busu+ tag, and a tap calls [onLockScreenPlus]. */
     lockScreenNeedsPlus: Boolean = false,
@@ -221,6 +224,7 @@ fun SettingsScreen(
         onClose = onClose,
         modifier = modifier,
         plusStatus = plusStatus,
+        plusAccess = plusAccess,
         onOpenPlus = onOpenPlus,
         appIcon = appIcon,
         appIconPage = appIconPage,
@@ -251,6 +255,7 @@ private fun SettingsContent(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     plusStatus: String? = null,
+    plusAccess: PlusAccess = PlusAccess.of(null),
     onOpenPlus: () -> Unit = {},
     appIcon: AppIcon = AppIcon.STANDARD,
     appIconPage: @Composable (onBack: () -> Unit) -> Unit = {},
@@ -278,6 +283,7 @@ private fun SettingsContent(
                 stationLinesOnMap = stationLinesOnMap,
                 shareUsageData = shareUsageData,
                 plusStatus = plusStatus,
+                plusAccess = plusAccess,
                 onOpenPlus = onOpenPlus,
                 appIcon = appIcon,
                 onOpenAppIcon = { page = SettingsPage.AppIcon },
@@ -329,6 +335,7 @@ private fun RootPage(
     stationLinesOnMap: Boolean,
     shareUsageData: Boolean,
     plusStatus: String?,
+    plusAccess: PlusAccess,
     onOpenPlus: () -> Unit,
     appIcon: AppIcon,
     onOpenAppIcon: () -> Unit,
@@ -590,7 +597,7 @@ private fun RootPage(
     if (showSupportEmail) {
         SupportEmailDialog(onDismiss = { showSupportEmail = false })
     }
-    whatsNew?.let { WhatsNewSheet(it, onDismiss = { whatsNew = null }) }
+    whatsNew?.let { WhatsNewSheet(it, plusAccess, onDismiss = { whatsNew = null }) }
 }
 
 /** No mail app took the `mailto:` intent — offer the address to copy instead. */

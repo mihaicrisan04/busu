@@ -25,7 +25,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mihaicrisan.busucluj.BusuApplication
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.SemanticVersion
 import com.mihaicrisan.busucluj.design.Busu
@@ -57,6 +59,7 @@ internal fun WhatsNewDevPage(onBack: () -> Unit) {
     var shown by remember { mutableStateOf<WhatsNewContent?>(null) }
     val lastSeen by WhatsNewStore.lastSeen.collectAsStateWithLifecycle()
     val tuning by WhatsNewDebug.tuning.collectAsStateWithLifecycle()
+    val plusAccess by (LocalContext.current.applicationContext as BusuApplication).graph.plus.access.collectAsStateWithLifecycle()
     val pending = remember(lastSeen, tuning) { WhatsNewStore.pending }
     val sample = remember(lastSeen, tuning) {
         pending ?: WhatsNewStore.latest
@@ -135,7 +138,7 @@ internal fun WhatsNewDevPage(onBack: () -> Unit) {
         }
     }
 
-    shown?.let { WhatsNewSheet(it, onDismiss = { shown = null }) }
+    shown?.let { WhatsNewSheet(it, plusAccess, onDismiss = { shown = null }) }
 }
 
 /** The sheet's tune button: the knobs over the bottom half, the sheet still showing above. */

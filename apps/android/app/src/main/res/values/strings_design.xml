@@ -10,7 +10,6 @@
     <string name="status_asleep_title">Buses are asleep</string>
     <string name="status_asleep_first_departure">The first one leaves at %1$s.</string>
     <string name="status_no_favorites_title">No favourites yet</string>
-    <string name="status_no_favorites_message">Tap the star on a line to keep it here.</string>
     <string name="gate_update_title">Time for an update</string>
     <string name="gate_update_message">This version can’t talk to Busu’s server anymore. The new one is waiting on Google Play.</string>
     <string name="gate_update_action">Update</string>

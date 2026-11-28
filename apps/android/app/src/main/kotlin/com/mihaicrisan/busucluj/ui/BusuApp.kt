@@ -86,6 +86,7 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
     val appIcon by graph.appIcons.current.collectAsStateWithLifecycle()
     // unlocked until the saved purchase loads, so a buyer never sees the Busu+ tags flash
     val entitled by remember(graph) { graph.plus.entitled }.collectAsStateWithLifecycle(true)
+    val plusAccess by graph.plus.access.collectAsStateWithLifecycle()
     val liveLock = remember(entitled) { LiveLock(isLocked = !entitled, openPaywall = { graph.paywall.open(PlusLink.LIVE) }) }
     val gate by graph.appGate.screen.collectAsStateWithLifecycle()
     val gateChecking by graph.appGate.isChecking.collectAsStateWithLifecycle()
@@ -144,6 +145,7 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
                         settings = settings,
                         modifier = Modifier.fillMaxSize(),
                         plusStatus = if (graph.paywall.isAvailable) plusStatus(graph.plus) else null,
+                        plusAccess = plusAccess,
                         onOpenPlus = { graph.paywall.present(PaywallTrigger.SETTINGS) },
                         lockScreenNeedsPlus = liveLock.isLocked,
                         onLockScreenPlus = liveLock.openPaywall,

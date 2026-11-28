@@ -242,6 +242,7 @@ private fun MapTab(
 
     var showLocationAlert by remember { mutableStateOf(false) }
     val whatsNew by WhatsNewStore.presented.collectAsStateWithLifecycle()
+    val plusAccess by graph.plus.access.collectAsStateWithLifecycle()
     val gateChecking by graph.appGate.isChecking.collectAsStateWithLifecycle()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
 
@@ -288,7 +289,7 @@ private fun MapTab(
             MapSheet(path = lastPath, viewModel = viewModel, graph = graph, state = sheetState)
         }
 
-        whatsNew?.let { WhatsNewSheet(it, onDismiss = WhatsNewStore::dismiss) }
+        whatsNew?.let { WhatsNewSheet(it, plusAccess, onDismiss = WhatsNewStore::dismiss) }
 
         if (showLocationAlert) {
             AlertDialog(

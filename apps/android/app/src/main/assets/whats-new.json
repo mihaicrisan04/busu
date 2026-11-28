@@ -1,6 +1,99 @@
 {
   "releases": [
     {
+      "version": "1.3.0",
+      "platforms": [
+        "ios",
+        "android"
+      ],
+      "hero": null,
+      "items": [
+        {
+          "icon": "widget",
+          "graphic": "homeScreen",
+          "tab": {
+            "ro": "Busu+",
+            "en": "Busu+"
+          },
+          "chip": "gift",
+          "title": {
+            "ro": "Busu+ e deja activ",
+            "en": "Busu+ is already on"
+          },
+          "body": {
+            "ro": "N-ai nimic de făcut, e cadou de la mine. Adaugă un widget și vezi următorul autobuz fără să deschizi Busu.",
+            "en": "Nothing to do, it’s a gift from me. Add a widget and see your next bus without opening Busu."
+          },
+          "action": "addWidget",
+          "afterGift": {
+            "title": {
+              "ro": "Busu+ e aici",
+              "en": "Busu+ is here"
+            },
+            "body": {
+              "ro": "Widgeturile și ecranul de blocare îți arată următorul autobuz fără să deschizi Busu. Harta și orarele rămân gratuite.",
+              "en": "Widgets and the Lock Screen show your next bus without opening Busu. The map and timetables stay free."
+            },
+            "action": "paywall"
+          }
+        },
+        {
+          "icon": "notification",
+          "graphic": "lockScreen",
+          "tab": {
+            "ro": "Ecran de blocare",
+            "en": "Lock Screen"
+          },
+          "chip": "inPlus",
+          "title": {
+            "ro": "Autobuzul tău, pe ecranul de blocare",
+            "en": "Your bus, on the Lock Screen"
+          },
+          "body": {
+            "ro": "Când deschizi o stație, următoarele autobuze apar acolo. Ține apăsat pe o linie ca s-o urmărești până în stație.",
+            "en": "Open a station and its next buses show up there. Touch and hold a line to follow it to your stop."
+          },
+          "android": {
+            "title": {
+              "ro": "Autobuzul tău, pe ecranul de blocare",
+              "en": "Your bus, on the lock screen"
+            },
+            "body": {
+              "ro": "Când deschizi o stație, următoarele autobuze apar acolo într-o notificare live. Ține apăsat pe o linie ca s-o urmărești până în stație.",
+              "en": "Open a station and its next buses show up there in a live notification. Touch and hold a line to follow it to your stop."
+            }
+          },
+          "afterGift": {
+            "title": {
+              "ro": "Autobuzul tău, pe ecranul de blocare",
+              "en": "Your bus, on the Lock Screen"
+            },
+            "body": {
+              "ro": "Face parte din Busu+. Când deschizi o stație, următoarele autobuze apar acolo. Ține apăsat pe o linie ca s-o urmărești până în stație.",
+              "en": "It’s part of Busu+. Open a station and its next buses show up there. Touch and hold a line to follow it to your stop."
+            }
+          }
+        },
+        {
+          "icon": "stop",
+          "graphic": "station",
+          "tab": {
+            "ro": "Stații",
+            "en": "Stations"
+          },
+          "title": {
+            "ro": "Deschide o stație și vezi ce autobuze vin",
+            "en": "Open a station, see every bus on its way"
+          },
+          "body": {
+            "ro": "Apasă steluța ca s-o ții în Orare sau întoarce telefonul pentru un panou mare.",
+            "en": "Star it to keep it in Schedules, or turn your phone sideways for a big board."
+          },
+          "action": "findStation"
+        }
+      ]
+    },
+    {
       "version": "1.2.0",
       "platforms": [
         "ios",
@@ -15,8 +108,7 @@
             "en": "Green every Friday"
           },
           "body": {
-            "ro": "Vinerea transportul e gratuit",
-            "așa că Busu se face verde toată ziua.": null,
+            "ro": "Vinerea transportul e gratuit, așa că Busu se face verde toată ziua.",
             "en": "Transport is free on Fridays, so Busu turns green all day."
           }
         },
@@ -38,8 +130,7 @@
             "en": "Back on its own"
           },
           "body": {
-            "ro": "Fără semnal afli în câteva secunde",
-            "apoi totul se reîncarcă singur.": null,
+            "ro": "Fără semnal afli în câteva secunde, apoi totul se reîncarcă singur.",
             "en": "Offline? You'll know within seconds, and everything reloads by itself."
           }
         }

@@ -1,8 +1,13 @@
 package com.mihaicrisan.busucluj.feature.whatsnew
 
 import com.mihaicrisan.busucluj.data.SemanticVersion
+import com.mihaicrisan.busucluj.plus.PlusAccess
+import com.mihaicrisan.busucluj.plus.PlusPlan
+import java.io.File
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WhatsNewRulesTest {
@@ -80,5 +85,50 @@ class WhatsNewRulesTest {
         val json = """{"releases":[{"version":"1.2.0","platforms":["android"],"hero":null,"items":[{"icon":"locate","title":{"ro":"a","en":"b"},"body":{"ro":"c","en":"d"}}]}]}"""
         assertEquals("b", WhatsNewFeed.decode(json).releases.first().items.first().title.en)
         assertEquals(WhatsNewFeed(emptyList()), WhatsNewFeed.decode("not json"))
+    }
+
+    private val gift = PlusAccess.Gift(Instant.parse("2027-03-07T22:00:00Z"))
+    private val yearly = PlusAccess.Subscribed(PlusPlan.YEARLY, until = null, renews = true, inGrace = false)
+
+    /** Shaped like 1.3's items: iOS-only fields, an Android override and the after-gift copy. */
+    private val itemsJson = """
+        {"releases":[{"version":"1.3.0","platforms":["ios","android"],"hero":null,"items":[
+          {"icon":"widget","graphic":"homeScreen","tab":{"ro":"Busu+","en":"Busu+"},"chip":"gift",
+           "title":{"ro":"cadou","en":"gift"},"body":{"ro":"cadou","en":"gift body"},"action":"addWidget",
+           "afterGift":{"title":{"ro":"aici","en":"here"},"body":{"ro":"aici","en":"here body"},"action":"paywall"}},
+          {"icon":"notification","chip":"inPlus","title":{"ro":"ios","en":"ios"},"body":{"ro":"ios","en":"ios body"},
+           "android":{"title":{"ro":"android","en":"android"},"body":{"ro":"android","en":"android body"}},
+           "afterGift":{"title":{"ro":"plătit","en":"paid"},"body":{"ro":"plătit","en":"paid body"}}},
+          {"icon":"stop","graphic":"station","title":{"ro":"stații","en":"stations"},"body":{"ro":"s","en":"s"},"action":"findStation"}
+        ]}]}
+    """.trimIndent()
+
+    private fun titles(access: PlusAccess) =
+        WhatsNewFeed.decode(itemsJson).releases.single().items.map { it.copy(access).title.en }
+
+    @Test
+    fun theGiftReadsTheGiftCopyAndAndroidsWording() {
+        assertEquals(listOf("gift", "android", "stations"), titles(gift))
+    }
+
+    @Test
+    fun outsideTheGiftEveryoneReadsTheAfterGiftCopy() {
+        val after = listOf("here", "paid", "stations")
+        assertEquals(after, titles(PlusAccess.Free))
+        assertEquals(after, titles(yearly))
+        assertEquals(after, titles(PlusAccess.Lifetime))
+    }
+
+    @Test
+    fun anItemWithoutOverridesKeepsItsCopy() {
+        val plain = WhatsNewFeed.decode(itemsJson).releases.single().items.last()
+        assertEquals(WhatsNewFeed.Copy(plain.title, plain.body), plain.copy(PlusAccess.Free))
+        assertEquals("s", plain.copy(gift).body.en)
+    }
+
+    @Test
+    fun theBundledFeedDecodes() {
+        val feed = WhatsNewFeed.decode(File("src/main/assets/whats-new.json").readText())
+        assertTrue(feed.releases.isNotEmpty())
     }
 }

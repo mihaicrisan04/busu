@@ -47,6 +47,7 @@ import com.mihaicrisan.busucluj.design.Stamp
 import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
 import com.mihaicrisan.busucluj.devtools.WhatsNewDebug
 import com.mihaicrisan.busucluj.devtools.WhatsNewTuneButton
+import com.mihaicrisan.busucluj.plus.PlusAccess
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.delay
@@ -54,13 +55,14 @@ import kotlinx.coroutines.launch
 
 /**
  * After an update: the stamped hero, what changed in a few rows, one flat CTA
- * and a link to the full changelog. A plain sheet, swiped away like any other
+ * and a link to the full changelog. The rows read the gift's wording or the
+ * one after it, by [access]. A plain sheet, swiped away like any other
  * (BUSU-25). Debug builds carry a tune button that opens the knobs, so they
  * move the sheet live. Twin of iOS `WhatsNewSheet`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WhatsNewSheet(content: WhatsNewContent, onDismiss: () -> Unit) {
+fun WhatsNewSheet(content: WhatsNewContent, access: PlusAccess, onDismiss: () -> Unit) {
     val tuning by WhatsNewDebug.tuning.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -99,7 +101,7 @@ fun WhatsNewSheet(content: WhatsNewContent, onDismiss: () -> Unit) {
                         }
                     }
                     content.items.forEachIndexed { index, item ->
-                        Reveal(tuning, index = index + 1) { ItemRow(item, tuning) }
+                        Reveal(tuning, index = index + 1) { ItemRow(item.copy(access), item.icon, tuning) }
                     }
                 }
                 Column(
@@ -140,7 +142,7 @@ private fun Header(version: String) {
 }
 
 @Composable
-private fun ItemRow(item: WhatsNewFeed.Item, tuning: WhatsNewTuning) {
+private fun ItemRow(copy: WhatsNewFeed.Copy, icon: String, tuning: WhatsNewTuning) {
     val language = LocalConfiguration.current.locales[0].language
     Row(
         modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
@@ -149,13 +151,13 @@ private fun ItemRow(item: WhatsNewFeed.Item, tuning: WhatsNewTuning) {
     ) {
         Box(Modifier.width(44.dp), contentAlignment = Alignment.Center) {
             Stamp(tone = tuning.tone) {
-                Icon(WhatsNewIcons.forId(item.icon), contentDescription = null, modifier = Modifier.size(tuning.iconSize.dp))
+                Icon(WhatsNewIcons.forId(icon), contentDescription = null, modifier = Modifier.size(tuning.iconSize.dp))
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(item.title.text(language), style = MaterialTheme.typography.titleMedium)
+            Text(copy.title.text(language), style = MaterialTheme.typography.titleMedium)
             Text(
-                text = item.body.text(language),
+                text = copy.body.text(language),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
