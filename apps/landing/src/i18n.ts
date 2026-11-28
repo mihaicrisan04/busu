@@ -116,7 +116,7 @@ export const strings = {
       "Date live de la Tranzy și CTP Cluj‑Napoca. Busu nu e afiliată cu Tranzy sau CTP.",
     privacy: {
       title: "Politica de confidențialitate",
-      updated: "Actualizată: 10 noiembrie 2026",
+      updated: "Actualizată: 28 noiembrie 2026",
       intro:
         "Pe scurt: Busu nu are conturi, reclame sau tracking. Locația ta rămâne pe telefon. Aplicația trimite statistici anonime de utilizare și rapoarte de crash, pe care le poți opri dintr-un buton. Singurul lucru care te identifică și pe care îl păstrez e emailul, dacă intri pe waitlist.",
       sections: [
@@ -162,7 +162,7 @@ export const strings = {
         },
         {
           h: "Site-ul",
-          p: "busu-cluj.app e găzduit pe Vercel, care procesează adresa IP în loguri tehnice ca să livreze pagina. Site-ul nu folosește cookie-uri. Prin Vercel Web Analytics număr vizitele anonim: ce pagină ai deschis, de pe ce site ai venit, țara, browserul și tipul de dispozitiv. Vercel nu păstrează adresa IP și nu te poate recunoaște de la o zi la alta. Asistenții AI, ca ChatGPT sau Claude, pot cere orare și sosiri de la serverul Busu (busu-cluj.app/mcp). Prin PostHog număr doar ce asistent s-a conectat și ce fel de răspuns a cerut, de exemplu „sosiri la o stație”, fără textul întrebării și fără adresa IP.",
+          p: "busu-cluj.app e găzduit pe Cloudflare, care procesează adresa IP în loguri tehnice ca să livreze pagina. Site-ul nu folosește cookie-uri. Prin Cloudflare Web Analytics număr vizitele anonim: ce pagină ai deschis, de pe ce site ai venit, țara, browserul și tipul de dispozitiv. Cloudflare nu folosește adresa IP ca să te identifice și nu te poate recunoaște de la o vizită la alta. Asistenții AI, ca ChatGPT sau Claude, pot cere orare și sosiri de la serverul Busu (busu-cluj.app/mcp). Prin PostHog număr doar ce asistent s-a conectat și ce fel de răspuns a cerut, de exemplu „sosiri la o stație”, fără textul întrebării și fără adresa IP.",
         },
         {
           h: "Temeiul legal",
@@ -170,7 +170,7 @@ export const strings = {
         },
         {
           h: "Cu cine lucrez",
-          p: "Hetzner Online (serverul, Germania), Vercel (site-ul și statisticile lui de vizite), Mapbox (harta pe Android), Apple (harta și Activitățile live pe iPhone), PostHog (statistici anonime, servere în UE), Sentry (rapoarte de crash, servere în UE) și Resend (emailurile pe care ți le trimit și cele pe care mi le scrii la mihai@busu-cluj.app). Vercel, Mapbox, PostHog, Sentry și Resend sunt companii din SUA; transferurile de date se fac cu garanțiile cerute de GDPR (EU‑US Data Privacy Framework sau clauze contractuale standard). Datele despre transport vin de la Tranzy și CTP Cluj‑Napoca, dar lor nu le trimit nimic despre tine.",
+          p: "Hetzner Online (serverul, Germania), Cloudflare (site-ul și statisticile lui de vizite), Mapbox (harta pe Android), Apple (harta și Activitățile live pe iPhone), PostHog (statistici anonime, servere în UE), Sentry (rapoarte de crash, servere în UE) și Resend (emailurile pe care ți le trimit și cele pe care mi le scrii la mihai@busu-cluj.app). Cloudflare, Mapbox, PostHog, Sentry și Resend sunt companii din SUA; transferurile de date se fac cu garanțiile cerute de GDPR (EU‑US Data Privacy Framework sau clauze contractuale standard). Datele despre transport vin de la Tranzy și CTP Cluj‑Napoca, dar lor nu le trimit nimic despre tine.",
         },
         {
           h: "Cât timp păstrez datele",
@@ -437,7 +437,7 @@ export const strings = {
       "Live data from Tranzy and CTP Cluj‑Napoca. Busu isn't affiliated with Tranzy or CTP.",
     privacy: {
       title: "Privacy policy",
-      updated: "Last updated: November 10, 2026",
+      updated: "Last updated: November 28, 2026",
       intro:
         "The short version: Busu has no accounts, no ads and no tracking. Your location stays on your phone. The app sends anonymous usage stats and crash reports, which you can turn off with one switch. The only thing I keep that identifies you is your email, if you join the waitlist.",
       sections: [
@@ -483,7 +483,7 @@ export const strings = {
         },
         {
           h: "The website",
-          p: "busu-cluj.app is hosted on Vercel, which processes your IP address in technical logs to serve the page. The site uses no cookies. Through Vercel Web Analytics I count visits anonymously: which page you opened, which site sent you, your country, browser and device type. Vercel doesn't keep your IP address and can't recognise you from one day to the next. AI assistants like ChatGPT or Claude can ask the Busu server for timetables and arrivals (busu-cluj.app/mcp). Through PostHog I count only which assistant connected and what kind of answer it asked for, like “arrivals at a stop”, without the question itself or the IP address.",
+          p: "busu-cluj.app is hosted on Cloudflare, which processes your IP address in technical logs to serve the page. The site uses no cookies. Through Cloudflare Web Analytics I count visits anonymously: which page you opened, which site sent you, your country, browser and device type. Cloudflare doesn't use your IP address to identify you and can't recognise you from one visit to the next. AI assistants like ChatGPT or Claude can ask the Busu server for timetables and arrivals (busu-cluj.app/mcp). Through PostHog I count only which assistant connected and what kind of answer it asked for, like “arrivals at a stop”, without the question itself or the IP address.",
         },
         {
           h: "Legal basis",
@@ -491,7 +491,7 @@ export const strings = {
         },
         {
           h: "Who I work with",
-          p: "Hetzner Online (the server, Germany), Vercel (the website and its visit stats), Mapbox (the map on Android), Apple (the map and Live Activities on iPhone), PostHog (anonymous usage stats, EU servers), Sentry (crash reports, EU servers) and Resend (the emails I send you and the ones you write to mihai@busu-cluj.app). Vercel, Mapbox, PostHog, Sentry and Resend are US companies; data transfers rely on the safeguards GDPR requires (the EU‑US Data Privacy Framework or standard contractual clauses). Transit data comes from Tranzy and CTP Cluj‑Napoca, but I never send them anything about you.",
+          p: "Hetzner Online (the server, Germany), Cloudflare (the website and its visit stats), Mapbox (the map on Android), Apple (the map and Live Activities on iPhone), PostHog (anonymous usage stats, EU servers), Sentry (crash reports, EU servers) and Resend (the emails I send you and the ones you write to mihai@busu-cluj.app). Cloudflare, Mapbox, PostHog, Sentry and Resend are US companies; data transfers rely on the safeguards GDPR requires (the EU‑US Data Privacy Framework or standard contractual clauses). Transit data comes from Tranzy and CTP Cluj‑Napoca, but I never send them anything about you.",
         },
         {
           h: "How long I keep data",

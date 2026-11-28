@@ -13,7 +13,7 @@ How the switch works, the commands and testing: `docs/app-status.md`. This skill
 - **Deploy from a clean `origin/main`.** `landing:deploy` ships the whole site from the checkout it runs in, so a feature branch or dirty tree ships that work too:
   ```bash
   git fetch origin && git worktree add --detach ~/.t3/worktrees/busu-cluj/status origin/main
-  cd ~/.t3/worktrees/busu-cluj/status && mise run worktree:setup   # also copies the Vercel link
+  cd ~/.t3/worktrees/busu-cluj/status && mise run worktree:setup   # also copies the env files
   ```
   Remove it with `git worktree remove` when done. Never under `/tmp`: worktrees there get deleted mid-task.
 - **`main` is what's live.** Every landing merge redeploys `main`'s `status.json`, so a switch flipped only by hand lasts until the next landing merge.

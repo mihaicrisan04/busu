@@ -4,7 +4,7 @@ name: Landing deploy
 # It also rebuilds twice a day, because the /orar timetables and route maps are read from prod Convex and
 # Mapbox at build time: 05:00 UTC picks up what CTP published the evening before, 14:00 UTC its mid-day changes.
 # On top of that, prod Convex sends `timetables-changed` when its hourly ctpcj.ro scrape writes something (BUSU-99).
-# Built here and uploaded prebuilt, since the changelog reads releases/ outside apps/landing.
+# Built here and deployed with wrangler to the Cloudflare Worker in apps/landing/wrangler.jsonc.
 # mise run landing:deploy stays as the manual path (maintenance windows, a retry).
 on:
   push:
@@ -31,21 +31,24 @@ jobs:
     timeout-minutes: 15
     environment: production
     env:
-      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
+      PUBLIC_CONVEX_URL: https://api.busu-cluj.app
+      LANDING_DEPLOY: "1"
     defaults:
       run:
+        shell: bash
         working-directory: apps/landing
     steps:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
-      - run: bunx vercel@63 pull --yes --environment=production --token "$VERCEL_TOKEN"
-      - run: bunx vercel@63 build --prod --token "$VERCEL_TOKEN"
-      - run: bunx vercel@63 deploy --prebuilt --prod --token "$VERCEL_TOKEN" | tee "$RUNNER_TEMP/url"
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bunx wrangler deploy | tee "$RUNNER_TEMP/wrangler.log"
       - name: Check the site and status.json answer
         run: |
-          echo "deployed $(cat "$RUNNER_TEMP/url") from ${GITHUB_SHA::8}" >> "$GITHUB_STEP_SUMMARY"
+          echo "deployed $(grep -o 'Version ID: .*' "$RUNNER_TEMP/wrangler.log") from ${GITHUB_SHA::8}" >> "$GITHUB_STEP_SUMMARY"
           curl --fail --silent --show-error --location --max-time 10 https://busu-cluj.app/status.json

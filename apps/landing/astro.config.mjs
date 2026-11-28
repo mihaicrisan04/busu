@@ -23,7 +23,7 @@ export default defineConfig({
   },
   vite: {
     plugins: [tailwindcss()],
-    // vercel.json rewrites /live.json to the backend; `astro dev` does the same
+    // worker/index.ts proxies /live.json to the backend; `astro dev` does the same
     server: {
       proxy: {
         "/live.json": {

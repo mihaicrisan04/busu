@@ -18,7 +18,7 @@ import {
   type ServiceDay,
 } from "./transit";
 
-// trailing slash: vercel.json redirects bare paths to it, which would turn a POST into a redirect
+// trailing slash: the canonical form of every path on the site
 export const MCP_PATH = "/mcp/";
 
 const DAY_NAMES: Record<ServiceDay, string> = {

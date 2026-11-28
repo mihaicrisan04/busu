@@ -62,7 +62,8 @@ export const take = internalMutation({
   },
 });
 
-// the first X-Forwarded-For hop is the caller as Vercel or the proxy saw it
+// the first X-Forwarded-For hop is the caller as the vps proxy saw it: for
+// requests through busu-cluj.app that is a Cloudflare egress address
 const clientOf = (request: Request) =>
   request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
   request.headers.get("x-real-ip") ||
