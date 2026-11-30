@@ -105,6 +105,15 @@ class PlusPaywallPresenterTest {
     }
 
     @Test
+    fun `the paywall opens on your station unless a way in names its slide`() {
+        assertEquals(PlusSlide.STATION, presenter.present(PaywallTrigger.SETTINGS)?.openingSlide)
+        presenter.dismiss()
+        assertEquals(PlusSlide.LOCK_SCREEN, presenter.open(PlusLink.FOLLOW)?.openingSlide)
+        presenter.dismiss()
+        assertEquals(PlusSlide.LIVE, presenter.open(PlusLink.STATION_WATCH)?.openingSlide)
+    }
+
+    @Test
     fun `Busu+ that can't be bought shows no paywall`() {
         val closed = PlusPaywallPresenter(store, CoroutineScope(Dispatchers.Unconfined), isAvailable = false)
         assertNull(closed.present(PaywallTrigger.DEEP_LINK))

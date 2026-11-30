@@ -7,7 +7,7 @@ import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.localRoute
 import com.mihaicrisan.busucluj.data.localSchedule
-import com.mihaicrisan.busucluj.data.model.ServiceDay
+import com.mihaicrisan.busucluj.data.model.ServiceClock
 import com.mihaicrisan.busucluj.data.routeJson
 import com.mihaicrisan.busucluj.data.scheduleJson
 import dev.convex.android.ClientException
@@ -35,7 +35,7 @@ import org.junit.Test
 class SchedulesRecoveryTest {
     private val day = "actions:getDaySchedules"
     private val line = "actions:getRouteSchedule"
-    private val today = ServiceDay.current().raw
+    private val today = ServiceClock.now().day.raw
     private val store = ViewModelStore()
 
     @Before

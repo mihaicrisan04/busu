@@ -279,7 +279,6 @@ private fun StatusViewPreview() {
                 StatusView(
                     illustration = StatusIllustration.NO_FAVORITES,
                     title = "No favourites yet",
-                    message = "Tap the star on a line to keep it here.",
                     style = StatusStyle.COMPACT,
                 )
             }

@@ -3,7 +3,17 @@ import WidgetKit
 
 /// What Busu+ adds, one slide each.
 enum PlusHeroSlide: Int, CaseIterable, Identifiable {
-    case widgets, lockScreen, station, icons
+    case station, widgets, lockScreen, stationWatch, icons
+
+    /// The slide a `busu://plus` link opens on: Your station when it names no page.
+    init(page: PlusLink.Page?) {
+        self = switch page {
+        case .station, nil: .station
+        case .widgets: .widgets
+        case .lockScreen: .lockScreen
+        case .stationWatch: .stationWatch
+        }
+    }
 
     var id: Int {
         rawValue
@@ -11,18 +21,31 @@ enum PlusHeroSlide: Int, CaseIterable, Identifiable {
 
     var title: LocalizedStringKey {
         switch self {
-        case .widgets: "Widgets"
-        case .lockScreen: "Lock Screen"
         case .station: "Your station"
+        case .widgets: "Timetable widgets"
+        case .lockScreen: "Lock Screen"
+        case .stationWatch: "Live Activities"
         case .icons: "App icons"
+        }
+    }
+
+    /// The SF Symbol where the feature is a row (Settings → Busu+).
+    var symbol: String {
+        switch self {
+        case .station: "mappin.and.ellipse"
+        case .widgets: "square.grid.2x2.fill"
+        case .lockScreen: "lock.fill"
+        case .stationWatch: "platter.filled.bottom.iphone"
+        case .icons: "square.on.square.fill"
         }
     }
 
     var line: LocalizedStringKey {
         switch self {
+        case .station: "Which buses come to your stop, and when."
         case .widgets: "Your next bus, on your Home Screen."
         case .lockScreen: "Follow your bus all the way to your stop."
-        case .station: "Live minutes without opening the app."
+        case .stationWatch: "Open a station and its next buses show up on your Lock Screen."
         case .icons: "Make Busu yours."
         }
     }
@@ -39,7 +62,7 @@ struct PlusHeroCarousel: View {
     let scale: CGFloat
     let fold: PlusFold
     /// The slide it opens on.
-    var opening: PlusHeroSlide = .widgets
+    var opening: PlusHeroSlide = .station
     @State private var position = ScrollPosition()
     @State private var page = 1
     @State private var pageWidth: CGFloat = 0
@@ -153,14 +176,10 @@ struct PlusHeroCarousel: View {
         try? await Task.sleep(for: .milliseconds(400))
         for slide in Self.slides {
             guard !Task.isCancelled else { return }
-            let renderer = ImageRenderer(content: PlusHeroArt(slide: slide)
-                .frame(width: PlusHeroArt.size.width, height: PlusHeroArt.size.height)
-                .fontDesign(.rounded)
-                .environment(\.colorScheme, colorScheme)
-                .environment(\.locale, locale)
-                .environment(\.dynamicTypeSize, dynamicTypeSize))
-            renderer.scale = displayScale * scale
-            flatArt[slide] = renderer.uiImage.map { Image(uiImage: $0) }
+            flatArt[slide] = PlusHeroArt.flattened(
+                slide, scale: displayScale * scale, colorScheme: colorScheme, locale: locale,
+                dynamicTypeSize: dynamicTypeSize
+            )
             try? await Task.sleep(for: .milliseconds(100))
         }
     }
@@ -230,21 +249,29 @@ struct PlusHeroArt: View {
     var body: some View {
         ZStack(alignment: .top) {
             switch slide {
-            case .widgets:
-                homeScreen { BoardView(entry: PlusHeroSamples.board, family: .systemMedium) }
             case .station:
+                homeScreen { StationWidgetPreview(station: .mihaiViteazu, width: Self.popWidth) }
+            case .widgets:
                 homeScreen {
-                    StationColumnsBoard(
-                        name: "Piața Mihai Viteazu",
-                        rows: PlusHeroSamples.stationRows,
-                        updatedAt: PlusHeroSamples.now,
-                        fillsHeight: true
-                    ) {
-                        StationRefreshGlyph()
-                    }
+                    let card = StationWidgetPreview.points(.medium)
+                    BoardView(entry: PlusHeroSamples.board, family: .systemMedium)
+                        .widgetCard(width: card.width, height: card.height)
+                        .scaleEffect(Self.popWidth / card.width, anchor: .top)
                 }
             case .lockScreen:
-                lockScreen
+                lockScreen {
+                    FollowLockScreen(
+                        attributes: PlusHeroSamples.follow, state: PlusHeroSamples.followState, isStale: false
+                    )
+                }
+            case .stationWatch:
+                lockScreen {
+                    StationWatchBoard(
+                        attributes: PlusHeroSamples.stationWatch, state: PlusHeroSamples.stationWatchState, isStale: false
+                    )
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                }
             case .icons:
                 icons
             }
@@ -255,7 +282,7 @@ struct PlusHeroArt: View {
 
     private func homeScreen(@ViewBuilder widget: () -> some View) -> some View {
         ZStack(alignment: .top) {
-            PlusHeroPhone { wallpaper(colorScheme) }
+            PlusHeroPhone { PhoneWallpaper().environment(\.colorScheme, colorScheme) }
                 .offset(y: -64)
                 .frame(width: Self.size.width, height: Self.size.height, alignment: .top)
                 .mask {
@@ -266,20 +293,19 @@ struct PlusHeroArt: View {
                     )
                 }
             widget()
-                .padding(16)
-                .frame(width: 364, height: 170)
-                .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 22, style: .continuous))
-                .scaleEffect(Self.popWidth / 364, anchor: .top)
+                // one shadow for the card, not one under every line of text
+                .compositingGroup()
                 .shadow(color: .black.opacity(0.24), radius: 12, y: 12)
                 .padding(.top, 150)
         }
     }
 
-    private var lockScreen: some View {
+    /// The bottom of a lock screen, with a Live Activity's banner over it.
+    private func lockScreen(@ViewBuilder banner: () -> some View) -> some View {
         ZStack(alignment: .top) {
             PlusHeroPhone {
                 ZStack(alignment: .bottom) {
-                    wallpaper(.dark)
+                    PhoneWallpaper()
                     HStack {
                         lockButton("flashlight.off.fill")
                         Spacer()
@@ -294,16 +320,12 @@ struct PlusHeroArt: View {
                 }
             }
             .offset(y: Self.size.height - PhoneMetrics.height)
-            FollowLockScreen(
-                attributes: PlusHeroSamples.follow,
-                state: PlusHeroSamples.followState,
-                isStale: false
-            )
-            .frame(width: 408)
-            .background(PlusHeroSamples.activityFill)
-            .clipShape(.rect(cornerRadius: 24, style: .continuous))
-            .shadow(color: .black.opacity(0.24), radius: 12, y: 12)
-            .padding(.top, 150)
+            banner()
+                .frame(width: 408)
+                .activityBanner()
+                .compositingGroup()
+                .shadow(color: .black.opacity(0.24), radius: 12, y: 12)
+                .padding(.top, 150)
         }
     }
 
@@ -324,12 +346,6 @@ struct PlusHeroArt: View {
             .shadow(color: .black.opacity(0.22), radius: 7, y: 6)
             .rotationEffect(.degrees(turn))
             .offset(x: left, y: top)
-    }
-
-    private func wallpaper(_ scheme: ColorScheme) -> some View {
-        Image(decorative: scheme == .dark ? "PlusWallpaperDark" : "PlusWallpaperLight")
-            .resizable()
-            .scaledToFill()
     }
 
     private func lockButton(_ symbol: String) -> some View {
@@ -354,10 +370,10 @@ struct PlusHeroPhone<Screen: View>: View {
             )
             .clipShape(.rect(cornerRadius: PhoneMetrics.width * 0.14, style: .continuous))
             .padding(PhoneMetrics.bezel)
-            .background(Color(hex: "0D0D10"), in: .rect(cornerRadius: PhoneMetrics.width * 0.161, style: .continuous))
+            .background(PhoneMetrics.bezelFill, in: .rect(cornerRadius: PhoneMetrics.width * 0.161, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: PhoneMetrics.width * 0.161, style: .continuous)
-                    .strokeBorder(Color(hex: "3B3B42"), lineWidth: 1.5)
+                    .strokeBorder(PhoneMetrics.bezelEdge, lineWidth: 1.5)
             }
             .environment(\.colorScheme, .dark)
     }
@@ -368,21 +384,44 @@ private enum PhoneMetrics {
     static let bezel = width * 0.021
     static let screenScale = (width - 2 * bezel) / 440
     static let height = 956 * screenScale + 2 * bezel
+    /// The frame's near-black and its machined edge.
+    static let bezelFill = Color(hex: "0D0D10")
+    static let bezelEdge = Color(hex: "3B3B42")
+}
+
+extension PlusHeroArt {
+    /// The slide's art drawn once into a bitmap, so it can move or hold still
+    /// without redrawing its shadows, masks and clips.
+    static func flattened(
+        _ slide: PlusHeroSlide, scale: CGFloat, colorScheme: ColorScheme, locale: Locale,
+        dynamicTypeSize: DynamicTypeSize = .large
+    ) -> Image? {
+        let renderer = ImageRenderer(content: PlusHeroArt(slide: slide)
+            .fontDesign(.rounded)
+            .environment(\.colorScheme, colorScheme)
+            .environment(\.locale, locale)
+            .environment(\.dynamicTypeSize, dynamicTypeSize))
+        renderer.scale = scale
+        return renderer.uiImage.map { Image(uiImage: $0) }
+    }
+}
+
+extension View {
+    /// A Live Activity's banner on the Lock Screen: the system's tinted glass
+    /// and corner.
+    func activityBanner() -> some View {
+        background(PlusHeroSamples.activityFill)
+            .clipShape(.rect(cornerRadius: 24, style: .continuous))
+    }
 }
 
 /// The hero's sample data, shaped like the mockups: 09:41 on lines 25 and 35,
-/// Piața Mihai Viteazu's board, and the 25 four minutes out.
+/// and Piața Mihai Viteazu followed and watched on the Lock Screen. The station
+/// widget's sample is `StationWidgetSample.mihaiViteazu`.
 enum PlusHeroSamples {
-    static var now: Date {
-        Calendar.current.date(bySettingHour: 9, minute: 41, second: 0, of: .now) ?? .now
-    }
-
     static var board: BoardEntry {
         func terminal(_ name: String, first: Int, every: Int) -> WidgetTimetable.Terminal {
-            let times = stride(from: first, to: 11 * 60, by: every)
-                .map { String(format: "%02d:%02d", $0 / 60, $0 % 60) }
-            let days = Dictionary(uniqueKeysWithValues: ServiceDay.allCases.map { ($0.rawValue, times) })
-            return .init(name: name, departures: days)
+            WidgetSamples.terminal(name, from: first, to: 11 * 60, every: every)
         }
         let nineish = 9 * 60 + 28
         let sources = [
@@ -393,24 +432,33 @@ enum PlusHeroSamples {
                 terminal("Zorilor", first: nineish, every: 6), terminal("P-ța Gării Sud", first: nineish, every: 6)
             ])
         ]
-        return BoardEntry(sources: sources, at: now, family: .systemMedium)
+        return BoardEntry(sources: sources, at: WidgetSamples.now, family: .systemMedium)
     }
 
-    static var stationRows: [StationCountdown.Row] {
-        [
-            .init(line: "35", routeType: 3, when: .minutes(4)),
-            .init(line: "9", routeType: 3, when: .scheduled(now.addingTimeInterval(7 * 60), exact: false)),
-            .init(line: "4", routeType: 3, when: .scheduled(now.addingTimeInterval(11 * 60), exact: false))
-        ]
-    }
+    private static let station = StationWidgetSample.mihaiViteazu.name
 
     static let follow = FollowAttributes(
-        line: "25", routeType: 3, tone: .purple, headsign: "Snagov Nord", stopId: 0,
-        stopName: "Piața Mihai Viteazu", vehicleId: "0", startedAt: .now
+        line: "25", routeType: TransitMode.trolleybus.rawValue, tone: .purple, headsign: "Snagov Nord", stopId: 0,
+        stopName: station, vehicleId: "0", startedAt: .now
     )
 
     static var followState: FollowAttributes.ContentState {
         .init(arrivesAt: UnixTime(.now.addingTimeInterval(4 * 60 + 20)), atStation: false, updatedAt: UnixTime(.now))
+    }
+
+    static let stationWatch = StationWatchAttributes(stopId: 0, stopName: station, tone: .purple, startedAt: .now)
+
+    /// 35 and 9 live, counted down by the system like the real one, and the 4
+    /// on its timetable at 9:52: the next 9:52, so the board never drops it as gone.
+    static var stationWatchState: StationWatchAttributes.ContentState {
+        let now = Date.now
+        let today = WidgetSamples.now.addingTimeInterval(11 * 60)
+        let scheduled = today > now ? today : today.addingTimeInterval(24 * 60 * 60)
+        return .init(rows: [
+            .init(line: "35", routeType: TransitMode.bus.rawValue, arrivesAt: UnixTime(now.addingTimeInterval(4 * 60 + 20)), source: .live),
+            .init(line: "9", routeType: TransitMode.bus.rawValue, arrivesAt: UnixTime(now.addingTimeInterval(7 * 60 + 20)), source: .live),
+            .init(line: "4", routeType: TransitMode.trolleybus.rawValue, arrivesAt: UnixTime(scheduled), source: .scheduled)
+        ], updatedAt: UnixTime(now))
     }
 
     /// The lock screen's banner glass, tinted like the system's. A tint without

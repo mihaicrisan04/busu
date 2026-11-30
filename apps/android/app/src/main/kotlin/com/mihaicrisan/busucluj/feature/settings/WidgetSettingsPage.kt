@@ -1,6 +1,7 @@
 package com.mihaicrisan.busucluj.feature.settings
 
 import android.appwidget.AppWidgetManager
+import android.os.Build
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.DefaultShadowColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -165,6 +168,7 @@ private fun Gallery(timetable: WidgetTimetable?) {
                 state = pager,
                 contentPadding = PaddingValues(horizontal = ((maxWidth - PageWidth) / 2).coerceAtLeast(0.dp)),
                 pageSpacing = DS.Space.m,
+                beyondViewportPageCount = kinds.size,
             ) { page ->
                 GalleryPage(kinds[page], timetable) { (pager.currentPage - page + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f) }
             }
@@ -191,18 +195,22 @@ private fun Gallery(timetable: WidgetTimetable?) {
 /** One page: the widget, its name and sizes, shrinking and fading as it slides off centre. */
 @Composable
 private fun GalleryPage(widget: BusuWidget, timetable: WidgetTimetable?, offset: () -> Float) {
+    val alpha = { lerp(1f, 0.5f, offset()) }
     Column(
         modifier = Modifier.graphicsLayer {
             val scale = lerp(1f, 0.88f, offset())
             scaleX = scale
             scaleY = scale
-            alpha = lerp(1f, 0.5f, offset())
         },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(DS.Space.m),
     ) {
-        WidgetPreview(widget, timetable)
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        WidgetPreview(widget, timetable, alpha)
+        Column(
+            modifier = Modifier.graphicsLayer { this.alpha = alpha() },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             Text(stringResource(widget.title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(
                 text = stringResource(widget.sizes),
@@ -219,25 +227,42 @@ private val PageWidth = 236.dp
 /** Every preview sits in the same box so the titles line up across pages. */
 private val BoxHeight = 180.dp
 
+private val PreviewElevation = 16.dp
+
 /**
  * One widget kind rendered by the widget's own Glance code at a 6.1" phone's
- * size, then scaled down to fit the page.
+ * size, then scaled down to fit the page. It fades into the page rather than
+ * turning see-through, so its shadow never shows through it or gets cropped.
  */
 @Composable
-private fun WidgetPreview(widget: BusuWidget, timetable: WidgetTimetable?) {
+private fun WidgetPreview(widget: BusuWidget, timetable: WidgetTimetable?, alpha: () -> Float) {
     val size = widget.previewSize
     val scale = minOf(1f, PageWidth / size.width, BoxHeight / size.height)
+    val page = Busu.colors.screen
     Box(Modifier.size(PageWidth, BoxHeight), contentAlignment = Alignment.Center) {
         GlancePreview(
             size = size,
             key = widget to timetable,
-            modifier = Modifier.graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                shadowElevation = 16.dp.toPx()
-                shape = RoundedCornerShape(22.dp)
-                clip = true
-            },
+            modifier = Modifier
+                .graphicsLayer {
+                    val fade = alpha()
+                    scaleX = scale
+                    scaleY = scale
+                    shape = RoundedCornerShape(22.dp)
+                    clip = true
+                    // shadow colours need API 28; older phones fade the shadow by lowering the widget instead
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        shadowElevation = PreviewElevation.toPx()
+                        ambientShadowColor = DefaultShadowColor.copy(alpha = fade)
+                        spotShadowColor = ambientShadowColor
+                    } else {
+                        shadowElevation = PreviewElevation.toPx() * fade
+                    }
+                }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(page, alpha = 1 - alpha())
+                },
         ) { widget.widget.Preview(timetable) }
     }
 }

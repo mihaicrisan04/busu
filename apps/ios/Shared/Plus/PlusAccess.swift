@@ -80,6 +80,14 @@ enum PlusAccess: Equatable {
         self != .free
     }
 
+    /// The gift's end while access is the gift, nil in every other state.
+    var giftEndsAt: Date? {
+        if case let .gift(until) = self {
+            return until
+        }
+        return nil
+    }
+
     /// A subscription that bills again when it runs out.
     var renewsSubscription: Bool {
         if case .subscribed(_, _, renews: true, _) = self {

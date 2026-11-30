@@ -2,8 +2,8 @@ import SwiftUI
 import WidgetKit
 
 /// Settings → Widgets, a grouped list like the rest of Settings: a gallery of
-/// every widget drawn with your own favourites, the Lock Screen, the timetables
-/// the widgets read offline, and how to add one.
+/// every widget drawn with your own favourites, the timetables the widgets read
+/// offline, and how to add one (the guide's rows, as native sections).
 struct WidgetSettingsView: View {
     @EnvironmentObject private var repository: TransitDataRepository
     @State private var timetable = WidgetTimetableStore.load()
@@ -15,9 +15,9 @@ struct WidgetSettingsView: View {
     var body: some View {
         List {
             gallerySection
-            lockScreenSection
             timetablesSection
-            stepsSection
+            homeScreenSection
+            lockScreenSection
         }
         .listStyle(.grouped)
         .scrollContentBackground(.hidden)
@@ -52,7 +52,7 @@ struct WidgetSettingsView: View {
                 .sensoryFeedback(.selection, trigger: page)
                 .scrollClipDisabled()
                 PageDots(count: WidgetPreview.Kind.allCases.count, current: currentPage)
-                Text("Shows your newest favourites until you pick a line.")
+                Text("Shows your newest favorites until you pick a line.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -68,24 +68,6 @@ struct WidgetSettingsView: View {
 
     private var currentPage: Int {
         WidgetPreview.Kind.allCases.firstIndex(of: page ?? .line) ?? 0
-    }
-
-    private var lockScreenSection: some View {
-        Section {
-            HStack(spacing: DS.Space.m) {
-                BoardView(entry: preview(shape: [1], family: .accessoryRectangular), family: .accessoryRectangular)
-                    .frame(width: 150, height: 64)
-                    .background(Color(.tertiarySystemGroupedBackground), in: .rect(cornerRadius: DS.Radii.card))
-                    .environment(\.colorScheme, .dark)
-                Text("Customise the Lock Screen, tap the widget area, then add Busu.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.vertical, DS.Space.xs)
-            .settingsRow()
-        } header: {
-            Text("Lock Screen")
-        }
     }
 
     private var timetablesSection: some View {
@@ -116,7 +98,7 @@ struct WidgetSettingsView: View {
                 HStack {
                     SettingsRowLabel(
                         icon: "arrow.clockwise", title: "Update now",
-                        subtitle: failed ? "Couldn't update. Check your connection and try again." : nil
+                        subtitle: failed ? "Couldn’t update. Check your connection and try again." : nil
                     )
                     Spacer()
                     if refreshing {
@@ -132,23 +114,24 @@ struct WidgetSettingsView: View {
         }
     }
 
-    private var stepsSection: some View {
+    private var homeScreenSection: some View {
         Section {
-            SettingsRowLabel(icon: "1.circle.fill", title: "Touch and hold an empty spot on the Home Screen.")
-                .settingsRow()
-            SettingsRowLabel(icon: "2.circle.fill", title: "Tap Edit, then Add Widget, and search for Busu.")
-                .settingsRow()
-            SettingsRowLabel(
-                icon: "3.circle.fill", title: "To change the line, touch and hold the widget, then Edit Widget."
-            )
-            .settingsRow()
+            ForEach(AddWidgetStepRow.homeScreen.indices, id: \.self) { index in
+                AddWidgetStepRow(index: index)
+                    .settingsRow()
+            }
         } header: {
-            Text("Add a widget")
+            Text("Home Screen")
         }
     }
 
-    private func preview(shape: [Int], family: WidgetFamily) -> BoardEntry {
-        BoardEntry(sources: WidgetPreview.sources(shape: shape, timetable: timetable), at: Date(), family: family)
+    private var lockScreenSection: some View {
+        Section {
+            AddWidgetLockScreenRow()
+                .settingsRow()
+        } header: {
+            Text("Lock Screen")
+        }
     }
 
     private func refresh() async {
@@ -247,7 +230,7 @@ private struct WidgetPreview: View {
         return BoardView(entry: entry, family: kind.family)
             .padding(DS.Space.l)
             .background {
-                RoundedRectangle(cornerRadius: 22)
+                RoundedRectangle(cornerRadius: DS.Radii.widget, style: .continuous)
                     .fill(Color(.secondarySystemGroupedBackground))
                     .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
             }

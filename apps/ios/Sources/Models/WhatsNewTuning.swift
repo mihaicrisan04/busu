@@ -1,48 +1,23 @@
 import Foundation
 import Observation
 
-/// The What's New sheet's look and timing. Release builds always ship these
-/// defaults; Debug builds tune them live from Settings → Developer → What's New
-/// or the slider button on the sheet itself, and pick the winners back into
-/// the defaults here.
+/// The What's New sheet's timing. Release builds always ship these defaults;
+/// Debug builds tune them live from Settings → Developer → What's New or the
+/// slider button on the sheet itself, and pick the winners back into the
+/// defaults here.
 struct WhatsNewTuning: Codable, Equatable {
-    var stamp = WhatsNewStamp.bus
-    var tone = StampTone.purple
-    var heroSize: Double = 150
-    var versionStyle = VersionStyle.auto
-    var icons = IconStyle.symbols
-    var iconSize: Double = 30
-    var reveal = true
-    /// Delay between rows as they reveal, in seconds.
-    var stagger: Double = 0.06
     var itemCap = 4
     /// How long the map stays settled before the sheet comes up, in seconds.
     var showDelay: Double = 0.8
+    /// How long an item's tab takes to fill, once, in seconds.
+    var fillDuration: Double = 8
+    /// When the graphic's number rolls, in seconds into the fill.
+    var beatAt: Double = 2.5
     var demo = WhatsNewDemo.off
-
-    /// What the stamp says about the version.
-    enum VersionStyle: String, CaseIterable, Codable {
-        /// "2" for a major release, "1.2" otherwise.
-        case auto
-        case majorMinor
-        case none
-
-        func label(for version: String) -> String? {
-            guard let version = SemanticVersion(version) else { return nil }
-            switch self {
-            case .auto: return version.short
-            case .majorMinor: return "\(version.major).\(version.minor)"
-            case .none: return nil
-            }
-        }
-    }
-
-    enum IconStyle: String, CaseIterable, Codable {
-        /// SF Symbols, stamped.
-        case symbols
-        /// The signage illustrations where an item has one, symbols otherwise.
-        case art
-    }
+    /// Debug: the copy for this reader instead of their Busu+ access.
+    var variant: WhatsNewVariant?
+    /// Debug: the item the sheet opens on, from 0.
+    var startItem = 0
 
     @MainActor static var current: WhatsNewTuning {
         #if DEBUG
@@ -75,6 +50,10 @@ enum WhatsNewDemo: String, CaseIterable, Codable {
 
         var value: WhatsNewTuning {
             didSet {
+                // the beat plays inside the fill
+                if value.beatAt >= value.fillDuration {
+                    value.beatAt = max(value.fillDuration - 0.1, 0)
+                }
                 UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: Self.key)
             }
         }

@@ -16,8 +16,13 @@ enum AnalyticsEvent {
     case fridayReminderOpened
     case settingChanged(name: String, value: String)
     case feedbackTapped
-    case whatsNewShown(from: String, to: String, hero: String)
-    case whatsNewDismissed(version: String)
+    case whatsNewShown(from: String, to: String, variant: String, items: Int, source: WhatsNewSource)
+    /// `index` from 1; `item` the graphic id, or "legacy"; `auto` when the
+    /// fill turned the page, not the reader.
+    case whatsNewItemViewed(version: String, index: Int, item: String, auto: Bool)
+    case whatsNewActionTapped(version: String, action: String)
+    /// `lastIndex` from 1: the furthest item reached.
+    case whatsNewDismissed(version: String, lastIndex: Int, finished: Bool)
     case whatsNewChangelogOpened(version: String)
     // Busu+ funnel (BUSU-57); renewals, cancellations and refunds come from
     // RevenueCat's PostHog integration
@@ -71,6 +76,8 @@ enum AnalyticsEvent {
         case .settingChanged: "setting_changed"
         case .feedbackTapped: "feedback_tapped"
         case .whatsNewShown: "whats_new_shown"
+        case .whatsNewItemViewed: "whats_new_item_viewed"
+        case .whatsNewActionTapped: "whats_new_action_tapped"
         case .whatsNewDismissed: "whats_new_dismissed"
         case .whatsNewChangelogOpened: "whats_new_changelog_opened"
         case .paywallShown: "paywall_shown"
@@ -109,9 +116,15 @@ enum AnalyticsEvent {
             ["enabled": enabled]
         case let .settingChanged(name, value):
             ["setting": name, "value": value]
-        case let .whatsNewShown(from, to, hero):
-            ["from": from, "to": to, "hero": hero]
-        case let .whatsNewDismissed(version), let .whatsNewChangelogOpened(version):
+        case let .whatsNewShown(from, to, variant, items, source):
+            ["from": from, "to": to, "variant": variant, "items": items, "source": source.rawValue]
+        case let .whatsNewItemViewed(version, index, item, auto):
+            ["version": version, "index": index, "item": item, "auto": auto]
+        case let .whatsNewActionTapped(version, action):
+            ["version": version, "action": action]
+        case let .whatsNewDismissed(version, lastIndex, finished):
+            ["version": version, "last_index": lastIndex, "finished": finished]
+        case let .whatsNewChangelogOpened(version):
             ["version": version]
         case let .paywallShown(trigger):
             ["trigger": trigger.rawValue]

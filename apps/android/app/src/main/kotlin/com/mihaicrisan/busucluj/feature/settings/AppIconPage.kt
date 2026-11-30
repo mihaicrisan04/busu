@@ -58,6 +58,7 @@ import com.mihaicrisan.busucluj.plus.AppIconStore
 import com.mihaicrisan.busucluj.plus.PaywallTrigger
 import com.mihaicrisan.busucluj.plus.PlusAccess
 import com.mihaicrisan.busucluj.plus.PlusPaywallPresenter
+import com.mihaicrisan.busucluj.plus.PlusSlide
 import com.mihaicrisan.busucluj.plus.PlusStore
 
 private val ArtSize = 112.dp
@@ -88,7 +89,7 @@ fun AppIconPage(store: AppIconStore, plus: PlusStore, paywall: PlusPaywallPresen
                 store.select(icon)
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             } else {
-                paywall.present(PaywallTrigger.COSMETIC, plan = icon.unlockingPlan)
+                paywall.present(PaywallTrigger.COSMETIC, plan = icon.unlockingPlan, slide = PlusSlide.ICONS)
             }
         },
         onBack = onBack,

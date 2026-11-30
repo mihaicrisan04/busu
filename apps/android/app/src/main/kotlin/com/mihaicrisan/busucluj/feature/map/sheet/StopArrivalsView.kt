@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +53,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mihaicrisan.busucluj.R
@@ -65,6 +63,7 @@ import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
+import com.mihaicrisan.busucluj.design.ListDivider
 import com.mihaicrisan.busucluj.design.Skeleton
 import com.mihaicrisan.busucluj.design.SkeletonLineNumber
 import com.mihaicrisan.busucluj.design.SkeletonRow
@@ -145,7 +144,7 @@ internal fun StopArrivalsView(
                             followNeedsPlus = line.arrival?.let { watches.needsPlus(it.followed(stopId, stopName)) } == true,
                             onToggleFollow = { watches.toggle(it.followed(stopId, stopName)) },
                         )
-                        HorizontalDivider(thickness = Dp.Hairline, color = MaterialTheme.colorScheme.outline)
+                        ListDivider()
                     }
                 }
                 item(key = "arrivals-note") {
@@ -190,7 +189,7 @@ internal fun LazyListScope.arrivalsSkeleton(count: Int = 4) {
                         SkeletonText(laterStyle(), height = 8.dp, width = 64.dp)
                     }
                 }
-                HorizontalDivider(thickness = Dp.Hairline, color = MaterialTheme.colorScheme.outline)
+                ListDivider()
             }
         }
     }
@@ -230,6 +229,7 @@ private fun StationLineRow(
     isFollowed: Boolean,
     followNeedsPlus: Boolean,
     onToggleFollow: (StopArrival) -> Unit,
+    interactive: Boolean = true,
 ) {
     val color = Busu.colors.forLine(transitMode(line.routeType), line.routeShortName)
     val label = line.accessibilityText()
@@ -237,20 +237,21 @@ private fun StationLineRow(
     var menu by remember { mutableStateOf(false) }
     val followLabel = stringResource(if (isFollowed) R.string.live_stop_following else R.string.live_follow)
     val arrival = line.arrival
+    val touchable = arrival.takeIf { interactive }
     Box {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clearAndSetSemantics {
                     contentDescription = label
-                    if (arrival != null) {
-                        customActions = listOf(CustomAccessibilityAction(followLabel) { onToggleFollow(arrival); true })
+                    if (touchable != null) {
+                        customActions = listOf(CustomAccessibilityAction(followLabel) { onToggleFollow(touchable); true })
                     }
                 }
                 .then(
-                    if (arrival != null) {
+                    if (touchable != null) {
                         Modifier.combinedClickable(
-                            onClick = { onSelect(arrival) },
+                            onClick = { onSelect(touchable) },
                             onLongClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 menu = true
@@ -275,6 +276,7 @@ private fun StationLineRow(
                 text = line.headsign,
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -288,13 +290,13 @@ private fun StationLineRow(
             }
             StationTimesColumn(time = line.time, later = line.later, color = tint)
         }
-        if (arrival != null) {
+        if (touchable != null) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
                     text = { Text(followLabel) },
                     onClick = {
                         menu = false
-                        onToggleFollow(arrival)
+                        onToggleFollow(touchable)
                     },
                     leadingIcon = {
                         Icon(
@@ -311,6 +313,21 @@ private fun StationLineRow(
                 )
             }
         }
+    }
+}
+
+/** One station row with sample data: the real row, no taps, no long-press, hidden from TalkBack. */
+@Composable
+internal fun StationLineRowSample(line: StationLine) {
+    Box(Modifier.clearAndSetSemantics {}) {
+        StationLineRow(
+            line,
+            onSelect = {},
+            isFollowed = false,
+            followNeedsPlus = false,
+            onToggleFollow = {},
+            interactive = false,
+        )
     }
 }
 

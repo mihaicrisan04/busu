@@ -14,7 +14,7 @@ struct TimetableDirection: Identifiable, Equatable {
 /// upcoming below. Each wheel hangs between the terminal its times leave from
 /// and the one the direction ends at. The wheels are narrow and centred so the
 /// page still scrolls from the space around them. Tapping a wheel or its
-/// terminals selects that direction.
+/// terminals selects that direction. The classic timetable style's wheel.
 struct DepartureWheel: View {
     struct Column: Identifiable, Equatable {
         let direction: TimetableDirection
@@ -35,7 +35,7 @@ struct DepartureWheel: View {
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            let now = context.date.minutesOfDay
+            let now = ServiceClock(context.date).minute
             HStack(alignment: .top, spacing: DS.Space.s) {
                 ForEach(columns) { column in
                     VStack(spacing: DS.Space.xs) {
@@ -53,34 +53,18 @@ struct DepartureWheel: View {
         .animation(DS.Motion.snappy, value: selected)
     }
 
-    /// The selected direction's origin in the line colour and its destination
-    /// in grey beneath the wheel; the other direction's both fainter.
     private func terminal(_ direction: TimetableDirection, origin: Bool) -> some View {
-        let isSelected = direction.id == selected
-        let style = switch (isSelected, origin) {
-        case (true, true): AnyShapeStyle(color)
-        case (true, false): AnyShapeStyle(.secondary)
-        case (false, _): AnyShapeStyle(.tertiary)
-        }
-        return Button {
+        WheelTerminal(direction: direction, origin: origin, isSelected: direction.id == selected, color: color) {
             onSelect(direction.id)
-        } label: {
-            Text(verbatim: origin ? "\(direction.origin) →" : direction.destination)
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(style)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(origin && isSelected ? .isSelected : [])
     }
 }
 
-/// `DepartureWheel`'s geometry in blocks while the timetable loads: the two
-/// terminals and the next departure, with the rows around it fainter.
+/// The wheels' geometry in blocks while the timetable loads: the two
+/// terminals and the resting row, with the rows around it fainter.
 struct DepartureWheelSkeleton: View {
     let columns: Int
+    var rows = 4
 
     @ScaledMetric(relativeTo: .title) private var rowHeight: CGFloat = 44
     @ScaledMetric(relativeTo: .title) private var wheelWidth: CGFloat = 112
@@ -91,7 +75,7 @@ struct DepartureWheelSkeleton: View {
                 VStack(spacing: DS.Space.xs) {
                     SkeletonText(font: .subheadline.weight(.bold), height: 10, width: column == 0 ? 96 : 80)
                     VStack(spacing: 0) {
-                        ForEach(0 ..< Int(WheelScroll.visibleRows), id: \.self) { row in
+                        ForEach(0 ..< rows, id: \.self) { row in
                             SkeletonBlock(cornerRadius: 8)
                                 .frame(width: 84, height: 22)
                                 .opacity(row == 1 ? 1 : 0.5)
@@ -108,15 +92,15 @@ struct DepartureWheelSkeleton: View {
     }
 }
 
-/// One direction's wheel, or a dash in the next departure's place once its
-/// day is done.
+/// One direction's wheel, resting on the next departure (the last one, dimmed,
+/// once the day is done), or a dash on a day without departures.
 private struct WheelColumn: View {
     let departures: [Departure]
     let now: Int
     let rowHeight: CGFloat
 
     var body: some View {
-        if let next = departures.firstIndex(where: { $0.minutesOfDay >= now }) {
+        if let next = TimetableAnchor.nowIndex(in: departures, now: now) {
             WheelScroll(departures: departures, now: now, next: next, rowHeight: rowHeight)
         } else {
             Text(verbatim: "–")
@@ -209,8 +193,8 @@ private struct WheelScroll: View {
         Text(departure.text)
             .font(.title.weight(.heavy))
             .monospacedDigit()
-            .contentTransition(.numericText(value: Double(departure.minutesOfDay)))
-            .foregroundStyle(departure.minutesOfDay < now ? .tertiary : .primary)
+            .contentTransition(.numericText(value: Double(departure.serviceMinute)))
+            .foregroundStyle(departure.serviceMinute < now ? .tertiary : .primary)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .frame(maxWidth: .infinity)
@@ -228,14 +212,5 @@ private struct WheelScroll: View {
                     )
                     .opacity(1 - falloff * 0.3)
             }
-    }
-}
-
-/// Snaps the wheel so a whole row always rests in the next departure's place.
-private struct RowSnap: ScrollTargetBehavior {
-    let rowHeight: CGFloat
-
-    func updateTarget(_ target: inout ScrollTarget, context _: TargetContext) {
-        target.rect.origin.y = (target.rect.minY / rowHeight).rounded() * rowHeight
     }
 }

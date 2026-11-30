@@ -17,6 +17,8 @@ struct BusuApp: App {
     init() {
         Telemetry.start()
         PlusStore.shared.start()
+        // history only: no paywall shows at launch yet (BUSU-57)
+        PaywallHistoryStore.update { PaywallScheduler().recordOpen(&$0, now: .now) }
         WhatsNewStore.shared.bootstrap(onboarded: UserDefaults.standard.bool(forKey: "onboarded"))
         Self.configureNavigationBarFont()
         #if DEBUG

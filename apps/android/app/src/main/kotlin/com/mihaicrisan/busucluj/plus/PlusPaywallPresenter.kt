@@ -26,14 +26,14 @@ class PlusPaywallPresenter(
 
     /**
      * [plan] is the card it opens on: Lifetime for the gold icon; [slide] the hero
-     * slide, the lock screen one for a way into the live notification. The rest is for
+     * slide, the one about what was tapped. The rest is for
      * Settings → Developer, which opens the paywall in any state. Null when
      * Busu+ can't be bought or a paywall is already up.
      */
     fun present(
         trigger: PaywallTrigger,
         plan: PlusPlan = PlusPlan.YEARLY,
-        slide: PlusSlide = PlusSlide.WIDGETS,
+        slide: PlusSlide = PlusSlide.STATION,
         phase: PaywallPhase = PaywallPhase.Plans,
         purchases: PlusPurchases = this.purchases,
         giftEnd: (PlusAccess) -> Instant? = { (it as? PlusAccess.Gift)?.until },

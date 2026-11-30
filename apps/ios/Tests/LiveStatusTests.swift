@@ -41,8 +41,8 @@ struct LiveStatusTests {
         #expect(!LiveStatus.isServiceHours(utc("2026-10-28 20:00")))
     }
 
-    @Test func firstDepartureSkipsLateRunsAndPast() throws {
-        let row = PlainSchedule(local: LocalSchedule(
+    private func row() -> PlainSchedule {
+        PlainSchedule(local: LocalSchedule(
             routeShortName: "25",
             serviceDay: "lv",
             routeLongName: "",
@@ -54,12 +54,26 @@ struct LiveStatusTests {
             outDepartures: ["05:12", "23:30"],
             cachedAt: .now
         ))
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: .now)
-        let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: today))
-        let lateEvening = try #require(calendar.date(byAdding: .hour, value: 23, to: today))
-        let halfFive = try #require(calendar.date(byAdding: .minute, value: 5 * 60 + 30, to: today))
-        #expect(LiveStatus.firstDeparture(in: [row], morning: tomorrow, now: lateEvening)?.text == "05:12")
-        #expect(LiveStatus.firstDeparture(in: [row], morning: today, now: halfFive)?.text == "05:40")
+    }
+
+    /// 2026-12-01 in Cluj.
+    private func cluj(_ day: Int, _ hour: Int, _ minute: Int) -> Date {
+        CityClock.calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+    }
+
+    @Test func firstDepartureSkipsLateRunsAndPast() {
+        let today = cluj(1, 0, 0)
+        let tomorrow = cluj(2, 0, 0)
+        #expect(LiveStatus.firstDeparture(in: [row()], morning: tomorrow, now: cluj(1, 23, 0))?.text == "05:12")
+        #expect(LiveStatus.firstDeparture(in: [row()], morning: today, now: cluj(1, 5, 30))?.text == "05:40")
+    }
+
+    @Test func pastMidnightTheNextMorningIsTheComingOne() {
+        for now in [cluj(2, 0, 0), cluj(2, 1, 30), cluj(2, 2, 59)] {
+            let morning = CityClock.calendar.startOfDay(for: LiveStatus.nextServiceMorning(after: now))
+            #expect(morning == cluj(2, 0, 0))
+            // the 00:20 still to run belongs to the night before, not this morning
+            #expect(LiveStatus.firstDeparture(in: [row()], morning: morning, now: now)?.text == "05:12")
+        }
     }
 }

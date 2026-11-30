@@ -43,7 +43,7 @@ struct AppIconSettingsView: View {
 
     private func tapped(_ icon: AppIcon) {
         guard icon.isUnlocked(by: access) else {
-            PlusPaywallPresenter.present(.cosmetic, plan: icon.unlockingPlan)
+            PlusPaywallPresenter.present(.cosmetic, plan: icon.unlockingPlan, slide: .icons)
             return
         }
         Task { await store.select(icon) }

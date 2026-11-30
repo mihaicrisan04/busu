@@ -457,10 +457,10 @@ class TransitDataRepository(
      * cached locally. Only the full timetable's answer is kept, so a guess from
      * the cache is asked again on recovery.
      */
-    suspend fun firstMorningDeparture(now: LocalDateTime = LocalDateTime.now()): Departure? {
+    suspend fun firstMorningDeparture(now: LocalDateTime = LocalDateTime.now(City.zone)): Departure? {
         val morning = LiveStatus.nextServiceMorning(now)
         firstDepartureCache?.takeIf { it.first == morning }?.let { return it.second }
-        val serviceDay = ServiceDay.current(morning).raw
+        val serviceDay = ServiceDay.of(morning).raw
         val day = fetchDaySchedules(serviceDay).orEmpty()
         val departure = LiveStatus.firstDeparture(day.ifEmpty { sync.getCachedSchedules(serviceDay) }, morning, now)
         if (departure != null && day.isNotEmpty()) firstDepartureCache = morning to departure

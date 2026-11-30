@@ -10,3 +10,4 @@ Write and review copy with the `copywriting` skill (`.agents/skills/copywriting`
 - **Gender agreement:** "Busu e gratuită" (it refers to *aplicația*, feminine). "Transportul e gratuit" stays masculine.
 - **American English** for every EN string: favorite, color, center, canceled.
 - **No em dashes** in copy. Use a comma, a colon or two sentences.
+- **Curly apostrophes** in English app strings: "it’s", "don’t". A key with a straight `'` is a different key from its curly twin, so a mix can ship untranslated.

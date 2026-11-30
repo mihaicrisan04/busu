@@ -28,6 +28,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.data.City
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.Nunito
@@ -37,7 +38,6 @@ import com.mihaicrisan.busucluj.plus.PlusStore
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import java.time.Instant
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -52,22 +52,31 @@ fun PlusLockup(color: Color, modifier: Modifier = Modifier, size: Int = 18) {
 }
 
 /**
- * A small purple chip, gold for Lifetime: the plan cards' "Best value", the
- * "Busu+" tag ([PlusTag]), and who an app icon is for, behind a lock [icon] until it's theirs.
+ * A small purple chip, gold for Lifetime: the plan cards' badges, who an app
+ * icon is for (behind a lock [icon] until it's theirs) and the gift chip.
+ * [large] is the gift chip: 15 sp text with a bigger icon and padding, 13 sp otherwise.
  */
 @Composable
-fun PlusBadge(text: String, modifier: Modifier = Modifier, isGold: Boolean = false, icon: ImageVector? = null) {
+fun PlusBadge(
+    text: String,
+    modifier: Modifier = Modifier,
+    isGold: Boolean = false,
+    icon: ImageVector? = null,
+    large: Boolean = false,
+) {
     val colors = PlusPalette.colors
     val ink = if (isGold) colors.goldInk else colors.accent
     Row(
         modifier = modifier
             .background(if (isGold) colors.goldChip else colors.chip, RoundedCornerShape(DS.Radii.pill))
-            .padding(horizontal = 10.dp, vertical = DS.Space.xs),
+            .padding(horizontal = if (large) 11.dp else 10.dp, vertical = if (large) 5.dp else DS.Space.xs),
         horizontalArrangement = Arrangement.spacedBy(DS.Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(12.dp))
-        Text(text, color = ink, style = plusType(13), maxLines = 1)
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(if (large) 16.dp else 12.dp))
+        }
+        Text(text, color = ink, style = plusType(if (large) 15 else 13), maxLines = 1)
     }
 }
 
@@ -104,10 +113,16 @@ internal fun dayText(instant: Instant, skeleton: String = "dMMMM"): String {
     return remember(instant, locale, skeleton) { formatDay(instant, locale, skeleton) }
 }
 
-private fun formatDay(instant: Instant, locale: Locale, skeleton: String): String =
-    DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
-        .withZone(ZoneId.systemDefault())
-        .format(instant)
+/**
+ * "8 martie", "March 8", "8 March": [instant]'s day in Cluj, in [locale]'s order;
+ * [skeleton] `dMMM` shortens the month. [pattern] turns the skeleton into the locale's pattern.
+ */
+internal fun formatDay(
+    instant: Instant,
+    locale: Locale,
+    skeleton: String = "dMMMM",
+    pattern: (Locale, String) -> String = DateFormat::getBestDateTimePattern,
+): String = DateTimeFormatter.ofPattern(pattern(locale, skeleton), locale).withZone(City.zone).format(instant)
 
 /** The run between `**` markers in [strong], the rest in the text's own style. */
 internal fun emphasized(text: String, strong: SpanStyle): AnnotatedString = buildAnnotatedString {

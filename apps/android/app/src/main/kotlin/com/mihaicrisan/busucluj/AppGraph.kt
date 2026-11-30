@@ -66,3 +66,6 @@ class AppGraph(context: Context) {
         }
     }
 }
+
+/** The app's [AppGraph], from any context (screens without a graph parameter, like onboarding and What's New). */
+val Context.appGraph: AppGraph get() = (applicationContext as BusuApplication).graph

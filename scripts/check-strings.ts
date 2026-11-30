@@ -1,5 +1,8 @@
-// Every user-facing string ships in RO and EN, on every surface (AGENTS.md → "Both languages").
-// Fails with the keys that miss a language. Run from the repo root: bun scripts/check-strings.ts
+// Every user-facing string ships in RO and EN, on every surface (AGENTS.md → "Both languages"),
+// What's New highlights in releases/*.yml included,
+// with typographic apostrophes (’) and RO contractions joined by a non-breaking hyphen (U+2011,
+// "n‑ai") so they never break across lines. Fails with the keys that don't.
+// Run from the repo root: bun scripts/check-strings.ts
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { strings as landingStrings } from "../apps/landing/src/i18n";
@@ -16,6 +19,56 @@ type CatalogEntry = {
 };
 
 const problems: string[] = [];
+const typography: string[] = [];
+
+const straightApostrophe = /'/;
+const splitContraction =
+  /(?<!\p{L})(?:n|ți|să|l|m|s|mi|i|într|dintr|printr)-[a-zăâîșț]/iu;
+
+// Android strings from before the rule; new ones must follow it.
+const androidStraightApostrophes = new Set([
+  "live_channel_off_body",
+  "live_channel_description",
+  "live_bus_lost",
+  "onboarding_welcome_subtitle",
+  "onboarding_location_subtitle",
+  "settings_station_lines_on_map_subtitle",
+  "settings_vinerea_verde_body",
+  "widgets_update_failed",
+]);
+const androidSplitContractions = new Set([
+  "widgets_update_failed",
+  "live_bus_lost",
+  "live_watch_ended",
+  "plus_notice_failed_message",
+  "status_no_favorites_title",
+]);
+
+function checkTypography(
+  where: string,
+  key: string,
+  text: string,
+  language: "en" | "ro",
+  allowed: { apostrophe?: boolean; hyphen?: boolean } = {},
+) {
+  if (!allowed.apostrophe && straightApostrophe.test(text))
+    typography.push(`${where}: "${key}" has a straight apostrophe, use ’`);
+  if (language === "ro" && !allowed.hyphen && splitContraction.test(text))
+    typography.push(
+      `${where}: "${key}" splits "${text.match(splitContraction)?.[0]}" with a plain hyphen, use U+2011 (‑)`,
+    );
+}
+
+function values(localization: Localization | undefined): string[] {
+  if (!localization) return [];
+  return [
+    ...(localization.stringUnit?.value ? [localization.stringUnit.value] : []),
+    ...Object.values(localization.substitutions ?? {}).flatMap(values),
+    ...Object.values(localization.variations ?? {}).flatMap((cases) =>
+      Object.values(cases).flatMap(values),
+    ),
+  ];
+}
 
 function reportMissing(
   keys: Iterable<string>,
@@ -51,6 +104,12 @@ function checkCatalog(path: string) {
       continue;
     if (!isTranslated(entry.localizations?.ro))
       problems.push(`ios ${path}: "${key}" has no ro translation`);
+    const where = `ios ${path}`;
+    checkTypography(where, key, key, "en");
+    for (const value of values(entry.localizations?.en))
+      checkTypography(where, key, value, "en");
+    for (const value of values(entry.localizations?.ro))
+      checkTypography(where, key, value, "ro");
   }
 }
 
@@ -69,11 +128,77 @@ function androidKeys(dir: string): Set<string> {
   return keys;
 }
 
+// Each translatable resource's text: a string, or a plural's or array's items.
+function androidTexts(dir: string): [string, string][] {
+  const texts: [string, string][] = [];
+  for (const file of readdirSync(dir).filter((name) =>
+    /^strings.*\.xml$/.test(name),
+  )) {
+    const xml = readFileSync(join(dir, file), "utf8").replace(
+      /<!--[\s\S]*?-->/g,
+      "",
+    );
+    for (const [, tag, name, attributes, body] of xml.matchAll(
+      /<(string|plurals|string-array)\s+name="([^"]+)"([^>]*)>([\s\S]*?)<\/\1>/g,
+    )) {
+      if (attributes.includes('translatable="false"')) continue;
+      const items =
+        tag === "string"
+          ? [body]
+          : [...body.matchAll(/<item[^>]*>([\s\S]*?)<\/item>/g)].map(
+              ([, item]) => item,
+            );
+      for (const item of items) texts.push([name, item]);
+    }
+  }
+  return texts;
+}
+
 function checkAndroid(res: string) {
   const en = androidKeys(join(res, "values"));
   const ro = androidKeys(join(res, "values-ro"));
   reportMissing(en, ro, (key) => `android: "${key}" is missing from values-ro`);
   reportMissing(ro, en, (key) => `android: "${key}" is only in values-ro`);
+  for (const [language, dir] of [
+    ["en", "values"],
+    ["ro", "values-ro"],
+  ] as const) {
+    for (const [key, text] of androidTexts(join(res, dir)))
+      checkTypography(`android ${dir}`, key, text, language, {
+        apostrophe: androidStraightApostrophes.has(key),
+        hyphen: androidSplitContractions.has(key),
+      });
+  }
+}
+
+// Releases shipped before the highlights followed the rule.
+const releasesBeforeTheRule = new Set(["1.2.0.yml"]);
+
+// What's New highlights show in both apps, so they follow the app rules;
+// a release's store notes, play and testers text keep ASCII.
+function checkHighlights(dir: string) {
+  const walk = (value: unknown, path: string) => {
+    if (!value || typeof value !== "object") return;
+    const text = value as Record<string, unknown>;
+    for (const language of ["en", "ro"] as const)
+      if (typeof text[language] === "string")
+        checkTypography(
+          "releases",
+          `${path}.${language}`,
+          text[language] as string,
+          language,
+        );
+    for (const [key, child] of Object.entries(value))
+      walk(child, Array.isArray(value) ? `${path}[${key}]` : `${path}.${key}`);
+  };
+  for (const file of readdirSync(dir).filter(
+    (name) => name.endsWith(".yml") && !releasesBeforeTheRule.has(name),
+  )) {
+    const release = Bun.YAML.parse(readFileSync(join(dir, file), "utf8")) as {
+      highlights?: unknown;
+    };
+    walk(release.highlights, `${file} highlights`);
+  }
 }
 
 function shape(value: unknown, path: string, out: Set<string>) {
@@ -124,10 +249,16 @@ for (const catalog of ["Localizable", "InfoPlist"])
   checkCatalog(`apps/ios/Sources/Resources/${catalog}.xcstrings`);
 checkAndroid("apps/android/app/src/main/res");
 checkLanding("apps/landing/src/pages");
+checkHighlights("releases");
 
-if (problems.length) {
-  console.error(problems.join("\n"));
-  console.error(`\n${problems.length} string(s) miss a language`);
+if (problems.length || typography.length) {
+  console.error([...problems, ...typography].join("\n"));
+  if (problems.length)
+    console.error(`\n${problems.length} string(s) miss a language`);
+  if (typography.length)
+    console.error(`\n${typography.length} string(s) need ’ or ‑`);
   process.exit(1);
 }
-console.log("strings: ro and en complete on ios, android and landing");
+console.log(
+  "strings: ro and en complete on ios, android and landing, apostrophes and hyphens typographic",
+);

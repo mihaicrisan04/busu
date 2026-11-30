@@ -173,9 +173,9 @@ struct ScheduleRouteRow: View {
 
     private func minutes(_ dir: DirectionSchedule) -> some View {
         TimelineView(.everyMinute) { context in
-            let nowMin = context.date.minutesOfDay
+            let nowMin = ServiceClock(context.date).minute
             if let next = dir.next(after: nowMin) {
-                BoardCountdown(minutes: max(next.minutesOfDay - nowMin, 0), color: route.color)
+                BoardCountdown(minutes: max(next.serviceMinute - nowMin, 0), color: route.color)
             } else {
                 noMore
             }

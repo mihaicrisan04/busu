@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Vinerea Verde: the Friday green and the reminder, the one notification Busu
-/// sends. A grouped list like the rest of Settings: a stamped hero, the green
-/// on/off, the reminder on/off, when it is sent, and the privacy promise. Owns the enable flow: system
+/// Friday reminder: the one notification Busu sends, for Vinerea Verde. A
+/// grouped list like the rest of Settings: a stamped hero, the reminder on/off,
+/// when it is sent, and the privacy promise. Owns the enable flow: system
 /// authorization, the 7:30 fallback, and the leave-home upgrade to Always
 /// location (pre-prompted by `LeaveHomeUpgradeSheet`).
 struct NotificationSettingsView: View {
@@ -16,7 +16,6 @@ struct NotificationSettingsView: View {
     var body: some View {
         List {
             hero
-            greenSection
             reminderSection
             modesSection
         }
@@ -24,13 +23,10 @@ struct NotificationSettingsView: View {
         .scrollContentBackground(.hidden)
         .toolbarTopFade()
         .background(Color(.systemGroupedBackground))
-        .navigationTitle("Vinerea Verde")
+        .navigationTitle("Friday reminder")
         .navigationBarTitleDisplayMode(.inline)
         // sheet/onChange attach to the list: on a nested view the presentation
         // collapses when the content re-renders
-        .onChange(of: BrandTheme.shared.greenOnFridays) { _, on in
-            Telemetry.track(.settingChanged(name: "green_on_fridays", value: String(on)))
-        }
         .onChange(of: fridayReminder) { _, enabled in
             Telemetry.track(.fridayReminderToggled(enabled: enabled))
             Task {
@@ -95,19 +91,6 @@ struct NotificationSettingsView: View {
         .listSectionSeparator(.hidden)
     }
 
-    private var greenSection: some View {
-        @Bindable var theme = BrandTheme.shared
-        return Section {
-            Toggle(isOn: $theme.greenOnFridays) {
-                SettingsRowLabel(icon: "paintpalette.fill", title: "Green on Fridays", subtitle: "Busu turns green all Friday")
-            }
-            .tint(Color.brandAccent)
-            .settingsRow()
-        } header: {
-            Text("Appearance")
-        }
-    }
-
     private var reminderSection: some View {
         Section {
             Toggle(isOn: $fridayReminder) {
@@ -154,7 +137,7 @@ struct NotificationSettingsView: View {
                         Spacer(minLength: DS.Space.s)
                         Image(systemName: "chevron.right")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(Color(.tertiaryLabel))
                             .accessibilityHidden(true)
                     }
                     .contentShape(.rect)

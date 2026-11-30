@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gift_title">Busu+ e deja activ</string>
+    <string name="add_widget_how">Cum adaugi un widget</string>
+    <string name="add_widget_home_screen">Ecran principal</string>
+    <string name="add_widget_step_station">Trage widgetul Stație pe ecranul principal și alege-ți stația.</string>
+</resources>

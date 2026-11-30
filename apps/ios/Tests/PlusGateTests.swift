@@ -140,4 +140,29 @@ struct PlusGateTests {
         #expect(PlusLink.page(in: bare) == nil)
         #expect(PlusLink.trigger(in: bare) == nil)
     }
+
+    @Test(arguments: [PlusLink.Page.station, .widgets, .lockScreen, .stationWatch])
+    func everyPlusLinkPageRoundTrips(page: PlusLink.Page) {
+        #expect(PlusLink.page(in: PlusLink.url(page: page, trigger: .widget)) == page)
+    }
+
+    @Test func aWatchedStationsLinkSaysLive() {
+        #expect(PlusLink.url(page: .stationWatch, trigger: .liveActivity).absoluteString.contains("page=live"))
+    }
+
+    @Test func eachLinkPageOpensItsHeroSlideAndAnyOtherOpensYourStation() throws {
+        #expect(PlusHeroSlide(page: .station) == .station)
+        #expect(PlusHeroSlide(page: .widgets) == .widgets)
+        #expect(PlusHeroSlide(page: .lockScreen) == .lockScreen)
+        #expect(PlusHeroSlide(page: .stationWatch) == .stationWatch)
+        #expect(PlusHeroSlide(page: nil) == .station)
+        let unknown = try #require(URL(string: "busu://plus?page=somewhere"))
+        #expect(PlusHeroSlide(page: PlusLink.page(in: unknown)) == .station)
+    }
+
+    @Test func lockedLiveActivitiesOpenTheirOwnPage() {
+        #expect(PlusLink.page(in: LockedActivity.url(.lockScreen)) == .lockScreen)
+        #expect(PlusLink.page(in: LockedActivity.url(.stationWatch)) == .stationWatch)
+        #expect(PlusLink.trigger(in: LockedActivity.url(.stationWatch)) == .liveActivity)
+    }
 }

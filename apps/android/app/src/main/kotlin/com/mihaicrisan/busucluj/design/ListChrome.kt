@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.design
 
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,4 +38,10 @@ fun ListSectionHeader(text: String, modifier: Modifier = Modifier) {
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+/** The hairline between list rows, like iOS's `Divider`. */
+@Composable
+fun ListDivider(modifier: Modifier = Modifier) {
+    HorizontalDivider(modifier, thickness = Dp.Hairline, color = MaterialTheme.colorScheme.outline)
 }

@@ -7,12 +7,14 @@ import Foundation
 final class SchedulesViewModel: ObservableObject {
     @Published private var summaries: [Int: RouteScheduleSummary] = [:]
     @Published private(set) var loaded: Set<Int> = []
+    /// The service day the summaries are for; `follow(_:)` moves it on at 03:00.
+    @Published private(set) var day = ServiceDay.current
     /// Rows showing the backend's timetable, not just the cached one.
     private var refreshed: Set<Int> = []
 
     private weak var repository: TransitDataRepository?
     private var inFlight: Set<Int> = []
-    private let bulkLoad = SharedLoad()
+    private var bulkLoad = SharedLoad()
 
     func bind(repository: TransitDataRepository) {
         self.repository = repository
@@ -31,10 +33,12 @@ final class SchedulesViewModel: ObservableObject {
     /// succeeds. A failed or empty result marks nothing loaded, so the per-row
     /// fallback kicks in.
     func loadAll() async {
+        let day = day
         await bulkLoad.run { [self] in
             guard let repository,
-                  let rows = await repository.fetchDaySchedules(serviceDay: ServiceDay.current.rawValue),
-                  !rows.isEmpty
+                  let rows = await repository.fetchDaySchedules(serviceDay: day.rawValue),
+                  !rows.isEmpty,
+                  day == self.day
             else { return false }
             let byShortName = Dictionary(rows.map { ($0.routeShortName, $0) },
                                          uniquingKeysWith: { first, _ in first })
@@ -73,9 +77,20 @@ final class SchedulesViewModel: ObservableObject {
         }
     }
 
+    /// A new service day started: every summary is the old day's, so start over.
+    func follow(_ day: ServiceDay) async {
+        guard day != self.day else { return }
+        self.day = day
+        summaries = [:]
+        loaded = []
+        refreshed = []
+        bulkLoad = SharedLoad()
+        await loadAll()
+    }
+
     private func show(_ rows: [PlainSchedule], for routeId: Int) {
         summaries[routeId] = rows
-            .first { $0.serviceDay == ServiceDay.current.rawValue }
+            .first { $0.serviceDay == day.rawValue }
             .map(RouteScheduleSummary.init)
         loaded.insert(routeId)
     }

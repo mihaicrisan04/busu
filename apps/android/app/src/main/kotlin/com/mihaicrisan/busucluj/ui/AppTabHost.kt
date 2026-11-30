@@ -75,6 +75,7 @@ import com.mihaicrisan.busucluj.feature.map.sheet.MapSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.rememberAnchoredSheetState
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
 import com.mihaicrisan.busucluj.feature.schedules.SchedulesScreen
+import com.mihaicrisan.busucluj.feature.search.SearchMode
 import com.mihaicrisan.busucluj.feature.search.SearchScreen
 import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.data.rememberLiveStatus
@@ -126,6 +127,13 @@ fun AppTabHost(
         tab = AppTab.Map
     }
     val tabStates = rememberSaveableStateHolder()
+    var searchMode by remember { mutableStateOf<SearchMode?>(null) }
+    LaunchedEffect(Unit) {
+        AppRequests.stationSearch.collect {
+            searchMode = SearchMode.Stations
+            tab = AppTab.Search
+        }
+    }
 
     // the sheet outlives the map tab so leaving and coming back keeps its detent;
     // it opens where each selection asks and its settled anchor re-frames the map
@@ -219,6 +227,8 @@ fun AppTabHost(
                             favoriteStations = graph.favoriteStations,
                             onShowLine = { showLine(it, null, AnalyticsEvent.LineViewOrigin.Search) },
                             onShowStation = { showStation(it, AnalyticsEvent.StopViewOrigin.Search) },
+                            requestedMode = searchMode,
+                            onModeRequestHandled = { searchMode = null },
                         )
                     }
                 }
@@ -242,6 +252,7 @@ private fun MapTab(
 
     var showLocationAlert by remember { mutableStateOf(false) }
     val whatsNew by WhatsNewStore.presented.collectAsStateWithLifecycle()
+    val plusAccess by graph.plus.access.collectAsStateWithLifecycle()
     val gateChecking by graph.appGate.isChecking.collectAsStateWithLifecycle()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
 
@@ -251,6 +262,7 @@ private fun MapTab(
     LaunchedEffect(isSettledForWhatsNew) {
         if (!isSettledForWhatsNew) return@LaunchedEffect
         delay(WhatsNewDebug.tuning.value.showDelayMillis.toLong())
+        graph.plus.entitled.first() // the saved purchase is in, so a buyer never reads the gift's copy
         WhatsNewStore.presentPending()
     }
 
@@ -288,7 +300,7 @@ private fun MapTab(
             MapSheet(path = lastPath, viewModel = viewModel, graph = graph, state = sheetState)
         }
 
-        whatsNew?.let { WhatsNewSheet(it, onDismiss = WhatsNewStore::dismiss) }
+        whatsNew?.let { WhatsNewSheet(it, plusAccess, onDismiss = WhatsNewStore::dismiss) }
 
         if (showLocationAlert) {
             AlertDialog(

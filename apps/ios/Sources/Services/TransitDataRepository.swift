@@ -343,11 +343,11 @@ final class TransitDataRepository: ObservableObject {
     /// the day's full timetable when the backend answers, else whatever lines
     /// are cached locally.
     func firstMorningDeparture(now: Date = .now) async -> Departure? {
-        let morning = Calendar.current.startOfDay(for: LiveStatus.nextServiceMorning(after: now))
+        let morning = CityClock.calendar.startOfDay(for: LiveStatus.nextServiceMorning(after: now))
         if let cached = firstDepartureCache, cached.morning == morning {
             return cached.departure
         }
-        let serviceDay = ServiceDay(date: morning).rawValue
+        let serviceDay = ServiceDay(startingOn: morning).rawValue
         var rows = await fetchDaySchedules(serviceDay: serviceDay) ?? []
         if rows.isEmpty {
             rows = await syncManager.getCachedSchedules(serviceDay: serviceDay)

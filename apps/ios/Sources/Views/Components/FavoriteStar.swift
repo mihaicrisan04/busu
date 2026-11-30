@@ -73,7 +73,7 @@ struct FavoriteStarButton: View {
                 .modifier(SheetActionGlyph(color: color))
         }
         .sheetActionCircle()
-        .accessibilityLabel(isFavorite ? "Remove favourite" : "Add favourite")
+        .accessibilityLabel(isFavorite ? "Remove favorite" : "Add favorite")
         .animation(DS.Motion.snappy, value: isFavorite)
         .sensoryFeedback(.selection, trigger: isFavorite)
     }

@@ -28,6 +28,7 @@ private val STATUS_URL = stringPreferencesKey("statusUrl")
 private val SOLO_CUTOFF = doublePreferencesKey("soloCutoff")
 private val SHOWS_MAP_SCALE = booleanPreferencesKey("showsMapScale")
 private val BRAND_TONE = stringPreferencesKey("brandTone")
+private val FORCE_ADD_WIDGET_GUIDE = booleanPreferencesKey("forceAddWidgetGuide")
 
 /** Map clustering knobs tuned from Settings → Developer. */
 data class MapTuning(
@@ -70,6 +71,7 @@ object DebugOverrides {
                 prefs[FORCE_EMPTY] = next.forceEmpty
                 prefs[STATUS_URL] = next.statusUrl
                 next.brandTone?.let { prefs[BRAND_TONE] = it.name } ?: prefs.remove(BRAND_TONE)
+                prefs[FORCE_ADD_WIDGET_GUIDE] = next.forceAddWidgetGuide
             }
         }
     }
@@ -94,6 +96,7 @@ object DebugOverrides {
         forceEmpty = this[FORCE_EMPTY] ?: false,
         statusUrl = this[STATUS_URL] ?: "",
         brandTone = this[BRAND_TONE]?.let { runCatching { BrandTone.valueOf(it) }.getOrNull() },
+        forceAddWidgetGuide = this[FORCE_ADD_WIDGET_GUIDE] ?: false,
     )
 
     private fun Preferences.toMapTuning() = MapTuning(

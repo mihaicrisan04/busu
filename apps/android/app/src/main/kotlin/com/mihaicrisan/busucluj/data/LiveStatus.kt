@@ -29,9 +29,6 @@ enum class LiveStatus {
          */
         const val LOADING_GRACE_MS = 60_000L
 
-        /** After-midnight runs of the previous evening sit before this. */
-        private const val SERVICE_MORNING_START = 3 * 60
-
         fun resolve(isOffline: Boolean, hasVehicles: Boolean, firstTickAtMs: Long?, nowMs: Long): LiveStatus = when {
             isOffline -> OFFLINE
             hasVehicles -> RUNNING
@@ -53,12 +50,12 @@ enum class LiveStatus {
 
         /** The earliest departure across every line on [morning]'s timetables that is still ahead of [now]. */
         fun firstDeparture(rows: List<PlainSchedule>, morning: LocalDate, now: LocalDateTime): Departure? {
-            val nowMinutes = now.hour * 60 + now.minute
-            val floor = if (morning == now.toLocalDate()) maxOf(nowMinutes, SERVICE_MORNING_START) else SERVICE_MORNING_START
+            // the night's runs sit past 24:00 in service order, after every morning one
+            val floor = if (morning == now.toLocalDate()) now.hour * 60 + now.minute else 0
             return rows
                 .flatMap { it.inDepartures.toDepartures() + it.outDepartures.toDepartures() }
-                .filter { it.minutesOfDay >= floor }
-                .minByOrNull { it.minutesOfDay }
+                .filter { it.serviceMinutes >= floor }
+                .minByOrNull { it.serviceMinutes }
         }
     }
 }

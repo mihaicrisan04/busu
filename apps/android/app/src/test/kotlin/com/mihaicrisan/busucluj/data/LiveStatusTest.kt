@@ -68,4 +68,23 @@ class LiveStatusTest {
         assertEquals(today, LiveStatus.nextServiceMorning(halfFive))
         assertEquals("05:40", LiveStatus.firstDeparture(listOf(row), today, halfFive)?.text)
     }
+
+    @Test
+    fun `after midnight the first departure is the morning's, not a night run`() {
+        val night = PlainSchedule(
+            id = "x",
+            routeShortName = "25N",
+            serviceDay = "lv",
+            routeLongName = "",
+            serviceName = "",
+            serviceStart = "",
+            inStopName = "",
+            outStopName = "",
+            inDepartures = listOf("23:00", "00:05", "00:35", "01:10"),
+            outDepartures = listOf("05:12", "23:30", "00:45"),
+        )
+        val oneAm = LocalDateTime.of(2026, 10, 28, 1, 0)
+        assertEquals(oneAm.toLocalDate(), LiveStatus.nextServiceMorning(oneAm))
+        assertEquals("05:12", LiveStatus.firstDeparture(listOf(night), oneAm.toLocalDate(), oneAm)?.text)
+    }
 }

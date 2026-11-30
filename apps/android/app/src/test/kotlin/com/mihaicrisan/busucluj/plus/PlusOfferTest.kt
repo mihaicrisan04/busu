@@ -53,6 +53,14 @@ class PlusOfferTest {
     }
 
     @Test
+    fun `a year that isn't close to a whole number of months doesn't claim one`() {
+        val betweenFiveAndSix = PlusProduct(PlusPlan.YEARLY, 54_000_000, "USD")
+        val offer = offers(monthly, betweenFiveAndSix).first()
+        assertNull(offer.monthsOfMonthly)
+        assertEquals(55, offer.savingsPercent)
+    }
+
+    @Test
     fun `monthly and lifetime carry only their price`() {
         val offers = offers(monthly, yearly, lifetime)
         assertEquals(PlusOffer(PlusPlan.MONTHLY, "$9.99"), offers[1])

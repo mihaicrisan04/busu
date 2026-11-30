@@ -340,17 +340,6 @@
         }
       }
     },
-    "Add favourite" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adaugă la favorite"
-          }
-        }
-      }
-    },
     "All changes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -448,17 +437,6 @@
         }
       }
     },
-    "Back to line" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Înapoi la linie"
-          }
-        }
-      }
-    },
     "Backend" : {
       "shouldTranslate" : false
     },
@@ -516,10 +494,6 @@
           }
         }
       }
-    },
-    "Busu Cluj" : {
-      "extractionState" : "manual",
-      "shouldTranslate" : false
     },
     "Busu is getting a tune-up" : {
       "extractionState" : "manual",
@@ -579,7 +553,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verifică-ți conexiunea. Eu mai încerc."
+            "value" : "Verifică‑ți conexiunea. Eu mai încerc."
           }
         }
       }
@@ -602,28 +576,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Închide"
-          }
-        }
-      }
-    },
-    "Close search" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Închide căutarea"
-          }
-        }
-      }
-    },
-    "Cluj-Napoca's public transport,\nlive on your map." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transportul public din Cluj-Napoca,\nlive pe harta ta."
           }
         }
       }
@@ -668,17 +620,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Întunecat"
-          }
-        }
-      }
-    },
-    "Day-by-day timetables, next departures, and your lines one tap away." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Orare pe zile, următoarele plecări și liniile tale la o atingere distanță."
           }
         }
       }
@@ -742,20 +683,6 @@
         }
       }
     },
-    "Every bus, live" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fiecare autobuz, live"
-          }
-        }
-      }
-    },
-    "Every loading, empty, night and offline state on one page." : {
-      "shouldTranslate" : false
-    },
     "Favorites" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -785,16 +712,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Primul pleacă la %@"
-          }
-        }
-      }
-    },
-    "Floating button labels" : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Etichete pe butoanele rapide"
           }
         }
       }
@@ -899,6 +816,9 @@
           }
         }
       }
+    },
+    "Hour rail" : {
+      "shouldTranslate" : false
     },
     "How I remind you" : {
       "extractionState" : "manual",
@@ -1056,16 +976,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linia %1$@, %2$@"
-          }
-        }
-      }
-    },
-    "Line page" : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pagina liniei"
           }
         }
       }
@@ -1231,17 +1141,6 @@
         }
       }
     },
-    "NONE TODAY" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NIMIC AZI"
-          }
-        }
-      }
-    },
     "Nearby" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1285,17 +1184,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nicio plecare listată pe sensul ăsta"
-          }
-        }
-      }
-    },
-    "No favourites yet" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Încă n-ai favorite"
           }
         }
       }
@@ -1376,24 +1264,13 @@
         }
       }
     },
-    "Notifications" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notificări"
-          }
-        }
-      }
-    },
     "Notifications are off for Busu. Turn them on in Settings to get the reminder." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notificările pentru Busu sunt oprite. Pornește-le din Setări ca să primești reminderul."
+            "value" : "Notificările pentru Busu sunt oprite. Pornește‑le din Setări ca să primești reminderul."
           }
         }
       }
@@ -1506,7 +1383,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anunță-mă când plec de acasă"
+            "value" : "Anunță‑mă când plec de acasă"
           }
         }
       }
@@ -1518,17 +1395,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reminder"
-          }
-        }
-      }
-    },
-    "Remove favourite" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elimină de la favorite"
           }
         }
       }
@@ -1586,17 +1452,6 @@
     "Run the leave-home path with a synthetic visit." : {
       "extractionState" : "manual",
       "shouldTranslate" : false
-    },
-    "SCHEDULED" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PROGRAMAT"
-          }
-        }
-      }
     },
     "scheduled at %@" : {
       "extractionState" : "manual",
@@ -1658,17 +1513,6 @@
         }
       }
     },
-    "Schedules & favourites" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Orare și favorite"
-          }
-        }
-      }
-    },
     "Search" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1720,17 +1564,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ne vedem în stație."
-          }
-        }
-      }
-    },
-    "See yourself on the map and catch the closest ride. Only while you're using the app." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vezi-te pe hartă și prinde cea mai apropiată cursă. Doar cât timp folosești aplicația."
           }
         }
       }
@@ -1834,16 +1667,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arată mai multe linii"
-          }
-        }
-      }
-    },
-    "Show text next to the quick buttons on a line's page." : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arată text lângă butoanele rapide de pe pagina unei linii."
           }
         }
       }
@@ -1954,17 +1777,6 @@
         }
       }
     },
-    "Support" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Asistență"
-          }
-        }
-      }
-    },
     "Swap direction" : {
       "localizations" : {
         "ro" : {
@@ -1982,17 +1794,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sistem"
-          }
-        }
-      }
-    },
-    "Tap the star on a line to keep it here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apasă steluța de pe o linie ca s-o ții aici."
           }
         }
       }
@@ -2023,6 +1824,9 @@
       }
     },
     "The map pill, its buses and the station sheets follow it." : {
+      "shouldTranslate" : false
+    },
+    "The sliding day under the timetable’s drums, with its Now chip." : {
       "shouldTranslate" : false
     },
     "The whole app turns green, or stays purple, whatever the day." : {
@@ -2182,17 +1986,6 @@
         }
       }
     },
-    "Version %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versiunea %@"
-          }
-        }
-      }
-    },
     "Vinerea Verde" : {
       "extractionState" : "manual",
       "shouldTranslate" : false
@@ -2200,17 +1993,6 @@
     "Vinerea Verde 🌿" : {
       "extractionState" : "manual",
       "shouldTranslate" : false
-    },
-    "Watch trams, trolleybuses and buses across the city move in real time." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Urmărește tramvaiele, troleibuzele și autobuzele din tot orașul cum se mișcă în timp real."
-          }
-        }
-      }
     },
     "What’s new" : {
       "extractionState" : "manual",
@@ -2582,17 +2364,6 @@
         }
       }
     },
-    "Couldn't update. Check your connection and try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nu s-au putut actualiza. Verifică conexiunea și încearcă din nou."
-          }
-        }
-      }
-    },
     "Update now" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2644,17 +2415,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ecran de blocare"
-          }
-        }
-      }
-    },
-    "Shows your newest favourites until you pick a line." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arată cele mai noi favorite până alegi o linie."
           }
         }
       }
@@ -2743,17 +2503,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mare"
-          }
-        }
-      }
-    },
-    "Customise the Lock Screen, tap the widget area, then add Busu." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personalizează ecranul de blocare, atinge zona de widgeturi, apoi adaugă Busu."
           }
         }
       }
@@ -2934,17 +2683,6 @@
         }
       }
     },
-    "Station page" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pagina stației"
-          }
-        }
-      }
-    },
     "Opening a station puts its next buses on the Lock Screen for 30 minutes." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2963,17 +2701,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Liniile pe hartă"
-          }
-        }
-      }
-    },
-    "Shows faintly where the station's lines go." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arată discret pe hartă pe unde merg liniile din stație."
           }
         }
       }
@@ -3165,17 +2892,6 @@
         }
       }
     },
-    "Live minutes without opening the app." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minute live, fără să deschizi aplicația."
-          }
-        }
-      }
-    },
     "Made by one person, with love." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3270,7 +2986,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nu s-a plătit nimic. Mai încearcă puțin mai târziu."
+            "value" : "Nu s‑a plătit nimic. Mai încearcă puțin mai târziu."
           }
         }
       }
@@ -3374,17 +3090,6 @@
         }
       }
     },
-    "The live map, timetables, arrivals and favorites **stay free**." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Harta live, orarele, sosirile și favoritele **rămân gratuite**."
-          }
-        }
-      }
-    },
     "The purchase didn’t go through" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3457,7 +3162,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scrie-mi când ești prin Cluj. Cafeaua e din partea mea."
+            "value" : "Scrie‑mi când ești prin Cluj. Cafeaua e din partea mea."
           }
         }
       }
@@ -3854,17 +3559,6 @@
         }
       }
     },
-    "All of Busu+, and what I add next" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tot Busu+, și ce mai adaug"
-          }
-        }
-      }
-    },
     "Coffee in Cluj, my treat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3981,16 +3675,585 @@
         }
       }
     },
-    "The gold icon" : {
+    "Developer" : {
+      "extractionState" : "manual",
+      "shouldTranslate" : false
+    },
+    "Customize the Lock Screen, tap the widget area, then add Busu." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Iconița aurie"
+            "value" : "Personalizează ecranul de blocare, atinge zona de widgeturi, apoi adaugă Busu."
           }
         }
       }
+    },
+    "Busu+ is already on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busu+ e deja activ"
+          }
+        }
+      }
+    },
+    "Now" : {
+      "comment" : "Timetable hour rail: chip that takes the wheels back to the next departure",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acum"
+          }
+        }
+      }
+    },
+    "Jump to an hour" : {
+      "comment" : "VoiceOver label of the timetable hour rail",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sari la o oră"
+          }
+        }
+      }
+    },
+    "%@, %@" : {
+      "comment" : "VoiceOver value of a timetable wheel: day, then time (Saturday, 09:50)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@"
+          }
+        }
+      }
+    },
+    "No more departures" : {
+      "comment" : "VoiceOver value of a timetable wheel once the day's last bus has left",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu mai sunt plecări"
+          }
+        }
+      }
+    },
+    "Timetable style" : {
+      "extractionState" : "manual",
+      "shouldTranslate" : false
+    },
+    "How a line’s page shows its timetable." : {
+      "extractionState" : "manual",
+      "shouldTranslate" : false
+    },
+    "Which buses come to your stop, and when." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce autobuze vin în stația ta și când."
+          }
+        }
+      }
+    },
+    "Live Activities" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Activities"
+          }
+        }
+      }
+    },
+    "Open a station and its next buses show up on your Lock Screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deschizi o stație și următoarele autobuze apar pe ecranul de blocare."
+          }
+        }
+      }
+    },
+    "Widgets and Live Activities" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgeturi și Live Activities"
+          }
+        }
+      }
+    },
+    "App icons, the gold one too" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iconițe, inclusiv cea aurie"
+          }
+        }
+      }
+    },
+    "And what I add next" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Și tot ce mai adaug"
+          }
+        }
+      }
+    },
+    "The live map, timetables, arrivals and favorites **stay free, forever**." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harta live, orarele, sosirile și favoritele **rămân gratuite pentru totdeauna**."
+          }
+        }
+      }
+    },
+    "Map & lines" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hartă și linii"
+          }
+        }
+      }
+    },
+    "Outside the app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "În afara aplicației"
+          }
+        }
+      }
+    },
+    "Help & feedback" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajutor și feedback"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oprit"
+          }
+        }
+      }
+    },
+    "When you open a station, its lines show faintly on the map." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Când deschizi o stație, liniile ei apar discret pe hartă."
+          }
+        }
+      }
+    },
+    "Already on, free until %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja activ, cadou până pe %@"
+          }
+        }
+      }
+    },
+    "I turned it on for everyone until %@. There’s no subscription behind it, so there’s nothing to cancel." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L‑am pornit pentru toată lumea până pe %@. Nu e niciun abonament în spate, deci n‑ai nimic de anulat."
+          }
+        }
+      }
+    },
+    "Start with the widgets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Începe cu widgeturile"
+          }
+        }
+      }
+    },
+    "I really recommend them. See how many minutes until your bus, without opening Busu." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ți le recomand. Vezi în câte minute vine autobuzul, fără să deschizi Busu."
+          }
+        }
+      }
+    },
+    "Want to keep it after %@, or support Busu?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vrei să‑l păstrezi după %@ sau să susții Busu?"
+          }
+        }
+      }
+    },
+    "See plans" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vezi planurile"
+          }
+        }
+      }
+    },
+    "I made Busu\nfor Cluj" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am făcut Busu\npentru Cluj"
+          }
+        }
+      }
+    },
+    "When your bus comes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Când vine autobuzul"
+          }
+        }
+      }
+    },
+    "Open a stop and see which buses are on the way, and in how many minutes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deschide o stație și vezi ce autobuze vin și în câte minute."
+          }
+        }
+      }
+    },
+    "Your lines, up top" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liniile tale, primele"
+          }
+        }
+      }
+    },
+    "%@ to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ spre %2$@"
+          }
+        }
+      }
+    },
+    "You can say no and find your stops in search instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poți să refuzi și să‑ți alegi stațiile din căutare."
+          }
+        }
+      }
+    },
+    "Find your stops in search and add them to favorites. Turn location on anytime in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Îți găsești stațiile în căutare și le adaugi la favorite. Pornești localizarea oricând din Setări."
+          }
+        }
+      }
+    },
+    "Help me improve Busu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajută‑mă să îmbunătățesc Busu"
+          }
+        }
+      }
+    },
+    "I make Busu on my own. Anonymous reports show me what breaks and what gets used." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fac aplicația singur. Rapoartele anonime îmi arată ce se strică și ce e folosit."
+          }
+        }
+      }
+    },
+    "You can change this anytime in Settings → Privacy." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poți schimba oricând din Setări → Confidențialitate."
+          }
+        }
+      }
+    },
+    "How to add a widget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cum adaugi un widget"
+          }
+        }
+      }
+    },
+    "Got it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am înțeles"
+          }
+        }
+      }
+    },
+    "%@, %lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$lld din %3$lld"
+          }
+        }
+      }
+    },
+    "In Busu+, free until %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "În Busu+, cadou până pe %@"
+          }
+        }
+      }
+    },
+    "Find a station" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caută o stație"
+          }
+        }
+      }
+    },
+    "No favorites yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Încă n‑ai favorite"
+          }
+        }
+      }
+    },
+    "Shows your newest favorites until you pick a line." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arată cele mai noi favorite până alegi o linie."
+          }
+        }
+      }
+    },
+    "Add favorite" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adaugă la favorite"
+          }
+        }
+      }
+    },
+    "Remove favorite" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimină de la favorite"
+          }
+        }
+      }
+    },
+    "I’m Mihai. I wanted to see every bus, tram and trolleybus in Cluj live on the map, without fighting an app. It’s free, with no account and no ads." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunt Mihai. Voiam să văd fiecare autobuz, tramvai și troleibuz din Cluj live pe hartă, fără să mă cert cu o aplicație. E gratuită, fără cont și fără reclame."
+          }
+        }
+      }
+    },
+    "Every line’s timetable, with the next departure picked out. Star a line or a stop and it sits first in Schedules." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orarul fiecărei linii, cu următoarea plecare marcată. Adaugă o linie sau o stație la favorite și o găsești prima în Orare."
+          }
+        }
+      }
+    },
+    "See yourself on the map and catch the closest ride. Only while you’re using the app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vezi‑te pe hartă și prinde cea mai apropiată cursă. Doar cât timp folosești aplicația."
+          }
+        }
+      }
+    },
+    "It’s a gift from me until %@, so there’s nothing to do. I really recommend the widgets: your next bus, right on your Home Screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ți‑l dau cadou până pe %@, n‑ai nimic de făcut. Chiar îți recomand widgeturile: următorul autobuz, direct pe ecranul principal."
+          }
+        }
+      }
+    },
+    "Couldn’t update. Check your connection and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu s‑au putut actualiza. Verifică conexiunea și încearcă din nou."
+          }
+        }
+      }
+    },
+    "Busu+ paywall" : {
+      "extractionState" : "manual",
+      "shouldTranslate" : false
+    },
+    "Covers the whole app right away. Quit the app to lift it." : {
+      "extractionState" : "manual",
+      "shouldTranslate" : false
+    },
+    "Every loading, empty, night, offline and app gate state on one page." : {
+      "extractionState" : "manual",
+      "shouldTranslate" : false
+    },
+    "Force app gate" : {
+      "extractionState" : "manual",
+      "shouldTranslate" : false
+    },
+    "Open the paywall in any state, force access, move the gift’s end." : {
+      "extractionState" : "manual",
+      "shouldTranslate" : false
+    },
+    "Show the sheet, replay the update rules and tune its look live." : {
+      "extractionState" : "manual",
+      "shouldTranslate" : false
+    },
+    "Status URL" : {
+      "extractionState" : "manual",
+      "shouldTranslate" : false
+    },
+    "What’s New" : {
+      "extractionState" : "manual",
+      "shouldTranslate" : false
+    },
+    "Where the app gate reads status.json. Empty reads the live one." : {
+      "extractionState" : "manual",
+      "shouldTranslate" : false
     }
   },
   "version" : "1.0"

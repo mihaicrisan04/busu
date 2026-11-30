@@ -11,7 +11,7 @@ struct StationWatchLiveActivity: Widget {
         ActivityConfiguration(for: StationWatchAttributes.self) { context in
             if context.state.showsLocked(isStale: context.isStale) {
                 LockedActivity(title: context.attributes.stopName)
-                    .widgetURL(LockedActivity.url)
+                    .widgetURL(LockedActivity.url(.stationWatch))
             } else {
                 StationWatchBoard(attributes: context.attributes, state: context.state, isStale: context.isStale)
                     .padding(.horizontal, 20)
@@ -20,7 +20,7 @@ struct StationWatchLiveActivity: Widget {
             }
         } dynamicIsland: { context in
             if context.state.showsLocked(isStale: context.isStale) {
-                return DynamicIsland.locked(title: context.attributes.stopName)
+                return DynamicIsland.locked(title: context.attributes.stopName, page: .stationWatch)
             }
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {

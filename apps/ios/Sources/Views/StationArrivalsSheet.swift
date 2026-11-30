@@ -200,7 +200,7 @@ private struct StationActionsMenu: View {
     var body: some View {
         Menu {
             Button(
-                actions.isFavorite ? "Remove favourite" : "Add favourite",
+                actions.isFavorite ? "Remove favorite" : "Add favorite",
                 systemImage: actions.isFavorite ? "star.slash" : "star"
             ) {
                 taps += 1

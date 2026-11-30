@@ -453,7 +453,7 @@ private const val FIRST_LABEL_LAYER = "road-label-simple"
  *  would compete with our buses and stations; streets keep their names. */
 private val PointOfInterestLayers = listOf("poi-label", "transit-label")
 
-private fun Style.hidePointsOfInterest() {
+internal fun Style.hidePointsOfInterest() {
     PointOfInterestLayers.filter(::styleLayerExists).forEach { setStyleLayerProperty(it, "visibility", Value("none")) }
 }
 

@@ -27,7 +27,7 @@
         /// each end, decoded the way the backend's rows are.
         private var sampleSchedule: [PlainSchedule] {
             func times(from start: Int) -> [String] {
-                stride(from: start, through: 23 * 60, by: 12).map { String(format: "%02d:%02d", $0 / 60, $0 % 60) }
+                WidgetSamples.departures(from: start, to: 23 * 60 + 1, every: 12)
             }
             let row: [String: Any] = [
                 "_id": "25_\(ServiceDay.current.rawValue)",
@@ -198,12 +198,17 @@
                             PlusPlanCard(offer: PlusOffer.offers(from: PlusProduct.placeholders)[0], status: .purchasing) {}
                                 .padding(.horizontal)
                         }
+                        item("StationWidgetPreview · medium, Piața Mihai Viteazu") {
+                            StationWidgetPreview(station: .mihaiViteazu)
+                                .frame(maxWidth: .infinity)
+                        }
+                        item("StationWidgetPreview · large, Unirii") {
+                            StationWidgetPreview(size: .large)
+                                .frame(maxWidth: .infinity)
+                        }
                         ForEach(PlusHeroSlide.allCases) { slide in
                             item("PlusHeroArt · \(slide)") {
-                                PlusHeroArt(slide: slide)
-                                    .scaleEffect(0.8)
-                                    .frame(height: 290)
-                                    .frame(maxWidth: .infinity)
+                                FlatHeroArt(slide: slide)
                                     .background(PlusPalette.hero)
                             }
                         }
@@ -337,9 +342,7 @@
             ) {
                 StationRefreshGlyph()
             }
-            .padding(16)
-            .frame(width: 338, height: 354)
-            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 22))
+            .widgetCard(width: 338, height: 354)
             .frame(maxWidth: .infinity)
         }
 
@@ -360,9 +363,7 @@
         /// A medium widget's size and margins on a 6.3" iPhone.
         private func widgetFrame(@ViewBuilder content: () -> some View) -> some View {
             content()
-                .padding(16)
-                .frame(width: 338, height: 158)
-                .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 22))
+                .widgetCard(width: 338, height: 158)
                 .frame(maxWidth: .infinity)
         }
 
@@ -433,6 +434,26 @@
         private func pill(_ status: LiveStatus, _ firstDeparture: Departure? = nil) -> some View {
             LiveStatusPillLabel(status: status, firstDeparture: firstDeparture)
                 .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// The hero art as the paywall shows it: drawn once into a bitmap when it
+    /// appears, so its minutes hold still like the paywall's instead of
+    /// counting down, and fitted to the screen's width.
+    private struct FlatHeroArt: View {
+        let slide: PlusHeroSlide
+        @State private var image: Image?
+        @Environment(\.colorScheme) private var colorScheme
+        @Environment(\.locale) private var locale
+        @Environment(\.displayScale) private var displayScale
+
+        var body: some View {
+            Color.clear
+                .aspectRatio(PlusHeroArt.size.width / PlusHeroArt.size.height, contentMode: .fit)
+                .overlay { image?.resizable() }
+                .task(id: [colorScheme == .dark ? "dark" : "light", locale.identifier]) {
+                    image = PlusHeroArt.flattened(slide, scale: displayScale, colorScheme: colorScheme, locale: locale)
+                }
         }
     }
 

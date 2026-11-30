@@ -104,6 +104,9 @@ struct RouteSheet: View {
     @State private var scrolled = false
     @State private var currentDirection: Int
     @State private var timetableDay: ServiceDay = .current
+    /// Where each direction's timetable drum rests, by direction; a missing
+    /// entry follows now. Only the timetable reads it.
+    @State private var timetableAnchors: [Int: Int] = [:]
     @State private var rise = SheetRise(fade: Self.fadeRise, compactBelow: SheetPill.steadyShapeMinHeight)
     @State private var headerHeight: CGFloat = 0
     @State private var ticketsHeight: CGFloat = 0
@@ -504,6 +507,7 @@ struct RouteSheet: View {
             shortName: selection.shortName,
             color: selection.color,
             day: $timetableDay,
+            anchors: $timetableAnchors,
             scrollMetrics: scrollMetrics,
             isFavorite: isFavorite,
             onToggleFavorite: onToggleFavorite,

@@ -129,7 +129,7 @@ private fun HideSystemBars() {
 internal fun StationBoard(title: String, lines: List<StationLine>) {
     // the lines keep the app's purples; only the board itself goes dark
     val lineColors = Busu.colors
-    val minute = rememberMinuteOfDay()
+    val minute = rememberServiceClock().minute
     BusuTheme(darkTheme = true) {
         Column(
             modifier = Modifier
@@ -148,7 +148,7 @@ internal fun StationBoard(title: String, lines: List<StationLine>) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                RollingText("%02d:%02d".format(minute / 60, minute % 60)) {
+                RollingText("%02d:%02d".format(minute / 60 % 24, minute % 60)) {
                     Text(text = it, style = BoardHeader, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

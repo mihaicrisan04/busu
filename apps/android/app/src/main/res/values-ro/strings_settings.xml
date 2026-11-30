@@ -3,19 +3,31 @@
     <string name="settings_back">Înapoi</string>
     <string name="settings_title">Setări</string>
 
-    <string name="settings_section_map">Hartă</string>
+    <string name="settings_plus_gift_status">Deja activ, cadou până pe %1$s</string>
+    <string name="settings_gift_body">L‑am pornit pentru toată lumea până pe %1$s. Nu e niciun abonament în spate, deci n‑ai nimic de anulat.</string>
+    <string name="settings_gift_everything">Tot ce are Busu+</string>
+    <string name="settings_gift_widgets_section">Începe cu widgeturile</string>
+    <string name="settings_gift_widgets_line">Ți le recomand. Vezi în câte minute vine autobuzul, fără să deschizi Busu.</string>
+    <string name="settings_gift_keep">Vrei să‑l păstrezi după %1$s sau să susții Busu?</string>
+
+    <string name="settings_section_map_lines">Hartă și linii</string>
+
     <string name="settings_detailed_markers">Marcaje detaliate pe hartă</string>
     <string name="settings_detailed_markers_subtitle">Arată tipul vehiculului și numărul liniei pe fiecare autobuz, nu doar numărul.</string>
 
-    <string name="settings_section_line_page">Pagina liniei</string>
     <string name="settings_buy_tickets">Cumpără bilet</string>
     <string name="settings_buy_tickets_subtitle">Arată scurtăturile pentru bilet prin SMS și 24pay în partea de sus a fiecărei linii.</string>
 
-    <string name="settings_section_station_page">Pagina stației</string>
     <string name="settings_station_on_lock_screen">Ecranul de blocare</string>
     <string name="settings_station_on_lock_screen_subtitle">Când deschizi o stație, următoarele autobuze apar pe ecranul de blocare 30 de minute.</string>
     <string name="settings_station_lines_on_map">Liniile pe hartă</string>
-    <string name="settings_station_lines_on_map_subtitle">Arată discret pe hartă pe unde merg liniile din stație.</string>
+    <string name="settings_station_lines_on_map_subtitle">Când deschizi o stație, liniile ei apar discret pe hartă.</string>
+
+    <string name="settings_section_outside">În afara aplicației</string>
+    <string name="settings_lock_screen_notifications_off">Notificările sunt oprite, deci nu apare nimic pe ecranul de blocare.</string>
+    <string name="settings_lock_screen_allow">Permite notificările</string>
+    <string name="settings_friday_off">Oprit</string>
+    <string name="settings_friday_at">La 7:30</string>
 
     <string name="settings_section_appearance">Aspect</string>
     <string name="settings_theme">Temă</string>
@@ -33,7 +45,6 @@
     <string name="settings_language">Limbă</string>
     <string name="settings_language_system">Limba sistemului</string>
 
-    <string name="settings_section_notifications">Notificări</string>
     <string name="settings_vinerea_verde">Reminder de vineri</string>
     <string name="settings_vinerea_verde_footer">Trimis în fiecare vineri la 7:30 dimineața.</string>
     <string name="settings_vinerea_verde_headline">Transport gratuit în fiecare vineri</string>
@@ -45,7 +56,8 @@
     <string name="settings_usage_data">Trimite date anonime de utilizare</string>
     <string name="settings_usage_data_subtitle">Rapoartele de erori și datele anonime de utilizare mă ajută să repar și să îmbunătățesc Busu. Niciodată locația ta sau cine ești.</string>
 
-    <string name="settings_section_support">Asistență</string>
+    <string name="settings_section_help">Ajutor și feedback</string>
+
     <string name="settings_help">Ajutor</string>
     <string name="settings_send_feedback">Trimite feedback</string>
     <string name="settings_copy_email">Copiază adresa de email</string>

@@ -9,6 +9,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import android.util.TypedValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.core.content.res.ResourcesCompat
@@ -36,7 +37,6 @@ import kotlin.math.roundToInt
  */
 class WidgetCanvas(private val context: Context, val size: DpSize) {
     private val pxPerDp = context.resources.displayMetrics.density
-    private val fontScale = context.resources.configuration.fontScale
     private val layers = linkedMapOf<DayNight, Bitmap>()
 
     val width: Float get() = size.width.value
@@ -125,7 +125,7 @@ class WidgetCanvas(private val context: Context, val size: DpSize) {
 
     private fun paint(style: WidgetType) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = typeface(context, style.heavy)
-        textSize = style.size * pxPerDp * fontScale
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, style.size, context.resources.displayMetrics)
         fontFeatureSettings = "tnum"
     }
 
@@ -169,4 +169,31 @@ class WidgetCanvas(private val context: Context, val size: DpSize) {
 }
 
 /** A text style on a widget: Nunito ExtraBold ([heavy]) or Bold, at [size] sp. */
-data class WidgetType(val size: Float, val heavy: Boolean = false)
+data class WidgetType(val size: Float, val heavy: Boolean = false) {
+    /** [scale] times the size; a [rate] under 1 grows it slower, for captions beside the big numbers. */
+    fun scaled(scale: Float, rate: Float = 1f) = copy(size = size * (1 + (scale - 1) * rate))
+}
+
+/**
+ * How much a widget grows its type past the iOS sizes to fill the room its
+ * launcher gave it: cells run from about 160 to 210dp tall across phones.
+ */
+object WidgetScale {
+    const val MIN = 0.75f
+
+    /** Past this a widget reads as a poster. */
+    const val MAX = 1.8f
+
+    /** The largest scale in [MIN]..[MAX] that [fits], to a hundredth; null when not even [MIN] does. */
+    fun fit(fits: (Float) -> Boolean): Float? {
+        if (fits(MAX)) return MAX
+        if (!fits(MIN)) return null
+        var low = MIN
+        var high = MAX
+        while (high - low > 0.01f) {
+            val mid = (low + high) / 2
+            if (fits(mid)) low = mid else high = mid
+        }
+        return low
+    }
+}

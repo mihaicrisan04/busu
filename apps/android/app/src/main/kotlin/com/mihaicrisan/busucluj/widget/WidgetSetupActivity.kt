@@ -1,7 +1,11 @@
 package com.mihaicrisan.busucluj.widget
 
+import android.app.ActivityOptions
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -75,19 +79,47 @@ import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import kotlinx.coroutines.launch
 
 /**
- * Picks what a widget shows: the launcher opens it when a widget is added (or
- * reconfigured), and a station widget with nothing picked opens it on tap. The
- * line pickers list favorites first, then every line; the station picker is the
- * app's station search. Twin of the iOS widget intents.
+ * Picks what a widget shows: the launcher opens it when a widget is added from
+ * its picker (or reconfigured), the app when it pinned one ([afterPin]), and a
+ * station widget with nothing picked opens it on tap. The line pickers list
+ * favorites first, then every line; the station picker is the app's station
+ * search. Twin of the iOS widget intents.
  */
 class WidgetSetupActivity : AppCompatActivity() {
     private val graph get() = (application as BusuApplication).graph
+
+    companion object {
+        /**
+         * Opens the setup for a widget the app pinned: the launcher places a pinned
+         * widget without its configure step, and fills the new widget's id into this intent.
+         */
+        fun afterPin(context: Context): PendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, WidgetSetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or fillableFlag(),
+            startsWhileVisible(),
+        )
+
+        private fun fillableFlag(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+
+        /** Lets the launcher's callback start setup while the app is still on screen behind its sheet. */
+        private fun startsWhileVisible(): Bundle? = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA -> ActivityOptions.makeBasic()
+                .setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE)
+                .toBundle()
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> @Suppress("DEPRECATION") ActivityOptions.makeBasic()
+                .setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                .toBundle()
+            else -> null
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val widget = BusuWidget.of(this, appWidgetId)
-        // backing out leaves a newly added widget off the home screen
+        // backing out of the launcher's add flow leaves the new widget off the home screen
         setResult(RESULT_CANCELED, result(appWidgetId))
         if (widget == null) {
             finish()

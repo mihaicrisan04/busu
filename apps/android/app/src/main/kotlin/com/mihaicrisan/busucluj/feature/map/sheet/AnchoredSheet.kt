@@ -20,9 +20,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -48,6 +46,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
+import com.mihaicrisan.busucluj.design.SheetHandle
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -213,21 +212,9 @@ fun AnchoredSheet(
             Column(Modifier.fillMaxSize(), content = content)
             // overlaid rather than stacked, so the header sits as close to the
             // corner as the close button's concentric inset asks
-            DragHandle(Modifier.align(Alignment.TopCenter))
+            SheetHandle(Modifier.align(Alignment.TopCenter).padding(top = 5.dp))
         }
     }
-}
-
-/** Material 3's drag handle: 32 × 4dp in onSurfaceVariant at 40%. */
-@Composable
-private fun DragHandle(modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .padding(top = 5.dp)
-            .size(width = 32.dp, height = 4.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
-    )
 }
 
 /**

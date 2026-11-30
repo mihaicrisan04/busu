@@ -74,7 +74,6 @@ fun NoFavoritesStatus(modifier: Modifier = Modifier, style: StatusStyle = Status
     StatusView(
         illustration = StatusIllustration.NO_FAVORITES,
         title = stringResource(R.string.status_no_favorites_title),
-        message = stringResource(R.string.status_no_favorites_message),
         style = style,
         modifier = modifier,
     )

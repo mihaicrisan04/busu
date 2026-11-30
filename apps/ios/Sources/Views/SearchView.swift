@@ -12,12 +12,13 @@ struct SearchView: View {
     let onShowLine: (Route) -> Void
     /// A found station tapped — the host opens it on the map.
     let onShowStation: (PlainStop) -> Void
+    /// Lines or Stations; the host owns it so "Find a station" can open Stations.
+    @Binding var mode: Mode
 
-    private enum Mode {
+    enum Mode {
         case lines, stations
     }
 
-    @State private var mode = Mode.lines
     @State private var query = ""
     /// Scrolling the results tucks the dial away (keyboard-style) so the list
     /// gets the height; tapping the query bar — or clearing the query — brings
@@ -45,9 +46,9 @@ struct SearchView: View {
             modePicker
             // both stay built, so switching shows each as it was left
             ZStack {
-                lineSearch.shownIf(mode == .lines)
+                lineSearch.visible(mode == .lines)
                 StationSearchView(isActive: mode == .stations, onSelect: onShowStation)
-                    .shownIf(mode == .stations)
+                    .visible(mode == .stations)
             }
         }
         .background(Color(.systemGroupedBackground))
@@ -296,13 +297,5 @@ struct LineCardsSkeleton: View {
             .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
             .litCard(cornerRadius: DS.Radii.card)
         }
-    }
-}
-
-private extension View {
-    func shownIf(_ shown: Bool) -> some View {
-        opacity(shown ? 1 : 0)
-            .allowsHitTesting(shown)
-            .accessibilityHidden(!shown)
     }
 }

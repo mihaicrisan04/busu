@@ -19,6 +19,8 @@ enum DS {
         static let l: CGFloat = 16
         /// Generous vertical breathing room (e.g. empty-state padding).
         static let xl: CGFloat = 24
+        /// A sheet's side margin: rows, titles and buttons start this far in.
+        static let sheet: CGFloat = 20
     }
 
     /// Corner radii, in points.
@@ -31,6 +33,8 @@ enum DS {
         static let card: CGFloat = 17
         /// `Card` outer bevel frame.
         static let cardFrame: CGFloat = 21
+        /// A Home Screen widget, as the in-app samples draw it.
+        static let widget: CGFloat = 22
     }
 
     /// Standard animations — keep motion consistent.
@@ -118,14 +122,23 @@ struct GlassCapsule: ViewModifier {
 
 /// One-physical-pixel separator line. Unlike `Divider`, it's always horizontal
 /// and always full width, so it's safe as a row's bottom border in an overlay.
+/// A List can place its rows half a pixel off the screen's grid, where a
+/// one-pixel line draws as nothing or as two pixels, so the line snaps to it.
 struct Hairline: View {
     @Environment(\.displayScale) private var displayScale
+    @State private var snap: CGFloat = 0
 
     var body: some View {
         Rectangle()
             .fill(.separator)
             .frame(maxWidth: .infinity)
             .frame(height: 1 / displayScale)
+            .offset(y: snap)
+            // measures the unshifted frame: modifiers after `offset` see the original
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                let pixels = proxy.frame(in: .global).minY * displayScale
+                return (pixels.rounded() - pixels) / displayScale
+            } action: { snap = $0 }
     }
 }
 
@@ -228,22 +241,65 @@ extension View {
     }
 }
 
-/// The full-width primary CTA: a flat purple fill under a bold white label,
-/// with the `PressScaleStyle` press-down. Busu+ passes its own fill and ink.
+/// A full-width CTA's outline: the card radius, or a full capsule where the
+/// button sits concentric with a floating sheet (What's New).
+enum CTAShape {
+    case rounded, capsule
+
+    /// Every full-width CTA's minimum height.
+    static let height: CGFloat = 56
+
+    var shape: AnyShape {
+        switch self {
+        case .rounded: AnyShape(RoundedRectangle(cornerRadius: DS.Radii.card))
+        case .capsule: AnyShape(Capsule())
+        }
+    }
+}
+
+/// The full-width primary CTA: a flat `brandDeep` fill under a bold
+/// `onBrandFill` label (white in light mode, the brand's near-black on the
+/// lighter dark-mode fill), with the shared press-down. Busu+
+/// passes its own fill and ink.
 struct PrimaryButtonStyle: ButtonStyle {
     var fill = Color.brandDeep
-    var ink = Color.white
+    var ink = Color.onBrandFill
+    var shape = CTAShape.rounded
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.title3.weight(.bold))
             .foregroundStyle(ink)
             .frame(maxWidth: .infinity)
-            .frame(minHeight: 56)
-            .background(fill, in: .rect(cornerRadius: DS.Radii.card))
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(configuration.isPressed ? 0.9 : 1)
-            .animation(.snappy(duration: 0.2), value: configuration.isPressed)
+            .frame(minHeight: CTAShape.height)
+            .background(fill, in: shape.shape)
+            .pressDown(configuration.isPressed)
+    }
+}
+
+/// The full-width secondary CTA beside a primary one: a flat card-coloured
+/// fill under a bold `brandDeep` label (18 pt, scaling), same height and press.
+struct SecondaryButtonStyle: ButtonStyle {
+    var shape = CTAShape.rounded
+
+    func makeBody(configuration: Configuration) -> some View {
+        SecondaryButtonLabel(label: configuration.label, shape: shape.shape)
+            .pressDown(configuration.isPressed)
+    }
+}
+
+private struct SecondaryButtonLabel<Label: View>: View {
+    let label: Label
+    let shape: AnyShape
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 18
+
+    var body: some View {
+        label
+            .font(.system(size: size, weight: .bold))
+            .foregroundStyle(Color.brandDeep)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: CTAShape.height)
+            .background(Color.cardInterior, in: shape)
     }
 }
 
@@ -251,8 +307,55 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct PressScaleStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(configuration.isPressed ? 0.9 : 1)
-            .animation(.snappy(duration: 0.2), value: configuration.isPressed)
+            .pressDown(configuration.isPressed)
+    }
+}
+
+extension View {
+    /// Every button's press: a slight shrink and dim, snappy.
+    func pressDown(_ isPressed: Bool) -> some View {
+        scaleEffect(isPressed ? 0.97 : 1)
+            .opacity(isPressed ? 0.9 : 1)
+            .animation(.snappy(duration: 0.2), value: isPressed)
+    }
+
+    /// Shown, or out of sight while keeping its room and its state:
+    /// untappable and gone from VoiceOver. For something that must also leave
+    /// the accessibility tree for good, render it with `if` over a `.hidden()`
+    /// placeholder instead.
+    func visible(_ isVisible: Bool) -> some View {
+        opacity(isVisible ? 1 : 0)
+            .allowsHitTesting(isVisible)
+            .accessibilityHidden(!isVisible)
+    }
+
+    /// The entrance reveal: fade + small rise + slight blur on one spring,
+    /// staggered by `delay`. Under Reduce Motion only the fade remains.
+    func reveal(_ isShown: Bool, delay: Double = 0) -> some View {
+        modifier(Reveal(isShown: isShown, delay: delay))
+    }
+}
+
+private struct Reveal: ViewModifier {
+    let isShown: Bool
+    let delay: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isShown ? 1 : 0)
+            .offset(y: isShown || reduceMotion ? 0 : 16)
+            .blur(radius: isShown || reduceMotion ? 0 : 5)
+            .animation(.spring(duration: 0.6, bounce: 0.18).delay(isShown ? delay : 0), value: isShown)
+    }
+}
+
+/// A sheet's grabber, drawn for the sample sheets inside graphics (real sheets
+/// use `presentationDragIndicator`).
+struct SheetGrabber: View {
+    var body: some View {
+        Capsule()
+            .fill(Color(.tertiaryLabel))
+            .frame(width: 36, height: 5)
     }
 }

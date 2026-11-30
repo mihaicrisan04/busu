@@ -10,7 +10,6 @@
     <string name="status_asleep_title">Autobuzele dorm</string>
     <string name="status_asleep_first_departure">Primul pleacă la %1$s.</string>
     <string name="status_no_favorites_title">Încă n-ai favorite</string>
-    <string name="status_no_favorites_message">Apasă steluța de pe o linie ca s-o ții aici.</string>
     <string name="gate_update_title">E timpul pentru o actualizare</string>
     <string name="gate_update_message">Versiunea asta nu se mai înțelege cu serverul Busu. Cea nouă te așteaptă pe Google Play.</string>
     <string name="gate_update_action">Actualizează</string>

@@ -54,7 +54,7 @@ final class LiveActivityController {
     }
 
     func follow(arrival: StopArrival, stopId: Int, stopName: String) {
-        guard areEnabled, unlocked() else { return }
+        guard areEnabled, unlocked(.lockScreen) else { return }
         let now = Date()
         let attributes = FollowAttributes(
             line: arrival.routeShortName,
@@ -81,7 +81,7 @@ final class LiveActivityController {
     }
 
     func watch(stopId: Int, stopName: String) {
-        guard areEnabled, unlocked() else { return }
+        guard areEnabled, unlocked(.stationWatch) else { return }
         let attributes = StationWatchAttributes(
             stopId: stopId, stopName: stopName, tone: BrandTheme.shared.tone, startedAt: Date()
         )
@@ -99,10 +99,10 @@ final class LiveActivityController {
         })
     }
 
-    /// Locked, the paywall opens on its Lock Screen page instead.
-    private func unlocked() -> Bool {
+    /// Locked, the paywall opens on `slide` instead.
+    private func unlocked(_ slide: PlusHeroSlide) -> Bool {
         guard isLocked else { return true }
-        PlusPaywallPresenter.present(.liveActivity, slide: .lockScreen)
+        PlusPaywallPresenter.present(.liveActivity, slide: slide)
         return false
     }
 

@@ -13,12 +13,16 @@ struct MapScreen: View {
     @Binding var linkedStopId: Int?
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openStationSearch) private var openStationSearch
     @AppStorage("onboarded") private var onboarded = false
     @State private var showSettings = false
     @State private var isOnScreen = false
     @State private var location = LocationService()
     @State private var showLocationDeniedAlert = false
     @State private var whatsNew = WhatsNewStore.shared
+    /// What's New asked for Search's Stations list: it opens once the sheet
+    /// that asked (What's New, or Settings around it) has closed.
+    @State private var opensStationSearch = false
     /// The map's sheet is up and settled. A line's pill peek floats where the
     /// tab bar lives, so the bar hides while the sheet is up: after the
     /// presentation, not inside it, or the sheet morphs in from the bar.
@@ -55,8 +59,9 @@ struct MapScreen: View {
             // settings shares the controls' top inset (8) so they line up
             VStack(alignment: .leading, spacing: DS.Space.s) {
                 settingsButton
-                    .sheet(isPresented: $showSettings, onDismiss: openLinkedStation) {
+                    .sheet(isPresented: $showSettings, onDismiss: settingsClosed) {
                         SettingsView()
+                            .environment(\.openStationSearch, stationSearchAfterSheets)
                     }
                 #if DEBUG
                     MapScaleOverlay()
@@ -64,8 +69,9 @@ struct MapScreen: View {
             }
             .padding(.leading, 16)
             .padding(.top, 8)
-            .sheet(item: $whatsNew.presented, onDismiss: whatsNew.didDismiss) { content in
-                WhatsNewSheet(content: content)
+            .sheet(item: $whatsNew.presented, onDismiss: openPendingStationSearch) { content in
+                WhatsNewSheet(content: content, source: .update)
+                    .environment(\.openStationSearch, stationSearchAfterSheets)
             }
         }
         // between the settings button and the compass column
@@ -173,6 +179,27 @@ struct MapScreen: View {
         }
         linkedStopId = nil
         mapVM.openStation(station, from: .widget)
+    }
+
+    private func settingsClosed() {
+        openLinkedStation()
+        openPendingStationSearch()
+    }
+
+    /// Closes What's New and Settings, then opens Search on Stations.
+    private var stationSearchAfterSheets: OpenStationSearchAction? {
+        guard openStationSearch != nil else { return nil }
+        return OpenStationSearchAction {
+            opensStationSearch = true
+            whatsNew.presented = nil
+            showSettings = false
+        }
+    }
+
+    private func openPendingStationSearch() {
+        guard opensStationSearch else { return }
+        opensStationSearch = false
+        openStationSearch?()
     }
 
     private var isSettledForWhatsNew: Bool {

@@ -33,6 +33,10 @@ struct PlusPaywallView: View {
     private static let barHeight: CGFloat = 52
     /// The status bar's fade, eased in over the first points of scrolling.
     private static let fadeHeight: CGFloat = 64
+    /// The hero's purple stays flat this far below the dots…
+    private static let heroFadeLead: CGFloat = 14
+    /// …then melts into the page over this much, mostly behind the plan cards.
+    private static let heroFadeHeight: CGFloat = 240
 
     var body: some View {
         ZStack {
@@ -120,14 +124,36 @@ struct PlusPaywallView: View {
 
     private var hero: some View {
         PlusHeroCarousel(scale: heroScale * fold.artScale, fold: fold, opening: model.openingSlide)
+            .background(alignment: .top) { heroBackdrop }
             .padding(.bottom, fold.heroBottom)
-            .background(PlusPalette.hero)
             .onGeometryChange(for: CGFloat.self) { [fold, artHeight] in
                 $0.size.height + fold.heroSaving(artHeight: artHeight) - Self.cardsOverlap
             } action: {
                 roomyHero = $0
                 refold()
             }
+    }
+
+    /// The hero's purple, reaching past the hero's own height and easing
+    /// (smoothstep) into the page's background, light or dark, behind the cards.
+    private var heroBackdrop: some View {
+        let page = Color(.systemGroupedBackground)
+        return PlusPalette.hero
+            .overlay(alignment: .bottom) {
+                LinearGradient(
+                    stops: [
+                        .init(color: page.opacity(0), location: 0),
+                        .init(color: page.opacity(0.156), location: 0.25),
+                        .init(color: page.opacity(0.5), location: 0.5),
+                        .init(color: page.opacity(0.844), location: 0.75),
+                        .init(color: page, location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: Self.heroFadeHeight)
+            }
+            .padding(.bottom, -(Self.heroFadeLead + Self.heroFadeHeight))
     }
 
     private var plans: some View {
@@ -169,18 +195,21 @@ struct PlusPaywallView: View {
 
     private var smallPrint: some View {
         VStack(spacing: 0) {
+            // Lifetime renews nothing: the note fades out under it, keeping its room so nothing moves
             Text("Subscriptions renew automatically. Cancel anytime in Settings.")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .padding(.top, DS.Space.card)
                 .padding(.horizontal, 32)
+                .visible(planInView != .lifetime)
+                .animation(.easeOut(duration: 0.2), value: planInView)
             if let giftEndsAt = model.giftEndsAt {
                 HStack(alignment: .firstTextBaseline, spacing: DS.Space.s) {
                     Image(systemName: "gift.fill")
                         .foregroundStyle(PlusPalette.accent)
                         .accessibilityHidden(true)
                     Text(emphasized(
-                        "Busu+ is yours free until **\(day(giftEndsAt))**. Subscribe now and billing starts today.",
+                        "Busu+ is yours free until **\(giftEndsAt.formatted(PlusDayFormat(locale: locale)))**. Subscribe now and billing starts today.",
                         bold: .subheadline.weight(.heavy)
                     ))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -194,7 +223,8 @@ struct PlusPaywallView: View {
                 .padding(.horizontal, 28)
             }
             Text(emphasized(
-                "The live map, timetables, arrivals and favorites **stay free**.", bold: .callout.weight(.heavy)
+                "The live map, timetables, arrivals and favorites **stay free, forever**.",
+                bold: .callout.weight(.heavy)
             ))
             .font(.callout.weight(.bold))
             .foregroundStyle(.secondary)
@@ -318,11 +348,6 @@ struct PlusPaywallView: View {
         }
     }
 
-    /// "8 martie", "March 8"
-    private func day(_ date: Date) -> String {
-        date.formatted(Date.FormatStyle(locale: locale).day().month(.wide))
-    }
-
     private var noticeShown: Binding<Bool> {
         Binding { model.notice != nil } set: {
             if !$0 {
@@ -365,8 +390,7 @@ private struct PlusTopBar: View {
         HStack {
             lockup
             Spacer()
-            HeaderGlassButton(systemImage: "xmark", action: onClose)
-                .accessibilityLabel("Close")
+            HeaderCloseButton(action: onClose)
                 .opacity(isPurchasing ? 0.35 : 1)
                 .disabled(isPurchasing)
         }
@@ -382,7 +406,7 @@ private struct PlusTopBar: View {
             PlusLockup()
             if let giftEndsAt = giftEndsAt {
                 Label {
-                    Text("free until \(Text(giftEndsAt, format: .dateTime.day().month(.abbreviated)))")
+                    Text("free until \(Plus.day(giftEndsAt, month: .abbreviated))")
                 } icon: {
                     Image(systemName: "gift.fill")
                 }

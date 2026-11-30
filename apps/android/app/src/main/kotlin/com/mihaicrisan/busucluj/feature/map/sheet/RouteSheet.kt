@@ -74,6 +74,7 @@ import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.labelRes
 import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
+import com.mihaicrisan.busucluj.devtools.rememberTimetableStyle
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -123,8 +124,13 @@ fun RouteSheet(
     bottomInset: Dp = 0.dp,
     onPeekHeightChange: (Dp) -> Unit = {},
 ) {
-    // saved, so a line covered by another screen comes back on the day it was left at
-    var day by rememberSaveable(selection.routeId) { mutableStateOf(ServiceDay.current()) }
+    // saved, so a line covered by another screen comes back on the day it was left at;
+    // null follows now, onto the new service day at 03:00
+    var pickedDay by rememberSaveable(selection.routeId) { mutableStateOf<ServiceDay?>(null) }
+    val today = rememberServiceDay()
+    val day = pickedDay ?: today
+    // where each direction's drum rests; read only inside the timetable, so a scrub recomposes nothing here
+    val anchors = rememberSaveable(selection.routeId, stateSaver = TimetableAnchorsSaver) { mutableStateOf(emptyMap<Int, Int>()) }
     var scrolled by remember(selection.routeId) { mutableStateOf(false) }
 
     val mode = transitMode(selection.routeType)
@@ -205,10 +211,12 @@ fun RouteSheet(
                 vehicle = vehicle,
                 isLoading = isLoading || override.holdLoading,
                 day = day,
+                anchors = { anchors.value },
                 isFavorite = isFavorite,
                 showBuyTickets = showBuyTickets,
                 bottomInset = bottomInset,
-                onDayChange = { day = it },
+                onDayChange = { pickedDay = it.takeIf { it != today } },
+                onAnchorsChange = { anchors.value = it },
                 onToggleFavorite = onToggleFavorite,
                 onSelectDirection = onDirectionChange,
                 onSelectConnectingRoute = onSelectConnectingRoute,
@@ -328,11 +336,13 @@ private fun RouteContent(
     vehicle: Vehicle?,
     isLoading: Boolean,
     day: ServiceDay,
+    anchors: () -> Map<Int, Int>,
     isFavorite: Boolean,
     showBuyTickets: Boolean,
     bottomInset: Dp,
     directions: List<TimetableDirection>,
     onDayChange: (ServiceDay) -> Unit,
+    onAnchorsChange: (Map<Int, Int>) -> Unit,
     onToggleFavorite: () -> Unit,
     onSelectDirection: (Int) -> Unit,
     onSelectConnectingRoute: (Int) -> Unit,
@@ -341,6 +351,7 @@ private fun RouteContent(
     onTicketsHeightChange: (Int) -> Unit,
 ) {
     val listState = rememberLazyListState()
+    val timetableStyle = rememberTimetableStyle()
     ReportScrolled(listState, onScrolledChange, dividerKey = TimetableLegendKey)
     val ticketsBlock: LazyListScopeBlock = {
         buyTicketsSection(
@@ -378,6 +389,9 @@ private fun RouteContent(
             onDayChange = onDayChange,
             onToggleFavorite = onToggleFavorite,
             onSelectDirection = onSelectDirection,
+            style = timetableStyle,
+            anchors = anchors,
+            onAnchorsChange = onAnchorsChange,
         )
     }
 
@@ -414,13 +428,13 @@ private fun SectionGap() {
 }
 
 /** How the header names a direction: its endpoints, or a headsign before stops load. */
-private sealed interface RouteTitle {
+internal sealed interface RouteTitle {
     data class Endpoints(val endpoints: DirectionEndpoints) : RouteTitle
     data class Headsign(val text: String) : RouteTitle
 }
 
 @Composable
-private fun RouteTitle.text(): AnnotatedString = when (this) {
+internal fun RouteTitle.text(): AnnotatedString = when (this) {
     is RouteTitle.Headsign -> AnnotatedString(text)
     is RouteTitle.Endpoints -> {
         val to = stringResource(R.string.sheet_route_to)

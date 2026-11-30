@@ -158,7 +158,7 @@ struct StationWidgetView: View {
             .containerBackground(.background, for: .widget)
             .widgetURL(
                 entry.isLocked
-                    ? PlusLink.url(page: .widgets, trigger: .widget)
+                    ? PlusLink.url(page: .station, trigger: .widget)
                     : entry.station.map { StationLink.url(stopId: $0.id) }
             )
     }

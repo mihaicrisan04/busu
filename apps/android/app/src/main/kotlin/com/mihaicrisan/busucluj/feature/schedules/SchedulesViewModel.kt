@@ -13,6 +13,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
+import com.mihaicrisan.busucluj.data.model.ServiceClock
 import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
@@ -61,8 +62,11 @@ class SchedulesViewModel(
     private val favorites: FavoriteRouteDao,
     favoriteStations: Flow<List<FavoriteStation>>,
 ) : ViewModel() {
-    /** Today's summary per line short name from the bulk fetch; null until it succeeds. */
-    private val daySummaries = MutableStateFlow<Map<String, RouteScheduleSummary>?>(null)
+    /** The service day's summary per line short name from the bulk fetch; null until it succeeds. */
+    private val daySummaries = MutableStateFlow<DaySummaries?>(null)
+
+    /** The service day the summaries were asked for; a new one (at 03:00) loads them again. */
+    private var summariesDay = ServiceClock.now().day
 
     /** Per-line fallback results by route id; a null summary means no service today. */
     private val lineSummaries = MutableStateFlow<Map<Int, RouteScheduleSummary?>>(emptyMap())
@@ -94,8 +98,9 @@ class SchedulesViewModel(
             lineSummaries,
             favoriteIds,
             DebugOverrides.state,
-        ) { routes, day, lines, favIds, override ->
-            val now = minutesOfDay()
+        ) { routes, bulk, lines, favIds, override ->
+            val now = ServiceClock.now().minute
+            val day = bulk?.takeIf { it.day == summariesDay }?.byLine
             val summaryMap = if (override.forceEmpty) {
                 emptyMap()
             } else {
@@ -131,13 +136,15 @@ class SchedulesViewModel(
     /** The starred stations' lines; the screen follows the ones it lists. */
     val stationFeed = LiveStationsFeed(viewModelScope, repository::stationLines)
 
-    /** Drives the countdowns. The list order is not re-sorted on the tick. */
+    /** Drives the countdowns, and the reload when the service day turns. The list order is not re-sorted on the tick. */
     val nowMinutes: StateFlow<Int> = flow {
         while (true) {
-            emit(minutesOfDay())
+            val clock = ServiceClock.now()
+            if (clock.day != summariesDay) startDay(clock.day)
+            emit(clock.minute)
             delay(60_000L - System.currentTimeMillis() % 60_000L)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), minutesOfDay())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ServiceClock.now().minute)
 
     /**
      * One load of every line's today-summary, rerun on the next tab visit and on
@@ -148,12 +155,21 @@ class SchedulesViewModel(
         viewModelScope.launch { loadDay() }
     }
 
+    /** The service day turned: the per-line fallbacks are yesterday's, so they load again as their rows show. */
+    private fun startDay(day: ServiceDay) {
+        summariesDay = day
+        lineSummaries.value = emptyMap()
+        refreshed.clear()
+        loadAll()
+    }
+
     private suspend fun loadDay() {
-        if (bulkLoad.state.value == LoadState.LOADED) return
+        val day = ServiceClock.now().day
+        if (daySummaries.value?.day == day) return
         bulkLoad.run {
-            val rows = repository.fetchDaySchedules(ServiceDay.current().raw)
+            val rows = repository.fetchDaySchedules(day.raw)
             if (rows.isNullOrEmpty()) return@run false
-            daySummaries.value = rows.associateBy({ it.routeShortName }, { it.toSummary() })
+            daySummaries.value = DaySummaries(day, rows.associateBy({ it.routeShortName }, { it.toSummary() }))
             true
         }
     }
@@ -166,13 +182,13 @@ class SchedulesViewModel(
      */
     fun load(route: LocalRoute) {
         val id = route.routeId
-        if (daySummaries.value != null || id in refreshed || !inFlight.add(id)) return
+        if (todaysSummaries() != null || id in refreshed || !inFlight.add(id)) return
         viewModelScope.launch {
             try {
                 val cached = repository.cachedRouteSchedule(route.shortName)
                 if (cached.isNotEmpty()) show(cached, id)
                 if (bulkLoad.state.value != LoadState.FAILED) loadDay()
-                if (daySummaries.value != null) return@launch
+                if (todaysSummaries() != null) return@launch
                 val rows = repository.fetchRouteSchedule(route.shortName)
                 if (rows == null) {
                     failedRows[id] = route
@@ -188,9 +204,13 @@ class SchedulesViewModel(
     }
 
     private fun show(rows: List<PlainSchedule>, routeId: Int) {
-        val today = rows.firstOrNull { it.serviceDay == ServiceDay.current().raw }
+        val today = rows.firstOrNull { it.serviceDay == ServiceClock.now().day.raw }
         lineSummaries.update { it + (routeId to today?.toSummary()) }
     }
+
+    private fun todaysSummaries(): DaySummaries? = daySummaries.value?.takeIf { it.day == summariesDay }
+
+    private data class DaySummaries(val day: ServiceDay, val byLine: Map<String, RouteScheduleSummary>)
 
     companion object {
         fun factory(
@@ -220,6 +240,6 @@ private fun soonestFirst(
     now: Int,
 ): Comparator<LocalRoute> = compareBy<LocalRoute> { route ->
     summaries[route.routeId]?.directions
-        ?.mapNotNull { it.next(now)?.minutesOfDay }
+        ?.mapNotNull { it.next(now)?.serviceMinutes }
         ?.minOrNull() ?: Int.MAX_VALUE
 }.thenBy(NaturalOrder) { it.shortName }

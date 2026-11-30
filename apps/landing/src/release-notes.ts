@@ -11,10 +11,9 @@ export type ReleaseNotes = {
   highlights?: Highlights;
 };
 
-// The in-app What's New sheet (BUSU-25): a few curated items, not the store notes.
-// Each app maps these ids to its own glyphs and heroes; `bun scripts/whats-new.ts --check`
-// fails when the iOS app is missing one. A new custom hero adds its id here.
-export const WHATS_NEW_HEROES = ["bus", "postage", "seal", "ticket"] as const;
+// The in-app What's New sheet (BUSU-25, BUSU-137): one page per item, a few curated
+// changes, not the store notes. Each app maps these ids to its own glyphs, graphics,
+// chips and actions; `bun scripts/whats-new.ts --check` fails when an app misses one.
 export const WHATS_NEW_ICONS = [
   "locate",
   "stop",
@@ -32,16 +31,46 @@ export const WHATS_NEW_ICONS = [
   "settings",
   "new",
 ] as const;
+// the picture on an item's page, built in each app from its real views
+export const WHATS_NEW_GRAPHICS = [
+  "homeScreen",
+  "lockScreen",
+  "station",
+  "timetable",
+] as const;
+// the chip over an item's text while the Busu+ gift runs: "Free until 8 March"
+export const WHATS_NEW_CHIPS = ["gift", "inPlus"] as const;
+// an item's secondary button; the apps own the labels
+export const WHATS_NEW_ACTIONS = [
+  "addWidget",
+  "findStation",
+  "paywall",
+] as const;
 export const WHATS_NEW_MAX_ITEMS = 4;
+// an item's tab label, per language
+export const WHATS_NEW_TAB_MAX = 16;
 
 export type WhatsNewIcon = (typeof WHATS_NEW_ICONS)[number];
+export type WhatsNewAction = (typeof WHATS_NEW_ACTIONS)[number];
+type Text = Record<Locale, string>;
 export type Highlights = {
-  // missing draws the default stamp
-  hero?: (typeof WHATS_NEW_HEROES)[number];
   items: {
     icon: WhatsNewIcon;
-    title: Record<Locale, string>;
-    body: Record<Locale, string>;
+    title: Text;
+    body: Text;
+    graphic?: (typeof WHATS_NEW_GRAPHICS)[number];
+    tab?: Text;
+    chip?: (typeof WHATS_NEW_CHIPS)[number];
+    action?: WhatsNewAction;
+    // Android's wording where the platforms differ, its tab and its after-gift copy
+    android?: {
+      title?: Text;
+      body?: Text;
+      tab?: Text;
+      afterGift?: { title: Text; body: Text };
+    };
+    // once the gift is over: the copy, and the action for someone who bought nothing
+    afterGift?: { title: Text; body: Text; action?: WhatsNewAction };
   }[];
 };
 

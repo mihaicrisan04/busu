@@ -8,6 +8,9 @@ struct FollowLockScreen: View {
     let attributes: FollowAttributes
     let state: FollowAttributes.ContentState
     let isStale: Bool
+    /// Fixed minutes in place of the system's countdown, for graphics that
+    /// must hold still.
+    var when: StationCountdown.When?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -21,8 +24,14 @@ struct FollowLockScreen: View {
                 }
             }
             Spacer(minLength: 8)
-            FollowMinutes(state: state, isStale: isStale)
-                .font(.system(size: 24, weight: .heavy, design: .rounded))
+            Group {
+                if let when {
+                    WhenText(when: when)
+                } else {
+                    FollowMinutes(state: state, isStale: isStale)
+                }
+            }
+            .font(.system(size: 24, weight: .heavy, design: .rounded))
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
@@ -69,7 +78,7 @@ struct StationWatchBoard: View {
 }
 
 /// A Live Activity that ended when Busu+ did: the bus or station in the corner,
-/// the sad lock, one line. A tap opens Busu+ on its Lock Screen page.
+/// the sad lock, one line. A tap opens Busu+ on the activity's own page.
 struct LockedActivity: View {
     let title: String
 
@@ -79,7 +88,10 @@ struct LockedActivity: View {
             .padding(.vertical, 16)
     }
 
-    static let url = PlusLink.url(page: .lockScreen, trigger: .liveActivity)
+    /// Busu+ on `page`: Lock Screen for a followed bus, Live Activities for a watched station.
+    static func url(_ page: PlusLink.Page) -> URL {
+        PlusLink.url(page: page, trigger: .liveActivity)
+    }
 }
 
 extension FollowAttributes {

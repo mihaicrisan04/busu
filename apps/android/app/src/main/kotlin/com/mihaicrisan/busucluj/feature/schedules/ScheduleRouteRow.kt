@@ -218,7 +218,7 @@ private fun DirectionPage(
         }
         Spacer(Modifier.width(DS.Space.s))
         BoardCountdown(
-            minutes = direction.next(nowMinutes)?.let { (it.minutesOfDay - nowMinutes).coerceAtLeast(0) },
+            minutes = direction.next(nowMinutes)?.let { (it.serviceMinutes - nowMinutes).coerceAtLeast(0) },
             color = color,
             modifier = Modifier.alpha(minutesAlpha),
         )

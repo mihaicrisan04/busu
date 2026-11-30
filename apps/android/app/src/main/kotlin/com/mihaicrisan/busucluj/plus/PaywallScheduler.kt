@@ -36,32 +36,45 @@ data class PaywallHistory(
     val shownAt: List<Long> = emptyList(),
     val periodicShownAt: List<Long> = emptyList(),
     val opensSinceShown: Int = 0,
+    /** When this open started; set by [PaywallScheduler.recordOpen]. */
+    val lastOpenAt: Long? = null,
+    /** When onboarding finished on this install; null for installs that onboarded before 1.3. */
+    val onboardedAt: Long? = null,
 )
 
-/**
- * Decides on launch whether the Busu+ sheet shows by itself (BUSU-16 decision 6):
- * once at launch, 10 days before the gift ends, on the first open after it, then
- * at most every 30 days and 4 times a year after 5+ opens. Never on a launch from
- * a widget, notification or deep link, never for someone who bought Busu+. Pure,
- * the same rules and tests as iOS.
- */
+/** When the Busu+ sheet shows by itself (BUSU-16 decision 6): pure, the same rules and tests as iOS. */
 class PaywallScheduler(private val giftEndsAt: Instant = Plus.giftEndsAt) {
     /** Counts an open; call once per launch, before [next]. */
     fun recordOpen(history: PaywallHistory, now: Instant): PaywallHistory = history.copy(
         firstOpenAt = history.firstOpenAt ?: now.toEpochMilli(),
         opensSinceShown = history.opensSinceShown + 1,
+        lastOpenAt = now.toEpochMilli(),
     )
 
+    /** Onboarding finished during the current open. */
+    fun recordOnboarded(history: PaywallHistory, now: Instant): PaywallHistory = history.copy(onboardedAt = now.toEpochMilli())
+
     fun next(history: PaywallHistory, access: PlusAccess, source: LaunchSource, onboarded: Boolean, now: Instant): PaywallTrigger? {
-        if (source != LaunchSource.NORMAL || !onboarded || access.hasPurchase) return null
-        val wasHereForGift = (history.firstOpenAt?.let(Instant::ofEpochMilli) ?: now) < giftEndsAt
-        if (now >= giftEndsAt) {
-            if (wasHereForGift && history.giftEndedShownAt == null) return PaywallTrigger.GIFT_ENDED
-        } else if (now >= giftEndsAt - GIFT_ENDING_LEAD) {
-            if (history.giftEndingShownAt == null) return PaywallTrigger.GIFT_ENDING
+        if (source != LaunchSource.NORMAL || !onboarded || access.hasPurchase || onboardedThisOpen(history)) return null
+        if (now < giftEndsAt) {
+            val endingSoon = now >= giftEndsAt - GIFT_ENDING_LEAD
+            return if (endingSoon && history.giftEndingShownAt == null) PaywallTrigger.GIFT_ENDING else null
         }
+        if (wasHereForGift(history, now) && history.giftEndedShownAt == null) return PaywallTrigger.GIFT_ENDED
         if (history.launchShownAt == null) return PaywallTrigger.LAUNCH
         return if (periodicDue(history, now)) PaywallTrigger.PERIODIC else null
+    }
+
+    /** The first open or the finished onboarding fell inside the gift; an install that onboarded in it may have no open recorded yet. */
+    private fun wasHereForGift(history: PaywallHistory, now: Instant): Boolean {
+        val arrived = listOfNotNull(history.firstOpenAt, history.onboardedAt).minOrNull() ?: now.toEpochMilli()
+        return Instant.ofEpochMilli(arrived) < giftEndsAt
+    }
+
+    private fun onboardedThisOpen(history: PaywallHistory): Boolean {
+        val onboardedAt = history.onboardedAt ?: return false
+        val lastOpenAt = history.lastOpenAt ?: return false
+        return onboardedAt >= lastOpenAt
     }
 
     fun recordShown(trigger: PaywallTrigger, history: PaywallHistory, now: Instant): PaywallHistory {
@@ -83,7 +96,7 @@ class PaywallScheduler(private val giftEndsAt: Instant = Plus.giftEndsAt) {
     }
 
     private fun periodicDue(history: PaywallHistory, now: Instant): Boolean {
-        if (now < giftEndsAt || history.opensSinceShown < OPENS_BETWEEN) return false
+        if (history.opensSinceShown < OPENS_BETWEEN) return false
         val last = history.shownAt.maxOrNull()?.let(Instant::ofEpochMilli)
         if (last != null && Duration.between(last, now) < MINIMUM_SPACING) return false
         val yearAgo = (now - Duration.ofDays(365)).toEpochMilli()

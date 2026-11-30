@@ -2,12 +2,14 @@
 <resources>
 
     <!-- Hero -->
-    <string name="plus_slide_widgets_title">Widgeturi</string>
+    <string name="plus_slide_station_title">Stația ta</string>
+    <string name="plus_slide_station_line">Ce autobuze vin în stația ta și când.</string>
+    <string name="plus_slide_widgets_title">Widgeturi cu orare</string>
     <string name="plus_slide_widgets_line">Următorul autobuz, pe ecranul principal.</string>
     <string name="plus_slide_lock_screen_title">Ecran de blocare</string>
     <string name="plus_slide_lock_screen_line">Urmărești autobuzul până în stație.</string>
-    <string name="plus_slide_station_title">Stația ta</string>
-    <string name="plus_slide_station_line">Minute live, fără să deschizi aplicația.</string>
+    <string name="plus_slide_live_title">Notificare live</string>
+    <string name="plus_slide_live_line">Deschizi o stație și următoarele autobuze apar într‑o notificare live.</string>
     <string name="plus_slide_icons_title">Iconițe</string>
     <string name="plus_slide_icons_line">Busu, cum îți place.</string>
     <string name="plus_gift_chip">cadou până pe %1$s</string>
@@ -26,11 +28,12 @@
     <string name="plus_cancel_anytime">Anulezi oricând.</string>
     <string name="plus_continue">Continuă</string>
     <string name="plus_purchasing">Se face plata</string>
-    <string name="plus_perk_everything">Tot ce are Busu+</string>
+    <string name="plus_perk_widgets">Widgeturi și notificări live</string>
+    <string name="plus_perk_icons">Iconițe</string>
     <string name="plus_perk_months">12 luni la preț de %1$d</string>
     <string name="plus_perk_switch">Treci pe Anual când vrei</string>
-    <string name="plus_perk_lifetime_all">Tot Busu+, și ce mai adaug</string>
-    <string name="plus_perk_gold_icon">Iconița aurie</string>
+    <string name="plus_perk_gold_icons">Iconițe, inclusiv cea aurie</string>
+    <string name="plus_perk_what_next">Și tot ce mai adaug</string>
     <string name="plus_perk_coffee">O cafea în Cluj, fac eu cinste</string>
     <string name="plus_summary_yearly">Anual, %1$s pe an, %2$s pe lună</string>
     <string name="plus_summary_monthly">Lunar, %1$s pe lună</string>
@@ -42,11 +45,12 @@
     <!-- Under the plans -->
     <string name="plus_renewal_note">Abonamentele se reînnoiesc automat. Anulezi oricând din Google Play.</string>
     <string name="plus_gift_note">Ai Busu+ cadou până pe **%1$s**. Dacă te abonezi acum, plata începe azi.</string>
-    <string name="plus_stays_free">Harta live, orarele, sosirile și favoritele **rămân gratuite**.</string>
+    <string name="plus_stays_free">Harta live, orarele, sosirile și favoritele **rămân gratuite pentru totdeauna**.</string>
     <string name="plus_maker_kicker">Pentru Cluj. Din Cluj.</string>
     <string name="plus_maker_title">Făcută de un singur om, cu drag.</string>
     <string name="plus_maker_line">Fără reclame și fără cont. Busu+ ține serverele pornite.</string>
     <string name="plus_back_to_plans">Înapoi la planuri</string>
+    <string name="plus_see_plans">Vezi planurile</string>
     <string name="plus_restore">Restaurează achizițiile</string>
     <string name="plus_manage_subscription">Gestionează abonamentul</string>
     <string name="plus_privacy">Confidențialitate</string>

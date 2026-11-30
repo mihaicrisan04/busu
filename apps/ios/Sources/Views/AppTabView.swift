@@ -16,6 +16,7 @@ struct AppTabView: View {
     @StateObject private var mapVM = MapViewModel()
     @State private var selectedTab: AppTab = .map
     @State private var linkedStopId: Int?
+    @State private var searchMode = SearchView.Mode.lines
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -37,7 +38,8 @@ struct AppTabView: View {
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 SearchView(
                     onShowLine: { showLine($0, from: .search) },
-                    onShowStation: { showStation($0, from: .search) }
+                    onShowStation: { showStation($0, from: .search) },
+                    mode: $searchMode
                 )
                 .tint(.accentColor)
             }
@@ -45,6 +47,10 @@ struct AppTabView: View {
         // brand purple for the selected tab only — each tab's content resets to
         // the app accent so the tint doesn't leak into the screens
         .tint(Color.brandAccent)
+        .environment(\.openStationSearch, OpenStationSearchAction {
+            searchMode = .stations
+            selectedTab = .search
+        })
         .sensoryFeedback(.selection, trigger: selectedTab)
         .onChange(of: selectedTab) { _, tab in Telemetry.track(.tabViewed(tab)) }
         .onOpenURL { url in
@@ -71,4 +77,19 @@ struct AppTabView: View {
         mapVM.openStation(station, from: origin)
         selectedTab = .map
     }
+}
+
+/// Opens Search on its Stations list: What's New's "Find a station". Each host
+/// above it wraps it to close itself first, so the switch never happens under
+/// a sheet.
+struct OpenStationSearchAction {
+    let action: @MainActor () -> Void
+
+    @MainActor func callAsFunction() {
+        action()
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var openStationSearch: OpenStationSearchAction?
 }

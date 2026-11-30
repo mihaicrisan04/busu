@@ -40,6 +40,14 @@ class DepartureBoardTest {
     }
 
     @Test
+    fun aColumnWithRoomForOneRowShowsTheNextBusNotTheOneThatLeft() {
+        // a 2×2 at its smallest with large text fits a single time
+        val board = DepartureBoard.at(terminal, date(29, 14, 16), rows = 1, zone = zone)
+        assertNull(board.departed)
+        assertEquals(listOf("14:18"), texts(board.upcoming))
+    }
+
+    @Test
     fun aBusStaysNextThroughItsOwnMinute() {
         val board = board(date(29, 14, 18, 40))
         assertEquals("14:12", board.departed?.text)
@@ -74,9 +82,35 @@ class DepartureBoardTest {
     }
 
     @Test
-    fun changesAtMidnightForTheNewServiceDay() {
-        val changes = DepartureBoard.changes(terminal, date(29, 22, 0), date(30, 0, 30), zone)
-        assertEquals(listOf(date(29, 22, 47), date(30, 0, 0)), changes)
+    fun changesAtThreeForTheNewServiceDay() {
+        val changes = DepartureBoard.changes(terminal, date(29, 22, 0), date(30, 3, 30), zone)
+        assertEquals(listOf(date(29, 22, 47), date(30, 3, 0)), changes)
+    }
+
+    /** Line 25N: weekday runs either side of midnight, none at the weekend. */
+    private val nightLine = WidgetTimetable.Terminal(
+        name = "Disp. Zorilor",
+        departures = mapOf(ServiceDay.WEEKDAY to listOf("23:00", "23:30", "00:05", "00:35", "01:10").toDepartures()),
+    )
+
+    @Test
+    fun afterMidnightTheNightRunsAreStillNext() {
+        // Friday 00:20 runs Thursday's timetable
+        val friday = DepartureBoard.at(nightLine, date(30, 0, 20), rows = 4, zone = zone)
+        assertEquals("00:05", friday.departed?.text)
+        assertEquals(listOf("00:35", "01:10"), texts(friday.upcoming))
+        // Saturday 00:20 still runs Friday's
+        assertEquals("00:35", DepartureBoard.at(nightLine, date(31, 0, 20), rows = 4, zone = zone).upcoming.first().text)
+        // after the last night run, the next service day starts at 23:00
+        val late = DepartureBoard.at(nightLine, date(30, 1, 30), rows = 4, zone = zone)
+        assertEquals("01:10", late.departed?.text)
+        assertEquals(listOf("23:00", "23:30", "00:05"), texts(late.upcoming))
+    }
+
+    @Test
+    fun changesAfterEachNightRun() {
+        val changes = DepartureBoard.changes(nightLine, date(29, 22, 0), date(30, 2, 0), zone)
+        assertEquals(listOf(date(29, 23, 1), date(29, 23, 31), date(30, 0, 6), date(30, 0, 36), date(30, 1, 11)), changes)
     }
 
     @Test
@@ -109,11 +143,11 @@ class DepartureBoardTest {
         assertEquals("08:00", DepartureBoard.at(night, date(29, 8, 0, 30, month = 3), rows = 4, zone = zone).upcoming.first().text)
     }
 
-    /** 2026-10-25: 04:00 falls back to 03:00, and the morning keeps to the clock on the wall. */
+    /** 2026-10-25: 04:00 falls back to 03:00, the new service day starts at the first 03:00, and the morning keeps to the clock on the wall. */
     @Test
     fun changesOnTheFallBackNight() {
         val changes = DepartureBoard.changes(night, date(25, 0, 30), date(25, 9, 0), zone)
-        assertEquals(listOf(date(25, 2, 31), date(25, 3, 31), date(25, 8, 1)), changes)
+        assertEquals(listOf(date(25, 2, 31), date(25, 3, 0), date(25, 3, 31), date(25, 8, 1)), changes)
         assertEquals("08:00", DepartureBoard.at(night, date(25, 8, 0, 30), rows = 4, zone = zone).upcoming.first().text)
     }
 }

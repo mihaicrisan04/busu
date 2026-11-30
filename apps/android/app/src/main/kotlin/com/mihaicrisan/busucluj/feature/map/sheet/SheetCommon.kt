@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,29 +32,37 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
+import com.mihaicrisan.busucluj.data.model.ServiceClock
 import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.data.model.parseDeparture
 import com.mihaicrisan.busucluj.design.CircleButton
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.ListDivider
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 import kotlin.math.ceil
 
-/** Minutes since midnight, re-emitted on every wall-clock minute. */
+/** Now on the timetable, re-emitted on every wall-clock minute. */
 @Composable
-internal fun rememberMinuteOfDay(): Int = produceState(minuteOfDayNow()) {
+internal fun rememberServiceClock(): ServiceClock = produceState(ServiceClock.now()) {
     while (true) {
         delay(millisToNextMinute())
-        value = minuteOfDayNow()
+        value = ServiceClock.now()
     }
 }.value
 
-internal fun minuteOfDayNow(): Int = LocalTime.now().let { it.hour * 60 + it.minute }
+/** Today's service day, changing only when it turns at 03:00. */
+@Composable
+internal fun rememberServiceDay(): ServiceDay = produceState(ServiceClock.now().day) {
+    while (true) {
+        delay(millisToNextMinute())
+        value = ServiceClock.now().day
+    }
+}.value
 
 private fun millisToNextMinute(): Long = LocalTime.now().let {
     60_000L - (it.second * 1_000L + it.nano / 1_000_000L)
@@ -64,7 +71,8 @@ private fun millisToNextMinute(): Long = LocalTime.now().let {
 internal fun List<PlainSchedule>.forDay(day: ServiceDay): PlainSchedule? =
     firstOrNull { it.serviceDay == day.raw }
 
-internal fun minutesOfDay(time: String?): Int? = time?.let(::parseDeparture)?.minutesOfDay
+/** "HH:MM" as minutes into the service day, so a trip from 23:58 to 00:03 takes 5. */
+internal fun serviceMinutes(time: String?): Int? = time?.let(::parseDeparture)?.serviceMinutes
 
 internal fun clockText(time: String?): String = time?.let(::parseDeparture)?.text.orEmpty()
 
@@ -242,10 +250,6 @@ internal fun SheetHeader(
                 )
             }
         }
-        HorizontalDivider(
-            modifier = Modifier.alpha(hairline),
-            thickness = Dp.Hairline,
-            color = MaterialTheme.colorScheme.outline,
-        )
+        ListDivider(Modifier.alpha(hairline))
     }
 }

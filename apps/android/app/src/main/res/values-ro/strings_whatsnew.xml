@@ -2,7 +2,10 @@
 <resources>
     <string name="whats_new">Ce e nou</string>
     <string name="whats_new_title">Ce e nou în Busu</string>
-    <string name="whats_new_version">Versiunea %1$s</string>
-    <string name="whats_new_continue">Continuă</string>
     <string name="whats_new_all_changes">Toate schimbările</string>
+    <string name="whats_new_continue">Continuă</string>
+    <string name="whats_new_got_it">Am înțeles</string>
+    <string name="whats_new_tab_description">%1$s, %2$d din %3$d</string>
+    <string name="whats_new_chip_in_plus">În Busu+, cadou până pe %1$s</string>
+    <string name="whats_new_find_station">Caută o stație</string>
 </resources>

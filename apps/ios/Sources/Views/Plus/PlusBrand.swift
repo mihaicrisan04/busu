@@ -11,16 +11,19 @@ struct PlusLockup: View {
     }
 }
 
-/// A small purple chip, gold for Lifetime: the plan cards' "Best value",
-/// the Settings row's "PLUS" and the app icons' marks.
+/// A small purple chip, gold for Lifetime: the plan cards' badges, the app
+/// icons' marks and the gift's chip (`PlusGiftChip`).
 struct PlusBadge: View {
     let text: Text
     var isGold = false
     /// An SF Symbol before the text: the lock on an icon that isn't yours yet.
     var symbol: String?
-    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 13
+    /// The text size at the default Dynamic Type size; the padding grows with it.
+    var size: CGFloat = 13
+    @ScaledMetric(relativeTo: .caption) private var scale: CGFloat = 1
 
     var body: some View {
+        let grow = size / 13
         HStack(spacing: DS.Space.xs) {
             if let symbol {
                 Image(systemName: symbol)
@@ -28,10 +31,10 @@ struct PlusBadge: View {
             }
             text
         }
-        .font(.system(size: size, weight: .heavy))
+        .font(.system(size: size * scale, weight: .heavy))
         .foregroundStyle(isGold ? PlusPalette.goldInk : PlusPalette.accent)
-        .padding(.vertical, DS.Space.xs)
-        .padding(.horizontal, 10)
+        .padding(.vertical, DS.Space.xs * grow)
+        .padding(.horizontal, 10 * grow)
         .background(isGold ? PlusPalette.goldChip : PlusPalette.chip, in: .rect(cornerRadius: DS.Radii.pill))
     }
 }

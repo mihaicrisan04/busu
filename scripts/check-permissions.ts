@@ -2,23 +2,26 @@
 // and store listing (AGENTS.md → "Public copy"). This fails until the snapshot is updated on purpose.
 //   bun scripts/check-permissions.ts <ios|android> [--update]
 // android reads the merged manifest, so run `mise run android:build` first.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 type Platform = "ios" | "android";
 const SNAPSHOT = "docs/compliance/permissions.json";
 const MERGED_MANIFEST =
   "apps/android/app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml";
 
-function iosPermissions(): string[] {
-  const entitlements = readdirSync("apps/ios", {
-    recursive: true,
+// tracked files only: gitignored build output holds copies of the entitlements
+function entitlementFiles(dir: string): string[] {
+  const out = execFileSync("git", ["ls-files", "--", `${dir}/*.entitlements`], {
     encoding: "utf8",
-  })
-    .filter(
-      (path) => path.endsWith(".entitlements") && !path.includes(".build"),
-    )
-    .map((path) => readFileSync(join("apps/ios", path), "utf8"));
+  });
+  return out.split("\n").filter(Boolean);
+}
+
+function iosPermissions(): string[] {
+  const entitlements = entitlementFiles("apps/ios").map((path) =>
+    readFileSync(path, "utf8"),
+  );
   const text = [
     readFileSync("apps/ios/project.yml", "utf8"),
     readFileSync("apps/ios/Sources/Info.plist", "utf8"),
