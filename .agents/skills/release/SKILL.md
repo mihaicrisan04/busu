@@ -41,10 +41,9 @@ notes:
 play: { ro: "…", en: "…" }        # only when the notes are over 500 characters
 testers: { ro: "…", en: "…" }     # what TestFlight testers should try
 highlights:                       # the in-app What's New sheet (BUSU-25, BUSU-137); x.y.0 only, the schema rejects them on patches
-  hero: bus                       # optional, Android only until it follows the 1.3 sheet: one of WHATS_NEW_HEROES
   items:                          # 1–4, the changes worth stopping someone for; ids below live in apps/landing/src/release-notes.ts
-    - icon: widget                # one of WHATS_NEW_ICONS: the row icon on Android, the iOS picture when there is no graphic
-      graphic: homeScreen         # one of WHATS_NEW_GRAPHICS, the iOS item's picture
+    - icon: widget                # one of WHATS_NEW_ICONS: the picture when there is no graphic
+      graphic: homeScreen         # one of WHATS_NEW_GRAPHICS, the item's picture in both apps
       tab: { ro: "…", en: "…" }   # the pill tab, at most WHATS_NEW_TAB_MAX characters
       chip: gift                  # optional: one of WHATS_NEW_CHIPS
       title: { ro: "…", en: "…" }
@@ -53,6 +52,8 @@ highlights:                       # the in-app What's New sheet (BUSU-25, BUSU-1
       afterGift:                  # optional: title, body and action once the Busu+ gift is over, for non-buyers
         title: { ro: "…", en: "…" }
         body: { ro: "…", en: "…" }
+      android:                    # optional: only the fields where Android's wording differs (title, body, tab, afterGift)
+        afterGift: { title: { ro: "…", en: "…" }, body: { ro: "…", en: "…" } }
 ```
 
 - **What goes in:** user-visible changes only, 4–9 bullets per language, most noticeable first. Backend, CI and refactors stay out.
