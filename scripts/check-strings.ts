@@ -1,4 +1,5 @@
 // Every user-facing string ships in RO and EN, on every surface (AGENTS.md → "Both languages"),
+// What's New highlights in releases/*.yml included,
 // with typographic apostrophes (’) and RO contractions joined by a non-breaking hyphen (U+2011,
 // "n‑ai") so they never break across lines. Fails with the keys that don't.
 // Run from the repo root: bun scripts/check-strings.ts
@@ -21,7 +22,8 @@ const problems: string[] = [];
 const typography: string[] = [];
 
 const straightApostrophe = /'/;
-const splitContraction = /(?<!\p{L})(?:n|ți|să|l|m|s|mi|i)-[a-zăâîșț]/iu;
+const splitContraction =
+  /(?<!\p{L})(?:n|ți|să|l|m|s|mi|i|într|dintr|printr)-[a-zăâîșț]/iu;
 
 // Android strings from before the rule; new ones must follow it.
 const androidStraightApostrophes = new Set([
@@ -169,6 +171,36 @@ function checkAndroid(res: string) {
   }
 }
 
+// Releases shipped before the highlights followed the rule.
+const releasesBeforeTheRule = new Set(["1.2.0.yml"]);
+
+// What's New highlights show in both apps, so they follow the app rules;
+// a release's store notes, play and testers text keep ASCII.
+function checkHighlights(dir: string) {
+  const walk = (value: unknown, path: string) => {
+    if (!value || typeof value !== "object") return;
+    const text = value as Record<string, unknown>;
+    for (const language of ["en", "ro"] as const)
+      if (typeof text[language] === "string")
+        checkTypography(
+          "releases",
+          `${path}.${language}`,
+          text[language] as string,
+          language,
+        );
+    for (const [key, child] of Object.entries(value))
+      walk(child, Array.isArray(value) ? `${path}[${key}]` : `${path}.${key}`);
+  };
+  for (const file of readdirSync(dir).filter(
+    (name) => name.endsWith(".yml") && !releasesBeforeTheRule.has(name),
+  )) {
+    const release = Bun.YAML.parse(readFileSync(join(dir, file), "utf8")) as {
+      highlights?: unknown;
+    };
+    walk(release.highlights, `${file} highlights`);
+  }
+}
+
 function shape(value: unknown, path: string, out: Set<string>) {
   if (!value || typeof value !== "object") {
     out.add(path);
@@ -217,6 +249,7 @@ for (const catalog of ["Localizable", "InfoPlist"])
   checkCatalog(`apps/ios/Sources/Resources/${catalog}.xcstrings`);
 checkAndroid("apps/android/app/src/main/res");
 checkLanding("apps/landing/src/pages");
+checkHighlights("releases");
 
 if (problems.length || typography.length) {
   console.error([...problems, ...typography].join("\n"));

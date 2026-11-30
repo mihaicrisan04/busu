@@ -35,8 +35,12 @@ highlights:
       tab: { ro: Busu+, en: Busu+ }
       chip: gift
       title: { ro: Busu+ e deja activ, en: Busu+ is already on }
-      body: { ro: "N-ai nimic de făcut, e cadou de la mine. Adaugă un widget și vezi următorul autobuz fără să deschizi Busu.", en: "Nothing to do, it’s a gift from me. Add a widget and see your next bus without opening Busu." }
+      body: { ro: "N‑ai nimic de făcut, e cadou de la mine. Adaugă un widget și vezi următorul autobuz fără să deschizi Busu.", en: "Nothing to do, it’s a gift from me. Add a widget and see your next bus without opening Busu." }
       action: addWidget
+      android:
+        afterGift:
+          title: { ro: Busu+ e aici, en: Busu+ is here }
+          body: { ro: "Widgeturile și ecranul de blocare îți arată următorul autobuz fără să deschizi Busu. Harta și orarele rămân gratuite.", en: "Widgets and the lock screen show your next bus without opening Busu. The map and timetables stay free." }
       afterGift:
         title: { ro: Busu+ e aici, en: Busu+ is here }
         body: { ro: "Widgeturile și ecranul de blocare îți arată următorul autobuz fără să deschizi Busu. Harta și orarele rămân gratuite.", en: "Widgets and the Lock Screen show your next bus without opening Busu. The map and timetables stay free." }
@@ -46,16 +50,25 @@ highlights:
       tab: { ro: Ecran de blocare, en: Lock Screen }
       chip: inPlus
       title: { ro: "Autobuzul tău, pe ecranul de blocare", en: "Your bus, on the Lock Screen" }
-      body: { ro: "Când deschizi o stație, următoarele autobuze apar acolo. Ține apăsat pe o linie ca s-o urmărești până în stație.", en: "Open a station and its next buses show up there. Touch and hold a line to follow it to your stop." }
+      body: { ro: "Când deschizi o stație, următoarele autobuze apar acolo. Ține apăsat pe o linie ca s‑o urmărești până în stație.", en: "Open a station and its next buses show up there. Touch and hold a line to follow it to your stop." }
       android:
         title: { ro: "Autobuzul tău, pe ecranul de blocare", en: "Your bus, on the lock screen" }
-        body: { ro: "Când deschizi o stație, următoarele autobuze apar acolo într-o notificare live. Ține apăsat pe o linie ca s-o urmărești până în stație.", en: "Open a station and its next buses show up there in a live notification. Touch and hold a line to follow it to your stop." }
+        body: { ro: "Când deschizi o stație, următoarele autobuze apar acolo într‑o notificare live. Ține apăsat pe o linie ca s‑o urmărești până în stație.", en: "Open a station and its next buses show up there in a live notification. Touch and hold a line to follow it to your stop." }
+        tab: { ro: Ecran de blocare, en: Lock screen }
+        afterGift:
+          title: { ro: "Autobuzul tău, pe ecranul de blocare", en: "Your bus, on the lock screen" }
+          body: { ro: "Face parte din Busu+. Când deschizi o stație, următoarele autobuze apar acolo într‑o notificare live. Ține apăsat pe o linie ca s‑o urmărești până în stație.", en: "It’s part of Busu+. Open a station and its next buses show up there in a live notification. Touch and hold a line to follow it to your stop." }
       afterGift:
         title: { ro: "Autobuzul tău, pe ecranul de blocare", en: "Your bus, on the Lock Screen" }
-        body: { ro: "Face parte din Busu+. Când deschizi o stație, următoarele autobuze apar acolo. Ține apăsat pe o linie ca s-o urmărești până în stație.", en: "It’s part of Busu+. Open a station and its next buses show up there. Touch and hold a line to follow it to your stop." }
+        body: { ro: "Face parte din Busu+. Când deschizi o stație, următoarele autobuze apar acolo. Ține apăsat pe o linie ca s‑o urmărești până în stație.", en: "It’s part of Busu+. Open a station and its next buses show up there. Touch and hold a line to follow it to your stop." }
     - icon: stop
       graphic: station
       tab: { ro: Stații, en: Stations }
       title: { ro: Stațiile pot mult mai multe acum, en: Stations do a lot more now }
-      body: { ro: "Vezi fiecare autobuz care vine spre stația ta, pe hartă și în listă. Apasă pe unul ca să-i vezi linia, apoi te întorci la stație.", en: "See every bus on its way to your station, on the map and in the list. Tap one to see its line, then come back to the station." }
+      body: { ro: "Vezi fiecare autobuz care vine spre stația ta, pe hartă și în listă. Apasă pe unul ca să‑i vezi linia, apoi te întorci la stație.", en: "See every bus on its way to your station, on the map and in the list. Tap one to see its line, then come back to the station." }
       action: findStation
+    - icon: timetable
+      graphic: timetable
+      tab: { ro: Orar, en: Timetable }
+      title: { ro: "Orarul, mai ușor de citit", en: "Timetables, easier to read" }
+      body: { ro: "Când deschizi o linie, vezi direct următoarea plecare. Derulezi orele pe o roată și treci ușor de la o zi la alta.", en: "Open a line and the next departure is right there. Scroll the hours on a wheel and move easily from one day to the next." }

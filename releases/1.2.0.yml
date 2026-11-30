@@ -25,7 +25,6 @@ testers:
   ro: Spune-mi dacă verdele de vineri arată bine peste tot, cum se simte fișa liniei când o tragi în sus și în jos, cu biletele pornite și oprite, și ce vezi când pierzi semnalul.
   en: Tell me if Friday's green looks right everywhere, how the line sheet feels as you drag it up and down, with tickets on and off, and what you see when you lose signal.
 highlights:
-  hero: bus
   items:
     - icon: bus
       title: { ro: "Verde în fiecare vineri", en: "Green every Friday" }

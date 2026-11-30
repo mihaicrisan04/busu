@@ -8,7 +8,6 @@ import {
   WHATS_NEW_ACTIONS,
   WHATS_NEW_CHIPS,
   WHATS_NEW_GRAPHICS,
-  WHATS_NEW_HEROES,
   WHATS_NEW_ICONS,
   WHATS_NEW_MAX_ITEMS,
   WHATS_NEW_TAB_MAX,
@@ -21,6 +20,7 @@ const perLanguage = <T extends z.ZodTypeAny>(value: T) =>
   z.object({ ro: value, en: value }).strict();
 
 const text = perLanguage(z.string().min(1));
+const tab = perLanguage(z.string().min(1).max(WHATS_NEW_TAB_MAX));
 
 const releases = defineCollection({
   loader: glob({ pattern: "*.yml", base: "../../releases" }),
@@ -35,7 +35,6 @@ const releases = defineCollection({
       testers: perLanguage(z.string()).partial().optional(),
       highlights: z
         .object({
-          hero: z.enum(WHATS_NEW_HEROES).optional(),
           items: z
             .array(
               z.object({
@@ -43,12 +42,17 @@ const releases = defineCollection({
                 title: text,
                 body: text,
                 graphic: z.enum(WHATS_NEW_GRAPHICS).optional(),
-                tab: perLanguage(
-                  z.string().min(1).max(WHATS_NEW_TAB_MAX),
-                ).optional(),
+                tab: tab.optional(),
                 chip: z.enum(WHATS_NEW_CHIPS).optional(),
                 action: z.enum(WHATS_NEW_ACTIONS).optional(),
-                android: z.object({ title: text, body: text }).optional(),
+                android: z
+                  .object({
+                    title: text.optional(),
+                    body: text.optional(),
+                    tab: tab.optional(),
+                    afterGift: z.object({ title: text, body: text }).optional(),
+                  })
+                  .optional(),
                 afterGift: z
                   .object({
                     title: text,

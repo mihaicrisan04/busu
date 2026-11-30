@@ -15,7 +15,6 @@ import {
   WHATS_NEW_ACTIONS,
   WHATS_NEW_CHIPS,
   WHATS_NEW_GRAPHICS,
-  WHATS_NEW_HEROES,
   WHATS_NEW_ICONS,
   WHATS_NEW_TAB_MAX,
 } from "../apps/landing/src/release-notes";
@@ -27,8 +26,8 @@ const OUTPUTS = [
 const WHATS_NEW =
   "apps/android/app/src/main/kotlin/com/mihaicrisan/busucluj/feature/whatsnew";
 const caseLine = (id: string) => new RegExp(`^\\s*case ${id}$`, "m");
+const whenBranch = (id: string) => `"${id}" ->`;
 // where each app maps an id, and how that mapping reads in its source
-// (Android maps graphics, chips and actions once it follows the 1.3 sheet)
 const ID_SOURCES = [
   {
     file: "apps/ios/Sources/Views/WhatsNew/WhatsNewGraphic.swift",
@@ -55,10 +54,16 @@ const ID_SOURCES = [
     has: (id: string) => `"${id}" to `,
   },
   {
-    file: `${WHATS_NEW}/StampHero.kt`,
-    ids: WHATS_NEW_HEROES,
-    kind: "hero",
-    has: (id: string) => `("${id}")`,
+    file: `${WHATS_NEW}/WhatsNewGraphic.kt`,
+    ids: WHATS_NEW_GRAPHICS,
+    kind: "graphic",
+    has: whenBranch,
+  },
+  {
+    file: `${WHATS_NEW}/WhatsNew.kt`,
+    ids: [...WHATS_NEW_CHIPS, ...WHATS_NEW_ACTIONS],
+    kind: "chip or action",
+    has: whenBranch,
   },
 ];
 
@@ -76,7 +81,6 @@ const feed = `${JSON.stringify(
     releases: releases.map(({ version, platforms, highlights }) => ({
       version,
       platforms,
-      hero: highlights?.hero ?? null,
       items: highlights?.items,
     })),
   },
@@ -113,7 +117,10 @@ for (const { file, ids, kind, has } of ID_SOURCES) {
 
 for (const { version, highlights } of releases) {
   for (const item of highlights?.items ?? []) {
-    for (const [locale, tab] of Object.entries(item.tab ?? {})) {
+    const tabs = [item.tab, item.android?.tab].flatMap((tab) =>
+      Object.entries(tab ?? {}),
+    );
+    for (const [locale, tab] of tabs) {
       if (tab.length > WHATS_NEW_TAB_MAX)
         problems.push(
           `releases/${version}.yml: tab "${tab}" (${locale}) is over ${WHATS_NEW_TAB_MAX} characters`,
