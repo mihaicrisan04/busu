@@ -7,12 +7,16 @@ import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.live.LiveNotification
 import com.mihaicrisan.busucluj.notifications.NotificationService
+import com.mihaicrisan.busucluj.plus.PaywallHistoryStore
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import com.mihaicrisan.busucluj.widget.BusuWidgets
 
 class BusuApplication : Application() {
     lateinit var graph: AppGraph
         private set
+
+    /** False until [MainActivity] first starts in this process, so a return after process death still counts as an open. */
+    var hasMainActivityStarted = false
 
     override fun onCreate() {
         super.onCreate()
@@ -24,6 +28,7 @@ class BusuApplication : Application() {
         Telemetry.start(this)
         DebugOverrides.install(this)
         WhatsNewStore.install(this)
+        PaywallHistoryStore.install(this)
         graph = AppGraph(this)
         NotificationService.resync(this)
         LiveNotification.createChannel(this)

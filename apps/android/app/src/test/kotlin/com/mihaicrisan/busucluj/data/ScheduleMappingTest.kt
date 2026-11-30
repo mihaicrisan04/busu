@@ -31,7 +31,7 @@ class ScheduleMappingTest {
 
     @Test
     fun `departures are parsed and sorted`() {
-        assertEquals(listOf(340, 370), row.inDepartures.toDepartures().map { it.minutesOfDay })
+        assertEquals(listOf(340, 370), row.inDepartures.toDepartures().map { it.serviceMinutes })
         assertEquals("05:40", row.inDepartures.toDepartures().first().text)
     }
 
@@ -61,8 +61,8 @@ class ScheduleMappingTest {
 
     @Test
     fun `service day maps the weekend`() {
-        assertEquals(ServiceDay.SUNDAY, ServiceDay.current(LocalDate.of(2026, 8, 2)))
-        assertEquals(ServiceDay.SATURDAY, ServiceDay.current(LocalDate.of(2026, 8, 1)))
-        assertEquals(ServiceDay.WEEKDAY, ServiceDay.current(LocalDate.of(2026, 7, 31)))
+        assertEquals(ServiceDay.SUNDAY, ServiceDay.of(LocalDate.of(2026, 8, 2)))
+        assertEquals(ServiceDay.SATURDAY, ServiceDay.of(LocalDate.of(2026, 8, 1)))
+        assertEquals(ServiceDay.WEEKDAY, ServiceDay.of(LocalDate.of(2026, 7, 31)))
     }
 }

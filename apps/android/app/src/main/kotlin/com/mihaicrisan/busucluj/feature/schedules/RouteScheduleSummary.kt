@@ -4,7 +4,6 @@ import androidx.compose.runtime.Immutable
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.model.Departure
 import com.mihaicrisan.busucluj.data.model.toDepartures
-import java.time.LocalTime
 
 /**
  * One direction of a line's timetable for today: where you board, where it's
@@ -17,8 +16,8 @@ data class DirectionSchedule(
     val destination: String,
     val departures: List<Departure>,
 ) {
-    /** Next departure at/after [nowMinutes] (minutes since local midnight). */
-    fun next(nowMinutes: Int): Departure? = departures.firstOrNull { it.minutesOfDay >= nowMinutes }
+    /** Next departure at/after [nowMinutes], a service clock minute (`ServiceClock.minute`). */
+    fun next(nowMinutes: Int): Departure? = departures.firstOrNull { it.serviceMinutes >= nowMinutes }
 }
 
 /**
@@ -43,9 +42,6 @@ fun PlainSchedule.toSummary(): RouteScheduleSummary {
         },
     )
 }
-
-/** Minutes since local midnight — matches [Departure.minutesOfDay]. */
-fun minutesOfDay(time: LocalTime = LocalTime.now()): Int = time.hour * 60 + time.minute
 
 /**
  * Countdown copy for "minutes until departure": under an hour the number stands

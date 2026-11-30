@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.DS
@@ -36,17 +37,19 @@ import kotlinx.coroutines.delay
 
 private val PlusSlide.title: Int
     get() = when (this) {
+        PlusSlide.STATION -> R.string.plus_slide_station_title
         PlusSlide.WIDGETS -> R.string.plus_slide_widgets_title
         PlusSlide.LOCK_SCREEN -> R.string.plus_slide_lock_screen_title
-        PlusSlide.STATION -> R.string.plus_slide_station_title
+        PlusSlide.LIVE -> R.string.plus_slide_live_title
         PlusSlide.ICONS -> R.string.plus_slide_icons_title
     }
 
 private val PlusSlide.line: Int
     get() = when (this) {
+        PlusSlide.STATION -> R.string.plus_slide_station_line
         PlusSlide.WIDGETS -> R.string.plus_slide_widgets_line
         PlusSlide.LOCK_SCREEN -> R.string.plus_slide_lock_screen_line
-        PlusSlide.STATION -> R.string.plus_slide_station_line
+        PlusSlide.LIVE -> R.string.plus_slide_live_line
         PlusSlide.ICONS -> R.string.plus_slide_icons_line
     }
 
@@ -59,10 +62,10 @@ private const val TURNS = 1_000
 /**
  * The paywall's hero: the slides glide forward every few seconds, follow a
  * finger, wait while it's on them, and stay put when animations are off.
- * [artScale] fits the 440 dp art to the screen; it opens on [opening].
+ * [artScale] fits the 440 dp art to the screen, [barHeight] is the top bar over it; it opens on [opening].
  */
 @Composable
-fun PlusHeroCarousel(artScale: Float, fold: PlusFold, opening: PlusSlide, modifier: Modifier = Modifier) {
+fun PlusHeroCarousel(artScale: Float, barHeight: Dp, fold: PlusFold, opening: PlusSlide, modifier: Modifier = Modifier) {
     val slides = PlusSlide.entries
     val pager = rememberPagerState(initialPage = slides.size * TURNS + opening.ordinal) { slides.size * TURNS * 2 }
     val glides = rememberAnimationsEnabled()
@@ -75,7 +78,7 @@ fun PlusHeroCarousel(artScale: Float, fold: PlusFold, opening: PlusSlide, modifi
 
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(fold.dotsGap.dp)) {
         HorizontalPager(state = pager, verticalAlignment = Alignment.Top) { page ->
-            HeroPage(slides[page % slides.size], artScale, fold)
+            HeroPage(slides[page % slides.size], artScale, barHeight, fold)
         }
         Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(DS.Space.s)) {
             slides.forEach { slide ->
@@ -92,14 +95,14 @@ fun PlusHeroCarousel(artScale: Float, fold: PlusFold, opening: PlusSlide, modifi
 
 /** One slide: the art, its title and its line. */
 @Composable
-private fun HeroPage(slide: PlusSlide, artScale: Float, fold: PlusFold) {
+private fun HeroPage(slide: PlusSlide, artScale: Float, barHeight: Dp, fold: PlusFold) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         // a negative gap tucks the title into the empty bottom of the art
         verticalArrangement = Arrangement.spacedBy(fold.titleGap.dp),
     ) {
-        PlusHeroArt(slide, artScale, Modifier.clearAndSetSemantics {})
+        PlusHeroArt(slide, artScale, barHeight, Modifier.clearAndSetSemantics {})
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(fold.lineGap.dp)) {
             Text(
                 text = stringResource(slide.title),

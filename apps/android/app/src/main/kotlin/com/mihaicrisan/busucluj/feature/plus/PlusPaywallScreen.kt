@@ -4,7 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -58,8 +61,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -71,6 +78,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -107,6 +115,11 @@ import kotlinx.coroutines.launch
 
 /** How far the plan cards rise into the hero. */
 private val CardsOverlap = 104.dp
+
+/** The hero stays flat this far under its dots, then melts into the page over [HeroFadeHeight], mostly behind the cards. */
+private val HeroFadeLead = DS.Space.s
+private val HeroFadeHeight = 240.dp
+private const val HERO_FADE_STEPS = 8
 
 /** The next card peeks this much past the screen's edge. */
 private val CardPeek = 36.dp
@@ -172,6 +185,9 @@ private fun PaywallPage(store: PlusStore, model: PlusPaywallModel, onClose: () -
     val activity = LocalActivity.current
     val access by store.access.collectAsStateWithLifecycle()
     val offers = rememberPlusOffers(store)
+    val plans = rememberPagerState(
+        initialPage = offers.indexOfFirst { it.plan == model.openingPlan }.coerceAtLeast(0),
+    ) { offers.size }
     val giftEndsAt = model.giftEndsAt(access)
     val scroll = rememberScrollState()
     var fold by remember { mutableStateOf(PlusFold()) }
@@ -206,16 +222,23 @@ private fun PaywallPage(store: PlusStore, model: PlusPaywallModel, onClose: () -
         StatusBarIcons(light = !isCovered || Busu.colors.isDark)
 
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            val underDots = fold.heroBottom.dp - CardsOverlap
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(PlusPalette.hero)
+                    .heroBackdrop(fadeTopFromBottom = underDots - HeroFadeLead)
                     .onSizeChanged { heroHeight = it.height / density },
             ) {
-                PlusHeroCarousel(artScale = heroScale * fold.artScale, fold = fold, opening = model.openingSlide)
-                Spacer(Modifier.height(fold.heroBottom.dp - CardsOverlap))
+                PlusHeroCarousel(
+                    artScale = heroScale * fold.artScale,
+                    barHeight = topInset + BarHeight,
+                    fold = fold,
+                    opening = model.openingSlide,
+                )
+                Spacer(Modifier.height(underDots))
             }
             Plans(
+                pager = plans,
                 offers = offers,
                 model = model,
                 fold = fold,
@@ -223,7 +246,7 @@ private fun PaywallPage(store: PlusStore, model: PlusPaywallModel, onClose: () -
                 onYearlyCardHeight = { yearlyCardHeight = it },
                 onContinue = { plan -> activity?.let { model.purchase(it, plan, access) } },
             )
-            SmallPrint(giftEndsAt)
+            SmallPrint(giftEndsAt, renews = offers.getOrNull(plans.currentPage)?.plan != PlusPlan.LIFETIME)
             Maker()
             Footer(
                 enabled = !model.isBusy,
@@ -233,6 +256,31 @@ private fun PaywallPage(store: PlusStore, model: PlusPaywallModel, onClose: () -
             )
         }
         TopBar(isScrolled, isCovered, giftEndsAt, model.isBusy, onClose)
+    }
+}
+
+/**
+ * The hero's purple, flat down to [fadeTopFromBottom] above the hero's bottom,
+ * then eased (smoothstep) into the page's background past the hero, behind the
+ * plan cards. A drawing only: the hero's measured height doesn't change.
+ */
+@Composable
+private fun Modifier.heroBackdrop(fadeTopFromBottom: Dp): Modifier {
+    val screen = Busu.colors.screen
+    val stops = remember(screen) {
+        (0..HERO_FADE_STEPS).map { step ->
+            val t = step.toFloat() / HERO_FADE_STEPS
+            t to screen.copy(alpha = t * t * (3 - 2 * t))
+        }.toTypedArray()
+    }
+    return drawWithCache {
+        val fadeTop = size.height - fadeTopFromBottom.toPx()
+        val fadeHeight = HeroFadeHeight.toPx()
+        val fade = Brush.verticalGradient(*stops, startY = fadeTop, endY = fadeTop + fadeHeight)
+        onDrawBehind {
+            drawRect(PlusPalette.hero, size = Size(size.width, fadeTop + fadeHeight))
+            drawRect(fade, topLeft = Offset(0f, fadeTop), size = Size(size.width, fadeHeight))
+        }
     }
 }
 
@@ -251,6 +299,7 @@ private fun StatusBarIcons(light: Boolean) {
 
 @Composable
 private fun Plans(
+    pager: PagerState,
     offers: List<PlusOffer>,
     model: PlusPaywallModel,
     fold: PlusFold,
@@ -259,46 +308,41 @@ private fun Plans(
     onContinue: (PlusPlan) -> Unit,
 ) {
     val density = LocalDensity.current.density
-    val pager = rememberPagerState(
-        initialPage = offers.indexOfFirst { it.plan == model.openingPlan }.coerceAtLeast(0),
-    ) { offers.size }
     LaunchedEffect(pager, offers) {
         snapshotFlow { pager.settledPage }.drop(1).collect { page -> offers.getOrNull(page)?.let { model.selected(it.plan) } }
     }
     val buying = (model.phase as? PaywallPhase.Purchasing)?.plan
-    Box {
-        Box(Modifier.fillMaxWidth().height(CardsOverlap).background(PlusPalette.hero))
-        HorizontalPager(
-            state = pager,
-            pageSize = PageSize.Fixed(cardWidth),
-            contentPadding = PaddingValues(horizontal = CardsMargin),
-            pageSpacing = DS.Space.m,
-            verticalAlignment = Alignment.Top,
-            beyondViewportPageCount = offers.size,
-            userScrollEnabled = buying == null,
-        ) { page ->
-            val offer = offers[page]
-            PlusPlanCard(
-                offer = offer,
-                status = when (buying) {
-                    null -> PlanCardStatus.READY
-                    offer.plan -> PlanCardStatus.PURCHASING
-                    else -> PlanCardStatus.WAITING
-                },
-                onContinue = { onContinue(offer.plan) },
-                fold = fold,
-                modifier = if (offer.plan == PlusPlan.YEARLY) {
-                    Modifier.onSizeChanged { onYearlyCardHeight(it.height / density) }
-                } else {
-                    Modifier
-                },
-            )
-        }
+    HorizontalPager(
+        state = pager,
+        pageSize = PageSize.Fixed(cardWidth),
+        contentPadding = PaddingValues(horizontal = CardsMargin),
+        pageSpacing = DS.Space.m,
+        verticalAlignment = Alignment.Top,
+        beyondViewportPageCount = offers.size,
+        userScrollEnabled = buying == null,
+    ) { page ->
+        val offer = offers[page]
+        PlusPlanCard(
+            offer = offer,
+            status = when (buying) {
+                null -> PlanCardStatus.READY
+                offer.plan -> PlanCardStatus.PURCHASING
+                else -> PlanCardStatus.WAITING
+            },
+            onContinue = { onContinue(offer.plan) },
+            fold = fold,
+            modifier = if (offer.plan == PlusPlan.YEARLY) {
+                Modifier.onSizeChanged { onYearlyCardHeight(it.height / density) }
+            } else {
+                Modifier
+            },
+        )
     }
 }
 
 @Composable
-private fun SmallPrint(giftEndsAt: Instant?) {
+private fun SmallPrint(giftEndsAt: Instant?, renews: Boolean) {
+    val renewalAlpha by animateFloatAsState(if (renews) 1f else 0f, tween(DS.Motion.QuickMillis, easing = EaseOut), label = "renewal note")
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val strong = SpanStyle(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.ExtraBold)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -307,7 +351,11 @@ private fun SmallPrint(giftEndsAt: Instant?) {
             style = plusType(13, FontWeight.SemiBold),
             color = secondary,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = DS.Space.card).padding(horizontal = 32.dp),
+            modifier = Modifier
+                .padding(top = DS.Space.card)
+                .padding(horizontal = 32.dp)
+                .graphicsLayer { alpha = renewalAlpha }
+                .then(if (renews) Modifier else Modifier.clearAndSetSemantics {}),
         )
         if (giftEndsAt != null) {
             Row(
@@ -420,14 +468,14 @@ private fun FooterRow(
 @Composable
 private fun TopBar(isScrolled: Boolean, isCovered: Boolean, giftEndsAt: Instant?, isBusy: Boolean, onClose: () -> Unit) {
     val fade = DS.Motion.fade<Color>()
-    val heroBackdrop by animateFloatAsState(if (isScrolled) 1f else 0f, DS.Motion.fade(), label = "bar hero backdrop")
+    val heroTint by animateFloatAsState(if (isScrolled) 1f else 0f, DS.Motion.fade(), label = "bar hero backdrop")
     val backdrop by animateFloatAsState(if (isCovered) 1f else 0f, DS.Motion.fade(), label = "bar backdrop")
     val surface by animateColorAsState(if (isCovered) Busu.colors.cardInterior else PlusPalette.onHeroControl, fade, label = "bar surface")
     val hairline by animateColorAsState(if (isCovered) Busu.colors.cardBorder else Color.Transparent, fade, label = "bar hairline")
     val ink by animateColorAsState(if (isCovered) MaterialTheme.colorScheme.onSurface else Color.White, fade, label = "bar ink")
     Box {
         Box(Modifier.matchParentSize().background(StatusBarScrim))
-        Box(Modifier.matchParentSize().alpha(heroBackdrop).background(PlusPalette.hero))
+        Box(Modifier.matchParentSize().alpha(heroTint).background(PlusPalette.hero))
         Box(Modifier.matchParentSize().alpha(backdrop).background(Busu.colors.screen))
         Row(
             modifier = Modifier.statusBarsPadding().height(BarHeight).fillMaxWidth().padding(horizontal = DS.Space.l),

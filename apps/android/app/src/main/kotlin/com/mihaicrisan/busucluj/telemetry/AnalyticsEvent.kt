@@ -43,10 +43,19 @@ sealed class AnalyticsEvent(val name: String, val properties: Map<String, Any> =
 
     data object FeedbackTapped : AnalyticsEvent("feedback_tapped")
 
-    class WhatsNewShown(from: String, to: String, hero: String) :
-        AnalyticsEvent("whats_new_shown", mapOf("from" to from, "to" to to, "hero" to hero))
+    class WhatsNewShown(from: String, to: String, variant: String, items: Int, source: String) :
+        AnalyticsEvent("whats_new_shown", mapOf("from" to from, "to" to to, "variant" to variant, "items" to items, "source" to source))
 
-    class WhatsNewDismissed(version: String) : AnalyticsEvent("whats_new_dismissed", mapOf("version" to version))
+    /** [index] from 1; [item] the graphic id, or "legacy"; [auto] when autoplay turned to it rather than the reader. */
+    class WhatsNewItemViewed(version: String, index: Int, item: String, auto: Boolean) :
+        AnalyticsEvent("whats_new_item_viewed", mapOf("version" to version, "index" to index, "item" to item, "auto" to auto))
+
+    class WhatsNewActionTapped(version: String, action: String) :
+        AnalyticsEvent("whats_new_action_tapped", mapOf("version" to version, "action" to action))
+
+    /** [lastIndex] from 1: the furthest item reached. */
+    class WhatsNewDismissed(version: String, lastIndex: Int, finished: Boolean) :
+        AnalyticsEvent("whats_new_dismissed", mapOf("version" to version, "last_index" to lastIndex, "finished" to finished))
 
     class WhatsNewChangelogOpened(version: String) :
         AnalyticsEvent("whats_new_changelog_opened", mapOf("version" to version))

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gift_title">Busu+ is already on</string>
+    <string name="add_widget_how">How to add a widget</string>
+    <string name="add_widget_home_screen">Home screen</string>
+    <string name="add_widget_step_station">Drag the Station widget onto your home screen and pick your station.</string>
+    <!-- the notification look-alike's app name: the store build's, never "Busu Dev" -->
+    <string name="notification_preview_app" translatable="false">Busu</string>
+</resources>

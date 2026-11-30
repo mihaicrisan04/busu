@@ -179,8 +179,8 @@ private fun stopTrailingText(
     index: Int,
     nearest: Int?,
 ): String {
-    val base = nearest?.let { minutesOfDay(stops[it].arrivalTime) }
-    val target = minutesOfDay(stops[index].arrivalTime)
+    val base = nearest?.let { serviceMinutes(stops[it].arrivalTime) }
+    val target = serviceMinutes(stops[index].arrivalTime)
     if (base == null || target == null) return clockText(stops[index].arrivalTime)
     val eta = (target - base).coerceAtLeast(0)
     return LocalResources.current.shortMinutes(eta)

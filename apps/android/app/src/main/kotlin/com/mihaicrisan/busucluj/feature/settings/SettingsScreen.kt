@@ -2,80 +2,51 @@ package com.mihaicrisan.busucluj.feature.settings
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
-import androidx.core.os.LocaleListCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.BuildConfig
 import com.mihaicrisan.busucluj.R
-import com.mihaicrisan.busucluj.notifications.NotificationAccess
-import com.mihaicrisan.busucluj.notifications.askForNotifications
-import com.mihaicrisan.busucluj.notifications.canPostNotifications
-import com.mihaicrisan.busucluj.notifications.notificationAccess
-import com.mihaicrisan.busucluj.notifications.openNotificationSettings
 import com.mihaicrisan.busucluj.data.prefs.Appearance
 import com.mihaicrisan.busucluj.data.prefs.UserSettings
 import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
@@ -85,31 +56,47 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.SettingsIcons
 import com.mihaicrisan.busucluj.design.openUrl
+import com.mihaicrisan.busucluj.devtools.DeveloperPage
 import com.mihaicrisan.busucluj.devtools.PlusDevPage
 import com.mihaicrisan.busucluj.devtools.StateGalleryPage
 import com.mihaicrisan.busucluj.devtools.WhatsNewDevPage
-import com.mihaicrisan.busucluj.devtools.developerSection
+import com.mihaicrisan.busucluj.devtools.developerRow
 import com.mihaicrisan.busucluj.feature.plus.PlusSettingsRow
-import com.mihaicrisan.busucluj.feature.plus.PlusTag
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewContent
-import com.mihaicrisan.busucluj.plus.AppIcon
-import com.mihaicrisan.busucluj.plus.PlusAccess
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewIcons
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewSheet
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
+import com.mihaicrisan.busucluj.notifications.NotificationAccess
+import com.mihaicrisan.busucluj.notifications.askForNotifications
+import com.mihaicrisan.busucluj.notifications.canPostNotifications
+import com.mihaicrisan.busucluj.notifications.notificationAccess
+import com.mihaicrisan.busucluj.plus.AppIcon
+import com.mihaicrisan.busucluj.plus.Plus
+import com.mihaicrisan.busucluj.plus.PlusAccess
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
+import com.mihaicrisan.busucluj.ui.AppRequests
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private enum class SettingsPage { Root, Widgets, VinereaVerde, AppIcon, StateGallery, WhatsNew, PlusTools }
+private enum class SettingsPage {
+    Root, Widgets, FridayReminder, AppIcon, Gift, Developer, StateGallery, WhatsNew, PlusTools;
+
+    /** Where back goes: the developer tools return to the Developer page, every other page to the root. */
+    val parent: SettingsPage?
+        get() = when (this) {
+            Root -> null
+            StateGallery, WhatsNew, PlusTools -> Developer
+            else -> Root
+        }
+
+    val depth: Int get() = parent?.let { it.depth + 1 } ?: 0
+}
 
 /**
- * The settings destination — a plain list under a collapsing large title, with
- * the Vinerea Verde reminder on its own sub-page. Preferences are device-local
- * ([UserSettings]); enabling the reminder asks for notifications first. When
- * notifications are refused or later turned off in system settings, the
- * reminder flips off and the sub-page says where to turn them back on.
+ * The settings destination: a plain list under a collapsing large title, with
+ * the Friday reminder, the widgets, the app icon and (during the gift) Busu+ on
+ * their own pages. Preferences are device-local ([UserSettings]).
  */
 @Composable
 fun SettingsScreen(
@@ -119,10 +106,10 @@ fun SettingsScreen(
     onNotificationToggle: (Boolean) -> Unit = {},
     settings: UserSettings = rememberUserSettings(),
     plusStatus: String? = null,
-    /** Picks What's New's wording: the gift's, or the one after it. */
+    /** Picks What's New's wording and whether the Busu+ card opens the gift page or the paywall. */
     plusAccess: PlusAccess = PlusAccess.of(null),
     onOpenPlus: () -> Unit = {},
-    /** After the gift without Busu+: the lock screen switch shows off with a Busu+ tag, and a tap calls [onLockScreenPlus]. */
+    /** After the gift without Busu+: the lock screen switch shows off, and a tap calls [onLockScreenPlus]. */
     lockScreenNeedsPlus: Boolean = false,
     onLockScreenPlus: () -> Unit = {},
     appIcon: AppIcon = AppIcon.STANDARD,
@@ -139,6 +126,7 @@ fun SettingsScreen(
     val stationLinesOnMap by settings.stationLinesOnMap.collectAsStateWithLifecycle(false)
     val shareUsageData by Telemetry.enabled.collectAsStateWithLifecycle()
     var notificationsDenied by remember { mutableStateOf(false) }
+    val lockScreenAccess = rememberLockScreenAccess()
 
     fun enable(on: Boolean) {
         scope.launch { settings.setVinereaVerdeEnabled(on) }
@@ -170,14 +158,20 @@ fun SettingsScreen(
         onPauseOrDispose {}
     }
 
+    // What's New → Find a station opens Search, which Settings would cover
+    val close by rememberUpdatedState(onClose)
+    LaunchedEffect(Unit) { AppRequests.stationSearch.collect { close() } }
+
+    val lockScreenOn = stationOnLockScreen && !lockScreenNeedsPlus
     SettingsContent(
         appearance = appearance,
         vinereaVerdeEnabled = vinereaVerde,
         notificationsDenied = notificationsDenied,
         detailedMarkersEnabled = detailedMarkers,
         showBuyTickets = showBuyTickets,
-        stationOnLockScreen = stationOnLockScreen && !lockScreenNeedsPlus,
-        lockScreenNeedsPlus = lockScreenNeedsPlus,
+        stationOnLockScreen = lockScreenOn,
+        lockScreenBlock = lockScreenAccess.block,
+        onAllowLockScreen = { lockScreenAccess.whenAllowed {} },
         stationLinesOnMap = stationLinesOnMap,
         greenOnFridays = greenOnFridays,
         shareUsageData = shareUsageData,
@@ -193,12 +187,16 @@ fun SettingsScreen(
             scope.launch { settings.setShowBuyTickets(it) }
             Telemetry.track(AnalyticsEvent.SettingChanged("show_buy_tickets", it.toString()))
         },
-        onStationOnLockScreenChange = {
-            if (lockScreenNeedsPlus) {
-                onLockScreenPlus()
-            } else {
-                scope.launch { settings.setStationOnLockScreen(it) }
-                Telemetry.track(AnalyticsEvent.SettingChanged("station_on_lock_screen", it.toString()))
+        onStationOnLockScreenChange = { on ->
+            fun save() {
+                scope.launch { settings.setStationOnLockScreen(on) }
+                Telemetry.track(AnalyticsEvent.SettingChanged("station_on_lock_screen", on.toString()))
+            }
+            when {
+                lockScreenNeedsPlus -> onLockScreenPlus()
+                // turning it on while Android can still ask: the prompt first, the switch once allowed
+                on && lockScreenAccess.block?.asks == true -> lockScreenAccess.whenAllowed(::save)
+                else -> save()
             }
         },
         onStationLinesOnMapChange = {
@@ -241,7 +239,6 @@ private fun SettingsContent(
     stationOnLockScreen: Boolean,
     stationLinesOnMap: Boolean,
     greenOnFridays: Boolean,
-    lockScreenNeedsPlus: Boolean = false,
     shareUsageData: Boolean,
     onAppearanceChange: (Appearance) -> Unit,
     onDetailedMarkersChange: (Boolean) -> Unit,
@@ -254,6 +251,9 @@ private fun SettingsContent(
     onReplayOnboarding: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** What stops the lock screen notification; null when nothing does. */
+    lockScreenBlock: LockScreenBlock? = null,
+    onAllowLockScreen: () -> Unit = {},
     plusStatus: String? = null,
     plusAccess: PlusAccess = PlusAccess.of(null),
     onOpenPlus: () -> Unit = {},
@@ -261,13 +261,18 @@ private fun SettingsContent(
     appIconPage: @Composable (onBack: () -> Unit) -> Unit = {},
 ) {
     var page by rememberSaveable { mutableStateOf(SettingsPage.Root) }
-    BackHandler(enabled = page != SettingsPage.Root) { page = SettingsPage.Root }
+    BackHandler(enabled = page != SettingsPage.Root) { page = page.parent ?: SettingsPage.Root }
+
+    // the gift ended, or See plans bought a plan: the card at the root shows the new state
+    LaunchedEffect(plusAccess, page) {
+        if (page == SettingsPage.Gift && plusAccess !is PlusAccess.Gift) page = SettingsPage.Root
+    }
 
     AnimatedContent(
         targetState = page,
         modifier = modifier.background(Busu.colors.screen),
         transitionSpec = {
-            val forward = targetState != SettingsPage.Root
+            val forward = targetState.depth > initialState.depth
             slideInHorizontally { if (forward) it else -it / 3 } togetherWith
                 slideOutHorizontally { if (forward) -it / 3 else it }
         },
@@ -276,15 +281,18 @@ private fun SettingsContent(
         when (current) {
             SettingsPage.Root -> RootPage(
                 appearance = appearance,
+                vinereaVerdeEnabled = vinereaVerdeEnabled,
                 detailedMarkersEnabled = detailedMarkersEnabled,
                 showBuyTickets = showBuyTickets,
                 stationOnLockScreen = stationOnLockScreen,
-                lockScreenNeedsPlus = lockScreenNeedsPlus,
+                lockScreenBlock = lockScreenBlock,
+                onAllowLockScreen = onAllowLockScreen,
                 stationLinesOnMap = stationLinesOnMap,
+                greenOnFridays = greenOnFridays,
                 shareUsageData = shareUsageData,
                 plusStatus = plusStatus,
                 plusAccess = plusAccess,
-                onOpenPlus = onOpenPlus,
+                onOpenPlus = { if (plusAccess is PlusAccess.Gift) page = SettingsPage.Gift else onOpenPlus() },
                 appIcon = appIcon,
                 onOpenAppIcon = { page = SettingsPage.AppIcon },
                 onAppearanceChange = onAppearanceChange,
@@ -292,21 +300,17 @@ private fun SettingsContent(
                 onShowBuyTicketsChange = onShowBuyTicketsChange,
                 onStationOnLockScreenChange = onStationOnLockScreenChange,
                 onStationLinesOnMapChange = onStationLinesOnMapChange,
+                onGreenOnFridaysChange = onGreenOnFridaysChange,
                 onShareUsageDataChange = onShareUsageDataChange,
                 onOpenWidgets = { page = SettingsPage.Widgets },
-                onOpenVinereaVerde = { page = SettingsPage.VinereaVerde },
-                onOpenStateGallery = { page = SettingsPage.StateGallery },
-                onOpenWhatsNewTools = { page = SettingsPage.WhatsNew },
-                onOpenPlusTools = { page = SettingsPage.PlusTools },
-                onReplayOnboarding = onReplayOnboarding,
+                onOpenFridayReminder = { page = SettingsPage.FridayReminder },
+                onOpenDeveloper = { page = SettingsPage.Developer },
                 onClose = onClose,
             )
 
             SettingsPage.Widgets -> WidgetSettingsPage(onBack = { page = SettingsPage.Root })
 
-            SettingsPage.VinereaVerde -> VinereaVerdePage(
-                greenOnFridays = greenOnFridays,
-                onGreenOnFridaysChange = onGreenOnFridaysChange,
+            SettingsPage.FridayReminder -> FridayReminderPage(
                 enabled = vinereaVerdeEnabled,
                 notificationsDenied = notificationsDenied,
                 onEnabledChange = onVinereaVerdeChange,
@@ -315,11 +319,27 @@ private fun SettingsContent(
 
             SettingsPage.AppIcon -> appIconPage { page = SettingsPage.Root }
 
-            SettingsPage.StateGallery -> StateGalleryPage(onBack = { page = SettingsPage.Root })
+            SettingsPage.Gift -> PlusGiftPage(
+                // the gift's own end for the moment before the pop
+                until = (plusAccess as? PlusAccess.Gift)?.until ?: Plus.giftEndsAt,
+                onSeePlans = onOpenPlus,
+                onBack = { page = SettingsPage.Root },
+            )
 
-            SettingsPage.WhatsNew -> WhatsNewDevPage(onBack = { page = SettingsPage.Root })
+            SettingsPage.Developer -> DeveloperPage(
+                onBack = { page = SettingsPage.Root },
+                onReplayOnboarding = onReplayOnboarding,
+                onOpenGallery = { page = SettingsPage.StateGallery },
+                onOpenWhatsNew = { page = SettingsPage.WhatsNew },
+                onOpenPlus = { page = SettingsPage.PlusTools },
+                onCloseSettings = onClose,
+            )
 
-            SettingsPage.PlusTools -> PlusDevPage(onBack = { page = SettingsPage.Root })
+            SettingsPage.StateGallery -> StateGalleryPage(onBack = { page = SettingsPage.Developer })
+
+            SettingsPage.WhatsNew -> WhatsNewDevPage(onBack = { page = SettingsPage.Developer })
+
+            SettingsPage.PlusTools -> PlusDevPage(onBack = { page = SettingsPage.Developer })
         }
     }
 }
@@ -328,11 +348,14 @@ private fun SettingsContent(
 @Composable
 private fun RootPage(
     appearance: Appearance,
+    vinereaVerdeEnabled: Boolean,
     detailedMarkersEnabled: Boolean,
     showBuyTickets: Boolean,
     stationOnLockScreen: Boolean,
-    lockScreenNeedsPlus: Boolean,
+    lockScreenBlock: LockScreenBlock?,
+    onAllowLockScreen: () -> Unit,
     stationLinesOnMap: Boolean,
+    greenOnFridays: Boolean,
     shareUsageData: Boolean,
     plusStatus: String?,
     plusAccess: PlusAccess,
@@ -344,13 +367,11 @@ private fun RootPage(
     onShowBuyTicketsChange: (Boolean) -> Unit,
     onStationOnLockScreenChange: (Boolean) -> Unit,
     onStationLinesOnMapChange: (Boolean) -> Unit,
+    onGreenOnFridaysChange: (Boolean) -> Unit,
     onShareUsageDataChange: (Boolean) -> Unit,
     onOpenWidgets: () -> Unit,
-    onOpenVinereaVerde: () -> Unit,
-    onOpenStateGallery: () -> Unit,
-    onOpenWhatsNewTools: () -> Unit,
-    onOpenPlusTools: () -> Unit,
-    onReplayOnboarding: () -> Unit,
+    onOpenFridayReminder: () -> Unit,
+    onOpenDeveloper: () -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -377,10 +398,12 @@ private fun RootPage(
     ) { padding ->
         LazyColumn(contentPadding = padding) {
             if (plusStatus != null) {
-                item(key = "plus") { PlusSettingsRow(plusStatus, onOpenPlus, Modifier.padding(top = DS.Space.s)) }
+                card(key = "plus", top = DS.Space.s) {
+                    row { PlusSettingsRow(plusStatus, onOpenPlus, showsGift = plusAccess is PlusAccess.Gift) }
+                }
             }
 
-            section(R.string.settings_section_map) {
+            section(R.string.settings_section_map_lines) {
                 row {
                     SwitchRow(
                         icon = SettingsIcons.Bus,
@@ -388,35 +411,6 @@ private fun RootPage(
                         subtitle = stringResource(R.string.settings_detailed_markers_subtitle),
                         checked = detailedMarkersEnabled,
                         onCheckedChange = onDetailedMarkersChange,
-                    )
-                }
-            }
-
-            section(R.string.settings_section_line_page) {
-                row {
-                    SwitchRow(
-                        icon = SettingsIcons.Ticket,
-                        title = stringResource(R.string.settings_buy_tickets),
-                        subtitle = stringResource(R.string.settings_buy_tickets_subtitle),
-                        checked = showBuyTickets,
-                        onCheckedChange = onShowBuyTicketsChange,
-                    )
-                }
-            }
-
-            section(R.string.settings_section_station_page) {
-                row {
-                    SwitchRow(
-                        icon = ImageVector.vectorResource(R.drawable.ic_sheet_bell_active),
-                        title = stringResource(R.string.settings_station_on_lock_screen),
-                        subtitle = stringResource(R.string.settings_station_on_lock_screen_subtitle),
-                        checked = stationOnLockScreen,
-                        onCheckedChange = onStationOnLockScreenChange,
-                        titleTag = if (lockScreenNeedsPlus) {
-                            { PlusTag() }
-                        } else {
-                            null
-                        },
                     )
                 }
                 row {
@@ -428,15 +422,34 @@ private fun RootPage(
                         onCheckedChange = onStationLinesOnMapChange,
                     )
                 }
+                row {
+                    SwitchRow(
+                        icon = SettingsIcons.Ticket,
+                        title = stringResource(R.string.settings_buy_tickets),
+                        subtitle = stringResource(R.string.settings_buy_tickets_subtitle),
+                        checked = showBuyTickets,
+                        onCheckedChange = onShowBuyTicketsChange,
+                    )
+                }
             }
 
-            section(R.string.settings_section_widgets) {
+            section(R.string.settings_section_outside) {
                 row {
                     SettingsRow(
-                        icon = SettingsIcons.Widgets,
+                        icon = SettingsIcons.WidgetGrid,
                         title = stringResource(R.string.settings_widgets_row),
                         trailing = SettingsIcons.ChevronRight,
                         onClick = onOpenWidgets,
+                    )
+                }
+                row { LockScreenRow(stationOnLockScreen, onStationOnLockScreenChange, lockScreenBlock, onAllowLockScreen) }
+                row {
+                    SettingsRow(
+                        icon = SettingsIcons.Leaf,
+                        title = stringResource(R.string.settings_vinerea_verde),
+                        value = stringResource(if (vinereaVerdeEnabled) R.string.settings_friday_at else R.string.settings_friday_off),
+                        trailing = SettingsIcons.ChevronRight,
+                        onClick = onOpenFridayReminder,
                     )
                 }
             }
@@ -448,21 +461,20 @@ private fun RootPage(
                         icon = SettingsIcons.AppIcon,
                         title = stringResource(R.string.settings_app_icon),
                         value = stringResource(appIcon.nameRes),
+                        trailing = SettingsIcons.ChevronRight,
                         onClick = onOpenAppIcon,
                     )
                 }
-                row { LanguageRow() }
-            }
-
-            section(R.string.settings_section_notifications) {
                 row {
-                    SettingsRow(
-                        icon = SettingsIcons.Leaf,
-                        title = stringResource(R.string.settings_vinerea_verde_row),
-                        trailing = SettingsIcons.ChevronRight,
-                        onClick = onOpenVinereaVerde,
+                    SwitchRow(
+                        icon = SettingsIcons.Palette,
+                        title = stringResource(R.string.settings_green_on_fridays),
+                        subtitle = stringResource(R.string.settings_green_on_fridays_subtitle),
+                        checked = greenOnFridays,
+                        onCheckedChange = onGreenOnFridaysChange,
                     )
                 }
+                row { LanguageRow() }
             }
 
             section(R.string.settings_section_privacy) {
@@ -475,9 +487,17 @@ private fun RootPage(
                         onCheckedChange = onShareUsageDataChange,
                     )
                 }
+                row {
+                    SettingsRow(
+                        icon = SettingsIcons.Shield,
+                        title = stringResource(R.string.settings_privacy),
+                        trailing = SettingsIcons.OpenInNew,
+                        onClick = { context.openUrl("$site/privacy") },
+                    )
+                }
             }
 
-            section(R.string.settings_section_support) {
+            section(R.string.settings_section_help) {
                 row {
                     SettingsRow(
                         icon = SettingsIcons.Help,
@@ -530,14 +550,6 @@ private fun RootPage(
                 }
                 row {
                     SettingsRow(
-                        icon = SettingsIcons.Shield,
-                        title = stringResource(R.string.settings_privacy),
-                        trailing = SettingsIcons.OpenInNew,
-                        onClick = { context.openUrl("$site/privacy") },
-                    )
-                }
-                row {
-                    SettingsRow(
                         icon = SettingsIcons.Document,
                         title = stringResource(R.string.settings_terms),
                         trailing = SettingsIcons.OpenInNew,
@@ -546,39 +558,7 @@ private fun RootPage(
                 }
             }
 
-            if (BuildConfig.DEBUG) {
-                section(R.string.settings_section_debug) {
-                    row {
-                        SettingsRow(
-                            icon = SettingsIcons.Cloud,
-                            title = stringResource(R.string.settings_debug_backend),
-                            value = Uri.parse(BuildConfig.CONVEX_URL).host.orEmpty(),
-                        )
-                    }
-                    row {
-                        SettingsRow(
-                            icon = SettingsIcons.Replay,
-                            title = stringResource(R.string.settings_debug_replay_onboarding),
-                            onClick = onReplayOnboarding,
-                        )
-                    }
-                    row {
-                        SettingsRow(
-                            icon = SettingsIcons.LocationOff,
-                            title = stringResource(R.string.settings_debug_location_permission),
-                            trailing = SettingsIcons.OpenInNew,
-                            onClick = { context.openAppSettings() },
-                        )
-                    }
-                }
-            }
-
-            developerSection(
-                onOpenGallery = onOpenStateGallery,
-                onOpenWhatsNew = onOpenWhatsNewTools,
-                onOpenPlus = onOpenPlusTools,
-                onClose = onClose,
-            )
+            developerRow(onOpen = onOpenDeveloper)
 
             // one quiet line and the app icon to sign off the page
             item(key = "signature") {
@@ -621,329 +601,6 @@ private fun SupportEmailDialog(onDismiss: () -> Unit) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun VinereaVerdePage(
-    greenOnFridays: Boolean,
-    onGreenOnFridaysChange: (Boolean) -> Unit,
-    enabled: Boolean,
-    notificationsDenied: Boolean,
-    onEnabledChange: (Boolean) -> Unit,
-    onBack: () -> Unit,
-) {
-    val context = LocalContext.current
-    Scaffold(
-        containerColor = Busu.colors.screen,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_vinerea_verde_row)) },
-                navigationIcon = { BackButton(onBack) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Busu.colors.screen),
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = DS.Space.l, vertical = DS.Space.s),
-                verticalArrangement = Arrangement.spacedBy(DS.Space.m),
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_vinerea_verde_headline),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(R.string.settings_vinerea_verde_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Box(Modifier.padding(horizontal = DS.Space.l, vertical = DS.Space.s)) {
-                SettingsSegment(segmentShape(0, 0)) {
-                    SwitchRow(
-                        icon = SettingsIcons.Contrast,
-                        title = stringResource(R.string.settings_green_on_fridays),
-                        subtitle = stringResource(R.string.settings_green_on_fridays_subtitle),
-                        checked = greenOnFridays,
-                        onCheckedChange = onGreenOnFridaysChange,
-                    )
-                }
-            }
-            Box(Modifier.padding(horizontal = DS.Space.l, vertical = DS.Space.s)) {
-                SettingsSegment(segmentShape(0, 0)) {
-                    SwitchRow(
-                        icon = SettingsIcons.Leaf,
-                        title = stringResource(R.string.settings_vinerea_verde),
-                        subtitle = stringResource(R.string.settings_vinerea_verde_footer),
-                        checked = enabled,
-                        onCheckedChange = onEnabledChange,
-                    )
-                }
-            }
-            AnimatedVisibility(visible = notificationsDenied) {
-                NotificationsDeniedNote(onOpenSettings = { context.openNotificationSettings() })
-            }
-        }
-    }
-}
-
-@Composable
-private fun NotificationsDeniedNote(onOpenSettings: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = DS.Space.l, vertical = DS.Space.s)
-            .background(Busu.colors.cardInterior, segmentShape(0, 0))
-            .padding(start = DS.Space.card, end = DS.Space.card, top = DS.Space.card, bottom = DS.Space.xs),
-    ) {
-        Text(
-            text = stringResource(R.string.settings_notifications_denied),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        TextButton(onClick = onOpenSettings, modifier = Modifier.align(Alignment.End)) {
-            Text(stringResource(R.string.settings_open_settings))
-        }
-    }
-}
-
-@Composable
-internal fun BackButton(onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
-        Icon(imageVector = SettingsIcons.ArrowBack, contentDescription = stringResource(R.string.settings_back))
-    }
-}
-
-/** The rows of one settings section, collected so each knows its place in the group. */
-internal class SettingsGroup {
-    val rows = mutableListOf<@Composable () -> Unit>()
-
-    fun row(content: @Composable () -> Unit) {
-        rows += content
-    }
-}
-
-/**
- * A Material 3 Expressive settings section, as in Android 16's Settings: a
- * primary-coloured caption over the section's rows, each on its own segment of
- * one rounded group — large outer corners, small inner ones, a 2dp gap where
- * iOS would draw a hairline. An optional [footer] reads under the group.
- */
-internal fun LazyListScope.section(
-    titleRes: Int,
-    footer: (@Composable () -> Unit)? = null,
-    rows: SettingsGroup.() -> Unit,
-) {
-    val group = SettingsGroup().apply(rows)
-    item(key = titleRes) {
-        Column(Modifier.padding(horizontal = DS.Space.l)) {
-            Text(
-                text = stringResource(titleRes),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = DS.Space.l, top = DS.Space.xl, bottom = DS.Space.s),
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
-                group.rows.forEachIndexed { index, row ->
-                    SettingsSegment(segmentShape(index, group.rows.lastIndex)) { row() }
-                }
-            }
-            if (footer != null) {
-                Box(Modifier.padding(start = DS.Space.l, end = DS.Space.l, top = DS.Space.s)) { footer() }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun SettingsSegment(shape: Shape, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth().clip(shape).background(Busu.colors.cardInterior)) { content() }
-}
-
-/** Outer corners round the whole group; the joins between rows stay tight. */
-internal fun segmentShape(index: Int, lastIndex: Int) = RoundedCornerShape(
-    topStart = if (index == 0) SegmentOuterRadius else SegmentInnerRadius,
-    topEnd = if (index == 0) SegmentOuterRadius else SegmentInnerRadius,
-    bottomStart = if (index == lastIndex) SegmentOuterRadius else SegmentInnerRadius,
-    bottomEnd = if (index == lastIndex) SegmentOuterRadius else SegmentInnerRadius,
-)
-
-private val SegmentOuterRadius = 20.dp
-private val SegmentInnerRadius = 4.dp
-private val SegmentGap = 2.dp
-
-/**
- * One plain row: monochrome icon, title, and either a trailing [value], a
- * [trailing] glyph, or a custom [trailingContent].
- */
-@Composable
-internal fun SettingsRow(
-    icon: ImageVector,
-    title: String,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    value: String? = null,
-    trailing: ImageVector? = null,
-    onClick: (() -> Unit)? = null,
-    trailingContent: (@Composable () -> Unit)? = null,
-    /** Beside the title, like the Busu+ tag on something that needs it. */
-    titleTag: (@Composable () -> Unit)? = null,
-) {
-    ListItem(
-        headlineContent = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DS.Space.s)) {
-                Text(title, modifier = Modifier.weight(1f, fill = false))
-                titleTag?.invoke()
-            }
-        },
-        modifier = modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        supportingContent = subtitle?.let { { Text(it) } },
-        leadingContent = { Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp)) },
-        trailingContent = trailingContent ?: when {
-            value != null -> {
-                { Text(value, style = MaterialTheme.typography.bodyMedium) }
-            }
-
-            trailing != null -> {
-                { Icon(trailing, contentDescription = null, modifier = Modifier.size(20.dp)) }
-            }
-
-            else -> null
-        },
-        colors = ListItemDefaults.colors(
-            containerColor = Color.Transparent,
-            leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            trailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
-    )
-}
-
-@Composable
-internal fun SwitchRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    titleTag: (@Composable () -> Unit)? = null,
-) {
-    SettingsRow(
-        icon = icon,
-        title = title,
-        modifier = modifier,
-        subtitle = subtitle,
-        onClick = { onCheckedChange(!checked) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = onCheckedChange) },
-        titleTag = titleTag,
-    )
-}
-
-/** "Theme" with the current value trailing; the menu drops from that value. */
-@Composable
-private fun ThemeRow(selected: Appearance, onSelect: (Appearance) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    SettingsRow(
-        icon = SettingsIcons.Contrast,
-        title = stringResource(R.string.settings_theme),
-        onClick = { expanded = true },
-        trailingContent = {
-            Box {
-                Text(stringResource(selected.labelRes), style = MaterialTheme.typography.bodyMedium)
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    Appearance.entries.forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(option.labelRes)) },
-                            onClick = {
-                                expanded = false
-                                onSelect(option)
-                            },
-                            trailingIcon = if (option == selected) {
-                                { Icon(SettingsIcons.Check, contentDescription = null) }
-                            } else {
-                                null
-                            },
-                        )
-                    }
-                }
-            }
-        },
-    )
-}
-
-private val Appearance.labelRes: Int
-    get() = when (this) {
-        Appearance.SYSTEM -> R.string.settings_appearance_system
-        Appearance.LIGHT -> R.string.settings_appearance_light
-        Appearance.DARK -> R.string.settings_appearance_dark
-    }
-
-/**
- * The per-app language, kept by AppCompat (the system on 13+, its own store
- * below). Choosing one recreates the activity in that language.
- */
-@Composable
-private fun LanguageRow() {
-    var expanded by remember { mutableStateOf(false) }
-    val selected = remember { AppLanguage.current() }
-    SettingsRow(
-        icon = SettingsIcons.Language,
-        title = stringResource(R.string.settings_language),
-        onClick = { expanded = true },
-        trailingContent = {
-            Box {
-                Text(selected.label(), style = MaterialTheme.typography.bodyMedium)
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    AppLanguage.entries.forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(option.label()) },
-                            onClick = {
-                                expanded = false
-                                if (option != selected) {
-                                    Telemetry.track(AnalyticsEvent.SettingChanged("language", option.name.lowercase()))
-                                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(option.tag))
-                                }
-                            },
-                            trailingIcon = if (option == selected) {
-                                { Icon(SettingsIcons.Check, contentDescription = null) }
-                            } else {
-                                null
-                            },
-                        )
-                    }
-                }
-            }
-        },
-    )
-}
-
-/** Each language is named in itself; [tag] is empty for "follow the system". */
-private enum class AppLanguage(val tag: String) {
-    SYSTEM(""),
-    RO("ro"),
-    EN("en"),
-    ;
-
-    @Composable
-    fun label() = when (this) {
-        SYSTEM -> stringResource(R.string.settings_language_system)
-        RO -> "Română"
-        EN -> "English"
-    }
-
-    companion object {
-        fun current(): AppLanguage {
-            val language = AppCompatDelegate.getApplicationLocales()[0]?.language
-            return entries.firstOrNull { it.tag.isNotEmpty() && it.tag == language } ?: SYSTEM
-        }
-    }
-}
-
 @Composable
 private fun Footnote(text: String, modifier: Modifier = Modifier) {
     Text(
@@ -958,16 +615,10 @@ private fun appVersion() = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_C
 
 /** False when no mail app takes the `mailto:` intent. */
 private fun Context.sendFeedback(): Boolean {
-    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${getString(R.string.settings_feedback_email)}"))
+    val intent = Intent(Intent.ACTION_SENDTO, "mailto:${getString(R.string.settings_feedback_email)}".toUri())
         .putExtra(Intent.EXTRA_SUBJECT, getString(R.string.settings_feedback_email_subject))
         .putExtra(Intent.EXTRA_TEXT, getString(R.string.settings_feedback_email_body, appVersion()))
     return runCatching { startActivity(intent) }.isSuccess
-}
-
-private fun Context.openAppSettings() {
-    runCatching {
-        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-    }
 }
 
 @PreviewLightDark

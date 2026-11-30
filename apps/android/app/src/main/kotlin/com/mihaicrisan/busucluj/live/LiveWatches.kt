@@ -73,10 +73,10 @@ internal fun startsOnOpen(
 
 /**
  * Whether starting a watch needs Busu+ right now (after the gift, without a
- * purchase), and where a tap goes then. The app provides it; previews keep the
- * unlocked default.
+ * purchase), and where a tap on that watch goes then. The app provides it;
+ * previews keep the unlocked default.
  */
-class LiveLock(val isLocked: Boolean, val openPaywall: () -> Unit)
+class LiveLock(val isLocked: Boolean, val openPaywall: (LiveWatch) -> Unit)
 
 val LocalLiveLock = compositionLocalOf { LiveLock(isLocked = false, openPaywall = {}) }
 
@@ -94,7 +94,7 @@ class LiveWatchToggle(
     /** Stopping stays free; starting needs Busu+ while [LiveLock.isLocked]. */
     fun needsPlus(watch: LiveWatch): Boolean = lock.isLocked && !isOn(watch)
 
-    fun toggle(watch: LiveWatch) = if (needsPlus(watch)) lock.openPaywall() else onToggle(watch)
+    fun toggle(watch: LiveWatch) = if (needsPlus(watch)) lock.openPaywall(watch) else onToggle(watch)
 }
 
 /** Turning a watch on asks for notifications first, and for the live channel when it's turned off. */

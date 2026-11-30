@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,6 +58,7 @@ import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.ListDivider
 import com.mihaicrisan.busucluj.design.ListSectionHeader
 import com.mihaicrisan.busucluj.design.SkeletonRow
 import com.mihaicrisan.busucluj.design.topFade
@@ -262,7 +262,7 @@ private fun LazyListScope.favoritesSection(
         val buses by stationLines(station.stopId).collectAsStateWithLifecycle()
         Column(Modifier.animateItem()) {
             FavoriteStationRow(station, buses, onSelect = { onSelectStation(station) })
-            HorizontalDivider(color = Busu.colors.cardBorder)
+            ListDivider()
         }
     }
     when {
@@ -279,7 +279,7 @@ internal fun LazyListScope.scheduleRowsSkeleton(count: Int = 12, section: String
         SkeletonRow(index, Modifier.animateItem()) {
             Column {
                 ScheduleRowSkeleton(index)
-                HorizontalDivider(color = Busu.colors.cardBorder)
+                ListDivider()
             }
         }
     }
@@ -357,7 +357,7 @@ private fun LazyListScope.scheduleRows(
                 onPeekPlayed = peek.onPlayed,
                 onSwiped = peek.onDiscovered,
             )
-            HorizontalDivider(color = Busu.colors.cardBorder)
+            ListDivider()
         }
     }
 }

@@ -104,7 +104,7 @@ import kotlinx.coroutines.launch
 /** The only non-digit prefixes Cluj line short names actually use. */
 private val LetterKeys = listOf("B", "M", "N", "P", "S")
 
-private enum class SearchMode { Lines, Stations }
+enum class SearchMode { Lines, Stations }
 
 /**
  * Dial-a-line search. A keypad builds a query; matching lines update live above
@@ -121,6 +121,9 @@ fun SearchScreen(
     onShowLine: (LocalRoute) -> Unit,
     onShowStation: (PlainStop) -> Unit,
     modifier: Modifier = Modifier,
+    /** A mode the host asks for, like Stations from What's New; [onModeRequestHandled] clears it once shown. */
+    requestedMode: SearchMode? = null,
+    onModeRequestHandled: () -> Unit = {},
 ) {
     val routes by repository.routes.collectAsStateWithLifecycle()
     val routesState by repository.routesState.collectAsStateWithLifecycle()
@@ -131,6 +134,10 @@ fun SearchScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var mode by rememberSaveable { mutableStateOf(SearchMode.Lines) }
     val modeStates = rememberSaveableStateHolder()
+    LaunchedEffect(requestedMode) {
+        mode = requestedMode ?: return@LaunchedEffect
+        onModeRequestHandled()
+    }
     val allStops by repository.allStops.collectAsStateWithLifecycle()
     val starred by favoriteStations.stations.collectAsStateWithLifecycle<List<FavoriteStation>?>(null)
 

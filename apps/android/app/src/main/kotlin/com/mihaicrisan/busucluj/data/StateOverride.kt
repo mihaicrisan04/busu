@@ -7,8 +7,8 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 /**
- * A loading, empty, night, offline or app gate state, or the Vinerea Verde green,
- * pinned in place so it can be reviewed on a device. Only debug builds can set one (Settings → Developer);
+ * A loading, empty, night, offline or app gate state, the Vinerea Verde green or
+ * the add-widget guide, pinned in place so it can be reviewed on a device. Only debug builds can set one (Settings → Developer);
  * release always reads the empty override and runs on real data.
  */
 @Immutable
@@ -25,6 +25,8 @@ data class StateOverride(
     val statusUrl: String = "",
     /** The brand tone worn whatever the day. Null follows the day. */
     val brandTone: BrandTone? = null,
+    /** "Add a widget" opens the how-to guide, as on a launcher that can't pin widgets. */
+    val forceAddWidgetGuide: Boolean = false,
 ) {
     val forcedStatus: LiveStatus? get() = liveStatus ?: LiveStatus.LOADING.takeIf { holdLoading }
 

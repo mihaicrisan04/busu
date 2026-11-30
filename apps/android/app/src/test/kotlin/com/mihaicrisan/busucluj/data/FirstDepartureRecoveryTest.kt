@@ -13,7 +13,7 @@ import org.junit.Test
 class FirstDepartureRecoveryTest {
     private val day = "actions:getDaySchedules"
     private val lateEvening = LocalDateTime.of(2026, 10, 28, 23, 30)
-    private val morning = ServiceDay.current(lateEvening.toLocalDate().plusDays(1)).raw
+    private val morning = ServiceDay.of(lateEvening.toLocalDate().plusDays(1)).raw
 
     @Test
     fun `a failed lookup is asked again, and a full answer is kept for the morning`() = runTest {

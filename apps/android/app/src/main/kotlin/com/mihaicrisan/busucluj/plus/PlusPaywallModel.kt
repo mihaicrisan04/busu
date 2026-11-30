@@ -39,7 +39,7 @@ class PlusPaywallModel(
     /** The plan card the paywall opens on. */
     val openingPlan: PlusPlan = PlusPlan.YEARLY,
     /** The hero slide it opens on: the one about what was tapped. */
-    val openingSlide: PlusSlide = PlusSlide.WIDGETS,
+    val openingSlide: PlusSlide = PlusSlide.STATION,
     phase: PaywallPhase = PaywallPhase.Plans,
     private val giftEnd: (PlusAccess) -> Instant? = { (it as? PlusAccess.Gift)?.until },
 ) {

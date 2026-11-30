@@ -51,6 +51,10 @@ object Telemetry {
     private val _enabled = MutableStateFlow(false)
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
 
+    /** The user's answer, onboarding's or Settings'; null until they've given one. */
+    val choice: Boolean?
+        get() = if (prefs.contains(ENABLED_KEY)) _enabled.value else null
+
     fun start(context: Context) {
         app = context.applicationContext
         prefs = app.getSharedPreferences("telemetry", Context.MODE_PRIVATE)

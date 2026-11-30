@@ -27,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalContext
@@ -87,7 +86,7 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
     // unlocked until the saved purchase loads, so a buyer never sees the Busu+ tags flash
     val entitled by remember(graph) { graph.plus.entitled }.collectAsStateWithLifecycle(true)
     val plusAccess by graph.plus.access.collectAsStateWithLifecycle()
-    val liveLock = remember(entitled) { LiveLock(isLocked = !entitled, openPaywall = { graph.paywall.open(PlusLink.LIVE) }) }
+    val liveLock = remember(entitled) { LiveLock(isLocked = !entitled, openPaywall = { graph.paywall.open(PlusLink.live(it)) }) }
     val gate by graph.appGate.screen.collectAsStateWithLifecycle()
     val gateChecking by graph.appGate.isChecking.collectAsStateWithLifecycle()
     // the last screen stays drawn while the gate fades out
@@ -114,48 +113,54 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
         Box(Modifier.fillMaxSize().hiddenFromTalkBack(gate != null)) {
             // the app under a paywall is out of TalkBack's reach, so it lands on the paywall
             Box(Modifier.fillMaxSize().hiddenFromTalkBack(paywall != null)) {
-                CompositionLocalProvider(LocalLiveLock provides liveLock) {
-                    AppTabHost(
-                        graph = graph,
-                        onOpenSettings = { showSettings = true },
-                        stopIdToOpen = stopIdToOpen,
-                        onStationOpened = onStationOpened,
-                        isCovered = showSettings || onboarded != true || gate != null || paywall != null,
-                    )
-                }
+                // onboarding covers the app, so TalkBack starts on onboarding
+                Box(Modifier.fillMaxSize().hiddenFromTalkBack(onboarded == false)) {
+                    CompositionLocalProvider(LocalLiveLock provides liveLock) {
+                        AppTabHost(
+                            graph = graph,
+                            onOpenSettings = { showSettings = true },
+                            stopIdToOpen = stopIdToOpen,
+                            onStationOpened = onStationOpened,
+                            isCovered = showSettings || onboarded != true || gate != null || paywall != null,
+                        )
+                    }
 
-                // settings is a pushed full-screen destination, not a sheet — back pops it
-                AnimatedVisibility(
-                    visible = showSettings,
-                    enter = slideInHorizontally { it / 4 } + fadeIn(),
-                    exit = slideOutHorizontally { it / 4 } + fadeOut(),
-                ) {
-                    BackHandler { showSettings = false }
-                    SettingsScreen(
-                        onClose = { showSettings = false },
-                        // settings slides away first, then onboarding fades in over the app
-                        onReplayOnboarding = {
-                            showSettings = false
-                            scope.launch {
-                                delay(REPLAY_ONBOARDING_DELAY_MS)
-                                settings.setOnboarded(false)
-                            }
-                        },
-                        onNotificationToggle = { enabled -> NotificationService.sync(context, enabled) },
-                        settings = settings,
-                        modifier = Modifier.fillMaxSize(),
-                        plusStatus = if (graph.paywall.isAvailable) plusStatus(graph.plus) else null,
-                        plusAccess = plusAccess,
-                        onOpenPlus = { graph.paywall.present(PaywallTrigger.SETTINGS) },
-                        lockScreenNeedsPlus = liveLock.isLocked,
-                        onLockScreenPlus = liveLock.openPaywall,
-                        appIcon = appIcon,
-                        appIconPage = { onBack -> AppIconPage(graph.appIcons, graph.plus, graph.paywall, onBack) },
-                    )
+                    // settings is a pushed full-screen destination, not a sheet — back pops it
+                    AnimatedVisibility(
+                        visible = showSettings,
+                        enter = slideInHorizontally { it / 4 } + fadeIn(),
+                        exit = slideOutHorizontally { it / 4 } + fadeOut(),
+                    ) {
+                        BackHandler { showSettings = false }
+                        SettingsScreen(
+                            onClose = { showSettings = false },
+                            // settings slides away first, then onboarding fades in over the app
+                            onReplayOnboarding = {
+                                showSettings = false
+                                scope.launch {
+                                    delay(REPLAY_ONBOARDING_DELAY_MS)
+                                    settings.setOnboarded(false)
+                                }
+                            },
+                            onNotificationToggle = { enabled -> NotificationService.sync(context, enabled) },
+                            settings = settings,
+                            modifier = Modifier.fillMaxSize(),
+                            plusStatus = if (graph.paywall.isAvailable) plusStatus(graph.plus) else null,
+                            plusAccess = plusAccess,
+                            onOpenPlus = { graph.paywall.present(PaywallTrigger.SETTINGS) },
+                            lockScreenNeedsPlus = liveLock.isLocked,
+                            onLockScreenPlus = { graph.paywall.open(PlusLink.STATION_WATCH) },
+                            appIcon = appIcon,
+                            appIconPage = { onBack -> AppIconPage(graph.appIcons, graph.plus, graph.paywall, onBack) },
+                        )
+                    }
                 }
 
                 AnimatedVisibility(visible = onboarded == false, enter = fadeIn(tween(500)), exit = fadeOut(tween(350))) {
-                    OnboardingScreen(onDone = { scope.launch { settings.setOnboarded(true) } })
+                    OnboardingScreen(
+                        onDone = { scope.launch { settings.setOnboarded(true) } },
+                        modifier = Modifier.swallowTouches(),
+                    )
                 }
             }
 
@@ -217,11 +222,10 @@ private fun rememberBrandTone(greenOnFridays: Boolean): BrandTone {
 /** Covered by a full-screen layer, so TalkBack skips it. */
 private fun Modifier.hiddenFromTalkBack(hidden: Boolean) = if (hidden) clearAndSetSemantics {} else this
 
-/** Consumes every pointer event its children leave unclaimed. */
-private fun Modifier.swallowTouches() = pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) awaitPointerEvent(PointerEventPass.Main).changes.forEach { it.consume() }
-    }
-}
+/**
+ * Takes every touch on this layer, so none falls through to the screen under it.
+ * Consumes nothing: a consumed move cancels the taps and drags of the children.
+ */
+private fun Modifier.swallowTouches() = pointerInput(Unit) {}
 
 private const val REPLAY_ONBOARDING_DELAY_MS = 400L

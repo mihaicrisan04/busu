@@ -6,6 +6,7 @@ import java.math.RoundingMode
 import java.text.NumberFormat
 import java.util.Currency
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** A plan card: the store's prices, and what the yearly saves next to monthly. */
@@ -16,7 +17,7 @@ data class PlusOffer(
     val pricePerMonth: String? = null,
     /** How much less a year costs than twelve months. */
     val savingsPercent: Int? = null,
-    /** A year costs about this many months; null when that's no saving. */
+    /** A year costs this many months, near enough to say so; null when it isn't a whole number or no saving. */
     val monthsOfMonthly: Int? = null,
     /** A month of the yearly plan in Cluj bus tickets, "≈ 1¼". */
     val ticketsPerMonth: TicketCount? = null,
@@ -26,6 +27,9 @@ data class PlusOffer(
         private const val MICROS = 1_000_000
         private const val MICROS_DIGITS = 6
         private const val MONTHS_IN_A_YEAR = 12
+
+        /** How far from a whole number of months a year's price may be and still read as one, like iOS. */
+        private const val WHOLE_MONTHS_TOLERANCE = 0.05
 
         /** Yearly first, as the best value, then monthly, then Lifetime. Every price is worded for [locale]. */
         fun offers(products: List<PlusProduct>, locale: Locale): List<PlusOffer> {
@@ -67,7 +71,7 @@ data class PlusOffer(
                 price = price,
                 pricePerMonth = money(perMonth),
                 savingsPercent = (100 - months / 12 * 100).roundToInt(),
-                monthsOfMonthly = months.roundToInt().takeIf { it < MONTHS_IN_A_YEAR },
+                monthsOfMonthly = months.roundToInt().takeIf { it < MONTHS_IN_A_YEAR && abs(months - it) <= WHOLE_MONTHS_TOLERANCE },
                 ticketsPerMonth = TicketCount.of(perMonth),
             )
         }

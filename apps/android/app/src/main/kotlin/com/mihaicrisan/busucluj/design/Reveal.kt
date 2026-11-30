@@ -1,4 +1,4 @@
-package com.mihaicrisan.busucluj.feature.onboarding
+package com.mihaicrisan.busucluj.design
 
 import android.os.Build
 import androidx.compose.animation.core.Animatable
@@ -22,23 +22,30 @@ private val RISE = 16.dp
 private val BLUR = 5.dp
 
 /**
- * The onboarding entrance: fade + small rise + a touch of blur on one spring,
+ * The entrance of onboarding and the gift pages: fade + small rise + a touch of blur on one spring,
  * staggered by [delayMillis]. Plays once when the page becomes active; nothing
- * loops. The fade and blur render offscreen, clipped to the layer, so a visual
- * that draws past its bounds (a shadow) passes that overhang as [bleed].
+ * loops. With animations removed it's a plain fade, no rise or blur. The fade
+ * and blur render offscreen, clipped to the layer, so a visual that draws past
+ * its bounds (a shadow) passes that overhang as [bleed].
  */
 @Composable
 fun Modifier.reveal(shown: Boolean, delayMillis: Int = 0, bleed: Dp = 0.dp): Modifier {
+    val animations = rememberAnimationsEnabled()
     val progress = remember { Animatable(0f) }
     LaunchedEffect(shown) {
         if (!shown) return@LaunchedEffect
-        delay(delayMillis.toLong())
-        progress.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow))
+        if (animations) {
+            delay(delayMillis.toLong())
+            progress.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow))
+        } else {
+            progress.animateTo(1f, DS.Motion.fade())
+        }
     }
     return bleedOut(bleed)
         .graphicsLayer {
             val p = progress.value
             alpha = p
+            if (!animations) return@graphicsLayer
             translationY = (1f - p) * RISE.toPx()
             renderEffect = if (p < 1f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val radius = (1f - p) * BLUR.toPx()

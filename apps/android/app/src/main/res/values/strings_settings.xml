@@ -3,19 +3,31 @@
     <string name="settings_back">Back</string>
     <string name="settings_title">Settings</string>
 
-    <string name="settings_section_map">Map</string>
+    <string name="settings_plus_gift_status">Already on, free until %1$s</string>
+    <string name="settings_gift_body">I turned it on for everyone until %1$s. There’s no subscription behind it, so there’s nothing to cancel.</string>
+    <string name="settings_gift_everything">Everything in Busu+</string>
+    <string name="settings_gift_widgets_section">Start with the widgets</string>
+    <string name="settings_gift_widgets_line">I really recommend them. See how many minutes until your bus, without opening Busu.</string>
+    <string name="settings_gift_keep">Want to keep it after %1$s, or support Busu?</string>
+
+    <string name="settings_section_map_lines">Map &amp; lines</string>
+
     <string name="settings_detailed_markers">Detailed bus markers</string>
     <string name="settings_detailed_markers_subtitle">Show the vehicle type and line number on each bus, not just the number.</string>
 
-    <string name="settings_section_line_page">Line page</string>
     <string name="settings_buy_tickets">Buy a ticket</string>
     <string name="settings_buy_tickets_subtitle">Show SMS and 24pay ticket shortcuts at the top of each line.</string>
 
-    <string name="settings_section_station_page">Station page</string>
     <string name="settings_station_on_lock_screen">Lock screen</string>
     <string name="settings_station_on_lock_screen_subtitle">Opening a station puts its next buses on the lock screen for 30 minutes.</string>
     <string name="settings_station_lines_on_map">Lines on the map</string>
-    <string name="settings_station_lines_on_map_subtitle">Shows faintly where the station\'s lines go.</string>
+    <string name="settings_station_lines_on_map_subtitle">When you open a station, its lines show faintly on the map.</string>
+
+    <string name="settings_section_outside">Outside the app</string>
+    <string name="settings_lock_screen_notifications_off">Notifications are off, so nothing shows on the lock screen.</string>
+    <string name="settings_lock_screen_allow">Allow notifications</string>
+    <string name="settings_friday_off">Off</string>
+    <string name="settings_friday_at">At 7:30</string>
 
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
@@ -31,22 +43,22 @@
     <string name="settings_appearance_light">Light</string>
     <string name="settings_appearance_dark">Dark</string>
     <string name="settings_language">Language</string>
-    <string name="settings_language_system">System default</string>
+    <string name="settings_language_system">System language</string>
 
-    <string name="settings_section_notifications">Notifications</string>
     <string name="settings_vinerea_verde">Friday reminder</string>
     <string name="settings_vinerea_verde_footer">Delivered every Friday at 7:30 in the morning.</string>
     <string name="settings_vinerea_verde_row" translatable="false">Vinerea Verde</string>
     <string name="settings_vinerea_verde_headline">Free rides every Friday</string>
     <string name="settings_notifications_denied">Notifications are off for Busu. Turn them on in Settings to get the reminder.</string>
     <string name="settings_open_settings">Open Settings</string>
-    <string name="settings_vinerea_verde_body">Buses, trams and trolleybuses in Cluj are free on Fridays. Turn on the reminder and I\'ll nudge you before you head out.</string>
+    <string name="settings_vinerea_verde_body">Buses, trams and trolleybuses in Cluj are free on Fridays. Turn on the reminder and I’ll nudge you before you head out.</string>
 
     <string name="settings_section_privacy">Privacy</string>
     <string name="settings_usage_data">Share anonymous usage data</string>
     <string name="settings_usage_data_subtitle">Crash reports and anonymous usage help me fix and improve Busu. Never your location or who you are.</string>
 
-    <string name="settings_section_support">Support</string>
+    <string name="settings_section_help">Help &amp; feedback</string>
+
     <string name="settings_feedback_email" translatable="false">mihai@busu-cluj.app</string>
     <string name="settings_feedback_email_subject" translatable="false">Busu Cluj feedback</string>
     <string name="settings_feedback_email_body" translatable="false">\n\nApp version: %1$s</string>
@@ -66,9 +78,4 @@
     <!-- busu-cluj.app serves Romanian at the root and English under /en -->
     <string name="settings_site_url">https://busu-cluj.app/en</string>
     <string name="settings_signature">See you at the stop.</string>
-
-    <string name="settings_section_debug" translatable="false">Debug</string>
-    <string name="settings_debug_backend" translatable="false">Backend</string>
-    <string name="settings_debug_replay_onboarding" translatable="false">Replay onboarding</string>
-    <string name="settings_debug_location_permission" translatable="false">Reset location permission</string>
 </resources>

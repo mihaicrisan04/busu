@@ -53,6 +53,7 @@ import com.mihaicrisan.busucluj.data.LiveStatus
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.model.ServiceDay
+import com.mihaicrisan.busucluj.data.model.ServiceClock
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
@@ -87,8 +88,8 @@ import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.feature.status.VinereaVerdePillLabel
 import com.mihaicrisan.busucluj.widget.BusuWidget
 import com.mihaicrisan.busucluj.widget.GlancePreview
-import com.mihaicrisan.busucluj.widget.StationSample
 import com.mihaicrisan.busucluj.widget.StationView
+import com.mihaicrisan.busucluj.widget.WidgetSamples
 import com.mihaicrisan.busucluj.widget.widgetTap
 import java.time.Instant
 import kotlinx.coroutines.delay
@@ -115,7 +116,7 @@ private val SampleDirections = listOf(
 private val SampleSchedule: List<PlainSchedule>
     get() {
         fun times(from: Int) = (from..23 * 60 step 12).map { "%02d:%02d".format(it / 60, it % 60) }
-        val day = ServiceDay.current().raw
+        val day = ServiceClock.now().day.raw
         return listOf(
             PlainSchedule(
                 id = "25_$day",
@@ -371,7 +372,7 @@ private fun SampleTimetable(
             directions = directions,
             shortName = SampleRoute.shortName,
             color = color,
-            day = ServiceDay.current(),
+            day = ServiceClock.now().day,
             isFavorite = false,
             onDayChange = {},
             onToggleFavorite = {},
@@ -398,7 +399,7 @@ private fun sampleStationRows(now: Instant): List<StationTimes.Row> {
 
 /** The station widget drawn by its own Glance code, as the launcher shows it, redrawn each minute as the widget is. */
 @Composable
-private fun StationWidgetSample(size: DpSize, station: String? = StationSample.NAME, hasRows: Boolean = true) {
+private fun StationWidgetSample(size: DpSize, station: String? = WidgetSamples.UNIRII, hasRows: Boolean = true) {
     val context = LocalContext.current
     val now by produceState(Instant.now()) {
         while (true) {

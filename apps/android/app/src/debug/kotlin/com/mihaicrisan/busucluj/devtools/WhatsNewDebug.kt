@@ -41,7 +41,7 @@ object WhatsNewDebug {
     fun demoFeed(demo: WhatsNewDemo): WhatsNewFeed? {
         val current = SemanticVersion.current.toString()
         fun release(version: String, items: List<WhatsNewFeed.Item>) =
-            WhatsNewFeed.Release(version, listOf("ios", "android"), hero = null, items = items)
+            WhatsNewFeed.Release(version, listOf("ios", "android"), items)
         return when (demo) {
             WhatsNewDemo.OFF -> null
             WhatsNewDemo.ONE -> WhatsNewFeed(listOf(release(current, SampleItems.take(1))))

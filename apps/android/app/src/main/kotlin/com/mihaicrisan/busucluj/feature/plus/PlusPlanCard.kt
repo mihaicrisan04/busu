@@ -203,20 +203,21 @@ private fun ContinueButton(plan: PlusPlan, status: PlanCardStatus, isGold: Boole
 private fun Perks(offer: PlusOffer, isGold: Boolean) {
     val tint = if (isGold) PlusPalette.colors.goldInk else PlusPalette.colors.accent
     Column(verticalArrangement = Arrangement.spacedBy(DS.Space.m)) {
+        Perk(PlusIcons.Check, stringResource(R.string.plus_perk_widgets), tint)
         when (offer.plan) {
             PlusPlan.YEARLY -> {
-                Perk(PlusIcons.Check, stringResource(R.string.plus_perk_everything), tint)
+                Perk(PlusIcons.Check, stringResource(R.string.plus_perk_icons), tint)
                 offer.monthsOfMonthly?.let { Perk(PlusIcons.Check, stringResource(R.string.plus_perk_months, it), tint) }
             }
 
             PlusPlan.MONTHLY -> {
-                Perk(PlusIcons.Check, stringResource(R.string.plus_perk_everything), tint)
+                Perk(PlusIcons.Check, stringResource(R.string.plus_perk_icons), tint)
                 Perk(PlusIcons.Check, stringResource(R.string.plus_perk_switch), tint)
             }
 
             PlusPlan.LIFETIME -> {
-                Perk(PlusIcons.Check, stringResource(R.string.plus_perk_lifetime_all), tint)
-                Perk(PlusIcons.Star, stringResource(R.string.plus_perk_gold_icon), tint)
+                Perk(PlusIcons.Star, stringResource(R.string.plus_perk_gold_icons), tint)
+                Perk(PlusIcons.Check, stringResource(R.string.plus_perk_what_next), tint)
                 Perk(PlusIcons.Coffee, stringResource(R.string.plus_perk_coffee), tint)
             }
         }

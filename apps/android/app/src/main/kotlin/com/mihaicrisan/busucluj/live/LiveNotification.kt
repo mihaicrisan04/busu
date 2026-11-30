@@ -148,14 +148,14 @@ object LiveNotification {
 
     /**
      * Shown when Busu+ ends under a watch: an ordinary notification to swipe
-     * away, the sad lock as its large icon. A tap opens the paywall on its lock
-     * screen slide.
+     * away, the sad lock as its large icon. A tap opens the paywall on the
+     * slide about [watch]: the lock screen for a bus, the live notification for a station.
      */
     fun locked(context: Context, watch: LiveWatch): Notification {
         val open = PendingIntent.getActivity(
             context,
             LOCKED_REQUEST,
-            PlusLink.LIVE.intent(context),
+            PlusLink.live(watch).intent(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val res = context.resources

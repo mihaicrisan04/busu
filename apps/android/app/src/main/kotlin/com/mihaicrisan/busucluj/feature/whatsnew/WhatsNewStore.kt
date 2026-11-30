@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * starts with this version marked seen; an update shows every release since
  * the last one seen, merged, once the map has settled. The version is marked
  * seen when the sheet comes up, so a kill mid-sheet doesn't bring it back.
- * Twin of iOS `WhatsNewStore`.
+ * The sheet reports what it showed through [didShow], [didView] and [didDismiss]. Twin of iOS `WhatsNewStore`.
  */
 object WhatsNewStore {
     private const val PREFS = "busu.whatsNew"
@@ -60,7 +60,12 @@ object WhatsNewStore {
         prefs?.edit()?.putString(LAST_SEEN_KEY, version)?.apply()
     }
 
-    fun markSeen() = setLastSeen(SemanticVersion.current.toString())
+    /** Marks this version seen, keeping the one seen before it for [didShow]. */
+    fun markSeen() {
+        val current = SemanticVersion.current.toString()
+        if (_lastSeen.value != current) seenBefore = _lastSeen.value
+        setLastSeen(current)
+    }
 
     /** What the next settled map would show. */
     val pending: WhatsNewContent?
@@ -73,19 +78,37 @@ object WhatsNewStore {
     val latest: WhatsNewContent?
         get() = WhatsNewRules.latest(feed, SemanticVersion.current, tuning.itemCap)
 
+    /** The version seen before the last [markSeen] that changed it, until [didShow] reports it. */
+    private var seenBefore: String? = null
+
     /** The map is settled with nothing on top of it: show what's pending. */
     fun presentPending() {
         if (_presented.value != null || isDeferredThisLaunch) return
         val content = pending ?: return
-        Telemetry.track(AnalyticsEvent.WhatsNewShown(from = _lastSeen.value.orEmpty(), to = content.version, hero = content.hero ?: "default"))
         markSeen()
         _presented.value = content
     }
 
     fun dismiss() {
-        val shown = _presented.value ?: return
-        Telemetry.track(AnalyticsEvent.WhatsNewDismissed(shown.version))
         _presented.value = null
+    }
+
+    /** A sheet came up: the map's after an update, or one from Settings. `from` is the version seen before this one, or this one on a re-read. */
+    fun didShow(content: WhatsNewContent, variant: WhatsNewVariant) {
+        val source = if (content == _presented.value) WhatsNewSource.UPDATE else WhatsNewSource.SETTINGS
+        val from = seenBefore ?: _lastSeen.value
+        Telemetry.track(AnalyticsEvent.WhatsNewShown(from.orEmpty(), content.version, variant.event, content.items.size, source.event))
+        seenBefore = null
+    }
+
+    /** An item became current for the first time in a presentation; [index] from 0. */
+    fun didView(page: WhatsNewPage, index: Int, version: String, auto: Boolean) {
+        Telemetry.track(AnalyticsEvent.WhatsNewItemViewed(version, index + 1, page.event, auto))
+    }
+
+    /** A presentation went away, [lastIndex] (from 0) the furthest item it reached; [finished] when "Got it" closed it. */
+    fun didDismiss(version: String, lastIndex: Int, finished: Boolean) {
+        Telemetry.track(AnalyticsEvent.WhatsNewDismissed(version, lastIndex + 1, finished))
     }
 
     private val tuning get() = WhatsNewDebug.tuning.value

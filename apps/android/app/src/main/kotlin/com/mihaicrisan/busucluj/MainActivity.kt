@@ -16,17 +16,21 @@ import com.mihaicrisan.busucluj.data.convex.HeartbeatHolder
 import com.mihaicrisan.busucluj.data.prefs.UserSettings
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.notifications.NotificationService
+import com.mihaicrisan.busucluj.plus.PaywallHistoryStore
+import com.mihaicrisan.busucluj.plus.PaywallScheduler
 import com.mihaicrisan.busucluj.plus.PaywallTrigger
 import com.mihaicrisan.busucluj.plus.PlusLink
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import com.mihaicrisan.busucluj.ui.BusuApp
 import com.mihaicrisan.busucluj.widget.WidgetClock
+import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
-    private val graph get() = (application as BusuApplication).graph
+    private val app get() = application as BusuApplication
+    private val graph get() = app.graph
 
     /** A station tapped on its widget or live notification, until the map opens it. Saved, so
      *  a rotation while the stops still load doesn't drop it. */
@@ -39,6 +43,9 @@ class MainActivity : AppCompatActivity() {
         setContent {
             BusuApp(graph = graph, stopIdToOpen = stopIdToOpen, onStationOpened = { stopIdToOpen = null })
         }
+        val isRestoredInSameProcess = savedInstanceState != null && app.hasMainActivityStarted
+        app.hasMainActivityStarted = true
+        if (!isRestoredInSameProcess) PaywallHistoryStore.update { PaywallScheduler().recordOpen(it, Instant.now()) }
         if (savedInstanceState == null) {
             handle(intent)
         } else {

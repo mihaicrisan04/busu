@@ -1,21 +1,31 @@
 package com.mihaicrisan.busucluj.devtools
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,9 +39,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mihaicrisan.busucluj.BuildConfig
 import com.mihaicrisan.busucluj.BusuApplication
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.AppGate
@@ -39,10 +52,13 @@ import com.mihaicrisan.busucluj.data.AppGateOverride
 import com.mihaicrisan.busucluj.data.LiveStatus
 import com.mihaicrisan.busucluj.data.StateOverride
 import com.mihaicrisan.busucluj.design.BrandTone
+import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.SettingsIcons
+import com.mihaicrisan.busucluj.feature.settings.BackButton
 import com.mihaicrisan.busucluj.feature.settings.SettingsRow
 import com.mihaicrisan.busucluj.feature.settings.SwitchRow
+import com.mihaicrisan.busucluj.feature.settings.card
 import com.mihaicrisan.busucluj.feature.settings.section
 import com.mihaicrisan.busucluj.feature.status.VinereaVerdeAnnouncement
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewIcons
@@ -71,108 +87,182 @@ private val ForcedGates = listOf(
     AppGateOverride.MAINTENANCE to "Maintenance",
 )
 
-/** Pins the real screens in a loading, empty, night, offline or app gate state or the Friday green, and opens the gallery of every state, the What's New tools and the Busu+ paywall tools. */
-internal fun LazyListScope.developerSection(
+/** The root's one-row card into the Developer page; debug builds only. */
+internal fun LazyListScope.developerRow(onOpen: () -> Unit) {
+    card(key = "developer") {
+        row {
+            SettingsRow(icon = SettingsIcons.Code, title = "Developer", trailing = SettingsIcons.ChevronRight, onClick = onOpen)
+        }
+    }
+}
+
+/**
+ * Settings → Developer: the backend and the onboarding and location resets, then
+ * the overrides that pin the real screens in a loading, empty, night, offline or
+ * app gate state or the Friday green, and the ways into the gallery of every
+ * state, the What's New tools and the Busu+ paywall tools.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DeveloperPage(
+    onBack: () -> Unit,
+    onReplayOnboarding: () -> Unit,
     onOpenGallery: () -> Unit,
     onOpenWhatsNew: () -> Unit,
     onOpenPlus: () -> Unit,
-    onClose: () -> Unit,
+    onCloseSettings: () -> Unit,
 ) {
-    section(R.string.devtools_section) {
-        row {
-            SettingsRow(
-                icon = DevIcons.Grid,
-                title = "State gallery",
-                subtitle = "Every loading, empty, night, offline and app gate state on one page.",
-                onClick = onOpenGallery,
+    val context = LocalContext.current
+    Scaffold(
+        containerColor = Busu.colors.screen,
+        topBar = {
+            TopAppBar(
+                title = { Text("Developer") },
+                navigationIcon = { BackButton(onBack) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Busu.colors.screen),
             )
+        },
+    ) { padding ->
+        LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + DS.Space.xl)) {
+            section(R.string.devtools_section_debug) {
+                row {
+                    SettingsRow(
+                        icon = SettingsIcons.Cloud,
+                        title = stringResource(R.string.devtools_backend),
+                        value = BuildConfig.CONVEX_URL.toUri().host.orEmpty(),
+                    )
+                }
+                row {
+                    SettingsRow(
+                        icon = SettingsIcons.Replay,
+                        title = stringResource(R.string.devtools_replay_onboarding),
+                        onClick = onReplayOnboarding,
+                    )
+                }
+                row {
+                    SettingsRow(
+                        icon = SettingsIcons.LocationOff,
+                        title = stringResource(R.string.devtools_location_permission),
+                        trailing = SettingsIcons.OpenInNew,
+                        onClick = { context.openAppSettings() },
+                    )
+                }
+            }
+
+            section(R.string.devtools_section) {
+                row {
+                    SettingsRow(
+                        icon = DevIcons.Grid,
+                        title = "State gallery",
+                        subtitle = "Every loading, empty, night, offline and app gate state on one page.",
+                        onClick = onOpenGallery,
+                    )
+                }
+                row {
+                    SettingsRow(
+                        icon = WhatsNewIcons.forId("new"),
+                        title = "What’s New",
+                        subtitle = "Show the sheet, replay the update rules and tune every knob.",
+                        onClick = onOpenWhatsNew,
+                    )
+                }
+                row {
+                    SettingsRow(
+                        icon = DevIcons.Lock,
+                        title = "Busu+ paywall",
+                        subtitle = "Open the paywall in any state, force access, move the gift's end.",
+                        onClick = onOpenPlus,
+                    )
+                }
+                row { TimetableStyleRow() }
+                row { HourRailSwitch() }
+                row {
+                    SettingsRow(
+                        icon = SettingsIcons.Leaf,
+                        title = "Show Vinerea Verde pill",
+                        subtitle = "On the map now, whatever the day, even if it showed today.",
+                        onClick = {
+                            VinereaVerdeAnnouncement.requestPreview()
+                            onCloseSettings()
+                        },
+                    )
+                }
+                row {
+                    OverrideMenuRow(
+                        icon = SettingsIcons.Leaf,
+                        title = "Force Vinerea Verde green",
+                        subtitle = "The whole app turns green, or stays purple, whatever the day.",
+                        options = ForcedTones,
+                        selected = { it.brandTone },
+                        update = { override, tone -> override.copy(brandTone = tone) },
+                    )
+                }
+                row {
+                    OverrideMenuRow(
+                        icon = DevIcons.Signal,
+                        title = "Force live status",
+                        subtitle = "The map pill, its buses and the station sheets follow it.",
+                        options = ForcedStatuses,
+                        selected = { it.liveStatus },
+                        update = { override, status -> override.copy(liveStatus = status) },
+                    )
+                }
+                row {
+                    OverrideMenuRow(
+                        icon = DevIcons.Lock,
+                        title = "Force app gate",
+                        subtitle = "Covers the whole app right away. Quit the app to lift it.",
+                        options = ForcedGates,
+                        selected = { it.appGate },
+                        update = { override, gate -> override.copy(appGate = gate) },
+                    )
+                }
+                row { StatusUrlRow() }
+                row {
+                    OverrideSwitch(
+                        icon = DevIcons.Hourglass,
+                        title = "Hold loading",
+                        subtitle = "Skeletons and the loading pill stay up after data arrives.",
+                        checked = { it.holdLoading },
+                        update = { override, on -> override.copy(holdLoading = on) },
+                    )
+                }
+                row {
+                    OverrideSwitch(
+                        icon = DevIcons.Inbox,
+                        title = "Force empty",
+                        subtitle = "No arrivals at stations, favourites hidden, no line has a timetable.",
+                        checked = { it.forceEmpty },
+                        update = { override, on -> override.copy(forceEmpty = on) },
+                    )
+                }
+                row {
+                    OverrideSwitch(
+                        icon = DevIcons.Grid,
+                        title = "Force add-widget guide",
+                        subtitle = "“Add a widget” explains the steps, as on a launcher that can’t pin.",
+                        checked = { it.forceAddWidgetGuide },
+                        update = { override, on -> override.copy(forceAddWidgetGuide = on) },
+                    )
+                }
+                row { MapScaleSwitch() }
+                row { SoloCutoffRow() }
+                row {
+                    val override by DebugOverrides.state.collectAsStateWithLifecycle()
+                    SettingsRow(
+                        icon = DevIcons.Restore,
+                        title = "Reset all",
+                        onClick = DebugOverrides::reset.takeIf { override != StateOverride() },
+                    )
+                }
+            }
         }
-        row {
-            SettingsRow(
-                icon = WhatsNewIcons.forId("new"),
-                title = "What’s New",
-                subtitle = "Show the sheet, replay the update rules and tune every knob.",
-                onClick = onOpenWhatsNew,
-            )
-        }
-        row {
-            SettingsRow(
-                icon = DevIcons.Lock,
-                title = "Busu+ paywall",
-                subtitle = "Open the paywall in any state, force access, move the gift's end.",
-                onClick = onOpenPlus,
-            )
-        }
-        row {
-            SettingsRow(
-                icon = SettingsIcons.Leaf,
-                title = "Show Vinerea Verde pill",
-                subtitle = "On the map now, whatever the day, even if it showed today.",
-                onClick = {
-                    VinereaVerdeAnnouncement.requestPreview()
-                    onClose()
-                },
-            )
-        }
-        row {
-            OverrideMenuRow(
-                icon = SettingsIcons.Leaf,
-                title = "Force Vinerea Verde green",
-                subtitle = "The whole app turns green, or stays purple, whatever the day.",
-                options = ForcedTones,
-                selected = { it.brandTone },
-                update = { override, tone -> override.copy(brandTone = tone) },
-            )
-        }
-        row {
-            OverrideMenuRow(
-                icon = DevIcons.Signal,
-                title = "Force live status",
-                subtitle = "The map pill, its buses and the station sheets follow it.",
-                options = ForcedStatuses,
-                selected = { it.liveStatus },
-                update = { override, status -> override.copy(liveStatus = status) },
-            )
-        }
-        row {
-            OverrideMenuRow(
-                icon = DevIcons.Lock,
-                title = "Force app gate",
-                subtitle = "Covers the whole app right away. Quit the app to lift it.",
-                options = ForcedGates,
-                selected = { it.appGate },
-                update = { override, gate -> override.copy(appGate = gate) },
-            )
-        }
-        row { StatusUrlRow() }
-        row {
-            OverrideSwitch(
-                icon = DevIcons.Hourglass,
-                title = "Hold loading",
-                subtitle = "Skeletons and the loading pill stay up after data arrives.",
-                checked = { it.holdLoading },
-                update = { override, on -> override.copy(holdLoading = on) },
-            )
-        }
-        row {
-            OverrideSwitch(
-                icon = DevIcons.Inbox,
-                title = "Force empty",
-                subtitle = "No arrivals at stations, favourites hidden, no line has a timetable.",
-                checked = { it.forceEmpty },
-                update = { override, on -> override.copy(forceEmpty = on) },
-            )
-        }
-        row { MapScaleSwitch() }
-        row { SoloCutoffRow() }
-        row {
-            val override by DebugOverrides.state.collectAsStateWithLifecycle()
-            SettingsRow(
-                icon = DevIcons.Restore,
-                title = "Reset all",
-                onClick = DebugOverrides::reset.takeIf { override != StateOverride() },
-            )
-        }
+    }
+}
+
+private fun Context.openAppSettings() {
+    runCatching {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
 }
 

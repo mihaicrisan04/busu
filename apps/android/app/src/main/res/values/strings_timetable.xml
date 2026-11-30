@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The line timetable's hour rail and drums (wheels style) -->
+    <string name="timetable_now">Now</string>
+    <string name="timetable_rail_description">Jump to an hour</string>
+    <string name="timetable_wheel_value">%1$s, %2$s</string>
+    <string name="timetable_no_more_departures">No more departures</string>
+</resources>

@@ -21,7 +21,7 @@ import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Release builds carry no developer tools: no overrides, no Settings section, no gallery, no map scale, no What's New knobs. */
+/** Release builds carry no developer tools: no overrides, no Developer page, no gallery, no map scale, no What's New knobs. */
 object DebugOverrides {
     val state: StateFlow<StateOverride> = MutableStateFlow(StateOverride())
 
@@ -30,11 +30,17 @@ object DebugOverrides {
 }
 
 @Suppress("UNUSED_PARAMETER", "UnusedReceiverParameter")
-internal fun LazyListScope.developerSection(
+internal fun LazyListScope.developerRow(onOpen: () -> Unit) = Unit
+
+@Suppress("UNUSED_PARAMETER")
+@Composable
+internal fun DeveloperPage(
+    onBack: () -> Unit,
+    onReplayOnboarding: () -> Unit,
     onOpenGallery: () -> Unit,
     onOpenWhatsNew: () -> Unit,
     onOpenPlus: () -> Unit,
-    onClose: () -> Unit,
+    onCloseSettings: () -> Unit,
 ) = Unit
 
 /** Busu+ follows the store and the shipping gift date. */

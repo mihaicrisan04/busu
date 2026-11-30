@@ -24,6 +24,7 @@ bun scripts/check-strings.ts               # RO/EN strings (also part of `mise r
 - Home screen icons (BUSU-60): one `activity-alias` per `plus/AppIcon` entry, exactly one enabled, all opening `LauncherActivity`, which hands over to `MainActivity` and finishes. Intent filters other than LAUNCHER go on `MainActivity`; a task started straight from an alias closes when the icon changes.
 - `app/src/main/res/values/strings_*.xml` (EN) and `values-ro/strings_*.xml` (RO): every string in both.
 - Busu+ (BUSU-59): `plus/` (`PlusAccess` with the gift date, `PaywallScheduler`, `PlusStore`, the only file that imports RevenueCat; key `REVENUECAT_KEY` per build type in `app/build.gradle.kts`), `feature/plus/` (paywall). Dev tools: debug Settings → Developer → Busu+ paywall (`src/debug/.../devtools/PlusDebug.kt`).
+- Dev tools live in `src/debug/.../devtools/` (`DeveloperPage.kt` is the page behind Settings → Developer); `src/release/.../devtools/DevTools.kt` stubs every entry point, so a new debug hook needs its release twin there.
 - `widget/`: Glance home screen widgets, locked after the gift for non-buyers. `live/`: the live station or bus notification, a special-use foreground service (`LiveWatchService`) whose Play declaration lives in `docs/play-store/listing.md`.
 
 ## UI rules

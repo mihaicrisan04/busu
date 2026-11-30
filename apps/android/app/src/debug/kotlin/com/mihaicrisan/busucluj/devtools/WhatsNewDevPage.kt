@@ -32,25 +32,23 @@ import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.SemanticVersion
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
-import com.mihaicrisan.busucluj.design.StampTone
 import com.mihaicrisan.busucluj.feature.settings.BackButton
 import com.mihaicrisan.busucluj.design.SettingsIcons
 import com.mihaicrisan.busucluj.feature.settings.SettingsRow
-import com.mihaicrisan.busucluj.feature.settings.SwitchRow
 import com.mihaicrisan.busucluj.feature.settings.section
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewContent
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewDemo
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewIcons
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewRules
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewSheet
-import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStamp
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewTuning
+import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewVariant
 import kotlin.math.roundToInt
 
 /**
- * Settings → Developer → What's New: show the sheet, replay the update rules,
- * and tune every knob of the look. The same knobs ride along on the sheet's
+ * Settings → Developer → What's New: show the sheet as any reader, replay the
+ * update rules, and tune its content and timing. The same knobs ride along on the sheet's
  * own tune button. Twin of iOS `WhatsNewDevView`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,18 +76,13 @@ internal fun WhatsNewDevPage(onBack: () -> Unit) {
     ) { padding ->
         LazyColumn(contentPadding = padding) {
             section(R.string.devtools_whats_new_show) {
-                WhatsNewStamp.entries.forEach { stamp ->
-                    row {
-                        SettingsRow(
-                            icon = WhatsNewIcons.forId("new"),
-                            title = "Show with the ${stamp.id} stamp",
-                            subtitle = sample?.let { "${it.items.size} items, ${it.version}" },
-                            onClick = {
-                                WhatsNewDebug.update { it.copy(stamp = stamp) }
-                                shown = sample
-                            },
-                        )
-                    }
+                row {
+                    SettingsRow(
+                        icon = WhatsNewIcons.forId("new"),
+                        title = "Show What’s New",
+                        subtitle = sample?.let { "${it.items.size} items, ${it.version}, as ${tuning.variant?.event ?: "this access"}" },
+                        onClick = { shown = sample },
+                    )
                 }
             }
             section(
@@ -158,35 +151,26 @@ internal fun WhatsNewTuneButton(modifier: Modifier) {
 
 /** Every What's New knob, as settings sections. Changes apply live and persist. */
 private fun LazyListScope.whatsNewTuningSections() {
-    section(R.string.devtools_whats_new_hero) {
-        row { TuningMenu(DevIcons.Grid, "Stamp", WhatsNewStamp.entries, { it.stamp }) { t, v -> t.copy(stamp = v) } }
-        row { TuningMenu(DevIcons.Grid, "Tone", StampTone.entries, { it.tone }) { t, v -> t.copy(tone = v) } }
+    section(R.string.devtools_whats_new_content) {
         row {
-            TuningMenu(DevIcons.Grid, "Version on the stamp", WhatsNewTuning.VersionStyle.entries, { it.versionStyle }) { t, v ->
-                t.copy(versionStyle = v)
+            TuningMenu(DevIcons.Inbox, "Read as", listOf(null) + WhatsNewVariant.entries, { it.variant }, { it?.event ?: "access" }) { t, v ->
+                t.copy(variant = v)
             }
         }
-        row { TuningSlider("Size", "dp", 80f..240f, 5f, { it.heroSize }) { t, v -> t.copy(heroSize = v) } }
-    }
-    section(R.string.devtools_whats_new_rows) {
-        row { TuningSlider("Icon size", "dp", 18f..48f, 1f, { it.iconSize }) { t, v -> t.copy(iconSize = v) } }
+        row { TuningSlider("Show from item", "", 1f..4f, 1f, { it.startItem + 1f }) { t, v -> t.copy(startItem = v.roundToInt() - 1) } }
         row { TuningSlider("At most", "items", 1f..6f, 1f, { it.itemCap.toFloat() }) { t, v -> t.copy(itemCap = v.roundToInt()) } }
-        row { TuningMenu(DevIcons.Inbox, "Demo content", WhatsNewDemo.entries, { it.demo }) { t, v -> t.copy(demo = v) } }
+        row { TuningMenu(DevIcons.Inbox, "Demo content", WhatsNewDemo.entries, { it.demo }, { it.name.lowercase() }) { t, v -> t.copy(demo = v) } }
     }
     section(R.string.devtools_whats_new_motion) {
+        // the beat always lands inside the fill
         row {
-            val tuning by WhatsNewDebug.tuning.collectAsStateWithLifecycle()
-            SwitchRow(
-                icon = DevIcons.Hourglass,
-                title = "Reveal on appear",
-                subtitle = "Rows fade and lift in, one after another.",
-                checked = tuning.reveal,
-                onCheckedChange = { on -> WhatsNewDebug.update { it.copy(reveal = on) } },
-            )
+            TuningSlider("Tab fill", "ms", 500f..12000f, 100f, { it.fillMillis.toFloat() }) { t, v ->
+                t.copy(fillMillis = v.roundToInt(), beatAtMillis = minOf(t.beatAtMillis, v.roundToInt() - 100))
+            }
         }
         row {
-            TuningSlider("Row stagger", "ms", 0f..200f, 10f, { it.staggerMillis.toFloat() }) { t, v ->
-                t.copy(staggerMillis = v.roundToInt())
+            TuningSlider("Graphic beat at", "ms", 0f..11900f, 100f, { it.beatAtMillis.toFloat() }) { t, v ->
+                t.copy(beatAtMillis = minOf(v.roundToInt(), t.fillMillis - 100))
             }
         }
         row {
@@ -208,11 +192,12 @@ private fun LazyListScope.whatsNewTuningSections() {
 }
 
 @Composable
-private fun <T : Enum<T>> TuningMenu(
+private fun <T> TuningMenu(
     icon: ImageVector,
     title: String,
     options: List<T>,
     selected: (WhatsNewTuning) -> T,
+    label: (T) -> String,
     update: (WhatsNewTuning, T) -> WhatsNewTuning,
 ) {
     val tuning by WhatsNewDebug.tuning.collectAsStateWithLifecycle()
@@ -223,11 +208,11 @@ private fun <T : Enum<T>> TuningMenu(
         onClick = { expanded = true },
         trailingContent = {
             Box {
-                Text(selected(tuning).name.lowercase(), style = MaterialTheme.typography.bodyMedium)
+                Text(label(selected(tuning)), style = MaterialTheme.typography.bodyMedium)
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     options.forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(option.name.lowercase()) },
+                            text = { Text(label(option)) },
                             onClick = {
                                 WhatsNewDebug.update { update(it, option) }
                                 expanded = false
@@ -251,7 +236,7 @@ private fun TuningSlider(
 ) {
     val tuning by WhatsNewDebug.tuning.collectAsStateWithLifecycle()
     Column {
-        SettingsRow(icon = DevIcons.Ruler, title = title, value = "${value(tuning).roundToInt()} $unit")
+        SettingsRow(icon = DevIcons.Ruler, title = title, value = "${value(tuning).roundToInt()} $unit".trim())
         Slider(
             value = value(tuning),
             onValueChange = { raw -> WhatsNewDebug.update { update(it, (raw / step).roundToInt() * step) } },

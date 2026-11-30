@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,28 +26,34 @@ import com.mihaicrisan.busucluj.plus.PlusOffer
 import com.mihaicrisan.busucluj.plus.PlusPlan
 import com.mihaicrisan.busucluj.plus.PlusStore
 
-/** Busu+ on its own at the top of Settings, the iOS way: a purple row between two purple hairlines. */
+/**
+ * Busu+ at the top of Settings: the lockup over [status], one button. Settings
+ * puts it in a group card like every other row. During the gift it leads with
+ * the gift glyph and opens the gift page, so it doesn't say "Opens Busu+".
+ */
 @Composable
-fun PlusSettingsRow(status: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PlusSettingsRow(status: String, onClick: () -> Unit, showsGift: Boolean, modifier: Modifier = Modifier) {
     val accent = PlusPalette.colors.accent
-    val hairline = accent.copy(alpha = 0.4f)
-    Column(modifier.padding(horizontal = DS.Space.l)) {
-        HorizontalDivider(color = hairline)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClickLabel = stringResource(R.string.plus_opens), role = Role.Button, onClick = onClick)
-                .padding(horizontal = DS.Space.l, vertical = DS.Space.l),
-            horizontalArrangement = Arrangement.spacedBy(DS.Space.l),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                PlusLockup(accent, size = 22)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(
+                onClickLabel = if (showsGift) null else stringResource(R.string.plus_opens),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = DS.Space.l, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(DS.Space.l),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            PlusLockup(accent, size = 22)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (showsGift) Icon(PlusIcons.Gift, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
                 Text(status, style = plusType(15, FontWeight.SemiBold), color = accent)
             }
-            Icon(SettingsIcons.ChevronRight, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
         }
-        HorizontalDivider(color = hairline)
+        Icon(SettingsIcons.ChevronRight, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -58,7 +63,7 @@ fun plusStatus(store: PlusStore): String {
     val access by store.access.collectAsStateWithLifecycle()
     val offers = rememberPlusOffers(store)
     return when (val now = access) {
-        is PlusAccess.Gift -> stringResource(R.string.plus_status_gift, dayText(now.until))
+        is PlusAccess.Gift -> stringResource(R.string.settings_plus_gift_status, dayText(now.until))
         PlusAccess.Free -> PlusOffer.cheapestMonth(offers)?.let { stringResource(R.string.plus_status_from, it) }
             ?: stringResource(R.string.plus_status_features)
         PlusAccess.Lifetime -> stringResource(R.string.plus_plan_lifetime)
