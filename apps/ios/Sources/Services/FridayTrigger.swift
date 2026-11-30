@@ -35,8 +35,6 @@ enum FridayTrigger {
     }
 
     static var clujCalendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = CityClock.timeZone
-        return calendar
+        CityClock.calendar
     }
 }

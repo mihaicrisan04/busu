@@ -71,4 +71,25 @@ enum WhatsNewSamples {
             WidgetSamples.stationLine("12", .trolleybus, headsign: "ERS CUG Sud", minutes: 2, later: [19, 34])
         ]
     }
+
+    /// Line 25 opened from one of its trolleybuses, on its way to Bucium.
+    static let timetableLine = "25"
+    static let timetableMode = TransitMode.trolleybus
+    static let timetableDirection = TimetableDirection(id: 0, origin: "Clăbucet", destination: "Bucium")
+
+    /// Its weekday drum at 9:41, resting on the 9:44; on the beat the 9:44
+    /// has left and the 9:50 is next.
+    static func timetableColumn(beat: Bool) -> DepartureDrums.Column {
+        let departures = WidgetSamples.line25Clabucet.departures(on: .weekday)
+        return DepartureDrums.Column(
+            direction: timetableDirection,
+            departures: departures,
+            resting: TimetableAnchor.nowIndex(in: departures, now: timetableNow(beat: beat))
+        )
+    }
+
+    /// Minutes after midnight: 9:41, then 9:45.
+    static func timetableNow(beat: Bool) -> Int {
+        beat ? 9 * 60 + 45 : 9 * 60 + 41
+    }
 }

@@ -10,9 +10,9 @@ struct WhatsNewTuning: Codable, Equatable {
     /// How long the map stays settled before the sheet comes up, in seconds.
     var showDelay: Double = 0.8
     /// How long an item's tab takes to fill, once, in seconds.
-    var fillDuration: Double = 3
+    var fillDuration: Double = 8
     /// When the graphic's number rolls, in seconds into the fill.
-    var beatAt: Double = 1.5
+    var beatAt: Double = 2.5
     var demo = WhatsNewDemo.off
     /// Debug: the copy for this reader instead of their Busu+ access.
     var variant: WhatsNewVariant?
@@ -50,6 +50,10 @@ enum WhatsNewDemo: String, CaseIterable, Codable {
 
         var value: WhatsNewTuning {
             didSet {
+                // the beat plays inside the fill
+                if value.beatAt >= value.fillDuration {
+                    value.beatAt = max(value.fillDuration - 0.1, 0)
+                }
                 UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: Self.key)
             }
         }

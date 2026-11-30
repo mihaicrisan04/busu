@@ -12,9 +12,9 @@ struct DirectionSchedule: Identifiable {
         directionId
     }
 
-    /// Next departure at/after `nowMinutes` (minutes since local midnight).
-    func next(after nowMinutes: Int) -> Departure? {
-        departures.first { $0.minutesOfDay >= nowMinutes }
+    /// Next departure at/after `serviceMinute` (`ServiceClock.minute`).
+    func next(after serviceMinute: Int) -> Departure? {
+        departures.first { $0.serviceMinute >= serviceMinute }
     }
 }
 
@@ -43,12 +43,6 @@ struct RouteScheduleSummary {
 }
 
 extension Date {
-    /// Minutes since local midnight — matches `Departure.minutesOfDay`.
-    var minutesOfDay: Int {
-        let c = Calendar.current.dateComponents([.hour, .minute], from: self)
-        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
-    }
-
     private static let iso8601 = ISO8601DateFormatter()
 
     /// Parse a Tranzy timestamp (e.g. "2026-06-14T15:30:07.000Z"); fractional

@@ -60,9 +60,9 @@ struct DepartureBoardTests {
         #expect(changes == [date(29, 14, 19), date(29, 14, 25), date(29, 14, 31)])
     }
 
-    @Test func changesAtMidnightForTheNewServiceDay() {
-        let changes = DepartureBoard.changes(for: terminal, from: date(29, 22, 0), to: date(30, 0, 30), calendar: calendar)
-        #expect(changes == [date(29, 22, 47), date(30, 0, 0)])
+    @Test func changesAtThreeForTheNewServiceDay() {
+        let changes = DepartureBoard.changes(for: terminal, from: date(29, 22, 0), to: date(30, 3, 30), calendar: calendar)
+        #expect(changes == [date(29, 22, 47), date(30, 3, 0)])
     }
 }
 

@@ -17,8 +17,9 @@ enum AnalyticsEvent {
     case settingChanged(name: String, value: String)
     case feedbackTapped
     case whatsNewShown(from: String, to: String, variant: String, items: Int, source: WhatsNewSource)
-    /// `index` from 1; `item` the graphic id, or "legacy".
-    case whatsNewItemViewed(version: String, index: Int, item: String)
+    /// `index` from 1; `item` the graphic id, or "legacy"; `auto` when the
+    /// fill turned the page, not the reader.
+    case whatsNewItemViewed(version: String, index: Int, item: String, auto: Bool)
     case whatsNewActionTapped(version: String, action: String)
     /// `lastIndex` from 1: the furthest item reached.
     case whatsNewDismissed(version: String, lastIndex: Int, finished: Bool)
@@ -117,8 +118,8 @@ enum AnalyticsEvent {
             ["setting": name, "value": value]
         case let .whatsNewShown(from, to, variant, items, source):
             ["from": from, "to": to, "variant": variant, "items": items, "source": source.rawValue]
-        case let .whatsNewItemViewed(version, index, item):
-            ["version": version, "index": index, "item": item]
+        case let .whatsNewItemViewed(version, index, item, auto):
+            ["version": version, "index": index, "item": item, "auto": auto]
         case let .whatsNewActionTapped(version, action):
             ["version": version, "action": action]
         case let .whatsNewDismissed(version, lastIndex, finished):

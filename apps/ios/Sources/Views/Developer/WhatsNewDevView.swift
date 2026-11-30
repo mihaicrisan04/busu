@@ -110,6 +110,33 @@
         }
     }
 
+    /// Opens the tuning panel over the sheet's lower half, so knobs move it live.
+    struct WhatsNewTuningButton: View {
+        @State private var showsTuning = false
+
+        var body: some View {
+            Button {
+                showsTuning = true
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .tint(.secondary)
+            .padding(DS.Space.l)
+            .accessibilityLabel(Text(verbatim: "Tune"))
+            .sheet(isPresented: $showsTuning) {
+                NavigationStack {
+                    List { WhatsNewTuningSections() }
+                        .navigationTitle(Text(verbatim: "Tune What’s New"))
+                        .navigationBarTitleDisplayMode(.inline)
+                }
+                .presentationDetents([.height(320), .medium, .large])
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+            }
+        }
+    }
+
     /// Every What's New knob, as list sections. Changes apply live and persist.
     struct WhatsNewTuningSections: View {
         @State private var debug = DebugWhatsNewTuning.shared
@@ -135,8 +162,8 @@
                 Text(verbatim: "Sheet")
             }
             Section {
-                slider("Tab fill", $debug.value.fillDuration, 0.5 ... 6, step: 0.1, unit: "s")
-                slider("Graphic beat", $debug.value.beatAt, 0 ... 6, step: 0.1, unit: "s")
+                slider("Tab fill", $debug.value.fillDuration, 0.5 ... 12, step: 0.1, unit: "s")
+                slider("Graphic beat", $debug.value.beatAt, 0 ... 12, step: 0.1, unit: "s")
                 slider("Delay after the map settles", $debug.value.showDelay, 0 ... 3, step: 0.1, unit: "s")
             } header: {
                 Text(verbatim: "Motion")

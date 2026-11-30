@@ -18,8 +18,8 @@ struct WhatsNewFill: Equatable {
 
 /// One pill per item: numbers in circles, the current one stretched to hold
 /// its label, filling from the leading edge. Each pill jumps to its item.
-/// Capped at a text size where the stretched pill keeps room for its label
-/// next to the circles.
+/// Capped at the text size where four pills still hold every label on a
+/// 375 pt phone.
 struct WhatsNewTabs: View {
     let labels: [String]
     let selection: Int
@@ -46,7 +46,7 @@ struct WhatsNewTabs: View {
         // the offered width, never the pills' own: they're sized from it
         .frame(minWidth: 0, maxWidth: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .dynamicTypeSize(...DynamicTypeSize.large)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)
     }
@@ -56,9 +56,12 @@ struct WhatsNewTabs: View {
 /// leaves it with the number and label centred. Number and label are always
 /// laid out; the pill's width is what changes, so switching items reads as
 /// one pill sliding shut while the next slides open, its label clipped
-/// inside, with no fade or scale. The fill fades with it.
+/// inside, with no fade or scale. The fill fades with it. A label too long
+/// to sit beside the number, even shrunk, takes the number's room as well:
+/// the number fades as the pill opens.
 private struct WhatsNewPill: View {
     static let spacing = DS.Space.s
+    private static let minimumScale: CGFloat = 0.75
 
     let number: Int
     let label: String
@@ -102,10 +105,11 @@ private struct WhatsNewPill: View {
             Text(verbatim: "\(number)")
                 .font(.system(size: textSize, weight: isActive ? .heavy : .bold))
                 .frame(width: textSize)
+                .opacity(isActive && dropsNumber ? 0 : 1)
             Text(verbatim: label)
                 .font(.system(size: textSize, weight: .bold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(Self.minimumScale)
                 .frame(width: labelSlot, alignment: .leading)
         }
         .fixedSize()
@@ -122,19 +126,33 @@ private struct WhatsNewPill: View {
         max((rowWidth - CGFloat(count - 1) * (height + Self.spacing)).rounded(.down), height)
     }
 
-    /// The label's room in the stretched pill, past the number.
-    private var labelRoom: CGFloat {
-        max(stretched - 2 * inset - textSize - Self.spacing, 0)
+    /// The number's slot and the gap after it.
+    private var numberRoom: CGFloat {
+        textSize + Self.spacing
     }
 
-    /// The label's own width, truncated only when the room is short.
+    /// The label's room in the stretched pill, past the number.
+    private var besideNumber: CGFloat {
+        max(stretched - 2 * inset - numberRoom, 0)
+    }
+
+    private var dropsNumber: Bool {
+        labelNaturalWidth * Self.minimumScale > besideNumber
+    }
+
+    private var labelRoom: CGFloat {
+        dropsNumber ? besideNumber + numberRoom : besideNumber
+    }
+
+    /// The label's own width, shrunk only when the room is short.
     private var labelSlot: CGFloat {
         min(labelNaturalWidth, labelRoom)
     }
 
-    /// How far the number and label move in to sit centred in the stretched pill.
+    /// How far the number and label move in to sit centred in the stretched
+    /// pill; past the number's slot when the label takes it.
     private var centring: CGFloat {
-        (labelRoom - labelSlot) / 2
+        (labelRoom - labelSlot) / 2 - (dropsNumber ? numberRoom : 0)
     }
 
     /// The label's own width, measured whether or not the pill is current so

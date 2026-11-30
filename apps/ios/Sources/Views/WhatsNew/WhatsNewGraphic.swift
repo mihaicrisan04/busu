@@ -6,13 +6,23 @@ enum WhatsNewGraphicKind: String {
     case homeScreen
     case lockScreen
     case station
+    case timetable
+
+    /// How much of the canvas's top a short frame may crop before its
+    /// bottom: the timetable's map band and header margin, so its drum's
+    /// resting row stays in view.
+    var topSlack: CGFloat {
+        self == .timetable ? 30 : 0
+    }
 }
 
 /// An item's graphic, composed from the app's real views over a fixed sample,
 /// on a 376 × 300 canvas scaled to the width it gets. A shorter frame (small
-/// phones, large text) crops the canvas's bottom rather than shrinking it.
+/// phones, large text) crops the canvas's bottom, past the kind's `topSlack`,
+/// rather than shrinking it.
 /// `beat` flips the sample's one number, once, while the item's tab fills.
-/// Decorative: never hit-tested, never in the accessibility tree.
+/// Drawn at the default text size, like a picture. Decorative: never
+/// hit-tested, never in the accessibility tree.
 struct WhatsNewGraphic: View {
     let kind: WhatsNewGraphicKind?
     /// The item's stamp, for items from before 1.3, which have no graphic.
@@ -23,9 +33,13 @@ struct WhatsNewGraphic: View {
 
     var body: some View {
         GeometryReader { proxy in
+            let scale = proxy.size.width / Self.canvas.width
+            let overflow = scale > 0 ? Self.canvas.height - proxy.size.height / scale : 0
             art
                 .frame(width: Self.canvas.width, height: Self.canvas.height)
-                .scaleEffect(proxy.size.width / Self.canvas.width, anchor: .topLeading)
+                .dynamicTypeSize(.large)
+                .offset(y: -min(max(overflow, 0), kind?.topSlack ?? 0))
+                .scaleEffect(scale, anchor: .topLeading)
         }
         .clipShape(.rect(cornerRadius: DS.Radii.cardFrame, style: .continuous))
         .allowsHitTesting(false)
@@ -38,6 +52,7 @@ struct WhatsNewGraphic: View {
         case .homeScreen: HomeScreenSlice(beat: beat)
         case .lockScreen: LockScreenSlice(beat: beat)
         case .station: StationSlice(beat: beat)
+        case .timetable: TimetableSlice(beat: beat)
         case nil:
             WhatsNewItemIcon(icon: icon, size: 72)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

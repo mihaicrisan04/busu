@@ -8,7 +8,7 @@ struct TimetableAnchorTests {
     }
 
     private func minute(_ raw: String) -> Int {
-        Departure(raw)?.minutesOfDay ?? -1
+        Departure(raw)?.serviceMinute ?? -1
     }
 
     // MARK: - Landing
@@ -45,9 +45,23 @@ struct TimetableAnchorTests {
         #expect(following(today, isToday: true, now: now, todayNext: minute("09:44")) == 1)
         // another day keeps today's next departure, 09:44 → 09:50
         #expect(following(saturday, isToday: false, now: now, todayNext: minute("09:44")) == 1)
-        // today is done: the dash today, now elsewhere
-        #expect(following(today, isToday: true, now: minute("23:00"), todayNext: nil) == nil)
+        // today is done: its last departure today, now elsewhere
+        #expect(following(today, isToday: true, now: minute("23:00"), todayNext: nil) == 2)
         #expect(following(saturday, isToday: false, now: minute("23:00"), todayNext: nil) == 2)
+        // only a day without departures shows the dash
+        #expect(following([], isToday: true, now: now, todayNext: nil) == nil)
+    }
+
+    @Test func onceEveryDepartureLeftTheDrumRestsOnTheLastOneDimmed() throws {
+        let night = times("23:00", "23:30", "00:05", "00:35", "01:10")
+        let now = 25 * 60 + 21
+        #expect(TimetableAnchor.nowIndex(in: night, now: now) == 4)
+        #expect(TimetableAnchor.nowIndex(in: night, now: minute("00:20")) == 3)
+        #expect(TimetableAnchor.nowIndex(in: [], now: now) == nil)
+        let window = DayStrip.window(night, resting: 4, dimBefore: now)
+        #expect(try window[0] == .departure(#require(Departure("00:35")), isPast: true))
+        #expect(try window[1] == .departure(#require(Departure("01:10")), isPast: true))
+        #expect(window[2] == nil)
     }
 
     @Test func anAnchoredDrumLandsOnItsAnchorEvenToday() {
@@ -271,5 +285,9 @@ struct TimetableAnchorTests {
     @Test func voiceOverReadsTheDayAndTime() {
         #expect(TimetableAnchor.spokenValue(day: .saturday, departure: Departure("09:50")) == "Saturday, 09:50")
         #expect(TimetableAnchor.spokenValue(day: .saturday, departure: nil) == "No more departures")
+        #expect(
+            TimetableAnchor.spokenValue(day: .saturday, departure: Departure("01:10"), dayIsDone: true)
+                == "Saturday, 01:10, No more departures"
+        )
     }
 }

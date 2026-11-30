@@ -32,7 +32,7 @@ struct DepartureDrums: View {
     struct Column: Identifiable, Equatable {
         let direction: TimetableDirection
         let departures: [Departure]
-        /// Nil shows the dash: the day is done, or has no departures.
+        /// Nil shows the dash: the day has no departures.
         let resting: Int?
 
         var id: Int {
@@ -101,7 +101,10 @@ struct DepartureDrums: View {
         .accessibilityLabel(Text(verbatim: column.direction.origin))
         .accessibilityValue(Text(verbatim: TimetableAnchor.spokenValue(
             day: day,
-            departure: column.resting.map { column.departures[$0] }
+            departure: column.resting.map { column.departures[$0] },
+            dayIsDone: column.departures.last.map { last in
+                column.resting == column.departures.count - 1 && dimBefore.map { last.serviceMinute < $0 } ?? false
+            } ?? false
         )))
         .accessibilityAddTraits(column.id == selected ? .isSelected : [])
         .accessibilityAction { onSelect(column.id) }
@@ -112,14 +115,14 @@ struct DepartureDrums: View {
             @unknown default: Int?.none
             }
             if let index, column.departures.indices.contains(index) {
-                onAdjust(column.id, column.departures[index].minutesOfDay)
+                onAdjust(column.id, column.departures[index].serviceMinute)
             }
         }
     }
 }
 
 /// One direction's drum: a snapping scroll view of the day's departures, the
-/// dash once the day is done, and the `DayStrip` that stands in for both while
+/// dash on a day without any, and the `DayStrip` that stands in for both while
 /// a day switch is in flight. The scroll view jumps to the new day's landing
 /// row, hidden, as the switch starts, so the hand-off at the end is a plain
 /// swap of two identical frames.
@@ -217,7 +220,7 @@ private struct Drum: View {
                 LazyVStack(spacing: 0) {
                     // keyed by position, so a refreshed time rolls instead of swapping rows
                     ForEach(Array(shown.departures.enumerated()), id: \.offset) { _, departure in
-                        let isPast = shown.dimBefore.map { departure.minutesOfDay < $0 } ?? false
+                        let isPast = shown.dimBefore.map { departure.serviceMinute < $0 } ?? false
                         DrumRow(row: .departure(departure, isPast: isPast), rowHeight: rowHeight)
                             .visualEffect { [rowHeight, reduceMotion] content, proxy in
                                 content.drumFalloff(
@@ -242,7 +245,7 @@ private struct Drum: View {
             guard index != centred else { return }
             centred = index
             if tracker.userDriven, shown.departures.indices.contains(index) {
-                onFlick(shown.departures[index].minutesOfDay)
+                onFlick(shown.departures[index].serviceMinute)
             }
         }
         // a position set while the content was shorter (a schedule arriving
@@ -463,7 +466,7 @@ struct DrumRow: View {
             switch row {
             case let .departure(departure, isPast):
                 Text(departure.text)
-                    .contentTransition(.numericText(value: Double(departure.minutesOfDay)))
+                    .contentTransition(.numericText(value: Double(departure.serviceMinute)))
                     .foregroundStyle(isPast ? .tertiary : .primary)
             case .dash:
                 Text(verbatim: "–")

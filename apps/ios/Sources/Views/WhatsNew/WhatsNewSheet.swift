@@ -3,9 +3,12 @@ import SwiftUI
 /// After an update, or from Settings → About: one item per page in a sheet
 /// sized to the tallest page, floating on iOS 26 (BUSU-25, BUSU-137). Pills
 /// jump between items and fill once as each is first read, while its graphic
-/// plays its one beat; nothing advances on its own. A secondary action per
-/// item, Continue to walk forward, Got it on the last. Debug builds carry a
-/// slider button that opens the tuning panel.
+/// plays its one beat; a fill that runs out moves on to the next item, up to
+/// the last. A finger anywhere on the sheet holds it, and a fill that ends
+/// under one moves on at the lift; a revisit, Reduce Motion, VoiceOver,
+/// Switch Control or an item's action never move on. A secondary action per item,
+/// Continue to walk forward, Got it on the last. Debug builds carry a slider
+/// button that opens the tuning panel.
 struct WhatsNewSheet: View {
     let content: WhatsNewContent
     var source = WhatsNewSource.settings
@@ -14,6 +17,8 @@ struct WhatsNewSheet: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.openStationSearch) private var openStationSearch
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @State private var pages: [WhatsNewPage]
     @State private var variant: WhatsNewVariant
     @State private var selection: Int
@@ -21,6 +26,10 @@ struct WhatsNewSheet: View {
     @State private var beats: Set<Int> = []
     @State private var viewed: Set<Int> = []
     @State private var isTouching = false
+    /// The last move was the fill's, not the reader's: no haptic.
+    @State private var movedOnItsOwn = false
+    /// The item whose fill ran out under a finger: it moves on at the lift.
+    @State private var due: Int?
     @State private var showsWidgetGuide = false
     @State private var session: WhatsNewSession
     @State private var contentWidth = WhatsNewGraphic.canvas.width
@@ -49,7 +58,7 @@ struct WhatsNewSheet: View {
                 selection: selection,
                 fills: fills,
                 fillDuration: tuning.fillDuration,
-                onSelect: select
+                onSelect: { select($0) }
             )
             .transaction {
                 if reduceMotion {
@@ -62,8 +71,7 @@ struct WhatsNewSheet: View {
                 selection: selection,
                 beats: beats,
                 graphicHeight: graphicHeight,
-                onSelect: select,
-                onTouch: touched
+                onSelect: { select($0) }
             )
             .padding(.top, 20)
             actions
@@ -72,6 +80,7 @@ struct WhatsNewSheet: View {
         .padding(.top, 30)
         .padding(.horizontal, DS.Space.xl)
         .padding(.bottom, DS.Space.xl)
+        .background { SheetTouches(onChange: touched) }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
             guard size.width > 2 * DS.Space.xl, size.height > 0 else { return }
             restHeight = max(size.height - graphicHeight, 0)
@@ -81,10 +90,10 @@ struct WhatsNewSheet: View {
         .overlay(alignment: .topTrailing) { WhatsNewTuningButton() }
         #endif
         .fittedSheetDetent()
-        .whatsNewGuideCard(isPresented: showsWidgetGuide, onClose: closeWidgetGuide)
+        .whatsNewGuideCard(isPresented: showsWidgetGuide) { withAnimation(motion) { showsWidgetGuide = false } }
         .presentationDragIndicator(.visible)
         .presentationBackground(Color(.systemGroupedBackground))
-        .sensoryFeedback(.selection, trigger: selection)
+        .sensoryFeedback(.selection, trigger: selection) { _, _ in !movedOnItsOwn }
         .onAppear(perform: appeared)
         .task(id: FillRun(index: selection, since: fill.since)) { await play() }
     }
@@ -210,9 +219,11 @@ struct WhatsNewSheet: View {
         case .paywall: Text("See plans")
         }
     }
+}
 
-    // MARK: - Behaviour
+// MARK: - Behaviour
 
+extension WhatsNewSheet {
     private func appeared() {
         guard !session.isOpen else { return }
         session.isOpen = true
@@ -220,21 +231,24 @@ struct WhatsNewSheet: View {
         arrive(at: selection)
     }
 
-    private func select(_ index: Int) {
+    /// `onItsOwn`: the fill ran out, not the reader's choice.
+    private func select(_ index: Int, onItsOwn: Bool = false) {
         guard index != selection, pages.indices.contains(index) else { return }
+        movedOnItsOwn = onItsOwn
+        due = nil
         complete(selection)
         withAnimation(motion) {
             selection = index
         }
-        arrive(at: index)
+        arrive(at: index, onItsOwn: onItsOwn)
     }
 
     /// The first visit starts the fill; Reduce Motion lands on it full.
-    private func arrive(at index: Int) {
+    private func arrive(at index: Int, onItsOwn: Bool = false) {
         guard pages.indices.contains(index), !viewed.contains(index) else { return }
         viewed.insert(index)
         session.lastIndex = max(session.lastIndex, index)
-        WhatsNewStore.shared.didView(pages[index], at: index, version: content.version)
+        WhatsNewStore.shared.didView(pages[index], at: index, version: content.version, auto: onItsOwn)
         if reduceMotion {
             complete(index)
         } else {
@@ -251,6 +265,9 @@ struct WhatsNewSheet: View {
 
     private func touched(_ isDown: Bool) {
         isTouching = isDown
+        if !isDown, let due {
+            advance(from: due)
+        }
         guard fills.indices.contains(selection), fill.seconds(at: .now) < tuning.fillDuration else { return }
         if isDown {
             fills[selection] = WhatsNewFill(elapsed: fill.seconds(at: .now))
@@ -259,7 +276,21 @@ struct WhatsNewSheet: View {
         }
     }
 
-    /// The running fill's beat, then its end.
+    /// The item's fill ran out: on to the next one, at the lift if a finger
+    /// is down, unless the sheet has moved on or shouldn't move by itself.
+    private func advance(from index: Int) {
+        due = nil
+        guard selection == index, index < pages.count - 1, !voiceOver, !switchControl, !showsWidgetGuide else {
+            return
+        }
+        if isTouching {
+            due = index
+        } else {
+            select(index + 1, onItsOwn: true)
+        }
+    }
+
+    /// The running fill's beat, then its end and the next item.
     private func play() async {
         let index = selection
         guard fill.since != nil else { return }
@@ -272,15 +303,12 @@ struct WhatsNewSheet: View {
         try? await Task.sleep(for: .seconds(max(tuning.fillDuration - fill.seconds(at: .now), 0)))
         guard !Task.isCancelled else { return }
         fills[index] = WhatsNewFill(elapsed: tuning.fillDuration)
+        advance(from: index)
     }
 
-    /// Back on the item, its fill full.
-    private func closeWidgetGuide() {
-        withAnimation(motion) { showsWidgetGuide = false }
-        complete(selection)
-    }
-
+    /// The item's fill stops full, so nothing moves on behind the action.
     private func perform(_ action: WhatsNewAction) {
+        complete(selection)
         Telemetry.track(.whatsNewActionTapped(version: content.version, action: action.event))
         switch action {
         case .addWidget:
@@ -350,33 +378,6 @@ private final class WhatsNewSession {
 }
 
 #if DEBUG
-    /// Opens the tuning panel over the sheet's lower half, so knobs move it live.
-    private struct WhatsNewTuningButton: View {
-        @State private var showsTuning = false
-
-        var body: some View {
-            Button {
-                showsTuning = true
-            } label: {
-                Image(systemName: "slider.horizontal.3")
-            }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
-            .tint(.secondary)
-            .padding(DS.Space.l)
-            .accessibilityLabel(Text(verbatim: "Tune"))
-            .sheet(isPresented: $showsTuning) {
-                NavigationStack {
-                    List { WhatsNewTuningSections() }
-                        .navigationTitle(Text(verbatim: "Tune What’s New"))
-                        .navigationBarTitleDisplayMode(.inline)
-                }
-                .presentationDetents([.height(320), .medium, .large])
-                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-            }
-        }
-    }
-
     #Preview {
         Color.clear.sheet(isPresented: .constant(true)) {
             WhatsNewSheet(content: WhatsNewStore.shared.latest ?? WhatsNewContent(version: "1.3.0", items: []))

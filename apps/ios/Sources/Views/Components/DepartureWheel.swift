@@ -35,7 +35,7 @@ struct DepartureWheel: View {
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            let now = context.date.minutesOfDay
+            let now = ServiceClock(context.date).minute
             HStack(alignment: .top, spacing: DS.Space.s) {
                 ForEach(columns) { column in
                     VStack(spacing: DS.Space.xs) {
@@ -92,15 +92,15 @@ struct DepartureWheelSkeleton: View {
     }
 }
 
-/// One direction's wheel, or a dash in the next departure's place once its
-/// day is done.
+/// One direction's wheel, resting on the next departure (the last one, dimmed,
+/// once the day is done), or a dash on a day without departures.
 private struct WheelColumn: View {
     let departures: [Departure]
     let now: Int
     let rowHeight: CGFloat
 
     var body: some View {
-        if let next = departures.firstIndex(where: { $0.minutesOfDay >= now }) {
+        if let next = TimetableAnchor.nowIndex(in: departures, now: now) {
             WheelScroll(departures: departures, now: now, next: next, rowHeight: rowHeight)
         } else {
             Text(verbatim: "–")
@@ -193,8 +193,8 @@ private struct WheelScroll: View {
         Text(departure.text)
             .font(.title.weight(.heavy))
             .monospacedDigit()
-            .contentTransition(.numericText(value: Double(departure.minutesOfDay)))
-            .foregroundStyle(departure.minutesOfDay < now ? .tertiary : .primary)
+            .contentTransition(.numericText(value: Double(departure.serviceMinute)))
+            .foregroundStyle(departure.serviceMinute < now ? .tertiary : .primary)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .frame(maxWidth: .infinity)

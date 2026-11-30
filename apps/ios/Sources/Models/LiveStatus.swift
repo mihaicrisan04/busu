@@ -44,31 +44,26 @@ enum LiveStatus: String, Equatable {
 
     /// The service morning the next first bus belongs to: today before noon,
     /// otherwise tomorrow.
-    static func nextServiceMorning(after now: Date) -> Date {
-        let calendar = Calendar.current
-        return calendar.component(.hour, from: now) < 12
+    static func nextServiceMorning(after now: Date, calendar: Calendar = CityClock.calendar) -> Date {
+        calendar.component(.hour, from: now) < 12
             ? now
             : calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
     }
 
-    /// The earliest departure across every line on `morning`'s timetables —
-    /// still ahead of `now`, and past 03:00 so after-midnight runs of the
-    /// previous evening don't count.
-    static func firstDeparture(in rows: [PlainSchedule], morning: Date, now: Date) -> Departure? {
-        let floor = Calendar.current.isDate(morning, inSameDayAs: now) ? max(now.minutesOfDay, 180) : 180
+    /// The earliest departure across every line on the timetables of the
+    /// service day starting on `morning`, still ahead of `now` when that day
+    /// is already running.
+    static func firstDeparture(
+        in rows: [PlainSchedule],
+        morning: Date,
+        now: Date,
+        calendar: Calendar = CityClock.calendar
+    ) -> Departure? {
+        let clock = ServiceClock(now, calendar: calendar)
+        let floor = calendar.isDate(clock.start, inSameDayAs: morning) ? clock.minute : 0
         return rows
             .flatMap { $0.inDepartures.departures + $0.outDepartures.departures }
-            .filter { $0.minutesOfDay >= floor }
-            .min { $0.minutesOfDay < $1.minutesOfDay }
-    }
-}
-
-extension ServiceDay {
-    init(date: Date) {
-        switch Calendar.current.component(.weekday, from: date) {
-        case 1: self = .sunday
-        case 7: self = .saturday
-        default: self = .weekday
-        }
+            .filter { $0.serviceMinute >= floor }
+            .min { $0.serviceMinute < $1.serviceMinute }
     }
 }

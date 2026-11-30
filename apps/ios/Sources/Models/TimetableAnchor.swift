@@ -18,9 +18,15 @@ enum TimetableAnchor {
         return index < departures.count ? index : nil
     }
 
+    /// Where a drum following now rests today: the next departure, or the
+    /// last one once every departure has left. Nil only for an empty day.
+    static func nowIndex(in departures: [Departure], now: Int) -> Int? {
+        nextIndex(in: departures, now: now) ?? departures.indices.last
+    }
+
     /// Where a drum rests. An anchored drum lands on its anchor. One that
-    /// follows now rests on today's next departure (the dash once the day is
-    /// done) and on another day lands where today's next departure would.
+    /// follows now rests on `nowIndex` today, and on another day lands where
+    /// today's next departure would.
     static func restingIndex(
         in departures: [Departure],
         anchor: Int?,
@@ -32,7 +38,7 @@ enum TimetableAnchor {
             return landingIndex(in: departures, anchor: anchor)
         }
         return isToday
-            ? nextIndex(in: departures, now: now)
+            ? nowIndex(in: departures, now: now)
             : landingIndex(in: departures, anchor: todayNext ?? now)
     }
 
@@ -47,10 +53,13 @@ enum TimetableAnchor {
         step > 0 ? (minute / 60 + 1) * 60 : max(minute - 1, 0) / 60 * 60
     }
 
-    /// A drum's VoiceOver value: "Saturday, 09:50", or that the day is done.
-    static func spokenValue(day: ServiceDay, departure: Departure?) -> String {
-        guard let departure else { return String(localized: "No more departures") }
-        return String(localized: "\(day.shortLabel), \(departure.text)")
+    /// A drum's VoiceOver value: "Saturday, 09:50", then that the day is done
+    /// when it rests on a last departure that has left; or that the day has none.
+    static func spokenValue(day: ServiceDay, departure: Departure?, dayIsDone: Bool = false) -> String {
+        let noMore = String(localized: "No more departures")
+        guard let departure else { return noMore }
+        let value = String(localized: "\(day.shortLabel), \(departure.text)")
+        return dayIsDone ? "\(value), \(noMore)" : value
     }
 
     private static func firstIndex(in departures: [Departure], atOrAfter minute: Int) -> Int {
@@ -58,7 +67,7 @@ enum TimetableAnchor {
         var high = departures.count
         while low < high {
             let mid = (low + high) / 2
-            if departures[mid].minutesOfDay < minute {
+            if departures[mid].serviceMinute < minute {
                 low = mid + 1
             } else {
                 high = mid
@@ -92,18 +101,21 @@ enum DaySpin: Equatable {
 
 /// The hour rail's span: whole hours from the line's first departure to its
 /// last, across every day and both directions, so the labels never move on a
-/// day switch.
+/// day switch. Hours count through the service day, so a night line's
+/// 01:10 sits at hour 25.
 struct RailRange: Equatable {
     static let minimumHours = 6
+    private static let lastHour = ServiceClock.dayEndMinutes / 60
 
     let startHour: Int
     let endHour: Int
 
     init(startHour: Int, endHour: Int) {
         var start = max(startHour, 0)
-        var end = min(max(endHour, start + 1), 24)
+        var end = min(max(endHour, start + 1), Self.lastHour)
         if end - start < Self.minimumHours {
-            end = min(start + Self.minimumHours, 24)
+            // a short day grows towards the morning rather than past midnight
+            end = min(start + Self.minimumHours, max(end, 24))
             start = max(end - Self.minimumHours, 0)
         }
         self.startHour = start
@@ -207,7 +219,7 @@ struct DayStrip: Equatable {
         (resting - 1 ..< resting - 1 + rows).map { index in
             guard departures.indices.contains(index) else { return nil }
             let departure = departures[index]
-            return .departure(departure, isPast: dimBefore.map { departure.minutesOfDay < $0 } ?? false)
+            return .departure(departure, isPast: dimBefore.map { departure.serviceMinute < $0 } ?? false)
         }
     }
 
@@ -276,7 +288,7 @@ struct TimetableIndex {
             days[day] = (row.inDepartures.departures, row.outDepartures.departures)
         }
         self.days = days
-        rail = RailRange(minutes: days.values.flatMap { ($0.inbound + $0.outbound).map(\.minutesOfDay) })
+        rail = RailRange(minutes: days.values.flatMap { ($0.inbound + $0.outbound).map(\.serviceMinute) })
     }
 
     func runs(on day: ServiceDay) -> Bool {

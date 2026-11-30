@@ -28,8 +28,11 @@ enum WidgetSamples {
     }
 
     /// Line 25 from Clăbucet every six minutes: 9:38 just left, then 9:44, 9:50, 9:56.
+    static let line25Clabucet = terminal("Clăbucet", from: 5 * 60 + 2, to: 23 * 60, every: 6)
+
+    /// Line 25's board on the Lock Screen, from `line25Clabucet`.
     static func line25(_ family: WidgetFamily) -> BoardEntry {
-        let terminal = terminal("Clăbucet", from: 5 * 60 + 2, to: 23 * 60, every: 6)
+        let terminal = line25Clabucet
         let board = DepartureBoard(terminal: terminal, at: now, rows: family.boardRows(lines: 1), calendar: calendar)
         let column = BoardEntry.Column(terminal: TerminalName.display(terminal.name), board: board)
         return BoardEntry(date: now, content: .lines([.init(shortName: "25", columns: [column])]))

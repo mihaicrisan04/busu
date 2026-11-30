@@ -3,10 +3,11 @@ import SwiftUI
 /// The line's timetable, in the style Settings → Developer picks (Release
 /// ships `TimetableStyle.shipping`).
 ///
-/// Wheels only: a title row carrying the line's actions, the native day
-/// switcher (Mon–Fri / Sat / Sun) driving a drum per direction, and an hour
-/// rail that shows the whole day and jumps the drums to any hour. The drums
-/// keep the time of day across days (`TimetableAnchor`).
+/// Wheels only: a title row carrying the line's actions and the native day
+/// switcher (Mon–Fri / Sat / Sun) driving a drum per direction. Debug builds
+/// can bring back the hour rail under them, which shows the whole day, jumps
+/// the drums to any hour and carries a Now chip. The drums keep the time of
+/// day across days (`TimetableAnchor`).
 ///
 /// Classic: today's departure wheel for every direction, then the day
 /// switcher over an old-school printed-style grid for the selected direction
@@ -102,18 +103,20 @@ struct TimetableView: View {
             SkeletonBlock(cornerRadius: 9)
                 .frame(height: 32)
             DepartureWheelSkeleton(columns: max(directions.count, 1), rows: DayStrip.rows)
-            VStack(spacing: DS.Space.s) {
-                SkeletonBlock(cornerRadius: 4)
-                    .frame(height: 20)
-                HStack(spacing: 0) {
-                    ForEach(0 ..< 6, id: \.self) { _ in
-                        SkeletonBlock(cornerRadius: 3)
-                            .frame(width: 16, height: 10)
-                            .frame(maxWidth: .infinity)
+            if TimetableStyle.showsHourRail {
+                VStack(spacing: DS.Space.s) {
+                    SkeletonBlock(cornerRadius: 4)
+                        .frame(height: 20)
+                    HStack(spacing: 0) {
+                        ForEach(0 ..< 6, id: \.self) { _ in
+                            SkeletonBlock(cornerRadius: 3)
+                                .frame(width: 16, height: 10)
+                                .frame(maxWidth: .infinity)
+                        }
                     }
                 }
+                .padding(.top, DS.Space.xl - DS.Space.l)
             }
-            .padding(.top, DS.Space.xl - DS.Space.l)
         }
         .padding(.horizontal)
         .transition(.opacity)
@@ -270,12 +273,14 @@ struct TimetableView: View {
 
     private func table(_ departures: [Departure]) -> some View {
         // hour grouping only depends on the departures — keep it out of the
-        // TimelineView closure so the minute tick doesn't regroup the whole day
-        let byHour = Dictionary(grouping: departures, by: \.hour).sorted { $0.key < $1.key }
+        // TimelineView closure so the minute tick doesn't regroup the whole day;
+        // grouped by service hour so 00 and 01 follow 23
+        let byHour = Dictionary(grouping: departures) { $0.serviceMinute / 60 }.sorted { $0.key < $1.key }
         return TimelineView(.everyMinute) { context in
-            let isToday = day == .current
-            let now = context.date.minutesOfDay
-            let nextId = isToday ? departures.first(where: { $0.minutesOfDay >= now })?.id : nil
+            let clock = ServiceClock(context.date)
+            let isToday = day == clock.day
+            let now = clock.minute
+            let nextId = isToday ? departures.first(where: { $0.serviceMinute >= now })?.id : nil
 
             VStack(spacing: 0) {
                 // layout placeholder — the real header floats in the overlay so
@@ -284,7 +289,7 @@ struct TimetableView: View {
                 ForEach(byHour, id: \.key) { group in
                     hairline
                     hourRow(
-                        hour: group.key,
+                        hour: group.key % 24,
                         minutes: group.value,
                         isToday: isToday,
                         now: now,
@@ -366,7 +371,7 @@ struct TimetableView: View {
                 ForEach(Array(minutes.enumerated()), id: \.offset) { _, departure in
                     minute(
                         departure,
-                        isPast: isToday && departure.minutesOfDay < now,
+                        isPast: isToday && departure.serviceMinute < now,
                         isNext: departure.id == nextId
                     )
                 }
@@ -411,9 +416,10 @@ struct TimetableView: View {
 }
 
 /// The wheels-only timetable under the title row: the day switcher, a drum per
-/// direction and the hour rail, or the "doesn't run" note in their place at
-/// their height. Owns the rules for writing anchors: a flick moves its own
-/// drum's, the rail moves both, the Now chip clears them.
+/// direction and, in Debug with the toggle on, the hour rail, or the "doesn't
+/// run" note in their place at their height. Owns the rules for writing
+/// anchors: a flick moves its own drum's, the rail moves both, the rail's Now
+/// chip clears them.
 private struct WheelsTimetable: View {
     let index: TimetableIndex
     let directionId: Int
@@ -437,7 +443,14 @@ private struct WheelsTimetable: View {
             .pickerStyle(.segmented)
             .padding(.horizontal)
             TimelineView(.everyMinute) { context in
-                wheels(now: context.date.minutesOfDay, today: ServiceDay.on(context.date))
+                let clock = ServiceClock(context.date)
+                wheels(now: clock.minute, today: clock.day)
+                    .onChange(of: clock.day) { old, new in
+                        // at 03:00 a tab following now moves on to the new service day
+                        if day == old, anchors.isEmpty {
+                            day = new
+                        }
+                    }
             }
         }
     }
@@ -447,21 +460,27 @@ private struct WheelsTimetable: View {
         let isOff = !index.runs(on: day)
         let columns = columns(now: now, today: today)
         let selected = columns.first { $0.id == directionId } ?? columns.first
-        // the note sits centred where the drums and rail were, so Stops stay put
-        return ZStack {
+        let showsRail = TimetableStyle.showsHourRail
+        // the tallest "doesn't run" note the line can show sizes the area with
+        // the drums, so switching to a day off never moves Stops
+        return ZStack(alignment: .top) {
+            ForEach(ServiceDay.allCases.filter { !index.runs(on: $0) }) { offDay in
+                dayOffNote(offDay).hidden().accessibilityHidden(true)
+            }
             VStack(spacing: DS.Space.xl) {
                 drums(columns, dimBefore: isToday ? now : nil, isOff: isOff)
-                rail(columns, selected: selected, isToday: isToday, now: now)
+                if showsRail {
+                    rail(columns, selected: selected, isToday: isToday, now: now)
+                }
             }
             .padding(.horizontal)
             .opacity(isOff ? 0 : 1)
             .accessibilityHidden(isOff)
+        }
+        // centred where the drums were
+        .overlay {
             if isOff {
-                StatusView.dayOff(
-                    line: shortName,
-                    day: day,
-                    runsOn: ServiceDay.allCases.filter(index.runs)
-                ) { day = $0 }
+                dayOffNote(day)
                     .transition(.opacity)
             }
         }
@@ -470,6 +489,10 @@ private struct WheelsTimetable: View {
             reduceMotion ? DrumMotion.crossfade : DrumMotion.ticks.delay(isOff ? 0.3 : 0),
             value: isOff
         )
+    }
+
+    private func dayOffNote(_ offDay: ServiceDay) -> StatusView {
+        StatusView.dayOff(line: shortName, day: offDay, runsOn: ServiceDay.allCases.filter(index.runs)) { day = $0 }
     }
 
     private func drums(_ columns: [DepartureDrums.Column], dimBefore: Int?, isOff: Bool) -> some View {
@@ -501,11 +524,11 @@ private struct WheelsTimetable: View {
         isToday: Bool,
         now: Int
     ) -> some View {
-        let thumb = selected.flatMap { column in column.resting.map { column.departures[$0].minutesOfDay } }
-        let leftNow = selected.map { $0.resting != TimetableAnchor.nextIndex(in: $0.departures, now: now) } ?? false
+        let thumb = selected.flatMap { column in column.resting.map { column.departures[$0].serviceMinute } }
+        let leftNow = selected.map { $0.resting != TimetableAnchor.nowIndex(in: $0.departures, now: now) } ?? false
         return HourRail(
             range: index.rail,
-            ticks: selected?.departures.map(\.minutesOfDay) ?? [],
+            ticks: selected?.departures.map(\.serviceMinute) ?? [],
             ticksKey: "\(day.rawValue)-\(selected?.id ?? 0)",
             dimBefore: isToday ? now : nil,
             thumb: thumb,
@@ -529,7 +552,7 @@ private struct WheelsTimetable: View {
         return directions.map { direction in
             let departures = index.departures(on: day, direction: direction.id, fallingBack: fallingBack)
             let todays = index.departures(on: today, direction: direction.id, fallingBack: fallingBack)
-            let todayNext = TimetableAnchor.nextIndex(in: todays, now: now).map { todays[$0].minutesOfDay }
+            let todayNext = TimetableAnchor.nextIndex(in: todays, now: now).map { todays[$0].serviceMinute }
             return DepartureDrums.Column(
                 direction: direction,
                 departures: departures,
@@ -550,7 +573,7 @@ private struct WheelsTimetable: View {
         var moved = anchors
         for column in columns {
             if let landing = TimetableAnchor.landingIndex(in: column.departures, anchor: minute) {
-                moved[column.id] = column.departures[landing].minutesOfDay
+                moved[column.id] = column.departures[landing].serviceMinute
             }
         }
         write(moved, jump: .instant)

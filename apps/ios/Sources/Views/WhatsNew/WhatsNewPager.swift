@@ -12,8 +12,6 @@ struct WhatsNewPager: View {
     let beats: Set<Int>
     let graphicHeight: CGFloat
     let onSelect: (Int) -> Void
-    /// A finger went down on the graphic (true) or lifted (false).
-    let onTouch: (Bool) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drag: CGFloat = 0
@@ -51,7 +49,7 @@ struct WhatsNewPager: View {
             }
         }
         .overlay {
-            PagerGestures(pressArea: graphicHeight, onTouch: onTouch, onDrag: dragged, onRelease: released)
+            PagerGestures(onDrag: dragged, onRelease: released)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .accessibilityScrollAction { edge in
@@ -159,13 +157,11 @@ struct WhatsNewChipBadge: View {
 
 // MARK: - Gestures
 
-/// The page area's touches, on a plain UIKit view over it (nothing under it
+/// The page area's swipe, on a plain UIKit view over it (nothing under it
 /// takes taps): a pan that only starts sideways, so a downward drag still
-/// pulls the sheet, and a finger resting on the graphic, alongside both.
+/// pulls the sheet. The pan and the sheet's drag exclude each other, so one
+/// direction wins.
 private struct PagerGestures: UIViewRepresentable {
-    /// How far down from the top a resting finger counts: the graphic.
-    let pressArea: CGFloat
-    let onTouch: (Bool) -> Void
     let onDrag: (CGFloat) -> Void
     let onRelease: (_ translation: CGFloat, _ velocity: CGFloat) -> Void
 
@@ -178,12 +174,6 @@ private struct PagerGestures: UIViewRepresentable {
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.panned))
         pan.delegate = context.coordinator
         view.addGestureRecognizer(pan)
-        let press = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pressed))
-        press.minimumPressDuration = 0
-        press.allowableMovement = .greatestFiniteMagnitude
-        press.cancelsTouchesInView = false
-        press.delegate = context.coordinator
-        view.addGestureRecognizer(press)
         return view
     }
 
@@ -193,7 +183,6 @@ private struct PagerGestures: UIViewRepresentable {
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var gestures: PagerGestures
-        private var isTouching = false
 
         init(_ gestures: PagerGestures) {
             self.gestures = gestures
@@ -209,32 +198,10 @@ private struct PagerGestures: UIViewRepresentable {
             }
         }
 
-        @objc func pressed(_ press: UILongPressGestureRecognizer) {
-            switch press.state {
-            case .began:
-                guard press.location(in: press.view).y <= gestures.pressArea else { return }
-                isTouching = true
-                gestures.onTouch(true)
-            case .ended, .cancelled, .failed:
-                guard isTouching else { return }
-                isTouching = false
-                gestures.onTouch(false)
-            default: break
-            }
-        }
-
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
             let velocity = pan.velocity(in: pan.view)
             return abs(velocity.x) > abs(velocity.y)
-        }
-
-        /// The resting finger never gets in anyone's way; the pan and the
-        /// sheet's drag exclude each other, so one direction wins.
-        func gestureRecognizer(
-            _ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
-        ) -> Bool {
-            recognizer is UILongPressGestureRecognizer || other is UILongPressGestureRecognizer
         }
     }
 }

@@ -82,7 +82,7 @@ struct HourRail: View {
         let chipX = chipCenter(width: width)
         return ForEach(range.labelHours(every: stride), id: \.self) { hour in
             let center = range.x(for: hour * 60, width: width)
-            Text(String(format: "%02d", hour))
+            Text(String(format: "%02d", hour % 24))
                 .font(.caption2.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)

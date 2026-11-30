@@ -817,6 +817,9 @@
         }
       }
     },
+    "Hour rail" : {
+      "shouldTranslate" : false
+    },
     "How I remind you" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1821,6 +1824,9 @@
       }
     },
     "The map pill, its buses and the station sheets follow it." : {
+      "shouldTranslate" : false
+    },
+    "The sliding day under the timetable’s drums, with its Now chip." : {
       "shouldTranslate" : false
     },
     "The whole app turns green, or stays purple, whatever the day." : {

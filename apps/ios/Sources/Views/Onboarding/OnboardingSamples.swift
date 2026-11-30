@@ -155,7 +155,7 @@ private struct SampleWheel: View {
                 .lineLimit(1)
             VStack(spacing: 0) {
                 ForEach(times.compactMap(Departure.init), id: \.self) { departure in
-                    DrumRow(row: .departure(departure, isPast: departure.minutesOfDay < Self.nineFortyOne), rowHeight: rowHeight)
+                    DrumRow(row: .departure(departure, isPast: departure.serviceMinute < Self.nineFortyOne), rowHeight: rowHeight)
                         .visualEffect { [rowHeight, reduceMotion] content, proxy in
                             content.drumFalloff(
                                 distance: (proxy.frame(in: .named(Self.space)).midY - rowHeight * 1.5) / rowHeight,

@@ -80,16 +80,16 @@ struct StopsTimeline: View {
     /// scheduled clock time.
     private func trailing(forStopAt index: Int) -> String {
         if isLiveBus, let nearest = nearestStopIndex,
-           let base = minutesOfDay(stops[nearest].arrivalTime),
-           let target = minutesOfDay(stops[index].arrivalTime) {
+           let base = serviceMinute(stops[nearest].arrivalTime),
+           let target = serviceMinute(stops[index].arrivalTime) {
             return max(target - base, 0).shortMinutes
         }
         return clock(stops[index].arrivalTime)
     }
 
-    private func minutesOfDay(_ time: String?) -> Int? {
+    private func serviceMinute(_ time: String?) -> Int? {
         guard let time, let departure = Departure(time) else { return nil }
-        return departure.minutesOfDay
+        return departure.serviceMinute
     }
 
     private func clock(_ time: String?) -> String {

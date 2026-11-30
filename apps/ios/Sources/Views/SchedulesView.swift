@@ -43,6 +43,7 @@ struct SchedulesView: View {
         ScrollView {
             // the board re-sorts as departures pass, not on every repository update
             TimelineView(.everyMinute) { context in
+                let clock = ServiceClock(context.date)
                 LazyVStack(spacing: 0) {
                     title
                     favoritesHead
@@ -51,7 +52,7 @@ struct SchedulesView: View {
                         ScheduleBoard(
                             routes: repository.routes,
                             favoriteIds: favorites.favoriteIds,
-                            minute: context.date.minutesOfDay,
+                            minute: clock.minute,
                             peekTrigger: peekTrigger,
                             recoveryToken: repository.recoveryToken,
                             vm: vm,
@@ -66,6 +67,9 @@ struct SchedulesView: View {
                     }
                 }
                 .animation(Skeleton.crossfade, value: repository.hasLines)
+                .onChange(of: clock.day, initial: true) { _, day in
+                    Task { await vm.follow(day) }
+                }
             }
         }
         // headerless like Search: rows dissolve under the status bar instead of
@@ -148,7 +152,7 @@ struct SchedulesView: View {
 private struct ScheduleBoard: View, Equatable {
     let routes: [Route]
     let favoriteIds: Set<Int>
-    /// The minute of the day the board is sorted at.
+    /// The service-day minute the board is sorted at (`ServiceClock.minute`).
     let minute: Int
     let peekTrigger: Int
     let recoveryToken: Int
@@ -197,7 +201,7 @@ private struct ScheduleBoard: View, Equatable {
                 onSelect: { onShowLine(route, $0) },
                 peekTrigger: route.routeId == peekRouteId ? peekTrigger : nil
             )
-            .task(id: recoveryToken) { await vm.load(route: route) }
+            .task(id: "\(recoveryToken)-\(vm.day.rawValue)") { await vm.load(route: route) }
             Divider()
         }
     }
@@ -219,7 +223,7 @@ private struct ScheduleBoard: View, Equatable {
         var soonest: [Int: Int] = [:]
         for route in routes {
             soonest[route.routeId] = vm.summary(for: route.routeId)?.directions
-                .compactMap { $0.next(after: minute)?.minutesOfDay }
+                .compactMap { $0.next(after: minute)?.serviceMinute }
                 .min()
         }
         let sorted = sortedBySoonest(routes, soonest: soonest)

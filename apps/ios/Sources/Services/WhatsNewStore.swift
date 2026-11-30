@@ -86,9 +86,12 @@ final class WhatsNewStore {
         seenBefore = nil
     }
 
-    /// An item became current for the first time in this presentation.
-    func didView(_ page: WhatsNewPage, at index: Int, version: String) {
-        Telemetry.track(.whatsNewItemViewed(version: version, index: index + 1, item: page.graphic?.rawValue ?? "legacy"))
+    /// An item became current for the first time in this presentation;
+    /// `auto` when autoplay turned to it.
+    func didView(_ page: WhatsNewPage, at index: Int, version: String, auto: Bool) {
+        Telemetry.track(.whatsNewItemViewed(
+            version: version, index: index + 1, item: page.graphic?.rawValue ?? "legacy", auto: auto
+        ))
     }
 
     /// A presentation went away, `lastIndex` the furthest item it reached;

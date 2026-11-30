@@ -72,7 +72,7 @@ struct WhatsNewTests {
     }
 
     @Test func bundledFeedDecodes() throws {
-        let json = #"{"releases":[{"version":"1.2.0","platforms":["ios"],"hero":null,"items":[{"icon":"locate","title":{"ro":"a","en":"b"},"body":{"ro":"c","en":"d"}}]}]}"#
+        let json = #"{"releases":[{"version":"1.2.0","platforms":["ios"],"items":[{"icon":"locate","title":{"ro":"a","en":"b"},"body":{"ro":"c","en":"d"}}]}]}"#
         let feed = try JSONDecoder().decode(WhatsNewFeed.self, from: Data(json.utf8))
         #expect(feed.releases.first?.items.first?.title.en == "b")
         #expect(feed.releases.first?.items.first?.graphic == nil)
@@ -90,14 +90,14 @@ struct WhatsNewTests {
         #expect(item.afterGift?.action == "paywall")
     }
 
-    @Test func theBundled13ReleaseHasThreeItemsInOrderWithKnownIds() throws {
+    @Test func theBundled13ReleaseHasFourItemsInOrderWithKnownIds() throws {
         let url = try #require(Bundle.main.url(forResource: "whats-new", withExtension: "json"))
         let feed = try JSONDecoder().decode(WhatsNewFeed.self, from: Data(contentsOf: url))
         let release = try #require(feed.releases.first { $0.version == "1.3.0" })
         let pages = release.items.map { $0.resolved(for: .gift) }
-        #expect(pages.map(\.graphic) == [.homeScreen, .lockScreen, .station])
-        #expect(pages.map(\.chip) == [.gift, .inPlus, nil])
-        #expect(pages.map(\.action) == [.addWidget, nil, .findStation])
+        #expect(pages.map(\.graphic) == [.homeScreen, .lockScreen, .station, .timetable])
+        #expect(pages.map(\.chip) == [.gift, .inPlus, nil, nil])
+        #expect(pages.map(\.action) == [.addWidget, nil, .findStation, nil])
     }
 
     private func bundled13() throws -> WhatsNewFeed.Release {
