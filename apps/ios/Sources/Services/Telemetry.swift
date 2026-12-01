@@ -5,7 +5,7 @@ import PostHog
 import Sentry
 
 /// Anonymous product analytics (PostHog, EU cloud) and crash + error reporting
-/// (Sentry), behind the single Settings → "Share anonymous usage data" switch.
+/// (Sentry), behind the single Settings → "Share anonymous data" switch.
 /// No identify calls, person profiles, screenshots or session replay: events
 /// carry a random install id and nothing that links them to a person.
 enum Telemetry {

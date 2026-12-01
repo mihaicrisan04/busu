@@ -25,7 +25,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Anonymous product analytics (PostHog, EU cloud) and crash + error reporting
- * (Sentry), behind the single "Share anonymous usage data" switch. No identify
+ * (Sentry), behind the single "Share anonymous data" switch. No identify
  * calls, person profiles, screenshots or session replay: events carry a random
  * install id and nothing that links them to a person.
  */

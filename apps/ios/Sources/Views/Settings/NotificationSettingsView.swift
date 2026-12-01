@@ -76,7 +76,7 @@ struct NotificationSettingsView: View {
                 VStack(spacing: DS.Space.xs) {
                     Text("Free rides every Friday")
                         .font(.title2.weight(.bold))
-                    Text("Buses, trams and trolleybuses in Cluj are free on Fridays.")
+                    Text("Public transport in Cluj is free on Fridays.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -150,7 +150,7 @@ struct NotificationSettingsView: View {
             HStack(alignment: .firstTextBaseline, spacing: DS.Space.s) {
                 Image(systemName: "checkmark.shield.fill")
                 Text(
-                    "Location stays on your phone. With Always location access, Busu learns where home is from your visits, on this device only. Nothing is uploaded."
+                    "With Always location access, Busu learns where home is. Your data isn’t sent anywhere."
                 )
             }
             .padding(.top, DS.Space.xs)
@@ -176,7 +176,7 @@ private struct LeaveHomeUpgradeSheet: View {
                 .font(.title3.weight(.bold))
                 .multilineTextAlignment(.center)
             Text(
-                "With Always location access, Busu learns where home is and reminds you the moment you head out on Friday, not at a fixed 7:30. Location never leaves your device."
+                "On Fridays I’ll remind you right as you leave home. Location stays on your phone."
             )
             .font(.subheadline)
             .fontDesign(.default)

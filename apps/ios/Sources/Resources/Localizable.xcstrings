@@ -484,13 +484,13 @@
         }
       }
     },
-    "Buses, trams and trolleybuses in Cluj are free on Fridays." : {
+    "Public transport in Cluj is free on Fridays." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autobuzele, tramvaiele și troleibuzele din Cluj sunt gratuite vinerea."
+            "value" : "Vinerea, transportul în Cluj e gratuit."
           }
         }
       }
@@ -602,13 +602,13 @@
         }
       }
     },
-    "Crash reports and anonymous usage help me fix and improve Busu. Never your location or who you are." : {
+    "Crashes and usage. Never your location or who you are." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rapoartele de erori și datele anonime de utilizare mă ajută să repar și să îmbunătățesc Busu. Niciodată locația ta sau cine ești."
+            "value" : "Erori și utilizare. Niciodată locația ta sau cine ești."
           }
         }
       }
@@ -1035,13 +1035,13 @@
         }
       }
     },
-    "Location stays on your phone. With Always location access, Busu learns where home is from your visits, on this device only. Nothing is uploaded." : {
+    "With Always location access, Busu learns where home is. Your data isn’t sent anywhere." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Localizarea rămâne pe telefon. Cu localizarea pe „Întotdeauna”, Busu învață unde e acasă din vizitele tale, doar pe acest telefon. Nu se trimite nimic nicăieri."
+            "value" : "Cu localizarea pe „Întotdeauna”, Busu învață unde e acasă. Nu se trimit datele tale nicăieri."
           }
         }
       }
@@ -1625,23 +1625,23 @@
         }
       }
     },
-    "Share anonymous usage data" : {
+    "Share anonymous data" : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trimite date anonime de utilizare"
+            "value" : "Trimite date anonime"
           }
         }
       }
     },
-    "Show SMS and 24pay ticket shortcuts at the top of each line." : {
+    "Show the SMS and 24pay buttons." : {
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arată scurtăturile pentru bilet prin SMS și 24pay în partea de sus a fiecărei linii."
+            "value" : "Arată butoanele pentru SMS și 24pay."
           }
         }
       }
@@ -1671,13 +1671,13 @@
         }
       }
     },
-    "Show the vehicle type and line number on each bus, not just the number." : {
+    "Vehicle type next to the line number." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arată tipul vehiculului și numărul liniei pe fiecare autobuz, nu doar numărul."
+            "value" : "Tipul vehiculului lângă numărul liniei."
           }
         }
       }
@@ -2027,13 +2027,13 @@
         }
       }
     },
-    "With Always location access, Busu learns where home is and reminds you the moment you head out on Friday, not at a fixed 7:30. Location never leaves your device." : {
+    "On Fridays I’ll remind you right as you leave home. Location stays on your phone." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cu localizarea pe „Întotdeauna”, Busu învață singur unde e acasă și îți trimite notificarea vineri chiar când ieși pe ușă, nu la o oră fixă. Localizarea rămâne doar pe telefonul tău."
+            "value" : "Vineri te anunț chiar când ieși din casă. Localizarea rămâne pe telefon."
           }
         }
       }
@@ -2683,13 +2683,13 @@
         }
       }
     },
-    "Opening a station puts its next buses on the Lock Screen for 30 minutes." : {
+    "Starts a Live Activity automatically when you open a station (30 min)." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Când deschizi o stație, următoarele autobuze apar pe ecranul blocat 30 de minute."
+            "value" : "Pornește automat un Live Activity când intri pe o stație (30 min)."
           }
         }
       }
@@ -3878,13 +3878,13 @@
         }
       }
     },
-    "When you open a station, its lines show faintly on the map." : {
+    "The open station’s lines show faintly on the map." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Când deschizi o stație, liniile ei apar discret pe hartă."
+            "value" : "Liniile stației deschise apar discret pe hartă."
           }
         }
       }
@@ -3900,13 +3900,13 @@
         }
       }
     },
-    "I turned it on for everyone until %@. There’s no subscription behind it, so there’s nothing to cancel." : {
+    "It’s on for everyone until %@, with no subscription to cancel." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L‑am pornit pentru toată lumea până pe %@. Nu e niciun abonament în spate, deci n‑ai nimic de anulat."
+            "value" : "E pornit pentru toți până pe %@, fără abonament de anulat."
           }
         }
       }
@@ -3922,13 +3922,13 @@
         }
       }
     },
-    "I really recommend them. See how many minutes until your bus, without opening Busu." : {
+    "See how many minutes until your bus, without opening Busu." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ți le recomand. Vezi în câte minute vine autobuzul, fără să deschizi Busu."
+            "value" : "Vezi în câte minute vine autobuzul, fără să deschizi Busu."
           }
         }
       }
@@ -3977,7 +3977,7 @@
         }
       }
     },
-    "Open a stop and see which buses are on the way, and in how many minutes." : {
+    "Open a stop to see which buses are coming, and in how many minutes." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
@@ -4010,24 +4010,24 @@
         }
       }
     },
-    "You can say no and find your stops in search instead." : {
+    "You can say no and search for your stops." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poți să refuzi și să‑ți alegi stațiile din căutare."
+            "value" : "Poți refuza: găsești stațiile și din căutare."
           }
         }
       }
     },
-    "Find your stops in search and add them to favorites. Turn location on anytime in Settings." : {
+    "Search for your stops and star them. Turn location on anytime in Settings." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Îți găsești stațiile în căutare și le adaugi la favorite. Pornești localizarea oricând din Setări."
+            "value" : "Caută‑ți stațiile și pune‑le la favorite. Localizarea o pornești oricând din Setări."
           }
         }
       }
@@ -4043,24 +4043,24 @@
         }
       }
     },
-    "I make Busu on my own. Anonymous reports show me what breaks and what gets used." : {
+    "I make Busu on my own. Anonymous reports show me what to fix." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fac aplicația singur. Rapoartele anonime îmi arată ce se strică și ce e folosit."
+            "value" : "Fac Busu singur. Rapoartele anonime îmi arată ce să repar."
           }
         }
       }
     },
-    "You can change this anytime in Settings → Privacy." : {
+    "Change it anytime in Settings." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poți schimba oricând din Setări → Confidențialitate."
+            "value" : "Poți schimba oricând din Setări."
           }
         }
       }
@@ -4164,46 +4164,46 @@
         }
       }
     },
-    "I’m Mihai. I wanted to see every bus, tram and trolleybus in Cluj live on the map, without fighting an app. It’s free, with no account and no ads." : {
+    "I’m Mihai. I wanted to know where my bus is without fighting an app. It’s free, with no account and no ads." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sunt Mihai. Voiam să văd fiecare autobuz, tramvai și troleibuz din Cluj live pe hartă, fără să mă cert cu o aplicație. E gratuită, fără cont și fără reclame."
+            "value" : "Sunt Mihai. Voiam să știu unde îmi e autobuzul, fără să mă lupt cu o aplicație. E gratuită, fără cont și fără reclame."
           }
         }
       }
     },
-    "Every line’s timetable, with the next departure picked out. Star a line or a stop and it sits first in Schedules." : {
+    "Any line’s timetable. Add it to favorites and it comes first." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Orarul fiecărei linii, cu următoarea plecare marcată. Adaugă o linie sau o stație la favorite și o găsești prima în Orare."
+            "value" : "Orarul oricărei linii. Adaug‑o la favorite și o găsești prima."
           }
         }
       }
     },
-    "See yourself on the map and catch the closest ride. Only while you’re using the app." : {
+    "So you can easily find the stops around you." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vezi‑te pe hartă și prinde cea mai apropiată cursă. Doar cât timp folosești aplicația."
+            "value" : "Ca să‑ți fie ușor să localizezi stațiile din jurul tău."
           }
         }
       }
     },
-    "It’s a gift from me until %@, so there’s nothing to do. I really recommend the widgets: your next bus, right on your Home Screen." : {
+    "A gift from me, nothing to set up. Try the widgets: timetables and station arrivals right on your Home Screen." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ți‑l dau cadou până pe %@, n‑ai nimic de făcut. Chiar îți recomand widgeturile: următorul autobuz, direct pe ecranul principal."
+            "value" : "E cadou de la mine, n‑ai nimic de făcut. Încearcă widgeturile: vezi orare și sosiri în stații direct pe ecranul principal."
           }
         }
       }

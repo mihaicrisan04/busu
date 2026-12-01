@@ -6,23 +6,23 @@
     <string name="onboarding_page_indicator">Pagina %1$d din %2$d</string>
 
     <string name="onboarding_hello_title">Am făcut Busu\npentru Cluj</string>
-    <string name="onboarding_hello_body">Sunt Mihai. Voiam să văd fiecare autobuz, tramvai și troleibuz din Cluj live pe hartă, fără să mă cert cu o aplicație. E gratuită, fără cont și fără reclame.</string>
+    <string name="onboarding_hello_body">Sunt Mihai. Voiam să știu unde îmi e autobuzul, fără să mă lupt cu o aplicație. E gratuită, fără cont și fără reclame.</string>
 
     <string name="onboarding_stop_title">Când vine autobuzul</string>
     <string name="onboarding_stop_body">Deschide o stație și vezi ce autobuze vin și în câte minute.</string>
 
     <string name="onboarding_timetables_title">Liniile tale, primele</string>
-    <string name="onboarding_timetables_body">Orarul fiecărei linii, cu următoarea plecare marcată. Adaugă o linie sau o stație la favorite și o găsești prima în Orare.</string>
+    <string name="onboarding_timetables_body">Orarul oricărei linii. Adaug‑o la favorite și o găsești prima.</string>
     <string name="onboarding_direction">%1$s spre %2$s</string>
 
     <string name="onboarding_location_title">Găsește autobuze lângă tine</string>
-    <string name="onboarding_location_subtitle">Vezi-te pe hartă și prinde cea mai apropiată cursă. Doar cât timp folosești aplicația.</string>
-    <string name="onboarding_location_optional">Poți să refuzi și să‑ți alegi stațiile din căutare.</string>
-    <string name="onboarding_location_off_body">Îți găsești stațiile în căutare și le adaugi la favorite. Pornești localizarea oricând din Setări.</string>
+    <string name="onboarding_location_subtitle">Ca să‑ți fie ușor să localizezi stațiile din jurul tău.</string>
+    <string name="onboarding_location_optional">Poți refuza: găsești stațiile și din căutare.</string>
+    <string name="onboarding_location_off_body">Caută‑ți stațiile și pune‑le la favorite. Localizarea o pornești oricând din Setări.</string>
 
     <string name="onboarding_usage_title">Ajută‑mă să îmbunătățesc Busu</string>
-    <string name="onboarding_usage_body">Fac aplicația singur. Rapoartele anonime îmi arată ce se strică și ce e folosit.</string>
-    <string name="onboarding_usage_footnote">Poți schimba oricând din Setări → Confidențialitate.</string>
+    <string name="onboarding_usage_body">Fac Busu singur. Rapoartele anonime îmi arată ce să repar.</string>
+    <string name="onboarding_usage_footnote">Poți schimba oricând din Setări.</string>
 
-    <string name="onboarding_gift_body">Ți‑l dau cadou până pe %1$s, n‑ai nimic de făcut. Chiar îți recomand widgeturile: următorul autobuz, direct pe ecranul principal.</string>
+    <string name="onboarding_gift_body">E cadou de la mine, n‑ai nimic de făcut. Încearcă widgeturile: vezi orare și sosiri în stații direct pe ecranul principal.</string>
 </resources>
