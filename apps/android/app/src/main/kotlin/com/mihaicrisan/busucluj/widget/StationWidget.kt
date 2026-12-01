@@ -19,8 +19,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 /**
- * One station: three lines side by side, or up to seven rows once it's resized
- * tall ([StationRows]), starred lines first ([StationTimes.rows]), each its live
+ * One station: two lines stacked on a 2×2 ([StationStack]), three side by side,
+ * or up to seven rows once it's resized tall ([StationRows]), starred lines first ([StationTimes.rows]), each its live
  * bus while the data is fresh and its next scheduled pass otherwise. While the
  * screen is on it fetches every minute; with the screen off it fetches
  * nothing, and the first redraw after waking catches up. The timetable

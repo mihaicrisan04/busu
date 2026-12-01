@@ -52,7 +52,7 @@ struct WidgetSettingsView: View {
                 .sensoryFeedback(.selection, trigger: page)
                 .scrollClipDisabled()
                 PageDots(count: WidgetPreview.Kind.allCases.count, current: currentPage)
-                Text("Shows your newest favorites until you pick a line.")
+                Text((page ?? .line).footnote)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -145,7 +145,7 @@ struct WidgetSettingsView: View {
 /// One widget kind on a widget card, scaled down to fit the carousel page.
 private struct WidgetPreview: View {
     enum Kind: CaseIterable, Identifiable {
-        case line, bothTerminals, twoLines, fourLines
+        case line, bothTerminals, twoLines, fourLines, station
 
         var id: Self {
             self
@@ -157,7 +157,14 @@ private struct WidgetPreview: View {
             case .bothTerminals: "Both terminals"
             case .twoLines: "Two lines"
             case .fourLines: "Four lines"
+            case .station: "Station"
             }
+        }
+
+        var footnote: LocalizedStringKey {
+            self == .station
+                ? "The next buses at the station you pick."
+                : "Shows your newest favorites until you pick a line."
         }
 
         var sizes: LocalizedStringKey {
@@ -165,13 +172,14 @@ private struct WidgetPreview: View {
             case .line: "Small · Lock Screen"
             case .bothTerminals, .twoLines: "Medium · Large"
             case .fourLines: "Large"
+            case .station: "Small · Medium · Large"
             }
         }
 
         var family: WidgetFamily {
             switch self {
             case .line: .systemSmall
-            case .bothTerminals, .twoLines: .systemMedium
+            case .bothTerminals, .twoLines, .station: .systemMedium
             case .fourLines: .systemLarge
             }
         }
@@ -185,13 +193,14 @@ private struct WidgetPreview: View {
             }
         }
 
-        /// Terminals per line.
-        var shape: [Int] {
+        /// Terminals per line; nil for the station widget, which isn't a timetable.
+        var shape: [Int]? {
             switch self {
             case .line: [1]
             case .bothTerminals: [2]
             case .twoLines: [2, 2]
             case .fourLines: [2, 2, 2, 2]
+            case .station: nil
             }
         }
     }
@@ -224,10 +233,7 @@ private struct WidgetPreview: View {
     }
 
     private var board: some View {
-        let entry = BoardEntry(
-            sources: Self.sources(shape: kind.shape, timetable: timetable), at: Date(), family: kind.family
-        )
-        return BoardView(entry: entry, family: kind.family)
+        content
             .padding(DS.Space.l)
             .background {
                 RoundedRectangle(cornerRadius: DS.Radii.widget, style: .continuous)
@@ -235,6 +241,24 @@ private struct WidgetPreview: View {
                     .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
             }
             .accessibilityHidden(true)
+    }
+
+    /// A timetable widget over your favourites, or the station widget over the app's sample station.
+    @ViewBuilder
+    private var content: some View {
+        if let shape = kind.shape {
+            BoardView(
+                entry: BoardEntry(sources: Self.sources(shape: shape, timetable: timetable), at: Date(), family: kind.family),
+                family: kind.family
+            )
+        } else {
+            let station = StationWidgetSample.unirii
+            StationColumnsBoard(
+                name: station.name, rows: Array(station.rows.prefix(3)), updatedAt: station.updatedAt, fillsHeight: true
+            ) {
+                StationRefreshGlyph()
+            }
+        }
     }
 
     /// Your newest favourites when there are enough of them, else the sample lines.

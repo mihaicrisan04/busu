@@ -273,6 +273,8 @@ private fun LazyListScope.galleryItems() {
 
     group("Station widget")
     labeled("StationView · 4×2: three lines side by side") { StationWidgetSample(BusuWidget.STATION.previewSize) }
+    labeled("StationView · 2×2: two lines stacked, a long number") { StationWidgetSample(SmallStationSize) }
+    labeled("StationView · 2×2, nothing coming") { StationWidgetSample(SmallStationSize, hasRows = false) }
     labeled("StationView · 4×3 and up: a row per line, the buses after, a long number") { StationWidgetSample(TallStationSize) }
     labeled("StationView · rows, nothing coming") { StationWidgetSample(TallStationSize, hasRows = false) }
     labeled("StationView · no station chosen") { StationWidgetSample(BusuWidget.STATION.previewSize, station = null) }
@@ -383,6 +385,7 @@ private fun SampleTimetable(
 
 /** A 4×3 station widget on a Pixel: tall enough for the rows layout ([com.mihaicrisan.busucluj.widget.StationRows]). */
 private val TallStationSize = DpSize(338.dp, 343.dp)
+private val SmallStationSize = DpSize(158.dp, 158.dp)
 
 /** One row of each kind: live minutes, arriving now with a long number, aging, approximate and exact timetable. */
 private fun sampleStationRows(now: Instant): List<StationTimes.Row> {

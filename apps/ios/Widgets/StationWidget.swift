@@ -2,7 +2,7 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// One station: the next bus of up to three lines (medium) or up to seven with
+/// One station: the next bus of two lines (small), up to three (medium) or up to seven with
 /// where each goes and the two buses after (large), live while it can be
 /// trusted and from the timetable otherwise. Starred lines lead.
 struct StationWidget: Widget {
@@ -12,7 +12,7 @@ struct StationWidget: Widget {
         ) { StationWidgetView(entry: $0) }
             .configurationDisplayName("Station")
             .description("The next buses at the station you pick.")
-            .supportedFamilies([.systemMedium, .systemLarge])
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -166,15 +166,22 @@ struct StationWidgetView: View {
     @ViewBuilder
     private var content: some View {
         if let station = entry.station, entry.isLocked {
-            LockedBoard(title: station.name, message: .widgetsLocked, size: family == .systemLarge ? .large : .medium)
+            LockedBoard(title: station.name, message: .widgetsLocked, size: lockedSize)
         } else if let station = entry.station {
-            if family == .systemLarge {
+            switch family {
+            case .systemLarge:
                 StationRowsBoard(
                     name: station.name, rows: entry.rows, updatedAt: entry.updatedAt, slots: StationSnapshot.rowLimit
                 ) {
                     refresh
                 }
-            } else {
+            case .systemSmall:
+                StationStackBoard(
+                    name: station.name, rows: Array(entry.rows.prefix(Self.smallRows)), updatedAt: entry.updatedAt
+                ) {
+                    refresh
+                }
+            default:
                 StationColumnsBoard(
                     name: station.name, rows: Array(entry.rows.prefix(Self.mediumRows)), updatedAt: entry.updatedAt,
                     fillsHeight: true
@@ -194,7 +201,16 @@ struct StationWidgetView: View {
         }
     }
 
+    private static let smallRows = 2
     private static let mediumRows = 3
+
+    private var lockedSize: LockedBoard.Size {
+        switch family {
+        case .systemSmall: .small
+        case .systemLarge: .large
+        default: .medium
+        }
+    }
 
     private var refresh: some View {
         Button(intent: RefreshStationIntent()) {

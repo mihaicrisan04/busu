@@ -2,6 +2,7 @@ package com.mihaicrisan.busucluj.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.DpSize
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
@@ -16,8 +17,9 @@ import com.mihaicrisan.busucluj.station.stationTime
 import java.time.Instant
 
 /**
- * Station name and when it was last updated, over the station's lines: three
- * or four side by side, or a row per line once the widget is tall enough ([StationRows]).
+ * Station name and when it was last updated, over the station's lines: two
+ * stacked on a 2×2 ([StationStack]), three or four side by side, or a row per
+ * line once the widget is tall enough ([StationRows]).
  */
 @Composable
 fun StationView(station: String?, rows: List<StationTimes.Row>, updatedAt: Instant?, tap: Action) {
@@ -27,14 +29,15 @@ fun StationView(station: String?, rows: List<StationTimes.Row>, updatedAt: Insta
         canvas.drawMessage(context.getString(R.string.widget_choose_station), context.getString(R.string.widget_tap_to_choose))
     } else {
         val updated = updatedAt?.let { context.getString(R.string.station_updated_at, StationTimes.clockTime(it)) }
-        canvas.drawStation(context, station, updated, rows, widgetHeight = LocalSize.current.height.value)
+        canvas.drawStation(context, station, updated, rows, widget = LocalSize.current)
     }
     WidgetSurface(GlanceModifier.clickable(tap)) { canvas.Content(description) }
 }
 
-/** A row per line once the widget is tall enough and the rows fit its width, else columns. */
-private fun WidgetCanvas.drawStation(context: Context, station: String, updated: String?, rows: List<StationTimes.Row>, widgetHeight: Float): String {
-    val slots = StationRows.slots(widgetHeight, room = height - rowsHeaderHeight(), rowHeight = rowHeight())
+/** Two lines stacked on a narrow widget, a row per line once it's tall enough and the rows fit its width, else columns. */
+private fun WidgetCanvas.drawStation(context: Context, station: String, updated: String?, rows: List<StationTimes.Row>, widget: DpSize): String {
+    if (boardFamily(widget) == BoardFamily.SMALL) return drawStack(context, station, updated, rows.take(StationStack.ROWS))
+    val slots = StationRows.slots(widget.height.value, room = height - rowsHeaderHeight(), rowHeight = rowHeight())
     if (slots != null) {
         val shown = rows.take(slots)
         rowType(context, shown, slots)?.let { return drawRows(context, station, updated, shown, slots, it) }
@@ -113,15 +116,11 @@ private fun WidgetCanvas.columnWidth(columns: Int, type: ColumnType) = (width - 
  * even the smallest fits.
  */
 private fun WidgetCanvas.columnLayout(context: Context, updated: String?, rows: List<StationTimes.Row>): ColumnLayout? {
-    val widest = listOf(
-        context.getString(R.string.widget_minutes, WIDEST_MINUTES),
-        context.getString(R.string.station_approximate_time, WIDEST_TIME),
-    )
+    val widest = widestTimes(context)
     fun fits(type: ColumnType, columns: Int): Boolean {
         val shown = rows.take(columns)
         val columnWidth = columnWidth(columns, type)
-        val header = lineHeight(type.name) + if (updated == null) 0f else lineHeight(type.caption)
-        return header + type.gap + columnsHeight(type) <= height &&
+        return headerHeight(type.name, type.caption, updated) + type.gap + columnsHeight(type) <= height &&
             (shown.map { it.line } + WIDEST_LINE).all { textWidth(it, type.line) <= columnWidth } &&
             (shown.map { context.resources.stationTime(it.time) } + widest)
                 .all { textWidth(it, type.minutes) + MARK_GAP + type.liveMark <= columnWidth }
@@ -135,6 +134,22 @@ private fun WidgetCanvas.columnLayout(context: Context, updated: String?, rows: 
     }
 }
 
+/** The widest countdown and estimate, so the type holds still as buses come and go. */
+private fun widestTimes(context: Context) = listOf(
+    context.getString(R.string.widget_minutes, WIDEST_MINUTES),
+    context.getString(R.string.station_approximate_time, WIDEST_TIME),
+)
+
+private fun WidgetCanvas.headerHeight(name: WidgetType, caption: WidgetType, updated: String?) =
+    lineHeight(name) + if (updated == null) 0f else lineHeight(caption)
+
+/** The name over [updated], unless the name alone runs past [top], where the buses start. */
+private fun WidgetCanvas.drawHeader(station: String, updated: String?, top: Float, name: WidgetType, caption: WidgetType) {
+    if (lineHeight(name) > top) return
+    val nameHeight = text(station, 0f, 0f, width, name, WidgetColors.primary, centered = false)
+    updated?.let { text(it, 0f, nameHeight, width, caption, WidgetColors.secondary, centered = false) }
+}
+
 private fun WidgetCanvas.columnsHeight(type: ColumnType) = lineHeight(type.line) + LINE_GAP + lineHeight(type.minutes)
 
 private fun WidgetCanvas.drawColumns(context: Context, station: String, updated: String?, lines: List<StationTimes.Row>): String {
@@ -144,10 +159,7 @@ private fun WidgetCanvas.drawColumns(context: Context, station: String, updated:
     val type = layout.type
     val rows = lines.take(layout.columns)
     val bottom = height - columnsHeight(type)
-    if (lineHeight(type.name) <= bottom) {
-        val nameHeight = text(station, 0f, 0f, width, type.name, WidgetColors.primary, centered = false)
-        if (withUpdated != null) updated?.let { text(it, 0f, nameHeight, width, type.caption, WidgetColors.secondary, centered = false) }
-    }
+    drawHeader(station, updated.takeIf { withUpdated != null }, bottom, type.name, type.caption)
     val spoken = listOfNotNull(station, updated)
     if (rows.isEmpty()) {
         text("—", 0f, height - lineHeight(type.line), width, type.line, WidgetColors.tertiary, centered = false)
@@ -306,4 +318,73 @@ private fun WidgetCanvas.drawRow(context: Context, row: StationTimes.Row, type: 
     row.headsign?.let {
         text(it, headsignX, top + (slotHeight - lineHeight(type.headsign)) / 2, headsignWidth, type.headsign, WidgetColors.primary, centered = false)
     }
+}
+
+/** The 2×2 ([BoardFamily.SMALL]): two lines stacked, as iOS's small widget. */
+object StationStack {
+    const val ROWS = 2
+}
+
+/** The stack's type at [scale]: iOS's small widget at 1. */
+private class StackType(scale: Float = 1f) {
+    val name = StationName.scaled(scale, HEADER_RATE)
+    val caption = StationCaption.scaled(scale, HEADER_RATE)
+    val line = WidgetType(24f, heavy = true).scaled(scale)
+    val minutes = StationMinutes.scaled(scale)
+    val liveMark = LIVE_MARK * scale
+}
+
+/** The least room between the name and the rows, and between a line and its time. */
+private const val STACK_GAP = 8f
+private const val STACK_ROW_GAP = 4f
+
+private fun WidgetCanvas.stackRowsHeight(type: StackType) =
+    StationStack.ROWS * lineHeight(type.line) + (StationStack.ROWS - 1) * STACK_ROW_GAP
+
+/**
+ * Whether [type] fits the name and [updated] over two rows, each the widest
+ * line beside the widest time with its live mark, whatever the station shows
+ * right now: every 2×2 looks the same.
+ */
+private fun WidgetCanvas.stackFits(context: Context, type: StackType, updated: String?, rows: List<StationTimes.Row>): Boolean {
+    val lineWidth = (rows.map { it.line } + WIDEST_LINE).maxOf { textWidth(it, type.line) }
+    val times = rows.map { context.resources.stationTime(it.time) } + widestTimes(context)
+    val timeWidth = times.maxOf { textWidth(it, type.minutes) } + MARK_GAP + type.liveMark
+    return headerHeight(type.name, type.caption, updated) + STACK_GAP + stackRowsHeight(type) <= height && lineWidth + STACK_GAP + timeWidth <= width
+}
+
+/**
+ * The name and when it was updated at the top, two lines pinned to the
+ * bottom: the number on the left, its next bus on the right. A large font size
+ * drops when it was updated, then the name, before they run into the buses.
+ * Twin of iOS `StationStackBoard`.
+ */
+private fun WidgetCanvas.drawStack(context: Context, station: String, updated: String?, rows: List<StationTimes.Row>): String {
+    val withUpdated = updated?.let { WidgetScale.fit { stackFits(context, StackType(it), updated, rows) } }
+    val scale = withUpdated ?: WidgetScale.fit { stackFits(context, StackType(it), null, rows) } ?: WidgetScale.MIN
+    val type = StackType(scale)
+    val rowsTop = height - stackRowsHeight(type)
+    drawHeader(station, updated.takeIf { withUpdated != null }, rowsTop, type.name, type.caption)
+    val spoken = listOfNotNull(station, updated)
+    if (rows.isEmpty()) {
+        text("—", 0f, height - lineHeight(type.line), width, type.line, WidgetColors.tertiary, centered = false)
+        return spoken.joinToString(". ")
+    }
+    rows.forEachIndexed { index, row ->
+        val y = rowsTop + index * (lineHeight(type.line) + STACK_ROW_GAP)
+        val color = WidgetColors.line(row.routeType, row.line)
+        val label = context.resources.stationTime(row.time)
+        val labelWidth = textWidth(label, type.minutes) + 1f
+        val timeTop = y + baseline(type.line) - baseline(type.minutes)
+        val timeColor = if (row.time is StationTimes.Time.Scheduled) WidgetColors.secondary else WidgetColors.primary
+        text(label, width - labelWidth, timeTop, labelWidth, type.minutes, timeColor, centered = false)
+        // the mark leads the time, as on iOS, so the times line up on the right
+        var timeWidth = labelWidth
+        if (row.time is StationTimes.Time.Minutes) {
+            timeWidth += MARK_GAP + type.liveMark
+            liveMark(width - timeWidth, timeTop + (lineHeight(type.minutes) - type.liveMark) / 2, type.liveMark, color)
+        }
+        text(row.line, 0f, y, width - timeWidth - STACK_GAP, type.line, color, centered = false)
+    }
+    return (spoken + rows.map { context.resources.stationRowDescription(it) }).joinToString(". ")
 }
