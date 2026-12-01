@@ -67,6 +67,51 @@ extension StationColumnsBoard where Accessory == EmptyView {
     }
 }
 
+/// A station's face on the small widget: the station and an accessory, when it
+/// was updated, then its lines stacked at the bottom, each number across from
+/// its next bus.
+struct StationStackBoard<Accessory: View>: View {
+    let name: String
+    let rows: [StationCountdown.Row]
+    let updatedAt: Date?
+    var tone: BrandTone = .purple
+    @ViewBuilder let accessory: Accessory
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(verbatim: name)
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                accessory
+            }
+            if let updatedAt {
+                UpdatedAtText(date: updatedAt)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .leading, spacing: 4) {
+                if rows.isEmpty {
+                    Text(verbatim: "—")
+                        .font(.system(size: 24, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                }
+                ForEach(rows, id: \.line) { row in
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        LineNumberText(line: row.line, routeType: row.routeType, tone: tone, size: 24)
+                            .layoutPriority(1)
+                        Spacer(minLength: 8)
+                        StationTimeText(row: row, tone: tone)
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                    }
+                }
+            }
+            .invalidatableContent()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
 /// A station's face on the large widget: the station, when it was updated and
 /// an accessory, then one row per line: number, destination, and its next bus
 /// over the two after it (`StationTimesColumn`). Rows share the height evenly,

@@ -44,6 +44,7 @@
     <string name="widgets_line_gallery_title">Ambele capete</string>
     <string name="widgets_sizes_small">Mic</string>
     <string name="widgets_sizes_medium_large">Mediu · Mare</string>
+    <string name="widgets_sizes_all">Mic · Mediu · Mare</string>
     <string name="widgets_sizes_large">Mare</string>
     <string name="widgets_gallery_footnote">Arată cele mai noi favorite până alegi o linie.</string>
     <string name="widgets_add_to_home">Adaugă pe ecranul principal</string>

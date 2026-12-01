@@ -168,6 +168,13 @@
                         item("StationWidget · nothing coming") {
                             widgetFrame { StationColumnsBoard(name: "Unirii", rows: [], updatedAt: .now, fillsHeight: true) { StationRefreshGlyph() } }
                         }
+                        item("StationWidget · small, fresh") { smallStationWidget(seenMinutesAgo: 0) }
+                        item("StationWidget · small, stale") { smallStationWidget(seenMinutesAgo: 12) }
+                        item("StationWidget · small, nothing coming") {
+                            smallWidgetFrame {
+                                StationStackBoard(name: "Unirii", rows: [], updatedAt: .now) { StationRefreshGlyph() }
+                            }
+                        }
                         item("StationWidget · large: destinations and the buses after") { largeStationWidget }
                     }
                     group("Station sheet header") {
@@ -294,6 +301,25 @@
         /// The widget's rows from the real overlay rules: buses seen this many
         /// minutes ago, over a timetable where 101 starts at this station.
         private func stationWidget(seenMinutesAgo: Double) -> some View {
+            let (rows, seenAt) = stationRows(seenMinutesAgo: seenMinutesAgo)
+            return widgetFrame {
+                StationColumnsBoard(name: "Unirii", rows: rows, updatedAt: seenAt, fillsHeight: true) {
+                    StationRefreshGlyph()
+                }
+            }
+        }
+
+        /// The small widget over the same feed, under a station name too long to fit.
+        private func smallStationWidget(seenMinutesAgo: Double) -> some View {
+            let (rows, seenAt) = stationRows(seenMinutesAgo: seenMinutesAgo)
+            return smallWidgetFrame {
+                StationStackBoard(name: "Memorandumului Nord", rows: Array(rows.prefix(2)), updatedAt: seenAt) {
+                    StationRefreshGlyph()
+                }
+            }
+        }
+
+        private func stationRows(seenMinutesAgo: Double) -> ([StationCountdown.Row], Date) {
             let now = Date.now
             let seenAt = now.addingTimeInterval(-seenMinutesAgo * 60)
             let live: [StationCountdown.Arrival] = [
@@ -305,16 +331,7 @@
                 .init(line: "35", routeType: 3, at: now.addingTimeInterval(11 * 60), exact: false),
                 .init(line: "101", routeType: 0, at: now.addingTimeInterval(9 * 60), exact: true)
             ]
-            return widgetFrame {
-                StationColumnsBoard(
-                    name: "Unirii",
-                    rows: StationCountdown.rows(live: live, scheduled: scheduled, at: now),
-                    updatedAt: seenAt,
-                    fillsHeight: true
-                ) {
-                    StationRefreshGlyph()
-                }
-            }
+            return (StationCountdown.rows(live: live, scheduled: scheduled, at: now), seenAt)
         }
 
         /// The large widget over a fresh feed: live lines, then the timetable's,
@@ -364,6 +381,12 @@
         private func widgetFrame(@ViewBuilder content: () -> some View) -> some View {
             content()
                 .widgetCard(width: 338, height: 158)
+                .frame(maxWidth: .infinity)
+        }
+
+        private func smallWidgetFrame(@ViewBuilder content: () -> some View) -> some View {
+            content()
+                .widgetCard(width: 158, height: 158)
                 .frame(maxWidth: .infinity)
         }
 

@@ -3,7 +3,6 @@ package com.mihaicrisan.busucluj.widget
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
@@ -36,7 +35,7 @@ fun LockedWidget(label: String?, slide: PlusSlide) {
 private class LockedStyle(val label: WidgetType, val lock: Float, val message: WidgetType, val gap: Float) {
     companion object {
         fun of(size: DpSize) = when {
-            size.width < 200.dp -> LockedStyle(WidgetType(16f, heavy = true), lock = 52f, WidgetType(12f), gap = 8f)
+            boardFamily(size) == BoardFamily.SMALL -> LockedStyle(WidgetType(16f, heavy = true), lock = 52f, WidgetType(12f), gap = 8f)
             size.height.value < StationRows.TALL_FROM -> LockedStyle(WidgetType(17f, heavy = true), lock = 60f, WidgetType(14f), gap = 10f)
             else -> LockedStyle(WidgetType(17f, heavy = true), lock = 116f, WidgetType(15f), gap = 12f)
         }
