@@ -2496,6 +2496,17 @@
         }
       }
     },
+    "Small · Medium · Large" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mic · Mediu · Mare"
+          }
+        }
+      }
+    },
     "Large" : {
       "extractionState" : "manual",
       "localizations" : {

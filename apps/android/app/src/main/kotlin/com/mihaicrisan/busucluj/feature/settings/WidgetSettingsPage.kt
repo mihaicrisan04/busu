@@ -183,7 +183,9 @@ private fun Gallery(timetable: WidgetTimetable?) {
             }
         }
         Text(
-            text = stringResource(R.string.widgets_gallery_footnote),
+            text = stringResource(
+                if (kinds[pager.currentPage] == BusuWidget.STATION) R.string.widget_station_description else R.string.widgets_gallery_footnote,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

@@ -190,7 +190,7 @@ struct SettingsView: View {
             NavigationLink {
                 WidgetSettingsView()
             } label: {
-                SettingsRowLabel(icon: "square.grid.2x2.fill", title: "Timetable widgets")
+                SettingsRowLabel(icon: "square.grid.2x2.fill", title: "Widgets")
             }
             .settingsRow()
             SettingsToggle(

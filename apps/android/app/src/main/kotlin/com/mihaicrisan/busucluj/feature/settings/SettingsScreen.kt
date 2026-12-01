@@ -437,7 +437,7 @@ private fun RootPage(
                 row {
                     SettingsRow(
                         icon = SettingsIcons.WidgetGrid,
-                        title = stringResource(R.string.settings_widgets_row),
+                        title = stringResource(R.string.settings_section_widgets),
                         trailing = SettingsIcons.ChevronRight,
                         onClick = onOpenWidgets,
                     )

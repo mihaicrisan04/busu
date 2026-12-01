@@ -40,7 +40,6 @@
 
     <!-- Settings → Widgets -->
     <string name="settings_section_widgets">Widgets</string>
-    <string name="settings_widgets_row">Timetable widgets</string>
     <string name="widgets_line_gallery_title">Both terminals</string>
     <string name="widgets_sizes_small">Small</string>
     <string name="widgets_sizes_medium_large">Medium · Large</string>

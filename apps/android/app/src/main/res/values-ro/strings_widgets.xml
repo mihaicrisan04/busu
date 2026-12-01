@@ -40,7 +40,6 @@
 
     <!-- Settings → Widgets -->
     <string name="settings_section_widgets">Widgeturi</string>
-    <string name="settings_widgets_row">Widgeturi cu orare</string>
     <string name="widgets_line_gallery_title">Ambele capete</string>
     <string name="widgets_sizes_small">Mic</string>
     <string name="widgets_sizes_medium_large">Mediu · Mare</string>
