@@ -116,9 +116,9 @@ export const strings = {
       "Date live de la Tranzy și CTP Cluj‑Napoca. Busu nu e afiliată cu Tranzy sau CTP.",
     privacy: {
       title: "Politica de confidențialitate",
-      updated: "Actualizată: 28 noiembrie 2026",
+      updated: "Actualizată: 1 decembrie 2026",
       intro:
-        "Pe scurt: Busu nu are conturi, reclame sau tracking. Locația ta rămâne pe telefon. Aplicația trimite statistici anonime de utilizare și rapoarte de crash, pe care le poți opri dintr-un buton. Singurul lucru care te identifică și pe care îl păstrez e emailul, dacă intri pe waitlist.",
+        "Pe scurt: Busu nu are conturi, reclame sau tracking. Locația ta rămâne pe telefon. Aplicația trimite statistici anonime de utilizare și rapoarte de crash, pe care le poți opri dintr-un buton. Dacă îți iei Busu+, plătești la Apple sau Google, iar eu nu văd numele, emailul sau cardul tău. Singurele lucruri care te identifică și pe care le păstrez sunt emailul, dacă intri pe waitlist, și mesajele pe care mi le trimiți.",
       sections: [
         {
           h: "Cine sunt",
@@ -130,11 +130,11 @@ export const strings = {
         },
         {
           h: "Statistici anonime și rapoarte de crash",
-          p: "Ca să știu ce funcții se folosesc și ce trebuie reparat, aplicația trimite, pe iPhone și pe Android, statistici anonime de utilizare prin PostHog (serverele din UE, Frankfurt) și rapoarte de crash și erori prin Sentry (serverele din UE, Germania). Statisticile spun ce ai deschis în aplicație, de exemplu ce linie sau ce tab, ce număr de linie ai căutat, ce linie ai pus sau ai scos de la favorite, ce setare ai schimbat. Rapoartele de crash conțin detalii tehnice: modelul telefonului, versiunea sistemului (iOS sau Android) și a aplicației, ce s-a întâmplat înainte de eroare și cât de repede s-a încărcat. Toate poartă doar un identificator aleator al instalării, nu numele, emailul, locația sau adresa ta IP (localizarea după IP e dezactivată), și nu sunt legate de identitatea ta. Aplicația nu trimite nimic până nu alegi, la prima pornire. Le poți opri oricând din Setări → Confidențialitate → „Trimite date anonime de utilizare”; de atunci aplicația nu mai trimite nimic.",
+          p: "Ca să știu ce funcții se folosesc și ce trebuie reparat, aplicația trimite, pe iPhone și pe Android, statistici anonime de utilizare prin PostHog (serverele din UE, Frankfurt) și rapoarte de crash și erori prin Sentry (serverele din UE, Germania). Statisticile spun ce ai deschis în aplicație, de exemplu ce linie sau ce tab, ce număr de linie ai căutat, ce linie ai pus sau ai scos de la favorite, ce setare ai schimbat, dacă ai Busu+, ce plan ai ales și dacă plata a mers. Rapoartele de crash conțin detalii tehnice: modelul telefonului, versiunea sistemului (iOS sau Android) și a aplicației, ce s-a întâmplat înainte de eroare și cât de repede s-a încărcat. Toate poartă doar un identificator aleator al instalării, nu numele, emailul, locația sau adresa ta IP (localizarea după IP e dezactivată), și nu sunt legate de identitatea ta. Aplicația nu trimite nimic până nu alegi, la prima pornire. Le poți opri oricând din Setări → Confidențialitate → „Trimite date anonime de utilizare”; de atunci aplicația nu mai trimite nimic.",
         },
         {
           h: "Locația",
-          p: "Dacă îi dai voie, Busu îți folosește locația cât timp o folosești, ca să-ți arate unde ești pe hartă și ce stații și vehicule sunt în jur. Locația e procesată pe telefon și nu ajunge la mine. Poți retrage permisiunea oricând din setările telefonului — harta merge și fără ea.",
+          p: "Dacă îi dai voie, Busu îți folosește locația cât timp o folosești, ca să-ți arate unde ești pe hartă și ce stații și vehicule sunt în jur. Pe iPhone, dacă alegi „Întotdeauna” pentru reminder-ul Vinerea Verde, Busu observă și în fundal când pleci de acasă (detalii mai jos). Locația e procesată pe telefon și nu ajunge la mine. Poți retrage permisiunea oricând din setările telefonului. Harta merge și fără ea.",
         },
         {
           h: "Reminder-ul Vinerea Verde și locația „Întotdeauna” (iPhone)",
@@ -142,15 +142,19 @@ export const strings = {
         },
         {
           h: "Notificări",
-          p: "Reminder-ul e o notificare locală, programată pe telefon, și îl poți opri oricând din setările aplicației. Busu nu-ți trimite mesaje push. Singura excepție e pe iPhone, cât timp ai pornită o Activitate live (un autobuz urmărit sau o stație pe ecranul blocat): iOS îi dă aplicației un token de push pentru ea, aplicația îl trimite serverului Busu, iar serverul îl folosește, prin serviciul de push Apple, doar ca să actualizeze minutele de pe ecranul blocat. Tokenul nu te identifică și îl șterg când Activitatea live se termină.",
+          p: "Reminder-ul Vinerea Verde e o notificare locală, programată pe telefon, și îl poți opri oricând din setările aplicației. Busu nu-ți trimite mesaje push. Singura excepție e pe iPhone, cât timp e pornit un Live Activity (un autobuz urmărit sau o stație pe ecranul de blocare): iOS îi dă aplicației un token de push pentru el, iar aplicația îl trimite serverului Busu, împreună cu stația sau autobuzul urmărit și identificatorul anonim Busu+ (vezi „Busu+ și achizițiile”). Serverul îl folosește, prin serviciul de push Apple, doar ca să actualizeze minutele de pe ecranul de blocare. Tokenul nu te identifică, iar când Live Activity-ul se termină șterg tot ce a primit serverul pentru el. Pe Android, stația sau autobuzul de pe ecranul de blocare e o notificare pe care aplicația o actualizează de pe telefon.",
         },
         {
           h: "Ce rămâne pe telefon",
-          p: "Liniile favorite, setările aplicației și orarele descărcate sunt salvate doar pe telefon și se șterg odată cu aplicația. Dacă trimiți date anonime de utilizare, statisticile notează ce linie ai pus sau ai scos de la favorite și ce setare ai schimbat.",
+          p: "Liniile și stațiile favorite, setările aplicației, widgeturile și orarele descărcate sunt salvate doar pe telefon și se șterg odată cu aplicația. Telefonul ține și o copie a planului tău Busu+ (vezi „Busu+ și achizițiile”). Dacă trimiți date anonime de utilizare, statisticile notează ce linie ai pus sau ai scos de la favorite și ce setare ai schimbat.",
         },
         {
           h: "Ce ajunge la serverul Busu",
-          p: "Ca să-ți arate datele live, aplicația se conectează la serverul Busu (api.busu-cluj.app), găzduit la Hetzner în Germania, în UE. Cererile conțin doar ce ai deschis — o linie, o stație, un orar — plus un semnal anonim „aplicația e deschisă”, care pornește actualizările live. Aplicația nu trimite locația ta, identificatori de dispozitiv sau alte date despre tine, în afară de tokenul unei Activități live, descris la Notificări. Ca la orice conexiune la internet, serverul vede adresa IP. N-o salvez în baza de date; poate apărea doar în loguri tehnice temporare, folosite pentru funcționare și securitate.",
+          p: "Ca să-ți arate datele live, aplicația și widgeturile ei se conectează la serverul Busu (api.busu-cluj.app), găzduit la Hetzner în Germania, în UE. Cererile conțin doar ce ai deschis sau ce arată un widget (o linie, o stație, un orar), plus un semnal anonim „aplicația e deschisă”, care pornește actualizările live. Aplicația nu trimite locația ta, identificatori de dispozitiv sau alte date despre tine, în afară de ce trimite pentru un Live Activity, descris la Notificări. Ca la orice conexiune la internet, serverul vede adresa IP. N-o salvez în baza de date; poate apărea doar în loguri tehnice temporare, folosite pentru funcționare și securitate.",
+        },
+        {
+          h: "Busu+ și achizițiile",
+          p: "Busu+ se cumpără din aplicație, prin App Store sau Google Play. Plătești la Apple sau Google, cu contul tău de acolo și după politicile lor de confidențialitate. Eu nu văd numele, emailul sau cardul tău. Ca să verifice ce ai cumpărat, aplicația folosește RevenueCat, o companie din SUA care se ocupă de aceste date în numele meu, după termenii ei de prelucrare a datelor. Aplicația îi trimite un identificator anonim, creat de RevenueCat pe telefonul tău, chitanțele de cumpărare de la Apple sau Google și câteva date tehnice (platforma, versiunea sistemului și a aplicației, țara magazinului). Ca orice serviciu online, RevenueCat vede și adresa IP. La fiecare cumpărare, reînnoire, anulare, rambursare sau problemă de plată, RevenueCat îi trimite serverului Busu identificatorul anonim, produsul (lunar, anual sau pe viață), magazinul, prețul și moneda, data cumpărării și data expirării. Le păstrez pe serverul din Germania ca să știu ce identificator are Busu+, câte abonamente sunt active și, după cadoul de lansare, cui să-i actualizez în continuare Live Activities pe iPhone. Toate acestea merg și cu datele anonime de utilizare oprite, pentru că fără ele nu ți-aș putea da ce ai cumpărat. RevenueCat trimite și în statisticile PostHog cumpărările, reînnoirile, anulările și rambursările, sub identificatorul anonim RevenueCat, oricum ai setat datele anonime de utilizare. Dacă le ai pornite, aplicația îi dă lui RevenueCat și identificatorul din statistici, ca aceste evenimente să apară lângă restul statisticilor.",
         },
         {
           h: "Harta",
@@ -158,7 +162,7 @@ export const strings = {
         },
         {
           h: "Waitlist-ul de pe site",
-          p: "Dacă intri pe waitlist, păstrez emailul, limba paginii (română sau engleză) și platforma aleasă (iPhone sau Android), pe serverul Busu din Germania. Le folosesc doar ca să te anunț când apare Busu — fără marketing de la terți, fără spam. Emailul de anunț îl trimit prin Resend. Browserul tău reține local că te-ai înscris, ca să nu-ți mai arate formularul. Vrei să fii scos de pe listă? Scrie-mi și șterg emailul imediat.",
+          p: "Dacă intri pe waitlist, păstrez emailul, limba paginii (română sau engleză) și platforma aleasă (iPhone sau Android), pe serverul Busu din Germania. Le folosesc doar ca să te anunț când apare Busu, niciodată pentru marketing de la terți. Emailul de anunț îl trimit prin Resend. Browserul tău reține local că te-ai înscris, ca să nu-ți mai arate formularul. Vrei să fii scos de pe listă? Scrie-mi și șterg emailul imediat.",
         },
         {
           h: "Site-ul",
@@ -166,29 +170,29 @@ export const strings = {
         },
         {
           h: "Temeiul legal",
-          p: "Pentru waitlist și locație, consimțământul tău (art. 6 alin. 1 lit. a GDPR), pe care îl poți retrage oricând: te scoți de pe listă sau retragi permisiunea din setări. Pentru conexiunea la server, hărți, găzduirea site-ului și numărarea vizitelor pe el, interesul meu legitim de a-ți livra aplicația și site-ul în siguranță (art. 6 alin. 1 lit. f). Pentru statisticile anonime și rapoartele de crash, interesul meu legitim de a repara și îmbunătăți aplicația (art. 6 alin. 1 lit. f), la care te poți opune oricând din setările aplicației.",
+          p: "Pentru waitlist și locație, consimțământul tău (art. 6 alin. 1 lit. a GDPR), pe care îl poți retrage oricând: te scoți de pe listă sau retragi permisiunea din setări. Pentru Busu+ și Live Activities, executarea contractului cu tine (art. 6 alin. 1 lit. b): fără datele descrise mai sus nu ți-aș putea da ce ai cumpărat sau ce ai pornit. Pentru conexiunea la server, hărți, găzduirea site-ului și numărarea vizitelor pe el, interesul meu legitim de a-ți livra aplicația și site-ul în siguranță (art. 6 alin. 1 lit. f). Pentru statisticile anonime și rapoartele de crash, interesul meu legitim de a repara și îmbunătăți aplicația (art. 6 alin. 1 lit. f), la care te poți opune oricând din setările aplicației. Evenimentele de plată pe care RevenueCat le trimite în PostHog (cumpărări, reînnoiri, anulări, rambursări) au alt temei: interesul meu legitim de a ști câte abonamente se vând și se anulează (art. 6 alin. 1 lit. f GDPR). Butonul din setări nu le oprește; dacă te opui, scrie-mi cu numărul comenzii.",
         },
         {
           h: "Cu cine lucrez",
-          p: "Hetzner Online (serverul, Germania), Cloudflare (site-ul și statisticile lui de vizite), Mapbox (harta pe Android), Apple (harta și Activitățile live pe iPhone), PostHog (statistici anonime, servere în UE), Sentry (rapoarte de crash, servere în UE) și Resend (emailurile pe care ți le trimit și cele pe care mi le scrii la mihai@busu-cluj.app). Cloudflare, Mapbox, PostHog, Sentry și Resend sunt companii din SUA; transferurile de date se fac cu garanțiile cerute de GDPR (EU‑US Data Privacy Framework sau clauze contractuale standard). Datele despre transport vin de la Tranzy și CTP Cluj‑Napoca, dar lor nu le trimit nimic despre tine.",
+          p: "Hetzner Online (serverul, Germania), Cloudflare (site-ul și statisticile lui de vizite), Mapbox (harta pe Android), PostHog (statistici anonime, servere în UE), Sentry (rapoarte de crash, servere în UE), RevenueCat (verificarea achizițiilor Busu+) și Resend (emailurile pe care ți le trimit și cele pe care mi le scrii la mihai@busu-cluj.app). Se ocupă de date doar ca să-și ofere serviciul, după instrucțiunile mele și cu cel puțin aceeași protecție ca cea descrisă aici, conform termenilor lor de prelucrare a datelor. Pe iPhone, harta și Live Activities vin de la Apple, după politica de confidențialitate Apple. Cloudflare, Mapbox, PostHog, Sentry, RevenueCat și Resend sunt companii din SUA. Transferurile de date în SUA se bazează pe EU‑US Data Privacy Framework sau pe clauzele contractuale standard ale Comisiei Europene (art. 46 GDPR); scrie-mi dacă vrei o copie. Plățile pentru Busu+ le încasează Apple și Google, după propriile reguli. Datele despre transport vin de la Tranzy și CTP Cluj‑Napoca, dar lor nu le trimit nimic despre tine.",
         },
         {
           h: "Cât timp păstrez datele",
-          p: "Emailul de pe waitlist: până te scoți de pe listă sau până nu mai am nevoie de el pentru anunțurile de lansare. Logurile tehnice ale serverului și ale site-ului: doar pe termen scurt. Statisticile anonime: cel mult 12 luni. Rapoartele de crash: cel mult 90 de zile. Datele de pe telefon: până le ștergi tu sau ștergi aplicația.",
+          p: "Emailul de pe waitlist: până te scoți de pe listă sau până nu mai am nevoie de el pentru anunțurile de lansare. Logurile tehnice ale serverului și ale site-ului: doar pe termen scurt. Statisticile anonime: cel mult 12 luni. Rapoartele de crash: cel mult 90 de zile. Datele despre achizițiile Busu+: cât timp există Busu+, ca să-ți pot da oricând ce ai cumpărat. Ce primește serverul pentru un Live Activity: până se termină. Datele de pe telefon: până le ștergi tu sau ștergi aplicația.",
         },
         {
           h: "Drepturile tale",
-          p: "Conform GDPR, poți afla ce date am despre tine, le poți corecta sau șterge, poți cere restricționarea prelucrării, te poți opune, le poți primi într-un format portabil și îți poți retrage consimțământul. Scrie-mi la mihai@busu-cluj.app și îți răspund în cel mult o lună. Poți depune și o plângere la Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal (ANSPDCP), pe dataprotection.ro.",
+          p: "Conform GDPR, poți afla ce date am despre tine, le poți corecta sau șterge, poți cere restricționarea prelucrării, te poți opune, le poți primi într-un format portabil și îți poți retrage consimțământul. Scrie-mi la mihai@busu-cluj.app și îți răspund în cel mult o lună. Pentru datele Busu+, trimite-mi și numărul comenzii de pe chitanța de la Apple sau Google, ca să le pot găsi. Poți depune și o plângere la Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal (ANSPDCP), pe dataprotection.ro.",
         },
         {
           h: "Modificări",
-          p: "Dacă schimb ceva important, actualizez pagina asta și data de mai sus.",
+          p: "Dacă schimb ceva important, actualizez pagina asta și data de mai sus. Dacă încep să folosesc datele într-un scop nou, te anunț în aplicație înainte.",
         },
       ],
     },
     terms: {
       title: "Termeni și condiții",
-      updated: "În vigoare din: 23 octombrie 2026",
+      updated: "În vigoare din: 1 decembrie 2026",
       sections: [
         {
           h: "Despre Busu",
@@ -196,7 +200,7 @@ export const strings = {
         },
         {
           h: "De unde vin datele",
-          p: "Pozițiile vehiculelor vin din platforma oficială de date deschise Tranzy, iar orarele din datele publicate de CTP Cluj‑Napoca. Nu produc datele — aplicația doar le afișează.",
+          p: "Pozițiile vehiculelor vin din platforma oficială de date deschise Tranzy, iar orarele din datele publicate de CTP Cluj‑Napoca. Nu produc datele. Aplicația doar le afișează.",
         },
         {
           h: "Atribuirea datelor",
@@ -205,19 +209,59 @@ export const strings = {
         },
         {
           h: "Doar cu titlu informativ",
-          p: "Datele în timp real și orarele pot fi întârziate, incomplete sau greșite. Nu garantez acuratețea lor — pentru informații oficiale, verifică sursele CTP Cluj‑Napoca.",
+          p: "Datele în timp real și orarele pot fi întârziate, incomplete sau greșite. Nu garantez acuratețea lor. Pentru informații oficiale, verifică sursele CTP Cluj‑Napoca.",
         },
         {
-          h: "Gratuită, fără conturi, ca atare",
-          p: "Busu e gratuită și nu are conturi de utilizator. Aplicația e oferită „ca atare”, fără garanții de niciun fel, și poate fi modificată sau întreruptă oricând.",
+          h: "Ce e gratuit",
+          p: "Harta live, sosirile în stații, orarele și favoritele rămân gratuite pentru totdeauna. Căutarea și reminder-ul Vinerea Verde sunt și ele gratuite. Busu nu are conturi de utilizator și nu are reclame.",
+        },
+        {
+          h: "Busu+",
+          p: "Busu+ e partea opțională, plătită, pentru ce face Busu în afara aplicației. Acum include widgeturile de pe ecranul principal, Busu pe ecranul de blocare (widgeturi și Live Activities pe iPhone, o notificare live pe Android) și iconițe noi pentru aplicație. Pot adăuga funcții noi în Busu+. Funcțiile Busu+ folosesc aceleași date live și orare de mai sus, deci și ele sunt doar cu titlu informativ.",
+        },
+        {
+          h: "Prețuri și plată",
+          p: "La lansare, în România, Busu+ costă 9,99 lei pe lună, 49,99 lei pe an sau 249,99 lei o singură dată, pe viață, cu TVA inclus. Prețul care se aplică, în orice țară, e cel pe care ți-l arată App Store sau Google Play înainte să plătești. Cumperi cu contul tău Apple sau Google, iar plata o încasează Apple sau Google, după termenii lor.",
+        },
+        {
+          h: "Abonamentele se reînnoiesc automat",
+          p: "Abonamentul lunar și cel anual se reînnoiesc automat la sfârșitul fiecărei perioade, până le anulezi. Ca să nu se reînnoiască, anulează cu cel puțin 24 de ore înainte de sfârșitul perioadei: din Busu, Setări → Busu+ → Gestionează abonamentul, sau din setările magazinului (pe iPhone, Configurări → numele tău → Abonamente; pe Android, Google Play → profilul tău → Plăți și abonamente → Abonamente). Ștergerea aplicației nu anulează abonamentul. După ce anulezi, ai Busu+ până la sfârșitul perioadei plătite. Dacă îți iei planul pe viață pe Android cât ai un abonament activ în Google Play, Busu îi oprește reînnoirea, dar perioada deja plătită nu se rambursează automat. Poți cere totuși rambursarea, ca mai jos. Pe iPhone, aplicația îți arată de unde oprești reînnoirea. Dacă prețul se schimbă, magazinul te anunță înainte, după regulile lui.",
+        },
+        {
+          h: "Planul pe viață",
+          p: "Planul pe viață se plătește o singură dată și ține cât timp Busu funcționează pe platforma pe care l-ai cumpărat. Vine cu iconița aurie și cu tot ce adaug în Busu+.",
+        },
+        {
+          h: "Cadoul de lansare",
+          p: "Toată lumea are Busu+ gratuit până pe 8 martie 2027, la 00:00, ora României, în afară de iconița aurie, care vine doar cu planul pe viață. Cadoul pornește singur, fără card, și nu se transformă în abonament. După această dată, funcțiile Busu+ se opresc pentru cine nu l-a cumpărat, iar partea gratuită rămâne la fel. Dacă te abonezi în timpul cadoului, plata începe din ziua în care te abonezi.",
+        },
+        {
+          h: "Rambursări și dreptul de retragere",
+          p: "Plata o încasează Apple sau Google, așa că rambursările trec prin ei, după regulile lor. Pe iPhone, le ceri la reportaproblem.apple.com. Pe Android, le ceri din Google Play în primele 48 de ore de la cumpărare, iar după 48 de ore îmi scrii mie și mă ocup eu. Dreptul de retragere de 14 zile din UE se aplică după regulile magazinului de la care ai cumpărat, iar celelalte drepturi pe care ți le dă legea ca consumator rămân neatinse. Dacă ceva nu merge cu Busu+, scrie-mi și rezolvăm.",
+        },
+        {
+          h: "Busu+ pe alt telefon",
+          p: "Busu+ e legat de contul Apple sau Google cu care l-ai cumpărat. Pe un telefon nou, cu același cont, deschide Setări → Busu+ și apasă Restaurează achizițiile, jos pe pagină. În timpul cadoului de lansare, Setări → Busu+ deschide pagina cadoului, așa că apasă întâi Vezi planurile. Busu nu are conturi, așa că o achiziție de pe iPhone nu trece pe Android și nici invers.",
+        },
+        {
+          h: "Pe iPhone: licența Apple",
+          p: "Pe iPhone, folosirea aplicației se supune și licenței standard Apple pentru utilizatorul final (Standard EULA, apple.com/legal/internet-services/itunes/dev/stdeula). Acești termeni o completează.",
+        },
+        {
+          h: "Garanții și schimbări",
+          p: "În limitele permise de lege, aplicația e oferită „ca atare” și se poate schimba în timp. Partea gratuită se oprește doar dacă închid Busu. Dacă se întâmplă asta, te anunț din timp în aplicație, iar Busu+, inclusiv planul pe viață, ține până atunci. Pentru Busu+ ai drepturile pe care ți le dă legea pentru conținut și servicii digitale plătite. Schimb Busu+ doar cu un motiv întemeiat, de exemplu o schimbare în datele de transport sau în regulile Apple și Google, și fără costuri pentru tine. Dacă o schimbare te dezavantajează mai mult decât minor, te anunț din timp, poți renunța în 30 de zile și te ajut să-ți recuperezi prin Apple sau Google banii pentru perioada nefolosită.",
         },
         {
           h: "Limitarea răspunderii",
-          p: "Nu răspund pentru pierderi sau daune rezultate din folosirea aplicației — de exemplu un autobuz pierdut din cauza unor date inexacte. Folosești aplicația pe propria răspundere.",
+          p: "În limitele permise de lege, nu răspund pentru pierderi sau daune rezultate din folosirea aplicației, de exemplu un autobuz pierdut din cauza unor date inexacte.",
         },
         {
           h: "Modificări",
-          p: "Pot actualiza acești termeni oricând. Versiunea curentă e mereu pe această pagină, cu data intrării în vigoare mai sus.",
+          p: "Pot actualiza acești termeni. Dacă o schimbare te afectează, te anunț în aplicație cu cel puțin 30 de zile înainte, iar până atunci poți anula. Schimbările cerute de lege sau de Apple și Google le aplic de când devin obligatorii. Versiunea curentă e mereu pe această pagină, cu data de mai sus.",
+        },
+        {
+          h: "Legea aplicabilă",
+          p: "Acești termeni se supun legii române. Ca consumator, păstrezi protecția pe care ți-o dă legea țării în care locuiești. Dacă ai o nemulțumire, scrie-mi întâi mie. Poți depune și o reclamație la ANPC, pe anpc.ro.",
         },
         {
           h: "Contact",
@@ -235,7 +279,7 @@ export const strings = {
         },
         {
           h: "De unde vin orarele?",
-          p: "Orarele sunt cele oficiale publicate de CTP Cluj‑Napoca. Dacă un orar pare greșit, poți verifica și ctpcj.ro — sursa e aceeași. Orarele tuturor liniilor sunt și pe web, la busu-cluj.app/orar.",
+          p: "Orarele sunt cele oficiale publicate de CTP Cluj‑Napoca. Dacă un orar pare greșit, poți verifica și ctpcj.ro, sursa e aceeași. Orarele tuturor liniilor sunt și pe web, la busu-cluj.app/orar.",
         },
         {
           h: "Ce înseamnă „~” și orele gri?",
@@ -251,11 +295,43 @@ export const strings = {
         },
         {
           h: "Ce e reminder-ul Vinerea Verde?",
-          p: "În fiecare vineri, transportul public din Cluj‑Napoca e gratuit prin programul Vinerea Verde. Busu îți poate aminti vinerea dimineața să lași mașina acasă — la 7:30 sau, pe iPhone cu locația „Întotdeauna”, când pleci de acasă. Poți opri reminder-ul din setările aplicației.",
+          p: "În fiecare vineri, transportul public din Cluj‑Napoca e gratuit prin programul Vinerea Verde. Busu îți poate aminti vinerea dimineața să lași mașina acasă, la 7:30 sau, pe iPhone cu locația „Întotdeauna”, când pleci de acasă. Poți opri reminder-ul din setările aplicației.",
         },
         {
-          h: "Cum țin o stație sau un autobuz pe ecranul blocat?",
-          p: "Pe iPhone, apasă clopoțelul de sus în foaia unei stații și următoarele trei linii apar pe ecranul blocat și în Dynamic Island, timp de 30 de minute. Ca să urmărești un autobuz anume, ține apăsat pe el în listă și alege Urmărește. Minutele se actualizează și cu aplicația închisă. Dacă n-au mai venit date de câteva minute, vezi ora estimată (~22:58) și când s-a actualizat ultima dată, nu o numărătoare inversă.",
+          h: "Cum țin o stație sau un autobuz pe ecranul de blocare?",
+          p: "Când deschizi o stație, următoarele autobuze apar pe ecranul de blocare timp de 30 de minute: pe iPhone și în Dynamic Island, pe Android într-o notificare live. Poți opri asta din Setări → Ecran de blocare. Ca să urmărești un autobuz anume, ține apăsat pe el în listă și alege Urmărește. Minutele se actualizează și cu aplicația închisă. Pe iPhone, dacă n-au mai venit date de câteva minute, vezi ora estimată (~22:58) și când s-a actualizat ultima dată, nu o numărătoare inversă. Ecranul de blocare face parte din Busu+.",
+        },
+        {
+          h: "Ce e Busu+?",
+          p: "Cu Busu+ vezi în câte minute vine autobuzul fără să deschizi Busu, pe ecranul principal și pe ecranul de blocare. Primești și iconițe noi pentru aplicație. Pe ecranul principal, Busu+ înseamnă widgeturi. Pe ecranul de blocare, pe iPhone înseamnă widgeturi și Live Activities, inclusiv în Dynamic Island, iar pe Android o notificare live cu stația sau autobuzul urmărit. Găsești Busu+ sus în Setări. Busu+ ține serverele pornite.",
+        },
+        {
+          h: "Ce rămâne gratuit?",
+          p: "Harta live, sosirile în stații, orarele și favoritele rămân gratuite pentru totdeauna. Căutarea și reminder-ul Vinerea Verde sunt și ele gratuite.",
+        },
+        {
+          h: "Ce e cadoul de lansare?",
+          p: "Până pe 8 martie 2027, toată lumea are Busu+ gratuit, în afară de iconița aurie. N-ai nimic de făcut și nu ți se cere niciun card. După aceea, dacă nu ți-ai luat Busu+, aplicația merge mai departe gratuit, iar widgeturile îți arată că fac parte din Busu+.",
+        },
+        {
+          h: "Cât costă Busu+?",
+          p: "La lansare, în România: 9,99 lei pe lună, 49,99 lei pe an sau 249,99 lei o singură dată, pe viață. Planul pe viață vine și cu iconița aurie. Prețul exact îl vezi în aplicație, înainte să plătești.",
+        },
+        {
+          h: "Am schimbat telefonul. Cum îmi recuperez Busu+?",
+          p: "Busu+ e legat de contul Apple sau Google cu care l-ai cumpărat. Pe telefonul nou, intră cu același cont, deschide Setări → Busu+ și apasă Restaurează achizițiile, jos pe pagină. În timpul cadoului de lansare, Setări → Busu+ deschide pagina cadoului, așa că apasă întâi Vezi planurile.",
+        },
+        {
+          h: "Dacă iau Busu+ pe iPhone, îl am și pe Android?",
+          p: "Nu. Busu n-are conturi, iar fiecare magazin își ține achizițiile, așa că Busu+ cumpărat pe iPhone nu apare pe Android și nici invers.",
+        },
+        {
+          h: "Cum anulez abonamentul?",
+          p: "Din Busu, Setări → Busu+ → Gestionează abonamentul, sau din setările magazinului: pe iPhone, Configurări → numele tău → Abonamente → Busu Cluj; pe Android, Google Play → profilul tău → Plăți și abonamente → Abonamente → Busu Cluj. Ștergerea aplicației nu anulează abonamentul. După ce anulezi, ai Busu+ până la sfârșitul perioadei plătite.",
+        },
+        {
+          h: "Cum cer banii înapoi?",
+          p: "Pe iPhone, rambursările le face Apple, la reportaproblem.apple.com. Pe Android, ceri banii înapoi din istoricul de comenzi Google Play în primele 48 de ore de la cumpărare, iar după 48 de ore îmi scrii mie și mă ocup eu. Dacă ceva nu merge cu Busu+, scrie-mi și rezolvăm.",
         },
         {
           h: "Contact",
@@ -439,9 +515,9 @@ export const strings = {
       "Live data from Tranzy and CTP Cluj‑Napoca. Busu isn't affiliated with Tranzy or CTP.",
     privacy: {
       title: "Privacy policy",
-      updated: "Last updated: November 28, 2026",
+      updated: "Last updated: December 1, 2026",
       intro:
-        "The short version: Busu has no accounts, no ads and no tracking. Your location stays on your phone. The app sends anonymous usage stats and crash reports, which you can turn off with one switch. The only thing I keep that identifies you is your email, if you join the waitlist.",
+        "The short version: Busu has no accounts, no ads and no tracking. Your location stays on your phone. The app sends anonymous usage stats and crash reports, which you can turn off with one switch. If you get Busu+, you pay Apple or Google, and I never see your name, email or card. The only things I keep that identify you are your email, if you join the waitlist, and the messages you send me.",
       sections: [
         {
           h: "Who I am",
@@ -453,11 +529,11 @@ export const strings = {
         },
         {
           h: "Anonymous usage stats and crash reports",
-          p: "To learn which features get used and what needs fixing, the app sends anonymous usage stats through PostHog (EU servers, Frankfurt) and crash and error reports through Sentry (EU servers, Germany), on both iPhone and Android. Usage stats say what you opened in the app, for example which line or tab, which line number you searched for, which line you added to or removed from favourites, which setting you changed. Crash reports carry technical details: phone model, OS version (iOS or Android) and app version, what happened right before the error and how fast things loaded. They only carry a random install identifier, never your name, email, location or IP address (IP geolocation is turned off), and they aren't linked to who you are. Nothing is sent until you choose, during the first-run setup. Turn them off any time in Settings → Privacy → “Share anonymous usage data”; from then on the app sends nothing.",
+          p: "To learn which features get used and what needs fixing, the app sends anonymous usage stats through PostHog (EU servers, Frankfurt) and crash and error reports through Sentry (EU servers, Germany), on both iPhone and Android. Usage stats say what you opened in the app, for example which line or tab, which line number you searched for, which line you added to or removed from favorites, which setting you changed, whether you have Busu+, which plan you picked and whether the payment went through. Crash reports carry technical details: phone model, OS version (iOS or Android) and app version, what happened right before the error and how fast things loaded. They only carry a random install identifier, never your name, email, location or IP address (IP geolocation is turned off), and they aren't linked to who you are. Nothing is sent until you choose, during the first-run setup. Turn them off any time in Settings → Privacy → “Share anonymous usage data”; from then on the app sends nothing.",
         },
         {
           h: "Location",
-          p: "If you allow it, Busu uses your location while you're using the app, to show where you are on the map and which stops and vehicles are around you. Location is processed on your phone and never reaches me. You can revoke the permission any time in your phone's settings — the map works without it.",
+          p: "If you allow it, Busu uses your location while you're using the app, to show where you are on the map and which stops and vehicles are around you. On iPhone, if you pick “Always” for the Vinerea Verde reminder, Busu also notices in the background when you leave home (details below). Location is processed on your phone and never reaches me. You can revoke the permission any time in your phone's settings. The map works without it.",
         },
         {
           h: "The Vinerea Verde reminder and “Always” location (iPhone)",
@@ -465,15 +541,19 @@ export const strings = {
         },
         {
           h: "Notifications",
-          p: "The reminder is a local notification, scheduled on your phone, and you can turn it off any time in the app's settings. Busu doesn't send you push messages. The one exception is on iPhone, while a Live Activity is running (a bus you follow or a stop on your Lock Screen): iOS gives the app a push token for it, the app sends it to the Busu server, and the server uses it, through Apple's push service, only to update the minutes on your Lock Screen. The token doesn't identify you, and I delete it when the Live Activity ends.",
+          p: "The Vinerea Verde reminder is a local notification, scheduled on your phone, and you can turn it off any time in the app's settings. Busu doesn't send you push messages. The one exception is on iPhone, while a Live Activity is running (a bus you follow or a stop on your Lock Screen): iOS gives the app a push token for it, and the app sends it to the Busu server, along with the stop or bus you follow and the anonymous Busu+ ID (see “Busu+ and purchases”). The server uses it, through Apple's push service, only to update the minutes on your Lock Screen. The token doesn't identify you, and when the Live Activity ends I delete everything the server got for it. On Android, the stop or bus on your lock screen is a notification the app updates on your phone.",
         },
         {
           h: "What stays on your phone",
-          p: "Favourite lines, app settings and downloaded schedules are stored only on your phone, and they're deleted along with the app. If you share anonymous usage data, the stats note which line you added to or removed from favourites and which setting you changed.",
+          p: "Favorite lines and stops, app settings, your widgets and downloaded schedules are stored only on your phone, and they're deleted along with the app. Your phone also keeps a copy of your Busu+ plan (see “Busu+ and purchases”). If you share anonymous usage data, the stats note which line you added to or removed from favorites and which setting you changed.",
         },
         {
           h: "What reaches the Busu server",
-          p: "To show live data, the app connects to the Busu server (api.busu-cluj.app), hosted by Hetzner in Germany, in the EU. Requests only contain what you opened — a line, a stop, a schedule — plus an anonymous “app is open” signal that starts the live updates. The app doesn't send your location, device identifiers or anything else about you, apart from a Live Activity's token, described under Notifications. As with any internet connection, the server sees your IP address. I don't store it in the database; it may only show up in short-lived technical logs, used to keep things running and secure.",
+          p: "To show live data, the app and its widgets connect to the Busu server (api.busu-cluj.app), hosted by Hetzner in Germany, in the EU. Requests only contain what you opened or what a widget shows (a line, a stop, a schedule), plus an anonymous “app is open” signal that starts the live updates. The app doesn't send your location, device identifiers or anything else about you, apart from what it sends for a Live Activity, described under Notifications. As with any internet connection, the server sees your IP address. I don't store it in the database; it may only show up in short-lived technical logs, used to keep things running and secure.",
+        },
+        {
+          h: "Busu+ and purchases",
+          p: "You buy Busu+ in the app, through the App Store or Google Play. You pay Apple or Google, with your account there and under their privacy policies. I never see your name, email or card. To check what you bought, the app uses RevenueCat, a US company that handles this data on my behalf, under its data processing terms. The app sends it an anonymous ID, created by RevenueCat on your phone, the purchase receipts from Apple or Google and a few technical details (platform, OS and app version, store country). Like any online service, RevenueCat also sees your IP address. Whenever you buy, renew, cancel, get a refund or hit a billing issue, RevenueCat tells the Busu server the anonymous ID, the product (monthly, yearly or lifetime), the store, the price and currency, and when it was bought and when it expires. I keep this on the server in Germany to know which ID has Busu+, how many subscriptions are active and, after the launch gift, whose Live Activities to keep updating on iPhone. All of this works with anonymous usage data turned off, because without it I couldn't give you what you bought. RevenueCat also sends purchases, renewals, cancellations and refunds to PostHog under the anonymous RevenueCat ID, whatever your anonymous usage data setting. If you have it on, the app also gives RevenueCat your stats ID, so these events show up next to the rest of the stats.",
         },
         {
           h: "The map",
@@ -481,7 +561,7 @@ export const strings = {
         },
         {
           h: "The website waitlist",
-          p: "If you join the waitlist, I keep your email, the page language (Romanian or English) and the platform you picked (iPhone or Android), on the Busu server in Germany. I only use them to tell you when Busu launches — no third-party marketing, no spam. The announcement email goes out through Resend. Your browser remembers locally that you joined, so it doesn't show you the form again. Want off the list? Write to me and I'll delete your email right away.",
+          p: "If you join the waitlist, I keep your email, the page language (Romanian or English) and the platform you picked (iPhone or Android), on the Busu server in Germany. I only use them to tell you when Busu launches, never for third-party marketing. The announcement email goes out through Resend. Your browser remembers locally that you joined, so it doesn't show you the form again. Want off the list? Write to me and I'll delete your email right away.",
         },
         {
           h: "The website",
@@ -489,29 +569,29 @@ export const strings = {
         },
         {
           h: "Legal basis",
-          p: "For the waitlist and location, your consent (Art. 6(1)(a) GDPR), which you can withdraw any time: leave the list or revoke the permission in settings. For the server connection, the maps, hosting the website and counting its visits, my legitimate interest in delivering the app and site to you securely (Art. 6(1)(f)). For anonymous usage stats and crash reports, my legitimate interest in fixing and improving the app (Art. 6(1)(f)), which you can object to any time in the app's settings.",
+          p: "For the waitlist and location, your consent (Art. 6(1)(a) GDPR), which you can withdraw any time: leave the list or revoke the permission in settings. For Busu+ and Live Activities, performing our contract (Art. 6(1)(b)): without the data above I couldn't give you what you bought or what you started. For the server connection, the maps, hosting the website and counting its visits, my legitimate interest in delivering the app and site to you securely (Art. 6(1)(f)). For anonymous usage stats and crash reports, my legitimate interest in fixing and improving the app (Art. 6(1)(f)), which you can object to any time in the app's settings. The purchase events RevenueCat sends to PostHog (purchases, renewals, cancellations, refunds) have a separate basis: my legitimate interest in knowing how many subscriptions sell and get cancelled (Art. 6(1)(f) GDPR). The switch in settings doesn't stop them; to object, write to me with your order number.",
         },
         {
           h: "Who I work with",
-          p: "Hetzner Online (the server, Germany), Cloudflare (the website and its visit stats), Mapbox (the map on Android), Apple (the map and Live Activities on iPhone), PostHog (anonymous usage stats, EU servers), Sentry (crash reports, EU servers) and Resend (the emails I send you and the ones you write to mihai@busu-cluj.app). Cloudflare, Mapbox, PostHog, Sentry and Resend are US companies; data transfers rely on the safeguards GDPR requires (the EU‑US Data Privacy Framework or standard contractual clauses). Transit data comes from Tranzy and CTP Cluj‑Napoca, but I never send them anything about you.",
+          p: "Hetzner Online (the server, Germany), Cloudflare (the website and its visit stats), Mapbox (the map on Android), PostHog (anonymous usage stats, EU servers), Sentry (crash reports, EU servers), RevenueCat (checking Busu+ purchases) and Resend (the emails I send you and the ones you write to mihai@busu-cluj.app). They handle data only to provide their service, on my instructions and with at least the same protection described here, under their data processing terms. On iPhone, the map and Live Activities come from Apple, under Apple's privacy policy. Cloudflare, Mapbox, PostHog, Sentry, RevenueCat and Resend are US companies. Transfers to the US rely on the EU‑US Data Privacy Framework or the European Commission's standard contractual clauses (Art. 46 GDPR); write to me for a copy. Apple and Google take the payments for Busu+, under their own rules. Transit data comes from Tranzy and CTP Cluj‑Napoca, but I never send them anything about you.",
         },
         {
           h: "How long I keep data",
-          p: "Waitlist email: until you leave the list or I no longer need it for launch news. Server and website technical logs: only short-term. Anonymous usage stats: at most 12 months. Crash reports: at most 90 days. Data on your phone: until you delete it or delete the app.",
+          p: "Waitlist email: until you leave the list or I no longer need it for launch news. Server and website technical logs: only short-term. Anonymous usage stats: at most 12 months. Crash reports: at most 90 days. Busu+ purchase data: for as long as Busu+ exists, so I can always give you what you bought. What the server gets for a Live Activity: until it ends. Data on your phone: until you delete it or delete the app.",
         },
         {
           h: "Your rights",
-          p: "Under GDPR, you can ask what data I have about you, have it corrected or deleted, restrict or object to its processing, get it in a portable format, and withdraw your consent. Write to mihai@busu-cluj.app and I'll reply within a month. You can also file a complaint with Romania's data protection authority, ANSPDCP (dataprotection.ro).",
+          p: "Under GDPR, you can ask what data I have about you, have it corrected or deleted, restrict or object to its processing, get it in a portable format, and withdraw your consent. Write to mihai@busu-cluj.app and I'll reply within a month. For Busu+ data, also send me the order number from your Apple or Google receipt, so I can find it. You can also file a complaint with Romania's data protection authority, ANSPDCP (dataprotection.ro).",
         },
         {
           h: "Changes",
-          p: "If I change anything important, I'll update this page and the date above.",
+          p: "If I change anything important, I'll update this page and the date above. If I start using data for a new purpose, I'll tell you in the app first.",
         },
       ],
     },
     terms: {
       title: "Terms of service",
-      updated: "Effective: October 23, 2026",
+      updated: "Effective: December 1, 2026",
       sections: [
         {
           h: "About Busu",
@@ -519,7 +599,7 @@ export const strings = {
         },
         {
           h: "Where the data comes from",
-          p: "Vehicle positions come from the official Tranzy open-data platform, and schedules from the data published by CTP Cluj‑Napoca. I don't produce the data — the app just displays it.",
+          p: "Vehicle positions come from the official Tranzy open-data platform, and schedules from the data published by CTP Cluj‑Napoca. I don't produce the data. The app just displays it.",
         },
         {
           h: "Data attribution",
@@ -528,19 +608,59 @@ export const strings = {
         },
         {
           h: "For information only",
-          p: "Real-time data and schedules can be delayed, incomplete or wrong. I can't guarantee their accuracy — for official information, check CTP Cluj‑Napoca's sources.",
+          p: "Real-time data and schedules can be delayed, incomplete or wrong. I can't guarantee their accuracy. For official information, check CTP Cluj‑Napoca's sources.",
         },
         {
-          h: "Free, no accounts, as-is",
-          p: "Busu is free and has no user accounts. The app is provided “as is”, without warranties of any kind, and may change or be discontinued at any time.",
+          h: "What's free",
+          p: "The live map, stop arrivals, timetables and favorites stay free, forever. Search and the Vinerea Verde reminder are free too. Busu has no user accounts and no ads.",
+        },
+        {
+          h: "Busu+",
+          p: "Busu+ is the optional, paid part, for what Busu does outside the app. Today it includes Home Screen widgets, Busu on your Lock Screen (widgets and Live Activities on iPhone, a live notification on Android) and new app icons. I may add new features to Busu+. Busu+ features use the same live data and timetables described above, so they're for information only too.",
+        },
+        {
+          h: "Prices and payment",
+          p: "At launch, in Romania, Busu+ costs 9.99 RON a month, 49.99 RON a year, or 249.99 RON once, for life, VAT included. The price that applies, in any country, is the one the App Store or Google Play shows you before you pay. You buy with your Apple or Google account, and Apple or Google takes the payment, under their terms.",
+        },
+        {
+          h: "Subscriptions renew automatically",
+          p: "The monthly and yearly subscriptions renew automatically at the end of each period, until you cancel. To stop a renewal, cancel at least 24 hours before the period ends: in Busu, Settings → Busu+ → Manage subscription, or in your store's settings (on iPhone, Settings → your name → Subscriptions; on Android, Google Play → your profile → Payments & subscriptions → Subscriptions). Deleting the app doesn't cancel the subscription. After you cancel, you keep Busu+ until the end of the paid period. If you buy Lifetime on Android while a Google Play subscription is active, Busu turns off that subscription's renewal, but the period already paid isn't refunded automatically. You can still ask for a refund, as described below. On iPhone, the app shows you where to turn the renewal off. If the price changes, your store tells you first, under its rules.",
+        },
+        {
+          h: "Lifetime",
+          p: "Lifetime is paid once and lasts for as long as Busu runs on the platform you bought it on. It comes with the gold icon and with everything I add to Busu+.",
+        },
+        {
+          h: "The launch gift",
+          p: "Everyone has Busu+ free until March 8, 2027, at 00:00 Romanian time, except the gold icon, which only comes with Lifetime. The gift starts on its own, with no card, and never turns into a subscription. After that date, Busu+ features stop for anyone who hasn't bought it, and the free part stays the same. If you subscribe during the gift, billing starts the day you subscribe.",
+        },
+        {
+          h: "Refunds and the right of withdrawal",
+          p: "Apple or Google takes the payment, so refunds go through them, under their rules. On iPhone, request one at reportaproblem.apple.com. On Android, request one through Google Play within 48 hours of buying; after 48 hours, write to me and I'll handle it. The EU 14-day right of withdrawal applies under the rules of the store you bought from, and your other legal rights as a consumer are not affected. If something's wrong with Busu+, write to me and we'll sort it out.",
+        },
+        {
+          h: "Busu+ on another phone",
+          p: "Busu+ is tied to the Apple or Google account you bought it with. On a new phone with the same account, open Settings → Busu+ and tap Restore purchases at the bottom. During the launch gift, Settings → Busu+ opens the gift page, so tap See plans first. Busu has no accounts, so a purchase on iPhone doesn't carry over to Android, or the other way around.",
+        },
+        {
+          h: "On iPhone: Apple's license",
+          p: "On iPhone, your use of the app is also governed by Apple's Standard End User License Agreement (apple.com/legal/internet-services/itunes/dev/stdeula). These terms add to it.",
+        },
+        {
+          h: "Warranties and changes",
+          p: "To the extent the law allows, the app is provided “as is” and may change over time. The free part only stops if I shut Busu down. If that happens, I'll tell you in the app ahead of time, and Busu+, Lifetime included, lasts until then. For Busu+, you have the rights the law gives you for paid digital content and services. I only change Busu+ for a valid reason, like a change in the transit data or in Apple's and Google's rules, and at no cost to you. If a change leaves you more than slightly worse off, I'll tell you ahead of time, you can walk away within 30 days, and I'll help you get the money for the unused period back through Apple or Google.",
         },
         {
           h: "Limitation of liability",
-          p: "I'm not liable for losses or damages that come from using the app — a missed bus because of inaccurate data, for example. You use the app at your own risk.",
+          p: "To the extent the law allows, I'm not liable for losses or damages that come from using the app, for example a bus missed because of inaccurate data.",
         },
         {
           h: "Changes",
-          p: "I may update these terms at any time. The current version always lives on this page, with the effective date above.",
+          p: "I may update these terms. If a change affects you, I'll tell you in the app at least 30 days ahead, and you can cancel before then. Changes required by law or by Apple and Google apply from when they become mandatory. The current version is always on this page, with the date above.",
+        },
+        {
+          h: "Governing law",
+          p: "These terms are governed by Romanian law. As a consumer, you keep the protections of the law where you live. If you have a complaint, write to me first. You can also complain to ANPC, Romania's consumer protection authority, at anpc.ro.",
         },
         {
           h: "Contact",
@@ -558,15 +678,15 @@ export const strings = {
         },
         {
           h: "Where do the schedules come from?",
-          p: "Schedules are the official ones published by CTP Cluj‑Napoca. If a schedule looks off, you can double-check ctpcj.ro — the source is the same. Every line's timetable is also on the web, at busu-cluj.app/en/timetables.",
+          p: "Schedules are the official ones published by CTP Cluj‑Napoca. If a schedule looks off, you can double-check ctpcj.ro, the source is the same. Every line's timetable is also on the web, at busu-cluj.app/en/timetables.",
         },
         {
           h: "What do “~” and gray times mean?",
           p: "At stops, minutes in the line's color are live. “~” means “about”. Gray times come from the timetable and only drop the “~” at the line's first stop.",
         },
         {
-          h: "Where are my favourites stored?",
-          p: "Only on your phone, no account needed. If you share anonymous usage data, the stats note which line you favourited, but never who you are.",
+          h: "Where are my favorites stored?",
+          p: "Only on your phone, no account needed. If you share anonymous usage data, the stats note which line you added to favorites, but never who you are.",
         },
         {
           h: "What is location used for?",
@@ -574,11 +694,43 @@ export const strings = {
         },
         {
           h: "What's the Vinerea Verde reminder?",
-          p: "Every Friday, public transport in Cluj‑Napoca is free through the Vinerea Verde (Green Friday) program. Busu can remind you on Friday mornings to leave the car at home — at 7:30 or, on iPhone with “Always” location, as you leave home. You can turn the reminder off in the app's settings.",
+          p: "Every Friday, public transport in Cluj‑Napoca is free through the Vinerea Verde (Green Friday) program. Busu can remind you on Friday mornings to leave the car at home, at 7:30 or, on iPhone with “Always” location, as you leave home. You can turn the reminder off in the app's settings.",
         },
         {
           h: "How do I keep a stop or a bus on my Lock Screen?",
-          p: "On iPhone, tap the bell at the top of a stop's sheet and its next three lines show on your Lock Screen and in the Dynamic Island for 30 minutes. To follow one bus, touch and hold it in the list and pick Follow. The minutes keep updating with the app closed. If no new data came in for a few minutes, you see the estimated time (~22:58) and when it last updated, not a countdown.",
+          p: "Open a stop and its next buses show up on your Lock Screen for 30 minutes: on iPhone in the Dynamic Island too, on Android in a live notification. You can turn this off in Settings → Lock Screen. To follow one bus, touch and hold it in the list and pick Follow. The minutes keep updating with the app closed. On iPhone, if no new data came in for a few minutes, you see the estimated time (~22:58) and when it last updated, not a countdown. The Lock Screen is part of Busu+.",
+        },
+        {
+          h: "What's Busu+?",
+          p: "With Busu+ you see how many minutes until your bus without opening Busu, on your Home Screen and your Lock Screen. You also get new app icons. On the Home Screen, Busu+ means widgets. On the Lock Screen, it means widgets and Live Activities on iPhone, Dynamic Island included, and a live notification with the stop or bus you follow on Android. Busu+ is at the top of Settings. Busu+ keeps the servers running.",
+        },
+        {
+          h: "What stays free?",
+          p: "The live map, stop arrivals, timetables and favorites stay free, forever. Search and the Vinerea Verde reminder are free too.",
+        },
+        {
+          h: "What's the launch gift?",
+          p: "Until March 8, 2027, everyone has Busu+ for free, except the gold icon. There's nothing to do and no card to add. After that, if you don't have Busu+, the app keeps working for free and the widgets show that they're part of Busu+.",
+        },
+        {
+          h: "How much is Busu+?",
+          p: "At launch, in Romania: 9.99 RON a month, 49.99 RON a year, or 249.99 RON once, for life. Lifetime also comes with the gold icon. You see the exact price in the app before you pay.",
+        },
+        {
+          h: "I got a new phone. How do I get Busu+ back?",
+          p: "Busu+ is tied to the Apple or Google account you bought it with. On the new phone, sign in with the same account, open Settings → Busu+ and tap Restore purchases at the bottom. During the launch gift, Settings → Busu+ opens the gift page, so tap See plans first.",
+        },
+        {
+          h: "If I buy Busu+ on iPhone, do I get it on Android too?",
+          p: "No. Busu has no accounts and each store keeps its own purchases, so Busu+ bought on iPhone doesn't show up on Android, or the other way around.",
+        },
+        {
+          h: "How do I cancel my subscription?",
+          p: "In Busu, Settings → Busu+ → Manage subscription, or in your store's settings: on iPhone, Settings → your name → Subscriptions → Busu Cluj; on Android, Google Play → your profile → Payments & subscriptions → Subscriptions → Busu Cluj. Deleting the app doesn't cancel the subscription. After you cancel, you keep Busu+ until the end of the paid period.",
+        },
+        {
+          h: "How do I get a refund?",
+          p: "On iPhone, Apple handles refunds at reportaproblem.apple.com. On Android, request one from your Google Play order history within 48 hours of buying; after 48 hours, write to me and I'll handle it. If something's wrong with Busu+, write to me and we'll sort it out.",
         },
         {
           h: "Contact",

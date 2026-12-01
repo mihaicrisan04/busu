@@ -68,11 +68,16 @@ CE POȚI FACE
 • Mod întunecat, în română și engleză.
 
 FĂRĂ CONT, FĂRĂ RECLAME
-Busu e gratuită, nu-ți cere cont și nu are reclame. Locația ta rămâne pe telefon. Statisticile de utilizare sunt anonime și le poți opri oricând din Setări.
+Harta, sosirile, orarele și favoritele sunt gratuite. Busu nu-ți cere cont și nu are reclame. Locația ta rămâne pe telefon. Statisticile de utilizare sunt anonime și le poți opri oricând din Setări.
 
 Busu e făcută de un singur om, din Cluj. Dacă ceva nu merge sau ai o idee, scrie-mi din Setări → Trimite feedback.
 
 Aplicație independentă. Folosește date oficiale open-data prin platforma Tranzy. Nu este afiliată cu CTP Cluj-Napoca.
+
+Busu+ e opțional: widgeturi, ecranul de blocare și iconițe noi, cu abonament lunar sau anual care se reînnoiește automat, ori cu o singură plată, pe viață.
+Termeni: https://busu-cluj.app/terms
+Licența Apple (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Confidențialitate: https://busu-cluj.app/privacy
 ```
 
 | URL | |
@@ -119,11 +124,16 @@ WHAT YOU CAN DO
 • Dark mode, in English and Romanian.
 
 NO ACCOUNT, NO ADS
-Busu is free, needs no account and has no ads. Your location stays on your phone. Usage stats are anonymous and you can turn them off anytime in Settings.
+The map, arrivals, timetables and favorites are free. Busu needs no account and has no ads. Your location stays on your phone. Usage stats are anonymous and you can turn them off anytime in Settings.
 
 Busu is made by one person, in Cluj. If something's off or you have an idea, write to me from Settings → Send feedback.
 
 Independent app. Uses official open data via the Tranzy platform. Not affiliated with CTP Cluj-Napoca.
+
+Busu+ is optional: widgets, the Lock Screen and new app icons, as a monthly or yearly subscription that renews automatically, or a one-time Lifetime purchase.
+Terms: https://busu-cluj.app/en/terms
+Apple Standard EULA: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy: https://busu-cluj.app/en/privacy
 ```
 
 | URL | |
