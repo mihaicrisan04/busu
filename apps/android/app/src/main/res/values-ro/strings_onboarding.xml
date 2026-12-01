@@ -6,13 +6,13 @@
     <string name="onboarding_page_indicator">Pagina %1$d din %2$d</string>
 
     <string name="onboarding_hello_title">Am făcut Busu\npentru Cluj</string>
-    <string name="onboarding_hello_body">Sunt Mihai. Voiam să știu unde îmi e autobuzul, fără să mă lupt cu o aplicație. E gratuită, fără cont și fără reclame.</string>
+    <string name="onboarding_hello_body">O aplicație rapidă și simplă, în care vezi unde e autobuzul și orarul oricărei linii. E gratuită, fără cont și fără reclame.</string>
 
     <string name="onboarding_stop_title">Când vine autobuzul</string>
     <string name="onboarding_stop_body">Deschide o stație și vezi ce autobuze vin și în câte minute.</string>
 
-    <string name="onboarding_timetables_title">Liniile tale, primele</string>
-    <string name="onboarding_timetables_body">Orarul oricărei linii. Adaug‑o la favorite și o găsești prima.</string>
+    <string name="onboarding_timetables_title">Orarul liniei tale</string>
+    <string name="onboarding_timetables_body">Adaug‑o la favorite și o găsești prima.</string>
     <string name="onboarding_direction">%1$s spre %2$s</string>
 
     <string name="onboarding_location_title">Găsește autobuze lângă tine</string>

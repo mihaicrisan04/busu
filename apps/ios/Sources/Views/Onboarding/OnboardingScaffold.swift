@@ -3,8 +3,8 @@ import SwiftUI
 /// A page's frame: its content laid out for a tall phone, scrolling only when
 /// it outgrows the page (small phones at large text sizes). The content gets
 /// the page's height, so its `OnboardingGap`s give way before the room above
-/// the page dots does.
-struct OnboardingScaffold<Content: View>: View {
+/// the page dots does. A footer sits at the bottom, just above the dots.
+struct OnboardingScaffold<Content: View, Footer: View>: View {
     /// The least room between a page's text and the page dots. Computed: a
     /// generic type can't hold a static stored property.
     private static var bottomMin: CGFloat {
@@ -12,6 +12,7 @@ struct OnboardingScaffold<Content: View>: View {
     }
 
     @ViewBuilder let content: Content
+    @ViewBuilder let footer: Footer
 
     var body: some View {
         GeometryReader { proxy in
@@ -19,7 +20,14 @@ struct OnboardingScaffold<Content: View>: View {
                 FillPage(page: proxy.size) {
                     VStack(spacing: 0) {
                         content
-                        Spacer(minLength: Self.bottomMin)
+                        if Footer.self == EmptyView.self {
+                            Spacer(minLength: Self.bottomMin)
+                        } else {
+                            Spacer(minLength: DS.Space.l)
+                            footer
+                                .padding(.horizontal, DS.Space.xl)
+                                .padding(.bottom, DS.Space.m)
+                        }
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -28,6 +36,12 @@ struct OnboardingScaffold<Content: View>: View {
             .scrollIndicatorsFlash(onAppear: true)
             .environment(\.onboardingPageHeight, proxy.size.height)
         }
+    }
+}
+
+extension OnboardingScaffold where Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content) {
+        self.init(content: content, footer: { EmptyView() })
     }
 }
 

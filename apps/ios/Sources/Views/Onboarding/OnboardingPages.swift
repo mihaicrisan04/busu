@@ -25,7 +25,7 @@ struct OnboardingHelloPage: View {
                     .tracking(-0.01 * titleSize)
                     .accessibilityAddTraits(.isHeader)
                     .reveal(shown, delay: 0.55)
-                Text("I’m Mihai. I wanted to know where my bus is without fighting an app. It’s free, with no account and no ads.")
+                Text("A fast, simple app to see where your bus is and any line’s timetable. It’s free, with no account and no ads.")
                     .font(.system(size: bodySize, weight: .medium))
                     .lineSpacing(bodyLineSpacing)
                     .foregroundStyle(.secondary)
@@ -100,8 +100,8 @@ struct OnboardingTimetablesPage: View {
                 .reveal(shown, delay: 0.05)
             OnboardingGap(ideal: 128)
             OnboardingTitles(
-                title: "Your lines, up top",
-                subtitle: "Any line’s timetable. Add it to favorites and it comes first.",
+                title: "Your line’s timetable",
+                subtitle: "Add it to favorites and it comes first.",
                 subtitleWidth: 370,
                 shown: shown
             )
@@ -115,11 +115,23 @@ struct OnboardingTimetablesPage: View {
 struct OnboardingLocationPage: View {
     let active: Bool
     let isOff: Bool
+    @State private var footnoteShown = false
 
     var body: some View {
         OnboardingScaffold {
             // keyed by the state, so the flip plays the entrance again
             content.id(isOff)
+        } footer: {
+            if !isOff {
+                // fine print: there to be fair, not to talk anyone out of it
+                Text("You can say no and search for your stops.")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .reveal(footnoteShown, delay: 0.5)
+                    .onboardingEntrance(active: active, shown: $footnoteShown)
+            }
         }
     }
 
@@ -141,13 +153,6 @@ struct OnboardingLocationPage: View {
                     subtitleWidth: 392,
                     shown: shown
                 )
-                Text("You can say no and search for your stops.")
-                    .font(.subheadline.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, DS.Space.s + DS.Space.m)
-                    .padding(.horizontal, DS.Space.xl)
-                    .reveal(shown, delay: 0.5)
             }
         }
     }

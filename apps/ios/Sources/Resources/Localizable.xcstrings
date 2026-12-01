@@ -3988,13 +3988,13 @@
         }
       }
     },
-    "Your lines, up top" : {
+    "Your line’s timetable" : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Liniile tale, primele"
+            "value" : "Orarul liniei tale"
           }
         }
       }
@@ -4164,24 +4164,24 @@
         }
       }
     },
-    "I’m Mihai. I wanted to know where my bus is without fighting an app. It’s free, with no account and no ads." : {
+    "A fast, simple app to see where your bus is and any line’s timetable. It’s free, with no account and no ads." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sunt Mihai. Voiam să știu unde îmi e autobuzul, fără să mă lupt cu o aplicație. E gratuită, fără cont și fără reclame."
+            "value" : "O aplicație rapidă și simplă, în care vezi unde e autobuzul și orarul oricărei linii. E gratuită, fără cont și fără reclame."
           }
         }
       }
     },
-    "Any line’s timetable. Add it to favorites and it comes first." : {
+    "Add it to favorites and it comes first." : {
       "extractionState" : "manual",
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Orarul oricărei linii. Adaug‑o la favorite și o găsești prima."
+            "value" : "Adaug‑o la favorite și o găsești prima."
           }
         }
       }

@@ -6,13 +6,13 @@
     <string name="onboarding_page_indicator">Page %1$d of %2$d</string>
 
     <string name="onboarding_hello_title">I made Busu\nfor Cluj</string>
-    <string name="onboarding_hello_body">I’m Mihai. I wanted to know where my bus is without fighting an app. It’s free, with no account and no ads.</string>
+    <string name="onboarding_hello_body">A fast, simple app to see where your bus is and any line’s timetable. It’s free, with no account and no ads.</string>
 
     <string name="onboarding_stop_title">When your bus comes</string>
     <string name="onboarding_stop_body">Open a stop to see which buses are coming, and in how many minutes.</string>
 
-    <string name="onboarding_timetables_title">Your lines, up top</string>
-    <string name="onboarding_timetables_body">Any line’s timetable. Add it to favorites and it comes first.</string>
+    <string name="onboarding_timetables_title">Your line’s timetable</string>
+    <string name="onboarding_timetables_body">Add it to favorites and it comes first.</string>
     <!-- a line's direction, from one terminal to the other -->
     <string name="onboarding_direction">%1$s to %2$s</string>
 
