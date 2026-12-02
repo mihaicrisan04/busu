@@ -25,7 +25,7 @@ struct OnboardingHelloPage: View {
                     .tracking(-0.01 * titleSize)
                     .accessibilityAddTraits(.isHeader)
                     .reveal(shown, delay: 0.55)
-                Text("I’m Mihai. I wanted to see every bus, tram and trolleybus in Cluj live on the map, without fighting an app. It’s free, with no account and no ads.")
+                Text("A fast, simple app to see where your bus is and any line’s timetable. It’s free, with no account and no ads.")
                     .font(.system(size: bodySize, weight: .medium))
                     .lineSpacing(bodyLineSpacing)
                     .foregroundStyle(.secondary)
@@ -79,7 +79,7 @@ struct OnboardingStopPage: View {
             OnboardingGap(ideal: 88)
             OnboardingTitles(
                 title: "When your bus comes",
-                subtitle: "Open a stop and see which buses are on the way, and in how many minutes.",
+                subtitle: "Open a stop to see which buses are coming, and in how many minutes.",
                 shown: shown
             )
         }
@@ -100,8 +100,8 @@ struct OnboardingTimetablesPage: View {
                 .reveal(shown, delay: 0.05)
             OnboardingGap(ideal: 128)
             OnboardingTitles(
-                title: "Your lines, up top",
-                subtitle: "Every line’s timetable, with the next departure picked out. Star a line or a stop and it sits first in Schedules.",
+                title: "Your line’s timetable",
+                subtitle: "Add it to favorites and it comes first.",
                 subtitleWidth: 370,
                 shown: shown
             )
@@ -115,11 +115,23 @@ struct OnboardingTimetablesPage: View {
 struct OnboardingLocationPage: View {
     let active: Bool
     let isOff: Bool
+    @State private var footnoteShown = false
 
     var body: some View {
         OnboardingScaffold {
             // keyed by the state, so the flip plays the entrance again
             content.id(isOff)
+        } footer: {
+            if !isOff {
+                // fine print: there to be fair, not to talk anyone out of it
+                Text("You can say no and search for your stops.")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .reveal(footnoteShown, delay: 0.5)
+                    .onboardingEntrance(active: active, shown: $footnoteShown)
+            }
         }
     }
 
@@ -129,7 +141,7 @@ struct OnboardingLocationPage: View {
             OnboardingBeaconPage(active: active, glyph: .locationOff) {
                 OnboardingTitles(
                     title: "Location is off",
-                    subtitle: "Find your stops in search and add them to favorites. Turn location on anytime in Settings.",
+                    subtitle: "Search for your stops and star them. Turn location on anytime in Settings.",
                     shown: $0
                 )
             }
@@ -137,17 +149,10 @@ struct OnboardingLocationPage: View {
             OnboardingBeaconPage(active: active, glyph: .location) { shown in
                 OnboardingTitles(
                     title: "Find buses near you",
-                    subtitle: "See yourself on the map and catch the closest ride. Only while you’re using the app.",
+                    subtitle: "So you can easily find the stops around you.",
                     subtitleWidth: 392,
                     shown: shown
                 )
-                Text("You can say no and find your stops in search instead.")
-                    .font(.subheadline.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, DS.Space.s + DS.Space.m)
-                    .padding(.horizontal, DS.Space.xl)
-                    .reveal(shown, delay: 0.5)
             }
         }
     }
@@ -164,13 +169,13 @@ struct OnboardingUsagePage: View {
             OnboardingBeaconPage(active: active, glyph: .usage) { shown in
                 OnboardingTitles(
                     title: "Help me improve Busu",
-                    subtitle: "I make Busu on my own. Anonymous reports show me what breaks and what gets used.",
+                    subtitle: "I make Busu on my own. Anonymous reports show me what to fix.",
                     subtitleWidth: 392,
                     shown: shown
                 )
                 VStack(spacing: DS.Space.m) {
                     usageDataToggle
-                    Text("You can change this anytime in Settings → Privacy.")
+                    Text("Change it anytime in Settings.")
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -186,9 +191,9 @@ struct OnboardingUsagePage: View {
     private var usageDataToggle: some View {
         Toggle(isOn: $shareUsageData) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Share anonymous usage data")
+                Text("Share anonymous data")
                     .font(.subheadline.weight(.bold))
-                Text("Crash reports and anonymous usage help me fix and improve Busu. Never your location or who you are.")
+                Text("Crashes and usage. Never your location or who you are.")
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.secondary)
             }
@@ -214,7 +219,7 @@ struct OnboardingGiftPage: View {
             OnboardingGap(ideal: 40)
             PlusGiftIntro(
                 until: until,
-                message: Text("It’s a gift from me until \(Plus.day(until)), so there’s nothing to do. I really recommend the widgets: your next bus, right on your Home Screen."),
+                message: Text("A gift from me, nothing to set up. Try the widgets: timetables and station arrivals right on your Home Screen."),
                 isRevealed: shown,
                 revealDelay: PlusGiftHomeScreen.revealDuration
             )

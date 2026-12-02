@@ -6,24 +6,24 @@
     <string name="onboarding_page_indicator">Page %1$d of %2$d</string>
 
     <string name="onboarding_hello_title">I made Busu\nfor Cluj</string>
-    <string name="onboarding_hello_body">I’m Mihai. I wanted to see every bus, tram and trolleybus in Cluj live on the map, without fighting an app. It’s free, with no account and no ads.</string>
+    <string name="onboarding_hello_body">A fast, simple app to see where your bus is and any line’s timetable. It’s free, with no account and no ads.</string>
 
     <string name="onboarding_stop_title">When your bus comes</string>
-    <string name="onboarding_stop_body">Open a stop and see which buses are on the way, and in how many minutes.</string>
+    <string name="onboarding_stop_body">Open a stop to see which buses are coming, and in how many minutes.</string>
 
-    <string name="onboarding_timetables_title">Your lines, up top</string>
-    <string name="onboarding_timetables_body">Every line’s timetable, with the next departure picked out. Star a line or a stop and it sits first in Schedules.</string>
+    <string name="onboarding_timetables_title">Your line’s timetable</string>
+    <string name="onboarding_timetables_body">Add it to favorites and it comes first.</string>
     <!-- a line's direction, from one terminal to the other -->
     <string name="onboarding_direction">%1$s to %2$s</string>
 
     <string name="onboarding_location_title">Find buses near you</string>
-    <string name="onboarding_location_subtitle">See yourself on the map and catch the closest ride. Only while you’re using the app.</string>
-    <string name="onboarding_location_optional">You can say no and find your stops in search instead.</string>
-    <string name="onboarding_location_off_body">Find your stops in search and add them to favorites. Turn location on anytime in Settings.</string>
+    <string name="onboarding_location_subtitle">So you can easily find the stops around you.</string>
+    <string name="onboarding_location_optional">You can say no and search for your stops.</string>
+    <string name="onboarding_location_off_body">Search for your stops and star them. Turn location on anytime in Settings.</string>
 
     <string name="onboarding_usage_title">Help me improve Busu</string>
-    <string name="onboarding_usage_body">I make Busu on my own. Anonymous reports show me what breaks and what gets used.</string>
-    <string name="onboarding_usage_footnote">You can change this anytime in Settings → Privacy.</string>
+    <string name="onboarding_usage_body">I make Busu on my own. Anonymous reports show me what to fix.</string>
+    <string name="onboarding_usage_footnote">Change it anytime in Settings.</string>
 
-    <string name="onboarding_gift_body">It’s a gift from me until %1$s, so there’s nothing to do. I really recommend the widgets: your next bus, right on your home screen.</string>
+    <string name="onboarding_gift_body">A gift from me, nothing to set up. Try the widgets: timetables and station arrivals right on your home screen.</string>
 </resources>

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Page 2's card: a station sheet at its first height, built from the real
-/// station rows with sample buses at 9:41, no network. Line 26 rolls from 3
+/// station rows with sample buses at 9:41, no network. Line 30 rolls from 3
 /// to 2 minutes once the rows are in.
 struct OnboardingStationCard: View {
     let shown: Bool
@@ -18,17 +18,17 @@ struct OnboardingStationCard: View {
     }
 
     private static let buses = [
-        Bus(line: "26", headsign: "Cart. Grigorescu", minutes: 2, later: [10, 18]),
-        Bus(line: "28B", headsign: "Polus Center", minutes: 6, later: [17, 28]),
-        Bus(line: "A1", headsign: "Aeroport", minutes: 11, later: [31, 51]),
-        Bus(line: "44", headsign: "Soporului", minutes: 14, later: [29, 44])
+        Bus(line: "30", headsign: "Cart. Grigorescu", minutes: 2, later: [10, 18]),
+        Bus(line: "35", headsign: "P-ța Gării", minutes: 6, later: [17, 28]),
+        Bus(line: "24", headsign: "Bucium", minutes: 11, later: [26, 41]),
+        Bus(line: "A1", headsign: "Aeroport", minutes: 14, later: [34, 54])
     ]
 
     var body: some View {
         VStack(spacing: 0) {
             SheetGrabber()
             HStack {
-                Text(verbatim: "P-ța M. Viteazul Sud")
+                Text(verbatim: "Sora")
                     .font(.system(size: nameSize, weight: .heavy))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -65,7 +65,7 @@ struct OnboardingStationCard: View {
         }
     }
 
-    /// Line 26 starts a minute further out and rolls in; with Reduce Motion
+    /// Line 30 starts a minute further out and rolls in; with Reduce Motion
     /// it's already there.
     private func minutes(_ index: Int, _ bus: Bus) -> Int {
         index == 0 && !arrived && !reduceMotion ? bus.minutes + 1 : bus.minutes

@@ -154,16 +154,16 @@ struct SettingsView: View {
         Section {
             SettingsToggle(
                 isOn: $settings.detailedPins, icon: "bus.fill", title: "Detailed bus markers",
-                subtitle: "Show the vehicle type and line number on each bus, not just the number."
+                subtitle: "Vehicle type next to the line number."
             )
             SettingsToggle(
                 isOn: $showsStationLinesOnMap, icon: "point.topleft.down.to.point.bottomright.curvepath",
                 title: "Lines on the map",
-                subtitle: "When you open a station, its lines show faintly on the map."
+                subtitle: "The open station’s lines show faintly on the map."
             )
             SettingsToggle(
                 isOn: $showBuyTickets, icon: "ticket.fill", title: "Buy a ticket",
-                subtitle: "Show SMS and 24pay ticket shortcuts at the top of each line."
+                subtitle: "Show the SMS and 24pay buttons."
             )
         } header: {
             Text("Map & lines")
@@ -195,7 +195,7 @@ struct SettingsView: View {
             .settingsRow()
             SettingsToggle(
                 isOn: opensOnLockScreen, icon: "platter.filled.bottom.iphone", title: "Lock Screen",
-                subtitle: "Opening a station puts its next buses on the Lock Screen for 30 minutes."
+                subtitle: "Starts a Live Activity automatically when you open a station (30 min)."
             )
             NavigationLink {
                 NotificationSettingsView()
@@ -259,8 +259,8 @@ struct SettingsView: View {
     private var privacySection: some View {
         Section {
             SettingsToggle(
-                isOn: $shareUsageData, icon: "chart.bar.fill", title: "Share anonymous usage data",
-                subtitle: "Crash reports and anonymous usage help me fix and improve Busu. Never your location or who you are."
+                isOn: $shareUsageData, icon: "chart.bar.fill", title: "Share anonymous data",
+                subtitle: "Crashes and usage. Never your location or who you are."
             )
             linkRow("hand.raised.fill", "Privacy Policy", url: AppLinks.privacy)
         } header: {

@@ -61,7 +61,7 @@ import kotlinx.coroutines.delay
 
 /**
  * Page 2's card: a station sheet at its first height, drawn by the real station
- * rows with sample buses at 9:41, no network. Line 26 rolls from 3 to 2 minutes
+ * rows with sample buses at 9:41, no network. Line 30 rolls from 3 to 2 minutes
  * once the rows are in; with animations removed it's already at 2.
  */
 @Composable
@@ -85,7 +85,7 @@ internal fun OnboardingStationCard(shown: Boolean, modifier: Modifier = Modifier
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "P-ța M. Viteazul Sud",
+                text = "Sora",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -252,13 +252,13 @@ private fun Hairline() {
     HorizontalDivider(thickness = 1.dp, color = Busu.colors.cardBorder)
 }
 
-/** Page 2's station at 9:41: each line due live, then two more timetable passes; [firstBusExtraMinute] holds line 26 a minute further out. */
+/** Page 2's station at 9:41: each line due live, then two more timetable passes; [firstBusExtraMinute] holds line 30 a minute further out. */
 private fun sampleLines(firstBusExtraMinute: Boolean): List<StationLine> = WidgetSamples.stationLines(
     listOf(
-        SampleLine("26", "Cart. Grigorescu", listOf(if (firstBusExtraMinute) 3 else 2), routeId = 26, scheduled = listOf(10, 18)),
-        SampleLine("28B", "Polus Center", listOf(6), routeId = 28, scheduled = listOf(17, 28)),
-        SampleLine("A1", "Aeroport", listOf(11), routeId = 1001, scheduled = listOf(31, 51)),
-        SampleLine("44", "Soporului", listOf(14), routeId = 44, scheduled = listOf(29, 44)),
+        SampleLine("30", "Cart. Grigorescu", listOf(if (firstBusExtraMinute) 3 else 2), routeId = 30, scheduled = listOf(10, 18)),
+        SampleLine("35", "P-ța Gării", listOf(6), routeId = 35, scheduled = listOf(17, 28)),
+        SampleLine("24", "Bucium", listOf(11), routeId = 24, scheduled = listOf(26, 41)),
+        SampleLine("A1", "Aeroport", listOf(14), routeId = 1001, scheduled = listOf(34, 54)),
     ),
 )
 

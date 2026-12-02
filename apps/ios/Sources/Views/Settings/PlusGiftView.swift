@@ -17,12 +17,7 @@ struct PlusGiftView: View {
             VStack(spacing: 0) {
                 PlusGiftIntro(
                     until: until,
-                    message: Text(
-                        """
-                        I turned it on for everyone until \(Plus.day(until)). \
-                        There’s no subscription behind it, so there’s nothing to cancel.
-                        """
-                    )
+                    message: Text("It’s on for everyone until \(Plus.day(until)), with no subscription to cancel.")
                 )
                 .padding(.horizontal, DS.Space.xl)
                 features
@@ -81,7 +76,7 @@ struct PlusGiftView: View {
         VStack(alignment: .leading, spacing: 0) {
             SettingsSectionHeader(title: "Start with the widgets")
             Hairline()
-            Text("I really recommend them. See how many minutes until your bus, without opening Busu.")
+            Text("See how many minutes until your bus, without opening Busu.")
                 .padding(.top, DS.Space.card)
                 .padding(.bottom, 18)
                 .padding(.horizontal, DS.Space.sheet)

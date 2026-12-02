@@ -4,24 +4,24 @@
     <string name="settings_title">Setări</string>
 
     <string name="settings_plus_gift_status">Deja activ, cadou până pe %1$s</string>
-    <string name="settings_gift_body">L‑am pornit pentru toată lumea până pe %1$s. Nu e niciun abonament în spate, deci n‑ai nimic de anulat.</string>
+    <string name="settings_gift_body">E pornit pentru toți până pe %1$s, fără abonament de anulat.</string>
     <string name="settings_gift_everything">Tot ce are Busu+</string>
     <string name="settings_gift_widgets_section">Începe cu widgeturile</string>
-    <string name="settings_gift_widgets_line">Ți le recomand. Vezi în câte minute vine autobuzul, fără să deschizi Busu.</string>
+    <string name="settings_gift_widgets_line">Vezi în câte minute vine autobuzul, fără să deschizi Busu.</string>
     <string name="settings_gift_keep">Vrei să‑l păstrezi după %1$s sau să susții Busu?</string>
 
     <string name="settings_section_map_lines">Hartă și linii</string>
 
     <string name="settings_detailed_markers">Marcaje detaliate pe hartă</string>
-    <string name="settings_detailed_markers_subtitle">Arată tipul vehiculului și numărul liniei pe fiecare autobuz, nu doar numărul.</string>
+    <string name="settings_detailed_markers_subtitle">Tipul vehiculului lângă numărul liniei.</string>
 
     <string name="settings_buy_tickets">Cumpără bilet</string>
-    <string name="settings_buy_tickets_subtitle">Arată scurtăturile pentru bilet prin SMS și 24pay în partea de sus a fiecărei linii.</string>
+    <string name="settings_buy_tickets_subtitle">Arată butoanele pentru SMS și 24pay.</string>
 
     <string name="settings_station_on_lock_screen">Ecranul de blocare</string>
-    <string name="settings_station_on_lock_screen_subtitle">Când deschizi o stație, următoarele autobuze apar pe ecranul de blocare 30 de minute.</string>
+    <string name="settings_station_on_lock_screen_subtitle">Pornește automat o notificare live când intri pe o stație (30 min).</string>
     <string name="settings_station_lines_on_map">Liniile pe hartă</string>
-    <string name="settings_station_lines_on_map_subtitle">Când deschizi o stație, liniile ei apar discret pe hartă.</string>
+    <string name="settings_station_lines_on_map_subtitle">Liniile stației deschise apar discret pe hartă.</string>
 
     <string name="settings_section_outside">În afara aplicației</string>
     <string name="settings_lock_screen_notifications_off">Notificările sunt oprite, deci nu apare nimic pe ecranul de blocare.</string>
@@ -50,11 +50,11 @@
     <string name="settings_vinerea_verde_headline">Transport gratuit în fiecare vineri</string>
     <string name="settings_notifications_denied">Notificările pentru Busu sunt oprite. Pornește-le din Setări ca să primești reminderul.</string>
     <string name="settings_open_settings">Deschide Setările</string>
-    <string name="settings_vinerea_verde_body">Autobuzele, tramvaiele și troleibuzele din Cluj sunt gratuite vinerea. Activează reminderul și te anunț eu înainte să pleci.</string>
+    <string name="settings_vinerea_verde_body">Vinerea, transportul în Cluj e gratuit. Pornește reminderul și te anunț înainte să pleci.</string>
 
     <string name="settings_section_privacy">Confidențialitate</string>
-    <string name="settings_usage_data">Trimite date anonime de utilizare</string>
-    <string name="settings_usage_data_subtitle">Rapoartele de erori și datele anonime de utilizare mă ajută să repar și să îmbunătățesc Busu. Niciodată locația ta sau cine ești.</string>
+    <string name="settings_usage_data">Trimite date anonime</string>
+    <string name="settings_usage_data_subtitle">Erori și utilizare. Niciodată locația ta sau cine ești.</string>
 
     <string name="settings_section_help">Ajutor și feedback</string>
 

@@ -67,7 +67,6 @@ import com.mihaicrisan.busucluj.design.reveal
 import com.mihaicrisan.busucluj.feature.plus.PlusBusArt
 import com.mihaicrisan.busucluj.feature.plus.PlusGiftHomeScreen
 import com.mihaicrisan.busucluj.feature.plus.PlusGiftIntro
-import com.mihaicrisan.busucluj.feature.plus.dayText
 import java.time.Instant
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -182,13 +181,14 @@ internal fun LocationPage(active: Boolean, isOff: Boolean, modifier: Modifier = 
                 body = stringResource(R.string.onboarding_location_subtitle),
                 visual = { LocationBeacon(BeaconGlyph.LOCATION, shown) },
             ) {
+                // fine print at the foot of the page: there to be fair, not to talk anyone out of it
                 Text(
                     text = stringResource(R.string.onboarding_location_optional),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = DS.Space.xs).reveal(shown, delayMillis = 500),
+                    modifier = Modifier.padding(top = DS.Space.xl).reveal(shown, delayMillis = 500),
                 )
             }
         }
@@ -249,7 +249,7 @@ internal fun GiftPage(active: Boolean, until: Instant, modifier: Modifier = Modi
     ) {
         PlusGiftIntro(
             until = until,
-            message = stringResource(R.string.onboarding_gift_body, dayText(until)),
+            message = stringResource(R.string.onboarding_gift_body),
             shown = introShown,
         )
     }
