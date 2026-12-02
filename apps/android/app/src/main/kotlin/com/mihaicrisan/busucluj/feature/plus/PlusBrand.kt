@@ -31,7 +31,7 @@ import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.City
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
-import com.mihaicrisan.busucluj.design.Nunito
+import com.mihaicrisan.busucluj.design.Intern
 import com.mihaicrisan.busucluj.devtools.PlusDebug
 import com.mihaicrisan.busucluj.plus.PlusOffer
 import com.mihaicrisan.busucluj.plus.PlusStore
@@ -41,9 +41,9 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** The paywall's type: Nunito at the sizes iOS sets, its heaviest weight standing in for black. */
+/** The paywall's type: Intern at the sizes iOS sets, its heaviest weight standing in for black. */
 internal fun plusType(size: Int, weight: FontWeight = FontWeight.ExtraBold) =
-    TextStyle(fontFamily = Nunito, fontWeight = weight, fontSize = size.sp)
+    TextStyle(fontFamily = Intern, fontWeight = weight, fontSize = size.sp)
 
 /** "Busu+" set as one word: the plus is a letter like the others, in the same colour and weight. */
 @Composable

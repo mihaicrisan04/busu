@@ -46,7 +46,7 @@ import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
-import com.mihaicrisan.busucluj.design.Nunito
+import com.mihaicrisan.busucluj.design.Intern
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.iconRes
 import com.mihaicrisan.busucluj.design.labelRes
@@ -224,7 +224,7 @@ private fun MarkerLabel(text: String, color: Color, size: TextUnit) {
     Text(
         text = text,
         color = color,
-        fontFamily = Nunito,
+        fontFamily = Intern,
         fontWeight = FontWeight.ExtraBold,
         fontSize = size,
         maxLines = 1,

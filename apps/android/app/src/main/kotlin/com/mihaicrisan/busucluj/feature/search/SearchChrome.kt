@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
-import com.mihaicrisan.busucluj.design.Nunito
+import com.mihaicrisan.busucluj.design.Intern
 import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
 
 /**
@@ -141,7 +141,7 @@ internal fun QueryBox(
     focus: FocusRequester = remember { FocusRequester() },
 ) {
     val style = TextStyle(
-        fontFamily = Nunito,
+        fontFamily = Intern,
         fontWeight = FontWeight.SemiBold,
         fontSize = SearchChrome.QueryFontSize,
         color = MaterialTheme.colorScheme.onSurface,

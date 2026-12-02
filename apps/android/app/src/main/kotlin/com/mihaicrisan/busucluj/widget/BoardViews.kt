@@ -4,7 +4,7 @@ import android.content.Context
 import com.mihaicrisan.busucluj.R
 
 /**
- * Board type, the iOS sizes in Nunito at [scale] 1: the line number is the
+ * Board type, the iOS sizes in Intern at [scale] 1: the line number is the
  * heaviest thing on the board, the terminal a small grey caption, the times a
  * fixed-width column.
  */

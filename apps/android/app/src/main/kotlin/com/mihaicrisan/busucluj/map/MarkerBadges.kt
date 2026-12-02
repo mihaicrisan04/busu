@@ -87,7 +87,7 @@ internal fun stationGroupBadge(context: Context, count: Int, fill: Color, dark: 
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.WHITE
         textSize = GROUP_TEXT_SP * density
-        typeface = ResourcesCompat.getFont(context, R.font.nunito_extrabold)
+        typeface = ResourcesCompat.getFont(context, R.font.intern_extrabold)
         textAlign = Paint.Align.CENTER
     }
     val chipHeight = GROUP_HEIGHT_DP * density

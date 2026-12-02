@@ -45,7 +45,7 @@ import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
-import com.mihaicrisan.busucluj.design.Nunito
+import com.mihaicrisan.busucluj.design.Intern
 import com.mihaicrisan.busucluj.design.RollingText
 import com.mihaicrisan.busucluj.design.lineNumberStyle
 import com.mihaicrisan.busucluj.design.transitMode
@@ -201,5 +201,5 @@ private fun BoardRow(line: StationLine, color: Color, modifier: Modifier = Modif
 
 private val BoardRowSize = 40.sp
 private val BoardRowNumberWidth = 100.dp
-private val BoardHeader = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Bold, fontSize = 30.sp, fontFeatureSettings = "tnum")
-private val BoardRowStyle = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.SemiBold, fontSize = BoardRowSize, fontFeatureSettings = "tnum")
+private val BoardHeader = TextStyle(fontFamily = Intern, fontWeight = FontWeight.Bold, fontSize = 30.sp, fontFeatureSettings = "tnum")
+private val BoardRowStyle = TextStyle(fontFamily = Intern, fontWeight = FontWeight.SemiBold, fontSize = BoardRowSize, fontFeatureSettings = "tnum")

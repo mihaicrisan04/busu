@@ -29,7 +29,7 @@ import com.mihaicrisan.busucluj.design.SadLock
 import kotlin.math.roundToInt
 
 /**
- * A widget's content drawn in Nunito. Launchers can't load an app's fonts into a
+ * A widget's content drawn in Intern. Launchers can't load an app's fonts into a
  * widget, so text is drawn here as alpha masks, one per colour, and Glance tints
  * each mask for the light or dark home screen. Measurements are in dp and sp.
  * Every colour is a full-size bitmap and the system caps a widget's bitmap
@@ -161,14 +161,14 @@ class WidgetCanvas(private val context: Context, val size: DpSize) {
         private var boldFace: Typeface? = null
 
         fun typeface(context: Context, heavy: Boolean): Typeface? = if (heavy) {
-            heavyFace ?: ResourcesCompat.getFont(context, R.font.nunito_extrabold).also { heavyFace = it }
+            heavyFace ?: ResourcesCompat.getFont(context, R.font.intern_extrabold).also { heavyFace = it }
         } else {
-            boldFace ?: ResourcesCompat.getFont(context, R.font.nunito_bold).also { boldFace = it }
+            boldFace ?: ResourcesCompat.getFont(context, R.font.intern_bold).also { boldFace = it }
         }
     }
 }
 
-/** A text style on a widget: Nunito ExtraBold ([heavy]) or Bold, at [size] sp. */
+/** A text style on a widget: Intern ExtraBold ([heavy]) or Bold, at [size] sp. */
 data class WidgetType(val size: Float, val heavy: Boolean = false) {
     /** [scale] times the size; a [rate] under 1 grows it slower, for captions beside the big numbers. */
     fun scaled(scale: Float, rate: Float = 1f) = copy(size = size * (1 + (scale - 1) * rate))
