@@ -1,0 +1,91 @@
+name: Android Play
+
+# The Android twin of ios-testflight.yml, same triggers: a Play internal testing build of main every Monday
+# (only when apps/android, releases/ or mise.toml changed), on demand (`gh workflow run android-play.yml --ref main`),
+# and of every vX.Y.Z tag. A tag on a commit that was already uploaded reuses that build.
+# Runs `mise run android:upload` (scripts/play-upload.ts). The upload keystore, its passwords, the Play service
+# account key, the Mapbox token and the Sentry token are secrets of the `play` environment (main and v* tags only);
+# setup is in BUSU-147.
+on:
+  schedule:
+    - cron: "0 1 * * 1" # Mondays, 03:00 or 04:00 in Cluj
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read # the weekly check looks up the last successful run
+
+concurrency:
+  group: android-play
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    name: Anything new for Android
+    # the weekly build skips itself when nothing Android-relevant changed since the last upload
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if last=$(gh run list --workflow android-play.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha') &&
+            [ -n "$last" ] && git diff --quiet "$last" HEAD -- apps/android releases mise.toml; then
+            echo "nothing Android-relevant changed since ${last::8}" >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  upload:
+    name: Upload to Play internal testing
+    needs: changes
+    # tags and manual runs skip the check; a failed check uploads anyway
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: play
+    env:
+      MISE_DISABLE_TOOLS: xcodegen,xcbeautify,swiftformat,swiftlint,github:rorkai/App-Store-Connect-CLI
+      MAPBOX_ACCESS_TOKEN: ${{ secrets.MAPBOX_ACCESS_TOKEN }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # versionCode = commit count, and the script checks the commit is on origin/main
+      - name: The tag matches versionName
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(grep -oP 'versionName = "\K[^"]+' apps/android/app/build.gradle.kts)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, versionName $version"; exit 1; }
+      - uses: jdx/mise-action@v5
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Install the NDK the release build strips its native libs with
+        run: |
+          ndk=$(grep -oP 'ndkVersion = "\K[^"]+' apps/android/app/build.gradle.kts)
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" > /dev/null
+      - name: Install the upload keystore and the Play key
+        env:
+          UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          echo "$UPLOAD_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/upload.jks" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > apps/android/keystore.properties
+          mkdir -p ~/.google-play
+          printf '%s' "$PLAY_KEY" > ~/.google-play/busu-play-upload.json
+          chmod 600 apps/android/keystore.properties ~/.google-play/busu-play-upload.json
+      - run: mise run android:upload
