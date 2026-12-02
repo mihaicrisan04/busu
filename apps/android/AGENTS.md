@@ -15,7 +15,7 @@ bun scripts/check-strings.ts               # RO/EN strings (also part of `mise r
 - Only ever use the committed wrapper through `mise run android:*`. The project JDK is `temurin-21` from `mise.toml`; a system Gradle or a newer JDK breaks AGP.
 - SDK at `~/Library/Android/sdk` (`ANDROID_HOME` is set by mise). `mise run android:emulator` boots the `busu` AVD, `mise run android:run` installs and launches on it. Launch only when the task asks for UI verification.
 - The map needs `MAPBOX_ACCESS_TOKEN` from `local.properties` (gitignored, secret: never read it) or the environment; `mise run worktree:setup` copies `local.properties` from the main checkout into a new worktree. Without it debug builds show a blank map and release builds fail. A blank map is a config problem, not a code one.
-- Release AAB: `mise run android:bundle` (needs `keystore.properties`, and the NDK pinned as `ndkVersion` in `app/build.gradle.kts`: `sdkmanager "ndk;<version>"`; without it AGP ships the native libs unstripped and Play gets no debug symbols). `mise run android:upload` builds it and releases it on Play internal testing (the Play key: `release` skill). Play submission: `release` skill.
+- Release AAB: `mise run android:bundle` (needs `keystore.properties`, and the NDK pinned as `ndkVersion` in `app/build.gradle.kts`: `sdkmanager "ndk;<version>"`; without it AGP ships the native libs unstripped and Play gets no debug symbols). `mise run android:upload` builds it and releases it on Play internal testing; on GitHub, `android-play.yml` runs it for every `vX.Y.Z` tag (keys and secrets: `release` skill). Play submission: `release` skill.
 
 ## Layout
 
