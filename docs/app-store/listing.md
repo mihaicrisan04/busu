@@ -63,7 +63,7 @@ CE POȚI FACE
 • Stațiile pe traseu: toate opririle unei linii și legăturile din fiecare stație.
 • Favorite: salvezi liniile pe care le folosești și le ai mereu primele, cu minutele până la următoarea plecare.
 • Căutare rapidă: tastezi numărul liniei și ajungi direct la ea.
-• Bilet prin SMS sau 24pay: deschizi SMS-ul de bilet sau aplicația 24pay direct din foaia liniei.
+• Bilet prin SMS sau 24pay: deschizi SMS-ul de bilet sau aplicația 24pay direct de pe ecranul liniei.
 • Vinerea Verde: vinerea, transportul în comun din Cluj e gratuit. Dacă vrei, îți trimit un reminder vineri dimineața să lași mașina acasă.
 • Mod întunecat, în română și engleză.
 
