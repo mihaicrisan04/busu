@@ -54,35 +54,6 @@ struct StateOverride: Equatable {
     }
 }
 
-/// How a line's page shows its timetable. Debug builds pick it in Settings →
-/// Developer; Release always ships `shipping`.
-enum TimetableStyle: String, CaseIterable {
-    /// Wheels driven by the day switcher.
-    case wheels
-    /// Today's wheels over the day-tabbed hour/minutes grid.
-    case classic
-
-    static let shipping = TimetableStyle.wheels
-
-    @MainActor static var current: TimetableStyle {
-        #if DEBUG
-            DebugOverrides.shared.timetableStyle
-        #else
-            shipping
-        #endif
-    }
-
-    /// The hour rail under the wheels. Release never shows it: too much
-    /// sliding at once. Debug builds turn it on in Settings → Developer.
-    @MainActor static var showsHourRail: Bool {
-        #if DEBUG
-            DebugOverrides.shared.showsHourRail
-        #else
-            false
-        #endif
-    }
-}
-
 /// The app gate screens Settings → Developer can force.
 enum AppGateOverride: CaseIterable {
     case updateRequired
@@ -129,12 +100,7 @@ enum AppGateOverride: CaseIterable {
             didSet { defaults.set(hidesScheduleStations, forKey: Key.hidesScheduleStations) }
         }
 
-        /// Outside `value` so "Reset all" keeps it.
-        var timetableStyle: TimetableStyle {
-            didSet { defaults.set(timetableStyle.rawValue, forKey: Key.timetableStyle) }
-        }
-
-        /// The wheels show the hour rail. Outside `value`, like the style.
+        /// The wheels show the hour rail. Outside `value` so "Reset all" keeps it.
         var showsHourRail: Bool {
             didSet { defaults.set(showsHourRail, forKey: Key.showsHourRail) }
         }
@@ -155,7 +121,6 @@ enum AppGateOverride: CaseIterable {
             soloCutoff = defaults.object(forKey: Key.soloCutoff) as? Double ?? Self.shippingSoloCutoff
             showsMapScale = defaults.bool(forKey: Key.showsMapScale)
             hidesScheduleStations = defaults.bool(forKey: Key.hidesScheduleStations)
-            timetableStyle = defaults.string(forKey: Key.timetableStyle).flatMap(TimetableStyle.init(rawValue:)) ?? .shipping
             showsHourRail = defaults.bool(forKey: Key.showsHourRail)
             BrandTheme.shared.forcedTone = value.brandTone
         }
@@ -183,7 +148,6 @@ enum AppGateOverride: CaseIterable {
             static let soloCutoff = "debug.soloCutoff"
             static let showsMapScale = "debug.showsMapScale"
             static let hidesScheduleStations = "debug.hidesScheduleStations"
-            static let timetableStyle = "debug.timetableStyle"
             static let showsHourRail = "debug.showsHourRail"
         }
     }

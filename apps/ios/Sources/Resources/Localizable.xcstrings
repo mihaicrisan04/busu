@@ -806,17 +806,6 @@
     "Hold loading" : {
       "shouldTranslate" : false
     },
-    "Hour" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ora"
-          }
-        }
-      }
-    },
     "Hour rail" : {
       "shouldTranslate" : false
     },
@@ -1073,17 +1062,6 @@
     },
     "Metres per point, metres across and whether buses cluster, under the settings button." : {
       "shouldTranslate" : false
-    },
-    "Minutes" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minute"
-          }
-        }
-      }
     },
     "Monthly · ends %@" : {
       "extractionState" : "manual",
@@ -3759,14 +3737,6 @@
           }
         }
       }
-    },
-    "Timetable style" : {
-      "extractionState" : "manual",
-      "shouldTranslate" : false
-    },
-    "How a line’s page shows its timetable." : {
-      "extractionState" : "manual",
-      "shouldTranslate" : false
     },
     "Which buses come to your stop, and when." : {
       "extractionState" : "manual",

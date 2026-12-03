@@ -566,3 +566,44 @@ struct RowSnap: ScrollTargetBehavior {
         target.rect.origin.y = (target.rect.minY / rowHeight).rounded() * rowHeight
     }
 }
+
+/// A direction of the line as the timetable shows it: the terminal its
+/// departures leave from, the way Cluj's printed timetables label them, and
+/// where it ends.
+struct TimetableDirection: Identifiable, Equatable {
+    let id: Int
+    let origin: String
+    let destination: String
+}
+
+/// The drums' geometry in blocks while the timetable loads: the two
+/// terminals and the resting row, with the rows around it fainter.
+struct DepartureWheelSkeleton: View {
+    let columns: Int
+    var rows = DayStrip.rows
+
+    @ScaledMetric(relativeTo: .title) private var rowHeight: CGFloat = 44
+    @ScaledMetric(relativeTo: .title) private var wheelWidth: CGFloat = 112
+
+    var body: some View {
+        HStack(alignment: .top, spacing: DS.Space.s) {
+            ForEach(0 ..< columns, id: \.self) { column in
+                VStack(spacing: DS.Space.xs) {
+                    SkeletonText(font: .subheadline.weight(.bold), height: 10, width: column == 0 ? 96 : 80)
+                    VStack(spacing: 0) {
+                        ForEach(0 ..< rows, id: \.self) { row in
+                            SkeletonBlock(cornerRadius: 8)
+                                .frame(width: 84, height: 22)
+                                .opacity(row == 1 ? 1 : 0.5)
+                                .frame(height: rowHeight)
+                        }
+                    }
+                    .frame(width: wheelWidth)
+                    SkeletonText(font: .subheadline.weight(.bold), height: 10, width: column == 0 ? 72 : 88)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}

@@ -295,8 +295,8 @@ struct TimetableIndex {
         days[day] != nil
     }
 
-    /// The same orientation as `PlainSchedule.departures(directionId:fallingBack:)`:
-    /// 0 is `in`, 1 is `out`, optionally falling back to the non-empty column.
+    /// The same orientation as `PlainSchedule.departures(directionId:)`: 0 is
+    /// `in`, 1 is `out`, optionally falling back to the non-empty column.
     func departures(on day: ServiceDay, direction: Int, fallingBack: Bool) -> [Departure] {
         guard let lists = days[day] else { return [] }
         let primary = direction == 1 ? lists.outbound : lists.inbound

@@ -98,7 +98,6 @@ struct ServiceClockTests {
 
     @Test func clockHoursWrapAfterTwentyThree() {
         let departures = ["23:30", "00:05", "01:10"].departures
-        #expect(departures.map(\.minute) == [30, 5, 10])
         #expect(Departure.clock(25 * 60 + 10) == "01:10")
         let rail = RailRange(minutes: departures.map(\.serviceMinute))
         #expect(rail.startHour == 20 && rail.endHour == 26)
