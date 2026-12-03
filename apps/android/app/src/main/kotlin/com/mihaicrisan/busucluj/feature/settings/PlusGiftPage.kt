@@ -54,13 +54,13 @@ import java.time.Instant
 
 /**
  * Settings → Busu+ while the gift runs: what the gift is, everything in Busu+,
- * the widgets to start with, and the plans for after [until]. Settings pops it
+ * the widgets to start with, and the plans for after [lastDay]. Settings pops it
  * once access stops being the gift. Twin of iOS `PlusGiftView`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PlusGiftPage(until: Instant, onSeePlans: () -> Unit, onBack: () -> Unit) {
-    val day = dayText(until)
+internal fun PlusGiftPage(lastDay: Instant, onSeePlans: () -> Unit, onBack: () -> Unit) {
+    val day = dayText(lastDay)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -84,7 +84,7 @@ internal fun PlusGiftPage(until: Instant, onSeePlans: () -> Unit, onBack: () -> 
                 .padding(bottom = 48.dp),
         ) {
             PlusGiftIntro(
-                until = until,
+                lastDay = lastDay,
                 message = stringResource(R.string.settings_gift_body, day),
                 titleStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = DS.Space.xl).padding(top = DS.Space.s),

@@ -209,7 +209,7 @@ struct OnboardingUsagePage: View {
 /// it unlocks on a Home Screen.
 struct OnboardingGiftPage: View {
     let active: Bool
-    let until: Date
+    let lastDay: Date
     @State private var shown = false
 
     var body: some View {
@@ -218,7 +218,7 @@ struct OnboardingGiftPage: View {
             PlusGiftHomeScreen(width: 330, isRevealed: shown)
             OnboardingGap(ideal: 40)
             PlusGiftIntro(
-                until: until,
+                lastDay: lastDay,
                 message: Text("A gift from me, nothing to set up. Try the widgets: timetables and station arrivals right on your Home Screen."),
                 isRevealed: shown,
                 revealDelay: PlusGiftHomeScreen.revealDuration

@@ -230,7 +230,7 @@ internal fun UsagePage(
 
 /** Page 6, while the launch gift runs: Busu+ is already on, and the widgets it unlocks on a home screen. */
 @Composable
-internal fun GiftPage(active: Boolean, until: Instant, modifier: Modifier = Modifier) {
+internal fun GiftPage(active: Boolean, lastDay: Instant, modifier: Modifier = Modifier) {
     val shown = latchOn(active)
     // the text follows once the widgets are up
     var introShown by remember { mutableStateOf(false) }
@@ -248,7 +248,7 @@ internal fun GiftPage(active: Boolean, until: Instant, modifier: Modifier = Modi
         },
     ) {
         PlusGiftIntro(
-            until = until,
+            lastDay = lastDay,
             message = stringResource(R.string.onboarding_gift_body),
             shown = introShown,
         )

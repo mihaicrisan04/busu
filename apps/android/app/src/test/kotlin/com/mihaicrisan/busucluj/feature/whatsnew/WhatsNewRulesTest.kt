@@ -73,7 +73,7 @@ class WhatsNewRulesTest {
         assertEquals(WhatsNewFeed(emptyList()), WhatsNewFeed.decode("not json"))
     }
 
-    private val gift = PlusAccess.Gift(Instant.parse("2027-03-07T22:00:00Z"))
+    private val gift = PlusAccess.Gift(Instant.parse("2027-03-08T22:00:00Z"))
     private val yearly = PlusAccess.Subscribed(PlusPlan.YEARLY, until = null, renews = true, inGrace = false)
 
     /** Shaped like 1.3's items: graphics, tabs, chips, actions, Android overrides and the after-gift copy. */
@@ -174,7 +174,7 @@ class WhatsNewRulesTest {
     fun theVariantFollowsAccess() {
         val now = Instant.parse("2027-01-10T10:00:00Z")
         assertEquals(WhatsNewVariant.GIFT, WhatsNewVariant.of(gift, now))
-        assertEquals(WhatsNewVariant.AFTER_GIFT, WhatsNewVariant.of(gift, Instant.parse("2027-03-08T00:00:00Z")))
+        assertEquals(WhatsNewVariant.AFTER_GIFT, WhatsNewVariant.of(gift, Instant.parse("2027-03-08T22:00:00Z")))
         assertEquals(WhatsNewVariant.AFTER_GIFT, WhatsNewVariant.of(PlusAccess.Free, now))
         assertEquals(WhatsNewVariant.BOUGHT, WhatsNewVariant.of(yearly, now))
         assertEquals(WhatsNewVariant.BOUGHT, WhatsNewVariant.of(PlusAccess.Lifetime, now))

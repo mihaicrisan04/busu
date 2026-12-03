@@ -12,12 +12,12 @@ struct PlusGiftView: View {
 
     var body: some View {
         // the gift's own end for the moment before the pop
-        let until = PlusStore.shared.access.giftEndsAt ?? Plus.giftEndsAt
+        let lastDay = Plus.giftLastDay(endingAt: PlusStore.shared.access.giftEndsAt ?? Plus.giftEndsAt)
         ScrollView {
             VStack(spacing: 0) {
                 PlusGiftIntro(
-                    until: until,
-                    message: Text("It’s on for everyone until \(Plus.day(until)), with no subscription to cancel.")
+                    lastDay: lastDay,
+                    message: Text("It’s on for everyone until \(Plus.day(lastDay)), with no subscription to cancel.")
                 )
                 .padding(.horizontal, DS.Space.xl)
                 features
@@ -25,7 +25,7 @@ struct PlusGiftView: View {
                 widgets
                     .padding(.top, Self.sectionGap)
                 if PlusPaywallPresenter.isAvailable {
-                    plans(until: until)
+                    plans(lastDay: lastDay)
                         .padding(.top, 40)
                 }
             }
@@ -90,9 +90,9 @@ struct PlusGiftView: View {
         }
     }
 
-    private func plans(until: Date) -> some View {
+    private func plans(lastDay: Date) -> some View {
         VStack(spacing: 6) {
-            Text("Want to keep it after \(Plus.day(until)), or support Busu?")
+            Text("Want to keep it after \(Plus.day(lastDay)), or support Busu?")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
             Button {

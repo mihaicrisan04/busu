@@ -14,9 +14,23 @@ struct PlusAccessTests {
         PlusEntitlement(plan: .yearly, expiresAt: until, willRenew: renews, billingIssue: billingIssue)
     }
 
-    @Test func theGiftEndsOnMarch8InCluj() {
+    @Test func theGiftEndsAsMarch9StartsInCluj() {
         // 00:00 in Bucharest, still on winter time (UTC+2)
-        #expect(Plus.shippingGiftEndsAt == ISO8601DateFormatter().date(from: "2027-03-07T22:00:00Z"))
+        #expect(Plus.shippingGiftEndsAt == ISO8601DateFormatter().date(from: "2027-03-08T22:00:00Z"))
+    }
+
+    @Test func theGiftLastsThroughMarch8AndShowsThatDay() throws {
+        let cluj = ISO8601DateFormatter()
+        let lastMinute = try #require(cluj.date(from: "2027-03-08T23:59:00+02:00"))
+        let end = try #require(cluj.date(from: "2027-03-09T00:00:00+02:00"))
+        let shipped = { PlusAccess(entitlement: nil, now: $0, giftEndsAt: Plus.shippingGiftEndsAt) }
+        #expect(shipped(lastMinute) == .gift(until: Plus.shippingGiftEndsAt))
+        #expect(shipped(end) == .free)
+
+        let lastDay = Plus.giftLastDay(endingAt: Plus.shippingGiftEndsAt)
+        #expect(PlusDayFormat(locale: Locale(identifier: "en_GB")).format(lastDay) == "8\u{00A0}March")
+        #expect(PlusDayFormat(locale: Locale(identifier: "en_US")).format(lastDay) == "March\u{00A0}8")
+        #expect(PlusDayFormat(locale: Locale(identifier: "ro")).format(lastDay) == "8\u{00A0}martie")
     }
 
     @Test func everyoneHasTheGiftUntilItEnds() {
@@ -64,6 +78,6 @@ struct PlusAccessTests {
         calendar.timeZone = TimeZone(identifier: "Europe/Bucharest")!
         let parts = calendar.dateComponents([.hour, .minute, .weekday], from: Plus.shippingGiftEndsAt)
         #expect(parts.hour == 0 && parts.minute == 0)
-        #expect(parts.weekday == 2) // a Monday
+        #expect(parts.weekday == 3) // a Tuesday
     }
 }

@@ -76,7 +76,7 @@ struct OnboardingView: View {
         case .timetables: OnboardingTimetablesPage(active: active)
         case .location: OnboardingLocationPage(active: active, isOff: location.isOff)
         case .usage: OnboardingUsagePage(active: active, shareUsageData: $shareUsageData)
-        case .gift: OnboardingGiftPage(active: active, until: giftEndsAt ?? Plus.giftEndsAt)
+        case .gift: OnboardingGiftPage(active: active, lastDay: Plus.giftLastDay(endingAt: giftEndsAt ?? Plus.giftEndsAt))
         }
     }
 

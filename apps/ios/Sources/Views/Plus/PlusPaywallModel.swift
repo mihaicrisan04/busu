@@ -143,14 +143,14 @@ final class PlusPaywallModel {
         PlusOffer.current
     }
 
-    /// The launch gift's end while it's on, for the chip and the line under the plans.
-    var giftEndsAt: Date? {
-        switch preset {
-        case .gift: return Plus.giftEndsAt
-        case .free: return nil
-        default: break
+    /// The launch gift's last day while it's on, for the chip and the line under the plans.
+    var giftLastDay: Date? {
+        let end: Date? = switch preset {
+        case .gift: Plus.giftEndsAt
+        case .free: nil
+        default: store.access.giftEndsAt
         }
-        return store.access.giftEndsAt
+        return end.map(Plus.giftLastDay(endingAt:))
     }
 
     /// Something is bought, so the footer offers to manage the subscription:

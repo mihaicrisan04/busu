@@ -64,6 +64,7 @@ import com.mihaicrisan.busucluj.location.LocationPermissions
 import com.mihaicrisan.busucluj.location.hasLocationPermission
 import com.mihaicrisan.busucluj.plus.PaywallHistoryStore
 import com.mihaicrisan.busucluj.plus.PaywallScheduler
+import com.mihaicrisan.busucluj.plus.Plus
 import com.mihaicrisan.busucluj.plus.PlusAccess
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
@@ -171,7 +172,7 @@ fun OnboardingScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
                 OnboardingStep.TIMETABLES -> TimetablesPage(active)
                 OnboardingStep.LOCATION -> LocationPage(active, isOff = answer == LocationAnswer.DENIED)
                 OnboardingStep.USAGE -> UsagePage(active, shareUsageData, onShareUsageDataChange = { shareUsageData = it })
-                OnboardingStep.GIFT -> giftUntil?.let { GiftPage(active, until = Instant.ofEpochMilli(it)) }
+                OnboardingStep.GIFT -> giftUntil?.let { GiftPage(active, lastDay = Plus.giftLastDay(Instant.ofEpochMilli(it))) }
             }
         }
 

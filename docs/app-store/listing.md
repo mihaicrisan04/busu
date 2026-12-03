@@ -28,7 +28,7 @@ Ids are permanent (BUSU-16). RevenueCat entitlement `plus`, offering `default`. 
 | `com.mihaicrisan.busucluj.monthly` | auto-renewable, group "Busu", same level | 9.99 RON/month |
 | `com.mihaicrisan.busucluj.lifetime` | non-consumable | 249.99 RON |
 
-Everyone has Busu+ free until 2027-03-08, 00:00 Cluj (`Plus.shippingGiftEndsAt`), compiled into the build.
+Everyone has Busu+ free through 2027-03-08: it ends 2027-03-09, 00:00 Cluj (`Plus.shippingGiftEndsAt`), compiled into the build. The apps show the last day, 8 March.
 
 ## Romanian (primary)
 
@@ -175,7 +175,7 @@ Analytics: anonymous usage stats (PostHog, EU) and crash reports (Sentry), not l
 Add for 1.3:
 
 ```
-Busu+ (in-app purchases): widgets, Lock Screen widgets, Live Activities and alternate app icons. Yearly (49.99 RON) and monthly (9.99 RON) subscriptions and a one-time Lifetime purchase (249.99 RON). Every user gets Busu+ free until March 8, 2027, a date compiled into the build and shown in the app, so during review everything is unlocked. The paywall is at Settings → Busu+ → See plans (while the gift runs), with Restore purchases and Manage subscription. The map, arrivals, timetables, favorites and search stay free.
+Busu+ (in-app purchases): widgets, Lock Screen widgets, Live Activities and alternate app icons. Yearly (49.99 RON) and monthly (9.99 RON) subscriptions and a one-time Lifetime purchase (249.99 RON). Every user gets Busu+ free through March 8, 2027 (it ends March 9, 00:00 Cluj time), a date compiled into the build and shown in the app, so during review everything is unlocked. The paywall is at Settings → Busu+ → See plans (while the gift runs), with Restore purchases and Manage subscription. The map, arrivals, timetables, favorites and search stay free.
 ```
 
 ## TestFlight test information

@@ -1,8 +1,8 @@
 // What the backend knows about Busu+ (BUSU-16), in one place.
 export const PLUS = {
-  // everyone has Busu+ until then, 00:00 Europe/Bucharest. Placeholder until
-  // the BUSU-16 review gate sets it; the apps compile the same date
-  giftEndsAt: Date.parse("2027-03-08T00:00:00+02:00"),
+  // everyone has Busu+ through 8 March 2027, until 9 March 00:00
+  // Europe/Bucharest; the apps compile the same moment
+  giftEndsAt: Date.parse("2027-03-09T00:00:00+02:00"),
   entitlement: "plus",
   // store product ids → what they sell; Play subscriptions are
   // "<subscription>:<base plan>"
