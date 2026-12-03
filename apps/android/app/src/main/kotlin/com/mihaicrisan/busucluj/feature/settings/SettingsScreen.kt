@@ -123,7 +123,7 @@ fun SettingsScreen(
     val showBuyTickets by settings.showBuyTickets.collectAsStateWithLifecycle(true)
     val greenOnFridays by settings.greenOnFridays.collectAsStateWithLifecycle(true)
     val stationOnLockScreen by settings.stationOnLockScreen.collectAsStateWithLifecycle(true)
-    val stationLinesOnMap by settings.stationLinesOnMap.collectAsStateWithLifecycle(false)
+    val stationLinesOnMap by settings.stationLinesOnMap.collectAsStateWithLifecycle(true)
     val shareUsageData by Telemetry.enabled.collectAsStateWithLifecycle()
     var notificationsDenied by remember { mutableStateOf(false) }
     val lockScreenAccess = rememberLockScreenAccess()

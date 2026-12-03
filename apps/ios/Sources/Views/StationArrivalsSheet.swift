@@ -23,7 +23,7 @@ struct StationArrivalsSheet: View {
     @StateObject private var model = StopArrivalsModel()
     @Environment(FavoriteStationsStore.self) private var favoriteStations
     @AppStorage(Self.opensOnLockScreenKey) private var opensOnLockScreen = true
-    @AppStorage(Self.showsLinesOnMapKey) private var showsLinesOnMap = false
+    @AppStorage(Self.showsLinesOnMapKey) private var showsLinesOnMap = true
     @State private var scrolled = false
     @State private var isPill = false
     /// Presenting lays the sheet out pill-short before its detent: the header

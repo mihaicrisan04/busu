@@ -62,7 +62,7 @@ class UserSettings(private val context: Context) {
     val greenOnFridays: Flow<Boolean> = context.settingsStore.data.map { it[GREEN_ON_FRIDAYS] ?: true }
 
     /** An open station draws its lines faintly on the map. */
-    val stationLinesOnMap: Flow<Boolean> = context.settingsStore.data.map { it[STATION_LINES_ON_MAP] ?: false }
+    val stationLinesOnMap: Flow<Boolean> = context.settingsStore.data.map { it[STATION_LINES_ON_MAP] ?: true }
 
     /** Opening a station puts its next buses on the lock screen. */
     val stationOnLockScreen: Flow<Boolean> = context.settingsStore.data.map { it[STATION_ON_LOCK_SCREEN] ?: true }
