@@ -59,7 +59,7 @@ export const strings = {
         {
           screen: "timetable",
           title: "Orarul complet",
-          body: "Luni–vineri, sâmbătă și duminică, cu următoarea cursă evidențiată. Direct în foaia liniei.",
+          body: "Luni–vineri, sâmbătă și duminică, cu următoarea cursă evidențiată. Direct pe ecranul liniei.",
         },
         {
           screen: "stops",
@@ -96,7 +96,7 @@ export const strings = {
       },
       dark: {
         title: "Mod întunecat",
-        body: "Mod întunecat pentru tot: hartă, orare, foaia liniei.",
+        body: "Mod întunecat pentru tot: hartă, orare, ecranul liniei.",
       },
     },
     finalTitle: "Ia-o până nu-ți pleacă autobuzul",

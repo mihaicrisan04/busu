@@ -74,7 +74,7 @@ One word per thing, in every surface.
 | autobuz, tramvai, troleibuz | bus, tram, trolleybus | "autobuz" alone is fine in casual copy |
 | vehicul | vehicle | only when all three types matter |
 | orar, Orare (tab) | timetable, Schedules (tab) | |
-| foaia liniei | the line's sheet | not "fișa" |
+| ecranul liniei, ecranul stației | the line's sheet, the station's sheet | not "foaia" or "fișa"; better still, say what you do ("deschide o linie") |
 | favorite, Adaugă la favorite | favorites, Add favorite | |
 | sosiri | arrivals | |
 | plecare, următoarea plecare | departure, next departure | |

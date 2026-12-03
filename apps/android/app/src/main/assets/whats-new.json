@@ -61,8 +61,8 @@
             "en": "Your bus, on the Lock Screen"
           },
           "body": {
-            "ro": "Când deschizi o stație, următoarele autobuze apar acolo. Ține apăsat pe o linie ca s‑o urmărești până în stație.",
-            "en": "Open a station and its next buses show up there. Touch and hold a line to follow it to your stop."
+            "ro": "Când deschizi o stație, următoarele autobuze apar acolo. Ține apăsat pe o linie ca să urmărești autobuzul până în stația ta.",
+            "en": "Open a station and its next buses show up there. Touch and hold a line to follow the bus to your stop."
           },
           "android": {
             "title": {
@@ -70,8 +70,8 @@
               "en": "Your bus, on the lock screen"
             },
             "body": {
-              "ro": "Când deschizi o stație, următoarele autobuze apar acolo într‑o notificare live. Ține apăsat pe o linie ca s‑o urmărești până în stație.",
-              "en": "Open a station and its next buses show up there in a live notification. Touch and hold a line to follow it to your stop."
+              "ro": "Când deschizi o stație, următoarele autobuze apar acolo într‑o notificare live. Ține apăsat pe o linie ca să urmărești autobuzul până în stația ta.",
+              "en": "Open a station and its next buses show up there in a live notification. Touch and hold a line to follow the bus to your stop."
             },
             "tab": {
               "ro": "Ecran de blocare",
@@ -83,8 +83,8 @@
                 "en": "Your bus, on the lock screen"
               },
               "body": {
-                "ro": "Face parte din Busu+. Când deschizi o stație, următoarele autobuze apar acolo într‑o notificare live. Ține apăsat pe o linie ca s‑o urmărești până în stație.",
-                "en": "It’s part of Busu+. Open a station and its next buses show up there in a live notification. Touch and hold a line to follow it to your stop."
+                "ro": "Face parte din Busu+. Când deschizi o stație, următoarele autobuze apar acolo într‑o notificare live. Ține apăsat pe o linie ca să urmărești autobuzul până în stația ta.",
+                "en": "It’s part of Busu+. Open a station and its next buses show up there in a live notification. Touch and hold a line to follow the bus to your stop."
               }
             }
           },
@@ -94,8 +94,8 @@
               "en": "Your bus, on the Lock Screen"
             },
             "body": {
-              "ro": "Face parte din Busu+. Când deschizi o stație, următoarele autobuze apar acolo. Ține apăsat pe o linie ca s‑o urmărești până în stație.",
-              "en": "It’s part of Busu+. Open a station and its next buses show up there. Touch and hold a line to follow it to your stop."
+              "ro": "Face parte din Busu+. Când deschizi o stație, următoarele autobuze apar acolo. Ține apăsat pe o linie ca să urmărești autobuzul până în stația ta.",
+              "en": "It’s part of Busu+. Open a station and its next buses show up there. Touch and hold a line to follow the bus to your stop."
             }
           }
         },
@@ -107,12 +107,12 @@
             "en": "Stations"
           },
           "title": {
-            "ro": "Stațiile pot mult mai multe acum",
-            "en": "Stations do a lot more now"
+            "ro": "Tot ce vine spre stația ta",
+            "en": "Everything heading to your stop"
           },
           "body": {
-            "ro": "Vezi fiecare autobuz care vine spre stația ta, pe hartă și în listă. Apasă pe unul ca să‑i vezi linia, apoi te întorci la stație.",
-            "en": "See every bus on its way to your station, on the map and in the list. Tap one to see its line, then come back to the station."
+            "ro": "Fiecare autobuz care se îndreaptă spre stație apare pe hartă și în listă. Apasă pe unul ca să‑i vezi linia, apoi revii la stație.",
+            "en": "Every bus on its way to the station shows up on the map and in the list. Tap one to see its line, then come back to the station."
           },
           "action": "findStation"
         },
