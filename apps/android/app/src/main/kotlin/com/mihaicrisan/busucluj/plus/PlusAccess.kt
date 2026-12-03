@@ -16,14 +16,20 @@ import kotlinx.serialization.Serializable
 /** Busu+ facts the app and its widgets share (BUSU-16, BUSU-59). */
 object Plus {
     /**
-     * Everyone has Busu+ until this moment, 00:00 in Cluj. Compiled in
-     * and shown, never remote. Placeholder until the BUSU-16 review gate; iOS and
-     * the backend's `PLUS.giftEndsAt` hold the same date.
+     * Everyone has Busu+ through 8 March 2027: it ends at 9 March, 00:00 in Cluj.
+     * Compiled in and shown, never remote. iOS and the backend's `PLUS.giftEndsAt`
+     * hold the same moment.
      */
-    val SHIPPING_GIFT_ENDS_AT: Instant = LocalDate.of(2027, 3, 8).atStartOfDay(City.zone).toInstant()
+    val SHIPPING_GIFT_ENDS_AT: Instant = LocalDate.of(2027, 3, 9).atStartOfDay(City.zone).toInstant()
 
     /** Debug builds can move it from Settings → Developer. */
     val giftEndsAt: Instant get() = PlusDebug.giftEndsAt.value ?: SHIPPING_GIFT_ENDS_AT
+
+    /**
+     * The day a gift ending at [end] is last on, the one every gift date shows:
+     * a gift ending at 00:00 on 9 March reads "until 8 March".
+     */
+    fun giftLastDay(end: Instant): Instant = end.minusSeconds(1)
 
     /** The RevenueCat entitlement every product unlocks. */
     const val ENTITLEMENT = "plus"

@@ -188,7 +188,7 @@ private fun PaywallPage(store: PlusStore, model: PlusPaywallModel, onClose: () -
     val plans = rememberPagerState(
         initialPage = offers.indexOfFirst { it.plan == model.openingPlan }.coerceAtLeast(0),
     ) { offers.size }
-    val giftEndsAt = model.giftEndsAt(access)
+    val giftLastDay = model.giftLastDay(access)
     val scroll = rememberScrollState()
     var fold by remember { mutableStateOf(PlusFold()) }
     var heroHeight by remember { mutableFloatStateOf(0f) }
@@ -246,7 +246,7 @@ private fun PaywallPage(store: PlusStore, model: PlusPaywallModel, onClose: () -
                 onYearlyCardHeight = { yearlyCardHeight = it },
                 onContinue = { plan -> activity?.let { model.purchase(it, plan, access) } },
             )
-            SmallPrint(giftEndsAt, renews = offers.getOrNull(plans.currentPage)?.plan != PlusPlan.LIFETIME)
+            SmallPrint(giftLastDay, renews = offers.getOrNull(plans.currentPage)?.plan != PlusPlan.LIFETIME)
             Maker()
             Footer(
                 enabled = !model.isBusy,
@@ -255,7 +255,7 @@ private fun PaywallPage(store: PlusStore, model: PlusPaywallModel, onClose: () -
                 onRestore = model::restore,
             )
         }
-        TopBar(isScrolled, isCovered, giftEndsAt, model.isBusy, onClose)
+        TopBar(isScrolled, isCovered, giftLastDay, model.isBusy, onClose)
     }
 }
 
@@ -341,7 +341,7 @@ private fun Plans(
 }
 
 @Composable
-private fun SmallPrint(giftEndsAt: Instant?, renews: Boolean) {
+private fun SmallPrint(giftLastDay: Instant?, renews: Boolean) {
     val renewalAlpha by animateFloatAsState(if (renews) 1f else 0f, tween(DS.Motion.QuickMillis, easing = EaseOut), label = "renewal note")
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val strong = SpanStyle(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.ExtraBold)
@@ -357,7 +357,7 @@ private fun SmallPrint(giftEndsAt: Instant?, renews: Boolean) {
                 .graphicsLayer { alpha = renewalAlpha }
                 .then(if (renews) Modifier else Modifier.clearAndSetSemantics {}),
         )
-        if (giftEndsAt != null) {
+        if (giftLastDay != null) {
             Row(
                 modifier = Modifier
                     .padding(top = DS.Space.card)
@@ -369,7 +369,7 @@ private fun SmallPrint(giftEndsAt: Instant?, renews: Boolean) {
             ) {
                 Icon(PlusIcons.Gift, contentDescription = null, tint = PlusPalette.colors.accent, modifier = Modifier.size(20.dp))
                 Text(
-                    text = emphasized(stringResource(R.string.plus_gift_note, dayText(giftEndsAt)), strong),
+                    text = emphasized(stringResource(R.string.plus_gift_note, dayText(giftLastDay)), strong),
                     style = plusType(15, FontWeight.SemiBold),
                     color = secondary,
                 )
@@ -466,7 +466,7 @@ private fun FooterRow(
  * sits behind the status bar, and behind the whole bar while the art passes under it.
  */
 @Composable
-private fun TopBar(isScrolled: Boolean, isCovered: Boolean, giftEndsAt: Instant?, isBusy: Boolean, onClose: () -> Unit) {
+private fun TopBar(isScrolled: Boolean, isCovered: Boolean, giftLastDay: Instant?, isBusy: Boolean, onClose: () -> Unit) {
     val fade = DS.Motion.fade<Color>()
     val heroTint by animateFloatAsState(if (isScrolled) 1f else 0f, DS.Motion.fade(), label = "bar hero backdrop")
     val backdrop by animateFloatAsState(if (isCovered) 1f else 0f, DS.Motion.fade(), label = "bar backdrop")
@@ -493,10 +493,10 @@ private fun TopBar(isScrolled: Boolean, isCovered: Boolean, giftEndsAt: Instant?
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PlusLockup(ink)
-                if (giftEndsAt != null) {
+                if (giftLastDay != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(PlusIcons.Gift, contentDescription = null, tint = ink, modifier = Modifier.size(14.dp))
-                        Text(stringResource(R.string.plus_gift_chip, dayText(giftEndsAt, "dMMM")), style = plusType(13), color = ink)
+                        Text(stringResource(R.string.plus_gift_chip, dayText(giftLastDay, "dMMM")), style = plusType(13), color = ink)
                     }
                 }
             }

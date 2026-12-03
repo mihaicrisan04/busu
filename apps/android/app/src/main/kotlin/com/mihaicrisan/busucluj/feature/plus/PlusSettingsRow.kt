@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.SettingsIcons
+import com.mihaicrisan.busucluj.plus.Plus
 import com.mihaicrisan.busucluj.plus.PlusAccess
 import com.mihaicrisan.busucluj.plus.PlusOffer
 import com.mihaicrisan.busucluj.plus.PlusPlan
@@ -63,7 +64,7 @@ fun plusStatus(store: PlusStore): String {
     val access by store.access.collectAsStateWithLifecycle()
     val offers = rememberPlusOffers(store)
     return when (val now = access) {
-        is PlusAccess.Gift -> stringResource(R.string.settings_plus_gift_status, dayText(now.until))
+        is PlusAccess.Gift -> stringResource(R.string.settings_plus_gift_status, dayText(Plus.giftLastDay(now.until)))
         PlusAccess.Free -> PlusOffer.cheapestMonth(offers)?.let { stringResource(R.string.plus_status_from, it) }
             ?: stringResource(R.string.plus_status_features)
         PlusAccess.Lifetime -> stringResource(R.string.plus_plan_lifetime)

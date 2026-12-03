@@ -137,7 +137,7 @@ struct SettingsView: View {
 
     private var plusStatus: LocalizedStringKey {
         switch PlusStore.shared.access {
-        case let .gift(until): "Already on, free until \(Plus.day(until))"
+        case let .gift(until): "Already on, free until \(Plus.day(Plus.giftLastDay(endingAt: until)))"
         case .free: PlusOffer.cheapestMonth.map { "From \($0) a month" } ?? "Widgets, the Lock Screen and icons"
         case .lifetime, .subscribed(plan: .lifetime, _, _, _): "Lifetime"
         case .subscribed(_, _, _, inGrace: true): "Payment didn’t go through"

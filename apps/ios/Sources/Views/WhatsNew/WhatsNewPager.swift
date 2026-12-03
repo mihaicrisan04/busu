@@ -143,14 +143,15 @@ struct WhatsNewItemText: View {
     }
 }
 
-/// "Free until 8 March", with the gift's real end in the reader's language.
+/// "Free until 8 March", with the gift's real last day in the reader's language.
 struct WhatsNewChipBadge: View {
     let chip: WhatsNewChip
 
     var body: some View {
+        let lastDay = Plus.giftLastDay(endingAt: Plus.giftEndsAt)
         switch chip {
-        case .gift: PlusGiftChip(until: Plus.giftEndsAt)
-        case .inPlus: PlusGiftChip(Text("In Busu+, free until \(Plus.day(Plus.giftEndsAt))"))
+        case .gift: PlusGiftChip(lastDay: lastDay)
+        case .inPlus: PlusGiftChip(Text("In Busu+, free until \(Plus.day(lastDay))"))
         }
     }
 }

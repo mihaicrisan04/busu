@@ -67,10 +67,17 @@ class PlusAccessTest {
     }
 
     @Test
-    fun `the shipping gift ends at midnight in Cluj on a Monday`() {
+    fun `the shipping gift ends at midnight in Cluj on a Tuesday`() {
         val local = Plus.SHIPPING_GIFT_ENDS_AT.atZone(ZoneId.of("Europe/Bucharest"))
         assertEquals(0, local.hour)
         assertEquals(0, local.minute)
-        assertEquals(DayOfWeek.MONDAY, local.dayOfWeek)
+        assertEquals(DayOfWeek.TUESDAY, local.dayOfWeek)
+    }
+
+    @Test
+    fun `the shipping gift lasts through 8 March in Cluj`() {
+        val shipped = { at: String -> PlusAccess.of(null, Instant.parse(at), Plus.SHIPPING_GIFT_ENDS_AT) }
+        assertEquals(PlusAccess.Gift(Plus.SHIPPING_GIFT_ENDS_AT), shipped("2027-03-08T23:59:00+02:00"))
+        assertEquals(PlusAccess.Free, shipped("2027-03-09T00:00:00+02:00"))
     }
 }

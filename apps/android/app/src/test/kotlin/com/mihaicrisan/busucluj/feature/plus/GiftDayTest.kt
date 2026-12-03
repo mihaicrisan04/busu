@@ -9,7 +9,8 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * The gift ends at 00:00 on 8 March in Cluj, 7 March 22:00 UTC: every phone reads 8 March.
+ * The gift ends at 00:00 on 9 March in Cluj, 8 March 22:00 UTC, so its last day is 8 March:
+ * every phone reads 8 March.
  * The word order comes from a stand-in for Android's pattern lookup, so these cover the
  * zone and the month names, not the order.
  */
@@ -23,7 +24,7 @@ class GiftDayTest {
     }
 
     private fun day(locale: Locale, skeleton: String = "dMMMM") =
-        formatDay(Plus.SHIPPING_GIFT_ENDS_AT, locale, skeleton, ::pattern)
+        formatDay(Plus.giftLastDay(Plus.SHIPPING_GIFT_ENDS_AT), locale, skeleton, ::pattern)
 
     @Before
     fun phoneInUtc() = TimeZone.setDefault(TimeZone.getTimeZone("UTC"))

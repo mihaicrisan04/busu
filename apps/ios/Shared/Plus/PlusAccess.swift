@@ -2,10 +2,10 @@ import Foundation
 
 /// Busu+ facts the app and its widgets share (BUSU-16, BUSU-57).
 enum Plus {
-    /// Everyone has Busu+ until 8 March 2027, 00:00 Europe/Bucharest. Compiled
-    /// in and shown, never remote (guideline 2.5.19).
+    /// Everyone has Busu+ through 8 March 2027: it ends at 9 March, 00:00
+    /// Europe/Bucharest. Compiled in and shown, never remote (guideline 2.5.19).
     static let shippingGiftEndsAt: Date = {
-        var components = DateComponents(year: 2027, month: 3, day: 8)
+        var components = DateComponents(year: 2027, month: 3, day: 9)
         components.timeZone = City.timeZone
         return Calendar(identifier: .gregorian).date(from: components)!
     }()
@@ -16,6 +16,12 @@ enum Plus {
         #else
             shippingGiftEndsAt
         #endif
+    }
+
+    /// The day a gift ending at `end` is last on, the one every gift date shows:
+    /// a gift ending at 00:00 on 9 March reads "until 8 March".
+    static func giftLastDay(endingAt end: Date) -> Date {
+        end.addingTimeInterval(-1)
     }
 
     /// The RevenueCat entitlement every product unlocks.

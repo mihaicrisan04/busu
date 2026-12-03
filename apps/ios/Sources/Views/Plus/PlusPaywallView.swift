@@ -117,7 +117,7 @@ struct PlusPaywallView: View {
         .background(Color(.systemGroupedBackground))
         .overlay(alignment: .top) {
             PlusTopBar(
-                isCovered: isCovered, giftEndsAt: model.giftEndsAt, isPurchasing: model.isPurchasing, onClose: close
+                isCovered: isCovered, giftLastDay: model.giftLastDay, isPurchasing: model.isPurchasing, onClose: close
             )
         }
     }
@@ -203,13 +203,13 @@ struct PlusPaywallView: View {
                 .padding(.horizontal, 32)
                 .visible(planInView != .lifetime)
                 .animation(.easeOut(duration: 0.2), value: planInView)
-            if let giftEndsAt = model.giftEndsAt {
+            if let giftLastDay = model.giftLastDay {
                 HStack(alignment: .firstTextBaseline, spacing: DS.Space.s) {
                     Image(systemName: "gift.fill")
                         .foregroundStyle(PlusPalette.accent)
                         .accessibilityHidden(true)
                     Text(emphasized(
-                        "Busu+ is yours free until **\(giftEndsAt.formatted(PlusDayFormat(locale: locale)))**. Subscribe now and billing starts today.",
+                        "Busu+ is yours free until **\(giftLastDay.formatted(PlusDayFormat(locale: locale)))**. Subscribe now and billing starts today.",
                         bold: .subheadline.weight(.heavy)
                     ))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -381,7 +381,7 @@ private struct GiftChipLabelStyle: LabelStyle {
 /// the page scrolling under them.
 private struct PlusTopBar: View {
     let isCovered: Bool
-    let giftEndsAt: Date?
+    let giftLastDay: Date?
     let isPurchasing: Bool
     let onClose: () -> Void
     @Environment(\.colorScheme) private var colorScheme
@@ -404,9 +404,9 @@ private struct PlusTopBar: View {
     private var lockup: some View {
         HStack(spacing: DS.Space.s) {
             PlusLockup()
-            if let giftEndsAt = giftEndsAt {
+            if let giftLastDay {
                 Label {
-                    Text("free until \(Plus.day(giftEndsAt, month: .abbreviated))")
+                    Text("free until \(Plus.day(giftLastDay, month: .abbreviated))")
                 } icon: {
                     Image(systemName: "gift.fill")
                 }

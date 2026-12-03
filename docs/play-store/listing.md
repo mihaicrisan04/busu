@@ -26,7 +26,7 @@ Default language **Romanian – ro-RO**, plus the translation **English (United 
 | `plus`, base plan `monthly` | subscription | 9.99 RON/month |
 | `lifetime` | one-time product | 249.99 RON |
 
-Grace period and account hold on. Everyone has Busu+ free until 2027-03-08 (`Plus.SHIPPING_GIFT_ENDS_AT`).
+Grace period and account hold on. Everyone has Busu+ free through 2027-03-08: it ends 2027-03-09, 00:00 Cluj (`Plus.SHIPPING_GIFT_ENDS_AT`), and the apps show 8 March.
 
 ## Store settings
 
@@ -139,7 +139,7 @@ Skip the 7- and 10-inch tablet, Chromebook and Android XR slots: the app is phon
 
 ### App access
 
-- **All functionality is available without any access restrictions.** No login, no location needed (the map opens on Cluj-Napoca). From 1.3 the Busu+ features (widgets, the live lock screen notification, app icons) are in-app purchases, not a login, and everything is unlocked for everyone until 2027-03-08.
+- **All functionality is available without any access restrictions.** No login, no location needed (the map opens on Cluj-Napoca). From 1.3 the Busu+ features (widgets, the live lock screen notification, app icons) are in-app purchases, not a login, and everything is unlocked for everyone through 2027-03-08.
 
 ### Ads
 

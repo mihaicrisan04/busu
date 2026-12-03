@@ -194,10 +194,10 @@ private fun ItemText(page: WhatsNewPage, language: String, modifier: Modifier = 
     }
 }
 
-/** "Free until 8 March", with the gift's real end in the reader's language: the gift chip every surface draws. */
+/** "Free until 8 March", with the gift's real last day in the reader's language: the gift chip every surface draws. */
 @Composable
 private fun WhatsNewChipBadge(chip: WhatsNewChip) {
-    val day = dayText(Plus.giftEndsAt)
+    val day = dayText(Plus.giftLastDay(Plus.giftEndsAt))
     val text = when (chip) {
         WhatsNewChip.GIFT -> stringResource(R.string.plus_status_gift, day)
         WhatsNewChip.IN_PLUS -> stringResource(R.string.whats_new_chip_in_plus, day)

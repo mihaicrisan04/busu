@@ -3,8 +3,8 @@ import SwiftUI
 /// The gift's header, the same on the onboarding page and Settings → Busu+:
 /// the "Free until" chip, "Busu+ is already on", then the caller's message.
 struct PlusGiftIntro: View {
-    /// `Plus.giftEndsAt`: the chip's date.
-    let until: Date
+    /// The gift's last day (`Plus.giftLastDay`): the chip's date.
+    let lastDay: Date
     /// The text under the title: the onboarding subtitle or the Settings details body.
     let message: Text
     /// False holds the three back; turning it true brings them in one after
@@ -14,7 +14,7 @@ struct PlusGiftIntro: View {
 
     var body: some View {
         VStack(spacing: DS.Space.s) {
-            PlusGiftChip(until: until)
+            PlusGiftChip(lastDay: lastDay)
                 .padding(.bottom, DS.Space.s)
                 .reveal(isRevealed, delay: revealDelay)
             Text("Busu+ is already on")
@@ -35,8 +35,8 @@ struct PlusGiftIntro: View {
 struct PlusGiftChip: View {
     let text: Text
 
-    init(until: Date) {
-        text = Text("Free until \(Plus.day(until))")
+    init(lastDay: Date) {
+        text = Text("Free until \(Plus.day(lastDay))")
     }
 
     init(_ text: Text) {

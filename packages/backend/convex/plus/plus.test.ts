@@ -329,6 +329,16 @@ describe("accessFrom", () => {
     });
   });
 
+  test("the gift lasts through 8 March in Cluj and ends at 9 March 00:00", () => {
+    expect(PLUS.giftEndsAt).toBe(Date.parse("2027-03-08T22:00:00Z"));
+    expect(accessFrom(null, Date.parse("2027-03-08T23:59:59+02:00")).kind).toBe(
+      "gift",
+    );
+    expect(accessFrom(null, Date.parse("2027-03-09T00:00:00+02:00")).kind).toBe(
+      "free",
+    );
+  });
+
   test("a purchase shows through the gift and lasts until it expires", () => {
     expect(accessFrom(yearly, T0 - 100 * DAY)).toMatchObject({
       kind: "yearly",

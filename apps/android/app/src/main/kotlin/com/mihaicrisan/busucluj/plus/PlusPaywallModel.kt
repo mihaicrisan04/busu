@@ -57,8 +57,8 @@ class PlusPaywallModel(
 
     val secondsShown: Int get() = Duration.between(shownAt, Instant.now()).seconds.toInt()
 
-    /** The launch gift's end while it's on, for the chip and the line under the plans. */
-    fun giftEndsAt(access: PlusAccess): Instant? = giftEnd(access)
+    /** The launch gift's last day while it's on, for the chip and the line under the plans. */
+    fun giftLastDay(access: PlusAccess): Instant? = giftEnd(access)?.let(Plus::giftLastDay)
 
     fun selected(plan: PlusPlan) {
         Telemetry.track(AnalyticsEvent.PlanSelected(plan))

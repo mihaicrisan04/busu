@@ -20,11 +20,11 @@ import java.time.Instant
 
 /**
  * "Free until 8 March", "Busu+ is already on" and [message] under it, centred.
- * The chip's date is [until] in Cluj's time. Entrance plays once when [shown] turns true.
+ * The chip's date is [lastDay], the gift's last day, in Cluj's time. Entrance plays once when [shown] turns true.
  */
 @Composable
 fun PlusGiftIntro(
-    until: Instant,
+    lastDay: Instant,
     message: String,
     modifier: Modifier = Modifier,
     shown: Boolean = true,
@@ -36,7 +36,7 @@ fun PlusGiftIntro(
         verticalArrangement = Arrangement.spacedBy(DS.Space.m),
     ) {
         PlusBadge(
-            stringResource(R.string.plus_status_gift, dayText(until)),
+            stringResource(R.string.plus_status_gift, dayText(lastDay)),
             modifier = Modifier.reveal(shown, delayMillis = 0),
             icon = PlusIcons.Gift,
             large = true,

@@ -321,7 +321,7 @@ private fun SettingsContent(
 
             SettingsPage.Gift -> PlusGiftPage(
                 // the gift's own end for the moment before the pop
-                until = (plusAccess as? PlusAccess.Gift)?.until ?: Plus.giftEndsAt,
+                lastDay = Plus.giftLastDay((plusAccess as? PlusAccess.Gift)?.until ?: Plus.giftEndsAt),
                 onSeePlans = onOpenPlus,
                 onBack = { page = SettingsPage.Root },
             )
