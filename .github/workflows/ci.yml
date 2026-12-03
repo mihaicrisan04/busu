@@ -2,8 +2,9 @@ name: CI
 
 # Checks every PR runs before it merges, path-filtered so a change only pays for what it touched.
 # Everything runs on GitHub-hosted runners through the same mise tasks as local work: JS, strings and Android
-# on Linux (inside the free allowance), iOS on the xcode-27 image (billed per minute, so it only runs when
-# apps/ios changes). `ci` is the one required check.
+# on Linux (inside the free allowance), iOS on the xcode-27 image (billed per minute at 10x, so it only runs when
+# apps/ios changes, and not again on the push to main: the PR already ran it, and ios-testflight.yml archives main).
+# `ci` is the one required check.
 on:
   pull_request:
   push:
@@ -130,7 +131,7 @@ jobs:
   ios:
     name: iOS build and unit tests
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    if: needs.changes.outputs.ios == 'true' && github.ref != 'refs/heads/main'
     runs-on: xcode-27 # same Xcode as local; macos-latest still ships Xcode 26
     timeout-minutes: 30
     env:
