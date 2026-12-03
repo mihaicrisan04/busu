@@ -15,7 +15,7 @@ struct SettingsView: View {
     @AppStorage("appearance") private var appearance: AppAppearance = .system
     @AppStorage("pref.showBuyTickets") private var showBuyTickets = true
     @AppStorage(StationArrivalsSheet.opensOnLockScreenKey) private var opensStationsOnLockScreen = true
-    @AppStorage(StationArrivalsSheet.showsLinesOnMapKey) private var showsStationLinesOnMap = false
+    @AppStorage(StationArrivalsSheet.showsLinesOnMapKey) private var showsStationLinesOnMap = true
     @AppStorage(NotificationService.enabledKey) private var fridayReminder = false
     @AppStorage(Telemetry.enabledKey) private var shareUsageData = true
     @State private var closeFeedback = false
