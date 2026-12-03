@@ -194,17 +194,6 @@
                 }
                 .pickerStyle(.menu)
                 .settingsRow()
-                Picker(selection: $overrides.timetableStyle) {
-                    Text(verbatim: "Wheels only (new)").tag(TimetableStyle.wheels)
-                    Text(verbatim: "Wheels + table (classic)").tag(TimetableStyle.classic)
-                } label: {
-                    SettingsRowLabel(
-                        icon: "tablecells", title: "Timetable style",
-                        subtitle: "How a line’s page shows its timetable."
-                    )
-                }
-                .pickerStyle(.menu)
-                .settingsRow()
                 SettingsToggle(
                     isOn: $overrides.showsHourRail, icon: "slider.horizontal.3", title: "Hour rail",
                     subtitle: "The sliding day under the timetable’s drums, with its Now chip."

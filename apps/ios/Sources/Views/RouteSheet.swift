@@ -1,14 +1,6 @@
 import CoreLocation
 import SwiftUI
 
-/// Live scroll position of the route sheet, published per frame. A reference
-/// object on purpose: only the timetable's sticky header observes it, so
-/// scrolling never invalidates the rest of the sheet.
-final class ScrollMetrics: ObservableObject {
-    /// Visible top edge (below the nav bar) in scroll-content coordinates.
-    @Published var top: CGFloat = 0
-}
-
 /// How far the route sheet has risen off its peek detent, as the bottom
 /// fade's 0…1 progress. Observable on purpose: only the fade reads it, so a
 /// drag doesn't re-render the sheet. `isCompact` flips once, when the sheet is
@@ -111,9 +103,6 @@ struct RouteSheet: View {
     @State private var headerHeight: CGFloat = 0
     @State private var ticketsHeight: CGFloat = 0
     @State private var bottomInset: CGFloat = 0
-    /// Plain @State (not @StateObject) on purpose: only the sticky header
-    /// observes it, so per-frame scroll updates don't re-render the sheet.
-    @State private var scrollMetrics = ScrollMetrics()
 
     init(
         selection: RouteSelection,
@@ -213,15 +202,6 @@ struct RouteSheet: View {
             }
             .padding(.top, DS.Space.s)
             .padding(.bottom, Self.bottomFade + DS.Space.s)
-            .coordinateSpace(name: Self.contentSpace)
-        }
-        // live scroll position for the sticky timetable header: the visible
-        // top edge (below the nav bar) in content coordinates, straight from
-        // the scroll view — geometry-reader pin math went stale on rebuilds
-        .onScrollGeometryChange(for: CGFloat.self) { geo in
-            geo.contentOffset.y + geo.contentInsets.top
-        } action: { _, top in
-            scrollMetrics.top = top
         }
         // the header's hairline — a Bool so this only fires on the flip
         .onScrollGeometryChange(for: Bool.self) { geo in
@@ -235,10 +215,6 @@ struct RouteSheet: View {
             rise: rise, height: Self.bottomFade, overhang: bottomInset, liftsAtPeek: showBuyTickets
         ))
     }
-
-    /// Coordinate space of the scroll *content* — positions measured in it are
-    /// unaffected by scrolling, so they can't drift.
-    static let contentSpace = "routeContent"
 
     /// Tickets lead, then the timetable; the stops rail always sits last — riders
     /// reach for a ticket and a glance at the schedule, not the stop list.
@@ -485,7 +461,7 @@ struct RouteSheet: View {
         // a line whose timetable has a single column gets a single wheel; both
         // are assumed until it loads, so the wheels don't rearrange after
         let timed = dirs.filter { dir in
-            schedule.contains { !$0.departures(directionId: dir, fallingBack: false).isEmpty }
+            schedule.contains { !$0.departures(directionId: dir).isEmpty }
         }
         // before the stops load, a direction leaves from where the other one ends
         return (timed.isEmpty ? dirs : timed).map { dir in
@@ -508,7 +484,6 @@ struct RouteSheet: View {
             color: selection.color,
             day: $timetableDay,
             anchors: $timetableAnchors,
-            scrollMetrics: scrollMetrics,
             isFavorite: isFavorite,
             onToggleFavorite: onToggleFavorite,
             onSelectDirection: { directionSelection.wrappedValue = $0 }

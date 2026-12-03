@@ -109,10 +109,6 @@ struct Departure: Identifiable, Hashable {
         serviceMinute
     }
 
-    var minute: Int {
-        serviceMinute % 60
-    }
-
     var text: String {
         Self.clock(serviceMinute)
     }
