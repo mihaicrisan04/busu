@@ -233,7 +233,7 @@ export const strings = {
         },
         {
           h: "Cadoul de lansare",
-          p: "Toată lumea are Busu+ gratuit până pe 8 martie 2027, la 00:00, ora României, în afară de iconița aurie, care vine doar cu planul pe viață. Cadoul pornește singur, fără card, și nu se transformă în abonament. După această dată, funcțiile Busu+ se opresc pentru cine nu l-a cumpărat, iar partea gratuită rămâne la fel. Dacă te abonezi în timpul cadoului, plata începe din ziua în care te abonezi.",
+          p: "Toată lumea are Busu+ gratuit până pe 8 martie 2027 inclusiv, adică până pe 9 martie la 00:00, ora României, în afară de iconița aurie, care vine doar cu planul pe viață. Cadoul pornește singur, fără card, și nu se transformă în abonament. După această dată, funcțiile Busu+ se opresc pentru cine nu l-a cumpărat, iar partea gratuită rămâne la fel. Dacă te abonezi în timpul cadoului, plata începe din ziua în care te abonezi.",
         },
         {
           h: "Rambursări și dreptul de retragere",
@@ -311,7 +311,7 @@ export const strings = {
         },
         {
           h: "Ce e cadoul de lansare?",
-          p: "Până pe 8 martie 2027, toată lumea are Busu+ gratuit, în afară de iconița aurie. N-ai nimic de făcut și nu ți se cere niciun card. După aceea, dacă nu ți-ai luat Busu+, aplicația merge mai departe gratuit, iar widgeturile îți arată că fac parte din Busu+.",
+          p: "Până pe 8 martie 2027 inclusiv, toată lumea are Busu+ gratuit, în afară de iconița aurie. N-ai nimic de făcut și nu ți se cere niciun card. După aceea, dacă nu ți-ai luat Busu+, aplicația merge mai departe gratuit, iar widgeturile îți arată că fac parte din Busu+.",
         },
         {
           h: "Cât costă Busu+?",
@@ -632,7 +632,7 @@ export const strings = {
         },
         {
           h: "The launch gift",
-          p: "Everyone has Busu+ free until March 8, 2027, at 00:00 Romanian time, except the gold icon, which only comes with Lifetime. The gift starts on its own, with no card, and never turns into a subscription. After that date, Busu+ features stop for anyone who hasn't bought it, and the free part stays the same. If you subscribe during the gift, billing starts the day you subscribe.",
+          p: "Everyone has Busu+ free through March 8, 2027, until 00:00 Romanian time on March 9, except the gold icon, which only comes with Lifetime. The gift starts on its own, with no card, and never turns into a subscription. After that date, Busu+ features stop for anyone who hasn't bought it, and the free part stays the same. If you subscribe during the gift, billing starts the day you subscribe.",
         },
         {
           h: "Refunds and the right of withdrawal",
@@ -710,7 +710,7 @@ export const strings = {
         },
         {
           h: "What's the launch gift?",
-          p: "Until March 8, 2027, everyone has Busu+ for free, except the gold icon. There's nothing to do and no card to add. After that, if you don't have Busu+, the app keeps working for free and the widgets show that they're part of Busu+.",
+          p: "Through March 8, 2027, everyone has Busu+ for free, except the gold icon. There's nothing to do and no card to add. After that, if you don't have Busu+, the app keeps working for free and the widgets show that they're part of Busu+.",
         },
         {
           h: "How much is Busu+?",
