@@ -132,6 +132,10 @@ run = "bun scripts/release.ts submit"
 description = "Build the signed AAB of this checkout and release it on Play internal testing, with the notes from releases/<version>.yml"
 run = "bun scripts/play-upload.ts"
 
+[tasks."release:play-promote"]
+description = "Validate promoting the Play internal build of tag v<x.y.z> to production with its notes (--rollout <fraction> for a staged rollout); --confirm sends it"
+run = "bun scripts/play-promote.ts"
+
 [tasks."release:notes"]
 description = "Print a version's notes for one surface from releases/<version>.yml: <version> <appstore|play|testflight> <ro|en>, or <version> github"
 run = "bun scripts/release-notes.ts"
