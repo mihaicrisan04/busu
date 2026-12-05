@@ -203,7 +203,9 @@ struct WhatsNewTests {
 struct WhatsNewAccessibilityTests {
     @Test func graphicsAreNeverInTheAccessibilityTree() async throws {
         let content = try #require(WhatsNewStore.shared.latest)
-        let labels = try await AccessibilityTree.labels(of: WhatsNewSheet(content: content))
+        let labels = try await AccessibilityTree.labels(of: WhatsNewSheet(content: content)) { labels in
+            labels.contains { $0.contains("Busu+") }
+        }
         #expect(labels.contains { $0.contains("Busu+") }, "\(labels)")
         // the station widget sample (item 1) and A. Vlaicu's sheet (item 3)
         #expect(labels.filter { $0.contains("Unirii") || $0.contains("Vlaicu") }.isEmpty, "\(labels)")
@@ -214,8 +216,9 @@ struct WhatsNewAccessibilityTests {
 
 @MainActor
 enum AccessibilityTree {
-    /// Every element's label, in order, as hosted in a phone-sized window.
-    static func labels(of view: some View) async throws -> [String] {
+    /// Every element's label, in order, as hosted in a phone-sized window,
+    /// once `isReady` holds or 10 seconds have passed: a slow runner builds the tree late.
+    static func labels(of view: some View, isReady: ([String]) -> Bool) async throws -> [String] {
         enableAccessibility()
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
@@ -223,10 +226,15 @@ enum AccessibilityTree {
         window.rootViewController = UIHostingController(rootView: view)
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        try await Task.sleep(for: .seconds(1))
-        var labels: [String] = []
-        walk(window, into: &labels)
-        return labels
+        let deadline = ContinuousClock.now + .seconds(10)
+        while true {
+            try await Task.sleep(for: .milliseconds(200))
+            var labels: [String] = []
+            walk(window, into: &labels)
+            if isReady(labels) || ContinuousClock.now >= deadline {
+                return labels
+            }
+        }
     }
 
     /// SwiftUI builds its accessibility tree only while an assistive
