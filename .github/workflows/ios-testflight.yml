@@ -3,10 +3,10 @@ name: iOS TestFlight
 # A TestFlight build of main every Monday (only when apps/ios, releases/ or mise.toml changed), on demand
 # (`gh workflow run ios-testflight.yml --ref main`, the release skill's QA build), and of every vX.Y.Z tag.
 # A tag on a commit that was already uploaded reuses that build, so the release ships what was tested.
-# Runs on GitHub's xcode-27 image. The Apple Distribution identity, its Xcode-managed App Store profile, the
-# App Store Connect key and the Sentry token are secrets of the `testflight` environment (main and v* tags
-# only); setup is in BUSU-51. The profile is needed because the API key can't use cloud signing, and Apple's
-# API doesn't serve Xcode-managed profiles.
+# Runs on GitHub's xcode-27 image. The Apple Distribution identity, the Xcode-managed App Store profiles of
+# the app and the widgets extension, the App Store Connect key and the Sentry token are secrets of the
+# `testflight` environment (main and v* tags only); setup is in BUSU-51 and BUSU-150. The profiles are needed
+# because the API key can't use cloud signing, and Apple's API doesn't serve Xcode-managed profiles.
 on:
   schedule:
     - cron: "0 1 * * 1" # Mondays, 03:00 or 04:00 in Cluj
@@ -62,12 +62,13 @@ jobs:
         with:
           fetch-depth: 0 # build number = commit count, notes = commits since the last tag
       - uses: jdx/mise-action@v5
-      - name: Install the signing identity, App Store profile and App Store Connect key
+      - name: Install the signing identity, App Store profiles and App Store Connect key
         env:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           DISTRIBUTION_P12: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
           DISTRIBUTION_P12_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD }}
           APP_STORE_PROFILE: ${{ secrets.APP_STORE_PROFILE }}
+          APP_STORE_WIDGETS_PROFILE: ${{ secrets.APP_STORE_WIDGETS_PROFILE }}
         run: |
           key=$(mise env --json | jq -r .ASC_KEY_PATH)
           mkdir -p "$(dirname "$key")"
@@ -88,7 +89,9 @@ jobs:
 
           profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
           mkdir -p "$profiles"
-          echo "$APP_STORE_PROFILE" | base64 --decode > "$RUNNER_TEMP/app-store.mobileprovision"
-          uuid=$(security cms -D -i "$RUNNER_TEMP/app-store.mobileprovision" | plutil -extract UUID raw -)
-          mv "$RUNNER_TEMP/app-store.mobileprovision" "$profiles/$uuid.mobileprovision"
+          for profile in "$APP_STORE_PROFILE" "$APP_STORE_WIDGETS_PROFILE"; do
+            echo "$profile" | base64 --decode > "$RUNNER_TEMP/app-store.mobileprovision"
+            uuid=$(security cms -D -i "$RUNNER_TEMP/app-store.mobileprovision" | plutil -extract UUID raw -)
+            mv "$RUNNER_TEMP/app-store.mobileprovision" "$profiles/$uuid.mobileprovision"
+          done
       - run: mise run release:upload
