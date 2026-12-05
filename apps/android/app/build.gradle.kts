@@ -48,7 +48,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = commitCount
-        versionName = "1.3.0"
+        versionName = "1.4.0"
 
         buildConfigField("String", "MAPBOX_ACCESS_TOKEN", "\"$mapboxToken\"")
         // public, write-only client keys, shared by debug and release (tagged by ENVIRONMENT)
