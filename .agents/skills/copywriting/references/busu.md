@@ -48,10 +48,13 @@ The paid tier. Don't mention it on a public surface before 1.3.0 is out.
 - **The line** (Settings, What's New, store listings, landing; anywhere Busu+ is introduced without a picture):
   - RO: "Vezi în câte minute vine autobuzul, fără să deschizi Busu."
   - EN: "See how many minutes until your bus, without opening Busu."
-- **What it is:** Home Screen widgets, the Lock Screen (widgets and following a bus to your stop), app icons. Check the release's `highlights` for what has shipped.
-- **Stays free:** the live map, timetables, arrivals, favorites. Say so wherever Busu+ is sold, and never write as if the free app lost something.
+- **What it is:** Home Screen widgets (a station's next buses, a line's timetable) on both apps; on the Lock Screen, widgets and Live Activities (Dynamic Island too) on iPhone and a live notification on Android; alternate app icons, the gold one only with Lifetime. Check the release's `highlights` for what has shipped.
+- **Stays free:** the live map, timetables, arrivals, favorites ("rămân gratuite pentru totdeauna", as the paywall says). Say so wherever Busu+ is sold, and never write as if the free app lost something.
+- **Plans:** Lunar, Anual, Pe viață / Monthly, Yearly, Lifetime. The Lifetime card also lists "Și tot ce mai adaug" and "O cafea în Cluj, fac eu cinste"; the coffee is a thank-you, never described as part of what's sold.
+- **Launch gift:** everyone has Busu+ free through 8 March 2027 (it ends 9 March 00:00 Bucharest), the gold icon excepted ("cadou până pe 8 martie 2027"). Copy names 8 March, the last day, never 9 March. No card, nothing to cancel.
+- **Buying:** through the App Store or Google Play only, checked by RevenueCat. No accounts: restore through the store, nothing carries between iOS and Android, deleting the app doesn't cancel a subscription, refunds go through Apple or Google.
 - **Why it costs money:** one person, no ads, real servers. "Busu+ ține serverele pornite" is the closing argument, never the headline.
-- **Prices** always come from the store on screen; in prose, "de la 4,17 lei pe lună" only while that is what the yearly plan works out to.
+- **Prices** always come from the store on screen; in prose, "de la 4,17 lei pe lună" only while that is what the yearly plan works out to. The help page and terms name the launch prices (9,99 lei/lună, 49,99 lei/an, 249,99 lei pe viață) as "la lansare" and say the store's price wins.
 - **Avoid:** "știi când să pleci" and anything that implies exact times (see Claims to avoid); "premium", "pro", "upgrade".
 
 ## Claims to avoid
@@ -59,7 +62,8 @@ The paid tier. Don't mention it on a public surface before 1.3.0 is out.
 - **Exact arrivals.** Vehicle positions are real; arrival times are estimates (the app says "Orele de sosire sunt estimative"). "Vezi unde e autobuzul" is safe, "știi exact când vine" is not.
 - **Affiliation.** Busu is independent and not affiliated with CTP Cluj-Napoca. Never imply it's official.
 - **Platforms or features that haven't shipped.** Copy describes the build users can install.
-- **Ticket sales.** Busu opens the official SMS and 24pay channels; nothing is paid in the app.
+- **Ticket sales.** Busu opens the official SMS and 24pay channels; Busu+ is the only thing paid in the app.
+- **"Busu e gratuită" without scope** once Busu+ ships. On surfaces that also mention Busu+, say what stays free.
 - **Superlatives** ("cea mai bună", "cea mai precisă") with nothing to back them.
 
 ## Glossary
@@ -83,4 +87,14 @@ One word per thing, in every surface.
 | reminder | reminder | never "memento" |
 | live | live | |
 | Setări → Trimite feedback | Settings → Send feedback | menu paths with "→" |
+| Busu+ | Busu+ | "Busu Plus" only where "+" breaks (URLs, voice) |
+| cadou până pe 8 martie 2027 | free until March 8, 2027 | the launch gift |
+| widget, widgeturi | widget, widgets | |
+| ecranul principal | Home Screen (iOS), home screen (Android) | |
+| ecranul de blocare | Lock Screen (iOS), lock screen (Android) | not "ecranul blocat" |
+| Live Activity, Live Activities | Live Activity | iPhone only, English in RO too (as iOS Settings shows it): "un Live Activity"; Android has a "notificare live" / "live notification" |
+| iconiță, iconițe | app icon, icons | |
+| Restaurează achizițiile | Restore purchases | |
+| Gestionează abonamentul | Manage subscription | |
+| Lunar, Anual, Pe viață | Monthly, Yearly, Lifetime | plan names as the paywall shows them |
 | atingi | tap | "apeși" for buttons and the star |
