@@ -108,49 +108,11 @@ struct TimetableAnchorTests {
         return try JSONDecoder().decode([PlainSchedule].self, from: data)
     }
 
-    @Test func railSpansEveryDayAndBothDirections() throws {
+    @Test func indexesEveryDayAndBothDirections() throws {
         let index = try TimetableIndex(line25())
-        #expect(index.rail == RailRange(startHour: 5, endHour: 23))
         #expect(index.runs(on: .sunday))
         let saturdayOut = index.departures(on: .saturday, direction: 1, fallingBack: false)
         #expect(saturdayOut.map(\.text) == ["06:00", "09:52", "22:10"])
-    }
-
-    @Test func railSpansAtLeastSixHours() {
-        let short = RailRange(minutes: [minute("07:10"), minute("09:20")])
-        #expect(short.startHour == 7 && short.endHour == 13)
-        let late = RailRange(minutes: [minute("22:10"), minute("23:20")])
-        #expect(late.startHour == 18 && late.endHour == 24)
-    }
-
-    @Test func minuteAndXRoundTrip() {
-        let rail = RailRange(startHour: 5, endHour: 23)
-        let width: CGFloat = 408
-        #expect(rail.x(for: 5 * 60, width: width) == 0)
-        #expect(rail.x(for: 23 * 60, width: width) == width)
-        for minute in stride(from: 5 * 60, through: 23 * 60, by: 7) {
-            #expect(rail.minute(at: rail.x(for: minute, width: width), width: width) == minute)
-        }
-        #expect(rail.minute(at: -40, width: width) == 5 * 60)
-        #expect(rail.minute(at: 900, width: width) == 23 * 60)
-    }
-
-    @Test func labelsEveryThreeHoursInsideTheEnds() {
-        let rail = RailRange(startHour: 5, endHour: 23)
-        #expect(rail.labelHours(every: 3) == [6, 9, 12, 15, 18, 21])
-        #expect(rail.labelHours(every: 6) == [6, 12, 18])
-    }
-
-    @Test func oneHapticPerHourCrossed() {
-        #expect(TimetableAnchor.hourCrossings(from: minute("09:59"), to: minute("10:00")) == 1)
-        #expect(TimetableAnchor.hourCrossings(from: minute("10:00"), to: minute("10:59")) == 0)
-        #expect(TimetableAnchor.hourCrossings(from: minute("18:10"), to: minute("05:00")) == 13)
-    }
-
-    @Test func voiceOverStepsByWholeHours() {
-        #expect(TimetableAnchor.wholeHour(from: minute("18:15"), step: 1) == minute("19:00"))
-        #expect(TimetableAnchor.wholeHour(from: minute("18:15"), step: -1) == minute("18:00"))
-        #expect(TimetableAnchor.wholeHour(from: minute("18:00"), step: -1) == minute("17:00"))
     }
 
     // MARK: - Strip

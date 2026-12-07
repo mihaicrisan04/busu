@@ -3,6 +3,7 @@
 // shaped into one record per line. Only lines with a published timetable get a
 // page. Pure helpers are exported for tests; `loadLines` is the only I/O.
 
+import { foldText } from "./fold-text";
 import { SERVICE_DAYS, type ServiceDay, serviceMinutes } from "./service-day";
 
 export {
@@ -83,13 +84,6 @@ export function normalizeDepartures(raw: string[]): {
 
 export function lineSlug(shortName: string): string {
   return shortName.trim().toLowerCase();
-}
-
-export function foldText(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
 }
 
 // Tranzy and CTP mark metropolitan stops "M-Floresti Cetate Pl."; the prefix

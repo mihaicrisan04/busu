@@ -22,36 +22,14 @@ final class FavoritesManager: ObservableObject {
         WidgetTimetableSync.updateFavorites(favorites.map(\.shortName))
     }
 
-    func addFavorite(
-        routeId: Int,
-        shortName: String,
-        routeColor: String?,
-        routeType: Int,
-        shapeId: String? = nil
-    ) {
+    func addFavorite(routeId: Int, shortName: String, routeType: Int) {
         guard !isFavorite(routeId: routeId) else { return }
 
-        let favorite = FavoriteRoute(
-            routeId: routeId,
-            shortName: shortName,
-            routeColor: routeColor,
-            routeType: routeType,
-            shapeId: shapeId
-        )
+        let favorite = FavoriteRoute(routeId: routeId, shortName: shortName, routeType: routeType)
         context.insert(favorite)
         try? context.save()
         loadFavorites()
         Telemetry.track(.favoriteAdded(line: shortName))
-    }
-
-    func addFavorite(from route: Route, shapeId: String? = nil) {
-        addFavorite(
-            routeId: route.routeId,
-            shortName: route.shortName,
-            routeColor: route.routeColor,
-            routeType: route.routeType,
-            shapeId: shapeId
-        )
     }
 
     func removeFavorite(routeId: Int) {
@@ -68,31 +46,11 @@ final class FavoritesManager: ObservableObject {
         }
     }
 
-    func toggleFavorite(
-        routeId: Int,
-        shortName: String,
-        routeColor: String?,
-        routeType: Int,
-        shapeId: String? = nil
-    ) {
+    func toggleFavorite(routeId: Int, shortName: String, routeType: Int) {
         if isFavorite(routeId: routeId) {
             removeFavorite(routeId: routeId)
         } else {
-            addFavorite(
-                routeId: routeId,
-                shortName: shortName,
-                routeColor: routeColor,
-                routeType: routeType,
-                shapeId: shapeId
-            )
-        }
-    }
-
-    func toggleFavorite(from route: Route, shapeId: String? = nil) {
-        if isFavorite(routeId: route.routeId) {
-            removeFavorite(routeId: route.routeId)
-        } else {
-            addFavorite(from: route, shapeId: shapeId)
+            addFavorite(routeId: routeId, shortName: shortName, routeType: routeType)
         }
     }
 
@@ -108,9 +66,5 @@ final class FavoritesManager: ObservableObject {
 
     func isFavorite(routeId: Int) -> Bool {
         favorites.contains { $0.routeId == routeId }
-    }
-
-    func getFavorite(routeId: Int) -> FavoriteRoute? {
-        favorites.first { $0.routeId == routeId }
     }
 }

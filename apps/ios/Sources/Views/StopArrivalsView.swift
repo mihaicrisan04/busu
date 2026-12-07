@@ -7,7 +7,7 @@ import SwiftUI
 /// actual bus.
 struct StopArrivalsView: View {
     let stopId: Int
-    @ObservedObject var model: StopArrivalsModel
+    let model: StopArrivalsModel
     let onSelect: (StopArrival) -> Void
     /// Whether the list has scrolled under the pinned header (for its hairline).
     @Binding var scrolled: Bool
@@ -15,6 +15,7 @@ struct StopArrivalsView: View {
     let boardTitle: String
 
     @Environment(TransitDataRepository.self) private var repository
+    @Environment(\.stationArrivalsSource) private var source
     @EnvironmentObject private var favorites: FavoritesManager
     @State private var firstDeparture: Departure?
     /// Bumped by "Try again" to restart the subscription.
@@ -37,6 +38,7 @@ struct StopArrivalsView: View {
                     } else if lines.isEmpty {
                         empty
                     } else {
+                        let _: Void = RenderProbe.hit("StopArrivalsView.rows")
                         ForEach(lines) { line in
                             StationLineRow(line: line, onSelect: onSelect)
                                 .followable(arrival: line.arrival, stopId: stopId, stopName: repository.stopName(stopId))
@@ -59,12 +61,12 @@ struct StopArrivalsView: View {
         } action: { _, isScrolled in
             scrolled = isScrolled
         }
-        .task(id: "\(stopId)-\(attempt)") { await model.subscribe(stopId: stopId) }
+        .task(id: "\(stopId)-\(attempt)") { await model.subscribe(stopId: stopId, from: source) }
         .animation(Skeleton.crossfade, value: model.hasLoaded)
         .sidewaysBoard {
             // the cover takes this view off screen, and its subscription with it
             StationBoard(title: boardTitle, model: model, starred: favorites.favoriteIds)
-                .task(id: stopId) { await model.subscribe(stopId: stopId) }
+                .task(id: stopId) { await model.subscribe(stopId: stopId, from: source) }
         }
     }
 

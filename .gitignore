@@ -30,6 +30,7 @@ GoogleService-Info.plist
 # misc
 *.log
 *.tsbuildinfo
+__pycache__/
 
 # build output
 .astro/

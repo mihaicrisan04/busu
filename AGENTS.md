@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Busu Cluj — real-time public transport for Cluj-Napoca: live vehicles from the Tranzy API (GTFS), timetables scraped from ctpcj.ro. Native iOS (SwiftUI) and Android (Kotlin + Compose) apps on a self-hosted Convex backend, plus the busu-cluj.app landing site. Shipped: iOS on the App Store, Android on Google Play. No accounts (Clerk is deferred). The core app is free; Busu+ (widgets, the lock screen, app icons: yearly, monthly or lifetime through RevenueCat, BUSU-16) ships in 1.3.
+Busu Cluj — real-time public transport for Cluj-Napoca: live vehicles from the Tranzy API (GTFS), timetables scraped from ctpcj.ro. Native iOS (SwiftUI) and Android (Kotlin + Compose) apps on a self-hosted Convex backend, plus the busu-cluj.app landing site. Shipped: iOS on the App Store, Android on Google Play. No accounts (Clerk is deferred). The core app is free; Busu+ (widgets, the lock screen, app icons: yearly, monthly or lifetime through RevenueCat, BUSU-16) shipped in 1.3.
 
 ## Start here
 
@@ -17,11 +17,11 @@ Every area has its own `AGENTS.md` with its rules, commands and verify loop. **B
 | `infra` | Self-hosted Convex: prod on the vps (Dokploy), dev on mihais-box (tailnet only); deploy flow, restore; rules for `.github/workflows` too | `infra/AGENTS.md` |
 | `docs` | Canonical, tool-neutral docs: `design.md` (brand contract), `copy.md` (RO/EN voice), `media.md`, `app-status.md`, `app-store/`, `play-store/`, `compliance/` | — |
 | `releases` | One `x.y.z.yml` per version: the notes every store and the changelog read | `release` skill |
-| `scripts` | Repo-wide checks (`check-strings`, `check-permissions`, `check-listings`), the release CLI and the What's New feed (`whats-new`) | — |
-| `.claude/docs` | Agent reference: `transit-data-model.md`, `design-ios.md`, `stack-decisions.md`; `shipped/` is the frozen archive of plans from before Linear | — |
+| `scripts` | Repo-wide checks (`check-strings`, `check-permissions`, `check-listings`, `check-docs`, `check-constants`), the release CLI and the What's New feed (`whats-new`) | — |
+| `.claude/docs` | Agent reference: `transit-data-model.md`, `design-ios.md`, `stack-decisions.md`, `convex-db-bloat-investigation.md` (the 2026-10 Convex database incident) | — |
 | `.agents/skills` | Repo skills (Claude sees them through `.claude/skills` symlinks) | table below |
 
-Root config: `mise.toml` (tools + every task, `mise tasks` lists them), `t3.json` (T3 Code worktree setup), `plugbay.toml` (MCP servers for this repo: xcodebuild, convex, posthog, betterstack, sentry; linear, paper and pencil come from `~/dev/personal/plugbay.toml`, all on the personal account), `turbo.json`, `biome.json`.
+Root config: `mise.toml` (tools + every task, `mise tasks` lists them), `t3.json` (T3 Code worktree setup), `plugbay.toml` (MCP servers for this repo: xcodebuild, convex, posthog, betterstack, sentry, and busu-dev, the app's own MCP server on the dev backend; linear, paper and pencil come from `~/dev/personal/plugbay.toml`, all on the personal account), `turbo.json`, `biome.json`.
 
 ## Skills
 
@@ -40,7 +40,6 @@ Load the matching skill before the work (Claude: Skill tool; Codex: read `.agent
 | `busu-social-content` / `busu-social-design` | what to post / how posts look and render |
 | `busu-email` | writing or sending an email to users (Resend broadcasts) |
 | `copywriting` | writing or reviewing any user-facing copy, RO and EN: app strings, landing, store listings, release notes, posts |
-| `convex` (vendored) | writing Convex functions, schema or components |
 | `swiftui-expert-skill`, `mapkit` (vendored) | SwiftUI views and state, maps and location |
 
 ## Commands

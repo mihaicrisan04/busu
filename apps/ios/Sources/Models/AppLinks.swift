@@ -3,7 +3,7 @@ import Foundation
 /// Outbound links, in one place. All pages are live on busu-cluj.app, in the
 /// language the app runs in (Romanian at the root, English under /en).
 enum AppLinks {
-    private static let site = Bundle.main.preferredLocalizations.first == "ro"
+    private static let site = AppConfig.language == "ro"
         ? "https://busu-cluj.app"
         : "https://busu-cluj.app/en"
     static let help = "\(site)/help"

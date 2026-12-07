@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.notifications
 
+import com.mihaicrisan.busucluj.data.City
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
@@ -14,7 +15,7 @@ class FridayTriggerTests {
     private val format = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
     private fun date(text: String): Instant =
-        LocalDateTime.parse(text, format).atZone(FridayTrigger.zone).toInstant()
+        LocalDateTime.parse(text, format).atZone(City.zone).toInstant()
 
     private fun utc(text: String): Instant =
         LocalDateTime.parse(text, format).atZone(ZoneId.of("UTC")).toInstant()
@@ -88,7 +89,7 @@ class FridayTriggerTests {
         // Romania leaves EEST on 2026-10-25; the Friday after is still 07:30 local
         val next = FridayTrigger.nextFallback(date("2026-10-24 10:00"))
         assertEquals(date("2026-10-30 07:30"), next)
-        assertEquals("07:30", DateTimeFormatter.ofPattern("HH:mm").format(next.atZone(FridayTrigger.zone)))
+        assertEquals("07:30", DateTimeFormatter.ofPattern("HH:mm").format(next.atZone(City.zone)))
     }
 
     @Test
@@ -138,21 +139,15 @@ class FridayTriggerTests {
     }
 
     @Test
-    fun announceWindowFollowsServiceHoursInSummer() {
-        // EEST: service hours 03:00–20:00 UTC are 06:00–23:00 in Cluj
-        assertFalse(FridayTrigger.shouldAnnounce(date("2026-07-31 05:59"), lastShown = null))
-        assertTrue(FridayTrigger.shouldAnnounce(date("2026-07-31 06:00"), lastShown = null))
-        assertTrue(FridayTrigger.shouldAnnounce(date("2026-07-31 22:59"), lastShown = null))
-        assertFalse(FridayTrigger.shouldAnnounce(date("2026-07-31 23:00"), lastShown = null))
-    }
-
-    @Test
-    fun announceWindowFollowsServiceHoursInWinter() {
-        // EET: 05:00–22:00 in Cluj
-        assertFalse(FridayTrigger.shouldAnnounce(date("2026-11-06 04:59"), lastShown = null))
-        assertTrue(FridayTrigger.shouldAnnounce(date("2026-11-06 05:00"), lastShown = null))
-        assertTrue(FridayTrigger.shouldAnnounce(date("2026-11-06 21:59"), lastShown = null))
-        assertFalse(FridayTrigger.shouldAnnounce(date("2026-11-06 22:00"), lastShown = null))
+    fun announceWindowFollowsServiceHoursInClujTime() {
+        // service hours are 04:30 to 00:30 in Cluj, summer and winter alike
+        for (day in listOf("2026-07-31", "2026-11-06")) {
+            assertFalse(FridayTrigger.shouldAnnounce(date("$day 04:29"), lastShown = null))
+            assertTrue(FridayTrigger.shouldAnnounce(date("$day 04:30"), lastShown = null))
+            assertTrue(FridayTrigger.shouldAnnounce(date("$day 23:59"), lastShown = null))
+            // still Thursday's night buses
+            assertFalse(FridayTrigger.shouldAnnounce(date("$day 00:10"), lastShown = null))
+        }
     }
 
     @Test

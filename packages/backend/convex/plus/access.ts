@@ -80,12 +80,3 @@ export async function plusAccessMany(
   }
   return access;
 }
-
-export async function plusAccess(
-  ctx: ActionCtx,
-  appUserId: string | undefined,
-  now: number,
-): Promise<PlusAccess> {
-  const access = await plusAccessMany(ctx, [appUserId], now);
-  return access.get(appUserId) ?? accessFrom(null, now);
-}

@@ -11,15 +11,14 @@ import { $ } from "bun";
 import {
   appStoreText,
   type Locale,
-  type ReleaseNotes,
   testFlightText,
 } from "../apps/landing/src/release-notes";
-
-const IOS_PROJECT = "apps/ios/project.yml";
-const ANDROID_GRADLE = "apps/android/app/build.gradle.kts";
-// before, version, after: both patterns keep three groups so bump can swap the middle one
-const IOS_VERSION = /^(\s*MARKETING_VERSION: )(\S+)()$/m;
-const ANDROID_VERSION = /^(\s*versionName = ")([^"]+)(")$/m;
+import {
+  APP_VERSIONS,
+  appVersion,
+  readReleaseNotes,
+  releaseNotesPath,
+} from "./lib/release";
 
 const git = async (...args: string[]) =>
   (await $`git ${args}`.quiet().nothrow().text()).trim();
@@ -27,8 +26,6 @@ const changed = async (from: string, to: string, path: string) =>
   (await git("diff", "--name-only", from, to, "--", path))
     .split("\n")
     .filter(Boolean);
-const versionIn = (file: string, pattern: RegExp) =>
-  readFileSync(file, "utf8").match(pattern)?.[2] ?? "?";
 const isNewer = (a: string, b: string) => {
   const [x, y] = [a, b].map((v) => v.split(".").map(Number));
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
@@ -51,8 +48,8 @@ async function status() {
     main,
   );
   const lastVersion = lastTag.replace(/^v/, "");
-  const ios = versionIn(IOS_PROJECT, IOS_VERSION);
-  const android = versionIn(ANDROID_GRADLE, ANDROID_VERSION);
+  const ios = appVersion("ios") ?? "?";
+  const android = appVersion("android") ?? "?";
 
   line(
     "versions",
@@ -67,7 +64,7 @@ async function status() {
       : `main is still on ${lastVersion}: move it to the next version with release:bump`,
   );
 
-  const notesFile = `releases/${next ?? lastVersion}.yml`;
+  const notesFile = releaseNotesPath(next ?? lastVersion);
   line(
     "notes",
     existsSync(notesFile) ? `${notesFile}` : `${notesFile} missing`,
@@ -152,11 +149,6 @@ const textFile = (text: string) => {
   return `@file:${path}`;
 };
 
-const releaseNotes = (version: string) =>
-  Bun.YAML.parse(
-    readFileSync(`releases/${version}.yml`, "utf8"),
-  ) as ReleaseNotes;
-
 async function findBuild(version: string, buildNumber: string) {
   const { data } = await asc(
     "builds",
@@ -223,7 +215,7 @@ async function setWhatToTest(
 }
 
 async function testflight(version: string) {
-  const release = releaseNotes(version);
+  const release = readReleaseNotes(version);
   const build = await tagBuild(version);
   await setWhatToTest(build.id, (locale) => testFlightText(release, locale));
   console.log(
@@ -234,7 +226,7 @@ async function testflight(version: string) {
 // What the iOS TestFlight workflow runs: a TestFlight build of this checkout, uploaded once.
 // A commit that was already uploaded (the release's QA build) is reused when it gets tagged, so the release ships the build that was tested.
 async function upload() {
-  const version = versionIn(IOS_PROJECT, IOS_VERSION);
+  const version = appVersion("ios") ?? "?";
   const buildNumber = await git("rev-list", "--count", "HEAD");
   const tag = await git(
     "describe",
@@ -269,7 +261,7 @@ async function upload() {
   }
 
   if (tag) {
-    const release = releaseNotes(version);
+    const release = readReleaseNotes(version);
     await setWhatToTest(build.id, (locale) => testFlightText(release, locale));
   } else {
     const since = await git(
@@ -300,7 +292,7 @@ async function upload() {
 }
 
 async function submit(version: string, confirm: boolean) {
-  const release = releaseNotes(version);
+  const release = readReleaseNotes(version);
   const build = await tagBuild(version);
   const versions = (
     await asc("versions", "list", "--platform", "IOS", "--paginate")
@@ -411,10 +403,7 @@ async function submit(version: string, confirm: boolean) {
 function bump(version: string) {
   if (!/^\d+\.\d+\.\d+$/.test(version))
     throw new Error(`"${version}" is not x.y.z`);
-  for (const [file, pattern] of [
-    [IOS_PROJECT, IOS_VERSION],
-    [ANDROID_GRADLE, ANDROID_VERSION],
-  ] as const) {
+  for (const { file, pattern } of Object.values(APP_VERSIONS)) {
     const text = readFileSync(file, "utf8");
     if (!pattern.test(text)) throw new Error(`no version line in ${file}`);
     writeFileSync(

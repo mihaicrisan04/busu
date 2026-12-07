@@ -19,9 +19,7 @@ struct StationColumnsBoard<Accessory: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: numberSize / 3) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(verbatim: name)
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
-                    .lineLimit(1)
+                StationNameText(name: name)
                 Spacer(minLength: 4)
                 if let updatedAt {
                     UpdatedAtText(date: updatedAt)
@@ -33,15 +31,13 @@ struct StationColumnsBoard<Accessory: View>: View {
             }
             HStack(alignment: .bottom, spacing: 12) {
                 if rows.isEmpty {
-                    Text(verbatim: "—")
-                        .font(.system(size: numberSize, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.tertiary)
+                    BoardDash(size: numberSize)
                 }
                 ForEach(rows, id: \.line) { row in
                     VStack(alignment: .leading, spacing: 2) {
                         LineNumberText(line: row.line, routeType: row.routeType, tone: tone, size: numberSize)
                         StationTimeText(row: row, tone: tone)
-                            .font(.system(size: timeSize, weight: .bold, design: .rounded))
+                            .font(BoardType.rounded(timeSize, .bold))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -80,9 +76,7 @@ struct StationStackBoard<Accessory: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(verbatim: name)
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
-                    .lineLimit(1)
+                StationNameText(name: name)
                 Spacer(minLength: 4)
                 accessory
             }
@@ -92,9 +86,7 @@ struct StationStackBoard<Accessory: View>: View {
             Spacer(minLength: 8)
             VStack(alignment: .leading, spacing: 4) {
                 if rows.isEmpty {
-                    Text(verbatim: "—")
-                        .font(.system(size: 24, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.tertiary)
+                    BoardDash(size: 24)
                 }
                 ForEach(rows, id: \.line) { row in
                     HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -102,7 +94,7 @@ struct StationStackBoard<Accessory: View>: View {
                             .layoutPriority(1)
                         Spacer(minLength: 8)
                         StationTimeText(row: row, tone: tone)
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .font(BoardType.rounded(15, .bold))
                     }
                 }
             }
@@ -127,9 +119,7 @@ struct StationRowsBoard<Accessory: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(verbatim: name)
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
-                    .lineLimit(1)
+                StationNameText(name: name)
                 Spacer(minLength: 4)
                 if let updatedAt {
                     UpdatedAtText(date: updatedAt)
@@ -139,9 +129,7 @@ struct StationRowsBoard<Accessory: View>: View {
             VStack(spacing: 0) {
                 let shown = Array(rows.prefix(slots))
                 if shown.isEmpty {
-                    Text(verbatim: "—")
-                        .font(.system(size: 22, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.tertiary)
+                    BoardDash(size: 22)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 } else {
                     ForEach(Array(shown.enumerated()), id: \.element.line) { index, row in
@@ -179,15 +167,15 @@ private struct StationRowView: View {
                 .opacity(row.when.isScheduled ? StationTimesColumn.scheduledOpacity : 1)
                 .frame(width: 46, alignment: .leading)
             Text(verbatim: row.headsign ?? "")
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .font(BoardType.rounded(15, .semibold))
                 .lineLimit(1)
             Spacer(minLength: 4)
             StationTimesColumn(
                 when: row.when,
                 later: row.later,
-                nextFont: .system(size: 20, weight: row.when.isScheduled ? .bold : .heavy, design: .rounded),
-                unitFont: .system(size: 13, weight: .bold, design: .rounded),
-                laterFont: .system(size: 12, weight: .semibold, design: .rounded)
+                nextFont: BoardType.rounded(20, row.when.isScheduled ? .bold : .heavy),
+                unitFont: BoardType.rounded(13, .bold),
+                laterFont: BoardType.rounded(12, .semibold)
             )
             .foregroundStyle(color)
         }
@@ -262,7 +250,7 @@ struct LineNumberText: View {
 
     var body: some View {
         Text(verbatim: line)
-            .font(.system(size: size, weight: .heavy, design: .rounded))
+            .font(BoardType.rounded(size, .heavy))
             .foregroundStyle(Color(TransitPalette.color(.forLine(routeType: routeType, shortName: line), tone: tone)))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
@@ -347,13 +335,35 @@ struct TimeText: View {
     }
 }
 
+/// A station board's title.
+private struct StationNameText: View {
+    let name: String
+
+    var body: some View {
+        Text(verbatim: name)
+            .font(BoardType.rounded(15, .heavy))
+            .lineLimit(1)
+    }
+}
+
+/// A board's columns with no bus coming.
+private struct BoardDash: View {
+    let size: CGFloat
+
+    var body: some View {
+        Text(verbatim: "—")
+            .font(BoardType.number(size))
+            .foregroundStyle(.tertiary)
+    }
+}
+
 /// "Updated at 22:51"
 struct UpdatedAtText: View {
     let date: Date
 
     var body: some View {
         Text("Updated at \(CityClock.string(date))")
-            .font(.system(size: 11, weight: .bold, design: .rounded))
+            .font(BoardType.rounded(11, .bold))
             .foregroundStyle(.secondary)
             .lineLimit(1)
     }
@@ -377,7 +387,7 @@ struct LiveMark: View {
 struct StationRefreshGlyph: View {
     var body: some View {
         Image(systemName: "arrow.clockwise")
-            .font(.system(size: 12, weight: .heavy, design: .rounded))
+            .font(BoardType.rounded(12, .heavy))
             .foregroundStyle(.secondary)
     }
 }

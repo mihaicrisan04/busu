@@ -134,15 +134,3 @@ export const removeShape = internalMutation({
     return { deleted, held: false };
   },
 });
-
-// One-off cleanup of shapes stored before the catalog existed, by explicit ID.
-// Refuses any shape the sync tracks.
-export const removeLegacyShape = internalMutation({
-  args: { shapeId: v.string() },
-  handler: async (ctx, { shapeId }) => {
-    if (await catalogRow(ctx, shapeId)) {
-      throw new Error(`${shapeId} is in the catalog; the sync owns it`);
-    }
-    return { deleted: await deleteShape(ctx, shapeId) };
-  },
-});

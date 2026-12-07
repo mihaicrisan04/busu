@@ -1,5 +1,5 @@
 import { type Locale, type Text, text } from "../core/copy";
-import { page, phone, toHtml } from "../core/page";
+import { page, phone, sheetCell, toHtml } from "../core/page";
 import {
   type Frame,
   frames,
@@ -202,7 +202,10 @@ export function sheetHtml(
         source === "live"
           ? `<iframe src="/social/slide/${post.slug}/${locale}/${frame}/${i + 1}" width="${width}" height="${height}"></iframe>`
           : `<img src="/assets/social/${post.slug}/${locale}/${frame}/${fileName(i)}?v=${Date.now()}" width="${width}" height="${height}" alt="" decoding="sync">`;
-      return `<figure><div class="cell" style="width:${width * SHEET.scale}px;height:${height * SHEET.scale}px">${content}</div><figcaption>${fileName(i)}</figcaption></figure>`;
+      return sheetCell(content, fileName(i), {
+        width: width * SHEET.scale,
+        height: height * SHEET.scale,
+      });
     });
     return `<section><h2>${post.slug} · ${locale} · ${frame} ${width}×${height}</h2><div class="row">${cells.join("")}</div></section>`;
   });

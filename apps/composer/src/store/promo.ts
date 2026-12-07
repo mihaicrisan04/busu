@@ -3,7 +3,7 @@
 // graphic and icon. Output is assets/app-store/promo/<kind>/[<locale>/]<slug>.png.
 // Specs and sources: assets/app-store/README.md.
 
-import type { Localized } from "./slides";
+import { type Bilingual, screens } from "./slides";
 
 // The listing as App Store search shows it (subtitle max 30 chars).
 export const listing = {
@@ -11,17 +11,17 @@ export const listing = {
   subtitle: {
     ro: "Autobuze și tramvaie, live",
     en: "Live buses, trams & timetables",
-  } satisfies Localized,
+  } satisfies Bilingual,
 };
 
 // In-App Event metadata, only used by the search mock (name 30, short description 50 chars)
 export const event = {
-  badge: { ro: "EVENIMENT SPECIAL", en: "SPECIAL EVENT" } satisfies Localized,
-  name: { ro: "Vinerea Verde", en: "Vinerea Verde" } satisfies Localized,
+  badge: { ro: "EVENIMENT SPECIAL", en: "SPECIAL EVENT" } satisfies Bilingual,
+  name: { ro: "Vinerea Verde", en: "Vinerea Verde" } satisfies Bilingual,
   description: {
     ro: "Vinerea mergi gratis cu autobuzul în Cluj",
     en: "Ride buses free every Friday in Cluj",
-  } satisfies Localized,
+  } satisfies Bilingual,
 };
 
 // The textless transit-map illustration behind the event, featuring and Play art.
@@ -38,8 +38,8 @@ export interface Art {
 export type Scene =
   | { type: "search"; withEvent: boolean }
   | { type: "art"; art: Art }
-  | { type: "header"; headline: Localized; screens: [Localized, Localized] }
-  | { type: "play"; headline: Localized; art: Art }
+  | { type: "header"; headline: Bilingual; screens: [Bilingual, Bilingual] }
+  | { type: "play"; headline: Bilingual; art: Art }
   | { type: "icon" };
 
 export interface Promo {
@@ -64,14 +64,15 @@ const art = (variant: Art["variant"], overrides: Partial<Art> = {}): Art => ({
   ...overrides,
 });
 
-const shot = (ro: string, en: string): Localized => ({
-  ro: `raw/ro/light/${ro}`,
-  en: `raw/en/light/${en}`,
-});
-
-const tagline: Localized = {
+const tagline: Bilingual = {
   ro: "Toate autobuzele,\nlive pe hartă",
   en: "Every bus,\nlive on the map",
+};
+
+const headerScene: Scene = {
+  type: "header",
+  headline: tagline,
+  screens: [screens.liveMap, screens.schedules],
 };
 
 // Search mocks come last: they show the rendered slides and event card.
@@ -132,14 +133,7 @@ export const promos: Promo[] = [
     size: { width: 3840, height: 2160 },
     scale: 2,
     localized: true,
-    scene: {
-      type: "header",
-      headline: tagline,
-      screens: [
-        shot("14-live-35-low.png", "13-live-35-low.png"),
-        shot("28-schedules-favourites.png", "30-schedules-favourites.png"),
-      ],
-    },
+    scene: headerScene,
   },
   {
     kind: "header",
@@ -147,14 +141,7 @@ export const promos: Promo[] = [
     size: { width: 3000, height: 1000 },
     scale: 2,
     localized: true,
-    scene: {
-      type: "header",
-      headline: tagline,
-      screens: [
-        shot("14-live-35-low.png", "13-live-35-low.png"),
-        shot("28-schedules-favourites.png", "30-schedules-favourites.png"),
-      ],
-    },
+    scene: headerScene,
   },
   {
     kind: "play",

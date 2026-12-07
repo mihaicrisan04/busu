@@ -5,9 +5,10 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 import retiredLines from "./integrations/retired-lines";
 import routeMaps from "./integrations/route-maps";
+import { SITE_URL } from "./src/site";
 
 export default defineConfig({
-  site: "https://busu-cluj.app",
+  site: SITE_URL.origin,
   devToolbar: { enabled: false },
   // only links marked data-astro-prefetch: the language switch
   prefetch: true,

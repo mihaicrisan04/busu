@@ -12,7 +12,6 @@ import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,13 +20,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -81,8 +78,9 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.RollingText
 import com.mihaicrisan.busucluj.design.SkeletonBlock
 import com.mihaicrisan.busucluj.design.SkeletonText
+import com.mihaicrisan.busucluj.design.TabularDigits
+import com.mihaicrisan.busucluj.design.noRippleClickable
 import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -99,55 +97,13 @@ import kotlinx.coroutines.launch
 @Immutable
 internal data class TimetableDirection(val id: Int, val origin: String, val destination: String)
 
-@Immutable
-internal data class WheelColumn(val direction: TimetableDirection, val departures: List<Departure>)
-
 private val RowHeight = 44.dp
 private val WheelWidth = 112.dp
 private const val VisibleRows = 4
 
 /**
- * Today's departures as side-by-side wheels, one per direction, each settled on
- * that direction's next departure: one past departure above it, two upcoming
- * below. Each wheel hangs between the terminal its times leave from and the one
- * the direction ends at. The wheels are narrow and centred so the page still
- * scrolls from the space around them. Tapping a wheel or its terminals selects
- * that direction. Twin of iOS `DepartureWheel`.
- */
-@Composable
-internal fun DepartureWheel(
-    columns: List<WheelColumn>,
-    selected: Int,
-    color: Color,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val now = rememberServiceClock().minute
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DS.Space.s)) {
-        columns.forEach { column ->
-            val select = { onSelect(column.direction.id) }
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(DS.Space.xs),
-            ) {
-                Terminal(column.direction, origin = true, selected = column.direction.id == selected, color, select)
-                Box(
-                    modifier = Modifier
-                        .width(WheelWidth)
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = select),
-                ) {
-                    WheelColumnContent(column.departures, now)
-                }
-                Terminal(column.direction, origin = false, selected = column.direction.id == selected, color, select)
-            }
-        }
-    }
-}
-
-/**
  * The selected direction's origin in the line colour and its destination in grey
- * beneath the wheel; the other direction's both fainter.
+ * beneath the drum; the other direction's both fainter.
  */
 @Composable
 private fun Terminal(
@@ -156,7 +112,7 @@ private fun Terminal(
     selected: Boolean,
     color: Color,
     onSelect: () -> Unit,
-    enabled: Boolean = true,
+    enabled: Boolean,
 ) {
     val onSurface = MaterialTheme.colorScheme.onSurface
     val tint by animateColorAsState(
@@ -182,120 +138,8 @@ private fun Terminal(
     )
 }
 
-/** One direction's wheel on its next departure (the last, dimmed, once the day is done), or a dash for a day without any. */
-@Composable
-private fun WheelColumnContent(departures: List<Departure>, now: Int) {
-    val next = TimetableAnchor.nowIndex(departures, now)
-    if (next != null) {
-        WheelScroll(departures, now, next)
-    } else {
-        Box(Modifier.fillMaxWidth().height(RowHeight * VisibleRows), contentAlignment = Alignment.TopCenter) {
-            Text(
-                text = "–",
-                modifier = Modifier.padding(top = RowHeight).height(RowHeight),
-                style = WheelStyle,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = FaintAlpha),
-            )
-        }
-    }
-}
-
 /**
- * A spacer row, the departures, then two spacer rows, all one height: with
- * departure `i` at the top of the viewport's first row, departure `i` sits
- * second from the top, where the next departure rests. Snaps to whole rows.
- */
-@Composable
-private fun WheelScroll(departures: List<Departure>, now: Int, next: Int) {
-    val state = rememberLazyListState(initialFirstVisibleItemIndex = next)
-    val animate = rememberAnimationsEnabled()
-    val latestNext by rememberUpdatedState(next)
-    LaunchedEffect(state) {
-        snapshotFlow { latestNext }.drop(1).collect { target ->
-            if (!state.isScrollInProgress) {
-                if (animate) state.animateScrollToItem(target) else state.scrollToItem(target)
-            }
-        }
-    }
-    WheelTicks(state)
-    val rowPx = with(LocalDensity.current) { RowHeight.toPx() }
-    LazyColumn(
-        state = state,
-        flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(RowHeight * VisibleRows)
-            .edgeFade(),
-    ) {
-        item(key = "lead") { Box(Modifier.height(RowHeight)) }
-        // keyed by position, so a changed time rolls instead of swapping rows
-        items(departures.size, key = { it }) { index ->
-            val departure = departures[index]
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(RowHeight)
-                    .graphicsLayer {
-                        // rows turn away from the next departure like a drum: smaller, tilted, fainter
-                        val position = index + 1 - state.firstVisibleItemIndex - state.firstVisibleItemScrollOffset / rowPx
-                        val distance = position - 1f
-                        val falloff = abs(distance).coerceAtMost(3f)
-                        if (animate) {
-                            val scale = 1f - falloff * 0.08f
-                            scaleX = scale
-                            scaleY = scale
-                            rotationX = -distance * 18f
-                            cameraDistance = 6f * density
-                        }
-                        alpha = 1f - falloff * 0.3f
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                RollingText(departure.text) { text ->
-                    Text(
-                        text = text,
-                        style = WheelStyle,
-                        color = MaterialTheme.colorScheme.onSurface.copy(
-                            alpha = if (departure.serviceMinutes < now) FaintAlpha else 1f,
-                        ),
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-        items(VisibleRows - 2, key = { "trail-$it" }) { Box(Modifier.height(RowHeight)) }
-    }
-}
-
-/** A selection tick each time the user turns the wheel onto another row. */
-@Composable
-private fun WheelTicks(state: LazyListState) {
-    val haptics = LocalHapticFeedback.current
-    LaunchedEffect(state) {
-        snapshotFlow { state.firstVisibleItemIndex }
-            .distinctUntilChanged()
-            .drop(1)
-            .collect { if (state.isScrollInProgress) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
-    }
-}
-
-/** Rows dissolve at both ends instead of cutting off at the wheel's edge. */
-private fun Modifier.edgeFade(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        drawRect(
-            brush = Brush.verticalGradient(
-                0f to Color.Transparent,
-                0.25f to Color.Black,
-                0.6f to Color.Black,
-                1f to Color.Transparent,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
-    }
-
-/**
- * [DepartureWheel]'s geometry in blocks while the timetable loads: the two
+ * [DepartureDrums]' geometry in blocks while the timetable loads: the two
  * terminals and the next departure, with the rows around it fainter.
  */
 @Composable
@@ -339,11 +183,11 @@ internal fun DepartureWheelSkeleton(
 private const val FaintAlpha = 0.38f
 
 private val WheelStyle
-    @Composable get() = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum")
+    @Composable get() = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, fontFeatureSettings = TabularDigits)
 
 /** The wheels-only timetable's motion. Twin of iOS `DrumMotion`. */
 internal object DrumMotion {
-    /** A day switch, a rail tap, the Now chip: settles in about 450 ms, no overshoot past a row. */
+    /** A day switch or a TalkBack adjust: settles in about 450 ms, no overshoot past a row. */
     fun <T> spin(visibilityThreshold: T? = null): SpringSpec<T> =
         spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessLow, visibilityThreshold = visibilityThreshold)
 
@@ -356,17 +200,8 @@ internal object DrumMotion {
     /** A day switch with Remove animations on: the values crossfade in place. */
     const val CROSSFADE_MS = 150
 
-    /** The rail's ticks on a day or direction switch, and the day-off note. */
+    /** The wheels fading out for a day off, and the day-off note. */
     const val TICKS_MS = 200
-}
-
-/** How a drum moves to a new resting row on the same day. */
-internal enum class DrumJump {
-    /** Scrubbing the rail: the drums follow the finger. */
-    INSTANT,
-
-    /** A rail tap, the Now chip, TalkBack, the minute tick. */
-    SPRING,
 }
 
 /** One direction's drum: its departures on the shown day and where it rests (null shows the dash). */
@@ -392,7 +227,6 @@ internal fun DepartureDrums(
     dimBefore: Int?,
     isOff: Boolean,
     selected: Int,
-    jump: DrumJump,
     color: Color,
     onSelect: (Int) -> Unit,
     onFling: (direction: Int, minute: Int) -> Unit,
@@ -420,18 +254,12 @@ internal fun DepartureDrums(
                     Drum(
                         input = DrumInput(day, column.departures, column.resting, dimBefore, isOff),
                         isSelected = isSelected,
-                        jump = jump,
                         rowHeight = rowHeight,
                         onFling = { onFling(id, it) },
                         modifier = Modifier
                             .widthIn(max = wheelWidth)
                             .fillMaxWidth()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                enabled = enabled,
-                                onClick = select,
-                            )
+                            .noRippleClickable(enabled = enabled, onClick = select)
                             .clearAndSetSemantics {
                                 contentDescription = column.direction.origin
                                 val departure = column.resting?.let(column.departures::getOrNull)
@@ -495,7 +323,6 @@ private class DrumMotionState(initial: DrumInput, private val scope: CoroutineSc
     var rowPx = 1f
     var animate = true
     var isSelected = false
-    var jump = DrumJump.SPRING
     var onLanded: () -> Unit = {}
 
     /** The rider is dragging or the fling is still running; programmatic moves never count. */
@@ -540,7 +367,7 @@ private class DrumMotionState(initial: DrumInput, private val scope: CoroutineSc
         }
     }
 
-    /** The anchor moved on the same day: a scrub jumps, a tap springs. A fling's own anchor writes land here and stay put. */
+    /** The anchor moved on the same day: the drum springs there. A fling's own anchor writes land here and stay put. */
     private fun follow(resting: Int?, wasDash: Boolean) {
         if (resting == null || userDriven) return
         if (strip.isSpinning) {
@@ -548,7 +375,7 @@ private class DrumMotionState(initial: DrumInput, private val scope: CoroutineSc
         } else if (resting == rows.roundToInt() && !wasDash) {
             return
         }
-        val springs = jump == DrumJump.SPRING && animate && !wasDash
+        val springs = animate && !wasDash
         moveList {
             if (springs) list.animateScrollBy((resting - rows) * rowPx, DrumMotion.spin())
             list.scrollToItem(resting)
@@ -610,7 +437,7 @@ private class DrumMotionState(initial: DrumInput, private val scope: CoroutineSc
         }
     }
 
-    /** Ends a spin before it lands (a rail tap mid-spin, leaving a day off): the offset rests at once. */
+    /** Ends a spin before it lands (an adjust mid-spin, leaving a day off): the offset rests at once. */
     private fun settleNow() {
         generation++
         strip = strip.settle()
@@ -643,7 +470,6 @@ private class DrumMotionState(initial: DrumInput, private val scope: CoroutineSc
 private fun Drum(
     input: DrumInput,
     isSelected: Boolean,
-    jump: DrumJump,
     rowHeight: Dp,
     onFling: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -656,7 +482,6 @@ private fun Drum(
     motion.rowPx = rowPx
     motion.animate = animate
     motion.isSelected = isSelected
-    motion.jump = jump
     motion.onLanded = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
     motion.update(input)
     SideEffect { motion.runStartsAfterApply() }

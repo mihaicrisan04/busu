@@ -1,7 +1,6 @@
 // Prints a release's notes for one surface, from releases/<version>.yml.
 //   bun scripts/release-notes.ts <version> <appstore|play|testflight> <ro|en>
 //   bun scripts/release-notes.ts <version> github
-import { readFileSync } from "node:fs";
 import {
   APP_STORE_LIMIT,
   appStoreText,
@@ -9,18 +8,16 @@ import {
   type Locale,
   PLAY_LIMIT,
   playText,
-  type ReleaseNotes,
   testFlightText,
 } from "../apps/landing/src/release-notes";
+import { readReleaseNotes } from "./lib/release";
 
 const [version, surface, locale] = process.argv.slice(2) as [
   string,
   string,
   Locale,
 ];
-const release = Bun.YAML.parse(
-  readFileSync(`releases/${version}.yml`, "utf8"),
-) as ReleaseNotes;
+const release = readReleaseNotes(version);
 // the landing build validates the full schema; this catches a YAML line that parsed as a map
 if (
   ![...release.notes.ro, ...release.notes.en].every(

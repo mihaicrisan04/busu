@@ -9,7 +9,6 @@
     "includes": [
       "**",
       "!**/_generated",
-      "!**/.next",
       "!**/.astro",
       "!**/*.astro",
       "!apps/landing/public",

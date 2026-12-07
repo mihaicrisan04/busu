@@ -47,6 +47,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mihaicrisan.busucluj.BuildConfig
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.LoadState
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
@@ -59,10 +60,9 @@ import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.ListDivider
-import com.mihaicrisan.busucluj.design.ListSectionHeader
 import com.mihaicrisan.busucluj.design.SkeletonRow
+import com.mihaicrisan.busucluj.design.listSectionHeader
 import com.mihaicrisan.busucluj.design.topFade
-import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.NoFavoritesStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.station.FollowStations
@@ -190,14 +190,14 @@ private fun SchedulesList(
             favoritesSection(stations, stationLines, hasLines = state.favoriteIds.isNotEmpty(), onSelectStation) {
                 scheduleRowsSkeleton(count = state.favoriteIds.size, section = "fav")
             }
-            sectionHeader("all", R.string.schedules_all_lines)
+            listSectionHeader("all", R.string.schedules_all_lines, SectionHeaderPadding)
             scheduleRowsSkeleton()
             return@LazyColumn
         }
         favoritesSection(stations, stationLines, hasLines = state.favorites.isNotEmpty(), onSelectStation) {
             scheduleRows(state.favorites, "fav", nowMinutes, onRowAppear, onSelect, peek)
         }
-        sectionHeader("all", R.string.schedules_all_lines)
+        listSectionHeader("all", R.string.schedules_all_lines, SectionHeaderPadding)
         // one section key on both sides of the fold, so a row crossing it as departures pass keeps its state
         scheduleRows(state.running.take(UNFOLDED_COUNT), "all", nowMinutes, onRowAppear, onSelect, peek)
         if (state.running.size > UNFOLDED_COUNT) {
@@ -257,7 +257,7 @@ private fun LazyListScope.favoritesSection(
     onSelectStation: (FavoriteStation) -> Unit,
     lines: LazyListScope.() -> Unit,
 ) {
-    sectionHeader("favorites", R.string.schedules_favorites)
+    listSectionHeader("favorites", R.string.schedules_favorites, SectionHeaderPadding)
     items(stations, key = { "station-${it.stopId}" }) { station ->
         val buses by stationLines(station.stopId).collectAsStateWithLifecycle()
         Column(Modifier.animateItem()) {
@@ -314,14 +314,7 @@ private fun FoldToggle(text: String, expanded: Boolean, onToggle: () -> Unit, mo
 /** Running lines shown before the "All lines (N)" fold. */
 private const val UNFOLDED_COUNT = 8
 
-private fun LazyListScope.sectionHeader(key: String, titleRes: Int) {
-    item(key = "header-$key") {
-        ListSectionHeader(
-            text = stringResource(titleRes),
-            modifier = Modifier.padding(start = DS.Space.l, end = DS.Space.l, top = DS.Space.l, bottom = DS.Space.s),
-        )
-    }
-}
+private val SectionHeaderPadding = Modifier.padding(start = DS.Space.l, end = DS.Space.l, top = DS.Space.l, bottom = DS.Space.s)
 
 /** The swipe hint: which row plays it, the pending request, and the callbacks. */
 private class PeekHint(

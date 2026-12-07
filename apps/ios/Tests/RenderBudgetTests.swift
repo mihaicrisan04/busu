@@ -30,9 +30,9 @@ struct RenderBudgetTests {
         }
 
         // the map itself has to take the tick; nothing around it does
-        #expect(idle.count("MapScreen") == 0)
-        #expect(idle.count("MapStatusSlot") == 0)
-        #expect((1 ... 6).contains(idle.count("TransitMapView.update")))
+        #expect(idle.count("MapScreen") == 0, "\(idle.redraws)")
+        #expect(idle.count("MapStatusSlot") == 0, "\(idle.redraws)")
+        #expect((1 ... 6).contains(idle.count("TransitMapView.update")), "\(idle.redraws)")
     }
 
     /// The app binds the feed in a task, after the map has first drawn.
@@ -50,9 +50,44 @@ struct RenderBudgetTests {
                 await stage.settle(for: .milliseconds(1100))
             }
         }
-        #expect((1 ... 2).contains(ticks.count("TransitMapView.update")))
+        #expect((1 ... 2).contains(ticks.count("TransitMapView.update")), "\(ticks.redraws)")
         let map = try #require(stage.window.firstSubview(of: MKMapView.self))
         #expect(map.annotations.contains { $0 is VehicleAnnotation || $0 is VehicleClusterAnnotation })
+    }
+
+    // MARK: - The camera
+
+    @Test func aCameraCommandRunsOnceAndLeavesTheMapToTheFinger() async throws {
+        let stage = try await Stage()
+        defer { stage.close() }
+        stage.mount(stage.mapScreen)
+        await stage.settle(for: .seconds(2))
+        let map = try #require(stage.window.firstSubview(of: MKMapView.self))
+
+        let north = CLLocationCoordinate2D(latitude: City.center.latitude + 0.03, longitude: City.center.longitude)
+        stage.mapVM.moveCamera(to: MKCoordinateRegion(center: north, latitudinalMeters: 2000, longitudinalMeters: 2000))
+        await stage.settle(for: .seconds(2))
+        #expect(abs(map.region.center.latitude - north.latitude) < 0.002)
+
+        // a pan, as a finger leaves it
+        var panned = map.region
+        panned.center.longitude += 0.02
+        map.setRegion(panned, animated: false)
+        await stage.settle(for: .milliseconds(500))
+        #expect(abs(stage.mapVM.region.center.longitude - panned.center.longitude) < 0.002)
+
+        // the map redraws for every tick: none of them flies it back
+        for _ in 0 ..< 3 {
+            stage.tick()
+            await stage.settle(for: .milliseconds(1100))
+        }
+        #expect(abs(map.region.center.longitude - panned.center.longitude) < 0.002)
+        #expect(abs(map.region.center.latitude - north.latitude) < 0.002)
+
+        // the same place asked for again is a new command
+        stage.mapVM.moveCamera(to: MKCoordinateRegion(center: north, latitudinalMeters: 2000, longitudinalMeters: 2000))
+        await stage.settle(for: .seconds(2))
+        #expect(abs(map.region.center.longitude - north.longitude) < 0.002)
     }
 
     // MARK: - A line open in the sheet
@@ -84,16 +119,16 @@ struct RenderBudgetTests {
         }
         // the sheet is up with its line, or the budgets below measure nothing
         #expect(stage.mapVM.details.isComplete)
-        #expect(opening.count("RouteSheet") > 0)
-        #expect(opening.count("MapSheet") > 0)
-        #expect(opening.count("LineScreen") > 0)
-        #expect(opening.count("TimetableView") > 0)
+        #expect(opening.count("RouteSheet") > 0, "\(opening.redraws)")
+        #expect(opening.count("MapSheet") > 0, "\(opening.redraws)")
+        #expect(opening.count("LineScreen") > 0, "\(opening.redraws)")
+        #expect(opening.count("TimetableView") > 0, "\(opening.redraws)")
         // the sheet draws for the tap and for each part that lands; the heavy
         // sections under it only when theirs does, and the stops only the rows
         // near the screen
-        #expect(opening.count("RouteSheet") <= 14)
-        #expect(opening.count("StopTimelineRow") <= 12)
-        #expect(opening.count("MapScreen") <= 3)
+        #expect(opening.count("RouteSheet") <= 14, "\(opening.redraws)")
+        #expect(opening.count("StopTimelineRow") <= 12, "\(opening.redraws)")
+        #expect(opening.count("MapScreen") <= 3, "\(opening.redraws)")
 
         let ticks = await stage.measure("line open, 6 bus ticks") {
             for _ in 0 ..< 6 {
@@ -103,10 +138,10 @@ struct RenderBudgetTests {
         }
         // the tapped bus moved, so its line follows it: the timetable doesn't
         // (the drums redraw once if the minute turns meanwhile)
-        #expect(ticks.count("TimetableView") == 0)
-        #expect(ticks.count("DepartureDrums") <= 1)
-        #expect(ticks.count("MapScreen") == 0)
-        #expect(ticks.count("MapSheet") == 0)
+        #expect(ticks.count("TimetableView") == 0, "\(ticks.redraws)")
+        #expect(ticks.count("DepartureDrums") <= 1, "\(ticks.redraws)")
+        #expect(ticks.count("MapScreen") == 0, "\(ticks.redraws)")
+        #expect(ticks.count("MapSheet") == 0, "\(ticks.redraws)")
 
         var rests: Set<Double> = []
         let pans = try await stage.measure("line open, 6 camera moves") {
@@ -122,11 +157,11 @@ struct RenderBudgetTests {
         // the view model heard where the camera came to rest
         #expect(rests.count > 1)
         // where the camera rests is the map's business alone
-        #expect(pans.count("MapScreen") == 0)
-        #expect(pans.count("MapSheet") == 0)
-        #expect(pans.count("LineScreen") == 0)
-        #expect(pans.count("RouteSheet") == 0)
-        #expect(pans.count("TransitMapView.update") == 0)
+        #expect(pans.count("MapScreen") == 0, "\(pans.redraws)")
+        #expect(pans.count("MapSheet") == 0, "\(pans.redraws)")
+        #expect(pans.count("LineScreen") == 0, "\(pans.redraws)")
+        #expect(pans.count("RouteSheet") == 0, "\(pans.redraws)")
+        #expect(pans.count("TransitMapView.update") == 0, "\(pans.redraws)")
 
         stage.mapVM.close()
         await stage.settle(for: .seconds(1))
@@ -140,7 +175,7 @@ struct RenderBudgetTests {
                 await stage.settle(for: .milliseconds(700))
             }
         }
-        #expect(cycles.count("StopTimelineRow") <= 8 * 8)
+        #expect(cycles.count("StopTimelineRow") <= 8 * 8, "\(cycles.redraws)")
 
         guard Stage.isProfiling else { return }
         try await stage.measure("profile: 30 camera moves, zoomed in") {
@@ -160,6 +195,50 @@ struct RenderBudgetTests {
                 await stage.settle(for: .milliseconds(1100))
             }
         }
+    }
+
+    // MARK: - A station open in the sheet
+
+    @Test func anOpenStationTakesItsBusesInItsRowsAlone() async throws {
+        let stage = try await Stage()
+        defer { stage.close() }
+        stage.mount(stage.mapScreen)
+        await stage.settle(for: .seconds(2))
+
+        let opening = await stage.measure("station opens") {
+            stage.mapVM.openStation(City.stops[450], from: .search)
+            await stage.settle(for: .seconds(2))
+        }
+        #expect(opening.count("StationArrivalsSheet") > 0, "\(opening.redraws)")
+        #expect(opening.count("StopArrivalsView") > 0, "\(opening.redraws)")
+        #expect(opening.count("StopArrivalsView.rows") > 0, "\(opening.redraws)")
+        // the map shows the station's buses and its lines
+        #expect(stage.mapVM.stationVehicleIds[450] == Set((0 ..< 8).map { "v\($0)" }))
+        #expect(stage.mapVM.stationRoutes[450]?.isEmpty == false)
+
+        let updates = await stage.measure("station open, 6 arrival updates") {
+            for _ in 0 ..< 6 {
+                stage.arrive()
+                await stage.settle(for: .milliseconds(1100))
+            }
+        }
+        // the rows take each update (and the clock, every ten seconds); the
+        // screen around them and the map's side don't
+        #expect((6 ... 8).contains(updates.count("StopArrivalsView.rows")), "\(updates.redraws)")
+        #expect(updates.count("StopArrivalsView") == 0, "\(updates.redraws)")
+        #expect(updates.count("StationArrivalsSheet") == 0, "\(updates.redraws)")
+        #expect(updates.count("MapSheet") == 0, "\(updates.redraws)")
+        #expect(updates.count("MapScreen") == 0, "\(updates.redraws)")
+
+        // a bus that left the station leaves the map's set
+        stage.arrive(buses: 5)
+        await stage.settle(for: .milliseconds(1100))
+        #expect(stage.mapVM.stationVehicleIds[450]?.count == 5)
+
+        // Settings turns the station's lines off the map
+        UserDefaults.standard.set(false, forKey: StationArrivalsSheet.showsLinesOnMapKey)
+        await stage.settle(for: .milliseconds(500))
+        #expect(stage.mapVM.stationRoutes[450] == nil)
     }
 
     // MARK: - The other tabs
@@ -182,10 +261,11 @@ struct RenderBudgetTests {
                 await stage.settle(for: .milliseconds(300))
             }
         }
-        #expect(ticks.count("SchedulesView") == 0)
-        #expect(ticks.count("ScheduleBoard") == 0)
-        #expect(ticks.count("SearchView") == 0)
-        #expect(ticks.count("StationSearchView") == 0)
+        #expect(ticks.count("SchedulesView") == 0, "\(ticks.redraws)")
+        // the board redraws once if the minute turns meanwhile
+        #expect(ticks.count("ScheduleBoard") <= 1, "\(ticks.redraws)")
+        #expect(ticks.count("SearchView") == 0, "\(ticks.redraws)")
+        #expect(ticks.count("StationSearchView") == 0, "\(ticks.redraws)")
     }
 }
 
@@ -205,6 +285,8 @@ private final class Stage {
     private var step = 0
     private var hostRoot: UIViewController?
     private var deferredWhatsNew = false
+    private var preferences: [String: Any?] = [:]
+    private var arrivalFeeds: [AsyncThrowingStream<[StopArrival], Error>.Continuation] = []
 
     init(bound: Bool = true) async throws {
         let schema = Schema([LocalRoute.self, LocalShape.self, ShapeCacheMetadata.self, LocalSchedule.self, FavoriteRoute.self])
@@ -236,6 +318,9 @@ private final class Stage {
         window = try #require(scene).windows.first ?? UIWindow(windowScene: #require(scene))
     }
 
+    /// The settings a test sets; `close` puts back what the host app had.
+    private static let preferenceKeys = [StationArrivalsSheet.opensOnLockScreenKey, StationArrivalsSheet.showsLinesOnMapKey]
+
     var mapScreen: some View {
         MapScreen(mapVM: mapVM, linkedStopId: .constant(nil))
     }
@@ -247,6 +332,10 @@ private final class Stage {
         // What's New would take the map's place as the screen that presents
         deferredWhatsNew = WhatsNewStore.shared.isDeferredThisLaunch
         WhatsNewStore.shared.isDeferredThisLaunch = true
+        // an opened station would start a Live Activity
+        preferences = Dictionary(uniqueKeysWithValues: Self.preferenceKeys.map { ($0, UserDefaults.standard.object(forKey: $0)) })
+        UserDefaults.standard.set(false, forKey: StationArrivalsSheet.opensOnLockScreenKey)
+        UserDefaults.standard.set(true, forKey: StationArrivalsSheet.showsLinesOnMapKey)
         RenderProbe.reset()
         window.rootViewController = UIHostingController(
             rootView: view
@@ -254,6 +343,7 @@ private final class Stage {
                 .environmentObject(favorites)
                 .environmentObject(settings)
                 .environment(favoriteStations)
+                .environment(\.stationArrivalsSource, arrivalsSource)
                 .fontDesign(.rounded)
         )
         window.makeKeyAndVisible()
@@ -262,7 +352,11 @@ private final class Stage {
     func close() {
         window.rootViewController = hostRoot
         WhatsNewStore.shared.isDeferredThisLaunch = deferredWhatsNew
+        for (key, value) in preferences {
+            UserDefaults.standard.set(value, forKey: key)
+        }
         UserDefaults.standard.removePersistentDomain(forName: Self.favoritesSuite)
+        arrivalFeeds.forEach { $0.finish() }
     }
 
     /// The opened line has everything it loads, and the sheet has settled.
@@ -278,6 +372,28 @@ private final class Stage {
         step += 1
         fleet = City.fleet(step: step)
         repository.vehicles = fleet
+    }
+
+    /// A station's buses, from `arrive`; no timetable under them.
+    private var arrivalsSource: StationArrivalsSource {
+        StationArrivalsSource(
+            arrivals: { [weak self] _ in
+                AsyncThrowingStream { feed in
+                    Task { @MainActor in
+                        guard let self else { return feed.finish() }
+                        self.arrivalFeeds.append(feed)
+                        feed.yield(City.arrivals(step: self.step))
+                    }
+                }
+            },
+            timetable: { _ in [] }
+        )
+    }
+
+    /// Every bus heading to the open station is a minute nearer, as a sync brings.
+    func arrive(buses: Int = 8) {
+        step += 1
+        arrivalFeeds.forEach { $0.yield(City.arrivals(step: step, buses: buses)) }
     }
 
     func settle(for duration: Duration) async {
@@ -335,10 +451,14 @@ private struct Reading {
         counts[probe, default: 0]
     }
 
+    /// Every probe's count, for a failed budget to say what did redraw.
+    var redraws: String {
+        counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
+    }
+
     /// One line per scenario in the test log, and appended to
     /// `$BUSU_RENDER_REPORT` when set (the simulator shares the Mac's disk).
     func report() {
-        let redraws = counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
         let line = String(
             format: "RENDER | %@ | busy %.0f ms | longest %.1f ms | over 16ms: %d | %@",
             name, busy.total * 1000, busy.longest * 1000, busy.slow, redraws
@@ -400,20 +520,6 @@ private final class MainThreadMeter {
     }
 }
 
-private extension UIView {
-    func firstSubview<T: UIView>(of type: T.Type) -> T? {
-        if let match = self as? T {
-            return match
-        }
-        for subview in subviews {
-            if let match = subview.firstSubview(of: type) {
-                return match
-            }
-        }
-        return nil
-    }
-}
-
 // MARK: - The synthetic city
 
 /// Cluj-sized: 300 buses on 60 lines over 900 stops, laid out around the centre.
@@ -444,6 +550,17 @@ private enum City {
                 timestamp: "2026-12-07T10:00:\(String(format: "%02d", step % 60))Z", speed: nil,
                 routeId: routeId, tripId: "\(routeId)_0", routeShortName: "\(routeId)", routeColor: nil,
                 routeType: routeId % 7 == 0 ? 0 : 3, wheelchairAccessible: nil, bikeAccessible: nil
+            )
+        }
+    }
+
+    /// Eight lines' next buses at a station.
+    static func arrivals(step: Int, buses: Int = 8) -> [StopArrival] {
+        (0 ..< buses).map { index in
+            StopArrival(
+                vehicleId: "v\(index)", label: nil, routeId: index + 1, routeShortName: "\(index + 1)", routeType: 3,
+                routeColor: nil, tripId: "\(index + 1)_0", headsign: "End 0",
+                etaMinutes: max(1, 20 + index * 3 - step), stopsAway: 9, positionAt: Date.now.timeIntervalSince1970 * 1000
             )
         }
     }

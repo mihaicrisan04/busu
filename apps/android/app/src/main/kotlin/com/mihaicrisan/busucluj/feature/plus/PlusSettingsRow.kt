@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.DS
-import com.mihaicrisan.busucluj.design.SettingsIcons
+import com.mihaicrisan.busucluj.design.BusuIcons
 import com.mihaicrisan.busucluj.plus.Plus
 import com.mihaicrisan.busucluj.plus.PlusAccess
 import com.mihaicrisan.busucluj.plus.PlusOffer
@@ -54,7 +54,7 @@ fun PlusSettingsRow(status: String, onClick: () -> Unit, showsGift: Boolean, mod
                 Text(status, style = plusType(15, FontWeight.SemiBold), color = accent)
             }
         }
-        Icon(SettingsIcons.ChevronRight, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+        Icon(BusuIcons.ChevronRight, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
     }
 }
 

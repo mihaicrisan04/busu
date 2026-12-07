@@ -1,6 +1,7 @@
 ---
 import type { Locale } from "../i18n";
-import { APP_STORE_URL, CONTACT_EMAIL, INSTAGRAM_URL, otherLocale, PLAY_STORE_URL, pagePath, TRANZY_NOTICE, t } from "../i18n";
+import { otherLocale, pagePath, TRANZY_NOTICE, t } from "../i18n";
+import { APP_STORE_URL, CONTACT_EMAIL, INSTAGRAM_URL, PLAY_STORE_URL } from "../site";
 
 interface Props {
   locale: Locale;
@@ -10,34 +11,46 @@ interface Props {
 const { locale, platform = "ios", altPath } = Astro.props;
 const s = t(locale);
 const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
+const linksBeforeContact = [
+  { href: APP_STORE_URL, label: "App Store" },
+  { href: PLAY_STORE_URL, label: "Google Play" },
+  { href: s.timetables.indexPath, label: s.timetables.nav },
+];
+const linksAfterContact = [
+  { href: INSTAGRAM_URL, label: "Instagram", rel: "noopener" },
+  { href: pagePath(locale, "privacy"), label: s.footerPrivacy },
+  { href: pagePath(locale, "terms"), label: s.footerTerms },
+  { href: pagePath(locale, "help"), label: s.footerHelp },
+  { href: pagePath(locale, "changelog"), label: s.footerChangelog },
+];
 ---
 
 <footer class="flex flex-col items-center gap-4 px-5 pb-24 pt-10 text-center text-lg text-muted">
   <img src={icon} alt="" width="56" height="56" class="app-icon size-14" loading="lazy" />
   <p class="text-2xl font-extrabold tracking-tight text-ink">Busu Cluj</p>
   <p class="flex flex-wrap items-center justify-center gap-x-3 font-semibold">
-    <a href={APP_STORE_URL} class="transition-colors hover:text-ink">App Store</a>
-    <span aria-hidden="true">·</span>
-    <a href={PLAY_STORE_URL} class="transition-colors hover:text-ink">Google Play</a>
-    <span aria-hidden="true">·</span>
-    <a href={s.timetables.indexPath} class="transition-colors hover:text-ink">{s.timetables.nav}</a>
-    <span aria-hidden="true">·</span>
+    {
+      linksBeforeContact.map((link) => (
+        <>
+          <a href={link.href} class="transition-colors hover:text-ink">{link.label}</a>
+          <span aria-hidden="true">·</span>
+        </>
+      ))
+    }
     <button
       type="button"
       data-copy-email={CONTACT_EMAIL}
       data-copied-label={s.contactCopied}
       class="cursor-pointer font-semibold transition-colors hover:text-ink"
     >{s.footerContact}</button>
-    <span aria-hidden="true">·</span>
-    <a href={INSTAGRAM_URL} rel="noopener" class="transition-colors hover:text-ink">Instagram</a>
-    <span aria-hidden="true">·</span>
-    <a href={pagePath(locale, "privacy")} class="transition-colors hover:text-ink">{s.footerPrivacy}</a>
-    <span aria-hidden="true">·</span>
-    <a href={pagePath(locale, "terms")} class="transition-colors hover:text-ink">{s.footerTerms}</a>
-    <span aria-hidden="true">·</span>
-    <a href={pagePath(locale, "help")} class="transition-colors hover:text-ink">{s.footerHelp}</a>
-    <span aria-hidden="true">·</span>
-    <a href={pagePath(locale, "changelog")} class="transition-colors hover:text-ink">{s.footerChangelog}</a>
+    {
+      linksAfterContact.map((link) => (
+        <>
+          <span aria-hidden="true">·</span>
+          <a href={link.href} rel={link.rel} class="transition-colors hover:text-ink">{link.label}</a>
+        </>
+      ))
+    }
     <span aria-hidden="true">·</span>
     <a href={altPath} data-language-switch data-astro-prefetch="tap" hreflang={otherLocale(locale)} lang={otherLocale(locale)} class="transition-colors hover:text-ink">{s.navToggle}</a>
   </p>

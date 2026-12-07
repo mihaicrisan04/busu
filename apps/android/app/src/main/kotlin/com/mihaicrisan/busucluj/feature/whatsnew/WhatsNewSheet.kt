@@ -11,7 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -74,7 +73,7 @@ import com.mihaicrisan.busucluj.feature.onboarding.OnboardingIcons
 import com.mihaicrisan.busucluj.feature.plus.AddWidgetGuideHost
 import com.mihaicrisan.busucluj.feature.plus.AddWidgetState
 import com.mihaicrisan.busucluj.feature.plus.rememberAddWidgetState
-import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
+import com.mihaicrisan.busucluj.design.BusuIcons
 import com.mihaicrisan.busucluj.plus.PaywallHistoryStore
 import com.mihaicrisan.busucluj.plus.PaywallScheduler
 import com.mihaicrisan.busucluj.plus.PaywallTrigger

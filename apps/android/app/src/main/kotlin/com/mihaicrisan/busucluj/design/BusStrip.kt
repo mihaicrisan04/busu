@@ -127,7 +127,7 @@ private fun BusStripItem(line: StationLine, size: TextUnit) {
     val timeStyle = MaterialTheme.typography.titleSmall.copy(
         fontSize = size * 0.8f,
         fontWeight = if (isLive) FontWeight.SemiBold else FontWeight.Medium,
-        fontFeatureSettings = "tnum",
+        fontFeatureSettings = TabularDigits,
     )
     Row(
         modifier = Modifier.clearAndSetSemantics { contentDescription = label },

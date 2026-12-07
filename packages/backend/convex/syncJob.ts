@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import type { ActionCtx } from "./_generated/server";
 import { collectsAlways } from "./activity";
 import { type MonitorConfig, newId, sendCheckIn, sendEvent } from "./sentry";
-import { isSuperseded, type Notify } from "./syncHealth";
+import { isSuperseded, type Notify, type Problem } from "./syncHealth";
 import { isStaticJob, STATIC_JOBS, type SyncJob } from "./syncSchedules";
 import {
   TranzyConfigError,
@@ -29,11 +29,6 @@ export const syncArgs = { scheduled: v.optional(v.boolean()) };
 // What a handler knows about its run: `startedAt` identifies it to every
 // sync write (see syncHealth.begin).
 export type SyncRun = { startedAt: number };
-
-type Problem = {
-  kind: "upstream" | "degraded" | "contract" | "config" | "bug";
-  fingerprint: string[];
-};
 
 // Diagnostics from realtime jobs could otherwise repeat every 20s. Best-effort:
 // module state lives as long as the isolate does.
@@ -188,6 +183,26 @@ export function syncJob(
       });
     };
 
+    // persists the outcome first, then reports it and checks in
+    const settle = async (
+      outcome: "accepted" | "degraded" | "failed",
+      problem: Problem | null,
+      message: string,
+      error?: unknown,
+    ) => {
+      const notify = await recordHealth(
+        ctx,
+        job,
+        startedAt,
+        outcome,
+        problem ?? undefined,
+      );
+      await Promise.all([
+        report(job, notify, problem, message, error),
+        finish(outcome === "accepted" ? "ok" : "error"),
+      ]);
+    };
+
     let result: SyncResult;
     try {
       await ctx.runMutation(internal.syncHealth.begin, { job, startedAt });
@@ -201,38 +216,22 @@ export function syncJob(
         return { outcome: "idle", reason: "superseded" };
       }
       console.error(`${job} failed:`, error);
-      const problem = classify(job, error);
-      const notify = await recordHealth(ctx, job, startedAt, "failed", problem);
-      await Promise.all([
-        report(job, notify, problem, `${job} failed`, error),
-        finish("error"),
-      ]);
+      await settle("failed", classify(job, error), `${job} failed`, error);
       throw error;
     }
 
     if (result.outcome === "idle") return result;
     if (result.outcome === "degraded") {
       console.warn(`${job} degraded:`, result.reason);
-      const problem: Problem = {
-        kind: "degraded",
-        fingerprint: ["sync-degraded", job],
-      };
-      const notify = await recordHealth(
-        ctx,
-        job,
-        startedAt,
+      await settle(
         "degraded",
-        problem,
+        { kind: "degraded", fingerprint: ["sync-degraded", job] },
+        `${job} degraded: ${result.reason}`,
       );
-      await Promise.all([
-        report(job, notify, problem, `${job} degraded: ${result.reason}`),
-        finish("error"),
-      ]);
       return result;
     }
 
-    const notify = await recordHealth(ctx, job, startedAt, "accepted");
-    await Promise.all([report(job, notify, null, ""), finish("ok")]);
+    await settle("accepted", null, "");
     return result;
   };
 }

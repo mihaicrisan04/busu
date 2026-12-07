@@ -145,3 +145,15 @@ struct HeaderCloseButton: View {
         .accessibilityLabel("Close")
     }
 }
+
+extension View {
+    /// A sheet's opaque header pinned in place of the nav bar, at its ideal
+    /// height, on one slab under both its forms.
+    func pinnedSheetHeader(@ViewBuilder _ header: () -> some View) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            ZStack(alignment: .top) { header() }
+                .fixedSize(horizontal: false, vertical: true)
+                .background(Color(.systemGroupedBackground))
+        }
+    }
+}

@@ -1,6 +1,6 @@
 # packages/backend — AGENTS.md
 
-Convex backend on two self-hosted instances (dev and prod, `infra/README.md`). Syncs live GTFS data from Tranzy (`convex/tranzy/`) and timetables scraped from ctpcj.ro (`convex/ctp/`) on native crons (`convex/crons.ts`), and serves the iOS app, the Android app and the landing build. Load the `convex` skill before writing functions or schema.
+Convex backend on two self-hosted instances (dev and prod, `infra/README.md`). Syncs live GTFS data from Tranzy (`convex/tranzy/`) and timetables scraped from ctpcj.ro (`convex/ctp/`) on native crons (`convex/crons.ts`), and serves the iOS app, the Android app and the landing build.
 
 ## Verify
 
@@ -13,7 +13,7 @@ mise run check         # repo-wide lint + typecheck + strings
 ## Deployments
 
 - `bun run dev` / `bunx convex dev` push this checkout to the deployment `.env.local` points at, which is the shared **dev** instance. That's fine for iterating; another worktree doing the same overwrites you, so say in your report when you pushed.
-- Merging to `main` deploys dev. Prod ships only through `gh workflow run backend-deploy.yml --ref main -f target=prod`, on Mihai's say-so. Never `convex deploy` by hand.
+- Merging to `main` deploys dev; prod only on Mihai's say-so. Every deploy command, including by hand when Actions is down, is in `infra/README.md` ("Deploying").
 - Explicit target for one-off CLI commands: `./selfhost/env.sh dev bunx convex <cmd>` (admin keys in `~/.convex-selfhost/`, never print them). Anything through `env.sh prod` needs approval.
 - `bunx convex codegen` is not local-only: it uploads the schema for analysis and stages new indexes on the deployment. Run it against dev only, and commit `convex/_generated` with the change.
 - Env vars: update the 1Password item (`busu` tag) first, then `./selfhost/env.sh <env> bunx convex env set`. Never print values.

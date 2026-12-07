@@ -2,6 +2,7 @@
 // dev-only panel for tuning the hand+phone geometry live.
 // Play with the sliders, hit "copy values", paste them back to bake
 // the finals into .phone-section / .phone-stage-android .frame (global.css).
+// Its CSS is inline so it ships only where the panel renders.
 interface Props {
   android?: boolean;
 }
@@ -53,6 +54,59 @@ const knobs = [
   }
   <button type="button" id="tune-copy">copy values</button>
 </aside>
+
+<style is:inline>
+.tune-toggle {
+  position: fixed;
+  bottom: 1rem;
+  left: 1rem;
+  z-index: 101;
+  background: var(--color-ink);
+  color: #fff;
+  border-radius: 9999px;
+  padding: 0.5rem 0.9rem;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: ui-monospace, monospace;
+  cursor: pointer;
+}
+.tune-panel {
+  position: fixed;
+  bottom: 3.5rem;
+  left: 1rem;
+  z-index: 100;
+  width: 300px;
+  background: rgb(19 19 22 / 0.92);
+  backdrop-filter: blur(12px);
+  color: #eee;
+  border-radius: 1rem;
+  padding: 0.9rem 1rem;
+  font-size: 12px;
+  font-family: ui-monospace, monospace;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
+}
+.tune-panel label {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr 3.4rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.15rem;
+}
+.tune-panel input[type="range"] {
+  width: 100%;
+  accent-color: var(--color-accent);
+}
+.tune-panel button {
+  margin-top: 0.5rem;
+  width: 100%;
+  background: var(--color-accent);
+  color: white;
+  border-radius: 0.5rem;
+  padding: 0.4rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+</style>
 
 <script>
   const panel = document.querySelector<HTMLElement>(".tune-panel");

@@ -47,7 +47,12 @@ final class TransitDataRepository {
 
     /// All physical stops, fetched once per session — backs the map's station
     /// layer. Static reference data; an in-memory cache is enough.
-    var allStops: [PlainStop] = []
+    var allStops: [PlainStop] = [] {
+        didSet { stopsById = Dictionary(allStops.map { ($0.stopId, $0) }, uniquingKeysWith: { first, _ in first }) }
+    }
+
+    /// `allStops` by id, the first of any duplicate.
+    private(set) var stopsById: [Int: PlainStop] = [:]
 
     /// Bumped by every recovery pass. Visible screens key `.task(id:)` on it and
     /// rerun whatever load of theirs failed.
@@ -178,11 +183,6 @@ final class TransitDataRepository {
         }
     }
 
-    func stop() {
-        subscriptionTask?.cancel()
-        subscriptionTask = nil
-    }
-
     /// Runs on launch, on foreground and when the websocket reconnects: retries
     /// the reference data that failed or never loaded, joining loads in flight.
     func recover() async {
@@ -215,31 +215,21 @@ final class TransitDataRepository {
     private func startVehicleSubscription() {
         firstBusesTiming = Telemetry.startTiming("first buses on map", operation: "ui.load")
         subscriptionTask = Task {
-            var resubscribe = Resubscribe()
-            while !Task.isCancelled {
-                do {
-                    for try await update in ConvexService.shared.client
-                        .subscribe(to: "queries:liveVehicles", yielding: [Vehicle].self)
-                        .values {
-                        vehicles = update
-                        if firstVehicleTickAt == nil {
-                            firstVehicleTickAt = .now
-                        }
-                        markOnline()
-                        resubscribe.received()
-                        if !update.isEmpty {
-                            firstBusesTiming?.finish()
-                            firstBusesTiming = nil
-                        }
-                    }
-                } catch {
-                    if resubscribe.failed() {
-                        report(error, "vehicles.subscribe")
-                    }
+            await ConvexService.shared.keepSubscribed(
+                to: "queries:liveVehicles",
+                yielding: [Vehicle].self,
+                report: { report($0, "vehicles.subscribe") }
+            ) { update in
+                vehicles = update
+                if firstVehicleTickAt == nil {
+                    firstVehicleTickAt = .now
                 }
-                guard !Task.isCancelled else { break }
-                try? await Task.sleep(for: resubscribe.delay)
-                resubscribe.waited()
+                markOnline()
+                if !update.isEmpty {
+                    firstBusesTiming?.finish()
+                    firstBusesTiming = nil
+                }
+                return true
             }
         }
     }
@@ -406,15 +396,18 @@ final class TransitDataRepository {
 
     // MARK: - Shape Cache
 
-    func areShapesFresh(_ shapeIds: [String]) async -> Bool {
-        await syncManager.areShapesFresh(shapeIds)
+    /// Both of a line's polylines are cached and fresh (30-day TTL), going by
+    /// the "{routeId}_{direction}" shapeId convention: a probe to skip the
+    /// bundle's heavy points payload. The bundle's real shapeIds confirm it.
+    func areShapesCached(routeId: Int) async -> Bool {
+        await syncManager.areShapesFresh(["\(routeId)_0", "\(routeId)_1"])
     }
 
-    func getCachedShape(_ shapeId: String) async -> [CLLocationCoordinate2D] {
-        await syncManager.getCachedShape(shapeId)
-    }
-
-    func cacheShape(_ shapeId: String, points: [PlainShapePoint]) async -> [CLLocationCoordinate2D] {
-        await syncManager.cacheShape(shapeId, points: points)
+    /// A bundle polyline's coordinates: its points, cached on the way, or the
+    /// cached ones when the bundle skipped them.
+    func coordinates(of shape: TripShape) async -> [CLLocationCoordinate2D] {
+        shape.points.isEmpty
+            ? await syncManager.getCachedShape(shape.shapeId)
+            : await syncManager.cacheShape(shape.shapeId, points: shape.points)
     }
 }

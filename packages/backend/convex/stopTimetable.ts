@@ -1,8 +1,12 @@
-import type { Doc } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { travelMinutes } from "./etaModel";
-import { memo, type Network, servingTrips, tripModel } from "./network";
-import { clockTime, nextPass, terminalDepartures } from "./timetable";
+import {
+  type Network,
+  servingTrips,
+  tripDepartures,
+  tripModel,
+} from "./network";
+import { clockTime, nextPass } from "./timetable";
 
 // For each trip serving the stop: today's departures from its terminal, the
 // travel time to the stop, and how to turn service minutes into epoch ms.
@@ -12,33 +16,22 @@ export async function stopTripPlans(
   stopId: number,
 ) {
   const startOfMinute = network.now - (network.now % 60_000);
-  const schedules = new Map<string, Promise<Doc<"schedules"> | null>>();
-  const schedule = (routeShortName: string, serviceDay: string) =>
-    memo(schedules, `${routeShortName}:${serviceDay}`, () =>
-      ctx.db
-        .query("schedules")
-        .withIndex("by_short_name_service", (q) =>
-          q.eq("routeShortName", routeShortName).eq("serviceDay", serviceDay),
-        )
-        .first(),
-    );
-
   const plans = await Promise.all(
     (await servingTrips(ctx, network, stopId)).map(async (tripId) => {
       const model = await tripModel(ctx, tripId, network);
       if (!model) return null;
       const { route, trip, clock, stops, chain } = model;
-      const day = await schedule(route.routeShortName, clock.serviceDay);
       const targetIdx = stops.findIndex((s) => s.stopId === stopId);
       // at its last stop a trip only ends; that's no departure to show
-      if (!day || targetIdx === -1 || targetIdx === stops.length - 1) {
-        return null;
-      }
-      const { departures, matched } = terminalDepartures(
-        day,
-        stops[0].name,
-        trip.directionId,
+      if (targetIdx === -1 || targetIdx === stops.length - 1) return null;
+      const terminal = await tripDepartures(
+        ctx,
+        network,
+        model,
+        clock.serviceDay,
       );
+      if (!terminal) return null;
+      const { departures, matched } = terminal;
       return {
         route,
         trip,

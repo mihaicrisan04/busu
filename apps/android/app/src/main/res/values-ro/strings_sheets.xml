@@ -28,12 +28,9 @@
     </plurals>
 
     <string name="sheet_timetable">Orar</string>
-    <string name="sheet_service_day">Zi de circulație</string>
     <string name="sheet_day_weekday">Lun–Vin</string>
     <string name="sheet_day_saturday">Sâmbătă</string>
     <string name="sheet_day_sunday">Duminică</string>
-    <string name="sheet_hour">Ora</string>
-    <string name="sheet_minutes">Minute</string>
     <string name="sheet_no_departures">Nicio plecare listată pe sensul ăsta</string>
     <string name="sheet_day_off_weekday">%1$s nu circulă în timpul săptămânii</string>
     <string name="sheet_day_off_saturday">%1$s nu circulă sâmbăta</string>

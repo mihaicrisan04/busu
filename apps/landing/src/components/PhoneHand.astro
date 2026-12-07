@@ -15,7 +15,7 @@ const { locale, platform = "ios" } = Astro.props;
 ---
 
 <section class="px-3 sm:px-6" aria-hidden="true">
-  <div class="phone-section relative mx-auto flex max-w-7xl justify-center overflow-hidden rounded-[2.5rem] bg-mist">
+  <div class="phone-section relative mx-auto flex max-w-7xl justify-center overflow-hidden rounded-section bg-mist">
     <div class:list={["phone-stage", platform === "android" && "phone-stage-android"]}>
       {
         platform === "android" ? (

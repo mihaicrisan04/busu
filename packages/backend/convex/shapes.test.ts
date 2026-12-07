@@ -304,27 +304,3 @@ describe("run ordering", () => {
     expect(await stored(t)).toEqual({ a: 3 });
   });
 });
-
-describe("removeLegacyShape", () => {
-  test("deletes a shape stored before the catalog, never a tracked one", async () => {
-    const t = newTest();
-    await run(t, shape("a", 3));
-    await t.run((ctx) =>
-      ctx.db.insert("shapes", {
-        shapeId: "legacy",
-        shapePtLat: 46.7,
-        shapePtLon: 23.6,
-        shapePtSequence: 1,
-      }),
-    );
-    expect(
-      await t.mutation(internal.shapes.removeLegacyShape, {
-        shapeId: "legacy",
-      }),
-    ).toEqual({ deleted: 1 });
-    await expect(
-      t.mutation(internal.shapes.removeLegacyShape, { shapeId: "a" }),
-    ).rejects.toThrow("in the catalog");
-    expect(await stored(t)).toEqual({ a: 3 });
-  });
-});

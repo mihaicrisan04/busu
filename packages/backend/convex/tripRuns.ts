@@ -1,8 +1,13 @@
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { cityTime, type DayKind, dayKind, TIMETABLE_DAY } from "./calendar";
-import { type Network, type TripModel, tripModel } from "./network";
-import { serviceMinutes, terminalDepartures } from "./timetable";
+import {
+  type Network,
+  type TripModel,
+  tripDepartures,
+  tripModel,
+} from "./network";
+import { serviceMinutes } from "./timetable";
 
 // fewer passes than this say too little about a run to keep
 export const MIN_RUN_PASSES = 3;
@@ -62,21 +67,13 @@ async function scheduledDeparture(
   if (run.passes[0]?.i !== 0) return undefined;
   const model = await tripModel(ctx, tripId, network);
   if (!model) return undefined;
-  const schedule = await ctx.db
-    .query("schedules")
-    .withIndex("by_short_name_service", (q) =>
-      q
-        .eq("routeShortName", model.route.routeShortName)
-        .eq("serviceDay", TIMETABLE_DAY[kind]),
-    )
-    .first();
-  if (!schedule) return undefined;
-  const terminal = terminalDepartures(
-    schedule,
-    model.stops[0].name,
-    model.trip.directionId,
+  const terminal = await tripDepartures(
+    ctx,
+    network,
+    model,
+    TIMETABLE_DAY[kind],
   );
-  if (!terminal.matched) return undefined;
+  if (!terminal?.matched) return undefined;
   const { seconds } = cityTime(run.startedAt);
   const departure = matchDeparture(terminal.departures, seconds / 60);
   return departure === undefined

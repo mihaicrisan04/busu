@@ -25,15 +25,16 @@ struct StopArrival: Decodable, Identifiable, Equatable {
         Color.forLine(routeType: routeType, shortName: routeShortName)
     }
 
+    /// The same mapping the widget's rows go through.
     func countdown(receivedAt: Date) -> StationCountdown.Arrival {
-        .init(
-            line: routeShortName,
+        StationFeed.LiveRow(
+            routeShortName: routeShortName,
             routeType: routeType,
             etaMinutes: etaMinutes,
             positionAt: positionAt,
-            fetchedAt: receivedAt,
             headsign: headsign
         )
+        .arrival(fetchedAt: receivedAt)
     }
 }
 

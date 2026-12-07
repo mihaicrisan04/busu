@@ -1,29 +1,14 @@
 package com.mihaicrisan.busucluj.devtools
 
+import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import com.mihaicrisan.busucluj.R
-import com.mihaicrisan.busucluj.design.Busu
-import com.mihaicrisan.busucluj.feature.settings.BackButton
-import com.mihaicrisan.busucluj.feature.settings.section
-import android.app.Activity
-import androidx.activity.compose.LocalActivity
-import com.mihaicrisan.busucluj.plus.PaywallPhase
-import com.mihaicrisan.busucluj.plus.PaywallTrigger
-import com.mihaicrisan.busucluj.plus.PlusPaywallPresenter
-import com.mihaicrisan.busucluj.plus.PlusPlan
-import com.mihaicrisan.busucluj.plus.PlusProduct
-import com.mihaicrisan.busucluj.plus.PlusPurchases
-import com.mihaicrisan.busucluj.plus.PlusStore
-import kotlinx.coroutines.delay
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,15 +20,27 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.BusuApplication
+import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.feature.settings.SettingsGroup
+import com.mihaicrisan.busucluj.feature.settings.SettingsPageScaffold
 import com.mihaicrisan.busucluj.feature.settings.SettingsRow
+import com.mihaicrisan.busucluj.feature.settings.section
+import com.mihaicrisan.busucluj.plus.PaywallPhase
+import com.mihaicrisan.busucluj.plus.PaywallTrigger
 import com.mihaicrisan.busucluj.plus.Plus
 import com.mihaicrisan.busucluj.plus.PlusAccess
 import com.mihaicrisan.busucluj.plus.PlusForced
+import com.mihaicrisan.busucluj.plus.PlusPaywallPresenter
+import com.mihaicrisan.busucluj.plus.PlusPlan
+import com.mihaicrisan.busucluj.plus.PlusProduct
+import com.mihaicrisan.busucluj.plus.PlusPurchases
+import com.mihaicrisan.busucluj.plus.PlusStore
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -149,16 +146,7 @@ private enum class PaywallPreset(val label: String) {
 internal fun PlusDevPage(onBack: () -> Unit) {
     val paywall = (LocalContext.current.applicationContext as BusuApplication).graph.paywall
     val activity = LocalActivity.current
-    Scaffold(
-        containerColor = Busu.colors.screen,
-        topBar = {
-            TopAppBar(
-                title = { Text("Busu+ paywall") },
-                navigationIcon = { BackButton(onBack) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Busu.colors.screen),
-            )
-        },
-    ) { padding ->
+    SettingsPageScaffold(title = "Busu+ paywall", onBack = onBack) { padding ->
         LazyColumn(contentPadding = padding) {
             section(
                 R.string.devtools_plus_paywall,

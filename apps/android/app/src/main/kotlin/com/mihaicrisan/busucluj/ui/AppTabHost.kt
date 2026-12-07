@@ -73,7 +73,7 @@ import com.mihaicrisan.busucluj.feature.map.MapViewModel
 import com.mihaicrisan.busucluj.feature.map.sheet.AnchoredSheetState
 import com.mihaicrisan.busucluj.feature.map.sheet.MapSheet
 import com.mihaicrisan.busucluj.feature.map.sheet.rememberAnchoredSheetState
-import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
+import com.mihaicrisan.busucluj.design.BusuIcons
 import com.mihaicrisan.busucluj.feature.schedules.SchedulesScreen
 import com.mihaicrisan.busucluj.feature.search.SearchMode
 import com.mihaicrisan.busucluj.feature.search.SearchScreen
@@ -110,7 +110,7 @@ fun AppTabHost(
             initializer {
                 MapViewModel(
                     repository = graph.repository,
-                    linesOnMap = settings.stationLinesOnMap,
+                    linesOnMap = settings.stationLinesOnMap.flow,
                     openOnLockScreen = { stop -> openOnLockScreen(context, settings, graph.plus, stop) },
                 )
             }
@@ -331,7 +331,7 @@ private fun MapTab(
 /** Puts a station just opened on the lock screen, Settings, Busu+ and notifications allowing, and the map says so. */
 private suspend fun openOnLockScreen(context: Context, settings: UserSettings, plus: PlusStore, stop: PlainStop) {
     val station = LiveWatch.Station(stop.stopId, stop.stopName)
-    val enabled = settings.stationOnLockScreen.first()
+    val enabled = settings.stationOnLockScreen.flow.first()
     if (LiveWatches.startOnOpen(context, station, enabled, entitled = plus.isEntitled())) {
         LockScreenAnnouncement.show(station)
     }

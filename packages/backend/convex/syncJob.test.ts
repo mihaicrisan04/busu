@@ -533,7 +533,7 @@ describe("realtime-health", () => {
     expect(await check(t)).toEqual(["sync-vehicles", "sync-trips"]);
 
     // nor do runs that start and die before recording an outcome
-    for (const job of ["sync-vehicles", "sync-trips"]) {
+    for (const job of ["sync-vehicles", "sync-trips"] as const) {
       await t.mutation(internal.syncHealth.begin, {
         job,
         startedAt: Date.now(),
@@ -547,7 +547,7 @@ describe("realtime-health", () => {
     const noon = Date.UTC(2026, 10, 4, 10);
     const accepted = (t: TestConvex, startedAt: number) =>
       Promise.all(
-        ["sync-vehicles", "sync-trips"].map((job) =>
+        (["sync-vehicles", "sync-trips"] as const).map((job) =>
           t.mutation(internal.syncHealth.record, {
             job,
             startedAt,

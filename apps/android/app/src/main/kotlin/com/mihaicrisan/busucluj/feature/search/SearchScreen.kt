@@ -7,12 +7,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -66,30 +63,33 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.LoadState
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.data.TransitDataRepository
+import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
 import com.mihaicrisan.busucluj.data.local.LocalRoute
-import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStationsStore
-import com.mihaicrisan.busucluj.design.SegmentedPills
 import com.mihaicrisan.busucluj.design.Busu
+import com.mihaicrisan.busucluj.design.BusuIcons
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
-import com.mihaicrisan.busucluj.design.ListSectionHeader
+import com.mihaicrisan.busucluj.design.ListCard
+import com.mihaicrisan.busucluj.design.ListChevron
+import com.mihaicrisan.busucluj.design.ListChevronSize
+import com.mihaicrisan.busucluj.design.SegmentedPills
 import com.mihaicrisan.busucluj.design.Skeleton
 import com.mihaicrisan.busucluj.design.SkeletonLineNumber
 import com.mihaicrisan.busucluj.design.SkeletonRow
 import com.mihaicrisan.busucluj.design.SkeletonText
 import com.mihaicrisan.busucluj.design.labelRes
 import com.mihaicrisan.busucluj.design.lineNumberStyle
-import com.mihaicrisan.busucluj.design.litCard
+import com.mihaicrisan.busucluj.design.listSectionHeader
+import com.mihaicrisan.busucluj.design.noRippleClickable
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
-import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
 import com.mihaicrisan.busucluj.feature.schedules.color
 import com.mihaicrisan.busucluj.feature.schedules.mode
-import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.NoFavoritesStatus
 import com.mihaicrisan.busucluj.feature.status.NoMatchStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
@@ -292,7 +292,7 @@ private fun SearchContent(
                 } else if (isLoadingRoutes) {
                     lineCardsSkeleton()
                 } else if (query.isEmpty()) {
-                    sectionHeader("favorites", R.string.schedules_favorites)
+                    listSectionHeader("favorites", R.string.schedules_favorites)
                     if (favoriteRoutes.isEmpty()) {
                         item(key = "favorites-hint") {
                             NoFavoritesStatus()
@@ -300,7 +300,7 @@ private fun SearchContent(
                     } else {
                         lineCards(favoriteRoutes, "favorites", onSelectLine)
                     }
-                    sectionHeader("all", R.string.schedules_all_lines)
+                    listSectionHeader("all", R.string.schedules_all_lines)
                     lineCards(matches, "all", onSelectLine)
                 } else if (matches.isEmpty()) {
                     // keyed on the query so each new miss replays the entrance
@@ -394,9 +394,7 @@ private fun QueryBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+            .noRippleClickable(
                 enabled = dialHidden,
                 onClickLabel = stringResource(R.string.search_show_keypad),
                 onClick = onTap,
@@ -452,10 +450,6 @@ private fun QueryBar(
     }
 }
 
-private fun LazyListScope.sectionHeader(key: String, titleRes: Int) {
-    item(key = "header-$key") { ListSectionHeader(stringResource(titleRes)) }
-}
-
 /**
  * Favourites also appear under "All lines", so a bare routeId would repeat inside
  * one lazy list — duplicate keys crash it. The section prefix keeps them unique.
@@ -466,28 +460,18 @@ private fun LazyListScope.lineCards(routes: List<LocalRoute>, section: String, o
     }
 }
 
-/** Tappable line card — coloured number + long name on a lit card surface. */
 /** [LineCard]'s geometry in blocks — what Search shows until the lines sync. */
 internal fun LazyListScope.lineCardsSkeleton(count: Int = 8) {
     items(count, key = { "card-skeleton-$it" }) { index ->
         SkeletonRow(index, Modifier.animateItem()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(DS.Radii.card))
-                    .background(Busu.colors.cardInterior)
-                    .litCard()
-                    .padding(horizontal = DS.Space.card, vertical = DS.Space.m),
-                horizontalArrangement = Arrangement.spacedBy(DS.Space.card),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            ListCard {
                 SkeletonLineNumber(lineNumberStyle(28.sp), capHeight = 20.dp, index = index, Modifier.width(64.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SkeletonText(MaterialTheme.typography.titleSmall, height = 10.dp, widthFraction = Skeleton.width(index))
                     SkeletonText(MaterialTheme.typography.bodySmall, height = 8.dp, width = if (index % 2 == 0) 40.dp else 64.dp)
                 }
                 // the chevron's slot, so the card is as tall and wide as a loaded one
-                Spacer(Modifier.size(16.dp))
+                Spacer(Modifier.size(ListChevronSize))
             }
         }
     }
@@ -496,18 +480,7 @@ internal fun LazyListScope.lineCardsSkeleton(count: Int = 8) {
 @Composable
 private fun LineCard(route: LocalRoute, onClick: () -> Unit) {
     val label = stringResource(R.string.line_card_content_description, route.shortName, route.longName)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(DS.Radii.card))
-            .background(Busu.colors.cardInterior)
-            .litCard()
-            .clickable(onClick = onClick)
-            .clearAndSetSemantics { contentDescription = label }
-            .padding(horizontal = DS.Space.card, vertical = DS.Space.m),
-        horizontalArrangement = Arrangement.spacedBy(DS.Space.card),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    ListCard(Modifier.clickable(onClick = onClick).clearAndSetSemantics { contentDescription = label }) {
         LineNumber(
             shortName = route.shortName,
             color = route.color(),
@@ -527,12 +500,7 @@ private fun LineCard(route: LocalRoute, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Icon(
-            imageVector = BusuIcons.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.outline,
-            modifier = Modifier.size(16.dp),
-        )
+        ListChevron()
     }
 }
 

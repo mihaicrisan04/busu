@@ -1,0 +1,21 @@
+[
+  {
+    "_creationTime": 1793613600000,
+    "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+    "agencyId": 2,
+    "routeColor": "#E4002B",
+    "routeId": 25,
+    "routeLongName": "Str. Bucium - P-ța Unirii",
+    "routeShortName": "25",
+    "routeType": 3
+  },
+  {
+    "_creationTime": 1793613600000,
+    "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+    "agencyId": 2,
+    "routeId": 3,
+    "routeLongName": "Str. Bucium - Piața Mihai Viteazu",
+    "routeShortName": "3",
+    "routeType": 11
+  }
+]

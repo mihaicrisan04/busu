@@ -5,7 +5,7 @@ import SwiftUI
 /// sheet. The board keeps the station subscribed (`LiveStationsFeed`).
 struct FavoriteStationRow: View {
     let station: FavoriteStation
-    @ObservedObject var model: StopArrivalsModel
+    let model: StopArrivalsModel
     let action: () -> Void
 
     @EnvironmentObject private var favorites: FavoritesManager

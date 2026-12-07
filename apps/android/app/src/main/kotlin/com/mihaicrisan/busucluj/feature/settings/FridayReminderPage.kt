@@ -11,11 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,16 +38,7 @@ internal fun FridayReminderPage(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    Scaffold(
-        containerColor = Busu.colors.screen,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_vinerea_verde)) },
-                navigationIcon = { BackButton(onBack) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Busu.colors.screen),
-            )
-        },
-    ) { padding ->
+    SettingsPageScaffold(title = stringResource(R.string.settings_vinerea_verde), onBack = onBack) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)

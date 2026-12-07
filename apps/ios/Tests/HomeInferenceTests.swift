@@ -4,7 +4,7 @@ import Testing
 @testable import Busu
 
 struct HomeInferenceTests {
-    private let calendar = FridayTrigger.clujCalendar
+    private let calendar = CityClock.calendar
     // two spots well apart in Cluj
     private let home = (lat: 46.770, lon: 23.600)
     private let office = (lat: 46.780, lon: 23.630)

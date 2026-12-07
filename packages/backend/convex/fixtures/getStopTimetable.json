@@ -1,0 +1,37 @@
+[
+  {
+    "at": 1793614440000,
+    "directionId": 0,
+    "exact": false,
+    "headsign": "P-ța Unirii",
+    "routeColor": "#E4002B",
+    "routeId": 25,
+    "routeShortName": "25",
+    "routeType": 3,
+    "time": "12:14",
+    "tripId": "25_0"
+  },
+  {
+    "at": 1793614440000,
+    "directionId": 0,
+    "exact": false,
+    "headsign": "Mihai Viteazu",
+    "routeId": 3,
+    "routeShortName": "3",
+    "routeType": 11,
+    "time": "12:14",
+    "tripId": "3_0"
+  },
+  {
+    "at": 1793615040000,
+    "directionId": 1,
+    "exact": false,
+    "headsign": "Str. Bucium",
+    "routeColor": "#E4002B",
+    "routeId": 25,
+    "routeShortName": "25",
+    "routeType": 3,
+    "time": "12:24",
+    "tripId": "25_1"
+  }
+]

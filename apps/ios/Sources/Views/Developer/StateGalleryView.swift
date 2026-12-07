@@ -117,12 +117,14 @@
                         }
                         item("StopsSection · loading") {
                             StopsSection(
-                                stops: [],
-                                isLoading: true,
-                                color: sampleRoute.color,
-                                routeId: sampleRoute.routeId,
-                                vehicle: nil,
-                                stopRoutes: [:],
+                                content: StopsSection.Content(
+                                    stops: [],
+                                    isLoading: true,
+                                    color: sampleRoute.color,
+                                    routeId: sampleRoute.routeId,
+                                    vehicle: nil,
+                                    stopRoutes: [:]
+                                ),
                                 onSelectRoute: { _ in },
                                 onSelectStop: { _ in }
                             )

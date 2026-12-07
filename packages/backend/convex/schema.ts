@@ -30,7 +30,7 @@ const liveActivityFields = {
 };
 
 // GTFS-shaped transit data synced from the Tranzy API.
-// Ported from crud-project-mihaicrisan04 (history: .claude/docs/shipped/port-transit-backend.md).
+// How the tables relate: .claude/docs/transit-data-model.md.
 export default defineSchema({
   vehicles: defineTable({
     vehicleId: v.optional(v.number()),
@@ -44,10 +44,7 @@ export default defineSchema({
     vehicleType: v.optional(v.number()),
     bikeAccessible: v.optional(v.string()),
     wheelchairAccessible: v.optional(v.string()),
-  })
-    .index("by_label", ["label"])
-    .index("by_route", ["routeId"])
-    .index("by_trip", ["tripId"]),
+  }),
 
   routes: defineTable({
     routeId: v.number(),
@@ -59,8 +56,6 @@ export default defineSchema({
     routeDesc: v.optional(v.string()),
   })
     .index("by_route_id", ["routeId"])
-    .index("by_agency", ["agencyId"])
-    .index("by_type", ["routeType"])
     .index("by_short_name", ["routeShortName"]),
 
   trips: defineTable({
@@ -72,10 +67,7 @@ export default defineSchema({
     shapeId: v.string(),
     wheelchairAccessible: v.optional(v.number()),
     bikesAllowed: v.optional(v.number()),
-  })
-    .index("by_trip_id", ["tripId"])
-    .index("by_route", ["routeId"])
-    .index("by_shape", ["shapeId"]),
+  }).index("by_route", ["routeId"]),
 
   shapes: defineTable({
     shapeId: v.string(),
@@ -83,9 +75,7 @@ export default defineSchema({
     shapePtLon: v.number(),
     shapePtSequence: v.number(),
     shapeDistTraveled: v.optional(v.number()),
-  })
-    .index("by_shape_id", ["shapeId"])
-    .index("by_shape_sequence", ["shapeId", "shapePtSequence"]),
+  }).index("by_shape_sequence", ["shapeId", "shapePtSequence"]),
 
   // one row per shape the sync stores (see shapes.ts); `pending` is a
   // destructive change waiting for a second identical observation
@@ -109,9 +99,7 @@ export default defineSchema({
     stopLon: v.number(),
     locationType: v.optional(v.number()), // 0-4 GTFS location type
     stopCode: v.optional(v.string()),
-  })
-    .index("by_stop_id", ["stopId"])
-    .index("by_location_type", ["locationType"]),
+  }).index("by_stop_id", ["stopId"]),
 
   stopTimes: defineTable({
     tripId: v.string(),
@@ -125,7 +113,6 @@ export default defineSchema({
     shapeDistTraveled: v.optional(v.number()),
     timepoint: v.optional(v.number()),
   })
-    .index("by_trip", ["tripId"])
     .index("by_stop", ["stopId"])
     .index("by_trip_sequence", ["tripId", "stopSequence"]),
 
@@ -133,7 +120,7 @@ export default defineSchema({
   // schedule data). One row per (line, service day); departures are two
   // independent per-terminal lists, oriented at ingest so `in` is GTFS
   // direction 0's terminal. Joined to `routes` by routeShortName.
-  // See convex/ctp/ and ios-route-sheet-redesign.md (Track B).
+  // See convex/ctp/.
   schedules: defineTable({
     routeShortName: v.string(), // join key to routes (== CTP line code)
     serviceDay: v.string(), // "lv" | "s" | "d"
@@ -156,7 +143,7 @@ export default defineSchema({
     agencyUrl: v.optional(v.string()),
     agencyTimezone: v.optional(v.string()),
     agencyLang: v.optional(v.string()),
-  }).index("by_agency_id", ["agencyId"]),
+  }),
 
   // singleton row — last time any client called activity.heartbeat;
   // gates the realtime sync jobs (see activity.ts). `activatedAt` marks the
@@ -351,7 +338,8 @@ export default defineSchema({
     revenueUsd: v.number(),
   }).index("by_date_env", ["date", "environment"]),
 
-  // landing page email waitlist (apps/landing); missing platform = "ios"
+  // landing page email waitlist, closed since both apps launched; rows kept.
+  // Missing platform = "ios"
   waitlist: defineTable({
     email: v.string(),
     locale: v.string(), // "ro" | "en"

@@ -68,38 +68,70 @@ final class SheetRise {
 /// (both directions are preloaded, so it's instant). Tapping a stop hands it
 /// to the host, which opens that station.
 ///
-/// Equatable on what it shows, so the map's side of a line loading (its
-/// shape, the camera) never redraws it. The actions are left out of the
-/// comparison: they must only reach what outlives a redraw (the view model,
-/// the stores), never a value captured from one.
+/// Equatable on what it shows (`Content`), so the map's side of a line
+/// loading (its shape, the camera) never redraws it. The actions must only
+/// reach what outlives a redraw (the view model, the stores), never a value
+/// captured from one.
 struct RouteSheet: View, Equatable {
-    let selection: RouteSelection
-    let route: Route?
-    let bundle: RouteBundle?
-    /// The tapped bus while it's in the live feed. Its position is read where
-    /// it's drawn (`LiveBus`), so a moving bus redraws the stops, not the sheet.
-    let liveVehicleId: String?
-    /// Stops per directionId — one entry for a live bus, both for a route view.
-    let directionStops: [Int: [PlainStopWithTime]]
-    let stopRoutes: [Int: [ConnectingRoute]]
-    let schedule: [PlainSchedule]
-    let isLoading: Bool
-    let isFavorite: Bool
-    let onToggleFavorite: () -> Void
-    /// Back to the screen this one was pushed from; nil when it's the first.
-    let onBack: (() -> Void)?
-    let onClose: () -> Void
-    let onSelectRoute: (Int) -> Void
-    let onSelectStop: (PlainStopWithTime) -> Void
-    /// The sheet flipped direction — let the host re-highlight the map.
-    let onDirectionChange: (Int) -> Void
-    /// The peek this sheet needs (header, plus the ticket tiles when they're on)
-    /// — for a host that offers a peek detent.
-    let onPeekHeightChange: ((CGFloat) -> Void)?
-    /// Which direction to open on (a Schedules row's current page).
-    let initialDirection: Int
+    struct Content: Equatable {
+        let selection: RouteSelection
+        let route: Route?
+        let bundle: RouteBundle?
+        /// The tapped bus while it's in the live feed. Its position is read where
+        /// it's drawn (`LiveBus`), so a moving bus redraws the stops, not the sheet.
+        let liveVehicleId: String?
+        /// Stops per directionId — one entry for a live bus, both for a route view.
+        let directionStops: [Int: [PlainStopWithTime]]
+        let stopRoutes: [Int: [ConnectingRoute]]
+        let schedule: [PlainSchedule]
+        let isLoading: Bool
+        let isFavorite: Bool
+        /// Which direction to open on (a Schedules row's current page).
+        let initialDirection: Int
 
-    @AppStorage("pref.showBuyTickets") private var showBuyTickets = true
+        @MainActor init(
+            selection: RouteSelection,
+            route: Route?,
+            bundle: RouteBundle?,
+            liveVehicleId: String?,
+            directionStops: [Int: [PlainStopWithTime]],
+            stopRoutes: [Int: [ConnectingRoute]],
+            schedule: [PlainSchedule],
+            isLoading: Bool,
+            isFavorite: Bool,
+            initialDirection: Int
+        ) {
+            self.selection = selection
+            self.route = route
+            self.bundle = bundle
+            self.liveVehicleId = liveVehicleId
+            let override = StateOverride.current
+            self.directionStops = override.holdLoading ? [:] : directionStops
+            self.stopRoutes = stopRoutes
+            self.schedule = override.holdLoading || override.forceEmpty ? [] : schedule
+            self.isLoading = isLoading || override.holdLoading
+            self.isFavorite = isFavorite
+            self.initialDirection = initialDirection
+        }
+    }
+
+    struct Actions {
+        let onToggleFavorite: () -> Void
+        /// Back to the screen this one was pushed from; nil when it's the first.
+        let onBack: (() -> Void)?
+        let onClose: () -> Void
+        let onSelectRoute: (Int) -> Void
+        let onSelectStop: (PlainStopWithTime) -> Void
+        /// The sheet flipped direction — let the host re-highlight the map.
+        let onDirectionChange: (Int) -> Void
+        /// The peek this sheet needs (header, plus the ticket tiles when they're on).
+        let onPeekHeightChange: (CGFloat) -> Void
+    }
+
+    let content: Content
+    let actions: Actions
+
+    @AppStorage(BuyTicketsSection.shownKey) private var showBuyTickets = true
     @State private var scrolled = false
     @State private var currentDirection: Int
     @State private var timetableDay: ServiceDay = .current
@@ -111,56 +143,18 @@ struct RouteSheet: View, Equatable {
     @State private var ticketsHeight: CGFloat = 0
     @State private var bottomInset: CGFloat = 0
 
-    init(
-        selection: RouteSelection,
-        route: Route?,
-        bundle: RouteBundle?,
-        liveVehicleId: String?,
-        directionStops: [Int: [PlainStopWithTime]],
-        stopRoutes: [Int: [ConnectingRoute]],
-        schedule: [PlainSchedule],
-        isLoading: Bool,
-        isFavorite: Bool,
-        onToggleFavorite: @escaping () -> Void,
-        onBack: (() -> Void)? = nil,
-        onClose: @escaping () -> Void,
-        onSelectRoute: @escaping (Int) -> Void,
-        onSelectStop: @escaping (PlainStopWithTime) -> Void,
-        onDirectionChange: @escaping (Int) -> Void,
-        onPeekHeightChange: ((CGFloat) -> Void)? = nil,
-        initialDirection: Int
-    ) {
-        self.selection = selection
-        self.route = route
-        self.bundle = bundle
-        self.liveVehicleId = liveVehicleId
-        let override = StateOverride.current
-        self.directionStops = override.holdLoading ? [:] : directionStops
-        self.stopRoutes = stopRoutes
-        self.schedule = override.holdLoading || override.forceEmpty ? [] : schedule
-        self.isLoading = isLoading || override.holdLoading
-        self.isFavorite = isFavorite
-        self.onToggleFavorite = onToggleFavorite
-        self.onBack = onBack
-        self.onClose = onClose
-        self.onSelectRoute = onSelectRoute
-        self.onSelectStop = onSelectStop
-        self.onDirectionChange = onDirectionChange
-        self.onPeekHeightChange = onPeekHeightChange
-        self.initialDirection = initialDirection
-        _currentDirection = State(initialValue: initialDirection)
+    init(content: Content, actions: Actions) {
+        self.content = content
+        self.actions = actions
+        _currentDirection = State(initialValue: content.initialDirection)
     }
 
     nonisolated static func == (lhs: RouteSheet, rhs: RouteSheet) -> Bool {
-        lhs.selection == rhs.selection && lhs.route == rhs.route && lhs.bundle == rhs.bundle
-            && lhs.liveVehicleId == rhs.liveVehicleId && lhs.directionStops == rhs.directionStops
-            && lhs.stopRoutes == rhs.stopRoutes && lhs.schedule == rhs.schedule
-            && lhs.isLoading == rhs.isLoading && lhs.isFavorite == rhs.isFavorite
-            && lhs.initialDirection == rhs.initialDirection && (lhs.onBack == nil) == (rhs.onBack == nil)
+        lhs.content == rhs.content && (lhs.actions.onBack == nil) == (rhs.actions.onBack == nil)
     }
 
     private var isLiveBus: Bool {
-        liveVehicleId != nil
+        content.liveVehicleId != nil
     }
 
     /// The direction to render. A live bus follows its own direction (resolved once
@@ -186,11 +180,7 @@ struct RouteSheet: View, Equatable {
         // it, never through it. Always at its ideal height, so the peek measured
         // from it can't depend on the detent it sets. One slab under both header
         // forms: their crossfade never lets the rows show through
-        .safeAreaInset(edge: .top, spacing: 0) {
-            ZStack(alignment: .top) { header }
-                .fixedSize(horizontal: false, vertical: true)
-                .background(Color(.systemGroupedBackground))
-        }
+        .pinnedSheetHeader { header }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rise.height = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
         .animation(.easeInOut(duration: 0.25), value: displayDirection)
@@ -205,7 +195,7 @@ struct RouteSheet: View, Equatable {
             guard let peekHeight else { return }
             try? await Task.sleep(for: .milliseconds(150))
             if !Task.isCancelled {
-                onPeekHeightChange?(peekHeight)
+                actions.onPeekHeightChange(peekHeight)
             }
         }
     }
@@ -292,7 +282,7 @@ struct RouteSheet: View, Equatable {
             get: { currentDirection },
             set: { newValue in
                 currentDirection = newValue
-                onDirectionChange(newValue)
+                actions.onDirectionChange(newValue)
             }
         )
     }
@@ -300,14 +290,14 @@ struct RouteSheet: View, Equatable {
     /// The live bus's direction, resolved from the loaded bundle (falls back to the
     /// initial direction before it arrives).
     private var busDirection: Int {
-        bundle?.activeTrip?.directionId ?? initialDirection
+        content.bundle?.activeTrip?.directionId ?? content.initialDirection
     }
 
     private var allDirections: [Int] {
-        if let trips = bundle?.trips, !trips.isEmpty {
+        if let trips = content.bundle?.trips, !trips.isEmpty {
             return Array(Set(trips.map(\.directionId))).sorted()
         }
-        return directionStops.keys.sorted()
+        return content.directionStops.keys.sorted()
     }
 
     private var otherDirection: Int? {
@@ -322,28 +312,28 @@ struct RouteSheet: View, Equatable {
     private var header: some View {
         if rise.isCompact {
             SheetHeader(scrolled: false, compact: true) {
-                HeaderBackButton(action: onBack)
+                HeaderBackButton(action: actions.onBack)
                 badge
             } title: {
                 compactTitle
             } trailing: {
-                HeaderCloseButton(action: onClose)
+                HeaderCloseButton(action: actions.onClose)
             }
         } else {
             SheetHeader(scrolled: scrolled) {
-                HeaderBackButton(action: onBack)
+                HeaderBackButton(action: actions.onBack)
                 badge
             } title: {
                 title
             } trailing: {
-                HeaderCloseButton(action: onClose)
+                HeaderCloseButton(action: actions.onClose)
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
         }
     }
 
     private var badge: some View {
-        LineNumber(shortName: selection.shortName, color: selection.color, size: 28)
+        LineNumber(shortName: content.selection.shortName, color: content.selection.color, size: 28)
             .fixedSize()
     }
 
@@ -352,13 +342,7 @@ struct RouteSheet: View, Equatable {
     @ViewBuilder
     private var title: some View {
         if showDirectionMenu {
-            Menu {
-                Picker("Direction", selection: directionSelection) {
-                    ForEach(allDirections, id: \.self) { dir in
-                        Text(headsign(dir)).tag(dir)
-                    }
-                }
-            } label: {
+            directionMenu {
                 // rebuilt per direction so the label lays out at its new size
                 // instead of resizing in place, and fades in alone so the two titles
                 // never overlap mid-flip
@@ -366,7 +350,6 @@ struct RouteSheet: View, Equatable {
                     .id(displayDirection)
                     .transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
-            .tint(selection.color) // open state + picker tick in the line colour, not accent blue
             .sensoryFeedback(.selection, trigger: currentDirection)
         } else {
             routeTitle(displayDirection, interactive: false)
@@ -378,23 +361,31 @@ struct RouteSheet: View, Equatable {
     @ViewBuilder
     private var compactTitle: some View {
         if showDirectionMenu {
-            Menu {
-                Picker("Direction", selection: directionSelection) {
-                    ForEach(allDirections, id: \.self) { dir in
-                        Text(headsign(dir)).tag(dir)
-                    }
-                }
-            } label: {
+            directionMenu {
                 destinationText(displayDirection)
-                    .foregroundStyle(selection.color)
+                    .foregroundStyle(content.selection.color)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .tint(selection.color)
         } else {
             destinationText(displayDirection)
-                .foregroundStyle(selection.color)
+                .foregroundStyle(content.selection.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// Picks the direction from either title. The open menu and its tick wear
+    /// the line's colour, not accent blue.
+    private func directionMenu(@ViewBuilder label: () -> some View) -> some View {
+        Menu {
+            Picker("Direction", selection: directionSelection) {
+                ForEach(allDirections, id: \.self) { dir in
+                    Text(headsign(dir)).tag(dir)
+                }
+            }
+        } label: {
+            label()
+        }
+        .tint(content.selection.color)
     }
 
     /// "to Destination", the joining word light; the headsign alone before
@@ -414,7 +405,7 @@ struct RouteSheet: View, Equatable {
         HStack(spacing: DS.Space.xs) {
             routeText(dir)
                 .lineLimit(2, reservesSpace: true)
-                .foregroundStyle(selection.color)
+                .foregroundStyle(content.selection.color)
                 .multilineTextAlignment(.leading)
             if interactive {
                 Image(systemName: "chevron.down")
@@ -439,11 +430,11 @@ struct RouteSheet: View, Equatable {
     }
 
     private func headsign(_ dir: Int) -> String {
-        bundle?.trips.first { $0.directionId == dir }?.tripHeadsign
-            ?? directionStops[dir]?.last?.stopName
-            ?? bundle?.route.routeLongName
-            ?? route?.longName
-            ?? selection.typeLabel
+        content.bundle?.trips.first { $0.directionId == dir }?.tripHeadsign
+            ?? content.directionStops[dir]?.last?.stopName
+            ?? content.bundle?.route.routeLongName
+            ?? content.route?.longName
+            ?? content.selection.typeLabel
     }
 
     // MARK: - Sections (composed from extracted component views)
@@ -451,23 +442,25 @@ struct RouteSheet: View, Equatable {
     /// Hero ticket shortcuts — buying a ticket is the top job on this screen.
     private var buyTicketsSection: some View {
         BuyTicketsSection(
-            shortName: selection.shortName,
-            color: selection.color,
-            routeType: selection.routeType
+            shortName: content.selection.shortName,
+            color: content.selection.color,
+            routeType: content.selection.routeType
         )
     }
 
     private func stopsSection(_ dir: Int) -> some View {
-        LiveBus(id: liveVehicleId) { vehicle in
+        LiveBus(id: content.liveVehicleId) { vehicle in
             StopsSection(
-                stops: directionStops[dir] ?? [],
-                isLoading: isLoading,
-                color: selection.color,
-                routeId: selection.routeId,
-                vehicle: vehicle,
-                stopRoutes: stopRoutes,
-                onSelectRoute: onSelectRoute,
-                onSelectStop: onSelectStop
+                content: StopsSection.Content(
+                    stops: content.directionStops[dir] ?? [],
+                    isLoading: content.isLoading,
+                    color: content.selection.color,
+                    routeId: content.selection.routeId,
+                    vehicle: vehicle,
+                    stopRoutes: content.stopRoutes
+                ),
+                onSelectRoute: actions.onSelectRoute,
+                onSelectStop: actions.onSelectStop
             )
             .equatable()
         }
@@ -482,7 +475,7 @@ struct RouteSheet: View, Equatable {
         // a line whose timetable has a single column gets a single wheel; both
         // are assumed until it loads, so the wheels don't rearrange after
         let timed = dirs.filter { dir in
-            schedule.contains { !$0.departures(directionId: dir).isEmpty }
+            content.schedule.contains { !$0.departures(directionId: dir).isEmpty }
         }
         // before the stops load, a direction leaves from where the other one ends
         return (timed.isEmpty ? dirs : timed).map { dir in
@@ -497,16 +490,16 @@ struct RouteSheet: View, Equatable {
 
     private func timetableSection(_ dir: Int) -> some View {
         TimetableView(
-            schedule: schedule,
-            isLoading: isLoading,
+            schedule: content.schedule,
+            isLoading: content.isLoading,
             directionId: dir,
             directions: timetableDirections,
-            shortName: selection.shortName,
-            color: selection.color,
+            shortName: content.selection.shortName,
+            color: content.selection.color,
             day: $timetableDay,
             anchors: $timetableAnchors,
-            isFavorite: isFavorite,
-            onToggleFavorite: onToggleFavorite,
+            isFavorite: content.isFavorite,
+            onToggleFavorite: actions.onToggleFavorite,
             onSelectDirection: { directionSelection.wrappedValue = $0 }
         )
     }
@@ -516,11 +509,11 @@ struct RouteSheet: View, Equatable {
     /// scraped timetable's terminal pair (direction 0 rides in→out, 1 out→in,
     /// matching `RouteScheduleSummary`) covers the gap before stops load.
     private func directionEndpoints(_ dir: Int) -> (origin: String, destination: String)? {
-        if let stops = directionStops[dir], stops.count > 1,
+        if let stops = content.directionStops[dir], stops.count > 1,
            let first = stops.first?.stopName, let last = stops.last?.stopName {
             return (first, last)
         }
-        guard let row = schedule.first, !row.inStopName.isEmpty, !row.outStopName.isEmpty else { return nil }
+        guard let row = content.schedule.first, !row.inStopName.isEmpty, !row.outStopName.isEmpty else { return nil }
         return dir == 1
             ? (row.outStopName, row.inStopName)
             : (row.inStopName, row.outStopName)
@@ -531,7 +524,7 @@ struct RouteSheet: View, Equatable {
     /// Freshness of the live data — the tapped vehicle's last GPS fix. Absent for
     /// a plain route view (no live position to age).
     private var lastUpdatedFooter: some View {
-        LiveBus(id: liveVehicleId) { vehicle in
+        LiveBus(id: content.liveVehicleId) { vehicle in
             if let lastUpdated = vehicle?.timestamp.flatMap(Date.fromISO8601) {
                 Text("Updated at \(CityClock.string(lastUpdated))")
                     .font(.caption2)

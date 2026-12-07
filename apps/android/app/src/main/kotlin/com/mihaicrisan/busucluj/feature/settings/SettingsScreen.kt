@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,7 @@ import com.mihaicrisan.busucluj.devtools.StateGalleryPage
 import com.mihaicrisan.busucluj.devtools.WhatsNewDevPage
 import com.mihaicrisan.busucluj.devtools.developerRow
 import com.mihaicrisan.busucluj.feature.plus.PlusSettingsRow
+import com.mihaicrisan.busucluj.design.BusuIcons
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewContent
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewIcons
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewSheet
@@ -118,18 +120,18 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val appearance by settings.appearance.collectAsStateWithLifecycle(Appearance.SYSTEM)
-    val vinereaVerde by settings.vinereaVerdeEnabled.collectAsStateWithLifecycle(false)
-    val detailedMarkers by settings.detailedBusMarkers.collectAsStateWithLifecycle(false)
-    val showBuyTickets by settings.showBuyTickets.collectAsStateWithLifecycle(true)
-    val greenOnFridays by settings.greenOnFridays.collectAsStateWithLifecycle(true)
-    val stationOnLockScreen by settings.stationOnLockScreen.collectAsStateWithLifecycle(true)
-    val stationLinesOnMap by settings.stationLinesOnMap.collectAsStateWithLifecycle(true)
+    val vinereaVerde by settings.vinereaVerdeEnabled.collectAsState()
+    val detailedMarkers by settings.detailedBusMarkers.collectAsState()
+    val showBuyTickets by settings.showBuyTickets.collectAsState()
+    val greenOnFridays by settings.greenOnFridays.collectAsState()
+    val stationOnLockScreen by settings.stationOnLockScreen.collectAsState()
+    val stationLinesOnMap by settings.stationLinesOnMap.collectAsState()
     val shareUsageData by Telemetry.enabled.collectAsStateWithLifecycle()
     var notificationsDenied by remember { mutableStateOf(false) }
     val lockScreenAccess = rememberLockScreenAccess()
 
     fun enable(on: Boolean) {
-        scope.launch { settings.setVinereaVerdeEnabled(on) }
+        scope.launch { settings.vinereaVerdeEnabled.set(on) }
         onNotificationToggle(on)
         Telemetry.track(AnalyticsEvent.FridayReminderToggled(on))
     }
@@ -149,7 +151,7 @@ fun SettingsScreen(
             notificationsDenied = false
         } else {
             scope.launch {
-                if (settings.vinereaVerdeEnabled.first()) {
+                if (settings.vinereaVerdeEnabled.flow.first()) {
                     notificationsDenied = true
                     enable(false)
                 }
@@ -162,62 +164,52 @@ fun SettingsScreen(
     val close by rememberUpdatedState(onClose)
     LaunchedEffect(Unit) { AppRequests.stationSearch.collect { close() } }
 
-    val lockScreenOn = stationOnLockScreen && !lockScreenNeedsPlus
+    fun <T> saving(key: String, save: suspend (T) -> Unit, label: (T) -> String = { it.toString() }): (T) -> Unit = {
+        scope.launch { save(it) }
+        Telemetry.track(AnalyticsEvent.SettingChanged(key, label(it)))
+    }
+    val saveStationOnLockScreen = saving("station_on_lock_screen", settings.stationOnLockScreen::set)
+
     SettingsContent(
-        appearance = appearance,
-        vinereaVerdeEnabled = vinereaVerde,
-        notificationsDenied = notificationsDenied,
-        detailedMarkersEnabled = detailedMarkers,
-        showBuyTickets = showBuyTickets,
-        stationOnLockScreen = lockScreenOn,
-        lockScreenBlock = lockScreenAccess.block,
-        onAllowLockScreen = { lockScreenAccess.whenAllowed {} },
-        stationLinesOnMap = stationLinesOnMap,
-        greenOnFridays = greenOnFridays,
-        shareUsageData = shareUsageData,
-        onAppearanceChange = {
-            scope.launch { settings.setAppearance(it) }
-            Telemetry.track(AnalyticsEvent.SettingChanged("theme", it.name.lowercase()))
-        },
-        onDetailedMarkersChange = {
-            scope.launch { settings.setDetailedBusMarkers(it) }
-            Telemetry.track(AnalyticsEvent.SettingChanged("detailed_bus_markers", it.toString()))
-        },
-        onShowBuyTicketsChange = {
-            scope.launch { settings.setShowBuyTickets(it) }
-            Telemetry.track(AnalyticsEvent.SettingChanged("show_buy_tickets", it.toString()))
-        },
-        onStationOnLockScreenChange = { on ->
-            fun save() {
-                scope.launch { settings.setStationOnLockScreen(on) }
-                Telemetry.track(AnalyticsEvent.SettingChanged("station_on_lock_screen", on.toString()))
-            }
-            when {
-                lockScreenNeedsPlus -> onLockScreenPlus()
-                // turning it on while Android can still ask: the prompt first, the switch once allowed
-                on && lockScreenAccess.block?.asks == true -> lockScreenAccess.whenAllowed(::save)
-                else -> save()
-            }
-        },
-        onStationLinesOnMapChange = {
-            scope.launch { settings.setStationLinesOnMap(it) }
-            Telemetry.track(AnalyticsEvent.SettingChanged("station_lines_on_map", it.toString()))
-        },
-        onGreenOnFridaysChange = {
-            scope.launch { settings.setGreenOnFridays(it) }
-            Telemetry.track(AnalyticsEvent.SettingChanged("green_on_fridays", it.toString()))
-        },
-        onShareUsageDataChange = Telemetry::changeFromSettings,
-        onVinereaVerdeChange = { on ->
-            val access = context.notificationAccess()
-            when {
-                !on -> enable(false)
-                access == NotificationAccess.ALLOWED -> enable(true)
-                access == NotificationAccess.ASK && !notificationsDenied ->
-                    requestNotifications.askForNotifications()
-                else -> notificationsDenied = true
-            }
-        },
+        values = SettingsValues(
+            appearance = appearance,
+            vinereaVerde = vinereaVerde,
+            notificationsDenied = notificationsDenied,
+            detailedMarkers = detailedMarkers,
+            showBuyTickets = showBuyTickets,
+            stationOnLockScreen = stationOnLockScreen && !lockScreenNeedsPlus,
+            lockScreenBlock = lockScreenAccess.block,
+            stationLinesOnMap = stationLinesOnMap,
+            greenOnFridays = greenOnFridays,
+            shareUsageData = shareUsageData,
+        ),
+        actions = SettingsActions(
+            onAppearanceChange = saving("theme", settings::setAppearance) { it.name.lowercase() },
+            onDetailedMarkersChange = saving("detailed_bus_markers", settings.detailedBusMarkers::set),
+            onShowBuyTicketsChange = saving("show_buy_tickets", settings.showBuyTickets::set),
+            onStationOnLockScreenChange = { on ->
+                when {
+                    lockScreenNeedsPlus -> onLockScreenPlus()
+                    // turning it on while Android can still ask: the prompt first, the switch once allowed
+                    on && lockScreenAccess.block?.asks == true -> lockScreenAccess.whenAllowed { saveStationOnLockScreen(on) }
+                    else -> saveStationOnLockScreen(on)
+                }
+            },
+            onAllowLockScreen = { lockScreenAccess.whenAllowed {} },
+            onStationLinesOnMapChange = saving("station_lines_on_map", settings.stationLinesOnMap::set),
+            onGreenOnFridaysChange = saving("green_on_fridays", settings.greenOnFridays::set),
+            onShareUsageDataChange = Telemetry::changeFromSettings,
+            onVinereaVerdeChange = { on ->
+                val access = context.notificationAccess()
+                when {
+                    !on -> enable(false)
+                    access == NotificationAccess.ALLOWED -> enable(true)
+                    access == NotificationAccess.ASK && !notificationsDenied ->
+                        requestNotifications.askForNotifications()
+                    else -> notificationsDenied = true
+                }
+            },
+        ),
         onReplayOnboarding = onReplayOnboarding,
         onClose = onClose,
         modifier = modifier,
@@ -229,31 +221,42 @@ fun SettingsScreen(
     )
 }
 
+/** What the settings pages show. */
+@Immutable
+private data class SettingsValues(
+    val appearance: Appearance = Appearance.SYSTEM,
+    val vinereaVerde: Boolean = false,
+    val notificationsDenied: Boolean = false,
+    val detailedMarkers: Boolean = false,
+    val showBuyTickets: Boolean = true,
+    val stationOnLockScreen: Boolean = true,
+    /** What stops the lock screen notification; null when nothing does. */
+    val lockScreenBlock: LockScreenBlock? = null,
+    val stationLinesOnMap: Boolean = true,
+    val greenOnFridays: Boolean = true,
+    val shareUsageData: Boolean = true,
+)
+
+/** What changing each of [SettingsValues] does: save it and say so, or ask first. */
+private class SettingsActions(
+    val onAppearanceChange: (Appearance) -> Unit,
+    val onDetailedMarkersChange: (Boolean) -> Unit,
+    val onShowBuyTicketsChange: (Boolean) -> Unit,
+    val onStationOnLockScreenChange: (Boolean) -> Unit,
+    val onAllowLockScreen: () -> Unit,
+    val onStationLinesOnMapChange: (Boolean) -> Unit,
+    val onGreenOnFridaysChange: (Boolean) -> Unit,
+    val onShareUsageDataChange: (Boolean) -> Unit,
+    val onVinereaVerdeChange: (Boolean) -> Unit,
+)
+
 @Composable
 private fun SettingsContent(
-    appearance: Appearance,
-    vinereaVerdeEnabled: Boolean,
-    notificationsDenied: Boolean,
-    detailedMarkersEnabled: Boolean,
-    showBuyTickets: Boolean,
-    stationOnLockScreen: Boolean,
-    stationLinesOnMap: Boolean,
-    greenOnFridays: Boolean,
-    shareUsageData: Boolean,
-    onAppearanceChange: (Appearance) -> Unit,
-    onDetailedMarkersChange: (Boolean) -> Unit,
-    onShowBuyTicketsChange: (Boolean) -> Unit,
-    onStationOnLockScreenChange: (Boolean) -> Unit,
-    onStationLinesOnMapChange: (Boolean) -> Unit,
-    onGreenOnFridaysChange: (Boolean) -> Unit,
-    onShareUsageDataChange: (Boolean) -> Unit,
-    onVinereaVerdeChange: (Boolean) -> Unit,
+    values: SettingsValues,
+    actions: SettingsActions,
     onReplayOnboarding: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    /** What stops the lock screen notification; null when nothing does. */
-    lockScreenBlock: LockScreenBlock? = null,
-    onAllowLockScreen: () -> Unit = {},
     plusStatus: String? = null,
     plusAccess: PlusAccess = PlusAccess.of(null),
     onOpenPlus: () -> Unit = {},
@@ -280,28 +283,13 @@ private fun SettingsContent(
     ) { current ->
         when (current) {
             SettingsPage.Root -> RootPage(
-                appearance = appearance,
-                vinereaVerdeEnabled = vinereaVerdeEnabled,
-                detailedMarkersEnabled = detailedMarkersEnabled,
-                showBuyTickets = showBuyTickets,
-                stationOnLockScreen = stationOnLockScreen,
-                lockScreenBlock = lockScreenBlock,
-                onAllowLockScreen = onAllowLockScreen,
-                stationLinesOnMap = stationLinesOnMap,
-                greenOnFridays = greenOnFridays,
-                shareUsageData = shareUsageData,
+                values = values,
+                actions = actions,
                 plusStatus = plusStatus,
                 plusAccess = plusAccess,
                 onOpenPlus = { if (plusAccess is PlusAccess.Gift) page = SettingsPage.Gift else onOpenPlus() },
                 appIcon = appIcon,
                 onOpenAppIcon = { page = SettingsPage.AppIcon },
-                onAppearanceChange = onAppearanceChange,
-                onDetailedMarkersChange = onDetailedMarkersChange,
-                onShowBuyTicketsChange = onShowBuyTicketsChange,
-                onStationOnLockScreenChange = onStationOnLockScreenChange,
-                onStationLinesOnMapChange = onStationLinesOnMapChange,
-                onGreenOnFridaysChange = onGreenOnFridaysChange,
-                onShareUsageDataChange = onShareUsageDataChange,
                 onOpenWidgets = { page = SettingsPage.Widgets },
                 onOpenFridayReminder = { page = SettingsPage.FridayReminder },
                 onOpenDeveloper = { page = SettingsPage.Developer },
@@ -311,9 +299,9 @@ private fun SettingsContent(
             SettingsPage.Widgets -> WidgetSettingsPage(onBack = { page = SettingsPage.Root })
 
             SettingsPage.FridayReminder -> FridayReminderPage(
-                enabled = vinereaVerdeEnabled,
-                notificationsDenied = notificationsDenied,
-                onEnabledChange = onVinereaVerdeChange,
+                enabled = values.vinereaVerde,
+                notificationsDenied = values.notificationsDenied,
+                onEnabledChange = actions.onVinereaVerdeChange,
                 onBack = { page = SettingsPage.Root },
             )
 
@@ -347,28 +335,13 @@ private fun SettingsContent(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RootPage(
-    appearance: Appearance,
-    vinereaVerdeEnabled: Boolean,
-    detailedMarkersEnabled: Boolean,
-    showBuyTickets: Boolean,
-    stationOnLockScreen: Boolean,
-    lockScreenBlock: LockScreenBlock?,
-    onAllowLockScreen: () -> Unit,
-    stationLinesOnMap: Boolean,
-    greenOnFridays: Boolean,
-    shareUsageData: Boolean,
+    values: SettingsValues,
+    actions: SettingsActions,
     plusStatus: String?,
     plusAccess: PlusAccess,
     onOpenPlus: () -> Unit,
     appIcon: AppIcon,
     onOpenAppIcon: () -> Unit,
-    onAppearanceChange: (Appearance) -> Unit,
-    onDetailedMarkersChange: (Boolean) -> Unit,
-    onShowBuyTicketsChange: (Boolean) -> Unit,
-    onStationOnLockScreenChange: (Boolean) -> Unit,
-    onStationLinesOnMapChange: (Boolean) -> Unit,
-    onGreenOnFridaysChange: (Boolean) -> Unit,
-    onShareUsageDataChange: (Boolean) -> Unit,
     onOpenWidgets: () -> Unit,
     onOpenFridayReminder: () -> Unit,
     onOpenDeveloper: () -> Unit,
@@ -409,8 +382,8 @@ private fun RootPage(
                         icon = SettingsIcons.Bus,
                         title = stringResource(R.string.settings_detailed_markers),
                         subtitle = stringResource(R.string.settings_detailed_markers_subtitle),
-                        checked = detailedMarkersEnabled,
-                        onCheckedChange = onDetailedMarkersChange,
+                        checked = values.detailedMarkers,
+                        onCheckedChange = actions.onDetailedMarkersChange,
                     )
                 }
                 row {
@@ -418,8 +391,8 @@ private fun RootPage(
                         icon = SettingsIcons.Route,
                         title = stringResource(R.string.settings_station_lines_on_map),
                         subtitle = stringResource(R.string.settings_station_lines_on_map_subtitle),
-                        checked = stationLinesOnMap,
-                        onCheckedChange = onStationLinesOnMapChange,
+                        checked = values.stationLinesOnMap,
+                        onCheckedChange = actions.onStationLinesOnMapChange,
                     )
                 }
                 row {
@@ -427,8 +400,8 @@ private fun RootPage(
                         icon = SettingsIcons.Ticket,
                         title = stringResource(R.string.settings_buy_tickets),
                         subtitle = stringResource(R.string.settings_buy_tickets_subtitle),
-                        checked = showBuyTickets,
-                        onCheckedChange = onShowBuyTicketsChange,
+                        checked = values.showBuyTickets,
+                        onCheckedChange = actions.onShowBuyTicketsChange,
                     )
                 }
             }
@@ -438,30 +411,32 @@ private fun RootPage(
                     SettingsRow(
                         icon = SettingsIcons.WidgetGrid,
                         title = stringResource(R.string.settings_section_widgets),
-                        trailing = SettingsIcons.ChevronRight,
+                        trailing = BusuIcons.ChevronRight,
                         onClick = onOpenWidgets,
                     )
                 }
-                row { LockScreenRow(stationOnLockScreen, onStationOnLockScreenChange, lockScreenBlock, onAllowLockScreen) }
+                row {
+                    LockScreenRow(values.stationOnLockScreen, actions.onStationOnLockScreenChange, values.lockScreenBlock, actions.onAllowLockScreen)
+                }
                 row {
                     SettingsRow(
                         icon = SettingsIcons.Leaf,
                         title = stringResource(R.string.settings_vinerea_verde),
-                        value = stringResource(if (vinereaVerdeEnabled) R.string.settings_friday_at else R.string.settings_friday_off),
-                        trailing = SettingsIcons.ChevronRight,
+                        value = stringResource(if (values.vinereaVerde) R.string.settings_friday_at else R.string.settings_friday_off),
+                        trailing = BusuIcons.ChevronRight,
                         onClick = onOpenFridayReminder,
                     )
                 }
             }
 
             section(R.string.settings_section_appearance) {
-                row { ThemeRow(selected = appearance, onSelect = onAppearanceChange) }
+                row { ThemeRow(selected = values.appearance, onSelect = actions.onAppearanceChange) }
                 row {
                     SettingsRow(
                         icon = SettingsIcons.AppIcon,
                         title = stringResource(R.string.settings_app_icon),
                         value = stringResource(appIcon.nameRes),
-                        trailing = SettingsIcons.ChevronRight,
+                        trailing = BusuIcons.ChevronRight,
                         onClick = onOpenAppIcon,
                     )
                 }
@@ -470,8 +445,8 @@ private fun RootPage(
                         icon = SettingsIcons.Palette,
                         title = stringResource(R.string.settings_green_on_fridays),
                         subtitle = stringResource(R.string.settings_green_on_fridays_subtitle),
-                        checked = greenOnFridays,
-                        onCheckedChange = onGreenOnFridaysChange,
+                        checked = values.greenOnFridays,
+                        onCheckedChange = actions.onGreenOnFridaysChange,
                     )
                 }
                 row { LanguageRow() }
@@ -483,8 +458,8 @@ private fun RootPage(
                         icon = SettingsIcons.Chart,
                         title = stringResource(R.string.settings_usage_data),
                         subtitle = stringResource(R.string.settings_usage_data_subtitle),
-                        checked = shareUsageData,
-                        onCheckedChange = onShareUsageDataChange,
+                        checked = values.shareUsageData,
+                        onCheckedChange = actions.onShareUsageDataChange,
                     )
                 }
                 row {
@@ -540,7 +515,7 @@ private fun RootPage(
                         SettingsRow(
                             icon = WhatsNewIcons.forId("new"),
                             title = stringResource(R.string.whats_new),
-                            trailing = SettingsIcons.ChevronRight,
+                            trailing = BusuIcons.ChevronRight,
                             onClick = {
                                 whatsNew = WhatsNewStore.pending ?: latestWhatsNew
                                 WhatsNewStore.markSeen()
@@ -625,32 +600,20 @@ private fun Context.sendFeedback(): Boolean {
 @Composable
 private fun SettingsScreenPreview() {
     BusuTheme {
-        var appearance by remember { mutableStateOf(Appearance.SYSTEM) }
-        var reminder by remember { mutableStateOf(true) }
-        var detailed by remember { mutableStateOf(false) }
-        var tickets by remember { mutableStateOf(true) }
-        var stationLockScreen by remember { mutableStateOf(true) }
-        var stationLines by remember { mutableStateOf(false) }
-        var green by remember { mutableStateOf(true) }
-        var usage by remember { mutableStateOf(true) }
+        var values by remember { mutableStateOf(SettingsValues(vinereaVerde = true, stationLinesOnMap = false)) }
         SettingsContent(
-            appearance = appearance,
-            vinereaVerdeEnabled = reminder,
-            notificationsDenied = false,
-            detailedMarkersEnabled = detailed,
-            showBuyTickets = tickets,
-            stationOnLockScreen = stationLockScreen,
-            stationLinesOnMap = stationLines,
-            greenOnFridays = green,
-            shareUsageData = usage,
-            onAppearanceChange = { appearance = it },
-            onDetailedMarkersChange = { detailed = it },
-            onShowBuyTicketsChange = { tickets = it },
-            onStationOnLockScreenChange = { stationLockScreen = it },
-            onStationLinesOnMapChange = { stationLines = it },
-            onGreenOnFridaysChange = { green = it },
-            onShareUsageDataChange = { usage = it },
-            onVinereaVerdeChange = { reminder = it },
+            values = values,
+            actions = SettingsActions(
+                onAppearanceChange = { values = values.copy(appearance = it) },
+                onDetailedMarkersChange = { values = values.copy(detailedMarkers = it) },
+                onShowBuyTicketsChange = { values = values.copy(showBuyTickets = it) },
+                onStationOnLockScreenChange = { values = values.copy(stationOnLockScreen = it) },
+                onAllowLockScreen = {},
+                onStationLinesOnMapChange = { values = values.copy(stationLinesOnMap = it) },
+                onGreenOnFridaysChange = { values = values.copy(greenOnFridays = it) },
+                onShareUsageDataChange = { values = values.copy(shareUsageData = it) },
+                onVinereaVerdeChange = { values = values.copy(vinereaVerde = it) },
+            ),
             onReplayOnboarding = {},
             onClose = {},
         )

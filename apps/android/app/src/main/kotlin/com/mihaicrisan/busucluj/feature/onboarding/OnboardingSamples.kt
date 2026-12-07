@@ -5,8 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,6 +47,7 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.FavoriteStarGlyph
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.design.SheetHandle
+import com.mihaicrisan.busucluj.design.TabularDigits
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.litCard
 import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
@@ -194,7 +195,7 @@ private fun SampleWheel(origin: String, times: List<String>, isSelected: Boolean
                     ) {
                         Text(
                             text = time,
-                            style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                            style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = TabularDigits),
                             fontWeight = FontWeight.ExtraBold,
                             color = ink.copy(alpha = if (time < SampleClock) PastAlpha else 1f),
                             maxLines = 1,

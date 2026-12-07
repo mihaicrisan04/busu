@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,9 +44,10 @@ import com.mihaicrisan.busucluj.data.model.parseDeparture
 import com.mihaicrisan.busucluj.design.CircleButton
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.ListDivider
-import kotlinx.coroutines.delay
+import com.mihaicrisan.busucluj.feature.plus.PlusTag
 import java.time.LocalTime
 import kotlin.math.ceil
+import kotlinx.coroutines.delay
 
 /** Now on the timetable, re-emitted on every wall-clock minute. */
 @Composable
@@ -154,25 +157,13 @@ internal fun Modifier.hugLines(holder: TextLayoutHolder): Modifier = layout { me
     layout(width, placeable.height) { placeable.place(0, 0) }
 }
 
-/**
- * Reports whether [state] has content scrolled under the header, for its
- * hairline. A sticky item keyed [dividerKey] pinned at the top already draws
- * that edge, so it doesn't count — one divider, never two.
- */
+/** Reports whether [state] has content scrolled under the header, for its hairline. */
 @Composable
-internal fun ReportScrolled(
-    state: LazyListState,
-    onScrolledChange: (Boolean) -> Unit,
-    dividerKey: Any? = null,
-) {
+internal fun ReportScrolled(state: LazyListState, onScrolledChange: (Boolean) -> Unit) {
     val latest by rememberUpdatedState(onScrolledChange)
-    LaunchedEffect(state, dividerKey) {
-        snapshotFlow {
-            val scrolled = state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0
-            val pinnedDivider = dividerKey != null &&
-                state.layoutInfo.visibleItemsInfo.any { it.key == dividerKey && it.offset <= 0 }
-            scrolled && !pinnedDivider
-        }.collect { latest(it) }
+    LaunchedEffect(state) {
+        snapshotFlow { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
+            .collect { latest(it) }
     }
 }
 
@@ -252,4 +243,32 @@ internal fun SheetHeader(
         }
         ListDivider(Modifier.alpha(hairline))
     }
+}
+
+/** The menu's lock screen bell: filled while [isOn], with the Busu+ tag when it [needsPlus]; [iconTint] null keeps the menu's icon colour. */
+@Composable
+internal fun BellMenuItem(
+    text: String,
+    isOn: Boolean,
+    needsPlus: Boolean,
+    onClick: () -> Unit,
+    iconTint: Color? = null,
+) {
+    DropdownMenuItem(
+        text = { Text(text) },
+        onClick = onClick,
+        leadingIcon = {
+            Icon(
+                painter = painterResource(if (isOn) R.drawable.ic_sheet_bell_active else R.drawable.ic_sheet_bell),
+                contentDescription = null,
+                tint = iconTint ?: LocalContentColor.current,
+                modifier = Modifier.size(20.dp),
+            )
+        },
+        trailingIcon = if (needsPlus) {
+            { PlusTag() }
+        } else {
+            null
+        },
+    )
 }
