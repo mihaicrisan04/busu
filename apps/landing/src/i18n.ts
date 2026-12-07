@@ -1,16 +1,5 @@
 export type Locale = "ro" | "en";
 
-export const CONTACT_EMAIL = "mihai@busu-cluj.app";
-export const INSTAGRAM_URL = "https://www.instagram.com/busucluj/";
-
-export const SITE_URL = new URL("https://busu-cluj.app");
-
-// placeholder until App Store Connect shows the real Apple ID
-export const APP_STORE_ID = "6826124052";
-export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
-export const PLAY_STORE_URL =
-  "https://play.google.com/store/apps/details?id=com.mihaicrisan.busucluj";
-
 // verbatim notice required by the CTP Cluj open-data terms (docs/compliance/tranzy)
 export const TRANZY_NOTICE =
   "Copyright © Romania, 2023, Tranzy AI SRL & Compania de Transport Public Cluj-Napoca SA. All rights reserved.";
@@ -832,7 +821,7 @@ export const otherLocale = (locale: Locale): Locale =>
   locale === "ro" ? "en" : "ro";
 
 // / and /privacy/ in Romanian, /en/ and /en/privacy/ in English
-type Page = "android" | "changelog" | "help" | "privacy" | "terms";
+export type Page = "android" | "changelog" | "help" | "privacy" | "terms";
 
 export function pagePath(locale: Locale, page?: Page): string {
   const home = locale === "ro" ? "/" : "/en/";

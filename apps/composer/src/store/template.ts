@@ -1,15 +1,18 @@
+import type { Locale } from "../core/copy";
 import {
   ANDROID_SCREEN,
   page as corePage,
   phone as corePhone,
+  sheetCss as coreSheetCss,
   SCREEN,
+  SHEET,
+  sheetCell,
   toHtml,
 } from "../core/page";
 import {
   type Background,
   drawIsland,
   fileName,
-  type Locale,
   type Slide,
   type Store,
   stores,
@@ -130,20 +133,17 @@ export function slideHtml(slide: Slide, locale: Locale, store: Store) {
 }
 
 const SHEET_SCALE = 0.25;
-const SHEET = { padding: 48, gap: 32, columns: 4 };
+const SHEET_COLUMNS = 4;
 export const sheetWidth = (store: Store) =>
   SHEET.padding * 2 +
-  SHEET.columns * canvases[store].width * SHEET_SCALE +
-  (SHEET.columns - 1) * SHEET.gap;
-const sheetCss = (canvas: Size) => /* css */ `
-  body { background: #fff; padding: ${SHEET.padding}px; color: var(--color-ink); }
+  SHEET_COLUMNS * canvases[store].width * SHEET_SCALE +
+  (SHEET_COLUMNS - 1) * SHEET.gap;
+const sheetCss = (canvas: Size) => /* css */ `${coreSheetCss}
   h2 { margin: 0 0 24px; font-size: 32px; font-weight: 800; }
   section + section { margin-top: 64px; }
-  .grid { display: grid; grid-template-columns: repeat(${SHEET.columns}, ${canvas.width * SHEET_SCALE}px); gap: ${SHEET.gap}px; }
-  figure { margin: 0; }
-  figcaption { margin-top: 10px; font-size: 18px; font-weight: 600; color: var(--color-muted); }
-  .cell { width: ${canvas.width * SHEET_SCALE}px; height: ${canvas.height * SHEET_SCALE}px; overflow: hidden; border-radius: 12px; }
-  .cell > * { display: block; border: 0; width: ${canvas.width}px; height: ${canvas.height}px; transform: scale(${SHEET_SCALE}); transform-origin: 0 0; }
+  .grid { display: grid; grid-template-columns: repeat(${SHEET_COLUMNS}, ${canvas.width * SHEET_SCALE}px); gap: ${SHEET.gap}px; }
+  .cell { width: ${canvas.width * SHEET_SCALE}px; height: ${canvas.height * SHEET_SCALE}px; }
+  .cell > * { width: ${canvas.width}px; height: ${canvas.height}px; transform: scale(${SHEET_SCALE}); }
 `;
 
 // /slide/… for the App Store, /play/slide/… for Google Play
@@ -166,7 +166,7 @@ export function sheetHtml(
         source === "live"
           ? `<iframe src="${slidePath(store, locale, slide.slug)}" loading="lazy"></iframe>`
           : `<img src="/assets/app-store/${output}?v=${Date.now()}" alt="" decoding="sync">`;
-      return `<figure><div class="cell">${content}</div><figcaption>${name}</figcaption></figure>`;
+      return sheetCell(content, name);
     });
     return `<section><h2>${locale}</h2><div class="grid">${cells.join("")}</div></section>`;
   });

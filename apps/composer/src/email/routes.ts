@@ -1,4 +1,5 @@
 import { type Locale, text } from "../core/copy";
+import { indexHtml } from "../core/page";
 import { html, type Routes } from "../core/server";
 import { cardPath, type Email, imageOf, sender, shareCard } from "./email";
 import { emails } from "./emails";
@@ -7,14 +8,6 @@ import { CARD, cardHtml, emailHtml, escapeHtml } from "./layout";
 const findEmail = (slug = "") => emails.find((e) => e.slug === slug);
 const isLocale = (e: Email, value = ""): value is Locale =>
   e.locales.includes(value as Locale);
-
-const indexHtml = () =>
-  `<!doctype html><meta charset="utf-8"><title>Busu emails</title><body style="font:20px system-ui;padding:40px"><h1>Emails</h1>${emails
-    .map(
-      (e) =>
-        `<p>${e.slug}: ${e.locales.map((l) => `<a href="/email/${e.slug}/${l}">${l}</a>`).join(" · ")}</p>`,
-    )
-    .join("")}</body>`;
 
 // the inbox view: sender, subject and preview line over the email, then the live share card
 function previewHtml(e: Email, locale: Locale) {
@@ -42,7 +35,7 @@ async function image(e: Email, locale: Locale) {
 
 export const emailRoutes: Routes = {
   email: ([first, ...rest]) => {
-    if (!first) return html(indexHtml());
+    if (!first) return html(indexHtml("Emails", "email", emails));
     if (first === "card" || first === "image") {
       const [slug, locale] = rest;
       const e = findEmail(slug);

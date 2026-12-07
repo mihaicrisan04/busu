@@ -85,3 +85,33 @@ export const phone = (src: string, className = "", cutout: Cutout = "island") =>
 
 export const page = (title: string, body: string, css: string) =>
   `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>${baseStyles}${css}</style></head><body>${body}</body></html>`;
+
+// contact sheets: every slide scaled down in a captioned cell
+export const SHEET = { padding: 48, gap: 32 };
+export const sheetCss = /* css */ `
+  body { background: #fff; padding: ${SHEET.padding}px; color: var(--color-ink); }
+  figure { margin: 0; }
+  figcaption { margin-top: 10px; font-size: 18px; font-weight: 600; color: var(--color-muted); }
+  .cell { overflow: hidden; border-radius: 12px; }
+  .cell > * { display: block; border: 0; transform-origin: 0 0; }
+`;
+
+export const sheetCell = (
+  content: string,
+  caption: string,
+  size?: { width: number; height: number },
+) =>
+  `<figure><div class="cell"${size ? ` style="width:${size.width}px;height:${size.height}px"` : ""}>${content}</div><figcaption>${caption}</figcaption></figure>`;
+
+// the preview's list of posts or emails, each linking to its locales
+export const indexHtml = (
+  title: string,
+  route: string,
+  entries: { slug: string; locales: readonly string[] }[],
+) =>
+  `<!doctype html><meta charset="utf-8"><title>${title}</title><body style="font:20px system-ui;padding:40px"><h1>${title}</h1>${entries
+    .map(
+      (e) =>
+        `<p>${e.slug}: ${e.locales.map((l) => `<a href="/${route}/${e.slug}/${l}">${l}</a>`).join(" · ")}</p>`,
+    )
+    .join("")}</body>`;

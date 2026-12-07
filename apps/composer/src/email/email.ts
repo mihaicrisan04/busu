@@ -1,7 +1,14 @@
 // An email is written once per locale as a list of paragraphs and sent as a Resend broadcast.
 // "[label](url)" in a paragraph becomes a link; the IMAGE block places the share image.
 
-import { inLocale, type Locale, type Localized, type Text } from "../core/copy";
+import {
+  CONTACT_EMAIL,
+  inLocale,
+  type Locale,
+  type Localized,
+  SITE_URL,
+  type Text,
+} from "../core/copy";
 import { repo } from "../core/page";
 
 export const IMAGE = Symbol("image");
@@ -50,13 +57,11 @@ export const shareCard = (e: Email) =>
   e.image && "card" in e.image.source ? e.image.source.card : undefined;
 
 export const sender = {
-  from: "Mihai from Busu Cluj <mihai@busu-cluj.app>",
-  replyTo: "mihai@busu-cluj.app",
+  from: `Mihai from Busu Cluj <${CONTACT_EMAIL}>`,
+  replyTo: CONTACT_EMAIL,
   // Resend topic "Busu Cluj news": its unsubscribe link sits in every footer
   topicId: "c1e9cda1-918e-43db-b409-aeda1201b3f9",
 };
-
-const SITE = "https://busu-cluj.app";
 
 // rendered cards are committed to the landing, so emails can load them from the site
 const cardFile = (e: Email, locale: Locale) => `email/${e.slug}-${locale}.jpg`;
@@ -67,7 +72,7 @@ export function imageUrl(e: Email, locale: Locale) {
   const source = imageOf(e).source;
   return "url" in source
     ? inLocale(source.url, locale)
-    : `${SITE}/${cardFile(e, locale)}`;
+    : new URL(cardFile(e, locale), SITE_URL).href;
 }
 
 // what render and broadcast write for review, and what the broadcast uploads

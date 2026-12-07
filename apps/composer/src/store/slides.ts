@@ -2,35 +2,37 @@
 // reorder entries here, then `mise run store:render`. Screens are paths under
 // assets/app-store/; output is assets/app-store/[play/]<locale>/NN-slug.png.
 
-export const locales = ["ro", "en"] as const;
-export type Locale = (typeof locales)[number];
-export type Localized = Record<Locale, string>;
+import type { Locale } from "../core/copy";
+
+export const locales = ["ro", "en"] as const satisfies readonly Locale[];
+// store copy and screens ship in every locale
+export type Bilingual = Record<Locale, string>;
 
 export type Background = "mist" | "paper" | "lilac" | "trolleybus" | "tram";
 
 interface SlideBase {
   slug: string;
-  headline: Localized;
-  subline?: Localized;
+  headline: Bilingual;
+  subline?: Bilingual;
   background: Background;
 }
 
 export type Slide = SlideBase &
   (
-    | { layout: "phone-low" | "phone-high"; screen: Localized }
-    | { layout: "two-phones"; screens: [back: Localized, front: Localized] }
+    | { layout: "phone-low" | "phone-high"; screen: Bilingual }
+    | { layout: "two-phones"; screens: [back: Bilingual, front: Bilingual] }
   );
 
 // Copy can force a line break with "\n" where text-wrap: balance splits badly.
 // Draws a Dynamic Island on the frame: simctl captures mostly come without one.
 export const drawIsland = true;
 
-const raw = (ro: string, en: string): Localized => ({
+const raw = (ro: string, en: string): Bilingual => ({
   ro: `raw/ro/light/${ro}`,
   en: `raw/en/light/${en}`,
 });
 
-const screens = {
+export const screens = {
   liveMap: raw("14-live-35-low.png", "13-live-35-low.png"),
   arrivals: raw("17-central-arrivals.png", "16-central-arrivals.png"),
   line: raw("21-line-25-tickets.png", "20-line-25-tickets.png"),
@@ -130,7 +132,7 @@ export const slides: Slide[] = [
   },
 ];
 
-const rawAndroid = (name: string): Localized => ({
+const rawAndroid = (name: string): Bilingual => ({
   ro: `raw-android/ro/light/${name}`,
   en: `raw-android/en/light/${name}`,
 });

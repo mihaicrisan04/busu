@@ -1,12 +1,12 @@
 ---
 import type { Locale } from "../i18n";
 import { otherLocale, pagePath, t } from "../i18n";
-import { headlineHtml } from "../icons";
 import Base from "../layouts/Base.astro";
 import DownloadButton from "./DownloadButton.astro";
 import Features from "./Features.astro";
 import FinalCta from "./FinalCta.astro";
 import Footer from "./Footer.astro";
+import HeroTitle from "./HeroTitle.astro";
 import Nav from "./Nav.astro";
 import PhoneHand from "./PhoneHand.astro";
 import Showcase from "./Showcase.astro";
@@ -25,14 +25,7 @@ const altPath = pagePath(otherLocale(locale), "android");
   <Nav locale={locale} altPath={altPath} platform="android" />
   <main>
     <header class="flex min-h-[92svh] flex-col items-center justify-center gap-8 px-5 pb-16 pt-28 text-center">
-      <a href={pagePath(locale)} class="enter flex flex-col items-center gap-4" aria-label={s.label}>
-        <img src="/icon-android.png" alt="" width="88" height="88" class="app-icon size-[4.5rem] sm:size-22" />
-        <span class="text-xl font-bold">{s.label}</span>
-      </a>
-      <h1
-        class="display enter text-[clamp(2.375rem,8.2vw,7rem)]"
-        set:html={headlineHtml(s.android.headline)}
-      />
+      <HeroTitle href={pagePath(locale)} icon="/icon-android.png" label={s.label} headline={s.android.headline} />
       <p class="enter max-w-xl text-lg font-semibold leading-relaxed text-muted sm:text-xl">
         {s.android.sub}
       </p>

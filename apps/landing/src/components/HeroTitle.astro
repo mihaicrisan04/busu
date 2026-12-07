@@ -1,0 +1,17 @@
+---
+import { headlineHtml } from "../icons";
+
+interface Props {
+  href: string;
+  icon: string;
+  label: string;
+  headline: string;
+}
+const { href, icon, label, headline } = Astro.props;
+---
+
+<a href={href} class="enter flex flex-col items-center gap-4" aria-label={label}>
+  <img src={icon} alt="" width="88" height="88" class="app-icon size-[4.5rem] sm:size-22" />
+  <span class="text-xl font-bold">{label}</span>
+</a>
+<h1 class="display enter text-[clamp(2.375rem,8.2vw,7rem)]" set:html={headlineHtml(headline)} />

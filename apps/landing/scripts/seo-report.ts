@@ -7,9 +7,10 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DESCRIPTION_PX, TITLE_PX, textWidth } from "../src/lib/seo";
+import { SITE_URL } from "../src/site";
 
 const DIST = fileURLToPath(new URL("../dist", import.meta.url));
-const SITE = "https://busu-cluj.app";
+const SITE = SITE_URL.origin;
 const OUT =
   process.argv[2] ??
   fileURLToPath(
