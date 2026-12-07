@@ -12,7 +12,7 @@ struct SchedulesView: View {
     /// A starred station tapped — the host opens it on the map.
     let onShowStation: (PlainStop) -> Void
 
-    @EnvironmentObject private var repository: TransitDataRepository
+    @Environment(TransitDataRepository.self) private var repository
     @EnvironmentObject private var favorites: FavoritesManager
     @Environment(FavoriteStationsStore.self) private var favoriteStations
     @StateObject private var vm = SchedulesViewModel()
@@ -24,6 +24,7 @@ struct SchedulesView: View {
     @AppStorage("schedules.carouselDiscovered") private var carouselDiscovered = false
 
     var body: some View {
+        let _: Void = RenderProbe.hit("SchedulesView")
         Group {
             if !repository.hasLines, repository.isOffline {
                 offline
@@ -171,6 +172,7 @@ private struct ScheduleBoard: View, Equatable {
     }
 
     var body: some View {
+        let _: Void = RenderProbe.hit("ScheduleBoard")
         let board = board
         let firstRouteId = (board.favorites.first ?? board.running.first)?.routeId
         let unfolded = board.running.prefix(Self.unfoldedCount)

@@ -44,6 +44,7 @@ struct TimetableView: View {
     private static let bottom = DS.Space.xl
 
     var body: some View {
+        let _: Void = RenderProbe.hit("TimetableView")
         VStack(alignment: .leading, spacing: DS.Space.card) {
             titleRow
                 .padding(.horizontal)

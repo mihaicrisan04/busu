@@ -4,7 +4,7 @@ import Foundation
 // Plain Decodable DTOs for action results — actions return plain JSON,
 // so no ConvexMobile number wrappers are needed.
 
-struct RouteBundle: Decodable {
+struct RouteBundle: Decodable, Equatable {
     let route: PlainRoute
     let trips: [PlainTrip]
     let activeTrip: PlainTrip?
@@ -14,14 +14,14 @@ struct RouteBundle: Decodable {
 
 // One direction's polyline. `points` is empty when the client requested
 // includeShapes: false (it already has this shape cached).
-struct TripShape: Decodable {
+struct TripShape: Decodable, Equatable {
     let tripId: String
     let directionId: Int
     let shapeId: String
     let points: [PlainShapePoint]
 }
 
-struct PlainRoute: Decodable {
+struct PlainRoute: Decodable, Equatable {
     let _id: String
     let routeId: Int
     let agencyId: Int
@@ -32,7 +32,7 @@ struct PlainRoute: Decodable {
     let routeDesc: String?
 }
 
-struct PlainTrip: Decodable, Identifiable {
+struct PlainTrip: Decodable, Identifiable, Equatable {
     let _id: String
     let routeId: Int
     let tripId: String
@@ -48,7 +48,7 @@ struct PlainTrip: Decodable, Identifiable {
     }
 }
 
-struct PlainShapePoint: Decodable {
+struct PlainShapePoint: Decodable, Equatable {
     let _id: String
     let shapeId: String
     let shapePtLat: Double

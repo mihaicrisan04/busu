@@ -67,11 +67,18 @@ final class SheetRise {
 /// directions via the title menu, the timetable's swap button or its wheel
 /// (both directions are preloaded, so it's instant). Tapping a stop hands it
 /// to the host, which opens that station.
-struct RouteSheet: View {
+///
+/// Equatable on what it shows, so the map's side of a line loading (its
+/// shape, the camera) never redraws it. The actions are left out of the
+/// comparison: they must only reach what outlives a redraw (the view model,
+/// the stores), never a value captured from one.
+struct RouteSheet: View, Equatable {
     let selection: RouteSelection
     let route: Route?
     let bundle: RouteBundle?
-    let vehicle: Vehicle?
+    /// The tapped bus while it's in the live feed. Its position is read where
+    /// it's drawn (`LiveBus`), so a moving bus redraws the stops, not the sheet.
+    let liveVehicleId: String?
     /// Stops per directionId — one entry for a live bus, both for a route view.
     let directionStops: [Int: [PlainStopWithTime]]
     let stopRoutes: [Int: [ConnectingRoute]]
@@ -108,7 +115,7 @@ struct RouteSheet: View {
         selection: RouteSelection,
         route: Route?,
         bundle: RouteBundle?,
-        vehicle: Vehicle?,
+        liveVehicleId: String?,
         directionStops: [Int: [PlainStopWithTime]],
         stopRoutes: [Int: [ConnectingRoute]],
         schedule: [PlainSchedule],
@@ -126,7 +133,7 @@ struct RouteSheet: View {
         self.selection = selection
         self.route = route
         self.bundle = bundle
-        self.vehicle = vehicle
+        self.liveVehicleId = liveVehicleId
         let override = StateOverride.current
         self.directionStops = override.holdLoading ? [:] : directionStops
         self.stopRoutes = stopRoutes
@@ -144,8 +151,16 @@ struct RouteSheet: View {
         _currentDirection = State(initialValue: initialDirection)
     }
 
+    nonisolated static func == (lhs: RouteSheet, rhs: RouteSheet) -> Bool {
+        lhs.selection == rhs.selection && lhs.route == rhs.route && lhs.bundle == rhs.bundle
+            && lhs.liveVehicleId == rhs.liveVehicleId && lhs.directionStops == rhs.directionStops
+            && lhs.stopRoutes == rhs.stopRoutes && lhs.schedule == rhs.schedule
+            && lhs.isLoading == rhs.isLoading && lhs.isFavorite == rhs.isFavorite
+            && lhs.initialDirection == rhs.initialDirection && (lhs.onBack == nil) == (rhs.onBack == nil)
+    }
+
     private var isLiveBus: Bool {
-        vehicle != nil
+        liveVehicleId != nil
     }
 
     /// The direction to render. A live bus follows its own direction (resolved once
@@ -156,6 +171,7 @@ struct RouteSheet: View {
     }
 
     var body: some View {
+        let _: Void = RenderProbe.hit("RouteSheet")
         ZStack {
             Color(.systemGroupedBackground).ignoresSafeArea()
             routeContent
@@ -203,9 +219,11 @@ struct RouteSheet: View {
             .padding(.top, DS.Space.s)
             .padding(.bottom, Self.bottomFade + DS.Space.s)
         }
-        // the header's hairline — a Bool so this only fires on the flip
+        // the header's hairline — a Bool so this only fires on the flip, and
+        // past a point: the inset settles a fraction off the offset while the
+        // header changes form
         .onScrollGeometryChange(for: Bool.self) { geo in
-            geo.contentOffset.y + geo.contentInsets.top > 0
+            geo.contentOffset.y + geo.contentInsets.top > 1
         } action: { _, isScrolled in
             scrolled = isScrolled
         }
@@ -440,16 +458,19 @@ struct RouteSheet: View {
     }
 
     private func stopsSection(_ dir: Int) -> some View {
-        StopsSection(
-            stops: directionStops[dir] ?? [],
-            isLoading: isLoading,
-            color: selection.color,
-            routeId: selection.routeId,
-            vehicle: vehicle,
-            stopRoutes: stopRoutes,
-            onSelectRoute: onSelectRoute,
-            onSelectStop: onSelectStop
-        )
+        LiveBus(id: liveVehicleId) { vehicle in
+            StopsSection(
+                stops: directionStops[dir] ?? [],
+                isLoading: isLoading,
+                color: selection.color,
+                routeId: selection.routeId,
+                vehicle: vehicle,
+                stopRoutes: stopRoutes,
+                onSelectRoute: onSelectRoute,
+                onSelectStop: onSelectStop
+            )
+            .equatable()
+        }
     }
 
     // MARK: - Timetable
@@ -509,21 +530,29 @@ struct RouteSheet: View {
 
     /// Freshness of the live data — the tapped vehicle's last GPS fix. Absent for
     /// a plain route view (no live position to age).
-    private var lastUpdated: Date? {
-        guard let timestamp = vehicle?.timestamp else { return nil }
-        return Date.fromISO8601(timestamp)
-    }
-
-    @ViewBuilder
     private var lastUpdatedFooter: some View {
-        if let lastUpdated {
-            Text("Updated at \(CityClock.string(lastUpdated))")
-                .font(.caption2)
-                .fontDesign(.default)
-                .foregroundStyle(.tertiary)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .padding(.top, DS.Space.xs)
+        LiveBus(id: liveVehicleId) { vehicle in
+            if let lastUpdated = vehicle?.timestamp.flatMap(Date.fromISO8601) {
+                Text("Updated at \(CityClock.string(lastUpdated))")
+                    .font(.caption2)
+                    .fontDesign(.default)
+                    .foregroundStyle(.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.top, DS.Space.xs)
+            }
         }
+    }
+}
+
+/// The tapped bus as the live feed has it now, read right where it's drawn.
+private struct LiveBus<Content: View>: View {
+    let id: String?
+    @ViewBuilder let content: (Vehicle?) -> Content
+
+    @Environment(TransitDataRepository.self) private var repository
+
+    var body: some View {
+        content(id.flatMap { id in repository.vehicles.first { $0.id == id } })
     }
 }
 

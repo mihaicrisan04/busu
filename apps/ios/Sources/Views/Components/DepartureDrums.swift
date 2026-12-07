@@ -59,6 +59,7 @@ struct DepartureDrums: View {
     @ScaledMetric(relativeTo: .title) private var wheelWidth: CGFloat = 112
 
     var body: some View {
+        let _: Void = RenderProbe.hit("DepartureDrums")
         HStack(alignment: .top, spacing: DS.Space.s) {
             ForEach(columns) { column in
                 VStack(spacing: DS.Space.xs) {

@@ -7,9 +7,10 @@ import SwiftUI
 struct MapSheet: View {
     /// The path the sheet was last given: it keeps drawing it while it closes.
     let path: [MapDestination]
-    @ObservedObject var mapVM: MapViewModel
+    @Bindable var mapVM: MapViewModel
 
     var body: some View {
+        let _: Void = RenderProbe.hit("MapSheet")
         NavigationStack(path: pushed) {
             Group {
                 if let root = path.first {
@@ -64,19 +65,20 @@ struct MapSheet: View {
 /// A line in the map's sheet: `RouteSheet` over the details the map loaded for it.
 private struct LineScreen: View {
     let line: RouteSelection
-    @ObservedObject var mapVM: MapViewModel
+    let mapVM: MapViewModel
     let onBack: (() -> Void)?
 
-    @EnvironmentObject private var repository: TransitDataRepository
+    @Environment(TransitDataRepository.self) private var repository
     @EnvironmentObject private var favorites: FavoritesManager
 
     var body: some View {
+        let _: Void = RenderProbe.hit("LineScreen")
         let details = mapVM.details(for: line)
         RouteSheet(
             selection: line,
             route: repository.route(for: line.routeId),
             bundle: details.bundle,
-            vehicle: line.tappedVehicleId.flatMap { id in repository.vehicles.first { $0.id == id } },
+            liveVehicleId: line.tappedVehicleId.flatMap { repository.vehicleIds.contains($0) ? $0 : nil },
             directionStops: details.directionStops,
             stopRoutes: details.stopRoutes,
             schedule: details.schedule,
@@ -88,7 +90,7 @@ private struct LineScreen: View {
                     shortName: line.shortName,
                     routeColor: line.routeColorHex,
                     routeType: line.routeType,
-                    shapeId: details.bundle?.activeTrip?.shapeId
+                    shapeId: mapVM.details(for: line).bundle?.activeTrip?.shapeId
                 )
             },
             onBack: onBack,
@@ -103,6 +105,7 @@ private struct LineScreen: View {
             onPeekHeightChange: { mapVM.linePeekHeightChanged($0) },
             initialDirection: details.direction ?? 0
         )
+        .equatable()
     }
 }
 

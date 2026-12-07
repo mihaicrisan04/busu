@@ -9,13 +9,14 @@ import SwiftUI
 struct MapStatusSlot: View {
     let isMapVisible: Bool
 
-    @EnvironmentObject private var repository: TransitDataRepository
+    @Environment(TransitDataRepository.self) private var repository
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var firstDeparture: Departure?
     private let announcement = VinereaVerdeAnnouncement.shared
     private let lockScreen = LockScreenAnnouncement.shared
 
     var body: some View {
+        let _: Void = RenderProbe.hit("MapStatusSlot")
         // re-resolves on its own so the loading grace and service hours lapse
         // even while no vehicle tick arrives
         TimelineView(.periodic(from: .now, by: 15)) { context in

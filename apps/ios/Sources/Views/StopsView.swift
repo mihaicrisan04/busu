@@ -14,13 +14,20 @@ struct StopsTimeline: View {
     let onSelectRoute: (Int) -> Void
     let onSelectStop: (PlainStopWithTime) -> Void
 
+    /// The stops showing every connecting line, by stop id. Kept here: a
+    /// row is only built while it's near the screen.
+    @State private var expanded: Set<String> = []
+
     private var isLiveBus: Bool {
         vehicle != nil
     }
 
     var body: some View {
+        let _: Void = RenderProbe.hit("StopsTimeline")
         let rows = renderedStops
-        VStack(alignment: .leading, spacing: 0) {
+        // lazy: a line opens with its stops below the fold, and laying out
+        // every row and its chips up front dropped frames as the sheet rose
+        LazyVStack(alignment: .leading, spacing: 0) {
             header(count: rows.count)
                 .padding(.bottom, DS.Space.s)
             ForEach(Array(rows.enumerated()), id: \.element.stop.id) { position, item in
@@ -31,6 +38,10 @@ struct StopsTimeline: View {
                     isLast: position == rows.count - 1,
                     trailing: trailing(forStopAt: item.index),
                     connections: connections(for: item.stop),
+                    expanded: expanded.contains(item.stop.id),
+                    onToggleExpanded: {
+                        withAnimation(.snappy) { expanded.formSymmetricDifference([item.stop.id]) }
+                    },
                     onSelectRoute: onSelectRoute,
                     onSelectStop: { onSelectStop(item.stop) }
                 )
@@ -110,10 +121,10 @@ struct StopTimelineRow: View {
     let isLast: Bool
     let trailing: String
     let connections: [ConnectingRoute]
+    let expanded: Bool
+    let onToggleExpanded: () -> Void
     let onSelectRoute: (Int) -> Void
     let onSelectStop: () -> Void
-
-    @State private var expanded = false
 
     /// how many connecting chips to show before collapsing behind a "+N"
     private let collapsedCount = 4
@@ -124,6 +135,7 @@ struct StopTimelineRow: View {
     static let minHeight: CGFloat = 46
 
     var body: some View {
+        let _: Void = RenderProbe.hit("StopTimelineRow")
         // the content alone sets the row's height and the rail fills it from
         // behind: a stretchy rail beside it left expanded chips short of room
         VStack(alignment: .leading, spacing: DS.Space.s) {
@@ -167,9 +179,7 @@ struct StopTimelineRow: View {
                     ConnectingRouteChip(route: route) { onSelectRoute(route.routeId) }
                 }
                 if overflow > 0 || expanded {
-                    MoreChip(expanded: expanded, overflow: overflow) {
-                        withAnimation(.snappy) { expanded.toggle() }
-                    }
+                    MoreChip(expanded: expanded, overflow: overflow, action: onToggleExpanded)
                 }
             }
         }

@@ -6,7 +6,7 @@ import UIKit
 struct BusuApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     let container: ModelContainer
-    @StateObject private var repository: TransitDataRepository
+    @State private var repository: TransitDataRepository
     @StateObject private var favorites: FavoritesManager
     @StateObject private var settings = AppSettings()
     @State private var favoriteStations = FavoriteStationsStore()
@@ -42,7 +42,7 @@ struct BusuApp: App {
         }
 
         self.container = container
-        _repository = StateObject(wrappedValue: TransitDataRepository(container: container))
+        _repository = State(initialValue: TransitDataRepository(container: container))
         _favorites = StateObject(wrappedValue: FavoritesManager(container: container))
     }
 
@@ -88,7 +88,7 @@ struct BusuApp: App {
             }
             .animation(.easeOut(duration: 0.35), value: onboarded)
             .appGate()
-            .environmentObject(repository)
+            .environment(repository)
             .environmentObject(favorites)
             .environmentObject(settings)
             .environment(favoriteStations)

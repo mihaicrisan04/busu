@@ -13,7 +13,7 @@ struct BusStrip: View {
     /// The line number's point size; the time is set smaller beside it.
     var size: CGFloat = 17
 
-    @EnvironmentObject private var repository: TransitDataRepository
+    @Environment(TransitDataRepository.self) private var repository
 
     /// More than ever fit a phone's width, so the fitting stays cheap.
     private static let maxShown = 8

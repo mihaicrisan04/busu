@@ -6,7 +6,7 @@ import SwiftUI
 /// Lines | Stations switch on top swaps the keypad for a station name search.
 /// A picked line or station opens on the map; the query stays for coming back.
 struct SearchView: View {
-    @EnvironmentObject private var repository: TransitDataRepository
+    @Environment(TransitDataRepository.self) private var repository
     @EnvironmentObject private var favorites: FavoritesManager
     /// A found line tapped — the host opens it on the map.
     let onShowLine: (Route) -> Void
@@ -33,6 +33,7 @@ struct SearchView: View {
     /// Every keystroke reshapes the list, so it starts again from the top —
     /// otherwise a few matches can sit above a list scrolled further down.
     @State private var resultsPosition = ScrollPosition(edge: .top)
+    @State private var matchCache = LineMatchCache()
 
     /// The only non-digit prefixes Cluj line short names actually use.
     private let letterKeys = ["B", "M", "N", "P", "S"]
@@ -42,6 +43,7 @@ struct SearchView: View {
     private let dialAnimation: Animation = .easeOut(duration: 0.2)
 
     var body: some View {
+        let _: Void = RenderProbe.hit("SearchView")
         VStack(spacing: 0) {
             modePicker
             // both stay built, so switching shows each as it was left
@@ -269,10 +271,31 @@ struct SearchView: View {
     }
 
     private var matches: [Route] {
-        let base = repository.routes.sorted {
-            $0.shortName.localizedStandardCompare($1.shortName) == .orderedAscending
+        matchCache.matches(in: repository.routes, query: query)
+    }
+}
+
+/// The lines matching the query, worked out once per query: dragging the
+/// keypad redraws this screen every frame, and sorting every line by name is
+/// too slow for that. A reference held in `@State`, so reading it in `body`
+/// never invalidates anything.
+private final class LineMatchCache {
+    private var routes: [Route] = []
+    private var sorted: [Route] = []
+    private var query: String?
+    private var matches: [Route] = []
+
+    func matches(in routes: [Route], query: String) -> [Route] {
+        if routes != self.routes {
+            self.routes = routes
+            sorted = routes.sorted { $0.shortName.localizedStandardCompare($1.shortName) == .orderedAscending }
+            self.query = nil
         }
-        return RouteMatching.filter(base, query: query)
+        if query != self.query {
+            self.query = query
+            matches = RouteMatching.filter(sorted, query: query)
+        }
+        return matches
     }
 }
 
