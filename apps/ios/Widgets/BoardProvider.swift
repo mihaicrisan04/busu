@@ -59,7 +59,7 @@ struct BoardWidgetView: View {
     var body: some View {
         BoardView(entry: entry, family: family)
             .containerBackground(.background, for: .widget)
-            .widgetURL(isLocked ? PlusLink.url(page: .widgets, trigger: .widget) : nil)
+            .widgetURL(isLocked ? PlusLink.url(page: .widgets, trigger: .widget) : StationLink.widget)
     }
 
     private var isLocked: Bool {

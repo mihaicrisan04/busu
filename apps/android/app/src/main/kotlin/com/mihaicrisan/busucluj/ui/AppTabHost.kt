@@ -79,6 +79,7 @@ import com.mihaicrisan.busucluj.feature.search.SearchMode
 import com.mihaicrisan.busucluj.feature.search.SearchScreen
 import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.data.rememberLiveStatus
+import com.mihaicrisan.busucluj.feature.tips.LocalTipsCovered
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewSheet
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
@@ -210,15 +211,17 @@ fun AppTabHost(
                     // Schedules and Search keep their state for the way back; the map's lives in its
                     // view model, and Mapbox's saved camera would land over what was opened meanwhile
                     AppTab.Schedules -> tabStates.SaveableStateProvider(tab) {
-                        SchedulesScreen(
-                            repository = graph.repository,
-                            favorites = favorites,
-                            favoriteStations = graph.favoriteStations,
-                            onShowLine = { route, direction -> showLine(route, direction, AnalyticsEvent.LineViewOrigin.Schedules) },
-                            onShowStation = { favorite ->
-                                showStation(favorite.toStop(graph.repository.allStops.value), AnalyticsEvent.StopViewOrigin.Favorites)
-                            },
-                        )
+                        CompositionLocalProvider(LocalTipsCovered provides isCovered) {
+                            SchedulesScreen(
+                                repository = graph.repository,
+                                favorites = favorites,
+                                favoriteStations = graph.favoriteStations,
+                                onShowLine = { route, direction -> showLine(route, direction, AnalyticsEvent.LineViewOrigin.Schedules) },
+                                onShowStation = { favorite ->
+                                    showStation(favorite.toStop(graph.repository.allStops.value), AnalyticsEvent.StopViewOrigin.Favorites)
+                                },
+                            )
+                        }
                     }
                     AppTab.Search -> tabStates.SaveableStateProvider(tab) {
                         SearchScreen(
@@ -274,14 +277,18 @@ private fun MapTab(
     LaunchedEffect(sheetUp) { latestSheetUpChange(sheetUp) }
     DisposableEffect(Unit) { onDispose { latestSheetUpChange(false) } }
 
+    // the one definition of "something is over the map" for its tips
+    val tipsCovered = isCovered || whatsNew != null || showLocationAlert
     Box(Modifier.fillMaxSize()) {
-        MapScreen(
-            viewModel = viewModel,
-            isCovered = isCovered || whatsNew != null,
-            ornamentsBottomInset = navBarHeight,
-            onOpenSettings = onOpenSettings,
-            onLocationDenied = { showLocationAlert = true },
-        )
+        CompositionLocalProvider(LocalTipsCovered provides tipsCovered) {
+            MapScreen(
+                viewModel = viewModel,
+                isCovered = isCovered || whatsNew != null,
+                ornamentsBottomInset = navBarHeight,
+                onOpenSettings = onOpenSettings,
+                onLocationDenied = { showLocationAlert = true },
+            )
+        }
 
         // keep the last path alive so the exit slide has content
         var lastPath by remember { mutableStateOf(state.path) }
@@ -297,7 +304,9 @@ private fun MapTab(
             exit = slideOutVertically { it },
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            MapSheet(path = lastPath, viewModel = viewModel, graph = graph, state = sheetState)
+            CompositionLocalProvider(LocalTipsCovered provides tipsCovered) {
+                MapSheet(path = lastPath, viewModel = viewModel, graph = graph, state = sheetState)
+            }
         }
 
         whatsNew?.let { WhatsNewSheet(it, plusAccess, onDismiss = WhatsNewStore::dismiss) }

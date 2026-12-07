@@ -275,6 +275,7 @@ final class MapViewModel {
         guard path != under + [.station(station)] else { return }
         setPath(under + [.station(station)])
         Telemetry.track(.stopViewed(from: origin))
+        AppTips.stationWasOpened()
     }
 
     /// A starred station can arrive before the stops that locate it.
@@ -335,6 +336,7 @@ final class MapViewModel {
         setPath(under + [.line(line)])
         if isNew {
             Telemetry.track(.lineViewed(line: line.shortName, from: origin, liveBus: line.tappedVehicleId != nil))
+            AppTips.lineWasOpened()
         }
     }
 

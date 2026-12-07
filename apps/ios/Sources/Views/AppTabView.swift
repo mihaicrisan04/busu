@@ -50,6 +50,7 @@ struct AppTabView: View {
         .sensoryFeedback(.selection, trigger: selectedTab)
         .onChange(of: selectedTab) { _, tab in Telemetry.track(.tabViewed(tab)) }
         .onOpenURL { url in
+            AppTips.isQuietSession = true
             if PlusPaywallPresenter.handles(url) {
                 PlusPaywallPresenter.open(url)
                 return

@@ -25,6 +25,7 @@ import com.mihaicrisan.busucluj.map.centeredRegion
 import com.mihaicrisan.busucluj.map.RouteShape
 import com.mihaicrisan.busucluj.map.fitRegion
 import com.mihaicrisan.busucluj.map.isInCity
+import com.mihaicrisan.busucluj.feature.tips.TipStore
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -350,6 +351,7 @@ class MapViewModel(
         setPath(path)
         if (!isNewScreen) return
         track(AnalyticsEvent.StopViewed(origin))
+        TipStore.stationOpened()
         lockScreenJob?.cancel()
         lockScreenJob = viewModelScope.launch { openOnLockScreen(station) }
     }
@@ -365,7 +367,9 @@ class MapViewModel(
     private fun show(line: RouteSelection, on: List<MapDestination>, origin: AnalyticsEvent.LineViewOrigin) {
         val isNew = _state.value.selection?.routeId != line.routeId
         setPath(on + MapDestination.Line(line))
-        if (isNew) track(AnalyticsEvent.LineViewed(line.shortName, origin, liveBus = line.tappedVehicleId != null))
+        if (!isNew) return
+        track(AnalyticsEvent.LineViewed(line.shortName, origin, liveBus = line.tappedVehicleId != null))
+        TipStore.lineOpened()
     }
 
     /** Every change to the path: the camera each covered screen is left at,

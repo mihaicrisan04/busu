@@ -44,6 +44,7 @@ final class FavoriteStationsStore {
             stations.removeAll { $0.stopId == stopId }
         } else {
             stations.insert(FavoriteStation(stopId: stopId, name: name), at: 0)
+            AppTips.favoriteWasAdded(station: true)
         }
         defaults.set(try? JSONEncoder().encode(stations), forKey: Self.key)
     }

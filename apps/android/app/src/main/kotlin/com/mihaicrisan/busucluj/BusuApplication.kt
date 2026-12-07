@@ -4,6 +4,7 @@ import android.app.Application
 import com.mapbox.common.MapboxOptions
 import com.mapbox.maps.module.telemetry.MapTelemetryImpl
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
+import com.mihaicrisan.busucluj.feature.tips.TipStore
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.live.LiveNotification
 import com.mihaicrisan.busucluj.notifications.NotificationService
@@ -29,6 +30,7 @@ class BusuApplication : Application() {
         DebugOverrides.install(this)
         WhatsNewStore.install(this)
         PaywallHistoryStore.install(this)
+        TipStore.install(this)
         graph = AppGraph(this)
         NotificationService.resync(this)
         LiveNotification.createChannel(this)

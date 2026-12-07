@@ -46,6 +46,7 @@ import com.mihaicrisan.busucluj.feature.plus.plusStatus
 import com.mihaicrisan.busucluj.feature.settings.AppIconPage
 import com.mihaicrisan.busucluj.feature.settings.SettingsScreen
 import com.mihaicrisan.busucluj.feature.status.AppGateView
+import com.mihaicrisan.busucluj.feature.tips.TipStore
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.notifications.FridayTrigger
 import com.mihaicrisan.busucluj.notifications.NotificationService
@@ -74,6 +75,7 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
 
     // a fresh install starts with this version seen; someone onboarded before What's New catches up
     LaunchedEffect(onboarded) { onboarded?.let(WhatsNewStore::bootstrap) }
+    LaunchedEffect(onboarded) { TipStore.setOnboarded(onboarded == true) }
 
     var showSettings by remember { mutableStateOf(false) }
     // a station link opens on the map, so Settings gets out of its way

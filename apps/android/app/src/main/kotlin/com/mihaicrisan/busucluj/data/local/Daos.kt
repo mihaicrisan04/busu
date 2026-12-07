@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import com.mihaicrisan.busucluj.feature.tips.TipStore
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.flow.Flow
@@ -110,6 +111,7 @@ interface FavoriteRouteDao {
         } else {
             add(route)
             Telemetry.track(AnalyticsEvent.FavoriteAdded(route.shortName))
+            TipStore.favoriteAdded(station = false)
         }
     }
 }

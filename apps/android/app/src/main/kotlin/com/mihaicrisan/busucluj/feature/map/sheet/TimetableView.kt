@@ -57,6 +57,10 @@ import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
 import com.mihaicrisan.busucluj.feature.status.DayOffStatus
 import com.mihaicrisan.busucluj.feature.status.NoTimetableStatus
+import com.mihaicrisan.busucluj.feature.tips.AppTip
+import com.mihaicrisan.busucluj.feature.tips.TipAnchor
+import com.mihaicrisan.busucluj.feature.tips.TipPlacement
+import com.mihaicrisan.busucluj.feature.tips.rememberLineActionTip
 
 /**
  * The line's timetable: the title row (swap, favourite) always renders; a line
@@ -92,6 +96,7 @@ internal fun LazyListScope.timetableSection(
                 color = color,
                 otherDirection = directions.firstOrNull { it.id != directionId }?.id,
                 isFavorite = isFavorite,
+                isLoading = isLoading,
                 onSelectDirection = onSelectDirection,
                 onToggleFavorite = onToggleFavorite,
             )
@@ -294,19 +299,26 @@ private fun TimetableTitleRow(
     color: Color,
     otherDirection: Int?,
     isFavorite: Boolean,
+    isLoading: Boolean,
     onSelectDirection: (Int) -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
+    // the swap button is only known once the line has loaded
+    val taught = rememberLineActionTip(hasSwap = otherDirection != null).takeUnless { isLoading }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DS.Space.xs)) {
         SectionTitle(stringResource(R.string.sheet_timetable), Modifier.weight(1f))
         if (otherDirection != null) {
-            CircleButton(
-                onClick = { onSelectDirection(otherDirection) },
-                contentDescription = stringResource(R.string.sheet_swap_direction),
-                contentColor = color,
-            ) { ActionGlyph(R.drawable.ic_sheet_swap_vertical) }
+            TipAnchor(AppTip.DIRECTION, placement = TipPlacement.BESIDE, active = taught == AppTip.DIRECTION) {
+                CircleButton(
+                    onClick = { onSelectDirection(otherDirection) },
+                    contentDescription = stringResource(R.string.sheet_swap_direction),
+                    contentColor = color,
+                ) { ActionGlyph(R.drawable.ic_sheet_swap_vertical) }
+            }
         }
-        FavoriteStarButton(isFavorite = isFavorite, outline = color, onToggle = onToggleFavorite)
+        TipAnchor(AppTip.FAVORITE, placement = TipPlacement.BESIDE, active = taught == AppTip.FAVORITE && !isFavorite) {
+            FavoriteStarButton(isFavorite = isFavorite, outline = color, onToggle = onToggleFavorite)
+        }
     }
 }
 

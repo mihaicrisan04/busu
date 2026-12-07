@@ -1,5 +1,6 @@
 import CoreLocation
 import SwiftUI
+import TipKit
 
 /// How far the route sheet has risen off its peek detent, as the bottom
 /// fade's 0…1 progress. Observable on purpose: only the fade reads it, so a
@@ -185,6 +186,8 @@ struct RouteSheet: View, Equatable {
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
         .animation(.easeInOut(duration: 0.25), value: displayDirection)
         .animation(DS.Motion.snappy, value: rise.isCompact)
+        .onChange(of: isLiveBus, initial: true) { _, isLiveBus in AppTips.isBusSelected = isLiveBus }
+        .onDisappear { AppTips.isBusSelected = false }
         .onChange(of: peekHeight, initial: true) { _, height in
             if let height {
                 rise.peek = height
@@ -283,6 +286,7 @@ struct RouteSheet: View, Equatable {
             set: { newValue in
                 currentDirection = newValue
                 actions.onDirectionChange(newValue)
+                AppTips.directionWasChanged()
             }
         )
     }

@@ -2,6 +2,19 @@ package com.mihaicrisan.busucluj.map
 
 import android.location.Location
 import android.os.SystemClock
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.node.Ref
+import com.mihaicrisan.busucluj.design.TipMaxWidth
+import com.mihaicrisan.busucluj.design.TipTail
+import com.mihaicrisan.busucluj.feature.tips.AppTip
+import com.mihaicrisan.busucluj.feature.tips.MarkerTip
+import com.mihaicrisan.busucluj.feature.tips.rememberMarkerTip
+import com.mihaicrisan.busucluj.feature.tips.TipStore
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -182,6 +195,9 @@ fun MapboxTransitMap(
     var mapView by remember { mutableStateOf<MapView?>(null) }
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var cameraPlaced by remember { mutableStateOf(false) }
+    var stationsTipStop by remember { mutableStateOf<PlainStop?>(null) }
+    // where the location puck sits, which draws over the station layer
+    val puck = remember { Ref<Point>() }
 
     // read from callbacks that outlive the composition that created them
     val latestVehicles by rememberUpdatedState(vehicles)
@@ -239,6 +255,40 @@ fun MapboxTransitMap(
         )
     }
 
+    // the stations tip rides on the station nearest the middle of the map, with room around it for the
+    // bubble; once up it stays on that station until the station leaves the screen or the layer
+    val statusBarTop = WindowInsets.statusBars.getTop(LocalDensity.current)
+    val tipRoomBottom = with(LocalDensity.current) { (ornamentsBottomInset + StationsTipFootroom).toPx() }
+    val tipRoomTop = with(LocalDensity.current) { StationsTipHeadroom.toPx() } + statusBarTop
+    val tipRoomSide = with(LocalDensity.current) { (TipMaxWidth / 2 + DS.Space.s).toPx() }
+    val latestTipRoom by rememberUpdatedState(
+        Rect(tipRoomSide, tipRoomTop, viewport.width - tipRoomSide, viewport.height - tipRoomBottom),
+    )
+    val placeStationsTip = {
+        val map = mapView?.mapboxMap
+        val current = camera.currentRegion()
+        val showing = TipStore.session.value.showing == AppTip.STATIONS
+        val room = latestTipRoom
+        fun Point.pixel() = map?.pixelForCoordinate(this)?.let { Offset(it.x.toFloat(), it.y.toFloat()) }
+        fun PlainStop.point() = coordinate.toPoint().pixel()
+        val puckPoint = puck.value?.pixel()
+        val underPuck = (STATION_TAP_SLOP * density).toFloat()
+        stationsTipStop = when {
+            map == null || current == null || !stationsAllowed || latestSelectedStop != null -> null
+            current.latitudeSpan >= STATION_ZOOM_THRESHOLD || !TipStore.mayShow(AppTip.STATIONS) -> null
+            showing -> stationsTipStop?.takeIf { stop ->
+                stop.point()?.let { Rect(0f, 0f, viewport.width.toFloat(), viewport.height.toFloat()).contains(it) } == true
+            }
+            room.isEmpty -> null
+            else -> stationHost.markers
+                .filter { !it.isCluster && it.exit == null }
+                .mapNotNull { marker -> marker.item?.stop?.let { stop -> stop.point()?.let { stop to it } } }
+                .filter { (_, point) -> room.contains(point) && (puckPoint == null || (point - puckPoint).getDistance() > underPuck) }
+                .minByOrNull { (_, point) -> (point - room.center).getDistanceSquared() }
+                ?.first
+        }
+    }
+
     val throttle = remember(scope) { RecomputeThrottle(scope) }
     DisposableEffect(throttle) { onDispose { throttle.cancel() } }
 
@@ -246,7 +296,10 @@ fun MapboxTransitMap(
     // plain data ticks coalesce so a burst of updates cannot thrash the map
     LaunchedEffect(vehicles) { throttle.schedule(MIN_RECOMPUTE_INTERVAL_MS, recluster) }
     LaunchedEffect(selectedVehicleId, mapView, viewport, engine) { throttle.now(recluster) }
-    LaunchedEffect(stations, selectionColor, selectedStopId, mapView, viewport, engine) { refreshStations() }
+    LaunchedEffect(stations, selectionColor, selectedStopId, mapView, viewport, engine) {
+        refreshStations()
+        placeStationsTip()
+    }
 
     LaunchedEffect(viewport) {
         if (!cameraPlaced && viewport.width > 0) {
@@ -275,6 +328,7 @@ fun MapboxTransitMap(
                 camera.currentRegion()?.let(onRegionChange)
                 recluster()
                 refreshStations()
+                placeStationsTip()
                 onCameraIdle()
             }
         }
@@ -350,6 +404,39 @@ fun MapboxTransitMap(
             }
         }
 
+        stationsTipStop?.let { stop ->
+            key("stations-tip-${stop.stopId}") {
+                // added once the tip is up: Mapbox never shows an annotation that started out empty
+                val tip = rememberMarkerTip(AppTip.STATIONS, active = true)
+                if (tip.appeared) {
+                    MarkerAnnotation(
+                        coordinate = { stop.coordinate },
+                        priority = CALLOUT_PRIORITY,
+                        offsetY = StopCalloutClearance.value * density.toDouble(),
+                    ) {
+                        MarkerTip(AppTip.STATIONS, tip, TipTail.BOTTOM)
+                    }
+                }
+            }
+        }
+
+        host.markers.firstOrNull { it.item?.vehicle?.id == selectedVehicleId }?.let { marker ->
+            key("age-tip-$selectedVehicleId") {
+                // under the bus, which sits near the top of the map; its own annotation, so the bus never shifts
+                val tip = rememberMarkerTip(AppTip.POSITION_AGE, active = marker.item?.vehicle?.timestamp != null)
+                if (tip.appeared) {
+                    MarkerAnnotation(
+                        coordinate = { marker.position },
+                        priority = CALLOUT_PRIORITY,
+                        anchor = ViewAnnotationAnchor.TOP,
+                        offsetY = -AgeTipGap.value * density.toDouble(),
+                    ) {
+                        MarkerTip(AppTip.POSITION_AGE, tip, TipTail.TOP)
+                    }
+                }
+            }
+        }
+
         host.markers.forEach { marker ->
             key(marker.id) {
                 MarkerAnnotation({ marker.position }, priority = marker.drawPriority(selectedVehicleId)) {
@@ -386,7 +473,9 @@ fun MapboxTransitMap(
                 puckBearing = PuckBearing.HEADING
             }
             val fixes = UserFixListener(onUserFix)
+            val puckMoves = OnIndicatorPositionChangedListener { puck.value = it }
             view.location.addOnIndicatorPositionChangedListener(fixes)
+            view.location.addOnIndicatorPositionChangedListener(puckMoves)
             view.location.addOnIndicatorAccuracyRadiusChangedListener(fixes)
             // every style load (the theme switches it) comes back with them on
             view.mapboxMap.style?.hidePointsOfInterest()
@@ -394,6 +483,7 @@ fun MapboxTransitMap(
             onDispose {
                 styleLoads.cancel()
                 view.location.removeOnIndicatorPositionChangedListener(fixes)
+                view.location.removeOnIndicatorPositionChangedListener(puckMoves)
                 view.location.removeOnIndicatorAccuracyRadiusChangedListener(fixes)
                 mapView = null
             }
@@ -491,6 +581,13 @@ private fun MarkerAnnotation(
         content = content,
     )
 }
+
+/** Room the stations tip needs over a station: its bubble's height clear of the top controls, and a margin over the bottom bar. */
+private val StationsTipHeadroom = 150.dp
+private val StationsTipFootroom = DS.Space.xl + DS.Space.l
+
+/** Between the selected bus and the tip under it. */
+private val AgeTipGap = DS.Space.xs / 2
 
 /** A stop callout floats above every marker, the selected bus included. */
 private const val CALLOUT_PRIORITY = 200L

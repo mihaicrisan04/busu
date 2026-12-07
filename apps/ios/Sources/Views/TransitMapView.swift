@@ -175,6 +175,7 @@ struct TransitMapView: UIViewRepresentable {
         private var currentStations: [String: MKAnnotation] = [:]
         /// region span (latitudeDelta) below which the station layer appears
         private let stationZoomThreshold = 0.02
+        private weak var tipStation: StationAnnotationView?
 
         /// the stop pin drawn in the active state (route-stop or station)
         private var selectedStopId: Int?
@@ -799,6 +800,29 @@ struct TransitMapView: UIViewRepresentable {
         /// by item so a pan/zoom only touches the markers that actually changed.
         private func refreshStations(on map: MKMapView) {
             applyStations(stationsAllowed ? stationItems(on: map) : [], on: map)
+            // once the markers that came in have their views and have settled
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.stationMotion + 0.1) { [weak self, weak map] in
+                guard let self, let map else { return }
+                placeStationsTip(on: map)
+            }
+        }
+
+        /// The tip that stations open rides on the station nearest the middle
+        /// of the map, with room around it for the bubble.
+        private func placeStationsTip(on map: MKMapView) {
+            guard stationsAllowed, selectedStopId == nil, tipStation?.hasTip != true, AppTips.mayShowBubble, StationsTip().shouldDisplay else { return }
+            let room = map.bounds
+                .inset(by: map.safeAreaInsets)
+                .inset(by: UIEdgeInsets(top: 130, left: 150, bottom: 40, right: 150))
+            let middle = CGPoint(x: room.midX, y: room.midY)
+            let nearest = currentStations.values
+                .compactMap { $0 as? StationAnnotation }
+                .map { (station: $0, point: map.convert($0.coordinate, toPointTo: map)) }
+                .filter { room.contains($0.point) }
+                .min { hypot($0.point.x - middle.x, $0.point.y - middle.y) < hypot($1.point.x - middle.x, $1.point.y - middle.y) }
+            guard let nearest, let view = map.view(for: nearest.station) as? StationAnnotationView else { return }
+            view.addTip()
+            tipStation = view
         }
 
         /// Zoomed in past the threshold: the stations in the (padded) visible
@@ -1131,7 +1155,7 @@ class StopAnnotationView: MKAnnotationView {
     private let icon = UIImageView()
     private let size: CGFloat = 18
     private let cornerRadius: CGFloat = 5
-    private var isSelectedState = false
+    private(set) var isSelectedState = false
     private var color: UIColor = .secondaryLabel
     /// The pin's colour while it's the open one; nil keeps its own.
     var activeColor: UIColor? {
@@ -1235,6 +1259,67 @@ class StationAnnotationView: StopAnnotationView {
     /// The open station in brand purple among the grey ones.
     override var activeColor: UIColor? {
         .brandAccent
+    }
+
+    private var tip: UIHostingController<AnchoredTipBubble<StationsTip>>?
+    private var isTipShown = false
+
+    var hasTip: Bool {
+        tip != nil
+    }
+
+    /// The one-time tip that stations open, on this one as the example.
+    func addTip() {
+        guard tip == nil else { return }
+        let bubble = AnchoredTipBubble(tip: StationsTip()) { [weak self] isShown in
+            guard let self else { return }
+            let wentDown = isTipShown && !isShown
+            isTipShown = isShown
+            if wentDown {
+                // after the bubble has faded
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.removeTip() }
+            }
+        }
+        let host = UIHostingController(rootView: bubble)
+        host.sizingOptions = .intrinsicContentSize
+        host.safeAreaRegions = []
+        host.view.backgroundColor = .clear
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.centerXAnchor.constraint(equalTo: centerXAnchor),
+            host.view.bottomAnchor.constraint(equalTo: topAnchor, constant: -2)
+        ])
+        tip = host
+        zPriority = .max
+    }
+
+    override func setActive(_ selected: Bool, animated: Bool = true) {
+        super.setActive(selected, animated: animated)
+        if hasTip {
+            zPriority = .max
+        }
+    }
+
+    /// The tip hangs outside the marker's bounds and still takes its tap.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        if isTipShown, let tip = tip?.view, tip.frame.contains(point) {
+            return true
+        }
+        return super.point(inside: point, with: event)
+    }
+
+    private func removeTip() {
+        guard let tip, !isTipShown else { return }
+        tip.view.removeFromSuperview()
+        self.tip = nil
+        zPriority = isSelectedState ? .max : .defaultUnselected
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        isTipShown = false
+        removeTip()
     }
 
     @available(*, unavailable)
@@ -1356,6 +1441,9 @@ class VehicleAnnotationView: MKAnnotationView {
     /// When the bus's position was measured, as the feed sends it; the selected marker counts up from it.
     private var timestamp: String?
     private var ageBadge: UIHostingController<PositionAgeBadge>?
+    private var ageTip: UIHostingController<AnchoredTipBubble<PositionAgeTip>>?
+    private var isAgeTipShown = false
+    private static let selectedScale: CGFloat = 1.2
 
     private struct Look: Equatable {
         let routeType: Int
@@ -1443,6 +1531,9 @@ class VehicleAnnotationView: MKAnnotationView {
         guard isSelectedState, let look, let fixedAt = timestamp.flatMap(Date.fromISO8601) else {
             ageBadge?.view.removeFromSuperview()
             ageBadge = nil
+            ageTip?.view.removeFromSuperview()
+            ageTip = nil
+            isAgeTipShown = false
             return
         }
         let badge = PositionAgeBadge(fixedAt: fixedAt, color: Color(UIColor.forLine(routeType: look.routeType, shortName: look.shortName)))
@@ -1463,6 +1554,38 @@ class VehicleAnnotationView: MKAnnotationView {
             host.view.centerYAnchor.constraint(equalTo: chip.topAnchor, constant: PositionAgeBadge.inset)
         ])
         ageBadge = host
+        addAgeTip()
+    }
+
+    /// The one-time tip on what the badge counts rides on the marker, so it
+    /// follows the bus as it glides. Under it: a selected bus sits near the
+    /// top of the map, with no room above for the bubble.
+    private func addAgeTip() {
+        if case .invalidated = PositionAgeTip().status {
+            return
+        }
+        let bubble = AnchoredTipBubble(tip: PositionAgeTip(), tail: .top, scale: 1 / Self.selectedScale) { [weak self] in
+            self?.isAgeTipShown = $0
+        }
+        let host = UIHostingController(rootView: bubble)
+        host.sizingOptions = .intrinsicContentSize
+        host.safeAreaRegions = []
+        host.view.backgroundColor = .clear
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.centerXAnchor.constraint(equalTo: centerXAnchor),
+            host.view.topAnchor.constraint(equalTo: bottomAnchor, constant: 2)
+        ])
+        ageTip = host
+    }
+
+    /// The tip hangs outside the marker's bounds and still takes its tap.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        if isAgeTipShown, let tip = ageTip?.view, tip.frame.contains(point) {
+            return true
+        }
+        return super.point(inside: point, with: event)
     }
 
     override func prepareForReuse() {
@@ -1560,7 +1683,7 @@ class VehicleAnnotationView: MKAnnotationView {
         ageBadge?.view.alpha = 0
         let apply = {
             self.applyColors()
-            self.transform = selected ? CGAffineTransform(scaleX: 1.2, y: 1.2) : .identity
+            self.transform = selected ? CGAffineTransform(scaleX: Self.selectedScale, y: Self.selectedScale) : .identity
             self.ageBadge?.view.alpha = 1
         }
         if animated {

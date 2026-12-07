@@ -59,6 +59,19 @@
                 }
                 .settingsRow()
                 Button {
+                    // TipKit only forgets before it starts, so the reset is a restart
+                    UserDefaults.standard.set(true, forKey: AppTips.resetKey)
+                    UserDefaults.standard.synchronize()
+                    exit(0)
+                } label: {
+                    SettingsActionLabel(
+                        icon: "lightbulb.fill", title: "Reset tips",
+                        subtitle: "Closes Busu. Open it again and every tip can show.",
+                        accessory: "chevron.right"
+                    )
+                }
+                .settingsRow()
+                Button {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         UIApplication.shared.open(url)
                     }

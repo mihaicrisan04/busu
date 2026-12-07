@@ -14,6 +14,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.mihaicrisan.busucluj.data.convex.HeartbeatHolder
 import com.mihaicrisan.busucluj.data.prefs.UserSettings
+import com.mihaicrisan.busucluj.feature.tips.TipStore
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewStore
 import com.mihaicrisan.busucluj.notifications.NotificationService
 import com.mihaicrisan.busucluj.plus.PaywallHistoryStore
@@ -64,6 +65,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handle(intent: Intent) {
+        if (intent.isForOneThing()) TipStore.startQuietSession()
         trackReminderOpen(intent)
         stopIdToOpen = intent.stopId()
         openPaywallLink(intent)
@@ -79,6 +81,14 @@ class MainActivity : AppCompatActivity() {
             if (link.isFromLockedSurface && graph.plus.isEntitled()) return@launch
             if (UserSettings(applicationContext).onboarded.flow.first()) graph.paywall.open(link)
         }
+    }
+
+    /** A widget, the live notification, a reminder or a link opened Busu, not Recents replaying one. */
+    private fun Intent.isForOneThing(): Boolean {
+        if (flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return false
+        return data != null ||
+            getBooleanExtra(EXTRA_FROM_WIDGET, false) ||
+            getBooleanExtra(NotificationService.EXTRA_FROM_FRIDAY_REMINDER, false)
     }
 
     private fun Intent.stopId(): Int? = getIntExtra(EXTRA_STOP_ID, -1).takeIf { it >= 0 }
@@ -105,6 +115,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        if (!isChangingConfigurations) TipStore.endQuietSession()
         graph.appGate.stop()
         graph.convex.stopHeartbeat(HeartbeatHolder.APP)
         graph.repository.stop()
@@ -114,6 +125,11 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val EXTRA_STOP_ID = "com.mihaicrisan.busucluj.STOP_ID"
         private const val STATE_STOP_ID = "stopIdToOpen"
+        private const val EXTRA_FROM_WIDGET = "com.mihaicrisan.busucluj.FROM_WIDGET"
+
+        /** Opens the app from a widget with no station to show. */
+        fun openingFromWidget(context: Context): Intent =
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_FROM_WIDGET, true)
 
         /** Opens the app on [stopId]'s station, reusing the running app rather than stacking a second one. */
         fun openingStation(context: Context, stopId: Int): Intent = Intent(context, MainActivity::class.java)

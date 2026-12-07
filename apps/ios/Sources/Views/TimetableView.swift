@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 
 /// The line's timetable: a title row carrying the line's actions and the
 /// native day switcher (Mon–Fri / Sat / Sun) driving a drum per direction.
@@ -29,6 +30,11 @@ struct TimetableView: View {
     var onSelectDirection: (Int) -> Void = { _ in }
     @State private var localAnchors: [Int: Int] = [:]
     @State private var indexCache = TimetableIndexCache()
+    /// The row's buttons are in view: a tip never points under the sheet's edge.
+    @State private var areActionsOnScreen = false
+    /// Read once as the timetable shows, so closing the direction tip doesn't
+    /// bring the star's up in its place.
+    @State private var isDirectionTipDone = false
 
     private var hasNoTimetable: Bool {
         schedule.isEmpty && !isLoading
@@ -46,6 +52,7 @@ struct TimetableView: View {
         VStack(alignment: .leading, spacing: DS.Space.card) {
             titleRow
                 .padding(.horizontal)
+                .zIndex(1)
             if hasNoTimetable {
                 noTimetable
             } else if !schedule.isEmpty {
@@ -90,9 +97,23 @@ struct TimetableView: View {
                 } label: {
                     Image(systemName: "arrow.up.arrow.down")
                 }
+                .modifier(ActionTip(tip: areActionsOnScreen ? DirectionTip() : nil))
             }
             FavoriteStarButton(isFavorite: isFavorite, color: color, action: onToggleFavorite)
+                .onScrollVisibilityChange(threshold: 0.9) { areActionsOnScreen = $0 }
+                .modifier(ActionTip(tip: showsFavoriteTip ? FavoriteTip() : nil))
         }
+        .onAppear {
+            if case .invalidated = DirectionTip().status {
+                isDirectionTipDone = true
+            }
+        }
+    }
+
+    /// The two buttons sit side by side, so only one of them is taught per
+    /// visit: the direction first, the star on a later one.
+    private var showsFavoriteTip: Bool {
+        areActionsOnScreen && !isFavorite && (otherDirection == nil || isDirectionTipDone)
     }
 
     private func actionButton(
@@ -237,5 +258,25 @@ private final class TimetableIndexCache {
             index = TimetableIndex(schedule)
         }
         return index
+    }
+}
+
+/// A tip on one of the title row's buttons. It points just short of the
+/// button, so its arrow doesn't cover it.
+private struct ActionTip<T: Tip>: ViewModifier {
+    let tip: T?
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .leading) {
+            if let tip {
+                Color.clear
+                    .frame(width: 0, height: 0)
+                    .overlay(alignment: .trailing) {
+                        AnchoredTipBubble(tip: tip, tail: .trailing, width: 190)
+                            .fixedSize()
+                    }
+                    .offset(x: -DS.Space.xs)
+            }
+        }
     }
 }

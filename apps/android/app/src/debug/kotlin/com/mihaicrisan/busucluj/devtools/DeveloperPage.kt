@@ -57,6 +57,7 @@ import com.mihaicrisan.busucluj.feature.settings.SwitchRow
 import com.mihaicrisan.busucluj.feature.settings.card
 import com.mihaicrisan.busucluj.feature.settings.section
 import com.mihaicrisan.busucluj.feature.status.VinereaVerdeAnnouncement
+import com.mihaicrisan.busucluj.feature.tips.TipStore
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewIcons
 import com.mihaicrisan.busucluj.map.cluster.VehicleClusterEngine
 import kotlin.math.roundToInt
@@ -228,6 +229,14 @@ internal fun DeveloperPage(
                         subtitle = "“Add a widget” explains the steps, as on a launcher that can’t pin.",
                         checked = { it.forceAddWidgetGuide },
                         update = { override, on -> override.copy(forceAddWidgetGuide = on) },
+                    )
+                }
+                row {
+                    SettingsRow(
+                        icon = DevIcons.Replay,
+                        title = "Reset tips",
+                        subtitle = "Every tip can show again, right away.",
+                        onClick = TipStore::reset,
                     )
                 }
                 row { MapScaleSwitch() }
