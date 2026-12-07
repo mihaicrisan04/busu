@@ -484,6 +484,17 @@
         }
       }
     },
+    "Position from %@ ago" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poziție de acum %@"
+          }
+        }
+      }
+    },
     "Public transport in Cluj is free on Fridays." : {
       "extractionState" : "manual",
       "localizations" : {

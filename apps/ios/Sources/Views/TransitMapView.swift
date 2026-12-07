@@ -1330,6 +1330,33 @@ class StationClusterAnnotationView: MKAnnotationView {
     }
 }
 
+/// How old the selected bus's position is, counting up on its own clock until
+/// the next update resets it.
+struct PositionAgeBadge: View {
+    /// How far in from the marker's top right corner the badge is centred.
+    static let inset: CGFloat = 4
+
+    let fixedAt: Date
+    let color: Color
+
+    var body: some View {
+        TimelineView(.periodic(from: fixedAt, by: 1)) { context in
+            let seconds = PositionAge.seconds(since: fixedAt, now: context.date)
+            Text(verbatim: PositionAge.text(seconds: seconds))
+                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+                .contentTransition(.numericText(value: Double(seconds)))
+                .animation(.default, value: seconds)
+                .foregroundStyle(color)
+                .padding(.horizontal, 5)
+                .frame(minWidth: 24, minHeight: 17)
+                .background(Color(DotStyle.background), in: Capsule())
+                .overlay(Capsule().strokeBorder(.black.opacity(0.14), lineWidth: 0.5))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 class VehicleAnnotationView: MKAnnotationView {
     static let id = "Vehicle"
 
@@ -1351,6 +1378,9 @@ class VehicleAnnotationView: MKAnnotationView {
     private var laidOutText: String?
     /// What the chip was last drawn for: a bus that only moved keeps it.
     private var look: Look?
+    /// When the bus's position was measured, as the feed sends it; the selected marker counts up from it.
+    private var timestamp: String?
+    private var ageBadge: UIHostingController<PositionAgeBadge>?
 
     private struct Look: Equatable {
         let routeType: Int
@@ -1409,7 +1439,14 @@ class VehicleAnnotationView: MKAnnotationView {
             offDirection: offDirection, tone: BrandTheme.shared.tone,
             isDark: traitCollection.userInterfaceStyle == .dark
         )
-        guard look != self.look else { return }
+        let moved = vehicle.timestamp != timestamp
+        timestamp = vehicle.timestamp
+        guard look != self.look else {
+            if moved {
+                updateAgeBadge()
+            }
+            return
+        }
         self.look = look
         routeType = vehicle.routeType
         shortName = vehicle.routeShortName
@@ -1425,6 +1462,53 @@ class VehicleAnnotationView: MKAnnotationView {
             laidOutText = vehicle.routeShortName
         }
         applyColors()
+        updateAgeBadge()
+    }
+
+    /// The age badge sits on the selected marker's top right and keeps its own
+    /// clock, so its ticking never reaches the map's state.
+    private func updateAgeBadge() {
+        // only the selected bus has its timestamp parsed
+        guard isSelectedState, let fixedAt = timestamp.flatMap(Date.fromISO8601) else {
+            ageBadge?.view.removeFromSuperview()
+            ageBadge = nil
+            return
+        }
+        let badge = PositionAgeBadge(fixedAt: fixedAt, color: Color(UIColor.forLine(routeType: routeType, shortName: shortName)))
+        if let ageBadge {
+            ageBadge.rootView = badge
+            return
+        }
+        let host = UIHostingController(rootView: badge)
+        host.sizingOptions = .intrinsicContentSize
+        // unparented, the host would otherwise shift its content under the status bar
+        host.safeAreaRegions = []
+        host.view.backgroundColor = .clear
+        host.view.isUserInteractionEnabled = false
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.centerXAnchor.constraint(equalTo: chip.trailingAnchor, constant: -PositionAgeBadge.inset),
+            host.view.centerYAnchor.constraint(equalTo: chip.topAnchor, constant: PositionAgeBadge.inset)
+        ])
+        ageBadge = host
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        isSelectedState = false
+        transform = .identity
+        timestamp = nil
+        look = nil
+        updateAgeBadge()
+    }
+
+    override var accessibilityValue: String? {
+        get {
+            guard isSelectedState, let fixedAt = timestamp.flatMap(Date.fromISO8601) else { return nil }
+            return String(localized: "Position from \(PositionAge.spoken(seconds: PositionAge.seconds(since: fixedAt, now: .now))) ago")
+        }
+        set { super.accessibilityValue = newValue }
     }
 
     /// Resize/reshape the chip for the current style (via bounds, not frame — the
@@ -1496,9 +1580,12 @@ class VehicleAnnotationView: MKAnnotationView {
         zPriority = selected ? .max : .defaultUnselected
         guard selected != isSelectedState else { return }
         isSelectedState = selected
+        updateAgeBadge()
+        ageBadge?.view.alpha = 0
         UIView.animate(withDuration: 0.2) {
             self.applyColors()
             self.transform = selected ? CGAffineTransform(scaleX: 1.2, y: 1.2) : .identity
+            self.ageBadge?.view.alpha = 1
         }
     }
 
@@ -1919,7 +2006,7 @@ final class RouteArrowsRenderer: MKOverlayRenderer {
 }
 
 /// Shared dot styling: theme-aware backgrounds + Apple's rounded label font.
-private enum DotStyle {
+enum DotStyle {
     /// white in light mode, Apple-Maps-style dark gray in dark mode
     static let background = UIColor { traits in
         traits.userInterfaceStyle == .dark ? UIColor(white: 0.20, alpha: 1) : .white

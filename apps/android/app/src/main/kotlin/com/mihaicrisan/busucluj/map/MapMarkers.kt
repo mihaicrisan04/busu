@@ -1,8 +1,11 @@
 package com.mihaicrisan.busucluj.map
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -24,18 +28,25 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.node.Ref
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -47,10 +58,14 @@ import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.Intern
+import com.mihaicrisan.busucluj.design.RollingText
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.iconRes
 import com.mihaicrisan.busucluj.design.labelRes
 import com.mihaicrisan.busucluj.design.transitMode
+import java.time.Duration
+import java.time.Instant
+import kotlinx.coroutines.delay
 
 /** How solo bus pins are drawn (a user setting on iOS). */
 enum class VehiclePinStyle { MINIMAL, DETAILED }
@@ -112,6 +127,10 @@ private const val SELECTED_SCALE = 1.1f
  *  bounds — Mapbox clips overflow to a visible square. */
 private val MARKER_BLEED = 5.dp
 
+/** Margin above and beside the selected bus chip for the age badge that overlaps
+ *  its top right corner. Only while selected, so no other marker's tap area grows. */
+private val BADGE_ROOM = 11.dp
+
 /**
  * A live bus. Unselected it is a neutral chip carrying the line number in the
  * line colour — grayed out when the bus runs the other direction than the
@@ -149,12 +168,77 @@ fun VehicleChip(
         vehicle.routeShortName,
     )
 
-    Box(modifier = modifier.semanticLabel(description), contentAlignment = Alignment.Center) {
-        Box(modifier = Modifier.padding(MARKER_BLEED).scale(scale)) {
+    // read only by the badge and the semantics: the chip itself does not recompose each second
+    val age = rememberPositionAge(vehicle.timestamp, counting = selected)
+    val resources = LocalContext.current.resources
+
+    Box(
+        modifier = modifier.clearAndSetSemantics {
+            contentDescription = description
+            age.value?.let { seconds ->
+                val spoken = if (seconds < 60) {
+                    resources.getQuantityString(R.plurals.map_seconds_accessibility, seconds, seconds)
+                } else {
+                    resources.getQuantityString(R.plurals.map_minutes_accessibility, seconds / 60, seconds / 60)
+                }
+                stateDescription = resources.getString(R.string.map_vehicle_position_age, spoken)
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        // the marker stands on its bottom edge, so room above and beside it never moves the chip
+        val room = if (selected) BADGE_ROOM else MARKER_BLEED
+        Box(modifier = Modifier.padding(start = room, top = room, end = room, bottom = MARKER_BLEED).scale(scale)) {
             when (style) {
                 VehiclePinStyle.MINIMAL -> MinimalChip(vehicle.routeShortName, color, neutral, content, selected)
                 VehiclePinStyle.DETAILED -> DetailedChip(vehicle.routeShortName, mode, color, neutral, content, selected)
             }
+        }
+        PositionAgeBadge(age, color, Modifier.align(Alignment.TopEnd))
+    }
+}
+
+/** Whole seconds since the bus's position was measured, ticking while [counting];
+ *  null otherwise, or when the bus carries no readable timestamp. */
+@Composable
+private fun rememberPositionAge(timestamp: String?, counting: Boolean): State<Int?> =
+    produceState<Int?>(initialValue = null, timestamp, counting) {
+        val fix = timestamp?.takeIf { counting }?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        if (fix == null) {
+            value = null
+            return@produceState
+        }
+        while (true) {
+            val now = Instant.now()
+            value = PositionAge.seconds(fix, now)
+            // wake as the next whole second of age begins
+            delay(1000 - Duration.between(fix, now).toMillis().mod(1000L))
+        }
+    }
+
+/** How old the selected bus's position is, on the marker's top right: it fades
+ *  in with the selection and its digits roll as it counts. */
+@Composable
+private fun PositionAgeBadge(age: State<Int?>, color: Color, modifier: Modifier = Modifier) {
+    val shown = remember { Ref<Int>() }
+    age.value?.let { shown.value = it }
+    AnimatedVisibility(
+        visible = age.value != null,
+        modifier = modifier,
+        enter = fadeIn(tween(DS.Motion.QuickMillis)),
+        exit = fadeOut(tween(DS.Motion.QuickMillis)),
+    ) {
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minWidth = 24.dp, minHeight = 17.dp)
+                .background(DotStyle.background, CircleShape)
+                .border(0.5.dp, Color.Black.copy(alpha = 0.14f), CircleShape)
+                // the digits roll inside the pill
+                .clip(CircleShape)
+                .padding(horizontal = 5.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            RollingText(PositionAge.text(shown.value ?: 0)) { MarkerLabel(it, color, 11.sp) }
         }
     }
 }

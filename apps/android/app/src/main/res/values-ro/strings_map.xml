@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="map_vehicle_position_age">Poziție de acum %1$s</string>
+    <plurals name="map_seconds_accessibility">
+        <item quantity="one">o secundă</item>
+        <item quantity="few">%1$d secunde</item>
+        <item quantity="other">%1$d de secunde</item>
+    </plurals>
+    <plurals name="map_minutes_accessibility">
+        <item quantity="one">un minut</item>
+        <item quantity="few">%1$d minute</item>
+        <item quantity="other">%1$d de minute</item>
+    </plurals>
     <string name="map_cluster_content_description">%1$d vehicule</string>
     <string name="map_locate_me">Arată locația mea</string>
     <string name="map_open_settings">Setări</string>
