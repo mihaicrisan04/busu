@@ -155,7 +155,7 @@ export const strings = {
         },
         {
           h: "Site-ul",
-          p: "busu-cluj.app e găzduit pe Cloudflare, care procesează adresa IP în loguri tehnice ca să livreze pagina. Site-ul nu folosește cookie-uri. Prin Cloudflare Web Analytics număr vizitele anonim: ce pagină ai deschis, de pe ce site ai venit, țara, browserul și tipul de dispozitiv. Cloudflare nu folosește adresa IP ca să te identifice și nu te poate recunoaște de la o vizită la alta. Asistenții AI, ca ChatGPT sau Claude, pot cere orare și sosiri de la serverul Busu (busu-cluj.app/mcp). Prin PostHog număr doar ce asistent s-a conectat și ce fel de răspuns a cerut, de exemplu „sosiri la o stație”, fără textul întrebării și fără adresa IP.",
+          p: "busu-cluj.app e găzduit pe Cloudflare, care procesează adresa IP în loguri tehnice ca să livreze pagina. Site-ul nu folosește cookie-uri. Prin Cloudflare Web Analytics număr vizitele anonim: ce pagină ai deschis, de pe ce site ai venit, țara, browserul și tipul de dispozitiv. Cloudflare nu folosește adresa IP ca să te identifice și nu te poate recunoaște de la o vizită la alta. Prin PostHog număr anonim scanările codului QR de pe stickerele Busu și notez doar dacă telefonul e iPhone, Android sau altceva, fără adresa IP. Asistenții AI, ca ChatGPT sau Claude, pot cere orare și sosiri de la serverul Busu (busu-cluj.app/mcp). Prin PostHog număr doar ce asistent s-a conectat și ce fel de răspuns a cerut, de exemplu „sosiri la o stație”, fără textul întrebării și fără adresa IP.",
         },
         {
           h: "Temeiul legal",
@@ -554,7 +554,7 @@ export const strings = {
         },
         {
           h: "The website",
-          p: "busu-cluj.app is hosted on Cloudflare, which processes your IP address in technical logs to serve the page. The site uses no cookies. Through Cloudflare Web Analytics I count visits anonymously: which page you opened, which site sent you, your country, browser and device type. Cloudflare doesn't use your IP address to identify you and can't recognise you from one visit to the next. AI assistants like ChatGPT or Claude can ask the Busu server for timetables and arrivals (busu-cluj.app/mcp). Through PostHog I count only which assistant connected and what kind of answer it asked for, like “arrivals at a stop”, without the question itself or the IP address.",
+          p: "busu-cluj.app is hosted on Cloudflare, which processes your IP address in technical logs to serve the page. The site uses no cookies. Through Cloudflare Web Analytics I count visits anonymously: which page you opened, which site sent you, your country, browser and device type. Cloudflare doesn't use your IP address to identify you and can't recognise you from one visit to the next. Through PostHog I count scans of the QR code on Busu stickers anonymously, noting only whether the phone is an iPhone, Android or something else, without the IP address. AI assistants like ChatGPT or Claude can ask the Busu server for timetables and arrivals (busu-cluj.app/mcp). Through PostHog I count only which assistant connected and what kind of answer it asked for, like “arrivals at a stop”, without the question itself or the IP address.",
         },
         {
           h: "Legal basis",
