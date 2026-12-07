@@ -5,7 +5,7 @@ import WidgetKit
 /// every widget drawn with your own favourites, the timetables the widgets read
 /// offline, and how to add one (the guide's rows, as native sections).
 struct WidgetSettingsView: View {
-    @EnvironmentObject private var repository: TransitDataRepository
+    @Environment(TransitDataRepository.self) private var repository
     @State private var timetable = WidgetTimetableStore.load()
     @State private var refreshing = false
     @State private var failed = false

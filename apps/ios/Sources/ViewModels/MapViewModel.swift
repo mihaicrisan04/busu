@@ -1,7 +1,7 @@
-import Combine
 import CoreLocation
 import Foundation
 import MapKit
+import Observation
 import SwiftUI
 
 /// A line picked on the map, with the bus it was picked by when there is one.
@@ -88,26 +88,41 @@ struct LineDetails {
     }
 }
 
-@MainActor
-final class MapViewModel: ObservableObject {
+/// Where the map should fly to. Each one is a new command: the map runs it
+/// once, however often its screen redraws.
+struct CameraMove {
+    let id: Int
+    let region: MKCoordinateRegion
+}
+
+@MainActor @Observable
+final class MapViewModel {
     /// The screens stacked in the map's sheet, root first. Empty: no sheet.
-    @Published private(set) var path: [MapDestination] = []
+    private(set) var path: [MapDestination] = []
     /// The live buses heading to each station in the path, as its screen reports them.
-    @Published private(set) var stationVehicleIds: [Int: Set<String>] = [:]
+    private(set) var stationVehicleIds: [Int: Set<String>] = [:]
     /// The routes of each open station's lines, while Settings has them on.
-    @Published private(set) var stationRoutes: [Int: [StationRoute]] = [:]
+    private(set) var stationRoutes: [Int: [StationRoute]] = [:]
     /// The details of `loadedLine`: the last line that was on top of the path.
     /// They outlive the sheet, so it closes with its content.
-    @Published private(set) var details = LineDetails()
-    @Published var shouldCenterOnSelection = false
-    @Published var region = MKCoordinateRegion(
+    private(set) var details = LineDetails()
+    /// The latest camera command; nil until the first one.
+    private(set) var cameraMove: CameraMove?
+    /// Where the camera rests: the map reports it after every pan and zoom.
+    /// Not observed, so panning redraws nothing.
+    @ObservationIgnored var region = MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: 46.7712, longitude: 23.6236),
         span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
     )
 
+    func moveCamera(to region: MKCoordinateRegion) {
+        self.region = region
+        cameraMove = CameraMove(id: (cameraMove?.id ?? 0) + 1, region: region)
+    }
+
     /// Height of a line's peek: its header plus the ticket tiles when they're
     /// on, as the sheet measured them. 220 until the first measurement.
-    @Published private(set) var linePeekHeight: CGFloat = 220
+    private(set) var linePeekHeight: CGFloat = 220
 
     /// The top screen's peek: a line's as measured, a station's the pill. The
     /// last screen shown keeps it while the sheet closes.
@@ -124,29 +139,30 @@ final class MapViewModel: ObservableObject {
 
     /// The map's size: the share the peeking sheet covers, and the shape that
     /// decides how much latitude a region shows.
-    var mapSize: CGSize = .zero
+    @ObservationIgnored var mapSize: CGSize = .zero
 
     /// Detent of the map's sheet: each newly opened screen sets where it starts.
-    @Published var routeDetent: PresentationDetent = .medium
+    var routeDetent: PresentationDetent = .medium
 
     /// One gentle auto-center on the user per launch (gated on a Cluj fix).
-    var didAutoCenterOnUser = false
+    @ObservationIgnored var didAutoCenterOnUser = false
 
+    /// Observed: a map drawn before the feed is bound redraws once it is.
     private weak var repository: TransitDataRepository?
     private let routeShapes = StationRouteShapes()
-    private var stationRouteLoads: [Int: Task<Void, Never>] = [:]
-    private var loadTask: Task<Void, Never>?
-    private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private var stationRouteLoads: [Int: Task<Void, Never>] = [:]
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
     /// Fit the region to the full route shape when it loads, even if the line
     /// has live vehicles.
-    private var fitToShapeOnLoad = false
+    @ObservationIgnored private var fitToShapeOnLoad = false
     private var loadedLine: RouteSelection?
     /// Lines left for another, as they were: their screens keep their content
     /// and come back without a reload.
-    @Published private var covered: [RouteSelection: LineDetails] = [:]
+    private var covered: [RouteSelection: LineDetails] = [:]
     /// Every screen under the top one, with the camera it was left at: restored
     /// when it's on top again.
-    private var leftCameras: [LeftCamera] = []
+    @ObservationIgnored private var leftCameras: [LeftCamera] = []
 
     private struct LeftCamera {
         let screen: MapDestination
@@ -376,8 +392,7 @@ final class MapViewModel: ObservableObject {
             if fitToShapeOnLoad, selection != nil {
                 fitToShape()
             } else {
-                region = returning
-                shouldCenterOnSelection = true
+                moveCamera(to: returning)
             }
         }
     }
@@ -681,17 +696,15 @@ final class MapViewModel: ObservableObject {
     }
 
     private func center(on coordinate: CLLocationCoordinate2D) {
-        region = .centered(
+        moveCamera(to: .centered(
             on: coordinate, span: 0.01, sheetCoverage: sheetCoverage, heightPerWidth: mapHeightPerWidth
-        )
-        shouldCenterOnSelection = true
+        ))
     }
 
     private func fitRegion(to shape: [CLLocationCoordinate2D]) {
         guard let fitted = MKCoordinateRegion.fitting(
             shape, sheetCoverage: sheetCoverage, heightPerWidth: mapHeightPerWidth
         ) else { return }
-        region = fitted
-        shouldCenterOnSelection = true
+        moveCamera(to: fitted)
     }
 }

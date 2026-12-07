@@ -97,7 +97,7 @@ struct AppGateView: View {
 /// at launch, on every return to the foreground and when the live status turns
 /// offline (`AppGate` polls on its own while maintenance is up).
 struct AppGateHost: ViewModifier {
-    @EnvironmentObject private var repository: TransitDataRepository
+    @Environment(TransitDataRepository.self) private var repository
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appearance") private var appearance: AppAppearance = .system
     @State private var gate = AppGate.shared

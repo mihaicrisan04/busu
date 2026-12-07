@@ -27,8 +27,12 @@ struct TransitMapView: UIViewRepresentable {
     /// Where MapKit's logo and legal link sit above the bottom edge. Pinned by
     /// the host, so hiding the tab bar under a sheet doesn't move them.
     let attributionInset: CGFloat
-    @Binding var region: MKCoordinateRegion
-    @Binding var shouldCenter: Bool
+    /// Where the map starts.
+    let initialRegion: MKCoordinateRegion
+    /// The latest place to fly to; run once per command.
+    let cameraMove: CameraMove?
+    /// The camera came to rest: after a pan, a zoom or a flight.
+    let onRegionSettled: (MKCoordinateRegion) -> Void
     let onVehicleTap: (Vehicle) -> Void
     let onStationTap: (PlainStop) -> Void
     /// Location button tapped while access is denied/restricted — the host
@@ -46,7 +50,8 @@ struct TransitMapView: UIViewRepresentable {
         let configuration = MKStandardMapConfiguration()
         configuration.pointOfInterestFilter = .excludingAll
         map.preferredConfiguration = configuration
-        map.setRegion(region, animated: false)
+        map.setRegion(initialRegion, animated: false)
+        context.coordinator.ranMove = cameraMove?.id
 
         map.register(VehicleAnnotationView.self, forAnnotationViewWithReuseIdentifier: VehicleAnnotationView.id)
         map.register(StopAnnotationView.self, forAnnotationViewWithReuseIdentifier: StopAnnotationView.id)
@@ -80,6 +85,8 @@ struct TransitMapView: UIViewRepresentable {
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
+        RenderProbe.hit("TransitMapView.update")
+        context.coordinator.parent = self
         if map.layoutMargins.bottom != attributionInset {
             map.layoutMargins = UIEdgeInsets(top: 0, left: 0, bottom: attributionInset, right: 0)
         }
@@ -101,11 +108,9 @@ struct TransitMapView: UIViewRepresentable {
         context.coordinator.updateStations(on: map, stations: stations, allowed: selectionColor == nil)
         context.coordinator.updateStopSelection(on: map, selectedStopId: selectedStopId)
 
-        if shouldCenter {
-            DispatchQueue.main.async {
-                self.shouldCenter = false
-            }
-            map.setRegion(region, animated: true)
+        if let cameraMove, cameraMove.id != context.coordinator.ranMove {
+            context.coordinator.ranMove = cameraMove.id
+            map.setRegion(cameraMove.region, animated: true)
         }
     }
 
@@ -114,7 +119,9 @@ struct TransitMapView: UIViewRepresentable {
     }
 
     class Coordinator: NSObject, MKMapViewDelegate {
-        let parent: TransitMapView
+        var parent: TransitMapView
+        /// The last camera command run.
+        var ranMove: Int?
         private var engine = VehicleClusterEngine()
 
         // what's currently on the map, keyed for stable diffing: solo dots by
@@ -134,8 +141,10 @@ struct TransitMapView: UIViewRepresentable {
         private var activeTripIds: Set<String> = []
         private var tone = BrandTheme.shared.tone
 
-        // recompute cadence — we own it, so MapKit never re-clusters under us
+        /// recompute cadence — we own it, so MapKit never re-clusters under us
         private var lastRecompute = Date.distantPast
+        /// A pass was skipped because the map had no size yet.
+        private var needsRecompute = false
         private var pendingRecompute: DispatchWorkItem?
         private var cameraIdleWork: DispatchWorkItem?
 
@@ -149,6 +158,7 @@ struct TransitMapView: UIViewRepresentable {
         // global station layer — shown zoomed in with no selection, keyed by stopId
         private var latestStations: [PlainStop] = []
         private var stationsAllowed = false
+        private var stationSoloCutoff = VehicleClusterEngine.current.soloBelowMetersPerPoint
         /// The station layer's markers by `StationItem.id`: lone stations and groups.
         private var currentStations: [String: MKAnnotation] = [:]
         /// region span (latitudeDelta) below which the station layer appears
@@ -263,6 +273,11 @@ struct TransitMapView: UIViewRepresentable {
             let engineChanged = engine != self.engine
             let styleChanged = pinStyle != vehiclePinStyle
             let toneChanged = tone != self.tone
+            // the screen around the map redraws for its own reasons: with the
+            // same buses and selection there is nothing to lay out again
+            let changed = selectionChanged || engineChanged || styleChanged || toneChanged
+                || needsRecompute || vehicles != latestVehicles
+            guard changed else { return }
             self.engine = engine
             self.tone = tone
             latestVehicles = vehicles
@@ -329,7 +344,8 @@ struct TransitMapView: UIViewRepresentable {
             lastRecompute = Date()
             let rect = map.visibleMapRect
             let width = Double(map.bounds.width)
-            guard width > 0, rect.size.width > 0 else { return }
+            needsRecompute = !(width > 0 && rect.size.width > 0)
+            guard !needsRecompute else { return }
 
             let zoomScale = width / rect.size.width
             let items = engine.clusterItems(for: latestVehicles, in: rect, zoomScale: zoomScale, selectedId: selectedId)
@@ -614,8 +630,12 @@ struct TransitMapView: UIViewRepresentable {
         /// Store the latest station set + gate, then reconcile. `allowed` is false
         /// while a route is selected (the route draws its own coloured stops).
         func updateStations(on map: MKMapView, stations: [PlainStop], allowed: Bool) {
+            // pans and zooms refresh the layer themselves (`regionDidChange`)
+            let soloCutoff = VehicleClusterEngine.current.soloBelowMetersPerPoint
+            guard allowed != stationsAllowed || stations != latestStations || soloCutoff != stationSoloCutoff else { return }
             latestStations = stations
             stationsAllowed = allowed
+            stationSoloCutoff = soloCutoff
             refreshStations(on: map)
         }
 
@@ -888,12 +908,12 @@ struct TransitMapView: UIViewRepresentable {
 
         /// Re-cluster when the camera settles. Debounced so a continuous
         /// pan/zoom gesture recomputes once on idle, not every frame — this is
-        /// also the only place we push the live region back to the binding.
+        /// also the only place the resting region is reported back.
         func mapView(_ map: MKMapView, regionDidChangeAnimated _: Bool) {
             cameraIdleWork?.cancel()
             let work = DispatchWorkItem { [weak self, weak map] in
                 guard let self, let map else { return }
-                parent.region = map.region
+                parent.onRegionSettled(map.region)
                 recompute(on: map)
                 refreshStations(on: map)
             }
@@ -977,6 +997,7 @@ class StopAnnotationView: MKAnnotationView {
         pin.layer.shadowOffset = CGSize(width: 0, height: 1)
         pin.layer.shadowRadius = 1.5
         pin.layer.shadowOpacity = 0.2
+        pin.layer.shadowPath = DotStyle.shadowPath(pin.bounds, cornerRadius: cornerRadius)
         addSubview(pin)
 
         // tiny transit glyph centered in the chip
@@ -1125,6 +1146,7 @@ class StationClusterAnnotationView: MKAnnotationView {
         frame = CGRect(x: 0, y: 0, width: width, height: height)
         pin.frame = bounds
         label.frame = pin.bounds
+        pin.layer.shadowPath = DotStyle.shadowPath(pin.bounds, cornerRadius: cornerRadius)
         applyRim()
     }
 
@@ -1169,6 +1191,17 @@ class VehicleAnnotationView: MKAnnotationView {
     // skip the (costly) re-layout + rim rebuild on steady data ticks
     private var laidOutStyle: VehiclePinStyle?
     private var laidOutText: String?
+    /// What the chip was last drawn for: a bus that only moved keeps it.
+    private var look: Look?
+
+    private struct Look: Equatable {
+        let routeType: Int
+        let shortName: String
+        let style: VehiclePinStyle
+        let offDirection: Bool
+        let tone: BrandTone
+        let isDark: Bool
+    }
 
     private let minimalSize: CGFloat = 36
     private let detailedHeight: CGFloat = 30
@@ -1203,6 +1236,7 @@ class VehicleAnnotationView: MKAnnotationView {
 
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: VehicleAnnotationView, _: UITraitCollection) in
             view.applyRim()
+            view.applyColors()
         }
     }
 
@@ -1212,6 +1246,13 @@ class VehicleAnnotationView: MKAnnotationView {
     }
 
     func configure(vehicle: Vehicle, style: VehiclePinStyle, offDirection: Bool) {
+        let look = Look(
+            routeType: vehicle.routeType, shortName: vehicle.routeShortName, style: style,
+            offDirection: offDirection, tone: BrandTheme.shared.tone,
+            isDark: traitCollection.userInterfaceStyle == .dark
+        )
+        guard look != self.look else { return }
+        self.look = look
         routeType = vehicle.routeType
         shortName = vehicle.routeShortName
         self.style = style
@@ -1219,6 +1260,7 @@ class VehicleAnnotationView: MKAnnotationView {
         label.text = vehicle.routeShortName
         accessibilityLabel = "\(Self.typeLabel(vehicle.routeType)) \(vehicle.routeShortName)"
 
+        iconView.image = UIImage.forRouteType(routeType)
         if laidOutStyle != style || laidOutText != vehicle.routeShortName {
             layoutChip()
             laidOutStyle = style
@@ -1243,7 +1285,6 @@ class VehicleAnnotationView: MKAnnotationView {
         case .detailed:
             innerFill.isHidden = true
             iconView.isHidden = false
-            iconView.image = UIImage.forRouteType(routeType)
             label.sizeToFit()
             let iconSize: CGFloat = 16
             let hPad: CGFloat = 8
@@ -1255,6 +1296,7 @@ class VehicleAnnotationView: MKAnnotationView {
             iconView.frame = CGRect(x: hPad, y: (detailedHeight - iconSize) / 2, width: iconSize, height: iconSize)
             label.frame = CGRect(x: hPad + iconSize + gap, y: 0, width: textW, height: detailedHeight)
         }
+        chip.layer.shadowPath = DotStyle.shadowPath(chip.bounds, cornerRadius: chip.layer.cornerRadius)
         applyRim()
     }
 
@@ -1333,6 +1375,11 @@ class ClusterAnnotationView: MKAnnotationView {
         countLabel.backgroundColor = DotStyle.countBackground
         countLabel.layer.cornerRadius = 10
         countLabel.layer.masksToBounds = true
+
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: ClusterAnnotationView, _: UITraitCollection) in
+            let dark = view.traitCollection.userInterfaceStyle == .dark
+            view.bubbleViews.forEach { DotStyle.applyLitRim(to: $0, dark: dark) }
+        }
     }
 
     @available(*, unavailable)
@@ -1343,9 +1390,30 @@ class ClusterAnnotationView: MKAnnotationView {
     /// Grayed per bubble, so direction survives stacking in a mixed cluster.
     private var activeTripIds: Set<String> = []
 
+    /// What the bubbles were last drawn for: buses that only moved keep them.
+    private var look: [Bubble] = []
+
+    private struct Bubble: Equatable {
+        let routeType: Int
+        let shortName: String
+        let offDirection: Bool
+        let tone: BrandTone
+        let isDark: Bool
+    }
+
     func configure(members: [Vehicle], activeTripIds: Set<String>) {
         self.activeTripIds = activeTripIds
         containerView.transform = .identity // clear any leftover appear/disappear scale before laying out
+        let tone = BrandTheme.shared.tone
+        let isDark = traitCollection.userInterfaceStyle == .dark
+        let look = members.map {
+            Bubble(
+                routeType: $0.routeType, shortName: $0.routeShortName,
+                offDirection: $0.runsOtherDirection(than: activeTripIds), tone: tone, isDark: isDark
+            )
+        }
+        guard look != self.look else { return }
+        self.look = look
         bubbleViews.forEach { $0.removeFromSuperview() }
         bubbleViews.removeAll()
         countLabel.removeFromSuperview()
@@ -1460,6 +1528,7 @@ class ClusterAnnotationView: MKAnnotationView {
         bubble.layer.shadowOffset = CGSize(width: 0, height: 1)
         bubble.layer.shadowRadius = 2
         bubble.layer.shadowOpacity = 0.15
+        bubble.layer.shadowPath = DotStyle.shadowPath(bubble.bounds, cornerRadius: size / 2)
         DotStyle.applyLitRim(to: bubble, dark: traitCollection.userInterfaceStyle == .dark)
 
         let label = UILabel(frame: bubble.bounds)
@@ -1570,35 +1639,65 @@ private enum DotStyle {
         return UIFont(descriptor: descriptor, size: size)
     }
 
+    /// A shadow's outline, given up front: without it Core Animation works the
+    /// shape out from the pin's pixels on every frame it moves.
+    static func shadowPath(_ bounds: CGRect, cornerRadius: CGFloat) -> CGPath {
+        UIBezierPath(roundedRect: bounds, cornerRadius: cornerRadius).cgPath
+    }
+
     /// The same "lit" edge as the SwiftUI cards: a thin rim gradient — highlighted
     /// at the top (light from above), faint dark rim at the bottom. Theme-aware;
-    /// re-apply on trait changes (CGColors aren't dynamic). `cornerRadius` nil
-    /// means a circle (radius = half the width); pass a value for a rounded rect.
-    static func applyLitRim(to view: UIView, dark: Bool, cornerRadius: CGFloat? = nil) {
+    /// re-apply on trait changes. `cornerRadius` nil means a circle (radius =
+    /// half the width); pass a value for a rounded rect. Drawn once per shape
+    /// into an image: a gradient under a mask is composited off screen for
+    /// every pin on every frame of a pan.
+    @MainActor static func applyLitRim(to view: UIView, dark: Bool, cornerRadius: CGFloat? = nil) {
+        let name = "litRim"
+        let rim = view.layer.sublayers?.first { $0.name == name } ?? {
+            let layer = CALayer()
+            layer.name = name
+            view.layer.addSublayer(layer)
+            return layer
+        }()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let image = rimImage(size: view.bounds.size, dark: dark, cornerRadius: cornerRadius)
+        rim.frame = view.bounds
+        rim.contentsScale = image?.scale ?? 1
+        rim.contents = image?.cgImage
+        CATransaction.commit()
+    }
+
+    @MainActor private static var rimImages: [String: UIImage] = [:]
+
+    @MainActor private static func rimImage(size: CGSize, dark: Bool, cornerRadius: CGFloat?) -> UIImage? {
+        guard size.width > 0, size.height > 0 else { return nil }
+        let rect = CGRect(origin: .zero, size: size).insetBy(dx: 0.5, dy: 0.5)
+        let radius = cornerRadius ?? rect.width / 2
+        let key = "\(size.width)x\(size.height)r\(radius)\(dark)"
+        if let cached = rimImages[key] {
+            return cached
+        }
         let top = dark ? 0.18 : 0.5
         let bottom = dark ? 0.04 : 0.10
-        let name = "litRim"
-        view.layer.sublayers?.removeAll { $0.name == name }
-
-        let gradient = CAGradientLayer()
-        gradient.name = name
-        gradient.frame = view.bounds
-        gradient.colors = [
+        let colors = [
             UIColor.white.withAlphaComponent(top).cgColor,
             UIColor.white.withAlphaComponent(0).cgColor,
             UIColor.black.withAlphaComponent(bottom).cgColor
-        ]
-        gradient.startPoint = CGPoint(x: 0.5, y: 0)
-        gradient.endPoint = CGPoint(x: 0.5, y: 1)
-
-        let rect = view.bounds.insetBy(dx: 0.5, dy: 0.5)
-        let ring = CAShapeLayer()
-        ring.path = UIBezierPath(roundedRect: rect, cornerRadius: cornerRadius ?? rect.width / 2).cgPath
-        ring.fillColor = UIColor.clear.cgColor
-        ring.strokeColor = UIColor.black.cgColor
-        ring.lineWidth = 1
-        gradient.mask = ring
-        view.layer.addSublayer(gradient)
+        ] as CFArray
+        let image = UIGraphicsImageRenderer(size: size).image { renderer in
+            let context = renderer.cgContext
+            context.addPath(UIBezierPath(roundedRect: rect, cornerRadius: radius).cgPath)
+            context.setLineWidth(1)
+            context.replacePathWithStrokedPath()
+            context.clip()
+            guard let gradient = CGGradient(colorsSpace: nil, colors: colors, locations: nil) else { return }
+            context.drawLinearGradient(
+                gradient, start: CGPoint(x: size.width / 2, y: 0), end: CGPoint(x: size.width / 2, y: size.height), options: []
+            )
+        }
+        rimImages[key] = image
+        return image
     }
 }
 

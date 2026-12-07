@@ -6,9 +6,8 @@ import SwiftUI
 /// other; the map shows the buses of whichever is on top. Search lives in the
 /// floating tab bar, not on the map.
 struct MapScreen: View {
-    @EnvironmentObject private var repository: TransitDataRepository
-    @EnvironmentObject private var settings: AppSettings
-    @ObservedObject var mapVM: MapViewModel
+    @Environment(TransitDataRepository.self) private var repository
+    let mapVM: MapViewModel
     /// A station a widget or Live Activity asked to open, until its sheet is up.
     @Binding var linkedStopId: Int?
 
@@ -32,29 +31,11 @@ struct MapScreen: View {
     @State private var tabBarInset: CGFloat = 0
 
     var body: some View {
+        let _: Void = RenderProbe.hit("MapScreen")
         ZStack(alignment: .topLeading) {
-            TransitMapView(
-                vehicles: mapVM.vehicles,
-                selectedVehicleId: mapVM.selection?.tappedVehicleId,
-                routeShapes: mapVM.shownShapes,
-                stationRoutes: mapVM.shownStationRoutes,
-                routeStops: mapVM.shownStops,
-                selectionColor: mapVM.selection?.color,
-                activeDirectionTripIds: mapVM.activeDirectionTripIds,
-                stations: repository.allStops,
-                selectedStopId: mapVM.selectedStopId,
-                vehiclePinStyle: settings.vehiclePinStyle,
-                tone: BrandTheme.shared.tone,
-                clusterEngine: .current,
-                attributionInset: tabBarInset,
-                region: $mapVM.region,
-                shouldCenter: $mapVM.shouldCenterOnSelection,
-                onVehicleTap: { mapVM.selectVehicle($0) },
-                onStationTap: { mapVM.selectStation($0) },
-                onLocationDenied: { showLocationDeniedAlert = true }
-            )
-            .ignoresSafeArea()
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { mapVM.mapSize = $0 }
+            LiveMap(mapVM: mapVM, attributionInset: tabBarInset) { showLocationDeniedAlert = true }
+                .ignoresSafeArea()
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { mapVM.mapSize = $0 }
 
             // settings shares the controls' top inset (8) so they line up
             VStack(alignment: .leading, spacing: DS.Space.s) {
@@ -160,11 +141,10 @@ struct MapScreen: View {
               LocationService.isInCluj(fix.coordinate)
         else { return }
         mapVM.didAutoCenterOnUser = true
-        mapVM.region = MKCoordinateRegion(
+        mapVM.moveCamera(to: MKCoordinateRegion(
             center: fix.coordinate,
             span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)
-        )
-        mapVM.shouldCenterOnSelection = true
+        ))
     }
 
     /// Settings closes first, and this runs again once it has: one view can't
@@ -231,6 +211,42 @@ struct MapScreen: View {
         .controlSize(.small)
         .glassCircleButton()
         .accessibilityLabel("Settings")
+    }
+}
+
+/// The map itself, apart from the screen around it: the bus feed, the open
+/// line's shape and the camera redraw this alone, never the sheets and
+/// controls beside it.
+private struct LiveMap: View {
+    let mapVM: MapViewModel
+    let attributionInset: CGFloat
+    let onLocationDenied: () -> Void
+
+    @Environment(TransitDataRepository.self) private var repository
+    @EnvironmentObject private var settings: AppSettings
+
+    var body: some View {
+        TransitMapView(
+            vehicles: mapVM.vehicles,
+            selectedVehicleId: mapVM.selection?.tappedVehicleId,
+            routeShapes: mapVM.shownShapes,
+            stationRoutes: mapVM.shownStationRoutes,
+            routeStops: mapVM.shownStops,
+            selectionColor: mapVM.selection?.color,
+            activeDirectionTripIds: mapVM.activeDirectionTripIds,
+            stations: repository.allStops,
+            selectedStopId: mapVM.selectedStopId,
+            vehiclePinStyle: settings.vehiclePinStyle,
+            tone: BrandTheme.shared.tone,
+            clusterEngine: .current,
+            attributionInset: attributionInset,
+            initialRegion: mapVM.region,
+            cameraMove: mapVM.cameraMove,
+            onRegionSettled: { mapVM.region = $0 },
+            onVehicleTap: { mapVM.selectVehicle($0) },
+            onStationTap: { mapVM.selectStation($0) },
+            onLocationDenied: onLocationDenied
+        )
     }
 }
 

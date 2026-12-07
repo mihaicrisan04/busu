@@ -12,13 +12,14 @@ enum AppTab: String {
 /// Everything opens on the map: a line or a station picked in Schedules or
 /// Search switches to the map with it in the map's sheet.
 struct AppTabView: View {
-    @EnvironmentObject private var repository: TransitDataRepository
-    @StateObject private var mapVM = MapViewModel()
+    @Environment(TransitDataRepository.self) private var repository
+    @State private var mapVM = MapViewModel()
     @State private var selectedTab: AppTab = .map
     @State private var linkedStopId: Int?
     @State private var searchMode = SearchView.Mode.lines
 
     var body: some View {
+        let _: Void = RenderProbe.hit("AppTabView")
         TabView(selection: $selectedTab) {
             Tab("Map", systemImage: "map.fill", value: AppTab.map) {
                 MapScreen(mapVM: mapVM, linkedStopId: $linkedStopId)

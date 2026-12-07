@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The stops block in the route detail — the timeline for a direction, or a
 /// skeleton timeline while the bundle is still loading.
-struct StopsSection: View {
+struct StopsSection: View, Equatable {
     let stops: [PlainStopWithTime]
     let isLoading: Bool
     let color: Color
@@ -11,6 +11,12 @@ struct StopsSection: View {
     let stopRoutes: [Int: [ConnectingRoute]]
     let onSelectRoute: (Int) -> Void
     let onSelectStop: (PlainStopWithTime) -> Void
+
+    /// On what it shows; the actions are left out, as in `RouteSheet`.
+    nonisolated static func == (lhs: StopsSection, rhs: StopsSection) -> Bool {
+        lhs.stops == rhs.stops && lhs.isLoading == rhs.isLoading && lhs.color == rhs.color
+            && lhs.routeId == rhs.routeId && lhs.vehicle == rhs.vehicle && lhs.stopRoutes == rhs.stopRoutes
+    }
 
     var body: some View {
         content.animation(Skeleton.crossfade, value: stops.isEmpty)

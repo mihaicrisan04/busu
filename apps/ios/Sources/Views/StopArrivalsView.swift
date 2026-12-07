@@ -14,7 +14,7 @@ struct StopArrivalsView: View {
     /// Turning the phone sideways shows these lines as a board under this title.
     let boardTitle: String
 
-    @EnvironmentObject private var repository: TransitDataRepository
+    @Environment(TransitDataRepository.self) private var repository
     @EnvironmentObject private var favorites: FavoritesManager
     @State private var firstDeparture: Departure?
     /// Bumped by "Try again" to restart the subscription.
@@ -25,6 +25,7 @@ struct StopArrivalsView: View {
     static let bottomFade: CGFloat = 56
 
     var body: some View {
+        let _: Void = RenderProbe.hit("StopArrivalsView")
         ScrollView {
             TimelineView(StationLine.clock) { context in
                 let lines = model.lines(at: context.date, starred: favorites.favoriteIds)

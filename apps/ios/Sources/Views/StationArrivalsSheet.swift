@@ -37,6 +37,7 @@ struct StationArrivalsSheet: View {
     }
 
     var body: some View {
+        let _: Void = RenderProbe.hit("StationArrivalsSheet")
         ZStack {
             Color(.systemGroupedBackground).ignoresSafeArea()
             StopArrivalsView(

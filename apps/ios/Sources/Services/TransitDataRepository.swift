@@ -2,19 +2,34 @@ import Combine
 import ConvexMobile
 import CoreLocation
 import Foundation
+import Observation
 import SwiftData
 
-@MainActor
-final class TransitDataRepository: ObservableObject {
+/// Observable per property: a screen redraws only for the data it reads, so
+/// the bus feed (every ~20s) reaches the map and the open bus, nothing else.
+@MainActor @Observable
+final class TransitDataRepository {
     // MARK: - Real-Time Data (Convex Subscriptions)
 
-    @Published var vehicles: [Vehicle] = []
+    var vehicles: [Vehicle] = [] {
+        didSet {
+            let ids = Set(vehicles.map(\.id))
+            if ids != vehicleIds {
+                vehicleIds = ids
+            }
+        }
+    }
+
+    /// Which buses are out. Changes only when one joins or leaves the feed, so
+    /// a screen asking "is this bus still live" or "is any bus out" sits still
+    /// while they only move.
+    private(set) var vehicleIds: Set<String> = []
     /// When the vehicle subscription first answered this session.
-    @Published private(set) var firstVehicleTickAt: Date?
+    private(set) var firstVehicleTickAt: Date?
     /// The backend has stayed unreachable past `socketGrace`.
-    @Published private var connectionLost = false
+    private var connectionLost = false
     /// The phone has had no network past `networkGrace`.
-    @Published private var networkLost = false
+    private var networkLost = false
 
     var isOffline: Bool {
         StateOverride.current.forcedStatus.map { $0 == .offline } ?? (connectionLost || networkLost)
@@ -27,16 +42,16 @@ final class TransitDataRepository: ObservableObject {
 
     // MARK: - Local Data (SwiftData)
 
-    @Published var routes: [Route] = []
-    @Published var routeMap: [Int: Route] = [:]
+    var routes: [Route] = []
+    var routeMap: [Int: Route] = [:]
 
     /// All physical stops, fetched once per session — backs the map's station
     /// layer. Static reference data; an in-memory cache is enough.
-    @Published var allStops: [PlainStop] = []
+    var allStops: [PlainStop] = []
 
     /// Bumped by every recovery pass. Visible screens key `.task(id:)` on it and
     /// rerun whatever load of theirs failed.
-    @Published private(set) var recoveryToken = 0
+    private(set) var recoveryToken = 0
 
     let stopsLoad = SharedLoad()
     let routesLoad = SharedLoad()
@@ -48,11 +63,11 @@ final class TransitDataRepository: ObservableObject {
     private let networkPath: AnyPublisher<Bool?, Never>
     private let capture: (Error, String) -> Void
     private let syncManager: SyncManager
-    private var subscriptionTask: Task<Void, Never>?
-    private var connectionWatch: AnyCancellable?
-    private var offlineTimer: Task<Void, Never>?
-    private var networkWatch: AnyCancellable?
-    private var networkTimer: Task<Void, Never>?
+    @ObservationIgnored private var subscriptionTask: Task<Void, Never>?
+    @ObservationIgnored private var connectionWatch: AnyCancellable?
+    @ObservationIgnored private var offlineTimer: Task<Void, Never>?
+    @ObservationIgnored private var networkWatch: AnyCancellable?
+    @ObservationIgnored private var networkTimer: Task<Void, Never>?
 
     /// Reconnects shorter than this (foregrounding, a cell handover) never read
     /// as offline. The socket's grace is longer: it also covers a backend
@@ -142,7 +157,7 @@ final class TransitDataRepository: ObservableObject {
     func liveStatus(at now: Date = .now) -> LiveStatus {
         StateOverride.current.forcedStatus ?? LiveStatus.resolve(
             isOffline: isOffline,
-            hasVehicles: !vehicles.isEmpty,
+            hasVehicles: !vehicleIds.isEmpty,
             firstTickAt: firstVehicleTickAt,
             now: now
         )
@@ -195,7 +210,7 @@ final class TransitDataRepository: ObservableObject {
     // MARK: - Vehicle Subscription
 
     /// Vehicle subscription start → first buses on the map.
-    private var firstBusesTiming: Telemetry.Timing?
+    @ObservationIgnored private var firstBusesTiming: Telemetry.Timing?
 
     private func startVehicleSubscription() {
         firstBusesTiming = Telemetry.startTiming("first buses on map", operation: "ui.load")
@@ -337,7 +352,7 @@ final class TransitDataRepository: ObservableObject {
     }
 
     /// Memo for `firstMorningDeparture`, per service morning.
-    private var firstDepartureCache: (morning: Date, departure: Departure)?
+    @ObservationIgnored private var firstDepartureCache: (morning: Date, departure: Departure)?
 
     /// The first scheduled bus of the next service morning across every line:
     /// the day's full timetable when the backend answers, else whatever lines
@@ -365,7 +380,7 @@ final class TransitDataRepository: ObservableObject {
     /// reused across line details (stops are shared between routes). Only the
     /// uncached ids hit the network; the result is the requested subset, or nil
     /// when that lookup failed or the caller was cancelled.
-    private var stopRoutesCache: [Int: [ConnectingRoute]] = [:]
+    @ObservationIgnored private var stopRoutesCache: [Int: [ConnectingRoute]] = [:]
 
     func fetchStopRoutes(stopIds: [Int]) async -> [Int: [ConnectingRoute]]? {
         let missing = stopIds.filter { stopRoutesCache[$0] == nil }

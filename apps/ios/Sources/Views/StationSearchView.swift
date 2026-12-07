@@ -13,7 +13,7 @@ struct StationSearchView: View {
     let isActive: Bool
     let onSelect: (PlainStop) -> Void
 
-    @EnvironmentObject private var repository: TransitDataRepository
+    @Environment(TransitDataRepository.self) private var repository
     @Environment(FavoriteStationsStore.self) private var favoriteStations
     @State private var query = ""
     /// Lines per stop for every station, fetched in one batch the repository caches.
@@ -56,6 +56,7 @@ struct StationSearchView: View {
     }
 
     var body: some View {
+        let _: Void = RenderProbe.hit("StationSearchView")
         ScrollView {
             LazyVStack(alignment: .leading, spacing: DS.Space.s) { content }
                 .padding(.horizontal)
