@@ -19,11 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +46,7 @@ import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.PageDots
 import com.mihaicrisan.busucluj.design.SettingsIcons
+import com.mihaicrisan.busucluj.design.BusuIcons
 import com.mihaicrisan.busucluj.widget.BusuWidget
 import com.mihaicrisan.busucluj.widget.GlancePreview
 import com.mihaicrisan.busucluj.widget.WidgetTimetable
@@ -73,16 +71,7 @@ internal fun WidgetSettingsPage(onBack: () -> Unit) {
     var refreshing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
 
-    Scaffold(
-        containerColor = Busu.colors.screen,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_section_widgets)) },
-                navigationIcon = { BackButton(onBack) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Busu.colors.screen),
-            )
-        },
-    ) { padding ->
+    SettingsPageScaffold(title = stringResource(R.string.settings_section_widgets), onBack = onBack) { padding ->
         LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + DS.Space.xl)) {
             item(key = "gallery") { Gallery(timetable) }
 
@@ -98,7 +87,7 @@ internal fun WidgetSettingsPage(onBack: () -> Unit) {
                     }
                     row {
                         SettingsRow(
-                            icon = SettingsIcons.Clock,
+                            icon = BusuIcons.Clock,
                             title = stringResource(R.string.widgets_updated),
                             value = relativeTime(saved),
                         )

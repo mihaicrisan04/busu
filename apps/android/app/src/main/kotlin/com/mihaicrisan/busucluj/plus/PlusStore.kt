@@ -7,9 +7,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.mihaicrisan.busucluj.BuildConfig
+import com.mihaicrisan.busucluj.data.LenientJson
 import com.mihaicrisan.busucluj.devtools.PlusDebug
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
+import com.posthog.PostHog
 import com.revenuecat.purchases.CacheFetchPolicy
 import com.revenuecat.purchases.CustomerInfo
 import com.revenuecat.purchases.EntitlementInfo
@@ -27,16 +29,15 @@ import com.revenuecat.purchases.awaitOfferings
 import com.revenuecat.purchases.awaitPurchase
 import com.revenuecat.purchases.awaitRestore
 import com.revenuecat.purchases.interfaces.UpdatedCustomerInfoListener
-import com.posthog.PostHog
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -44,7 +45,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 
 private val Context.plusStore by preferencesDataStore(name = "plus")
 private val ENTITLEMENT = stringPreferencesKey("entitlement")
@@ -116,7 +116,7 @@ class PlusStore(context: Context, private val scope: CoroutineScope) : PlusPurch
         scope.launch {
             try {
                 val cached = app.plusStore.data.first()[ENTITLEMENT]
-                    ?.let { runCatching { json.decodeFromString<PlusEntitlement>(it) }.getOrNull() }
+                    ?.let { runCatching { LenientJson.decodeFromString<PlusEntitlement>(it) }.getOrNull() }
                 if (_entitlement.value == null) _entitlement.value = cached
             } finally {
                 savedLoaded.complete(Unit)
@@ -211,18 +211,14 @@ class PlusStore(context: Context, private val scope: CoroutineScope) : PlusPurch
         _entitlement.value = next
         scope.launch {
             app.plusStore.edit { prefs ->
-                next?.let { prefs[ENTITLEMENT] = json.encodeToString(it) } ?: prefs.remove(ENTITLEMENT)
+                next?.let { prefs[ENTITLEMENT] = LenientJson.encodeToString(it) } ?: prefs.remove(ENTITLEMENT)
             }
         }
     }
 
     private fun entitlementOf(info: EntitlementInfo?): PlusEntitlement? {
         if (info == null || !info.isActive) return null
-        val plan = when {
-            info.expirationDate == null -> PlusPlan.LIFETIME
-            info.productIdentifier.endsWith("yearly") -> PlusPlan.YEARLY
-            else -> PlusPlan.MONTHLY
-        }
+        val plan = PlusPlan.of(info.productIdentifier, info.productPlanIdentifier, expires = info.expirationDate != null)
         return PlusEntitlement(plan, info.expirationDate?.time, info.willRenew, info.billingIssueDetectedAt != null)
     }
 
@@ -235,6 +231,5 @@ class PlusStore(context: Context, private val scope: CoroutineScope) : PlusPurch
 
     private companion object {
         const val TAG = "PlusStore"
-        val json = Json { ignoreUnknownKeys = true }
     }
 }

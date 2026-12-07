@@ -2,16 +2,13 @@ package com.mihaicrisan.busucluj.feature.map.sheet
 
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.model.Departure
-import com.mihaicrisan.busucluj.data.model.SERVICE_DAY_START_MINUTES
 import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.data.model.toDepartures
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * The wheels-only timetable's rules, kept out of the composables so they can be
- * tested: where a drum rests, which way a day switch spins it, and how the hour
- * rail maps minutes to x. Twin of iOS `TimetableAnchor`.
+ * tested: where a drum rests and which way a day switch spins it. Twin of iOS `TimetableAnchor`.
  */
 internal object TimetableAnchor {
     /**
@@ -42,23 +39,6 @@ internal object TimetableAnchor {
         isToday -> nowIndex(departures, now)
         else -> landingIndex(departures, todayNext ?: now)
     }
-
-    /**
-     * Whether the hour rail's Now chip offers a way back: on another day, or
-     * once the drum rests anywhere but where it would on now.
-     */
-    fun showsNow(isToday: Boolean, departures: List<Departure>, resting: Int?, now: Int): Boolean =
-        !isToday || resting != nowIndex(departures, now)
-
-    /** Whole hours between two minutes, each one a haptic while scrubbing. */
-    fun hourCrossings(from: Int, to: Int): Int = abs(to / 60 - from / 60)
-
-    /**
-     * The next ([step] 1) or previous (-1) whole hour from [minute], for the
-     * rail's TalkBack adjust: 18:15 goes to 19:00 or 18:00, 18:00 to 17:00.
-     */
-    fun wholeHour(minute: Int, step: Int): Int =
-        if (step > 0) (minute / 60 + 1) * 60 else maxOf(minute - 1, 0) / 60 * 60
 
     /**
      * A drum's TalkBack value from [template] (`timetable_wheel_value`): "Sat, 09:50";
@@ -94,56 +74,6 @@ internal enum class DaySpin {
             new > old -> FORWARD
             new < old -> BACKWARD
             else -> null
-        }
-    }
-}
-
-/**
- * The hour rail's span in service hours: whole hours from the line's first
- * departure to its last, across every day and both directions, so the labels
- * never move on a day switch. Built only through [spanning] / [of], which keep
- * it inside the service day (past 24 only for a line with night runs, up to
- * its last one) and at least [MINIMUM_HOURS] wide.
- */
-@ConsistentCopyVisibility
-internal data class RailRange private constructor(val startHour: Int, val endHour: Int) {
-    val minutes: IntRange get() = startHour * 60..endHour * 60
-
-    val hours: Int get() = endHour - startHour
-
-    private val span: Float get() = (hours * 60).toFloat()
-
-    fun x(minute: Int, width: Float): Float = (minute - minutes.first) / span * width
-
-    fun minute(x: Float, width: Float): Int {
-        if (width <= 0f) return minutes.first
-        return (minutes.first + x / width * span).roundToInt().coerceIn(minutes)
-    }
-
-    /** Hours to label, every [stride] hours on hours divisible by it, inside the ends. */
-    fun labelHours(stride: Int): List<Int> = (startHour + 1 until endHour).filter { it % stride == 0 }
-
-    companion object {
-        const val MINIMUM_HOURS = 6
-
-        private const val FIRST_HOUR = SERVICE_DAY_START_MINUTES / 60
-        private const val LAST_HOUR = FIRST_HOUR + 24
-
-        fun spanning(startHour: Int, endHour: Int): RailRange {
-            // a night line stops at its own last hour, a day line at midnight
-            val last = if (endHour > 24) endHour.coerceAtMost(LAST_HOUR) else 24
-            var start = startHour.coerceIn(FIRST_HOUR, last - 1)
-            var end = endHour.coerceAtLeast(start + 1).coerceAtMost(last)
-            if (end - start < MINIMUM_HOURS) {
-                end = minOf(start + MINIMUM_HOURS, last)
-                start = maxOf(end - MINIMUM_HOURS, FIRST_HOUR)
-            }
-            return RailRange(start, end)
-        }
-
-        fun of(minutes: Iterable<Int>): RailRange {
-            val first = minutes.minOrNull() ?: return spanning(5, 23)
-            return spanning(first / 60, (minutes.max() + 59) / 60)
         }
     }
 }
@@ -271,7 +201,7 @@ internal data class DrumFalloff(val scale: Float, val alpha: Float, val rotation
 
 /**
  * A line's timetable parsed once per schedule: departures per day and
- * direction, and the rail's range.
+ * direction.
  */
 internal class TimetableDays(schedule: List<PlainSchedule>) {
     private class Lists(val inbound: List<Departure>, val outbound: List<Departure>)
@@ -280,8 +210,6 @@ internal class TimetableDays(schedule: List<PlainSchedule>) {
         ServiceDay.entries.firstOrNull { it.raw == row.serviceDay }
             ?.let { it to Lists(row.inDepartures.toDepartures(), row.outDepartures.toDepartures()) }
     }.toMap()
-
-    val rail: RailRange = RailRange.of(days.values.flatMap { it.inbound + it.outbound }.map { it.serviceMinutes })
 
     fun runs(day: ServiceDay): Boolean = day in days
 

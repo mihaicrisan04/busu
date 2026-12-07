@@ -1,11 +1,5 @@
 package com.mihaicrisan.busucluj.design
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,15 +14,7 @@ import androidx.compose.ui.unit.sp
  */
 @Composable
 fun RollingText(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier, minScale: Float = 1f) {
-    AnimatedContent(
-        targetState = text,
-        modifier = modifier,
-        transitionSpec = {
-            slideInVertically(DS.Motion.snappy()) { it } + fadeIn(DS.Motion.fade()) togetherWith
-                slideOutVertically(DS.Motion.snappy()) { -it } + fadeOut(DS.Motion.fade())
-        },
-        label = "rolling-text",
-    ) { target ->
+    RollingText(text, modifier, clipsSize = true) { target ->
         Text(
             text = target,
             style = style,

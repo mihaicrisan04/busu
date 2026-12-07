@@ -49,7 +49,6 @@ import com.mihaicrisan.busucluj.design.FavoriteStarGlyph
 import com.mihaicrisan.busucluj.feature.status.LockScreenAnnouncement
 import com.mihaicrisan.busucluj.live.LiveWatch
 import com.mihaicrisan.busucluj.live.rememberLiveWatchToggle
-import com.mihaicrisan.busucluj.feature.plus.PlusTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
@@ -222,21 +221,11 @@ private fun StationMenu(
                     onToggleFavorite()
                 },
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(if (isWatched) R.string.live_stop_watching else R.string.live_watch_station)) },
-                leadingIcon = {
-                    Icon(
-                        painter = painterResource(if (isWatched) R.drawable.ic_sheet_bell_active else R.drawable.ic_sheet_bell),
-                        contentDescription = null,
-                        tint = if (isWatched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                trailingIcon = if (needsPlus) {
-                    { PlusTag() }
-                } else {
-                    null
-                },
+            BellMenuItem(
+                text = stringResource(if (isWatched) R.string.live_stop_watching else R.string.live_watch_station),
+                isOn = isWatched,
+                needsPlus = needsPlus,
+                iconTint = if (isWatched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 onClick = {
                     expanded = false
                     onToggleWatch()

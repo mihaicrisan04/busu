@@ -26,10 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -100,16 +97,7 @@ fun AppIconPage(store: AppIconStore, plus: PlusStore, paywall: PlusPaywallPresen
 @Composable
 private fun AppIconGrid(current: AppIcon, access: PlusAccess, showsLocked: Boolean, onSelect: (AppIcon) -> Unit, onBack: () -> Unit) {
     val icons = AppIcon.entries.filter { showsLocked || it.isUnlocked(access) }
-    Scaffold(
-        containerColor = Busu.colors.screen,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_app_icons_title)) },
-                navigationIcon = { BackButton(onBack) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Busu.colors.screen),
-            )
-        },
-    ) { padding ->
+    SettingsPageScaffold(title = stringResource(R.string.settings_app_icons_title), onBack = onBack) { padding ->
         val direction = LocalLayoutDirection.current
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 140.dp),

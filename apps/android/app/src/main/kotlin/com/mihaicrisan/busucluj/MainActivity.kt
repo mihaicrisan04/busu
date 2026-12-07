@@ -77,7 +77,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             // a locked widget or notification that outlived a purchase just opens the app
             if (link.isFromLockedSurface && graph.plus.isEntitled()) return@launch
-            if (UserSettings(applicationContext).onboarded.first()) graph.paywall.open(link)
+            if (UserSettings(applicationContext).onboarded.flow.first()) graph.paywall.open(link)
         }
     }
 

@@ -44,6 +44,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.data.City
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
@@ -56,10 +57,6 @@ import com.mihaicrisan.busucluj.telemetry.Telemetry
 
 private val SmsGreen = Color(0xFF3DC759)
 private val Pay24Yellow = Color(0xFFEDD929)
-
-private const val CtpSmsNumber = "7479"
-private const val Pay24Package = "com.twentyfourpay"
-private const val Pay24StoreUrl = "https://play.google.com/store/apps/details?id=$Pay24Package"
 
 /**
  * Quick ticket purchase for the viewed line — two flat tiles: an SMS ticket
@@ -185,14 +182,14 @@ private fun RowScope.TicketTile(
 }
 
 private fun Context.openSmsTicket(shortName: String) {
-    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$CtpSmsNumber"))
+    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${City.SMS_TICKET_NUMBER}"))
         .putExtra("sms_body", shortName)
     runCatching { startActivity(intent) }
 }
 
 private fun Context.open24Pay() {
-    val intent = packageManager.getLaunchIntentForPackage(Pay24Package)
-        ?: Intent(Intent.ACTION_VIEW, Uri.parse(Pay24StoreUrl))
+    val intent = packageManager.getLaunchIntentForPackage(City.TICKET_APP_PACKAGE)
+        ?: Intent(Intent.ACTION_VIEW, Uri.parse(City.TICKET_APP_STORE_URL))
     runCatching { startActivity(intent) }
 }
 

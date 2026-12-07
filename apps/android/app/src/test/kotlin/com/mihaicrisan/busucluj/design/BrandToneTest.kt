@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.design
 
+import com.mihaicrisan.busucluj.data.City
 import com.mihaicrisan.busucluj.notifications.FridayTrigger
 import java.time.Instant
 import java.time.LocalDateTime
@@ -7,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BrandToneTest {
-    private fun cluj(text: String): Instant = LocalDateTime.parse(text).atZone(FridayTrigger.zone).toInstant()
+    private fun cluj(text: String): Instant = LocalDateTime.parse(text).atZone(City.zone).toInstant()
 
     @Test
     fun `green all of friday in cluj time`() {

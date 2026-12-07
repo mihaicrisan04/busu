@@ -70,7 +70,7 @@ fun MapScreen(
     val stations by viewModel.stations.collectAsStateWithLifecycle()
     val region by viewModel.region.collectAsStateWithLifecycle()
     val shouldCenter by viewModel.shouldCenter.collectAsStateWithLifecycle()
-    val detailedMarkers by rememberUserSettings().detailedBusMarkers.collectAsStateWithLifecycle(false)
+    val detailedMarkers by rememberUserSettings().detailedBusMarkers.collectAsState()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
 
     var tracking by remember { mutableStateOf(LocationTracking.NONE) }

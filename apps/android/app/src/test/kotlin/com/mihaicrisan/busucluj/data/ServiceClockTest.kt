@@ -6,7 +6,6 @@ import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.data.model.toDepartures
 import com.mihaicrisan.busucluj.feature.map.sheet.DayStrip
 import com.mihaicrisan.busucluj.feature.map.sheet.DrumRow
-import com.mihaicrisan.busucluj.feature.map.sheet.RailRange
 import com.mihaicrisan.busucluj.feature.map.sheet.TimetableAnchor
 import com.mihaicrisan.busucluj.feature.schedules.DirectionSchedule
 import java.time.Instant
@@ -87,21 +86,6 @@ class ServiceClockTest {
     }
 
     @Test
-    fun theRailsNowChipShowsOnceTheDrumLeavesNow() {
-        val day = listOf("05:00", "12:00", "23:50").toDepartures()
-        val beforeFirstBus = at(2026, 12, 1, 4, 0).minute
-        // resting on the next bus, nothing to go back to
-        assertEquals(false, TimetableAnchor.showsNow(isToday = true, departures = day, resting = 0, now = beforeFirstBus))
-        // flicked to noon before the first bus: the chip brings it back
-        assertEquals(true, TimetableAnchor.showsNow(isToday = true, departures = day, resting = 1, now = beforeFirstBus))
-        // after the last run the drum rests on it; flicked to an earlier run, the chip shows
-        val afterMidnight = at(2026, 12, 1, 0, 30).minute
-        assertEquals(false, TimetableAnchor.showsNow(isToday = true, departures = day, resting = 2, now = afterMidnight))
-        assertEquals(true, TimetableAnchor.showsNow(isToday = true, departures = day, resting = 0, now = afterMidnight))
-        assertEquals(true, TimetableAnchor.showsNow(isToday = false, departures = day, resting = 0, now = beforeFirstBus))
-    }
-
-    @Test
     fun afterItsLastRunTodaysDrumRestsOnItDimmed() {
         // 25N at 01:30 on its service day: every run has left
         val clock = at(2026, 12, 1, 1, 30)
@@ -110,12 +94,5 @@ class ServiceClockTest {
         val rows = DayStrip.window(night, resting!!, dimBefore = clock.minute)
         assertEquals(listOf("00:35", "01:10"), rows.filterIsInstance<DrumRow.Time>().map { it.departure.text })
         assertEquals(true, rows.filterIsInstance<DrumRow.Time>().all { it.isPast })
-    }
-
-    @Test
-    fun theRailRunsPastMidnightOnlyForNightRuns() {
-        assertEquals(20 * 60..26 * 60, RailRange.of(night.map { it.serviceMinutes }).minutes)
-        assertEquals(listOf(21, 24), RailRange.of(night.map { it.serviceMinutes }).labelHours(3))
-        assertEquals(5 * 60..25 * 60, RailRange.of(lateDay.map { it.serviceMinutes }).minutes)
     }
 }

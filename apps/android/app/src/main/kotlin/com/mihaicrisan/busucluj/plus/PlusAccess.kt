@@ -40,7 +40,25 @@ object Plus {
 }
 
 @Serializable
-enum class PlusPlan(val value: String) { MONTHLY("monthly"), YEARLY("yearly"), LIFETIME("lifetime") }
+enum class PlusPlan(val value: String) {
+    MONTHLY("monthly"),
+    YEARLY("yearly"),
+    LIFETIME("lifetime"),
+    ;
+
+    companion object {
+        /**
+         * An active entitlement's plan: lifetime when it never [expires], otherwise
+         * its Play base plan (`plus` on `yearly`), or the product id when the store
+         * names no base plan (`plus:yearly`).
+         */
+        fun of(productId: String, basePlan: String?, expires: Boolean): PlusPlan = when {
+            !expires -> LIFETIME
+            (basePlan ?: productId).endsWith("yearly") -> YEARLY
+            else -> MONTHLY
+        }
+    }
+}
 
 /** What the store says someone bought, without any store SDK types. */
 @Serializable

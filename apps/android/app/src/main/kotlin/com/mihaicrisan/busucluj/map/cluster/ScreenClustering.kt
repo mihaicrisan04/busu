@@ -1,10 +1,9 @@
 package com.mihaicrisan.busucluj.map.cluster
 
+import com.mihaicrisan.busucluj.map.mercatorY
 import kotlin.math.PI
 import kotlin.math.atan
 import kotlin.math.exp
-import kotlin.math.ln
-import kotlin.math.tan
 
 /**
  * The merge step the bus and station layers share: walk the points in a fixed
@@ -49,14 +48,7 @@ object ScreenClustering {
     }
 }
 
-private const val MAX_MERCATOR_LAT = 85.05112878
-
 private fun mercatorX(lon: Double) = (lon + 180.0) / 360.0
-
-private fun mercatorY(lat: Double): Double {
-    val radians = Math.toRadians(lat.coerceIn(-MAX_MERCATOR_LAT, MAX_MERCATOR_LAT))
-    return 0.5 - ln(tan(PI / 4 + radians / 2)) / (2 * PI)
-}
 
 private fun lonFromMercator(x: Double) = x * 360.0 - 180.0
 

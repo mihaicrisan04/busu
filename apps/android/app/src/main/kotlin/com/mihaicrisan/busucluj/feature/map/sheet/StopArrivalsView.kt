@@ -2,20 +2,6 @@ package com.mihaicrisan.busucluj.feature.map.sheet
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import com.mihaicrisan.busucluj.design.RollingNumber
-import com.mihaicrisan.busucluj.design.RollingText
-import com.mihaicrisan.busucluj.design.transitMode
-import com.mihaicrisan.busucluj.live.LiveWatch
-import com.mihaicrisan.busucluj.live.rememberLiveWatchToggle
-import com.mihaicrisan.busucluj.feature.plus.PlusTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,40 +9,48 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.LiveStatus
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.design.Busu
@@ -64,20 +58,25 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.LineNumber
 import com.mihaicrisan.busucluj.design.ListDivider
+import com.mihaicrisan.busucluj.design.RollingNumber
+import com.mihaicrisan.busucluj.design.RollingText
 import com.mihaicrisan.busucluj.design.Skeleton
 import com.mihaicrisan.busucluj.design.SkeletonLineNumber
 import com.mihaicrisan.busucluj.design.SkeletonRow
 import com.mihaicrisan.busucluj.design.SkeletonText
+import com.mihaicrisan.busucluj.design.TabularDigits
 import com.mihaicrisan.busucluj.design.lineNumberStyle
+import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.feature.status.AsleepStatus
-import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.NoArrivalsStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
+import com.mihaicrisan.busucluj.live.LiveWatch
+import com.mihaicrisan.busucluj.live.rememberLiveWatchToggle
 import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.station.laterTimes
+import com.mihaicrisan.busucluj.station.spokenLater
 import com.mihaicrisan.busucluj.station.spokenTime
 import com.mihaicrisan.busucluj.station.stationTime
-import com.mihaicrisan.busucluj.station.spokenLater
 
 /**
  * The lines serving a stop, one row per line+direction ([StationLineRow]):
@@ -203,14 +202,14 @@ private const val SCHEDULED_ALPHA = 0.5f
 
 @Composable
 private fun nextStyle(scheduled: Boolean): TextStyle =
-    lineNumberStyle(22.sp).copy(fontWeight = if (scheduled) FontWeight.Bold else FontWeight.ExtraBold, fontFeatureSettings = "tnum")
+    lineNumberStyle(22.sp).copy(fontWeight = if (scheduled) FontWeight.Bold else FontWeight.ExtraBold, fontFeatureSettings = TabularDigits)
 
 @Composable
 private fun unitStyle(): TextStyle = lineNumberStyle(15.sp).copy(fontWeight = FontWeight.Bold)
 
 @Composable
 private fun laterStyle(): TextStyle =
-    MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+    MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = TabularDigits)
 
 private fun StopArrival.followed(stopId: Int, stopName: String) =
     LiveWatch.Bus(stopId, stopName, vehicleId, routeShortName, routeType, headsign)
@@ -292,23 +291,13 @@ private fun StationLineRow(
         }
         if (touchable != null) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(
-                    text = { Text(followLabel) },
+                BellMenuItem(
+                    text = followLabel,
+                    isOn = isFollowed,
+                    needsPlus = followNeedsPlus,
                     onClick = {
                         menu = false
                         onToggleFollow(touchable)
-                    },
-                    leadingIcon = {
-                        Icon(
-                            painter = painterResource(if (isFollowed) R.drawable.ic_sheet_bell_active else R.drawable.ic_sheet_bell),
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    },
-                    trailingIcon = if (followNeedsPlus) {
-                        { PlusTag() }
-                    } else {
-                        null
                     },
                 )
             }

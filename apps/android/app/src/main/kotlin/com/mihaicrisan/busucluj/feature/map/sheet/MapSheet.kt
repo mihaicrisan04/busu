@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.AppGraph
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.convex.dto.toStop
 import com.mihaicrisan.busucluj.data.local.FavoriteRoute
 import com.mihaicrisan.busucluj.data.local.FavoriteRouteDao
@@ -34,6 +37,7 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.feature.map.MapDestination
 import com.mihaicrisan.busucluj.feature.map.MapViewModel
 import com.mihaicrisan.busucluj.feature.map.RouteSelection
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -186,14 +190,14 @@ private fun LineScreen(
     onBack: (() -> Unit)?,
 ) {
     val uiState by viewModel.state.collectAsStateWithLifecycle()
-    val vehicles by graph.repository.vehicles.collectAsStateWithLifecycle()
+    val vehicle by rememberTappedVehicle(graph.repository.vehicles, line.tappedVehicleId)
     val details = uiState.details(line)
     val scope = rememberCoroutineScope()
     RouteSheet(
         selection = RouteSheetSelection(line.routeId, line.shortName, line.routeType),
         bundle = details.bundle,
         route = graph.repository.route(line.routeId),
-        vehicle = line.tappedVehicleId?.let { id -> vehicles.firstOrNull { it.id == id } },
+        vehicle = vehicle,
         directionStops = details.directionStops,
         stopRoutes = details.stopRoutes,
         schedule = details.schedule,
@@ -220,4 +224,11 @@ private fun LineScreen(
         bottomInset = bottomInset,
         onPeekHeightChange = viewModel::linePeekHeightChanged,
     )
+}
+
+/** The tapped bus as it moves: the screen recomposes only when it changes, not on every tick. Null for a line opened without one. */
+@Composable
+private fun rememberTappedVehicle(vehicles: StateFlow<List<Vehicle>>, id: String?): State<Vehicle?> {
+    val all = vehicles.collectAsStateWithLifecycle()
+    return remember(all, id) { derivedStateOf { id?.let { all.value.firstOrNull { it.id == id } } } }
 }

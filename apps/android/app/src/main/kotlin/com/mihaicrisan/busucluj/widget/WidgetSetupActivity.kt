@@ -31,11 +31,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,7 +68,7 @@ import com.mihaicrisan.busucluj.feature.search.QueryBox
 import com.mihaicrisan.busucluj.feature.search.RouteMatching
 import com.mihaicrisan.busucluj.feature.search.StationMatching
 import com.mihaicrisan.busucluj.feature.search.StationSearch
-import com.mihaicrisan.busucluj.feature.settings.BackButton
+import com.mihaicrisan.busucluj.feature.settings.SettingsPageScaffold
 import com.mihaicrisan.busucluj.feature.settings.SettingsRow
 import com.mihaicrisan.busucluj.feature.settings.SettingsSegment
 import com.mihaicrisan.busucluj.feature.settings.segmentShape
@@ -184,17 +181,11 @@ class WidgetSetupActivity : AppCompatActivity() {
         val slot = editing
         BackHandler(enabled = slot != null && kind.slots > 1) { editing = null }
 
-        Scaffold(
-            containerColor = Busu.colors.screen,
-            topBar = {
-                TopAppBar(
-                    title = { Text(stringResource(widget.title)) },
-                    navigationIcon = { BackButton(onClick = { if (slot != null && kind.slots > 1) editing = null else finish() }) },
-                    actions = {
-                        if (slot == null) TextButton(onClick = { onDone(slots.toList()) }) { Text(stringResource(R.string.settings_done)) }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Busu.colors.screen),
-                )
+        SettingsPageScaffold(
+            title = stringResource(widget.title),
+            onBack = { if (slot != null && kind.slots > 1) editing = null else finish() },
+            actions = {
+                if (slot == null) TextButton(onClick = { onDone(slots.toList()) }) { Text(stringResource(R.string.settings_done)) }
             },
         ) { padding ->
             val loaded = timetable
@@ -299,16 +290,7 @@ class WidgetSetupActivity : AppCompatActivity() {
         val scope = rememberCoroutineScope()
         val starred by graph.favoriteStations.stations.collectAsStateWithLifecycle<List<FavoriteStation>?>(null)
         LaunchedEffect(Unit) { graph.repository.recover() }
-        Scaffold(
-            containerColor = Busu.colors.screen,
-            topBar = {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.widget_station_title)) },
-                    navigationIcon = { BackButton(onClick = ::finish) },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Busu.colors.screen),
-                )
-            },
-        ) { padding ->
+        SettingsPageScaffold(title = stringResource(R.string.widget_station_title), onBack = ::finish) { padding ->
             StationSearch(
                 repository = graph.repository,
                 starred = starred,

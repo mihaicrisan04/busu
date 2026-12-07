@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.TabularDigits
 import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
 import com.mihaicrisan.busucluj.plus.TicketCount
 import java.math.BigDecimal
@@ -133,7 +134,7 @@ fun PlusTicketRow(count: TicketCount, modifier: Modifier = Modifier) {
         val labelAlpha by animateFloatAsState(if (showsLabel) 1f else 0f, tween(Timing.LABEL, easing = Timing.ease), label = "label")
         Text(
             text = stringResource(if (count.isAboutOne) R.string.plus_tickets_one else R.string.plus_tickets_many, count.glyphs),
-            style = plusType(14).copy(fontFeatureSettings = "tnum"),
+            style = plusType(14).copy(fontFeatureSettings = TabularDigits),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             modifier = Modifier.graphicsLayer { alpha = labelAlpha },

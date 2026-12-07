@@ -1,6 +1,5 @@
 package com.mihaicrisan.busucluj.feature.search
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -50,22 +46,22 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
 import com.mihaicrisan.busucluj.design.BusStrip
-import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.ListCard
+import com.mihaicrisan.busucluj.design.ListChevron
+import com.mihaicrisan.busucluj.design.ListChevronSize
 import com.mihaicrisan.busucluj.design.ListSectionHeader
 import com.mihaicrisan.busucluj.design.Skeleton
 import com.mihaicrisan.busucluj.design.SkeletonRow
 import com.mihaicrisan.busucluj.design.SkeletonText
-import com.mihaicrisan.busucluj.design.litCard
 import com.mihaicrisan.busucluj.feature.map.sheet.ConnectingRouteChip
-import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
-import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.NoStationStatus
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.station.FollowStations
@@ -260,7 +256,7 @@ private fun LiveStationRow(
     onClick: () -> Unit,
 ) {
     val current by lines.collectAsStateWithLifecycle()
-    StationCard(modifier.clickable(onClick = onClick)) {
+    ListCard(modifier.clickable(onClick = onClick), spacing = DS.Space.s) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DS.Space.xs)) {
             if (showsDestinations) {
                 StationName(stop.stopName)
@@ -270,7 +266,7 @@ private fun LiveStationRow(
             }
             BusStrip(current)
         }
-        Chevron()
+        ListChevron()
     }
 }
 
@@ -337,16 +333,6 @@ private fun StationDetail(text: String) {
     )
 }
 
-@Composable
-private fun Chevron() {
-    Icon(
-        imageVector = BusuIcons.ChevronRight,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.outline,
-        modifier = Modifier.size(16.dp),
-    )
-}
-
 /**
  * A station result: its name and as many of the lines that stop there as fit one
  * row, so every result is the same height.
@@ -363,10 +349,11 @@ private fun StationResultRow(
         result.stop.stopName,
         result.lines.joinToString(", ") { it.routeShortName },
     )
-    StationCard(
+    ListCard(
         modifier = modifier
             .clickable(onClick = onClick)
             .clearAndSetSemantics { contentDescription = label },
+        spacing = DS.Space.s,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DS.Space.s)) {
             StationName(result.stop.stopName)
@@ -378,24 +365,8 @@ private fun StationResultRow(
                 }
             }
         }
-        Chevron()
+        ListChevron()
     }
-}
-
-@Composable
-private fun StationCard(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(DS.Radii.card))
-            .background(Busu.colors.cardInterior)
-            .litCard()
-            .then(modifier)
-            .padding(horizontal = DS.Space.card, vertical = DS.Space.m),
-        horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
 }
 
 /** Lays its children out on one line and drops whichever don't fit whole. */
@@ -439,13 +410,13 @@ private fun ChipsSkeleton(index: Int) {
 internal fun LazyListScope.stationRowsSkeleton(count: Int = 6) {
     items(count, key = { "station-skeleton-$it" }) { index ->
         SkeletonRow(index, Modifier.animateItem()) {
-            StationCard {
+            ListCard(spacing = DS.Space.s) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DS.Space.s)) {
                     SkeletonText(MaterialTheme.typography.titleMedium, height = 11.dp, widthFraction = Skeleton.width(index))
                     ChipsSkeleton(index)
                 }
                 // the chevron's slot, so the card is as tall and wide as a loaded one
-                Box(Modifier.size(16.dp))
+                Box(Modifier.size(ListChevronSize))
             }
         }
     }

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.AppGate
 import com.mihaicrisan.busucluj.data.AppGateScreen
+import com.mihaicrisan.busucluj.data.City
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
@@ -39,7 +40,6 @@ import com.mihaicrisan.busucluj.design.PrimaryButton
 import com.mihaicrisan.busucluj.design.StampedIllustration
 import com.mihaicrisan.busucluj.design.StatusIllustration
 import com.mihaicrisan.busucluj.design.painter
-import com.mihaicrisan.busucluj.notifications.FridayTrigger
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 
@@ -136,7 +136,7 @@ private fun message(screen: AppGateScreen): String = when (screen) {
             ?: stringResource(R.string.gate_maintenance_message)
 }
 
-private val ClujTime = DateTimeFormatter.ofPattern("HH:mm").withZone(FridayTrigger.zone)
+private val ClujTime = DateTimeFormatter.ofPattern("HH:mm").withZone(City.zone)
 
 /** The maintenance ETA as Cluj wall-clock time, 24-hour like every time in the app. */
 private fun clujTime(instant: Instant): String = ClujTime.format(instant)

@@ -31,7 +31,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -62,39 +61,34 @@ enum class VehiclePinStyle { MINIMAL, DETAILED }
  * photographic map tiles a dot needs an edge to read as an object.
  */
 object DotStyle {
-    /**
-     * Whether the app is painting its dark palette — read off the theme in scope,
-     * not `isSystemInDarkTheme()`, because the appearance setting can override the
-     * system and the map has to follow the app, not the OS.
-     */
-    val isDark: Boolean
-        @Composable @ReadOnlyComposable
-        get() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    /** The stop chip: an 18 dp square with 5 dp corners and its glyph 3 dp in, like iOS's 18 pt pin; the station badge paints the same. */
+    const val STOP_CHIP_DP = 18f
+    const val STOP_CHIP_RADIUS_DP = 5f
+    const val STOP_GLYPH_INSET_DP = 3f
+
+    /** The lit rim's top and bottom, shared with the painted badges. */
+    fun rimTop(dark: Boolean): Color = Color.White.copy(alpha = if (dark) 0.18f else 0.5f)
+
+    fun rimBottom(dark: Boolean): Color = Color.Black.copy(alpha = if (dark) 0.04f else 0.10f)
 
     val background: Color
         @Composable @ReadOnlyComposable
-        get() = if (isDark) Color(0xFF333333) else Color.White
+        get() = if (Busu.colors.isDark) Color(0xFF333333) else Color.White
 
     /** Line number/glyph of a bus running the other direction than the one viewed. */
     val offDirectionContent: Color
         @Composable @ReadOnlyComposable
-        get() = if (isDark) Color(0xFF7A7A7A) else Color(0xFFB3B3B3)
+        get() = if (Busu.colors.isDark) Color(0xFF7A7A7A) else Color(0xFFB3B3B3)
 
     val countBackground: Color
         @Composable @ReadOnlyComposable
-        get() = if (isDark) Color(0xFF525252) else Color(0xFF8F8F8F)
+        get() = if (Busu.colors.isDark) Color(0xFF525252) else Color(0xFF8F8F8F)
 
     val litRim: Brush
         @Composable @ReadOnlyComposable
         get() {
-            val dark = isDark
-            return Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = if (dark) 0.18f else 0.5f),
-                    Color.White.copy(alpha = 0f),
-                    Color.Black.copy(alpha = if (dark) 0.04f else 0.10f),
-                ),
-            )
+            val dark = Busu.colors.isDark
+            return Brush.verticalGradient(listOf(rimTop(dark), Color.White.copy(alpha = 0f), rimBottom(dark)))
         }
 }
 
@@ -310,10 +304,8 @@ private fun Bubble(vehicle: Vehicle, activeTripIds: Set<String>, size: Dp, x: Dp
 
 private const val ACTIVE_STOP_SCALE = 1.4f
 
-/** Chip edge and glyph size, mirroring iOS's 18 pt stop pin and its 3 pt inset.
- *  Kept in step with the rasterized station badge in `MarkerBadges.kt`. */
-private val STOP_CHIP_SIZE = 18.dp
-private val STOP_GLYPH_SIZE = 12.dp
+private val STOP_CHIP_SIZE = DotStyle.STOP_CHIP_DP.dp
+private val STOP_GLYPH_SIZE = (DotStyle.STOP_CHIP_DP - 2 * DotStyle.STOP_GLYPH_INSET_DP).dp
 
 /**
  * A stop on the selected route: a chip in the route colour carrying the white
@@ -338,7 +330,7 @@ fun StopChip(
                 .padding(MARKER_BLEED)
                 .scale(scale)
                 .requiredSize(STOP_CHIP_SIZE)
-                .dotChip(RoundedCornerShape(5.dp), color),
+                .dotChip(RoundedCornerShape(DotStyle.STOP_CHIP_RADIUS_DP.dp), color),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

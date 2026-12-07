@@ -36,8 +36,7 @@ object NotificationService {
 
     fun resync(context: Context) {
         val enabled = prefs(context).getBoolean(ENABLED_KEY, false)
-        val allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
-        if (enabled && allowed) schedule(context) else cancel(context)
+        if (enabled && context.canPostNotifications()) schedule(context) else cancel(context)
     }
 
     fun fire(context: Context) {

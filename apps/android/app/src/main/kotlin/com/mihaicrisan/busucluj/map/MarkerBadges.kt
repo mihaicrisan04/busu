@@ -17,16 +17,14 @@ import com.mapbox.maps.Image
 import com.mapbox.maps.extension.compose.style.StyleImage
 import com.mihaicrisan.busucluj.R
 
-/** Chip edge length in dp — the same 18 dp square the route-stop chips wear. */
-private const val BADGE_DP = 18f
-private const val BADGE_RADIUS_DP = 5f
+private const val BADGE_DP = DotStyle.STOP_CHIP_DP
+private const val BADGE_RADIUS_DP = DotStyle.STOP_CHIP_RADIUS_DP
 
 /** Transparent margin around the chip so the rim stroke and antialiasing have
  *  room; the icon is anchored on the chip centre either way. */
 private const val BADGE_PADDING_DP = 1f
 
-/** Glyph inset per side, matching iOS's 3 pt inset on its 18 pt stop chip. */
-private const val GLYPH_INSET_DP = 3f
+private const val GLYPH_INSET_DP = DotStyle.STOP_GLYPH_INSET_DP
 
 /**
  * The station badge, rasterized: a neutral rounded chip carrying the white stop
@@ -113,8 +111,8 @@ private const val GROUP_TEXT_PADDING_DP = 6f
 /** The painted twin of `DotStyle.litRim`: bright at the top, faint dark at the
  *  bottom, so a badge reads as a lit object over the map rather than a sticker. */
 private fun Canvas.drawLitRim(chip: RectF, radius: Float, density: Float, dark: Boolean) {
-    val top = Color.White.copy(alpha = if (dark) 0.18f else 0.5f).toArgb()
-    val bottom = Color.Black.copy(alpha = if (dark) 0.04f else 0.10f).toArgb()
+    val top = DotStyle.rimTop(dark).toArgb()
+    val bottom = DotStyle.rimBottom(dark).toArgb()
     val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = density

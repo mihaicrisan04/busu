@@ -18,7 +18,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.location.hasLocationPermission
-import com.mihaicrisan.busucluj.map.isInCluj
+import com.mihaicrisan.busucluj.map.isInCity
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -41,7 +41,7 @@ internal fun FollowWalkOrigin(origin: MutableState<Coordinate?>) {
                 origin.value = null
                 return@repeatOnLifecycle
             }
-            fixes.filter(::isInCluj).collect { fix ->
+            fixes.filter(::isInCity).collect { fix ->
                 if (origin.value?.let { Walk.between(it, fix).meters > MOVE_METERS } != false) origin.value = fix
             }
         }
