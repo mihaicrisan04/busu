@@ -30,9 +30,9 @@ struct RenderBudgetTests {
         }
 
         // the map itself has to take the tick; nothing around it does
-        #expect(idle.count("MapScreen") == 0)
-        #expect(idle.count("MapStatusSlot") == 0)
-        #expect((1 ... 6).contains(idle.count("TransitMapView.update")))
+        #expect(idle.count("MapScreen") == 0, "\(idle.redraws)")
+        #expect(idle.count("MapStatusSlot") == 0, "\(idle.redraws)")
+        #expect((1 ... 6).contains(idle.count("TransitMapView.update")), "\(idle.redraws)")
     }
 
     /// The app binds the feed in a task, after the map has first drawn.
@@ -50,7 +50,7 @@ struct RenderBudgetTests {
                 await stage.settle(for: .milliseconds(1100))
             }
         }
-        #expect((1 ... 2).contains(ticks.count("TransitMapView.update")))
+        #expect((1 ... 2).contains(ticks.count("TransitMapView.update")), "\(ticks.redraws)")
         let map = try #require(stage.window.firstSubview(of: MKMapView.self))
         #expect(map.annotations.contains { $0 is VehicleAnnotation || $0 is VehicleClusterAnnotation })
     }
@@ -104,16 +104,16 @@ struct RenderBudgetTests {
         }
         // the sheet is up with its line, or the budgets below measure nothing
         #expect(stage.mapVM.details.isComplete)
-        #expect(opening.count("RouteSheet") > 0)
-        #expect(opening.count("MapSheet") > 0)
-        #expect(opening.count("LineScreen") > 0)
-        #expect(opening.count("TimetableView") > 0)
+        #expect(opening.count("RouteSheet") > 0, "\(opening.redraws)")
+        #expect(opening.count("MapSheet") > 0, "\(opening.redraws)")
+        #expect(opening.count("LineScreen") > 0, "\(opening.redraws)")
+        #expect(opening.count("TimetableView") > 0, "\(opening.redraws)")
         // the sheet draws for the tap and for each part that lands; the heavy
         // sections under it only when theirs does, and the stops only the rows
         // near the screen
-        #expect(opening.count("RouteSheet") <= 14)
-        #expect(opening.count("StopTimelineRow") <= 12)
-        #expect(opening.count("MapScreen") <= 3)
+        #expect(opening.count("RouteSheet") <= 14, "\(opening.redraws)")
+        #expect(opening.count("StopTimelineRow") <= 12, "\(opening.redraws)")
+        #expect(opening.count("MapScreen") <= 3, "\(opening.redraws)")
 
         let ticks = await stage.measure("line open, 6 bus ticks") {
             for _ in 0 ..< 6 {
@@ -123,10 +123,10 @@ struct RenderBudgetTests {
         }
         // the tapped bus moved, so its line follows it: the timetable doesn't
         // (the drums redraw once if the minute turns meanwhile)
-        #expect(ticks.count("TimetableView") == 0)
-        #expect(ticks.count("DepartureDrums") <= 1)
-        #expect(ticks.count("MapScreen") == 0)
-        #expect(ticks.count("MapSheet") == 0)
+        #expect(ticks.count("TimetableView") == 0, "\(ticks.redraws)")
+        #expect(ticks.count("DepartureDrums") <= 1, "\(ticks.redraws)")
+        #expect(ticks.count("MapScreen") == 0, "\(ticks.redraws)")
+        #expect(ticks.count("MapSheet") == 0, "\(ticks.redraws)")
 
         var rests: Set<Double> = []
         let pans = try await stage.measure("line open, 6 camera moves") {
@@ -142,11 +142,11 @@ struct RenderBudgetTests {
         // the view model heard where the camera came to rest
         #expect(rests.count > 1)
         // where the camera rests is the map's business alone
-        #expect(pans.count("MapScreen") == 0)
-        #expect(pans.count("MapSheet") == 0)
-        #expect(pans.count("LineScreen") == 0)
-        #expect(pans.count("RouteSheet") == 0)
-        #expect(pans.count("TransitMapView.update") == 0)
+        #expect(pans.count("MapScreen") == 0, "\(pans.redraws)")
+        #expect(pans.count("MapSheet") == 0, "\(pans.redraws)")
+        #expect(pans.count("LineScreen") == 0, "\(pans.redraws)")
+        #expect(pans.count("RouteSheet") == 0, "\(pans.redraws)")
+        #expect(pans.count("TransitMapView.update") == 0, "\(pans.redraws)")
 
         stage.mapVM.close()
         await stage.settle(for: .seconds(1))
@@ -160,7 +160,7 @@ struct RenderBudgetTests {
                 await stage.settle(for: .milliseconds(700))
             }
         }
-        #expect(cycles.count("StopTimelineRow") <= 8 * 8)
+        #expect(cycles.count("StopTimelineRow") <= 8 * 8, "\(cycles.redraws)")
 
         guard Stage.isProfiling else { return }
         try await stage.measure("profile: 30 camera moves, zoomed in") {
@@ -194,9 +194,9 @@ struct RenderBudgetTests {
             stage.mapVM.openStation(City.stops[450], from: .search)
             await stage.settle(for: .seconds(2))
         }
-        #expect(opening.count("StationArrivalsSheet") > 0)
-        #expect(opening.count("StopArrivalsView") > 0)
-        #expect(opening.count("StopArrivalsView.rows") > 0)
+        #expect(opening.count("StationArrivalsSheet") > 0, "\(opening.redraws)")
+        #expect(opening.count("StopArrivalsView") > 0, "\(opening.redraws)")
+        #expect(opening.count("StopArrivalsView.rows") > 0, "\(opening.redraws)")
         // the map shows the station's buses and its lines
         #expect(stage.mapVM.stationVehicleIds[450] == Set((0 ..< 8).map { "v\($0)" }))
         #expect(stage.mapVM.stationRoutes[450]?.isEmpty == false)
@@ -209,11 +209,11 @@ struct RenderBudgetTests {
         }
         // the rows take each update (and the clock, every ten seconds); the
         // screen around them and the map's side don't
-        #expect((6 ... 8).contains(updates.count("StopArrivalsView.rows")))
-        #expect(updates.count("StopArrivalsView") == 0)
-        #expect(updates.count("StationArrivalsSheet") == 0)
-        #expect(updates.count("MapSheet") == 0)
-        #expect(updates.count("MapScreen") == 0)
+        #expect((6 ... 8).contains(updates.count("StopArrivalsView.rows")), "\(updates.redraws)")
+        #expect(updates.count("StopArrivalsView") == 0, "\(updates.redraws)")
+        #expect(updates.count("StationArrivalsSheet") == 0, "\(updates.redraws)")
+        #expect(updates.count("MapSheet") == 0, "\(updates.redraws)")
+        #expect(updates.count("MapScreen") == 0, "\(updates.redraws)")
 
         // a bus that left the station leaves the map's set
         stage.arrive(buses: 5)
@@ -246,11 +246,11 @@ struct RenderBudgetTests {
                 await stage.settle(for: .milliseconds(300))
             }
         }
-        #expect(ticks.count("SchedulesView") == 0)
+        #expect(ticks.count("SchedulesView") == 0, "\(ticks.redraws)")
         // the board redraws once if the minute turns meanwhile
-        #expect(ticks.count("ScheduleBoard") <= 1)
-        #expect(ticks.count("SearchView") == 0)
-        #expect(ticks.count("StationSearchView") == 0)
+        #expect(ticks.count("ScheduleBoard") <= 1, "\(ticks.redraws)")
+        #expect(ticks.count("SearchView") == 0, "\(ticks.redraws)")
+        #expect(ticks.count("StationSearchView") == 0, "\(ticks.redraws)")
     }
 }
 
@@ -436,10 +436,14 @@ private struct Reading {
         counts[probe, default: 0]
     }
 
+    /// Every probe's count, for a failed budget to say what did redraw.
+    var redraws: String {
+        counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
+    }
+
     /// One line per scenario in the test log, and appended to
     /// `$BUSU_RENDER_REPORT` when set (the simulator shares the Mac's disk).
     func report() {
-        let redraws = counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
         let line = String(
             format: "RENDER | %@ | busy %.0f ms | longest %.1f ms | over 16ms: %d | %@",
             name, busy.total * 1000, busy.longest * 1000, busy.slow, redraws
