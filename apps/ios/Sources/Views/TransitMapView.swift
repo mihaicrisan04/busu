@@ -835,7 +835,7 @@ struct TransitMapView: UIViewRepresentable {
                     ?? VehicleAnnotationView(annotation: vehicleAnnotation, reuseIdentifier: VehicleAnnotationView.id)
                 view.alpha = 1 // reset a recycled view left faded by a merge
                 view.configure(vehicle: vehicleAnnotation.vehicle, style: vehiclePinStyle, offDirection: vehicleAnnotation.vehicle.runsOtherDirection(than: activeTripIds))
-                view.setSelected(vehicleAnnotation.vehicle.id == selectedId, routeColor: selectionColor)
+                view.setSelected(vehicleAnnotation.vehicle.id == selectedId, routeColor: selectionColor, animated: false)
                 if appearingVehicleIds.remove(vehicleAnnotation.vehicle.id) != nil {
                     // a dot breaking off a cluster: spawn at the cluster centroid
                     // (its current coordinate) and slide out to its real spot
@@ -1183,15 +1183,8 @@ class VehicleAnnotationView: MKAnnotationView {
     private let iconView = UIImageView()
     private let label = UILabel()
 
-    private var style: VehiclePinStyle = .minimal
     private var isSelectedState = false
-    private var routeType = 3
-    private var shortName = ""
-    private var offDirection = false
-    // skip the (costly) re-layout + rim rebuild on steady data ticks
-    private var laidOutStyle: VehiclePinStyle?
-    private var laidOutText: String?
-    /// What the chip was last drawn for: a bus that only moved keeps it.
+    /// What the chip is drawn for: a bus that only moved keeps it.
     private var look: Look?
 
     private struct Look: Equatable {
@@ -1252,19 +1245,15 @@ class VehicleAnnotationView: MKAnnotationView {
             isDark: traitCollection.userInterfaceStyle == .dark
         )
         guard look != self.look else { return }
+        let drawn = self.look
         self.look = look
-        routeType = vehicle.routeType
-        shortName = vehicle.routeShortName
-        self.style = style
-        self.offDirection = offDirection
         label.text = vehicle.routeShortName
         accessibilityLabel = "\(Self.typeLabel(vehicle.routeType)) \(vehicle.routeShortName)"
 
-        iconView.image = UIImage.forRouteType(routeType)
-        if laidOutStyle != style || laidOutText != vehicle.routeShortName {
+        iconView.image = UIImage.forRouteType(look.routeType)
+        // the layout and its rim are the costly part: only a new shape pays
+        if drawn?.style != look.style || drawn?.shortName != look.shortName {
             layoutChip()
-            laidOutStyle = style
-            laidOutText = vehicle.routeShortName
         }
         applyColors()
     }
@@ -1272,7 +1261,8 @@ class VehicleAnnotationView: MKAnnotationView {
     /// Resize/reshape the chip for the current style (via bounds, not frame — the
     /// view may carry the selected scale transform) and rebuild the lit rim.
     private func layoutChip() {
-        switch style {
+        guard let look else { return }
+        switch look.style {
         case .minimal:
             innerFill.isHidden = false
             iconView.isHidden = true
@@ -1307,10 +1297,11 @@ class VehicleAnnotationView: MKAnnotationView {
     }
 
     private func applyRim() {
+        guard let look else { return }
         DotStyle.applyLitRim(
             to: chip,
             dark: traitCollection.userInterfaceStyle == .dark,
-            cornerRadius: style == .minimal ? nil : detailedRadius
+            cornerRadius: look.style == .minimal ? nil : detailedRadius
         )
     }
 
@@ -1318,14 +1309,15 @@ class VehicleAnnotationView: MKAnnotationView {
     /// chip with white content; unselected = neutral chip with route-colour content,
     /// grayed out when the bus runs the other direction than the one being viewed.
     private func applyColors() {
-        let color = UIColor.forLine(routeType: routeType, shortName: shortName)
+        guard let look else { return }
+        let color = UIColor.forLine(routeType: look.routeType, shortName: look.shortName)
         if isSelectedState {
-            chip.backgroundColor = style == .minimal ? color.darkened(by: 0.14) : color
+            chip.backgroundColor = look.style == .minimal ? color.darkened(by: 0.14) : color
             innerFill.backgroundColor = color
             label.textColor = .white
             iconView.tintColor = .white
         } else {
-            let content = offDirection ? DotStyle.offDirectionContent : color
+            let content = look.offDirection ? DotStyle.offDirectionContent : color
             chip.backgroundColor = DotStyle.background
             innerFill.backgroundColor = DotStyle.background
             label.textColor = content
@@ -1333,14 +1325,21 @@ class VehicleAnnotationView: MKAnnotationView {
         }
     }
 
-    func setSelected(_ selected: Bool, routeColor _: Color?) {
+    /// `animated` is false for a recycled pin: it must not play its last
+    /// bus's deselection as it appears.
+    func setSelected(_ selected: Bool, routeColor _: Color?, animated: Bool = true) {
         // draw the selected marker above clusters and every other marker
         zPriority = selected ? .max : .defaultUnselected
         guard selected != isSelectedState else { return }
         isSelectedState = selected
-        UIView.animate(withDuration: 0.2) {
+        let apply = {
             self.applyColors()
             self.transform = selected ? CGAffineTransform(scaleX: 1.2, y: 1.2) : .identity
+        }
+        if animated {
+            UIView.animate(withDuration: 0.2, animations: apply)
+        } else {
+            apply()
         }
     }
 
