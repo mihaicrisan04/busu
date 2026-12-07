@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { APP_STORE_URL, PLAY_STORE_URL } from "../src/site";
 import { type QrEnv, qrRedirect, qrTarget } from "./qr";
 
+const APP_STORE_TARGET = `${APP_STORE_URL}?pt=129667560&ct=sticker&mt=8`;
 const PLAY_TARGET = `${PLAY_STORE_URL}&referrer=utm_source%3Dsticker%26utm_medium%3Dqr%26utm_campaign%3Dstickers`;
 
 const UA = {
@@ -21,8 +22,8 @@ const UA = {
 
 describe("qrTarget", () => {
   it("sends iPhones and iPads to the App Store", () => {
-    expect(qrTarget(UA.iPhone)).toBe(APP_STORE_URL);
-    expect(qrTarget(UA.iPad)).toBe(APP_STORE_URL);
+    expect(qrTarget(UA.iPhone)).toBe(APP_STORE_TARGET);
+    expect(qrTarget(UA.iPad)).toBe(APP_STORE_TARGET);
   });
 
   it("sends Android phones and tablets to Google Play", () => {
@@ -73,7 +74,7 @@ describe("qrRedirect", () => {
   it("redirects to the tagged store URLs", () => {
     stubFetch(async () => new Response("{}"));
     expect(scan(UA.iPhone).response.headers.get("Location")).toBe(
-      APP_STORE_URL,
+      APP_STORE_TARGET,
     );
     expect(scan(UA.androidPhone).response.headers.get("Location")).toBe(
       PLAY_TARGET,
