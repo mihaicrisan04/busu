@@ -1758,15 +1758,19 @@ class ColoredPolyline: MKPolyline {
     }
 
     /// The strokes grow out from the bus across the visible map while the
-    /// other direction fades in, then the arrows fade in.
+    /// other direction fades in. The arrows fade in as the strokes fill the
+    /// screen: half way for a line growing both ways from its bus, at the end
+    /// for one growing from its first stop.
     func setDrawIn(_ progress: CGFloat, across visibleSpan: Double) {
-        let arrowsShare = 0.25
-        let grown = min(1, progress / (1 - arrowsShare))
+        let growing = 0.75, arrowsFade = 0.15
+        let grown = min(1, progress / growing)
+        let arrowsStart = (boundaryPoint > 0 ? 0.5 : 1) * growing
         switch style {
         case .upcoming, .traveled: reach = grown < 1 ? grown * visibleSpan / max(length, 1) : 1
         case .inactive: opacity = grown
         case .startCap: opacity = progress > 0 ? 1 : 0
-        case .endCap, .arrows: opacity = max(0, progress - (1 - arrowsShare)) / arrowsShare
+        case .endCap: opacity = grown < 1 ? 0 : 1
+        case .arrows: opacity = min(1, max(0, progress - arrowsStart) / arrowsFade)
         }
     }
 

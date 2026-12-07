@@ -96,9 +96,11 @@ private fun byZoom(value: (LineZoom) -> Double) = DoubleValue(
 
 private const val ARROW_STROKE = 2f
 
-/** How long a new line takes to draw in, and the last part of it its arrows fade in over. */
+/** How long a new line takes to draw in: its strokes grow over the first [GROWING]
+ *  of that, and its arrows take [ARROWS_FADE] of it to fade in. */
 private const val DRAW_IN_MILLIS = 1800
-private const val ARROWS_SHARE = 0.25
+private const val GROWING = 0.75
+private const val ARROWS_FADE = 0.15
 
 /**
  * The selected route: the opposite direction dimmed underneath, then the active
@@ -166,7 +168,7 @@ private fun RouteLayers(route: DrawnRoute, visibleMeters: () -> Double?, presenc
     // straight into the style: neither the draw-in nor the fade recomposes anything
     fun restyle() {
         val progress = drawIn.value.toDouble()
-        val grown = (progress / (1 - ARROWS_SHARE)).coerceAtMost(1.0)
+        val grown = (progress / GROWING).coerceAtMost(1.0)
         val reach = if (grown < 1) grown * (visibleMeters() ?: Double.MAX_VALUE) else Double.MAX_VALUE
         val shown = presence()
         inactive.lineOpacity = DoubleValue(INACTIVE_OPACITY * grown * shown)
@@ -177,7 +179,10 @@ private fun RouteLayers(route: DrawnRoute, visibleMeters: () -> Double?, presenc
         val upcomingReach = (reach / latestGeometry.upcomingMeters).coerceAtMost(1.0)
         traveled.lineTrimOffset = DoubleListValue(listOf(0.0, 1 - traveledReach))
         upcoming.lineTrimOffset = DoubleListValue(listOf(upcomingReach, 1.0))
-        arrows.iconOpacity = DoubleValue(((progress - (1 - ARROWS_SHARE)) / ARROWS_SHARE).coerceAtLeast(0.0) * shown)
+        // the arrows fade in as the strokes fill the screen: half way for a line growing
+        // both ways from its bus, at the end for one growing from its first stop
+        val arrowsStart = (if (latestGeometry.traveled != null) 0.5 else 1.0) * GROWING
+        arrows.iconOpacity = DoubleValue(((progress - arrowsStart) / ARROWS_FADE).coerceIn(0.0, 1.0) * shown)
     }
 
     LaunchedEffect(geometry) {
