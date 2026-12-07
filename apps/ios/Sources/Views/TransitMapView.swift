@@ -160,6 +160,7 @@ struct TransitMapView: UIViewRepresentable {
         private var routeSplit = 0
         private var leavingPolylines: [ColoredPolyline] = []
         private var drawingIn: [ColoredPolyline] = []
+        private var routeZoom = RouteLineZoom.street
         private var routeAnimation: FrameAnimation?
         private var currentStationRoutes: [StationRoutesOverlay] = []
         private var stationRoutesSignature: String?
@@ -715,6 +716,7 @@ struct TransitMapView: UIViewRepresentable {
             let line = ColoredPolyline(coordinates: &c, count: c.count)
             line.color = color
             line.style = style
+            line.zoom = routeZoom
             return line
         }
 
@@ -1031,7 +1033,6 @@ struct TransitMapView: UIViewRepresentable {
                     return arrows
                 }
                 let renderer = MKPolylineRenderer(polyline: polyline)
-                renderer.lineWidth = polyline.style.lineWidth
                 renderer.lineCap = .round
                 renderer.lineJoin = .round
                 polyline.apply(to: renderer)
@@ -1064,11 +1065,25 @@ struct TransitMapView: UIViewRepresentable {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work)
         }
 
-        #if DEBUG
-            func mapViewDidChangeVisibleRegion(_ map: MKMapView) {
+        func mapViewDidChangeVisibleRegion(_ map: MKMapView) {
+            #if DEBUG
                 MapScaleProbe.shared.track(map)
+            #endif
+            zoomRoute(on: map)
+        }
+
+        /// The open line, its arrows and their spacing step down together as the map zooms out.
+        private func zoomRoute(on map: MKMapView) {
+            guard map.bounds.width > 0 else { return }
+            let metersPerPoint = MKMetersPerMapPointAtLatitude(map.centerCoordinate.latitude) * map.visibleMapRect.width / map.bounds.width
+            let zoom = routeZoom.moved(to: metersPerPoint)
+            guard zoom != routeZoom else { return }
+            routeZoom = zoom
+            for line in currentPolylines + leavingPolylines {
+                line.zoom = zoom
+                restyle(line, on: map)
             }
-        #endif
+        }
     }
 }
 
@@ -1700,11 +1715,11 @@ enum RouteLineStyle {
     case startCap // end at the bus
     case arrows // the upcoming part's direction arrows
 
-    var lineWidth: CGFloat {
+    func lineWidth(at zoom: RouteLineZoom) -> CGFloat {
         switch self {
-        case .upcoming, .endCap, .startCap: 18
-        case .traveled: 7.5
-        case .inactive: 4
+        case .upcoming, .endCap, .startCap: zoom.upcomingWidth
+        case .traveled: zoom.traveledWidth
+        case .inactive: zoom.inactiveWidth
         case .arrows: 0
         }
     }
@@ -1725,6 +1740,7 @@ class ColoredPolyline: MKPolyline {
     /// How far the line is drawn each side of the bus, as a share of its length.
     private(set) var reach: CGFloat = 1
     var opacity: CGFloat = 1
+    var zoom = RouteLineZoom.street
     /// A line leaving the map fades from whatever it had drawn.
     var fade: CGFloat = 1
     private(set) lazy var length: Double = {
@@ -1756,6 +1772,7 @@ class ColoredPolyline: MKPolyline {
 
     func apply(to renderer: MKOverlayRenderer) {
         let line = renderer as? MKPolylineRenderer
+        line?.lineWidth = style.lineWidth(at: zoom)
         let boundary = location(atPointIndex: boundaryPoint)
         switch style {
         case .upcoming:
@@ -1777,9 +1794,10 @@ class ColoredPolyline: MKPolyline {
             renderer.alpha = opacity * fade
         case .arrows:
             renderer.alpha = opacity * fade
-            // drawn into tiles, so only a moved start has them drawn again
-            guard let arrows = renderer as? RouteArrowsRenderer, arrows.startPoint != boundaryPoint else { return }
-            arrows.startPoint = boundaryPoint
+            // drawn into tiles, so only a changed look has them drawn again
+            let look = RouteArrowsRenderer.Look(startPoint: boundaryPoint, zoom: zoom)
+            guard let arrows = renderer as? RouteArrowsRenderer, arrows.look != look else { return }
+            arrows.look = look
             arrows.setNeedsDisplay()
         }
     }
@@ -1826,19 +1844,25 @@ final class FrameAnimation: NSObject {
     }
 }
 
-/// Filled white arrowheads stamped along the upcoming part of the line, each
-/// pointing in the travel direction. Sized and spaced in screen points ÷
-/// zoomScale so they stay constant as you zoom, and spaced from the line's
-/// start so they stay put as the bus moves.
+/// White chevrons stamped along the upcoming part of the line, each pointing in the
+/// travel direction. Sized and spaced in screen points ÷ zoomScale so they stay
+/// constant as you zoom, and spaced from the line's start so they stay put as
+/// the bus moves.
 final class RouteArrowsRenderer: MKOverlayRenderer {
-    /// Set once in `init`; only `startPoint` changes while MapKit draws.
-    private var points: [CGPoint] = []
-    private let start = OSAllocatedUnfairLock(initialState: 0)
+    struct Look: Equatable {
+        /// The line's point the arrows begin at.
+        var startPoint = 0
+        var zoom = RouteLineZoom.street
+    }
 
-    /// The line's point the arrows begin at. MapKit draws tiles off the main thread.
-    var startPoint: Int {
-        get { start.withLock { $0 } }
-        set { start.withLock { $0 = newValue } }
+    /// Set once in `init`; only `look` changes while MapKit draws.
+    private var points: [CGPoint] = []
+    private let state = OSAllocatedUnfairLock(initialState: Look())
+
+    /// MapKit draws tiles off the main thread.
+    var look: Look {
+        get { state.withLock { $0 } }
+        set { state.withLock { $0 = newValue } }
     }
 
     init(polyline: MKPolyline) {
@@ -1849,12 +1873,14 @@ final class RouteArrowsRenderer: MKOverlayRenderer {
 
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
         guard points.count > 1 else { return }
-        let spacing = 62 / zoomScale
-        let length = 11 / zoomScale
-        let halfWidth = 5.5 / zoomScale
-        let tile = rect(for: mapRect).insetBy(dx: -length, dy: -length)
-        let startPoint = startPoint
-        context.setFillColor(UIColor.white.withAlphaComponent(0.9).cgColor)
+        let look = look
+        let spacing = look.zoom.arrowSpacing / zoomScale
+        let size = look.zoom.arrowSize / zoomScale
+        let tile = rect(for: mapRect).insetBy(dx: -size, dy: -size)
+        context.setStrokeColor(UIColor.white.cgColor)
+        context.setLineWidth(look.zoom.arrowStroke / zoomScale)
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
 
         var sinceLast = spacing * 0.5
         for i in 1 ..< points.count {
@@ -1868,23 +1894,23 @@ final class RouteArrowsRenderer: MKOverlayRenderer {
                 traveled += spacing - sinceLast
                 sinceLast = 0
                 let center = CGPoint(x: a.x + ux * traveled, y: a.y + uy * traveled)
-                if i > startPoint, tile.contains(center) {
-                    fillArrow(at: center, ux: ux, uy: uy, length: length, halfWidth: halfWidth, in: context)
+                if i > look.startPoint, tile.contains(center) {
+                    strokeChevron(at: center, ux: ux, uy: uy, size: size, in: context)
                 }
             }
             sinceLast += segment - traveled
         }
     }
 
-    private func fillArrow(at c: CGPoint, ux: CGFloat, uy: CGFloat, length: CGFloat, halfWidth: CGFloat, in context: CGContext) {
+    /// A ">" as tall as `size`, its arms at 45°.
+    private func strokeChevron(at c: CGPoint, ux: CGFloat, uy: CGFloat, size: CGFloat, in context: CGContext) {
         let px = -uy, py = ux // perpendicular to the heading
-        let tip = CGPoint(x: c.x + ux * length * 0.6, y: c.y + uy * length * 0.6)
-        let backX = c.x - ux * length * 0.4, backY = c.y - uy * length * 0.4
-        context.move(to: CGPoint(x: backX + px * halfWidth, y: backY + py * halfWidth))
-        context.addLine(to: tip)
-        context.addLine(to: CGPoint(x: backX - px * halfWidth, y: backY - py * halfWidth))
-        context.closePath()
-        context.fillPath()
+        let half = size / 2
+        let backX = c.x - ux * half / 2, backY = c.y - uy * half / 2
+        context.move(to: CGPoint(x: backX + px * half, y: backY + py * half))
+        context.addLine(to: CGPoint(x: c.x + ux * half / 2, y: c.y + uy * half / 2))
+        context.addLine(to: CGPoint(x: backX - px * half, y: backY - py * half))
+        context.strokePath()
     }
 }
 

@@ -78,4 +78,21 @@ struct RouteLineChangeTests {
         line.setBoundary(atPoint: 2)
         #expect(line.boundaryPoint == 2)
     }
+
+    @Test func theLineThinsAsTheMapZoomsOut() {
+        #expect(RouteLineZoom(metersPerPoint: 2) == .street)
+        #expect(RouteLineZoom(metersPerPoint: 5) == .district)
+        #expect(RouteLineZoom(metersPerPoint: 15) == .city)
+        #expect(RouteLineZoom.city.upcomingWidth < RouteLineZoom.district.upcomingWidth)
+        #expect(RouteLineZoom.district.upcomingWidth < RouteLineZoom.street.upcomingWidth)
+        #expect(RouteLineZoom.city.arrowSpacing > RouteLineZoom.street.arrowSpacing)
+    }
+
+    @Test func aMapRestingOnACutOffKeepsItsStep() {
+        #expect(RouteLineZoom.street.moved(to: 5.2) == .street)
+        #expect(RouteLineZoom.district.moved(to: 4.8) == .district)
+        #expect(RouteLineZoom.street.moved(to: 6) == .district)
+        #expect(RouteLineZoom.district.moved(to: 20) == .city)
+        #expect(RouteLineZoom.city.moved(to: 3) == .street)
+    }
 }

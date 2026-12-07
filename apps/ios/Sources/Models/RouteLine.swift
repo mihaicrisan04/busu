@@ -57,3 +57,58 @@ enum RouteLineChange: Equatable {
         return keptAsDrawn && activeStayed ? .addDirections(added) : .replace
     }
 }
+
+/// How far out the map is, for the open line: its width, its arrows and their
+/// spacing step down together so the line stays light at city zoom.
+enum RouteLineZoom: Equatable {
+    case city, district, street
+
+    init(metersPerPoint: Double) {
+        self = switch metersPerPoint {
+        case ..<5: .street
+        case ..<15: .district
+        default: .city
+        }
+    }
+
+    /// The step for a map that was at `self`: it has to move a little past a
+    /// cut-off to change, so one resting on a cut-off does not flicker.
+    func moved(to metersPerPoint: Double) -> RouteLineZoom {
+        let slack = 1.1
+        let candidates = [metersPerPoint / slack, metersPerPoint * slack].map(RouteLineZoom.init(metersPerPoint:))
+        return candidates.contains(self) ? self : RouteLineZoom(metersPerPoint: metersPerPoint)
+    }
+
+    var upcomingWidth: CGFloat {
+        pick(city: 10, district: 14, street: 18)
+    }
+
+    var traveledWidth: CGFloat {
+        pick(city: 4.5, district: 6, street: 7.5)
+    }
+
+    var inactiveWidth: CGFloat {
+        pick(city: 3, district: 3.5, street: 4)
+    }
+
+    var arrowSize: CGFloat {
+        pick(city: 7, district: 9, street: 11)
+    }
+
+    /// In proportion to the arrow, as Android scales one drawn chevron.
+    var arrowStroke: CGFloat {
+        arrowSize * 2 / 11
+    }
+
+    var arrowSpacing: CGFloat {
+        pick(city: 96, district: 76, street: 62)
+    }
+
+    private func pick(city: CGFloat, district: CGFloat, street: CGFloat) -> CGFloat {
+        switch self {
+        case .city: city
+        case .district: district
+        case .street: street
+        }
+    }
+}

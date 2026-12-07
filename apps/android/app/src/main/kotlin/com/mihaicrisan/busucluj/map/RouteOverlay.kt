@@ -67,12 +67,34 @@ data class RouteShape(
     val directionId: Int,
 )
 
-private const val UPCOMING_WIDTH = 18.0
-private const val TRAVELED_WIDTH = 7.5
-private const val INACTIVE_WIDTH = 4.0
 private const val TRAVELED_OPACITY = 0.8
 private const val INACTIVE_OPACITY = 0.4
-private const val ARROW_SPACING = 62.0
+
+/**
+ * The open line at three zooms, with iOS's values (`RouteLineZoom`): its width,
+ * its arrows and their spacing step down together so it stays light at city
+ * zoom. Mapbox eases between the steps where iOS snaps.
+ */
+private class LineZoom(val zoom: Double, val upcoming: Double, val traveled: Double, val inactive: Double, val arrow: Double, val spacing: Double)
+
+private val CITY = LineZoom(zoom = 11.8, upcoming = 10.0, traveled = 4.5, inactive = 3.0, arrow = 7.0, spacing = 96.0)
+private val DISTRICT = LineZoom(zoom = 12.6, upcoming = 14.0, traveled = 6.0, inactive = 3.5, arrow = 9.0, spacing = 76.0)
+private val STREET = LineZoom(zoom = 13.4, upcoming = 18.0, traveled = 7.5, inactive = 4.0, arrow = 11.0, spacing = 62.0)
+
+private fun byZoom(value: (LineZoom) -> Double) = DoubleValue(
+    Expression.interpolate {
+        linear()
+        zoom()
+        listOf(CITY, DISTRICT, STREET).forEach { step ->
+            stop {
+                literal(step.zoom)
+                literal(value(step))
+            }
+        }
+    },
+)
+
+private const val ARROW_STROKE = 2f
 
 /** How long a new line takes to draw in, and the last part of it its arrows fade in over. */
 private const val DRAW_IN_MILLIS = 1800
@@ -121,15 +143,16 @@ private fun RouteLayers(route: DrawnRoute, visibleMeters: () -> Double?, presenc
     val traveledSource = rememberGeoJsonSourceState(sourceId = "busu-route-traveled") { lineMetrics = BooleanValue(true) }
     val upcomingSource = rememberGeoJsonSourceState(sourceId = "busu-route-upcoming") { lineMetrics = BooleanValue(true) }
 
-    val inactive = remember(color) { routeLineState(color, INACTIVE_WIDTH, INACTIVE_OPACITY) }
-    val traveled = remember(color) { routeLineState(color, TRAVELED_WIDTH, TRAVELED_OPACITY) }
-    val upcoming = remember(color) { routeLineState(color, UPCOMING_WIDTH, 1.0) }
+    val inactive = remember(color) { routeLineState(color, byZoom { it.inactive }, INACTIVE_OPACITY) }
+    val traveled = remember(color) { routeLineState(color, byZoom { it.traveled }, TRAVELED_OPACITY) }
+    val upcoming = remember(color) { routeLineState(color, byZoom { it.upcoming }, 1.0) }
     val density = LocalDensity.current.density
     val arrow = remember(density) { arrowImage(density) }
     val arrows = remember(arrow) {
         SymbolLayerState().apply {
             symbolPlacement = SymbolPlacementValue.LINE
-            symbolSpacing = DoubleValue(ARROW_SPACING)
+            symbolSpacing = byZoom { it.spacing }
+            iconSize = byZoom { it.arrow / STREET.arrow }
             iconImage = ImageValue(arrow)
             iconAllowOverlap = BooleanValue(true)
             iconIgnorePlacement = BooleanValue(true)
@@ -183,9 +206,9 @@ private fun RouteLayers(route: DrawnRoute, visibleMeters: () -> Double?, presenc
     SymbolLayer(sourceState = upcomingSource, layerId = "busu-route-arrows-layer", symbolLayerState = arrows)
 }
 
-private fun routeLineState(color: Color, width: Double, opacity: Double) = LineLayerState().apply {
+private fun routeLineState(color: Color, width: DoubleValue, opacity: Double) = LineLayerState().apply {
     lineColor = ColorValue(color)
-    lineWidth = DoubleValue(width)
+    lineWidth = width
     lineOpacity = DoubleValue(opacity)
     lineCap = LineCapValue.ROUND
     lineJoin = LineJoinValue.ROUND
@@ -249,26 +272,30 @@ private fun List<Coordinate>.toLineString() = LineString.fromLngLats(map { it.to
 private fun lineData(lines: List<LineString>) =
     GeoJSONData(lines.map { Feature.fromGeometry(it) })
 
-/** Filled arrowhead pointing along +x; line-placed symbols rotate it to the
- *  travel direction. Drawn in code so it tracks the display density. */
+/** A white chevron pointing along +x, at its street size; line-placed symbols
+ *  rotate it to the travel direction. Drawn in code so it tracks the display density. */
 private fun arrowImage(density: Float): StyleImage {
-    val size = (12 * density).toInt().coerceAtLeast(8)
+    val stroke = ARROW_STROKE * density
+    val height = STREET.arrow.toFloat() * density
+    val size = (height + stroke * 2).toInt()
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.argb(230, 255, 255, 255)
-        style = Paint.Style.FILL
+        color = android.graphics.Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = stroke
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
     }
-    val w = size.toFloat()
+    val middle = size / 2f
     Canvas(bitmap).drawPath(
         Path().apply {
-            moveTo(w * 0.2f, w * 0.12f)
-            lineTo(w * 0.85f, w * 0.5f)
-            lineTo(w * 0.2f, w * 0.88f)
-            close()
+            moveTo(middle - height / 4, middle - height / 2)
+            lineTo(middle + height / 4, middle)
+            lineTo(middle - height / 4, middle + height / 2)
         },
         paint,
     )
-    return bitmap.asStyleImage("busu-route-arrow", density)
+    return bitmap.asStyleImage("busu-route-chevron", density)
 }
 
 private const val STATION_ROUTE_WIDTH = 3.0
@@ -298,7 +325,7 @@ internal fun StationRoutes(routes: List<StationRoute>, colors: TransitShades, da
             LineLayer(
                 sourceState = source,
                 layerId = "busu-station-routes-${mode.name.lowercase()}-layer",
-                lineLayerState = remember(color) { routeLineState(color, STATION_ROUTE_WIDTH, 1.0) },
+                lineLayerState = remember(color) { routeLineState(color, DoubleValue(STATION_ROUTE_WIDTH), 1.0) },
             )
         }
     }
