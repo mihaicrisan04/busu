@@ -1,5 +1,7 @@
-// The site is static assets. Only the backend paths listed in wrangler.jsonc
+// The site is static assets. Only the paths listed in wrangler.jsonc
 // (`run_worker_first`) reach this Worker; everything else is served as a file.
+import { qrRedirect } from "./qr";
+
 const BACKEND = "https://site.busu-cluj.app";
 
 type Env = { ASSETS: { fetch: (request: Request) => Promise<Response> } };
@@ -27,6 +29,7 @@ export default {
       return toBackend(request, "/live.json", { cacheEverything: true });
     if (pathname === "/mcp" || pathname === "/mcp/")
       return toBackend(request, "/mcp");
+    if (/^\/qr\/?$/i.test(pathname)) return qrRedirect(request);
     return env.ASSETS.fetch(request);
   },
 };
