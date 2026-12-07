@@ -1,7 +1,9 @@
 import { APP_STORE_URL, PLAY_STORE_URL } from "../src/site";
 
-// Play Console reports installs by this referrer. The App Store link gets its
-// campaign tag once the provider id is known (BUSU-159)
+// App Analytics reports installs by campaign (ct) under the provider id (pt)
+const APP_STORE_CAMPAIGN = { pt: "129667560", ct: "sticker", mt: "8" };
+
+// Play Console reports installs by this referrer
 const PLAY_REFERRER = {
   utm_source: "sticker",
   utm_medium: "qr",
@@ -16,7 +18,7 @@ export type QrEnv = { POSTHOG_PROJECT_KEY?: string };
 export type QrContext = { waitUntil(promise: Promise<unknown>): void };
 
 const TARGETS: Record<Platform, string> = {
-  ios: APP_STORE_URL,
+  ios: `${APP_STORE_URL}?${new URLSearchParams(APP_STORE_CAMPAIGN)}`,
   android: `${PLAY_STORE_URL}&referrer=${encodeURIComponent(new URLSearchParams(PLAY_REFERRER).toString())}`,
   other: "/",
 };
