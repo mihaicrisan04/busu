@@ -27,7 +27,7 @@ import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.SettingsIcons
-import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
+import com.mihaicrisan.busucluj.design.BusuIcons
 
 private const val LIFETIME_MS = 5_000L
 

@@ -16,11 +16,8 @@ data class PlainStop(
     @SerialName("_id") val id: String,
     @Serializable(with = ConvexInt::class) val stopId: Int,
     val stopName: String,
-    val stopDesc: String? = null,
     @Contextual val stopLat: Double,
     @Contextual val stopLon: Double,
-    @Serializable(with = ConvexInt::class) val locationType: Int? = null,
-    val stopCode: String? = null,
 ) {
     val coordinate: Coordinate get() = Coordinate(stopLat, stopLon)
 

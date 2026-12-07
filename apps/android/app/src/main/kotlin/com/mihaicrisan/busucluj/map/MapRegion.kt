@@ -2,6 +2,7 @@ package com.mihaicrisan.busucluj.map
 
 import com.mapbox.geojson.Point
 import com.mapbox.maps.CameraOptions
+import com.mihaicrisan.busucluj.data.City
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import kotlin.math.PI
 import kotlin.math.abs
@@ -22,16 +23,15 @@ data class MapRegion(
     val longitudeSpan: Double,
 )
 
-val ClujCenter = Coordinate(latitude = 46.7712, longitude = 23.6236)
-
-val ClujRegion = MapRegion(ClujCenter, latitudeSpan = 0.05, longitudeSpan = 0.05)
+val CityRegion = MapRegion(City.center, latitudeSpan = 0.05, longitudeSpan = 0.05)
 
 /**
- * Rough Cluj-Napoca bounding box — gates the one-per-launch auto-centre so a user
- * (or a reviewer) outside the city never gets dropped on an empty map.
+ * Inside the city's rough box ([City.latitudes], [City.longitudes]): gates the
+ * once-per-launch auto-centre so a user (or a reviewer) outside the city never
+ * gets dropped on an empty map.
  */
-fun isInCluj(coordinate: Coordinate): Boolean =
-    coordinate.latitude in 46.70..46.84 && coordinate.longitude in 23.52..23.75
+fun isInCity(coordinate: Coordinate): Boolean =
+    coordinate.latitude in City.latitudes && coordinate.longitude in City.longitudes
 
 fun Coordinate.toPoint(): Point = Point.fromLngLat(longitude, latitude)
 

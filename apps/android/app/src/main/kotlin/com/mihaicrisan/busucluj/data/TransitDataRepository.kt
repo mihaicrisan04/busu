@@ -6,7 +6,6 @@ import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
-import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
 import com.mihaicrisan.busucluj.data.convex.dto.StopPass
 import com.mihaicrisan.busucluj.data.convex.dto.TripShape
@@ -94,11 +93,14 @@ class TransitDataRepository(
     private val _vehicles = MutableStateFlow<List<Vehicle>>(emptyList())
     val vehicles: StateFlow<List<Vehicle>> = _vehicles.asStateFlow()
 
+    /** Any bus on the map: the live status reads this rather than every tick of [vehicles]. */
+    private val _hasVehicles = MutableStateFlow(false)
+    val hasVehicles: StateFlow<Boolean> = _hasVehicles.asStateFlow()
+
     private val _routes = MutableStateFlow<List<LocalRoute>>(emptyList())
     val routes: StateFlow<List<LocalRoute>> = _routes.asStateFlow()
 
-    private val _routeMap = MutableStateFlow<Map<Int, LocalRoute>>(emptyMap())
-    val routeMap: StateFlow<Map<Int, LocalRoute>> = _routeMap.asStateFlow()
+    @Volatile private var routesById: Map<Int, LocalRoute> = emptyMap()
 
     /** All physical stops, fetched once per session — backs the map's station
      *  layer. Static reference data; an in-memory cache is enough. */
@@ -182,6 +184,7 @@ class TransitDataRepository(
     private suspend fun collectVehicles() {
         convex.liveVehicles().resubscribing("vehicles.subscribe").collect { vehicles ->
             _vehicles.value = vehicles
+            _hasVehicles.value = vehicles.isNotEmpty()
             if (_firstVehicleTickAt.value == null) _firstVehicleTickAt.value = System.currentTimeMillis()
             if (vehicles.isNotEmpty()) {
                 firstBusesTiming?.finish()
@@ -190,17 +193,15 @@ class TransitDataRepository(
         }
     }
 
-    /** A stop's live arrivals as they change, resubscribed on failure: the lock screen's watch. */
-    fun stopArrivals(stopId: Int): Flow<List<StopArrival>> = convex.stopArrivals(stopId).resubscribing("live.arrivals")
-
     private val stationArrivals = ConcurrentHashMap<Int, SharedFlow<StationArrivals>>()
 
     /**
      * A stop's live arrivals as they land, resubscribed on failure like the
-     * vehicle stream. One subscription per stop however many screens read it,
-     * stopped with its last reader, its last list dropped then so nobody reads a stale one.
+     * vehicle stream. One subscription per stop however many screens (and the
+     * lock screen's watch) read it, stopped with its last reader, its last list
+     * dropped then so nobody reads a stale one.
      */
-    private fun arrivals(stopId: Int): SharedFlow<StationArrivals> = stationArrivals.computeIfAbsent(stopId) {
+    fun arrivals(stopId: Int): SharedFlow<StationArrivals> = stationArrivals.computeIfAbsent(stopId) {
         convex.stopArrivals(stopId).resubscribing("stop.arrivals")
             .map { StationArrivals(it, Instant.now()) }
             .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 0, replayExpirationMillis = 0), replay = 1)
@@ -353,6 +354,16 @@ class TransitDataRepository(
         emit(value)
     }.onStart { emit(false) }
 
+    /** [block]'s result, or null once its failure is reported as [context]; cancellation still cancels. */
+    private inline fun <T> attempt(context: String, block: () -> T): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        report(e, context)
+        null
+    }
+
     // routes
 
     /** Cached routes go out first, so a slow or offline sync never hides them.
@@ -360,39 +371,23 @@ class TransitDataRepository(
     private suspend fun loadRoutes() = routesLoad.run {
         if (_routes.value.isEmpty()) refreshLocalRoutes()
         if (sync.areRoutesFresh()) return@run true
-        try {
+        attempt("sync.routes") {
             sync.storeRoutes(convex.getAllRoutes())
             refreshLocalRoutes()
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            report(e, "sync.routes")
-            false
-        }
+        } != null
     }
 
     private suspend fun refreshLocalRoutes() {
         val fetched = sync.getAllRoutes()
         _routes.value = fetched
-        _routeMap.value = fetched.associateBy { it.routeId }
+        routesById = fetched.associateBy { it.routeId }
     }
 
-    fun route(routeId: Int): LocalRoute? = _routeMap.value[routeId]
+    fun route(routeId: Int): LocalRoute? = routesById[routeId]
 
     private suspend fun loadAllStops() {
         if (stopsLoad.state.value == LoadState.LOADED) return
-        stopsLoad.run {
-            try {
-                _allStops.value = convex.getAllStops()
-                true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                report(e, "stops.fetchAll")
-                false
-            }
-        }
+        stopsLoad.run { attempt("stops.fetchAll") { _allStops.value = convex.getAllStops() } != null }
     }
 
     /** null when the fetch failed (or the line has no bundle), so callers retry it on recovery. */
@@ -400,14 +395,7 @@ class TransitDataRepository(
         routeId: Int,
         tripId: String? = null,
         includeShapes: Boolean = true,
-    ): RouteBundle? = try {
-        convex.getRouteBundle(routeId, tripId, includeShapes)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        report(e, "route.bundle")
-        null
-    }
+    ): RouteBundle? = attempt("route.bundle") { convex.getRouteBundle(routeId, tripId, includeShapes) }
 
     // schedules
 
@@ -422,14 +410,7 @@ class TransitDataRepository(
      * so callers keep what they show and retry.
      */
     suspend fun fetchRouteSchedule(routeShortName: String): List<PlainSchedule>? {
-        val rows = try {
-            convex.getRouteSchedule(routeShortName)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            report(e, "route.schedule")
-            return null
-        }
+        val rows = attempt("route.schedule") { convex.getRouteSchedule(routeShortName) } ?: return null
         sync.cacheSchedule(routeShortName, rows)
         return rows
     }
@@ -439,14 +420,8 @@ class TransitDataRepository(
      * schedules tab. No cache layer of its own: the tab falls back to the
      * per-line schedule cache when this fails (null, e.g. offline).
      */
-    suspend fun fetchDaySchedules(serviceDay: String): List<PlainSchedule>? = try {
-        convex.getDaySchedules(serviceDay)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        report(e, "schedules.day")
-        null
-    }
+    suspend fun fetchDaySchedules(serviceDay: String): List<PlainSchedule>? =
+        attempt("schedules.day") { convex.getDaySchedules(serviceDay) }
 
     /** Memo for [firstMorningDeparture], per service morning. */
     private var firstDepartureCache: Pair<LocalDate, Departure>? = null
@@ -480,16 +455,9 @@ class TransitDataRepository(
         stopRoutesMutex.withLock {
             val missing = stopIds.filter { it !in stopRoutesCache }
             if (missing.isNotEmpty()) {
-                try {
-                    convex.getStopRoutes(missing).forEach {
-                        stopRoutesCache[it.stopId] = it.routes
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    report(e, "stops.routes")
-                    return@withLock null
-                }
+                attempt("stops.routes") {
+                    convex.getStopRoutes(missing).forEach { stopRoutesCache[it.stopId] = it.routes }
+                } ?: return@withLock null
             }
             stopIds.mapNotNull { id -> stopRoutesCache[id]?.let { id to it } }.toMap()
         }

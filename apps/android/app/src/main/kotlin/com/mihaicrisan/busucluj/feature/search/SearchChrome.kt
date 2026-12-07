@@ -48,7 +48,7 @@ import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.Intern
-import com.mihaicrisan.busucluj.feature.schedules.BusuIcons
+import com.mihaicrisan.busucluj.design.BusuIcons
 
 /**
  * Search's shared frame for both modes: results that dissolve at both edges,

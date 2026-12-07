@@ -47,10 +47,7 @@ data class PlainTrip(
     val tripId: String,
     val tripHeadsign: String,
     @Serializable(with = ConvexInt::class) val directionId: Int,
-    @Serializable(with = ConvexInt::class) val blockId: Int? = null,
     val shapeId: String,
-    @Serializable(with = ConvexInt::class) val wheelchairAccessible: Int? = null,
-    @Serializable(with = ConvexInt::class) val bikesAllowed: Int? = null,
 )
 
 @Serializable
@@ -70,11 +67,8 @@ data class PlainStopWithTime(
     @SerialName("_id") val id: String,
     @Serializable(with = ConvexInt::class) val stopId: Int,
     val stopName: String,
-    val stopDesc: String? = null,
     @Contextual val stopLat: Double,
     @Contextual val stopLon: Double,
-    @Serializable(with = ConvexInt::class) val locationType: Int? = null,
-    val stopCode: String? = null,
     val arrivalTime: String? = null,
     @Serializable(with = ConvexInt::class) val sequence: Int,
 ) {
@@ -86,11 +80,8 @@ fun PlainStopWithTime.toStop() = PlainStop(
     id = id,
     stopId = stopId,
     stopName = stopName,
-    stopDesc = stopDesc,
     stopLat = stopLat,
     stopLon = stopLon,
-    locationType = locationType,
-    stopCode = stopCode,
 )
 
 /**

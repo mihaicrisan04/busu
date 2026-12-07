@@ -2,21 +2,23 @@ package com.mihaicrisan.busucluj.design
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -38,44 +40,40 @@ fun Modifier.litCard(cornerRadius: Dp = DS.Radii.card, strong: Boolean = false):
     return border(if (strong) 1.5.dp else 1.dp, stroke, RoundedCornerShape(cornerRadius))
 }
 
+/** A tap without the ripple, for surfaces that show a press their own way or not at all (map markers, drums). */
+fun Modifier.noRippleClickable(enabled: Boolean = true, onClickLabel: String? = null, onClick: () -> Unit): Modifier =
+    clickable(interactionSource = null, indication = null, enabled = enabled, onClickLabel = onClickLabel, onClick = onClick)
+
 /**
- * Flat content surface: the card interior on a hairline border, no bevel frame,
- * no gradient. The optional shadow is soft and neutral.
+ * A tappable list row as a lit card: the card interior under a [litCard] rim,
+ * [modifier] (the click, its semantics) inside the rim, then the padded row.
  */
 @Composable
-fun BusuCard(
-    modifier: Modifier = Modifier,
-    padding: Dp = DS.Space.card,
-    shadow: Boolean = false,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val shape = RoundedCornerShape(DS.Radii.card)
-    Column(
-        modifier = modifier
+fun ListCard(modifier: Modifier = Modifier, spacing: Dp = DS.Space.card, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier
             .fillMaxWidth()
-            .then(if (shadow) Modifier.shadow(6.dp, shape) else Modifier)
-            .background(Busu.colors.cardInterior, shape)
-            .border(1.dp, Busu.colors.cardBorder, shape)
-            .padding(padding),
+            .clip(RoundedCornerShape(DS.Radii.card))
+            .background(Busu.colors.cardInterior)
+            .litCard()
+            .then(modifier)
+            .padding(horizontal = DS.Space.card, vertical = DS.Space.m),
+        horizontalArrangement = Arrangement.spacedBy(spacing),
+        verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
 }
 
-@PreviewLightDark
+/** The size of [ListChevron], for a skeleton that keeps its slot. */
+val ListChevronSize = 16.dp
+
+/** A [ListCard]'s trailing chevron. */
 @Composable
-private fun BusuCardPreview() {
-    BusuTheme {
-        Column(
-            modifier = Modifier.background(Busu.colors.screen).padding(DS.Space.l),
-            verticalArrangement = Arrangement.spacedBy(DS.Space.l),
-        ) {
-            BusuCard {
-                Text("Next departures", style = MaterialTheme.typography.titleMedium)
-                Text("Piața Unirii — 4 min", style = MaterialTheme.typography.bodyMedium)
-            }
-            BusuCard(shadow = true) {
-                Text("With shadow", style = MaterialTheme.typography.titleMedium)
-            }
-        }
-    }
+fun ListChevron() {
+    Icon(
+        imageVector = BusuIcons.ChevronRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.outline,
+        modifier = Modifier.size(ListChevronSize),
+    )
 }

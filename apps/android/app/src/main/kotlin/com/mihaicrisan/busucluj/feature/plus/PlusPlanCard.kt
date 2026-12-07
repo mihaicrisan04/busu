@@ -27,15 +27,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -46,6 +46,7 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.PrimaryButton
 import com.mihaicrisan.busucluj.design.RollingText
+import com.mihaicrisan.busucluj.design.TabularDigits
 import com.mihaicrisan.busucluj.plus.PlusOffer
 import com.mihaicrisan.busucluj.plus.PlusPlan
 import com.mihaicrisan.busucluj.plus.TicketCount
@@ -117,7 +118,7 @@ private fun Summary(offer: PlusOffer, isGold: Boolean) {
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             RollingText(
                 text = offer.price,
-                style = plusType(38).copy(fontFeatureSettings = "tnum"),
+                style = plusType(38).copy(fontFeatureSettings = TabularDigits),
                 color = MaterialTheme.colorScheme.onSurface,
                 // the period is measured first and kept whole; the price shrinks into what's left
                 modifier = Modifier.weight(1f, fill = false).alignByBaseline(),

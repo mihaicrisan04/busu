@@ -18,7 +18,7 @@
     <string name="settings_buy_tickets">Cumpără bilet</string>
     <string name="settings_buy_tickets_subtitle">Arată butoanele pentru SMS și 24pay.</string>
 
-    <string name="settings_station_on_lock_screen">Ecranul de blocare</string>
+    <string name="settings_station_on_lock_screen">Ecran de blocare</string>
     <string name="settings_station_on_lock_screen_subtitle">Pornește automat o notificare live când intri pe o stație (30 min).</string>
     <string name="settings_station_lines_on_map">Liniile pe hartă</string>
     <string name="settings_station_lines_on_map_subtitle">Liniile stației deschise apar discret pe hartă.</string>

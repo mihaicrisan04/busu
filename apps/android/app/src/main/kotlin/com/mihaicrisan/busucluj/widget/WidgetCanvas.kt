@@ -26,6 +26,7 @@ import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.SadLock
+import com.mihaicrisan.busucluj.design.TabularDigits
 import kotlin.math.roundToInt
 
 /**
@@ -126,7 +127,7 @@ class WidgetCanvas(private val context: Context, val size: DpSize) {
     private fun paint(style: WidgetType) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = typeface(context, style.heavy)
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, style.size, context.resources.displayMetrics)
-        fontFeatureSettings = "tnum"
+        fontFeatureSettings = TabularDigits
     }
 
     private fun layout(text: String, width: Float, style: WidgetType, lines: Int, alignment: Layout.Alignment): StaticLayout {

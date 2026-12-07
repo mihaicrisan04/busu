@@ -27,7 +27,7 @@ val LocalLiveStatus = compositionLocalOf { LiveStatusState() }
 @Composable
 fun rememberLiveStatus(repository: TransitDataRepository): LiveStatusState {
     val offline by repository.isOffline.collectAsStateWithLifecycle()
-    val vehicles by repository.vehicles.collectAsStateWithLifecycle()
+    val hasVehicles by repository.hasVehicles.collectAsStateWithLifecycle()
     val firstTick by repository.firstVehicleTickAt.collectAsStateWithLifecycle()
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -36,7 +36,7 @@ fun rememberLiveStatus(repository: TransitDataRepository): LiveStatusState {
         }
     }
     val override by DebugOverrides.state.collectAsStateWithLifecycle()
-    val status = override.status(offline, vehicles.isNotEmpty(), firstTick, now)
+    val status = override.status(offline, hasVehicles, firstTick, now)
     // a recovery asks again while asleep, in case the first lookup failed
     val recoveryToken by repository.recoveryToken.collectAsStateWithLifecycle()
     val firstDeparture by produceState<String?>(null, status == LiveStatus.ASLEEP, recoveryToken) {

@@ -1,10 +1,10 @@
 package com.mihaicrisan.busucluj.feature.whatsnew
 
+import com.mihaicrisan.busucluj.data.LenientJson
 import com.mihaicrisan.busucluj.data.SemanticVersion
 import com.mihaicrisan.busucluj.plus.PlusAccess
 import java.time.Instant
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * The What's New feed bundled as `assets/whats-new.json`, generated from every
@@ -80,11 +80,9 @@ data class WhatsNewFeed(val releases: List<Release>) {
     }
 
     companion object {
-        private val json = Json { ignoreUnknownKeys = true }
-
         /** Fails closed: a feed that doesn't decode shows nothing. */
         fun decode(text: String): WhatsNewFeed =
-            runCatching { json.decodeFromString<WhatsNewFeed>(text) }.getOrDefault(WhatsNewFeed(emptyList()))
+            runCatching { LenientJson.decodeFromString<WhatsNewFeed>(text) }.getOrDefault(WhatsNewFeed(emptyList()))
     }
 }
 

@@ -41,12 +41,14 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.data.model.Departure
 import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.Intern
 import com.mihaicrisan.busucluj.design.RollingText
+import com.mihaicrisan.busucluj.design.TabularDigits
 import com.mihaicrisan.busucluj.design.lineNumberStyle
 import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.station.StationTimes
@@ -148,7 +150,7 @@ internal fun StationBoard(title: String, lines: List<StationLine>) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                RollingText("%02d:%02d".format(minute / 60 % 24, minute % 60)) {
+                RollingText(Departure(minute / 60 % 24, minute % 60).text) {
                     Text(text = it, style = BoardHeader, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -201,5 +203,5 @@ private fun BoardRow(line: StationLine, color: Color, modifier: Modifier = Modif
 
 private val BoardRowSize = 40.sp
 private val BoardRowNumberWidth = 100.dp
-private val BoardHeader = TextStyle(fontFamily = Intern, fontWeight = FontWeight.Bold, fontSize = 30.sp, fontFeatureSettings = "tnum")
-private val BoardRowStyle = TextStyle(fontFamily = Intern, fontWeight = FontWeight.SemiBold, fontSize = BoardRowSize, fontFeatureSettings = "tnum")
+private val BoardHeader = TextStyle(fontFamily = Intern, fontWeight = FontWeight.Bold, fontSize = 30.sp, fontFeatureSettings = TabularDigits)
+private val BoardRowStyle = TextStyle(fontFamily = Intern, fontWeight = FontWeight.SemiBold, fontSize = BoardRowSize, fontFeatureSettings = TabularDigits)

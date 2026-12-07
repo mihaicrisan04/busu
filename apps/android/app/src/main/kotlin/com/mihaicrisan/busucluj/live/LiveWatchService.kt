@@ -13,6 +13,7 @@ import androidx.core.app.ServiceCompat
 import com.mihaicrisan.busucluj.BusuApplication
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.HeartbeatHolder
+import com.mihaicrisan.busucluj.notifications.canPostNotifications
 import com.mihaicrisan.busucluj.station.StationFeed
 import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.telemetry.Telemetry
@@ -30,8 +31,8 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 /**
- * Keeps one [LiveWatch] on the lock screen for up to 30 minutes: subscribes to
- * the station's arrivals over the app's Convex socket, holds the backend's live
+ * Keeps one [LiveWatch] on the lock screen for up to 30 minutes: reads the
+ * station's arrivals the app shares over its Convex socket, holds the backend's live
  * sync awake, and redraws the ongoing notification on every new frame
  * ([liveFrames]). Started by the user or by opening a station; stopped from the notification, from
  * the station sheet, when a followed bus arrives, or when the 30 minutes are up.
@@ -81,9 +82,8 @@ class LiveWatchService : Service() {
         liveFrames(watch, Instant.now(), arrivals(watch.stopId), timetable(watch.stopId))
             .whileEntitled(graph.plus.entitled)
 
-    private fun arrivals(stopId: Int): Flow<Arrivals> = graph.repository.stopArrivals(stopId).map { list ->
-        val now = Instant.now()
-        Arrivals(list.map { StationTimes.Live.of(it, now) }, now)
+    private fun arrivals(stopId: Int): Flow<Arrivals> = graph.repository.arrivals(stopId).map { latest ->
+        Arrivals(latest.buses.map { StationTimes.Live.of(it, latest.fetchedAt) }, latest.fetchedAt)
     }
 
     private fun timetable(stopId: Int): Flow<StationTimes.Timetable> = flow {
@@ -121,8 +121,8 @@ class LiveWatchService : Service() {
 
     /** Notifications turned off meanwhile only hide it; the watch runs out on its own. */
     private fun notifyIfAllowed(id: Int, notification: Notification) {
+        if (!canPostNotifications()) return
         val manager = NotificationManagerCompat.from(this)
-        if (!manager.areNotificationsEnabled()) return
         try {
             manager.notify(id, notification)
         } catch (e: SecurityException) {

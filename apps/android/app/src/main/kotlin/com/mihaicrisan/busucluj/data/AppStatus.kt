@@ -1,7 +1,6 @@
 package com.mihaicrisan.busucluj.data
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.time.OffsetDateTime
 
@@ -50,11 +49,9 @@ data class AppStatus(
     }
 
     companion object {
-        private val json = Json { ignoreUnknownKeys = true }
-
         /** Fails open: text that doesn't decode gates nothing. */
         fun screen(body: String, appVersion: String, now: Instant): AppGateScreen? =
-            runCatching { json.decodeFromString<AppStatus>(body) }.getOrNull()?.screen(appVersion, now)
+            runCatching { LenientJson.decodeFromString<AppStatus>(body) }.getOrNull()?.screen(appVersion, now)
     }
 }
 
