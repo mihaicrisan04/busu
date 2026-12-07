@@ -38,6 +38,8 @@
   --radius-ds-badge: 14px;
   --radius-ds-card: 17px;
   --radius-ds-frame: 21px;
+  /* the landing's big section cards */
+  --radius-section: 2.5rem;
 
   /* SF Rounded where the device has it, Intern everywhere else (Android,
      Windows, Linux); Intern only downloads where ui-rounded doesn't resolve */
@@ -53,7 +55,7 @@
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url("/fonts/intern-variable.woff2") format("woff2");
+  src: url("../assets/fonts/intern-variable.woff2") format("woff2");
 }
 
 html {
@@ -297,7 +299,7 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 1.5rem;
-  border-radius: 2.5rem;
+  border-radius: var(--radius-section);
   background: var(--color-soft-dark);
   padding: clamp(4.5rem, 12vw, 9rem) 1.5rem;
   text-align: center;
@@ -309,7 +311,7 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 1.25rem;
-  border-radius: 2.5rem;
+  border-radius: var(--radius-section);
   background: var(--color-mid);
   color: var(--color-paper);
   padding: clamp(4rem, 12vw, 9rem) 1.5rem;
@@ -347,14 +349,19 @@ body {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-/* the app's "lit rim": 1px ring lit from above, faint dark edge below */
-.vehicle-pill::after {
+/* the app's "lit rim": 1px ring lit from above, faint dark edge below.
+   Hosts are positioned and can tune --rim-top, --rim-bottom and --rim-inset */
+.lit-rim::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: var(--rim-inset, 0);
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0), rgb(0 0 0 / 0.1));
+  background: linear-gradient(
+    var(--rim-top, rgb(255 255 255 / 0.5)),
+    transparent,
+    var(--rim-bottom, rgb(0 0 0 / 0.1))
+  );
   mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -614,58 +621,6 @@ body {
   }
 }
 
-/* dev-only geometry tuning panel */
-.tune-toggle {
-  position: fixed;
-  bottom: 1rem;
-  left: 1rem;
-  z-index: 101;
-  background: var(--color-ink);
-  color: #fff;
-  border-radius: 9999px;
-  padding: 0.5rem 0.9rem;
-  font-size: 12px;
-  font-weight: 700;
-  font-family: ui-monospace, monospace;
-  cursor: pointer;
-}
-.tune-panel {
-  position: fixed;
-  bottom: 3.5rem;
-  left: 1rem;
-  z-index: 100;
-  width: 300px;
-  background: rgb(19 19 22 / 0.92);
-  backdrop-filter: blur(12px);
-  color: #eee;
-  border-radius: 1rem;
-  padding: 0.9rem 1rem;
-  font-size: 12px;
-  font-family: ui-monospace, monospace;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
-}
-.tune-panel label {
-  display: grid;
-  grid-template-columns: 7.5rem 1fr 3.4rem;
-  align-items: center;
-  gap: 0.5rem;
-  margin-block: 0.15rem;
-}
-.tune-panel input[type="range"] {
-  width: 100%;
-  accent-color: var(--color-accent);
-}
-.tune-panel button {
-  margin-top: 0.5rem;
-  width: 100%;
-  background: var(--color-accent);
-  color: white;
-  border-radius: 0.5rem;
-  padding: 0.4rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 /* Flat exports include their platform shape. */
 .app-icon {
   display: block;
@@ -720,7 +675,7 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 2.5rem;
+  border-radius: var(--radius-section);
   background: var(--color-mist);
 }
 .feature-card {

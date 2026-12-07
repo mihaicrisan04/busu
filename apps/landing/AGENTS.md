@@ -28,5 +28,5 @@ mise run landing:seo   # build + how every /orar page shows on Google
 
 ## Rules
 
-- Brand contract: `docs/design.md`. `public/design.md` is a published copy of it: change `docs/design.md` and copy it over in the same PR.
+- Brand contract: `docs/design.md`. The site publishes it at `/design.md` straight from `docs/design.md` (`src/pages/design.md.ts`).
 - New data collection, permissions or contact details change the privacy policy and help page here, in both languages.

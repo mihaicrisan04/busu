@@ -1,8 +1,8 @@
-import { APP_STORE_URL, type Locale, PLAY_URL } from "../../core/copy";
+import { APP_STORE_URL, type Locale, PLAY_STORE_URL } from "../../core/copy";
 import { email, IMAGE } from "../email";
 
 // Play attributes installs from this email to utm_source=waitlist
-const PLAY_LINK = `${PLAY_URL}&referrer=utm_source%3Dwaitlist%26utm_medium%3Demail%26utm_campaign%3Dandroid_launch`;
+const PLAY_LINK = `${PLAY_STORE_URL}&referrer=utm_source%3Dwaitlist%26utm_medium%3Demail%26utm_campaign%3Dandroid_launch`;
 
 const screens = (locale: Locale) => `app-store/raw-android-1.2/${locale}/light`;
 

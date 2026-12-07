@@ -15,7 +15,7 @@ const { line, mode, selected, class: className, style } = Astro.props;
 const glyph = mode === "tram" ? "glyph-tram" : selected ? "glyph-bus" : null;
 ---
 
-<span class:list={["vehicle-pill", shadeText[lineShade(line, mode)], selected && "vehicle-pill-selected", className]} style={style}>
+<span class:list={["vehicle-pill", "lit-rim", shadeText[lineShade(line, mode)], selected && "vehicle-pill-selected", className]} style={style}>
   {glyph && <span class:list={["glyph", glyph]} />}
   {line}
 </span>

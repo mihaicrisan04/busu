@@ -397,8 +397,7 @@ html:has(body.tt) {
   font-weight: 700;
 }
 .tt-dot {
-  --rim-top: rgb(255 255 255 / 0.5);
-  --rim-bottom: rgb(0 0 0 / 0.1);
+  --rim-inset: -4px;
   position: relative;
   z-index: 1;
   flex: none;
@@ -408,21 +407,6 @@ html:has(body.tt) {
   border-radius: 9999px;
   background: var(--color-paper);
   box-shadow: 0 0.5px 3px rgb(0 0 0 / 0.18);
-}
-.tt-dot::after {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  padding: 1px;
-  border-radius: inherit;
-  background: linear-gradient(var(--rim-top), transparent 50%, var(--rim-bottom));
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
 }
 @media (prefers-color-scheme: dark) {
   .tt-dot {
