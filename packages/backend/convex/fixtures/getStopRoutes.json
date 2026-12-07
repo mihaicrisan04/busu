@@ -1,0 +1,27 @@
+[
+  {
+    "routes": [
+      {
+        "routeId": 25,
+        "routeShortName": "25",
+        "routeType": 3
+      },
+      {
+        "routeId": 3,
+        "routeShortName": "3",
+        "routeType": 11
+      }
+    ],
+    "stopId": 403
+  },
+  {
+    "routes": [
+      {
+        "routeId": 25,
+        "routeShortName": "25",
+        "routeType": 3
+      }
+    ],
+    "stopId": 405
+  }
+]

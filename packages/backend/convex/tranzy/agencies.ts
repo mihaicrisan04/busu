@@ -1,40 +1,30 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { type SyncResult, syncArgs, syncJob } from "../syncJob";
-import { int, mapFeed, STATIC_FETCH, str, strOrNull, tranzyFetch } from "./lib";
+import { syncArgs } from "../syncJob";
+import { int, optStr, STATIC_FETCH, str } from "./lib";
+import { type Mirror, mirrorJob, mirrorMutation, type Written } from "./mirror";
+
+const mirror: Mirror<"agencies"> = {
+  job: "sync-agencies",
+  table: "agencies",
+  key: (row) => row.agencyId,
+};
+
+export const updateAgencies = mirrorMutation(mirror);
 
 export const fetchAgencies = internalAction({
   args: syncArgs,
-  handler: syncJob(
-    "sync-agencies",
-    async (ctx, { startedAt }): Promise<SyncResult> => {
-      const agencies = mapFeed(
-        "agency",
-        await tranzyFetch({
-          ctx,
-          endpoint: "agency",
-          requiresAgency: false,
-          ...STATIC_FETCH,
-        }),
-        (a) => ({
-          agency_id: int(a.agency_id, "agency_id"),
-          agency_name: str(a.agency_name, "agency_name"),
-          agency_url: strOrNull(a.agency_url, "agency_url"),
-          agency_timezone: strOrNull(a.agency_timezone, "agency_timezone"),
-          agency_lang: strOrNull(a.agency_lang, "agency_lang"),
-        }),
-        (a) => a.agency_id,
-      );
-      if (agencies.length === 0) {
-        return { outcome: "degraded", reason: "empty feed" };
-      }
-
-      const { held } = await ctx.runMutation(internal.agencies.updateAgencies, {
-        agencies,
-        runStartedAt: startedAt,
-      });
-      if (held) return { outcome: "degraded", reason: held };
-      return { outcome: "accepted", count: agencies.length };
-    },
-  ),
+  handler: mirrorJob(mirror, {
+    endpoint: "agency",
+    fetch: { ...STATIC_FETCH, requiresAgency: false },
+    read: (a) => ({
+      agencyId: int(a.agency_id, "agency_id"),
+      agencyName: str(a.agency_name, "agency_name"),
+      agencyUrl: optStr(a.agency_url, "agency_url"),
+      agencyTimezone: optStr(a.agency_timezone, "agency_timezone"),
+      agencyLang: optStr(a.agency_lang, "agency_lang"),
+    }),
+    write: (ctx, args): Promise<Written> =>
+      ctx.runMutation(internal.tranzy.agencies.updateAgencies, args),
+  }),
 });

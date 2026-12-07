@@ -4,6 +4,17 @@ import { stopArrivalRows } from "./arrivals";
 import { loadNetwork } from "./network";
 import { stopTimetablePasses, stopTripPlans } from "./stopTimetable";
 import { serviceMinutes } from "./timetable";
+import {
+  liveVehicle,
+  routeBundleResult,
+  routeDoc,
+  scheduleDoc,
+  stopArrival,
+  stopDayLine,
+  stopDoc,
+  stopPass,
+  stopRoutesRow,
+} from "./validators/responses";
 import { isLive } from "./vehicles";
 
 // Map subscription: only displayable vehicles (in service, resolvable route,
@@ -12,6 +23,7 @@ import { isLive } from "./vehicles";
 // sync tick that changes any vehicle.
 export const liveVehicles = query({
   args: {},
+  returns: v.array(liveVehicle),
   handler: async (ctx) => {
     const [vehicles, routes] = await Promise.all([
       ctx.db.query("vehicles").collect(),
@@ -48,6 +60,7 @@ export const liveVehicles = query({
 
 export const routes = query({
   args: {},
+  returns: v.array(routeDoc),
   handler: async (ctx) => {
     return await ctx.db.query("routes").collect();
   },
@@ -57,6 +70,7 @@ export const routes = query({
 // like routes — used to draw station dots on the map when zoomed in.
 export const allStops = query({
   args: {},
+  returns: v.array(stopDoc),
   handler: async (ctx) => {
     return await ctx.db.query("stops").collect();
   },
@@ -67,6 +81,7 @@ export const allStops = query({
 // caches these per line in SwiftData, like shapes.
 export const routeSchedule = query({
   args: { routeShortName: v.string() },
+  returns: v.array(scheduleDoc),
   handler: async (ctx, { routeShortName }) => {
     return await ctx.db
       .query("schedules")
@@ -80,6 +95,7 @@ export const routeSchedule = query({
 // next-departure locally (tz-safe, live countdown recomputes anyway).
 export const daySchedules = query({
   args: { serviceDay: v.string() },
+  returns: v.array(scheduleDoc),
   handler: async (ctx, { serviceDay }) => {
     return await ctx.db
       .query("schedules")
@@ -94,6 +110,7 @@ export const daySchedules = query({
 // only on GTFS re-sync, like shapes/schedules; kept out of the hot routeBundle.
 export const stopRoutes = query({
   args: { stopIds: v.array(v.number()) },
+  returns: v.array(stopRoutesRow),
   handler: async (ctx, { stopIds }) => {
     const [trips, routes] = await Promise.all([
       ctx.db.query("trips").collect(),
@@ -138,6 +155,7 @@ export const stopRoutes = query({
 // Tranzy gives positions, not predictions: see arrivals.ts for the model.
 export const stopArrivals = query({
   args: { stopId: v.number() },
+  returns: v.array(stopArrival),
   handler: async (ctx, { stopId }) => {
     const network = await loadNetwork(ctx, Date.now());
     const rows = await stopArrivalRows(ctx, network, stopId);
@@ -152,6 +170,7 @@ export const stopArrivals = query({
 // result never answers for another minute.
 export const stopTimetable = query({
   args: { stopId: v.number(), now: v.number() },
+  returns: v.array(stopPass),
   handler: async (ctx, { stopId, now }) =>
     stopTimetablePasses(ctx, await loadNetwork(ctx, now), stopId),
 });
@@ -161,6 +180,7 @@ export const stopTimetable = query({
 // day's timetable offline. Same model as stopTimetable.
 export const stopDayTimetable = query({
   args: { stopId: v.number(), now: v.number() },
+  returns: v.array(stopDayLine),
   handler: async (ctx, { stopId, now }) => {
     const plans = await stopTripPlans(ctx, await loadNetwork(ctx, now), stopId);
     const lines = new Map<
@@ -213,6 +233,7 @@ export const routeBundle = query({
     tripId: v.optional(v.string()),
     includeShapes: v.optional(v.boolean()),
   },
+  returns: routeBundleResult,
   handler: async (ctx, { routeId, tripId, includeShapes }) => {
     const route = await ctx.db
       .query("routes")

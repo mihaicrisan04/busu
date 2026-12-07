@@ -1,18 +1,22 @@
 import type { Doc } from "./_generated/dataModel";
+import { CITY } from "./city";
 import type { ServiceDay } from "./ctp/lib";
 
 const DAY_MINUTES = 24 * 60;
 
-// a service day runs past midnight: night runs at 00:05 belong after 23:30
-const SERVICE_DAY_START_MINUTES = 3 * 60;
+function clockMinutes(time: string) {
+  const [h, m] = time.split(":").map(Number);
+  return h * 60 + m;
+}
+
+const SERVICE_DAY_START_MINUTES = clockMinutes(CITY.serviceDayStart);
 export const SERVICE_DAY_START_SECONDS = SERVICE_DAY_START_MINUTES * 60;
 export const SERVICE_DAY_END_SECONDS =
   (SERVICE_DAY_START_MINUTES + DAY_MINUTES) * 60;
 
 // "HH:MM" → minutes into the service day (after-midnight runs past 24:00)
 export function serviceMinutes(time: string): number {
-  const [h, m] = time.split(":").map(Number);
-  const minutes = h * 60 + m;
+  const minutes = clockMinutes(time);
   return minutes < SERVICE_DAY_START_MINUTES ? minutes + DAY_MINUTES : minutes;
 }
 

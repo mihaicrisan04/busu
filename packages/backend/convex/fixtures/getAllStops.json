@@ -1,0 +1,48 @@
+[
+  {
+    "_creationTime": 1793613600000,
+    "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+    "locationType": 0,
+    "stopId": 401,
+    "stopLat": 46.74,
+    "stopLon": 23.6,
+    "stopName": "Str. Bucium"
+  },
+  {
+    "_creationTime": 1793613600000,
+    "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+    "locationType": 0,
+    "stopCode": "CT1",
+    "stopId": 402,
+    "stopLat": 46.745,
+    "stopLon": 23.6,
+    "stopName": "Calea Turzii"
+  },
+  {
+    "_creationTime": 1793613600000,
+    "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+    "locationType": 0,
+    "stopId": 403,
+    "stopLat": 46.75,
+    "stopLon": 23.6,
+    "stopName": "Spitalul de Copii"
+  },
+  {
+    "_creationTime": 1793613600000,
+    "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+    "locationType": 0,
+    "stopId": 404,
+    "stopLat": 46.755,
+    "stopLon": 23.6,
+    "stopName": "Piața Mihai Viteazu"
+  },
+  {
+    "_creationTime": 1793613600000,
+    "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+    "locationType": 0,
+    "stopId": 405,
+    "stopLat": 46.76,
+    "stopLon": 23.6,
+    "stopName": "P-ța Unirii"
+  }
+]

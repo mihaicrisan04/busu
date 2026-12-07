@@ -1,0 +1,26 @@
+[
+  {
+    "directionId": 0,
+    "exact": false,
+    "headsign": "P-ța Unirii",
+    "passes": [1793590440000, 1793613240000, 1793614440000, 1793655840000],
+    "routeShortName": "25",
+    "routeType": 3
+  },
+  {
+    "directionId": 1,
+    "exact": false,
+    "headsign": "Str. Bucium",
+    "passes": [1793592240000, 1793615040000],
+    "routeShortName": "25",
+    "routeType": 3
+  },
+  {
+    "directionId": 0,
+    "exact": false,
+    "headsign": "Mihai Viteazu",
+    "passes": [1793590440000, 1793613240000, 1793614440000, 1793655840000],
+    "routeShortName": "3",
+    "routeType": 11
+  }
+]

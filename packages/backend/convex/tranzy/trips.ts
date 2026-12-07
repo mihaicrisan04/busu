@@ -1,49 +1,36 @@
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { type SyncResult, syncArgs, syncJob } from "../syncJob";
-import {
-  int,
-  intOrNull,
-  mapFeed,
-  oneOf,
-  str,
-  TRIPS_FETCH,
-  tranzyFetch,
-} from "./lib";
+import { syncArgs } from "../syncJob";
+import { int, oneOf, optInt, str, TRIPS_FETCH } from "./lib";
+import { type Mirror, mirrorJob, mirrorMutation, type Written } from "./mirror";
+
+const mirror: Mirror<"trips"> = {
+  job: "sync-trips",
+  table: "trips",
+  key: (row) => row.tripId,
+};
+
+export const updateTrips = mirrorMutation(mirror);
 
 export const fetchTrips = internalAction({
   args: syncArgs,
-  handler: syncJob(
-    "sync-trips",
-    async (ctx, { startedAt }): Promise<SyncResult> => {
-      const trips = mapFeed(
-        "trips",
-        await tranzyFetch({ ctx, endpoint: "trips", ...TRIPS_FETCH }),
-        (t) => ({
-          route_id: int(t.route_id, "route_id"),
-          trip_id: str(t.trip_id, "trip_id"),
-          trip_headsign: str(t.trip_headsign, "trip_headsign"),
-          direction_id: oneOf(t.direction_id, "direction_id", [0, 1]),
-          block_id: intOrNull(t.block_id, "block_id"),
-          shape_id: str(t.shape_id, "shape_id"),
-          wheelchair_accessible: intOrNull(
-            t.wheelchair_accessible,
-            "wheelchair_accessible",
-          ),
-          bikes_allowed: intOrNull(t.bikes_allowed, "bikes_allowed"),
-        }),
-        (t) => t.trip_id,
-      );
-      if (trips.length === 0) {
-        return { outcome: "degraded", reason: "empty feed" };
-      }
-
-      const { held } = await ctx.runMutation(internal.trips.updateTrips, {
-        trips,
-        runStartedAt: startedAt,
-      });
-      if (held) return { outcome: "degraded", reason: held };
-      return { outcome: "accepted", count: trips.length };
-    },
-  ),
+  handler: mirrorJob(mirror, {
+    endpoint: "trips",
+    fetch: TRIPS_FETCH,
+    read: (t) => ({
+      routeId: int(t.route_id, "route_id"),
+      tripId: str(t.trip_id, "trip_id"),
+      tripHeadsign: str(t.trip_headsign, "trip_headsign"),
+      directionId: oneOf(t.direction_id, "direction_id", [0, 1]),
+      blockId: optInt(t.block_id, "block_id"),
+      shapeId: str(t.shape_id, "shape_id"),
+      wheelchairAccessible: optInt(
+        t.wheelchair_accessible,
+        "wheelchair_accessible",
+      ),
+      bikesAllowed: optInt(t.bikes_allowed, "bikes_allowed"),
+    }),
+    write: (ctx, args): Promise<Written> =>
+      ctx.runMutation(internal.tranzy.trips.updateTrips, args),
+  }),
 });
