@@ -7,9 +7,11 @@ import android.graphics.Paint
 import android.graphics.Path
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -19,6 +21,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.node.Ref
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.mapbox.geojson.Feature
@@ -27,6 +30,7 @@ import com.mapbox.maps.MapboxDelicateApi
 import com.mapbox.maps.extension.compose.MapboxMapComposable
 import com.mapbox.maps.extension.compose.style.BooleanValue
 import com.mapbox.maps.extension.compose.style.ColorValue
+import com.mapbox.maps.extension.compose.style.DoubleListValue
 import com.mapbox.maps.extension.compose.style.DoubleValue
 import com.mapbox.maps.extension.compose.style.StyleImage
 import com.mapbox.maps.extension.compose.style.layers.Filter
@@ -43,11 +47,15 @@ import com.mapbox.maps.extension.compose.style.sources.generated.rememberGeoJson
 import com.mapbox.maps.extension.style.expressions.generated.Expression
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.TransitShades
 import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.feature.map.StationRoute
 import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.hypot
 
 /**
  * One direction's drawable polyline. `isActive` is the direction shown in the
@@ -59,11 +67,16 @@ data class RouteShape(
     val directionId: Int,
 )
 
-private const val UPCOMING_WIDTH = 7.5
+private const val UPCOMING_WIDTH = 18.0
+private const val TRAVELED_WIDTH = 7.5
 private const val INACTIVE_WIDTH = 4.0
 private const val TRAVELED_OPACITY = 0.8
 private const val INACTIVE_OPACITY = 0.4
 private const val ARROW_SPACING = 62.0
+
+/** How long a new line takes to draw in, and the last part of it its arrows fade in over. */
+private const val DRAW_IN_MILLIS = 1800
+private const val ARROWS_SHARE = 0.25
 
 /**
  * The selected route: the opposite direction dimmed underneath, then the active
@@ -71,55 +84,103 @@ private const val ARROW_SPACING = 62.0
  * everything ahead full weight with travel-direction arrowheads stamped along it.
  *
  * The geometry is rebuilt only when the shapes or the split point actually
- * change, so a vehicle tick never touches the style.
+ * change, so a vehicle tick that leaves the bus on its point never touches the style. A new line grows out from
+ * the bus across [visibleMeters] of map; one that closes stays as it was drawn
+ * while it fades out.
  */
 @Composable
 @MapboxMapComposable
 @OptIn(MapboxDelicateApi::class)
-internal fun RouteOverlay(shapes: List<RouteShape>, color: Color, splitIndex: Int?) {
+internal fun RouteOverlay(shapes: List<RouteShape>, color: Color, splitIndex: Int?, visibleMeters: () -> Double?) {
+    val open = shapes.any { it.coordinates.isNotEmpty() }
+    val current = DrawnRoute(shapes, color, splitIndex)
+    val lastOpen = remember { Ref<DrawnRoute>() }
+    if (open) lastOpen.value = current
+
+    val presence = remember { Animatable(if (open) 1f else 0f) }
+    LaunchedEffect(open) {
+        if (open) presence.snapTo(1f) else presence.animateTo(0f, tween(DS.Motion.QuickMillis))
+    }
+    val visible by remember { derivedStateOf { presence.value > 0f } }
+    val drawn = if (!open && visible) lastOpen.value ?: current else current
+
+    RouteLayers(drawn, visibleMeters) { presence.value.toDouble() }
+}
+
+private data class DrawnRoute(val shapes: List<RouteShape>, val color: Color, val splitIndex: Int?)
+
+@Composable
+@MapboxMapComposable
+@OptIn(MapboxDelicateApi::class)
+private fun RouteLayers(route: DrawnRoute, visibleMeters: () -> Double?, presence: () -> Double) {
+    val (shapes, color, splitIndex) = route
     val geometry = remember(routeSignature(shapes, splitIndex)) { splitRoute(shapes, splitIndex) }
 
     val inactiveSource = rememberGeoJsonSourceState(sourceId = "busu-route-inactive")
-    val traveledSource = rememberGeoJsonSourceState(sourceId = "busu-route-traveled")
-    val upcomingSource = rememberGeoJsonSourceState(sourceId = "busu-route-upcoming")
+    // trimming a line needs its metrics
+    val traveledSource = rememberGeoJsonSourceState(sourceId = "busu-route-traveled") { lineMetrics = BooleanValue(true) }
+    val upcomingSource = rememberGeoJsonSourceState(sourceId = "busu-route-upcoming") { lineMetrics = BooleanValue(true) }
+
+    val inactive = remember(color) { routeLineState(color, INACTIVE_WIDTH, INACTIVE_OPACITY) }
+    val traveled = remember(color) { routeLineState(color, TRAVELED_WIDTH, TRAVELED_OPACITY) }
+    val upcoming = remember(color) { routeLineState(color, UPCOMING_WIDTH, 1.0) }
+    val density = LocalDensity.current.density
+    val arrow = remember(density) { arrowImage(density) }
+    val arrows = remember(arrow) {
+        SymbolLayerState().apply {
+            symbolPlacement = SymbolPlacementValue.LINE
+            symbolSpacing = DoubleValue(ARROW_SPACING)
+            iconImage = ImageValue(arrow)
+            iconAllowOverlap = BooleanValue(true)
+            iconIgnorePlacement = BooleanValue(true)
+        }
+    }
+
+    val animated = rememberAnimationsEnabled()
+    val drawIn = remember { Animatable(1f) }
+    val drawnShapes = remember { Ref<Set<String>>() }
+    val latestGeometry by rememberUpdatedState(geometry)
+    // straight into the style: neither the draw-in nor the fade recomposes anything
+    fun restyle() {
+        val progress = drawIn.value.toDouble()
+        val grown = (progress / (1 - ARROWS_SHARE)).coerceAtMost(1.0)
+        val reach = if (grown < 1) grown * (visibleMeters() ?: Double.MAX_VALUE) else Double.MAX_VALUE
+        val shown = presence()
+        inactive.lineOpacity = DoubleValue(INACTIVE_OPACITY * grown * shown)
+        traveled.lineOpacity = DoubleValue(TRAVELED_OPACITY * shown)
+        upcoming.lineOpacity = DoubleValue(shown)
+        // the two parts meet at the bus: traveled ends there, upcoming starts there
+        val traveledReach = (reach / latestGeometry.traveledMeters).coerceAtMost(1.0)
+        val upcomingReach = (reach / latestGeometry.upcomingMeters).coerceAtMost(1.0)
+        traveled.lineTrimOffset = DoubleListValue(listOf(0.0, 1 - traveledReach))
+        upcoming.lineTrimOffset = DoubleListValue(listOf(upcomingReach, 1.0))
+        arrows.iconOpacity = DoubleValue(((progress - (1 - ARROWS_SHARE)) / ARROWS_SHARE).coerceAtLeast(0.0) * shown)
+    }
 
     LaunchedEffect(geometry) {
+        val before = drawnShapes.value.orEmpty()
+        drawnShapes.value = geometry.shapeKeys
+        // a line new to the map draws in; its other direction, or a bus moving along it, does not
+        if (animated && geometry.activeKey != null && geometry.activeKey !in before) {
+            drawIn.snapTo(0f)
+            restyle()
+        }
         inactiveSource.data = lineData(geometry.inactive)
         traveledSource.data = lineData(listOfNotNull(geometry.traveled))
         upcomingSource.data = lineData(listOfNotNull(geometry.upcoming))
+        // a bus update restarts this effect: the draw-in carries on from where it was
+        if (drawIn.value < 1f) {
+            drawIn.animateTo(1f, tween(((1 - drawIn.value) * DRAW_IN_MILLIS).toInt(), easing = LinearEasing))
+        }
+    }
+    LaunchedEffect(inactive, traveled, upcoming, arrows) {
+        snapshotFlow { drawIn.value to presence() }.collect { restyle() }
     }
 
-    LineLayer(
-        sourceState = inactiveSource,
-        layerId = "busu-route-inactive-layer",
-        lineLayerState = remember(color) { routeLineState(color, INACTIVE_WIDTH, INACTIVE_OPACITY) },
-    )
-    LineLayer(
-        sourceState = traveledSource,
-        layerId = "busu-route-traveled-layer",
-        lineLayerState = remember(color) { routeLineState(color, UPCOMING_WIDTH, TRAVELED_OPACITY) },
-    )
-    LineLayer(
-        sourceState = upcomingSource,
-        layerId = "busu-route-upcoming-layer",
-        lineLayerState = remember(color) { routeLineState(color, UPCOMING_WIDTH, 1.0) },
-    )
-
-    val density = LocalDensity.current.density
-    val arrow = remember(density) { arrowImage(density) }
-    SymbolLayer(
-        sourceState = upcomingSource,
-        layerId = "busu-route-arrows-layer",
-        symbolLayerState = remember(arrow) {
-            SymbolLayerState().apply {
-                symbolPlacement = SymbolPlacementValue.LINE
-                symbolSpacing = DoubleValue(ARROW_SPACING)
-                iconImage = ImageValue(arrow)
-                iconAllowOverlap = BooleanValue(true)
-                iconIgnorePlacement = BooleanValue(true)
-            }
-        },
-    )
+    LineLayer(sourceState = inactiveSource, layerId = "busu-route-inactive-layer", lineLayerState = inactive)
+    LineLayer(sourceState = traveledSource, layerId = "busu-route-traveled-layer", lineLayerState = traveled)
+    LineLayer(sourceState = upcomingSource, layerId = "busu-route-upcoming-layer", lineLayerState = upcoming)
+    SymbolLayer(sourceState = upcomingSource, layerId = "busu-route-arrows-layer", symbolLayerState = arrows)
 }
 
 private fun routeLineState(color: Color, width: Double, opacity: Double) = LineLayerState().apply {
@@ -134,7 +195,25 @@ private data class RouteGeometry(
     val inactive: List<LineString>,
     val traveled: LineString?,
     val upcoming: LineString?,
+    val traveledMeters: Double,
+    val upcomingMeters: Double,
+    /** Every drawn direction's shape, and the active one's. */
+    val shapeKeys: Set<String>,
+    val activeKey: String?,
 )
+
+private const val METERS_PER_DEGREE = 111_320.0
+
+/** Length along the ground, flat-earth: a city's lines are short enough for it. Never 0, so it can divide. */
+internal fun List<Coordinate>.meters(): Double = zipWithNext { a, b ->
+    val east = (b.longitude - a.longitude) * cos(Math.toRadians(a.latitude))
+    hypot(east, b.latitude - a.latitude) * METERS_PER_DEGREE
+}.sum().coerceAtLeast(1.0)
+
+private fun RouteShape.key(): String {
+    val first = coordinates.first()
+    return "${coordinates.size}:${first.latitude}:${first.longitude}"
+}
 
 private fun routeSignature(shapes: List<RouteShape>, splitIndex: Int?) =
     shapes.joinToString(";") { shape ->
@@ -148,14 +227,20 @@ private fun splitRoute(shapes: List<RouteShape>, splitIndex: Int?): RouteGeometr
         .filter { !it.isActive && it.coordinates.isNotEmpty() }
         .map { it.coordinates.toLineString() }
 
-    if (active == null) return RouteGeometry(inactive, null, null)
-    val split = splitIndex?.takeIf { it > 0 && it < active.coordinates.size - 1 }
-        ?: return RouteGeometry(inactive, null, active.coordinates.toLineString())
+    val keys = shapes.filter { it.coordinates.isNotEmpty() }.map { it.key() }.toSet()
+    if (active == null) return RouteGeometry(inactive, null, null, 1.0, 1.0, keys, null)
+    val split = splitIndex?.takeIf { it > 0 && it < active.coordinates.size - 1 } ?: 0
+    val traveled = active.coordinates.subList(0, split + 1)
+    val upcoming = active.coordinates.subList(split, active.coordinates.size)
 
     return RouteGeometry(
         inactive = inactive,
-        traveled = active.coordinates.subList(0, split + 1).toLineString(),
-        upcoming = active.coordinates.subList(split, active.coordinates.size).toLineString(),
+        traveled = traveled.takeIf { split > 0 }?.toLineString(),
+        upcoming = upcoming.toLineString(),
+        traveledMeters = traveled.meters(),
+        upcomingMeters = upcoming.meters(),
+        shapeKeys = keys,
+        activeKey = active.key(),
     )
 }
 

@@ -82,6 +82,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.log2
 import kotlin.math.pow
 import com.mapbox.maps.plugin.attribution.Attribution as MapboxAttribution
@@ -308,6 +309,9 @@ fun MapboxTransitMap(
             shapes = routeShapes,
             color = routeColor,
             splitIndex = splitIndexFor(routeShapes, vehicles, selectedVehicleId),
+            visibleMeters = {
+                mapView?.mapboxMap?.cameraState?.let { it.metersPerDp() * hypot(viewport.width.toDouble(), viewport.height.toDouble()) / density }
+            },
         )
     }
     val style: @Composable @MapboxStyleComposable () -> Unit = { TransitMapStyle(darkTheme, routes) }

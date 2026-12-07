@@ -229,6 +229,7 @@ private struct LiveMap: View {
         TransitMapView(
             vehicles: mapVM.vehicles,
             selectedVehicleId: mapVM.selection?.tappedVehicleId,
+            routeLineId: mapVM.selection?.routeId,
             routeShapes: mapVM.shownShapes,
             stationRoutes: mapVM.shownStationRoutes,
             routeStops: mapVM.shownStops,

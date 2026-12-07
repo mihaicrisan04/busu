@@ -584,11 +584,23 @@ class MapViewModel(
             val covered = if (left != null && left != line) current.covered + (left to current.details) else current.covered
             val kept = covered[line]
             restored = kept?.isComplete == true
+            // a direction flipped before this line was covered survives the reload
+            val direction = kept?.direction ?: line.direction
+            // another bus of the line, or the line opened again: its route stays drawn through the reload
+            val sameLine = current.details.takeIf { left?.routeId == line.routeId }
+            // a bus's direction isn't in the feed: the bundle already loaded for its line knows its trip's
+            val drawnDirection = direction
+                ?: sameLine?.bundle?.trips?.firstOrNull { it.tripId == line.tripId }?.directionId
+            val drawnShapes = sameLine?.shapes.orEmpty().map {
+                if (drawnDirection == null) it else it.copy(isActive = it.directionId == drawnDirection)
+            }
             current.copy(
                 loadedLine = line,
                 covered = covered,
-                // a direction flipped before this line was covered survives the reload
-                details = kept?.takeIf { restored } ?: LineDetails(direction = kept?.direction ?: line.direction),
+                details = kept?.takeIf { restored } ?: LineDetails(
+                    direction = direction,
+                    shapes = drawnShapes,
+                ),
             )
         }
         if (restored) return
