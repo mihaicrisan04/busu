@@ -1,0 +1,16 @@
+[
+  {
+    "_creationTime": 1793613600000,
+    "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+    "inDepartures": ["05:30", "11:50", "12:10", "23:40"],
+    "inStopName": "Str. Bucium",
+    "outDepartures": ["06:00", "12:20"],
+    "outStopName": "P-ța Unirii",
+    "routeLongName": "Str. Bucium - P-ța Unirii",
+    "routeShortName": "25",
+    "serviceDay": "lv",
+    "serviceName": "Luni-Vineri",
+    "serviceStart": "02.11.2026",
+    "syncedAt": 1793610000000
+  }
+]

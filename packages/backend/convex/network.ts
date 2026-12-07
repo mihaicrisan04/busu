@@ -10,7 +10,11 @@ import {
   type SegmentEstimate,
   type SegmentLookup,
 } from "./etaModel";
-import { type ServiceClock, serviceClock } from "./timetable";
+import {
+  type ServiceClock,
+  serviceClock,
+  terminalDepartures,
+} from "./timetable";
 
 // The network as one transaction sees it at `now`: the static tables read
 // once, and every trip model, segment set and stop's trips built from them.
@@ -23,6 +27,7 @@ export type Network = {
   models: Map<string, Promise<TripModel | null>>;
   segments: Map<string, Promise<Segments>>;
   serving: Map<number, Promise<string[]>>;
+  schedules: Map<string, Promise<Doc<"schedules"> | null>>;
   vehicles?: Promise<Doc<"vehicles">[]>;
 };
 
@@ -51,6 +56,7 @@ export async function loadNetwork(
     models: new Map(),
     segments: new Map(),
     serving: new Map(),
+    schedules: new Map(),
   };
 }
 
@@ -135,6 +141,32 @@ export function tripModel(
       chain: buildChain(stops),
     };
   });
+}
+
+// Departures from a trip's terminal in its line's ctpcj.ro timetable for
+// `serviceDay`; null when the line has none that day.
+export async function tripDepartures(
+  ctx: QueryCtx,
+  network: Network,
+  { route, trip, stops }: TripModel,
+  serviceDay: string,
+) {
+  const schedule = await memo(
+    network.schedules,
+    `${route.routeShortName}:${serviceDay}`,
+    () =>
+      ctx.db
+        .query("schedules")
+        .withIndex("by_short_name_service", (q) =>
+          q
+            .eq("routeShortName", route.routeShortName)
+            .eq("serviceDay", serviceDay),
+        )
+        .first(),
+  );
+  return (
+    schedule && terminalDepartures(schedule, stops[0].name, trip.directionId)
+  );
 }
 
 export type SegmentEntry = {

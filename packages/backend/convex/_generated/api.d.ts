@@ -10,7 +10,6 @@
 
 import type * as actions from "../actions.js";
 import type * as activity from "../activity.js";
-import type * as agencies from "../agencies.js";
 import type * as apns from "../apns.js";
 import type * as arrivals from "../arrivals.js";
 import type * as calendar from "../calendar.js";
@@ -34,6 +33,7 @@ import type * as mcp_tools from "../mcp/tools.js";
 import type * as mcp_usage from "../mcp/usage.js";
 import type * as network from "../network.js";
 import type * as outbound from "../outbound.js";
+import type * as pages from "../pages.js";
 import type * as plus_access from "../plus/access.js";
 import type * as plus_config from "../plus/config.js";
 import type * as plus_customers from "../plus/customers.js";
@@ -44,13 +44,10 @@ import type * as plus_stats from "../plus/stats.js";
 import type * as plus_webhook from "../plus/webhook.js";
 import type * as queries from "../queries.js";
 import type * as realtimeHealth from "../realtimeHealth.js";
-import type * as routes from "../routes.js";
 import type * as schedules from "../schedules.js";
 import type * as sentry from "../sentry.js";
 import type * as shapes from "../shapes.js";
-import type * as stopTimes from "../stopTimes.js";
 import type * as stopTimetable from "../stopTimetable.js";
-import type * as stops from "../stops.js";
 import type * as sync from "../sync.js";
 import type * as syncHealth from "../syncHealth.js";
 import type * as syncJob from "../syncJob.js";
@@ -58,6 +55,7 @@ import type * as syncSchedules from "../syncSchedules.js";
 import type * as timetable from "../timetable.js";
 import type * as tranzy_agencies from "../tranzy/agencies.js";
 import type * as tranzy_lib from "../tranzy/lib.js";
+import type * as tranzy_mirror from "../tranzy/mirror.js";
 import type * as tranzy_routes from "../tranzy/routes.js";
 import type * as tranzy_shapes from "../tranzy/shapes.js";
 import type * as tranzy_stopTimes from "../tranzy/stopTimes.js";
@@ -66,18 +64,12 @@ import type * as tranzy_trips from "../tranzy/trips.js";
 import type * as tranzy_usage from "../tranzy/usage.js";
 import type * as tranzy_vehicles from "../tranzy/vehicles.js";
 import type * as tripRuns from "../tripRuns.js";
-import type * as trips from "../trips.js";
-import type * as validators_agency from "../validators/agency.js";
-import type * as validators_route from "../validators/route.js";
+import type * as validators_responses from "../validators/responses.js";
 import type * as validators_schedule from "../validators/schedule.js";
 import type * as validators_shape from "../validators/shape.js";
-import type * as validators_stop from "../validators/stop.js";
-import type * as validators_stopTime from "../validators/stopTime.js";
 import type * as validators_syncOutcome from "../validators/syncOutcome.js";
-import type * as validators_trip from "../validators/trip.js";
 import type * as validators_vehicle from "../validators/vehicle.js";
 import type * as vehicles from "../vehicles.js";
-import type * as waitlist from "../waitlist.js";
 
 import type {
   ApiFromModules,
@@ -88,7 +80,6 @@ import type {
 declare const fullApi: ApiFromModules<{
   actions: typeof actions;
   activity: typeof activity;
-  agencies: typeof agencies;
   apns: typeof apns;
   arrivals: typeof arrivals;
   calendar: typeof calendar;
@@ -112,6 +103,7 @@ declare const fullApi: ApiFromModules<{
   "mcp/usage": typeof mcp_usage;
   network: typeof network;
   outbound: typeof outbound;
+  pages: typeof pages;
   "plus/access": typeof plus_access;
   "plus/config": typeof plus_config;
   "plus/customers": typeof plus_customers;
@@ -122,13 +114,10 @@ declare const fullApi: ApiFromModules<{
   "plus/webhook": typeof plus_webhook;
   queries: typeof queries;
   realtimeHealth: typeof realtimeHealth;
-  routes: typeof routes;
   schedules: typeof schedules;
   sentry: typeof sentry;
   shapes: typeof shapes;
-  stopTimes: typeof stopTimes;
   stopTimetable: typeof stopTimetable;
-  stops: typeof stops;
   sync: typeof sync;
   syncHealth: typeof syncHealth;
   syncJob: typeof syncJob;
@@ -136,6 +125,7 @@ declare const fullApi: ApiFromModules<{
   timetable: typeof timetable;
   "tranzy/agencies": typeof tranzy_agencies;
   "tranzy/lib": typeof tranzy_lib;
+  "tranzy/mirror": typeof tranzy_mirror;
   "tranzy/routes": typeof tranzy_routes;
   "tranzy/shapes": typeof tranzy_shapes;
   "tranzy/stopTimes": typeof tranzy_stopTimes;
@@ -144,18 +134,12 @@ declare const fullApi: ApiFromModules<{
   "tranzy/usage": typeof tranzy_usage;
   "tranzy/vehicles": typeof tranzy_vehicles;
   tripRuns: typeof tripRuns;
-  trips: typeof trips;
-  "validators/agency": typeof validators_agency;
-  "validators/route": typeof validators_route;
+  "validators/responses": typeof validators_responses;
   "validators/schedule": typeof validators_schedule;
   "validators/shape": typeof validators_shape;
-  "validators/stop": typeof validators_stop;
-  "validators/stopTime": typeof validators_stopTime;
   "validators/syncOutcome": typeof validators_syncOutcome;
-  "validators/trip": typeof validators_trip;
   "validators/vehicle": typeof validators_vehicle;
   vehicles: typeof vehicles;
-  waitlist: typeof waitlist;
 }>;
 
 /**

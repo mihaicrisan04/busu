@@ -3,7 +3,7 @@
 // {CODE} is the line's short name (e.g. "31", "M21", "5N", "A1") and is
 // case-sensitive; {lv|s|d} is the service day. Tranzy has no schedule data,
 // so this is the only source for day-split departure timetables. Pure parsing
-// helpers shared by the ingestion action and the standalone fetch script.
+// helpers for the ingestion action.
 
 export const SERVICE_DAYS = ["lv", "s", "d"] as const;
 export type ServiceDay = (typeof SERVICE_DAYS)[number];

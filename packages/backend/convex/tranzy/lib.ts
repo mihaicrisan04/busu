@@ -86,6 +86,16 @@ export const intOrNull = orNull(int);
 export const numOrNull = orNull(num);
 export const strOrNull = orNull(str);
 
+// missing and null both become absent, as an optional stored field
+export const orAbsent =
+  <T>(read: (value: unknown, field: string) => T) =>
+  (value: unknown, field: string): T | undefined =>
+    isMissing(value) ? undefined : read(value, field);
+
+export const optInt = orAbsent(int);
+export const optNum = orAbsent(num);
+export const optStr = orAbsent(str);
+
 // Maps a raw feed into mutation args, row by row. Rejects the whole feed on the
 // first bad field or on a repeated business key: nothing is written.
 export function mapFeed<T>(

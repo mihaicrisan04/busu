@@ -9,12 +9,14 @@ export type Row = { _id: string; _creationTime: number } & Record<
   unknown
 >;
 
+// [column, Convex field, type, "null" when optional]. A timestamp arrives as
+// epoch ms.
+type Column = [name: string, field: string, type: string, nullable?: "null"];
+
 type Spec = {
   name: string;
-  columns: string;
-  // Convex field → type, as read_json parses a pulled page
-  fields: Record<string, string>;
-  select: string;
+  columns: Column[];
+  key: string[];
   // runs and errors never change once written; a day's accuracy is replaced
   onConflict: "ignore" | "replace";
 };
@@ -22,75 +24,81 @@ type Spec = {
 export const TABLES: Record<HistoryTable, Spec> = {
   tripRuns: {
     name: "trip_runs",
-    columns: `id varchar primary key, created_at double not null,
-      service_date date not null, day_kind varchar not null,
-      route_id integer not null, shape_id varchar not null,
-      trip_id varchar not null, label varchar not null,
-      started_at timestamp not null, scheduled_departure timestamp,
-      passes struct(i integer, t integer)[] not null`,
-    fields: {
-      _id: "varchar",
-      _creationTime: "double",
-      serviceDate: "date",
-      dayKind: "varchar",
-      routeId: "integer",
-      shapeId: "varchar",
-      tripId: "varchar",
-      label: "varchar",
-      startedAt: "bigint",
-      scheduledDeparture: "bigint",
-      passes: "struct(i integer, t integer)[]",
-    },
-    select: `_id, _creationTime, serviceDate, dayKind, routeId, shapeId,
-      tripId, label, epoch_ms(startedAt), epoch_ms(scheduledDeparture), passes`,
+    columns: [
+      ["id", "_id", "varchar"],
+      ["created_at", "_creationTime", "double"],
+      ["service_date", "serviceDate", "date"],
+      ["day_kind", "dayKind", "varchar"],
+      ["route_id", "routeId", "integer"],
+      ["shape_id", "shapeId", "varchar"],
+      ["trip_id", "tripId", "varchar"],
+      ["label", "label", "varchar"],
+      ["started_at", "startedAt", "timestamp"],
+      ["scheduled_departure", "scheduledDeparture", "timestamp", "null"],
+      ["passes", "passes", "struct(i integer, t integer)[]"],
+    ],
+    key: ["id"],
     onConflict: "ignore",
   },
   etaErrors: {
     name: "eta_errors",
-    columns: `id varchar primary key, created_at double not null,
-      source varchar not null, horizon_seconds double not null,
-      error_seconds double not null, resolved_at timestamp not null,
-      route_id integer, stop_id integer, service_date date, slot integer`,
-    fields: {
-      _id: "varchar",
-      _creationTime: "double",
-      source: "varchar",
-      horizonSeconds: "double",
-      errorSeconds: "double",
-      at: "bigint",
-      routeId: "integer",
-      stopId: "integer",
-      serviceDate: "date",
-      slot: "integer",
-    },
-    select: `_id, _creationTime, source, horizonSeconds, errorSeconds,
-      epoch_ms("at"), routeId, stopId, serviceDate, slot`,
+    columns: [
+      ["id", "_id", "varchar"],
+      ["created_at", "_creationTime", "double"],
+      ["source", "source", "varchar"],
+      ["horizon_seconds", "horizonSeconds", "double"],
+      ["error_seconds", "errorSeconds", "double"],
+      ["resolved_at", "at", "timestamp"],
+      ["route_id", "routeId", "integer", "null"],
+      ["stop_id", "stopId", "integer", "null"],
+      ["service_date", "serviceDate", "date", "null"],
+      ["slot", "slot", "integer", "null"],
+    ],
+    key: ["id"],
     onConflict: "ignore",
   },
   etaAccuracyDaily: {
     name: "eta_accuracy_daily",
-    columns: `service_date date not null, source varchar not null,
-      horizon varchar not null, created_at double not null,
-      day_kind varchar not null, samples integer not null,
-      mae_seconds double not null, p80_seconds double not null,
-      bias_seconds double not null,
-      primary key (service_date, source, horizon)`,
-    fields: {
-      serviceDate: "date",
-      source: "varchar",
-      horizon: "varchar",
-      _creationTime: "double",
-      dayKind: "varchar",
-      samples: "integer",
-      maeSeconds: "double",
-      p80Seconds: "double",
-      biasSeconds: "double",
-    },
-    select: `serviceDate, source, horizon, _creationTime, dayKind, samples,
-      maeSeconds, p80Seconds, biasSeconds`,
+    columns: [
+      ["service_date", "serviceDate", "date"],
+      ["source", "source", "varchar"],
+      ["horizon", "horizon", "varchar"],
+      ["created_at", "_creationTime", "double"],
+      ["day_kind", "dayKind", "varchar"],
+      ["samples", "samples", "integer"],
+      ["mae_seconds", "maeSeconds", "double"],
+      ["p80_seconds", "p80Seconds", "double"],
+      ["bias_seconds", "biasSeconds", "double"],
+    ],
+    key: ["service_date", "source", "horizon"],
     onConflict: "replace",
   },
 };
+
+const tableDdl = ({ columns, key }: Spec) =>
+  [
+    ...columns.map(
+      ([name, , type, nullable]) =>
+        `${name} ${type}${nullable ? "" : " not null"}`,
+    ),
+    `primary key (${key.join(", ")})`,
+  ].join(", ");
+
+// how read_json parses each field of a pulled page
+const jsonColumns = ({ columns }: Spec) =>
+  columns
+    .map(
+      ([, field, type]) =>
+        `"${field}": '${type === "timestamp" ? "bigint" : type}'`,
+    )
+    .join(", ");
+
+const selectFields = ({ columns }: Spec) =>
+  columns
+    .map(([, field, type]) =>
+      type === "timestamp" ? `epoch_ms("${field}")` : `"${field}"`,
+    )
+    .join(", ");
 
 export type Store = Awaited<ReturnType<typeof openStore>>;
 
@@ -107,7 +115,9 @@ export async function openStore(
   if (readOnly) await db.run("set enable_external_access = false");
   else {
     for (const spec of Object.values(TABLES)) {
-      await db.run(`create table if not exists ${spec.name} (${spec.columns})`);
+      await db.run(
+        `create table if not exists ${spec.name} (${tableDdl(spec)})`,
+      );
     }
     await db.run(`create table if not exists archived_weeks (
       table_name varchar, week date, rows integer not null,
@@ -131,13 +141,10 @@ export async function openStore(
       const spec = TABLES[table];
       const file = join(scratch, `${table}.json`);
       await writeFile(file, rows.map((row) => JSON.stringify(row)).join("\n"));
-      const fields = Object.entries(spec.fields)
-        .map(([name, type]) => `"${name}": '${type}'`)
-        .join(", ");
       await db.run(
         `insert or ${spec.onConflict} into ${spec.name}
-         select ${spec.select}
-         from read_json('${file}', format = 'newline_delimited', columns = {${fields}})`,
+         select ${selectFields(spec)}
+         from read_json('${file}', format = 'newline_delimited', columns = {${jsonColumns(spec)}})`,
       );
     },
 

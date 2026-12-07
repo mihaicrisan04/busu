@@ -1,7 +1,10 @@
 /// <reference types="vite/client" />
+
+import type { FunctionReference } from "convex/server";
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { internal } from "./_generated/api";
+import type { TableNames } from "./_generated/dataModel";
 import schema from "./schema";
 import {
   int,
@@ -280,16 +283,16 @@ describe("table snapshot safety", () => {
       });
     }
     await expect(
-      t.mutation(internal.routes.updateRoutes, {
-        routes: [
+      t.mutation(internal.tranzy.routes.updateRoutes, {
+        rows: [
           {
-            route_id: 1,
-            agency_id: 2,
-            route_short_name: "1",
-            route_long_name: "",
-            route_color: "#000000",
-            route_type: 3,
-            route_desc: "",
+            routeId: 1,
+            agencyId: 2,
+            routeShortName: "1",
+            routeLongName: "",
+            routeColor: "#000000",
+            routeType: 3,
+            routeDesc: "",
           },
         ],
         runStartedAt: 1_000,
@@ -333,5 +336,202 @@ describe("table snapshot safety", () => {
     const rows = await t.run((ctx) => ctx.db.query("stopTimes").collect());
     expect(rows).toHaveLength(10);
     expect(rows.every((r) => r.arrivalTime === "08:00:00")).toBe(true);
+  });
+});
+
+describe("stored rows", () => {
+  const sync = (
+    t: TestConvex,
+    endpoint: string,
+    rows: unknown[],
+    fetch: FunctionReference<"action", "internal", { scheduled?: boolean }>,
+  ) => {
+    feeds = { [endpoint]: rows };
+    clock += 3_600_000;
+    vi.setSystemTime(clock);
+    return t.action(fetch, {});
+  };
+  const stored = (t: TestConvex, table: TableNames) =>
+    t.run(async (ctx) =>
+      (await ctx.db.query(table).collect()).map(
+        ({ _id, _creationTime, ...row }) => row,
+      ),
+    );
+
+  test("each static entity lands as its camelCase row, and a field gone null is removed", async () => {
+    const t = newTest();
+    const cases: [
+      TableNames,
+      string,
+      FunctionReference<"action", "internal", { scheduled?: boolean }>,
+      Record<string, unknown>,
+      Record<string, unknown>,
+      Record<string, unknown>,
+      Record<string, unknown>,
+    ][] = [
+      [
+        "agencies",
+        "agency",
+        internal.tranzy.agencies.fetchAgencies,
+        {
+          agency_id: "2",
+          agency_name: "CTP",
+          agency_url: "https://ctpcj.ro",
+          agency_timezone: "Europe/Bucharest",
+          agency_lang: "ro",
+        },
+        {
+          agencyId: 2,
+          agencyName: "CTP",
+          agencyUrl: "https://ctpcj.ro",
+          agencyTimezone: "Europe/Bucharest",
+          agencyLang: "ro",
+        },
+        { agency_id: 2, agency_name: "CTP", agency_url: null },
+        { agencyId: 2, agencyName: "CTP" },
+      ],
+      [
+        "routes",
+        "routes",
+        internal.tranzy.routes.fetchRoutes,
+        { ...route(7), route_desc: "x", route_color: "#ff0000" },
+        {
+          routeId: 7,
+          agencyId: 2,
+          routeShortName: "7",
+          routeLongName: "",
+          routeType: 3,
+          routeColor: "#ff0000",
+          routeDesc: "x",
+        },
+        { ...route(7), route_type: "0" },
+        {
+          routeId: 7,
+          agencyId: 2,
+          routeShortName: "7",
+          routeLongName: "",
+          routeType: 0,
+          routeColor: "#000000",
+          routeDesc: "",
+        },
+      ],
+      [
+        "stops",
+        "stops",
+        internal.tranzy.stops.fetchStops,
+        {
+          stop_id: "5",
+          stop_name: "Piata",
+          stop_desc: "d",
+          stop_lat: "46.77",
+          stop_lon: 23.6,
+          location_type: 0,
+          stop_code: 123,
+        },
+        {
+          stopId: 5,
+          stopName: "Piata",
+          stopDesc: "d",
+          stopLat: 46.77,
+          stopLon: 23.6,
+          locationType: 0,
+          stopCode: "123",
+        },
+        {
+          stop_id: 5,
+          stop_name: "Piata",
+          stop_desc: null,
+          stop_lat: 46.77,
+          stop_lon: 23.6,
+          stop_code: null,
+        },
+        { stopId: 5, stopName: "Piata", stopLat: 46.77, stopLon: 23.6 },
+      ],
+      [
+        "trips",
+        "trips",
+        internal.tranzy.trips.fetchTrips,
+        {
+          route_id: 7,
+          trip_id: "7_0",
+          trip_headsign: "Centru",
+          direction_id: "0",
+          block_id: 3,
+          shape_id: "7_0",
+          wheelchair_accessible: 1,
+          bikes_allowed: 0,
+        },
+        {
+          routeId: 7,
+          tripId: "7_0",
+          tripHeadsign: "Centru",
+          directionId: 0,
+          blockId: 3,
+          shapeId: "7_0",
+          wheelchairAccessible: 1,
+          bikesAllowed: 0,
+        },
+        {
+          route_id: 7,
+          trip_id: "7_0",
+          trip_headsign: "Centru",
+          direction_id: 1,
+          block_id: null,
+          shape_id: "7_0",
+        },
+        {
+          routeId: 7,
+          tripId: "7_0",
+          tripHeadsign: "Centru",
+          directionId: 1,
+          shapeId: "7_0",
+        },
+      ],
+      [
+        "stopTimes",
+        "stop_times",
+        internal.tranzy.stopTimes.fetchStopTimes,
+        {
+          trip_id: "7_0",
+          arrival_time: "08:00:00",
+          departure_time: "08:01:00",
+          stop_id: 5,
+          stop_sequence: "1",
+          stop_headsign: "h",
+          pickup_type: 0,
+          drop_off_type: 1,
+          shape_dist_traveled: "1.5",
+          timepoint: 1,
+        },
+        {
+          tripId: "7_0",
+          stopId: 5,
+          stopSequence: 1,
+          arrivalTime: "08:00:00",
+          departureTime: "08:01:00",
+          stopHeadsign: "h",
+          pickupType: 0,
+          dropOffType: 1,
+          shapeDistTraveled: 1.5,
+          timepoint: 1,
+        },
+        { trip_id: "7_0", stop_id: 5, stop_sequence: 1, arrival_time: null },
+        { tripId: "7_0", stopId: 5, stopSequence: 1 },
+      ],
+    ];
+    for (const [
+      table,
+      endpoint,
+      fetch,
+      first,
+      firstRow,
+      second,
+      secondRow,
+    ] of cases) {
+      await sync(t, endpoint, [first], fetch);
+      expect(await stored(t, table)).toEqual([firstRow]);
+      await sync(t, endpoint, [second], fetch);
+      expect(await stored(t, table)).toEqual([secondRow]);
+    }
   });
 });

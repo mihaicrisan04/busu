@@ -1,0 +1,202 @@
+{
+  "activeTrip": {
+    "_creationTime": 1793613600000,
+    "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+    "directionId": 1,
+    "routeId": 25,
+    "shapeId": "S25_1",
+    "tripHeadsign": "Str. Bucium",
+    "tripId": "25_1",
+    "wheelchairAccessible": 1
+  },
+  "route": {
+    "_creationTime": 1793613600000,
+    "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+    "agencyId": 2,
+    "routeColor": "#E4002B",
+    "routeId": 25,
+    "routeLongName": "Str. Bucium - P-ța Unirii",
+    "routeShortName": "25",
+    "routeType": 3
+  },
+  "shapes": [
+    {
+      "directionId": 0,
+      "points": [
+        {
+          "_creationTime": 1793613600000,
+          "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+          "shapeId": "S25_0",
+          "shapePtLat": 46.74,
+          "shapePtLon": 23.6,
+          "shapePtSequence": 1
+        },
+        {
+          "_creationTime": 1793613600000,
+          "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+          "shapeDistTraveled": 556,
+          "shapeId": "S25_0",
+          "shapePtLat": 46.745,
+          "shapePtLon": 23.6,
+          "shapePtSequence": 2
+        },
+        {
+          "_creationTime": 1793613600000,
+          "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+          "shapeDistTraveled": 1112,
+          "shapeId": "S25_0",
+          "shapePtLat": 46.75,
+          "shapePtLon": 23.6,
+          "shapePtSequence": 3
+        },
+        {
+          "_creationTime": 1793613600000,
+          "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+          "shapeDistTraveled": 1668,
+          "shapeId": "S25_0",
+          "shapePtLat": 46.755,
+          "shapePtLon": 23.6,
+          "shapePtSequence": 4
+        },
+        {
+          "_creationTime": 1793613600000,
+          "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+          "shapeDistTraveled": 2224,
+          "shapeId": "S25_0",
+          "shapePtLat": 46.76,
+          "shapePtLon": 23.6,
+          "shapePtSequence": 5
+        }
+      ],
+      "shapeId": "S25_0",
+      "tripId": "25_0"
+    },
+    {
+      "directionId": 1,
+      "points": [
+        {
+          "_creationTime": 1793613600000,
+          "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+          "shapeId": "S25_1",
+          "shapePtLat": 46.76,
+          "shapePtLon": 23.6,
+          "shapePtSequence": 1
+        },
+        {
+          "_creationTime": 1793613600000,
+          "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+          "shapeDistTraveled": 556,
+          "shapeId": "S25_1",
+          "shapePtLat": 46.755,
+          "shapePtLon": 23.6,
+          "shapePtSequence": 2
+        },
+        {
+          "_creationTime": 1793613600000,
+          "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+          "shapeDistTraveled": 1112,
+          "shapeId": "S25_1",
+          "shapePtLat": 46.75,
+          "shapePtLon": 23.6,
+          "shapePtSequence": 3
+        },
+        {
+          "_creationTime": 1793613600000,
+          "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+          "shapeDistTraveled": 1668,
+          "shapeId": "S25_1",
+          "shapePtLat": 46.745,
+          "shapePtLon": 23.6,
+          "shapePtSequence": 4
+        },
+        {
+          "_creationTime": 1793613600000,
+          "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+          "shapeDistTraveled": 2224,
+          "shapeId": "S25_1",
+          "shapePtLat": 46.74,
+          "shapePtLon": 23.6,
+          "shapePtSequence": 5
+        }
+      ],
+      "shapeId": "S25_1",
+      "tripId": "25_1"
+    }
+  ],
+  "stops": [
+    {
+      "_creationTime": 1793613600000,
+      "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+      "arrivalTime": "05:00:00",
+      "locationType": 0,
+      "sequence": 1,
+      "stopId": 405,
+      "stopLat": 46.76,
+      "stopLon": 23.6,
+      "stopName": "P-ța Unirii"
+    },
+    {
+      "_creationTime": 1793613600000,
+      "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+      "locationType": 0,
+      "sequence": 2,
+      "stopId": 404,
+      "stopLat": 46.755,
+      "stopLon": 23.6,
+      "stopName": "Piața Mihai Viteazu"
+    },
+    {
+      "_creationTime": 1793613600000,
+      "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+      "locationType": 0,
+      "sequence": 3,
+      "stopId": 403,
+      "stopLat": 46.75,
+      "stopLon": 23.6,
+      "stopName": "Spitalul de Copii"
+    },
+    {
+      "_creationTime": 1793613600000,
+      "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+      "locationType": 0,
+      "sequence": 4,
+      "stopCode": "CT1",
+      "stopId": 402,
+      "stopLat": 46.745,
+      "stopLon": 23.6,
+      "stopName": "Calea Turzii"
+    },
+    {
+      "_creationTime": 1793613600000,
+      "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+      "locationType": 0,
+      "sequence": 5,
+      "stopId": 401,
+      "stopLat": 46.74,
+      "stopLon": 23.6,
+      "stopName": "Str. Bucium"
+    }
+  ],
+  "trips": [
+    {
+      "_creationTime": 1793613600000,
+      "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+      "directionId": 0,
+      "routeId": 25,
+      "shapeId": "S25_0",
+      "tripHeadsign": "P-ța Unirii",
+      "tripId": "25_0",
+      "wheelchairAccessible": 1
+    },
+    {
+      "_creationTime": 1793613600000,
+      "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+      "directionId": 1,
+      "routeId": 25,
+      "shapeId": "S25_1",
+      "tripHeadsign": "Str. Bucium",
+      "tripId": "25_1",
+      "wheelchairAccessible": 1
+    }
+  ]
+}
