@@ -190,14 +190,7 @@ struct StationWidgetView: View {
                 }
             }
         } else {
-            VStack(spacing: 4) {
-                Text("Choose a station")
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
-                Text("Touch and hold the widget, then Edit Widget.")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(.secondary)
-            }
-            .multilineTextAlignment(.center)
+            BoardMessage(title: "Choose a station", detail: "Touch and hold the widget, then Edit Widget.", family: family)
         }
     }
 

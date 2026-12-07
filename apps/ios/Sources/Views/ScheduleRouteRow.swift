@@ -6,6 +6,9 @@ import SwiftUI
 /// fade continuously with the scroll so they're gone before sliding under the
 /// pinned number. Tapping anywhere in the row opens the line.
 struct ScheduleRouteRow: View {
+    /// Set by the first swipe on any row; the board stops hinting after that.
+    static let carouselDiscoveredKey = "schedules.carouselDiscovered"
+
     let route: Route
     let summary: RouteScheduleSummary?
     let isLoaded: Bool
@@ -26,8 +29,7 @@ struct ScheduleRouteRow: View {
     /// nudge it again within the same visit.
     @State private var peekedTrigger: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Set by the first swipe on any row; the board stops hinting after that.
-    @AppStorage("schedules.carouselDiscovered") private var carouselDiscovered = false
+    @AppStorage(Self.carouselDiscoveredKey) private var carouselDiscovered = false
 
     private var directions: [DirectionSchedule] {
         summary?.directions ?? []

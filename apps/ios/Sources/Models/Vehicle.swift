@@ -1,4 +1,3 @@
-import Combine
 import ConvexMobile
 import CoreLocation
 import Foundation
@@ -26,13 +25,5 @@ struct Vehicle: Decodable, Identifiable, Equatable {
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-    }
-
-    var isWheelchairAccessible: Bool {
-        wheelchairAccessible == "WHEELCHAIR_ACCESSIBLE"
-    }
-
-    var isBikeAccessible: Bool {
-        bikeAccessible == "BIKE_ACCESSIBLE"
     }
 }

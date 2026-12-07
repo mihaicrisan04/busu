@@ -13,7 +13,7 @@ struct MapScreen: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openStationSearch) private var openStationSearch
-    @AppStorage("onboarded") private var onboarded = false
+    @AppStorage(OnboardingView.completedKey) private var onboarded = false
     @State private var showSettings = false
     @State private var isOnScreen = false
     @State private var location = LocationService()
@@ -151,7 +151,7 @@ struct MapScreen: View {
     /// present two sheets.
     private func openLinkedStation() {
         guard let stopId = linkedStopId,
-              let station = repository.allStops.first(where: { $0.stopId == stopId })
+              let station = repository.stopsById[stopId]
         else { return }
         guard !showSettings else {
             showSettings = false

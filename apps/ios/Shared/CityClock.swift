@@ -6,11 +6,11 @@ enum CityClock {
     static let timeZone = City.timeZone
 
     /// Days, hours and weekdays as Cluj counts them, wherever the phone is.
-    static var calendar: Calendar {
+    static let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         return calendar
-    }
+    }()
 
     /// "22:58"
     static func string(_ date: Date) -> String {

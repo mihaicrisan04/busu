@@ -89,13 +89,7 @@ private struct LineScreen: View {
             ),
             actions: RouteSheet.Actions(
                 onToggleFavorite: {
-                    favorites.toggleFavorite(
-                        routeId: line.routeId,
-                        shortName: line.shortName,
-                        routeColor: line.routeColorHex,
-                        routeType: line.routeType,
-                        shapeId: mapVM.details(for: line).bundle?.activeTrip?.shapeId
-                    )
+                    favorites.toggleFavorite(routeId: line.routeId, shortName: line.shortName, routeType: line.routeType)
                 },
                 onBack: onBack,
                 onClose: { mapVM.close() },

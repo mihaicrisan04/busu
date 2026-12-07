@@ -24,7 +24,9 @@ struct StopsTimeline: View {
 
     var body: some View {
         let _: Void = RenderProbe.hit("StopsTimeline")
-        let rows = renderedStops
+        let nearest = nearestStopIndex
+        let rows = renderedStops(from: nearest)
+        let base = nearest.flatMap { serviceMinute(stops[$0].arrivalTime) }
         // lazy: a line opens with its stops below the fold, and laying out
         // every row and its chips up front dropped frames as the sheet rose
         LazyVStack(alignment: .leading, spacing: 0) {
@@ -36,7 +38,7 @@ struct StopsTimeline: View {
                     color: color,
                     isFirst: position == 0,
                     isLast: position == rows.count - 1,
-                    trailing: trailing(forStopAt: item.index),
+                    trailing: trailing(forStopAt: item.index, liveBase: base),
                     connections: connections(for: item.stop),
                     expanded: expanded.contains(item.stop.id),
                     onToggleExpanded: {
@@ -62,14 +64,15 @@ struct StopsTimeline: View {
     }
 
     /// All stops, or — for a live bus — only those from its nearest stop onward.
-    private var renderedStops: [(index: Int, stop: PlainStopWithTime)] {
+    private func renderedStops(from nearest: Int?) -> [(index: Int, stop: PlainStopWithTime)] {
         let all = stops.enumerated().map { (index: $0.offset, stop: $0.element) }
-        if isLiveBus, let nearest = nearestStopIndex {
+        if let nearest {
             return Array(all[nearest...])
         }
         return all
     }
 
+    /// Nil for a plain route.
     private var nearestStopIndex: Int? {
         guard let coordinate = vehicle?.coordinate else { return nil }
         return stops.nearestIndex(to: coordinate)
@@ -87,12 +90,10 @@ struct StopsTimeline: View {
             }
     }
 
-    /// Live bus → ETA from its nearest stop (relative offsets). Plain route → the
-    /// scheduled clock time.
-    private func trailing(forStopAt index: Int) -> String {
-        if isLiveBus, let nearest = nearestStopIndex,
-           let base = serviceMinute(stops[nearest].arrivalTime),
-           let target = serviceMinute(stops[index].arrivalTime) {
+    /// Live bus → ETA from its nearest stop's time, `liveBase` (relative
+    /// offsets). Plain route → the scheduled clock time.
+    private func trailing(forStopAt index: Int, liveBase: Int?) -> String {
+        if let base = liveBase, let target = serviceMinute(stops[index].arrivalTime) {
             return max(target - base, 0).shortMinutes
         }
         return clock(stops[index].arrivalTime)

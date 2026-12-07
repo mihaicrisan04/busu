@@ -131,7 +131,7 @@ struct RouteSheet: View, Equatable {
     let content: Content
     let actions: Actions
 
-    @AppStorage("pref.showBuyTickets") private var showBuyTickets = true
+    @AppStorage(BuyTicketsSection.shownKey) private var showBuyTickets = true
     @State private var scrolled = false
     @State private var currentDirection: Int
     @State private var timetableDay: ServiceDay = .current
@@ -180,11 +180,7 @@ struct RouteSheet: View, Equatable {
         // it, never through it. Always at its ideal height, so the peek measured
         // from it can't depend on the detent it sets. One slab under both header
         // forms: their crossfade never lets the rows show through
-        .safeAreaInset(edge: .top, spacing: 0) {
-            ZStack(alignment: .top) { header }
-                .fixedSize(horizontal: false, vertical: true)
-                .background(Color(.systemGroupedBackground))
-        }
+        .pinnedSheetHeader { header }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rise.height = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
         .animation(.easeInOut(duration: 0.25), value: displayDirection)
@@ -346,13 +342,7 @@ struct RouteSheet: View, Equatable {
     @ViewBuilder
     private var title: some View {
         if showDirectionMenu {
-            Menu {
-                Picker("Direction", selection: directionSelection) {
-                    ForEach(allDirections, id: \.self) { dir in
-                        Text(headsign(dir)).tag(dir)
-                    }
-                }
-            } label: {
+            directionMenu {
                 // rebuilt per direction so the label lays out at its new size
                 // instead of resizing in place, and fades in alone so the two titles
                 // never overlap mid-flip
@@ -360,7 +350,6 @@ struct RouteSheet: View, Equatable {
                     .id(displayDirection)
                     .transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
-            .tint(content.selection.color) // open state + picker tick in the line colour, not accent blue
             .sensoryFeedback(.selection, trigger: currentDirection)
         } else {
             routeTitle(displayDirection, interactive: false)
@@ -372,23 +361,31 @@ struct RouteSheet: View, Equatable {
     @ViewBuilder
     private var compactTitle: some View {
         if showDirectionMenu {
-            Menu {
-                Picker("Direction", selection: directionSelection) {
-                    ForEach(allDirections, id: \.self) { dir in
-                        Text(headsign(dir)).tag(dir)
-                    }
-                }
-            } label: {
+            directionMenu {
                 destinationText(displayDirection)
                     .foregroundStyle(content.selection.color)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .tint(content.selection.color)
         } else {
             destinationText(displayDirection)
                 .foregroundStyle(content.selection.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// Picks the direction from either title. The open menu and its tick wear
+    /// the line's colour, not accent blue.
+    private func directionMenu(@ViewBuilder label: () -> some View) -> some View {
+        Menu {
+            Picker("Direction", selection: directionSelection) {
+                ForEach(allDirections, id: \.self) { dir in
+                    Text(headsign(dir)).tag(dir)
+                }
+            }
+        } label: {
+            label()
+        }
+        .tint(content.selection.color)
     }
 
     /// "to Destination", the joining word light; the headsign alone before

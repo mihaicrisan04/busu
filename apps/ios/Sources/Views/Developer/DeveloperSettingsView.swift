@@ -8,7 +8,7 @@
         /// Closes the whole Settings sheet, not just this page.
         let dismissSettings: () -> Void
 
-        @AppStorage("onboarded") private var onboarded = false
+        @AppStorage(OnboardingView.completedKey) private var onboarded = false
 
         var body: some View {
             List {
@@ -194,10 +194,6 @@
                 }
                 .pickerStyle(.menu)
                 .settingsRow()
-                SettingsToggle(
-                    isOn: $overrides.showsHourRail, icon: "slider.horizontal.3", title: "Hour rail",
-                    subtitle: "The sliding day under the timetable’s drums, with its Now chip."
-                )
                 SettingsToggle(
                     isOn: $overrides.showsMapScale, icon: "ruler.fill", title: "Map zoom readout",
                     subtitle: "Metres per point, metres across and whether buses cluster, under the settings button."

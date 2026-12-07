@@ -10,7 +10,6 @@ import SwiftUI
 struct RouteSelection: Hashable, Identifiable {
     let routeId: Int
     let shortName: String
-    let routeColorHex: String?
     let routeType: Int
     let tappedVehicleId: String?
     let tripId: String?
@@ -27,7 +26,6 @@ struct RouteSelection: Hashable, Identifiable {
     init(vehicle: Vehicle) {
         routeId = vehicle.routeId
         shortName = vehicle.routeShortName
-        routeColorHex = vehicle.routeColor
         routeType = vehicle.routeType
         tappedVehicleId = vehicle.id
         tripId = vehicle.tripId
@@ -37,7 +35,6 @@ struct RouteSelection: Hashable, Identifiable {
     init(route: Route, direction: Int? = nil) {
         routeId = route.routeId
         shortName = route.shortName
-        routeColorHex = route.routeColor
         routeType = route.routeType
         tappedVehicleId = nil
         tripId = nil
@@ -49,12 +46,7 @@ struct RouteSelection: Hashable, Identifiable {
     }
 
     var typeLabel: String {
-        switch routeType {
-        case 0: return String(localized: "Tram")
-        case 3: return String(localized: "Bus")
-        case 11: return String(localized: "Trolleybus")
-        default: return String(localized: "Bus")
-        }
+        RouteTypeStyle.label(routeType)
     }
 }
 
@@ -111,7 +103,7 @@ final class MapViewModel {
     /// Where the camera rests: the map reports it after every pan and zoom.
     /// Not observed, so panning redraws nothing.
     @ObservationIgnored var region = MKCoordinateRegion(
-        center: CLLocationCoordinate2D(latitude: 46.7712, longitude: 23.6236),
+        center: City.center,
         span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
     )
 
@@ -562,12 +554,7 @@ final class MapViewModel {
 
         let tripId = selection.tripId
 
-        // shapeId convention is "{routeId}_{direction}" — a probe to skip the
-        // heavy points payload only when BOTH directions are cached and fresh
-        // (30-day TTL). Confirmed against the bundle's real shapeIds below.
-        let includePoints = await !repository.areShapesFresh([
-            "\(selection.routeId)_0", "\(selection.routeId)_1"
-        ])
+        let includePoints = await !repository.areShapesCached(routeId: selection.routeId)
 
         guard let bundle = await repository.fetchRouteBundle(
             routeId: selection.routeId,
@@ -670,11 +657,8 @@ final class MapViewModel {
 
         var shapes: [RouteShape] = []
         for shape in bundle.shapes {
-            let coordinates = shape.points.isEmpty
-                ? await repository.getCachedShape(shape.shapeId)
-                : await repository.cacheShape(shape.shapeId, points: shape.points)
-            shapes.append(RouteShape(
-                coordinates: coordinates,
+            await shapes.append(RouteShape(
+                coordinates: repository.coordinates(of: shape),
                 isActive: shape.directionId == details.direction,
                 directionId: shape.directionId
             ))

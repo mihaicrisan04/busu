@@ -27,15 +27,9 @@ struct LineChip: View {
     let color: Color
     let routeType: Int
 
-    /// Tram gets the tram glyph; trolleybus + bus share the bus glyph (no distinct
-    /// SF Symbol for a trolleybus). Mirrors the app's other mode→icon mappings.
-    private var icon: String {
-        routeType == 0 ? "tram" : "bus"
-    }
-
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: icon)
+            Image(systemName: RouteTypeStyle.symbol(routeType, filled: false))
                 .font(.caption2.weight(.bold))
             Text(shortName)
                 .font(.subheadline.weight(.heavy))
@@ -72,15 +66,9 @@ struct LineCard: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: DS.Space.s)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(.tertiary)
+                ListCardChevron()
             }
-            .padding(.horizontal, DS.Space.card)
-            .padding(.vertical, DS.Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
-            .litCard(cornerRadius: DS.Radii.card)
+            .listCard()
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Line \(route.shortName), \(route.longName)")

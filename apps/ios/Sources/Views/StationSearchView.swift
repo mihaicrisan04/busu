@@ -319,15 +319,9 @@ private struct StationCard<Content: View>: View {
         Button(action: action) {
             HStack(spacing: DS.Space.s) {
                 content.frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(.tertiary)
+                ListCardChevron()
             }
-            .padding(.horizontal, DS.Space.card)
-            .padding(.vertical, DS.Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
-            .litCard(cornerRadius: DS.Radii.card)
+            .listCard()
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
@@ -363,11 +357,7 @@ struct StationRowsSkeleton: View {
                 SkeletonText(font: .headline, height: 11, fraction: Skeleton.width(index))
                 StationChipsSkeleton(index: index)
             }
-            .padding(.horizontal, DS.Space.card)
-            .padding(.vertical, DS.Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
-            .litCard(cornerRadius: DS.Radii.card)
+            .listCard()
         }
     }
 }

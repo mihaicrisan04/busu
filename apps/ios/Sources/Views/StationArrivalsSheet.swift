@@ -49,11 +49,7 @@ struct StationArrivalsSheet: View {
         }
         // one slab under both header forms: their crossfade never lets the rows
         // show through
-        .safeAreaInset(edge: .top, spacing: 0) {
-            ZStack(alignment: .top) { header }
-                .fixedSize(horizontal: false, vertical: true)
-                .background(Color(.systemGroupedBackground))
-        }
+        .pinnedSheetHeader { header }
         .onGeometryChange(for: Bool.self) { $0.size.height < SheetPill.steadyShapeMinHeight } action: { pill in
             if followsHeight {
                 isPill = pill

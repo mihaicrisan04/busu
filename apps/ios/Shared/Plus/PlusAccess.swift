@@ -26,10 +26,6 @@ enum Plus {
 
     /// The RevenueCat entitlement every product unlocks.
     static let entitlementID = "plus"
-
-    /// The App Group's defaults, so the app and its widgets read the same Busu+ state.
-    static let defaults: UserDefaults? = (Bundle.main.object(forInfoDictionaryKey: "BusuAppGroup") as? String)
-        .flatMap { $0.isEmpty ? nil : UserDefaults(suiteName: $0) }
 }
 
 enum PlusPlan: String, Codable, CaseIterable {
@@ -136,14 +132,14 @@ enum PlusMirror {
     private static let key = "plus.entitlement"
 
     static func load() -> PlusEntitlement? {
-        Plus.defaults?.data(forKey: key).flatMap { try? JSONDecoder().decode(PlusEntitlement.self, from: $0) }
+        AppGroup.defaults?.data(forKey: key).flatMap { try? JSONDecoder().decode(PlusEntitlement.self, from: $0) }
     }
 
     static func save(_ entitlement: PlusEntitlement?) {
         if let entitlement, let data = try? JSONEncoder().encode(entitlement) {
-            Plus.defaults?.set(data, forKey: key)
+            AppGroup.defaults?.set(data, forKey: key)
         } else {
-            Plus.defaults?.removeObject(forKey: key)
+            AppGroup.defaults?.removeObject(forKey: key)
         }
     }
 }
@@ -174,13 +170,13 @@ enum PlusMirror {
         private static let giftEndsAtKey = "debug.plus.giftEndsAt"
 
         static var forced: Forced? {
-            get { Plus.defaults?.string(forKey: forcedKey).flatMap(Forced.init(rawValue:)) }
-            set { Plus.defaults?.set(newValue?.rawValue, forKey: forcedKey) }
+            get { AppGroup.defaults?.string(forKey: forcedKey).flatMap(Forced.init(rawValue:)) }
+            set { AppGroup.defaults?.set(newValue?.rawValue, forKey: forcedKey) }
         }
 
         static var giftEndsAt: Date? {
-            get { Plus.defaults?.object(forKey: giftEndsAtKey) as? Date }
-            set { Plus.defaults?.set(newValue, forKey: giftEndsAtKey) }
+            get { AppGroup.defaults?.object(forKey: giftEndsAtKey) as? Date }
+            set { AppGroup.defaults?.set(newValue, forKey: giftEndsAtKey) }
         }
     }
 

@@ -2,9 +2,12 @@ import SwiftUI
 import UIKit
 
 /// Quick ticket purchase for the viewed line — two flat tiles: an SMS ticket
-/// (iMessage to CTP's 7479 with the line number prefilled) and the 24pay app.
+/// (iMessage to CTP's number with the line number prefilled) and the 24pay app.
 /// Each tile is bordered in the brand colour of the app it opens.
 struct BuyTicketsSection: View {
+    /// Settings can hide the section.
+    static let shownKey = "pref.showBuyTickets"
+
     let shortName: String
     let color: Color
     let routeType: Int
@@ -29,7 +32,7 @@ struct BuyTicketsSection: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("SMS ticket")
                                 .font(.subheadline.weight(.bold))
-                            Text("Send \(shortName) to 7479")
+                            Text("Send \(shortName) to \(City.smsTicketNumber)")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -47,9 +50,9 @@ struct BuyTicketsSection: View {
         }
     }
 
-    /// CTP Cluj SMS ticketing: text the line number to 7479.
+    /// CTP Cluj SMS ticketing: text the line number to CTP's number.
     private func openSMS() {
-        guard let url = URL(string: "sms:7479&body=\(shortName)") else { return }
+        guard let url = URL(string: "sms:\(City.smsTicketNumber)&body=\(shortName)") else { return }
         Telemetry.track(.buyTicketTapped(method: .sms, line: shortName))
         UIApplication.shared.open(url)
     }
@@ -57,14 +60,11 @@ struct BuyTicketsSection: View {
     /// Opens 24pay if installed, otherwise its App Store page. `payby24pay` is
     /// the scheme the app registers (undocumented — read from its Info.plist).
     private func open24Pay() {
-        guard let appURL = URL(string: "payby24pay://"),
-              let storeURL = URL(string: "https://apps.apple.com/ro/app/24pay/id1282006921")
-        else { return }
         Telemetry.track(.buyTicketTapped(method: .pay24, line: shortName))
-        if UIApplication.shared.canOpenURL(appURL) {
-            UIApplication.shared.open(appURL)
+        if UIApplication.shared.canOpenURL(City.ticketAppURL) {
+            UIApplication.shared.open(City.ticketAppURL)
         } else {
-            UIApplication.shared.open(storeURL)
+            UIApplication.shared.open(City.ticketAppStoreURL)
         }
     }
 }

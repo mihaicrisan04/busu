@@ -12,8 +12,7 @@ bun scripts/check-strings.ts   # RO/EN catalog completeness (also part of `mise 
 bun scripts/check-permissions.ts ios   # entitlements + usage strings vs docs/compliance/permissions.json
 ```
 
-- Build to verify, but don't launch the simulator or take screenshots unless the task asks for it: Mihai runs the app, and the simulator isn't a reliable Convex client on that setup, so device runs are the ground truth.
-- When a task does ask for UI verification: `mise run ios:run` (the `busu-dev` simulator, which is also the one to open with the device tools) or `mise run ios:device` (paired iPhone; signing notes in `README.md`). Say which build SHA you looked at.
+- When to launch the simulator, and how: `verify-busu` skill ("Pick the surface"). `mise run ios:device` installs on the paired iPhone (signing notes in `README.md`).
 
 ## Layout
 
@@ -27,7 +26,7 @@ bun scripts/check-permissions.ts ios   # entitlements + usage strings vs docs/co
 
 Read `docs/design.md` (brand contract) and `.claude/docs/design-ios.md` (iOS idioms, component catalog) before building or changing UI.
 
-- North stars: the Transit app, and since 2026-09-25 Flighty (native sheets, opaque pinned headers, glass only on floating controls, status colour on text). The Flighty decisions live in BUSU-8 until `docs/design.md` absorbs them.
+- North stars: the Transit app, and since 2026-09-25 Flighty (native sheets, opaque pinned headers, glass only on floating controls, status colour on text). The full Flighty decisions are only in BUSU-8 (canceled, kept as the archive); `docs/design.md` does not carry them yet.
 - Apple's rounded system font everywhere, bold included.
 - CTAs are flat solid fills: no gradients, glows or lit edges on buttons. The `litCard` rim belongs to cards; don't spread it to new controls (where it stays on tappable cards is an open design decision).
 - No `repeatForever` decorative motion; entrance reveals are fine. Respect reduced motion.

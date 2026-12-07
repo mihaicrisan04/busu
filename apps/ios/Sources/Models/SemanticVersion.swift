@@ -25,5 +25,5 @@ struct SemanticVersion: Comparable, CustomStringConvertible {
     }
 
     /// This build's marketing version (`CFBundleShortVersionString`).
-    static let current = SemanticVersion(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") ?? SemanticVersion("0")!
+    static let current = SemanticVersion(AppConfig.version ?? "") ?? SemanticVersion("0")!
 }

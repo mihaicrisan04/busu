@@ -3,7 +3,7 @@ import Testing
 @testable import Busu
 
 struct FridayTriggerTests {
-    private let calendar = FridayTrigger.clujCalendar
+    private let calendar = CityClock.calendar
 
     private func date(_ string: String) -> Date {
         let formatter = DateFormatter()
@@ -49,20 +49,15 @@ struct FridayTriggerTests {
         #expect(FridayTrigger.shouldAnnounce(now: date("2026-07-31 18:30"), lastShown: nil))
     }
 
-    @Test func announceWindowFollowsServiceHoursInSummer() {
-        // EEST: service hours 03:00–20:00 UTC are 06:00–23:00 in Cluj
-        #expect(!FridayTrigger.shouldAnnounce(now: date("2026-07-31 05:59"), lastShown: nil))
-        #expect(FridayTrigger.shouldAnnounce(now: date("2026-07-31 06:00"), lastShown: nil))
-        #expect(FridayTrigger.shouldAnnounce(now: date("2026-07-31 22:59"), lastShown: nil))
-        #expect(!FridayTrigger.shouldAnnounce(now: date("2026-07-31 23:00"), lastShown: nil))
-    }
-
-    @Test func announceWindowFollowsServiceHoursInWinter() {
-        // EET: 05:00–22:00 in Cluj
-        #expect(!FridayTrigger.shouldAnnounce(now: date("2026-11-06 04:59"), lastShown: nil))
-        #expect(FridayTrigger.shouldAnnounce(now: date("2026-11-06 05:00"), lastShown: nil))
-        #expect(FridayTrigger.shouldAnnounce(now: date("2026-11-06 21:59"), lastShown: nil))
-        #expect(!FridayTrigger.shouldAnnounce(now: date("2026-11-06 22:00"), lastShown: nil))
+    @Test func announceWindowFollowsServiceHoursInClujTime() {
+        // service hours are 04:30 to 00:30 in Cluj, summer and winter alike
+        for day in ["2026-07-31", "2026-11-06"] {
+            #expect(!FridayTrigger.shouldAnnounce(now: date("\(day) 04:29"), lastShown: nil))
+            #expect(FridayTrigger.shouldAnnounce(now: date("\(day) 04:30"), lastShown: nil))
+            #expect(FridayTrigger.shouldAnnounce(now: date("\(day) 23:59"), lastShown: nil))
+            // still Thursday's night buses
+            #expect(!FridayTrigger.shouldAnnounce(now: date("\(day) 00:10"), lastShown: nil))
+        }
     }
 
     @Test func noAnnouncementOnOtherDays() {
