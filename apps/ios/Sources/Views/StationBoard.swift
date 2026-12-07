@@ -7,7 +7,7 @@ import SwiftUI
 /// Always dark, big rounded type, nothing else.
 struct StationBoard: View {
     let title: String
-    @ObservedObject var model: StopArrivalsModel
+    let model: StopArrivalsModel
     /// Starred route ids, which lead as on the station sheet.
     var starred: Set<Int> = []
 

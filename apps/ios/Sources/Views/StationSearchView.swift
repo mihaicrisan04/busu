@@ -260,7 +260,7 @@ private struct StationResultRow: View, Equatable {
 /// apart. The list keeps its station subscribed (`LiveStationsFeed`).
 private struct LiveStationRow: View, Equatable {
     let stop: PlainStop
-    @ObservedObject var model: StopArrivalsModel
+    let model: StopArrivalsModel
     let walk: Walk?
     var showsDestinations = false
     let action: () -> Void

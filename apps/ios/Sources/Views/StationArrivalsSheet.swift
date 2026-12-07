@@ -20,10 +20,9 @@ struct StationArrivalsSheet: View {
     static let opensOnLockScreenKey = "pref.stationOnLockScreen"
     static let showsLinesOnMapKey = "pref.stationLinesOnMap"
 
-    @StateObject private var model = StopArrivalsModel()
+    @State private var model = StopArrivalsModel()
     @Environment(FavoriteStationsStore.self) private var favoriteStations
     @AppStorage(Self.opensOnLockScreenKey) private var opensOnLockScreen = true
-    @AppStorage(Self.showsLinesOnMapKey) private var showsLinesOnMap = true
     @State private var scrolled = false
     @State private var isPill = false
     /// Presenting lays the sheet out pill-short before its detent: the header
@@ -63,20 +62,8 @@ struct StationArrivalsSheet: View {
             }
         }
         .animation(DS.Motion.snappy, value: isPill)
-        .onChange(of: model.liveVehicleIds, initial: true) { _, vehicleIds in
-            if let vehicleIds {
-                onVehicles(vehicleIds)
-            }
-        }
-        .onChange(of: lineRoutes, initial: true) { _, routes in onLines(routes) }
+        .background { StationOnMap(model: model, onVehicles: onVehicles, onLines: onLines) }
         .onAppear(perform: openOnLockScreen)
-    }
-
-    private var lineRoutes: Set<StationRouteKey> {
-        guard showsLinesOnMap else { return [] }
-        return Set(model.lines(at: .now).map { line in
-            StationRouteKey(routeId: line.routeId, tripId: line.tripId, routeType: line.routeType)
-        })
     }
 
     private func openOnLockScreen() {
@@ -116,6 +103,33 @@ struct StationArrivalsSheet: View {
     private var trailing: some View {
         StationActionsMenu(actions: actions)
         HeaderCloseButton(action: onClose)
+    }
+}
+
+/// Tells the map which buses and lines the station has. The feed is read
+/// here, so a bus coming nearer redraws this and not the screen.
+private struct StationOnMap: View {
+    let model: StopArrivalsModel
+    let onVehicles: (Set<String>) -> Void
+    let onLines: (Set<StationRouteKey>) -> Void
+
+    @AppStorage(StationArrivalsSheet.showsLinesOnMapKey) private var showsLinesOnMap = true
+
+    var body: some View {
+        Color.clear
+            .onChange(of: model.liveVehicleIds, initial: true) { _, vehicleIds in
+                if let vehicleIds {
+                    onVehicles(vehicleIds)
+                }
+            }
+            .onChange(of: lineRoutes, initial: true) { _, routes in onLines(routes) }
+    }
+
+    private var lineRoutes: Set<StationRouteKey> {
+        guard showsLinesOnMap else { return [] }
+        return Set(model.lines(at: .now).map { line in
+            StationRouteKey(routeId: line.routeId, tripId: line.tripId, routeType: line.routeType)
+        })
     }
 }
 
