@@ -56,7 +56,7 @@ Nothing secret is in git. Every item is in 1Password, tagged `busu`.
 |---|---|
 | `INSTANCE_SECRET` (`Busu Convex <env> deployment`) | prod: the Dokploy app's Environment tab; dev: `/etc/busu/dev.env` on mihais-box. The admin key derives from it. |
 | Admin key (`Busu Convex <env> admin key`) | `~/.convex-selfhost/<env>-admin-key`, GitHub environment secret `CONVEX_SELF_HOSTED_ADMIN_KEY` |
-| Convex env vars: `TRANZY_*`, `CLERK_JWT_ISSUER_DOMAIN`, `SENTRY_*`, `HEARTBEAT_URL`, `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_SECRET_KEY` (same `deployment` item) | inside each deployment. An export does not carry them, so re-apply after a fresh volume. |
+| Convex env vars: `TRANZY_*`, `SENTRY_*`, `HEARTBEAT_URL`, `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_SECRET_KEY` (same `deployment` item) | inside each deployment. An export does not carry them, so re-apply after a fresh volume. |
 | Dokploy API key (`Dokploy API key (busu automation)`) | GitHub environment secret `DOKPLOY_API_KEY` |
 | Cloudflare deploy token (`Edit Cloudflare Workers` template, zone busu-cluj.app) | GitHub environment secret `CLOUDFLARE_API_TOKEN`; the account ID is the variable `CLOUDFLARE_ACCOUNT_ID`. Local deploys use `wrangler login`. |
 | Mapbox token for the landing's route maps | GitHub environment secret `MAPBOX_TOKEN`, `apps/landing/.env` |
@@ -99,4 +99,4 @@ The 2026-10-28 cutover took about 4 minutes of downtime, and import is ~30 s for
 - `convex/export-manifest.py`: checks an export zip and prints per-table counts and id digests
 - `backups/`: the nightly prod backup on mihais-box, its install and the restore drill
 - `history/`: the ETA history pull and weekly Parquet archive on mihais-box (code in `packages/history`)
-- Measurements and the incident write-up: [`.claude/docs/shipped/convex-db-bloat-investigation.md`](../.claude/docs/shipped/convex-db-bloat-investigation.md)
+- Measurements and the incident write-up: [`.claude/docs/convex-db-bloat-investigation.md`](../.claude/docs/convex-db-bloat-investigation.md)

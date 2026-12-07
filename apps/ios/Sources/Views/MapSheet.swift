@@ -75,35 +75,33 @@ private struct LineScreen: View {
         let _: Void = RenderProbe.hit("LineScreen")
         let details = mapVM.details(for: line)
         RouteSheet(
-            selection: line,
-            route: repository.route(for: line.routeId),
-            bundle: details.bundle,
-            liveVehicleId: line.tappedVehicleId.flatMap { repository.vehicleIds.contains($0) ? $0 : nil },
-            directionStops: details.directionStops,
-            stopRoutes: details.stopRoutes,
-            schedule: details.schedule,
-            isLoading: details.isLoading,
-            isFavorite: favorites.isFavorite(routeId: line.routeId),
-            onToggleFavorite: {
-                favorites.toggleFavorite(
-                    routeId: line.routeId,
-                    shortName: line.shortName,
-                    routeColor: line.routeColorHex,
-                    routeType: line.routeType,
-                    shapeId: mapVM.details(for: line).bundle?.activeTrip?.shapeId
-                )
-            },
-            onBack: onBack,
-            onClose: { mapVM.close() },
-            onSelectRoute: { routeId in
-                if let route = repository.route(for: routeId) {
-                    mapVM.pushLine(route)
-                }
-            },
-            onSelectStop: { mapVM.pushStation(PlainStop($0), from: .line) },
-            onDirectionChange: { mapVM.selectDirection($0) },
-            onPeekHeightChange: { mapVM.linePeekHeightChanged($0) },
-            initialDirection: details.direction ?? 0
+            content: RouteSheet.Content(
+                selection: line,
+                route: repository.route(for: line.routeId),
+                bundle: details.bundle,
+                liveVehicleId: line.tappedVehicleId.flatMap { repository.vehicleIds.contains($0) ? $0 : nil },
+                directionStops: details.directionStops,
+                stopRoutes: details.stopRoutes,
+                schedule: details.schedule,
+                isLoading: details.isLoading,
+                isFavorite: favorites.isFavorite(routeId: line.routeId),
+                initialDirection: details.direction ?? 0
+            ),
+            actions: RouteSheet.Actions(
+                onToggleFavorite: {
+                    favorites.toggleFavorite(routeId: line.routeId, shortName: line.shortName, routeType: line.routeType)
+                },
+                onBack: onBack,
+                onClose: { mapVM.close() },
+                onSelectRoute: { routeId in
+                    if let route = repository.route(for: routeId) {
+                        mapVM.pushLine(route)
+                    }
+                },
+                onSelectStop: { mapVM.pushStation(PlainStop($0), from: .line) },
+                onDirectionChange: { mapVM.selectDirection($0) },
+                onPeekHeightChange: { mapVM.linePeekHeightChanged($0) }
+            )
         )
         .equatable()
     }

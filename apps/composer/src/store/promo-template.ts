@@ -1,6 +1,7 @@
-import { toHtml } from "../core/page";
+import type { Locale } from "../core/copy";
+import { SHEET, sheetCell, sheetCss, toHtml } from "../core/page";
 import { type Art, event, listing, type Promo, promos } from "./promo";
-import { fileName, type Locale, type Localized, slides } from "./slides";
+import { type Bilingual, fileName, slides } from "./slides";
 import { page, phone } from "./template";
 
 export const viewport = (promo: Promo) => ({
@@ -140,8 +141,8 @@ const headerCss = /* css */ `
 
 function headerHtml(
   promo: Promo,
-  headline: Localized,
-  screens: [Localized, Localized],
+  headline: Bilingual,
+  screens: [Bilingual, Bilingual],
   locale: Locale,
 ) {
   const wide = promo.size.width / promo.size.height > 2;
@@ -192,8 +193,8 @@ const searchCss = /* css */ `
 
 const STATUS_ICONS = `<span class="icons"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 12 5.5 9.2a3.5 3.5 0 0 1 5 0Z M2.6 6.3a7.6 7.6 0 0 1 10.8 0l-1.5 1.5a5.5 5.5 0 0 0-7.8 0Z M0 3.5a11.3 11.3 0 0 1 16 0l-1.4 1.5a9.3 9.3 0 0 0-13.2 0Z"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity="0.4"/><rect x="2" y="2" width="20" height="9" rx="2"/><rect x="24.5" y="4" width="1.8" height="5" rx="0.9" opacity="0.4"/></svg></span>`;
 
-const SEARCH_TITLE: Localized = { ro: "Căutare", en: "Search" };
-const GET: Localized = { ro: "Obține", en: "Get" };
+const SEARCH_TITLE: Bilingual = { ro: "Căutare", en: "Search" };
+const GET: Bilingual = { ro: "Obține", en: "Get" };
 
 function searchHtml(withEvent: boolean, locale: Locale) {
   const firstThree = slides
@@ -247,19 +248,16 @@ export function promoSheetHtml(locales: readonly Locale[]) {
     (promo.localized ? locales : locales.slice(0, 1)).map((locale) => {
       const { width, height } = viewport(promo);
       const scale = Math.min(560 / width, 560 / height);
-      return `<figure><div class="cell" style="width:${width * scale}px;height:${height * scale}px"><iframe src="/promo/${promo.slug}/${locale}" style="width:${width}px;height:${height}px;transform:scale(${scale})"></iframe></div><figcaption>${promo.kind}/${promo.localized ? `${locale}/` : ""}${promo.slug}</figcaption></figure>`;
+      return sheetCell(
+        `<iframe src="/promo/${promo.slug}/${locale}" style="width:${width}px;height:${height}px;transform:scale(${scale})"></iframe>`,
+        `${promo.kind}/${promo.localized ? `${locale}/` : ""}${promo.slug}`,
+        { width: width * scale, height: height * scale },
+      );
     }),
   );
   return page(
     "Busu promo art",
     `<div class="grid">${cells.join("")}</div>`,
-    /* css */ `
-      body { background: #fff; padding: 48px; color: var(--color-ink); }
-      .grid { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-end; }
-      figure { margin: 0; }
-      figcaption { margin-top: 10px; font-size: 18px; font-weight: 600; color: var(--color-muted); }
-      .cell { overflow: hidden; border-radius: 12px; }
-      .cell iframe { display: block; border: 0; transform-origin: 0 0; }
-    `,
+    `${sheetCss} .grid { display: flex; flex-wrap: wrap; gap: ${SHEET.gap}px; align-items: flex-end; }`,
   );
 }

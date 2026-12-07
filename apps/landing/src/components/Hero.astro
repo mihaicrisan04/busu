@@ -1,8 +1,9 @@
 ---
 import type { Locale } from "../i18n";
 import { pagePath, t } from "../i18n";
-import { androidGlyph, headlineHtml, laurelLeft, laurelRight } from "../icons";
+import { androidGlyph, laurelLeft, laurelRight } from "../icons";
 import HeroRoute from "./HeroRoute.astro";
+import HeroTitle from "./HeroTitle.astro";
 import StoreButtons from "./StoreButtons.astro";
 
 interface Props {
@@ -18,14 +19,7 @@ const s = t(locale);
     {s.androidBadge}
     <span aria-hidden="true">→</span>
   </a>
-  <a href="#download" class="enter flex flex-col items-center gap-4" aria-label={s.label}>
-    <img src="/icon.png" alt="" width="88" height="88" class="app-icon size-[4.5rem] sm:size-22" />
-    <span class="text-xl font-bold">{s.label}</span>
-  </a>
-  <h1
-    class="display enter text-[clamp(2.375rem,8.2vw,7rem)]"
-    set:html={headlineHtml(s.headline)}
-  />
+  <HeroTitle href="#download" icon="/icon.png" label={s.label} headline={s.headline} />
   <div class="enter relative">
     <HeroRoute />
     <StoreButtons locale={locale} id="download" />

@@ -1,0 +1,16 @@
+[
+  {
+    "etaMinutes": 2,
+    "etaSource": "estimate",
+    "headsign": "P-ța Unirii",
+    "label": "851",
+    "positionAt": 1793613570000,
+    "routeColor": "#E4002B",
+    "routeId": 25,
+    "routeShortName": "25",
+    "routeType": 3,
+    "stopsAway": 1,
+    "tripId": "25_0",
+    "vehicleId": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c"
+  }
+]

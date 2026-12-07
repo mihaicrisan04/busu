@@ -35,6 +35,12 @@ enum AppConfig {
     static let revenueCatKey = (Bundle.main.object(forInfoDictionaryKey: "BusuRevenueCatKey") as? String)
         .flatMap { $0.isEmpty ? nil : $0 }
 
+    /// The marketing version (`CFBundleShortVersionString`).
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+
+    /// The language the app runs in: "ro" or "en".
+    static let language = Bundle.main.preferredLocalizations.first ?? "en"
+
     /// Commit the build came from; only builds made through the mise tasks have it.
     static let gitSHA = (Bundle.main.object(forInfoDictionaryKey: "BusuGitSHA") as? String)
         .flatMap { $0.isEmpty ? nil : $0 }

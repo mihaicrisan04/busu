@@ -1,11 +1,11 @@
-import { ConvexError, v } from "convex/values";
+import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import {
   internalMutation,
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import { isStaticJob, type SyncJob } from "./syncSchedules";
+import { isStaticJob, type SyncJob, syncJobValidator } from "./syncSchedules";
 import { syncOutcomeValidator } from "./validators/syncOutcome";
 
 const RENOTIFY_MS = 6 * 3_600_000;
@@ -22,8 +22,9 @@ export async function patchHealth(
   ctx: MutationCtx,
   job: SyncJob,
   fields: HealthFields,
+  row?: Doc<"syncHealth"> | null,
 ) {
-  const row = await healthRow(ctx, job);
+  if (row === undefined) row = await healthRow(ctx, job);
   if (row) await ctx.db.patch(row._id, fields);
   else {
     await ctx.db.insert("syncHealth", {
@@ -47,24 +48,21 @@ export const isSuperseded = (error: unknown) =>
 // from the newest run, and a pending destructive change is confirmed only by
 // the run right after the one that proposed it.
 export const begin = internalMutation({
-  args: { job: v.string(), startedAt: v.number() },
+  args: { job: syncJobValidator, startedAt: v.number() },
   handler: async (ctx, { job, startedAt }): Promise<null> => {
     const row = await healthRow(ctx, job);
     if (row && row.lastAttemptStartedAt >= startedAt) {
       throw new ConvexError(SUPERSEDED);
     }
-    if (row) {
-      await ctx.db.patch(row._id, {
-        previousAttemptStartedAt: row.lastAttemptStartedAt,
+    await patchHealth(
+      ctx,
+      job,
+      {
+        previousAttemptStartedAt: row?.lastAttemptStartedAt,
         lastAttemptStartedAt: startedAt,
-      });
-    } else {
-      await ctx.db.insert("syncHealth", {
-        job,
-        lastAttemptStartedAt: startedAt,
-        consecutiveFailures: 0,
-      });
-    }
+      },
+      row,
+    );
     return null;
   },
 });
@@ -90,7 +88,7 @@ export const proposedByPreviousRun = (
   observedAt: number,
 ) => health?.previousAttemptStartedAt === observedAt;
 
-const problemValidator = v.object({
+export const problemValidator = v.object({
   // upstream and degraded wait for a streak; contract, config and bug don't
   kind: v.union(
     v.literal("upstream"),
@@ -101,6 +99,8 @@ const problemValidator = v.object({
   ),
   fingerprint: v.array(v.string()),
 });
+
+export type Problem = Infer<typeof problemValidator>;
 
 function streakOpens(
   job: string,
@@ -125,7 +125,7 @@ export type Notify = {
 // and get told when a run should notify.
 export const record = internalMutation({
   args: {
-    job: v.string(),
+    job: syncJobValidator,
     startedAt: v.number(),
     outcome: syncOutcomeValidator,
     problem: v.optional(problemValidator),
@@ -203,16 +203,7 @@ export const record = internalMutation({
       }
     }
 
-    if (existing) await ctx.db.patch(existing._id, fields);
-    else {
-      await ctx.db.insert("syncHealth", {
-        job,
-        lastAttemptStartedAt: startedAt,
-        lastOutcome: outcome,
-        consecutiveFailures,
-        ...fields,
-      });
-    }
+    await patchHealth(ctx, job, fields, existing);
     return notify;
   },
 });

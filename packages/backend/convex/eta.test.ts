@@ -3,7 +3,7 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { stopArrivalRows } from "./arrivals";
-import { summarizeErrors } from "./etaLearning";
+import { summarizeErrors } from "./etaAccuracy";
 import {
   ALL_HOURS,
   addSample,
@@ -402,7 +402,7 @@ describe("learn", () => {
       });
       expect(stops.map((s) => s.stopId)).toContain(e.stopId);
     }
-    const accuracy = await t.query(internal.etaLearning.etaAccuracy, {});
+    const accuracy = await t.query(internal.etaAccuracy.etaAccuracy, {});
     expect(accuracy).toEqual([
       expect.objectContaining({
         source: "estimate",

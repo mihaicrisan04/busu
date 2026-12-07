@@ -9,7 +9,6 @@ import com.mihaicrisan.busucluj.feature.map.sheet.DaySpin
 import com.mihaicrisan.busucluj.feature.map.sheet.DayStrip
 import com.mihaicrisan.busucluj.feature.map.sheet.DrumFalloff
 import com.mihaicrisan.busucluj.feature.map.sheet.DrumRow
-import com.mihaicrisan.busucluj.feature.map.sheet.RailRange
 import com.mihaicrisan.busucluj.feature.map.sheet.TimetableAnchor
 import com.mihaicrisan.busucluj.feature.map.sheet.TimetableDays
 import org.junit.Assert.assertEquals
@@ -108,55 +107,14 @@ class TimetableAnchorTest {
     )
 
     @Test
-    fun railSpansEveryDayAndBothDirections() {
+    fun daysSplitByDayAndDirection() {
         val days = TimetableDays(line25)
-        assertEquals(RailRange.spanning(5, 23), days.rail)
         assertTrue(days.runs(ServiceDay.SUNDAY))
         assertEquals(
             listOf("06:00", "09:52", "22:10"),
             days.departures(ServiceDay.SATURDAY, direction = 1, fallingBack = false).map { it.text },
         )
         assertFalse(TimetableDays(line25.take(1)).runs(ServiceDay.SUNDAY))
-    }
-
-    @Test
-    fun railSpansAtLeastSixHours() {
-        assertEquals(RailRange.spanning(7, 13), RailRange.of(listOf(minute("07:10"), minute("09:20"))))
-        assertEquals(RailRange.spanning(18, 24), RailRange.of(listOf(minute("22:10"), minute("23:20"))))
-    }
-
-    @Test
-    fun minuteAndXRoundTrip() {
-        val rail = RailRange.spanning(5, 23)
-        val width = 379f * 2.625f
-        assertEquals(0f, rail.x(5 * 60, width), 0f)
-        assertEquals(width, rail.x(23 * 60, width), 0.01f)
-        for (minute in 5 * 60..23 * 60 step 7) {
-            assertEquals(minute, rail.minute(rail.x(minute, width), width))
-        }
-        assertEquals(5 * 60, rail.minute(-40f, width))
-        assertEquals(23 * 60, rail.minute(width + 900f, width))
-    }
-
-    @Test
-    fun labelsEveryThreeHoursInsideTheEnds() {
-        val rail = RailRange.spanning(5, 23)
-        assertEquals(listOf(6, 9, 12, 15, 18, 21), rail.labelHours(3))
-        assertEquals(listOf(6, 12, 18), rail.labelHours(6))
-    }
-
-    @Test
-    fun oneHapticPerHourCrossed() {
-        assertEquals(1, TimetableAnchor.hourCrossings(minute("09:59"), minute("10:00")))
-        assertEquals(0, TimetableAnchor.hourCrossings(minute("10:00"), minute("10:59")))
-        assertEquals(13, TimetableAnchor.hourCrossings(minute("18:10"), minute("05:00")))
-    }
-
-    @Test
-    fun talkBackStepsByWholeHours() {
-        assertEquals(minute("19:00"), TimetableAnchor.wholeHour(minute("18:15"), 1))
-        assertEquals(minute("18:00"), TimetableAnchor.wholeHour(minute("18:15"), -1))
-        assertEquals(minute("17:00"), TimetableAnchor.wholeHour(minute("18:00"), -1))
     }
 
     // strip

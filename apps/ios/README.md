@@ -20,7 +20,7 @@ Useful raw commands:
 
 ```bash
 xcrun simctl list devices available            # what simulators exist
-xcrun simctl spawn booted log stream --predicate 'subsystem == "com.mihaicrisan.busucluj.dev"'
+xcrun simctl launch --console-pty busu-dev com.mihaicrisan.busucluj.dev   # the app's print() output
 ```
 
 ## Build configurations
@@ -42,9 +42,9 @@ SwiftData store and keychain.
 
 Two mechanisms, for two different jobs:
 
-- **Values** (backend URL today, analytics keys later) are declared per
-  configuration under `settings.configs` in `project.yml`, substituted into
-  Info.plist, and read back through `AppConfig`. Adding a configuration needs no
+- **Values** (backend URL, URL scheme, PostHog, Sentry and RevenueCat keys) are
+  build settings in `project.yml`, per configuration where they differ,
+  substituted into Info.plist and read back through `AppConfig`. Adding a configuration needs no
   Swift changes.
 - **Code that must not ship** (the Settings debug section) is wrapped in
   `#if DEBUG`, so it is absent from the release binary. A runtime flag would
@@ -66,8 +66,7 @@ TestFlight uploads are Release builds, so `DEBUG` is off there too. To get the
 debug tools on TestFlight, add a third configuration with its own
 `SWIFT_ACTIVE_COMPILATION_CONDITIONS` and test for `#if DEBUG || BETA`.
 
-The Release bundle id locks once the first build reaches App Store Connect — see
-`app-store-release-checklist.md`.
+The Release bundle id locked when the first build reached App Store Connect.
 
 ## Editor setup
 
@@ -76,9 +75,12 @@ The Release bundle id locks once the first build reaches App Store Connect — s
 
 ## Hot reload
 
-Debug builds link with `-Xlinker -interposable`, so [Inject](https://github.com/krzysztofzablocki/Inject) + the InjectionIII app give SwiftUI hot reload from any editor once the Inject package is added.
+Off. [Inject](https://github.com/krzysztofzablocki/Inject) needs `-Xlinker -interposable`, which breaks ConvexMobile's Rust FFI at launch (see the note in `project.yml`).
 
 ## Dependencies
 
 - [ConvexMobile](https://github.com/get-convex/convex-swift) — Convex client (queries/subscriptions/mutations)
+- [PostHog](https://github.com/PostHog/posthog-ios): product analytics
+- [Sentry](https://github.com/getsentry/sentry-cocoa): crash and error reports
+- [RevenueCat](https://github.com/RevenueCat/purchases-ios-spm): Busu+ purchases
 - Accounts are deferred (BUSU-10)

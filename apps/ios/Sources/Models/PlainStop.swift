@@ -36,8 +36,8 @@ extension PlainStop: Hashable {
 extension PlainStop {
     /// A starred station's stop: the loaded one, or one made from what the
     /// favourite kept when the stop list hasn't loaded.
-    init(favorite: FavoriteStation, in stops: [PlainStop]) {
-        if let stop = stops.first(where: { $0.stopId == favorite.stopId }) {
+    init(favorite: FavoriteStation, in stops: [Int: PlainStop]) {
+        if let stop = stops[favorite.stopId] {
             self = stop
         } else {
             self.init(

@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The line timetable's hour rail and drums (wheels style) -->
-    <string name="timetable_now">Acum</string>
-    <string name="timetable_rail_description">Sari la o oră</string>
+    <!-- The line timetable's drums -->
     <string name="timetable_wheel_value">%1$s, %2$s</string>
     <string name="timetable_no_more_departures">Nu mai sunt plecări</string>
 </resources>

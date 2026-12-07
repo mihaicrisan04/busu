@@ -159,4 +159,3 @@ iOS goes through the App Store Connect API: the `asc` CLI with the team key "bus
    Android: versionCode is the commit count, which `main` has usually uploaded already, so `android-play.yml` refuses the hotfix tag (BUSU-147 follow-up).
 6. Port `releases/x.y.z.yml` to `main` in a small PR, so the changelog has it.
 
-`release/1.1` was cut before CI and `ios-testflight.yml` existed, so PRs into it run no CI and a `v1.1.x` tag uploads nothing. Run `mise run check` and `mise run ios:build` on the hotfix branch yourself (1.1 has no `ios:test` task), upload from a worktree of the tag with `mise run worktree:setup && mise run ios:archive`, then port the notes (step 6) and run `mise run release:testflight 1.1.x` from `main`. `release/1.2` and later carry both workflows.

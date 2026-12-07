@@ -1,8 +1,7 @@
 import Foundation
 
 /// The wheels-only timetable's rules, kept out of the views so they can be
-/// tested: where a drum rests, which way a day switch spins it, and how the
-/// hour rail maps minutes to points.
+/// tested: where a drum rests and which way a day switch spins it.
 enum TimetableAnchor {
     /// Where a drum lands for `anchor`: the first departure at or after it, the
     /// last one once the anchor is past the day's end, nil for an empty day.
@@ -40,17 +39,6 @@ enum TimetableAnchor {
         return isToday
             ? nowIndex(in: departures, now: now)
             : landingIndex(in: departures, anchor: todayNext ?? now)
-    }
-
-    /// Whole hours between two minutes, each one a haptic while scrubbing.
-    static func hourCrossings(from start: Int, to end: Int) -> Int {
-        abs(end / 60 - start / 60)
-    }
-
-    /// The next (`step` 1) or previous (-1) whole hour from `minute`, for the
-    /// rail's VoiceOver adjust: 18:15 goes to 19:00 or 18:00, 18:00 to 17:00.
-    static func wholeHour(from minute: Int, step: Int) -> Int {
-        step > 0 ? (minute / 60 + 1) * 60 : max(minute - 1, 0) / 60 * 60
     }
 
     /// A drum's VoiceOver value: "Saturday, 09:50", then that the day is done
@@ -96,68 +84,6 @@ enum DaySpin: Equatable {
     /// Strip travel in rows: a later day's rows rise from below.
     var travel: Double {
         self == .forward ? Double(DayStrip.rows) : -Double(DayStrip.rows)
-    }
-}
-
-/// The hour rail's span: whole hours from the line's first departure to its
-/// last, across every day and both directions, so the labels never move on a
-/// day switch. Hours count through the service day, so a night line's
-/// 01:10 sits at hour 25.
-struct RailRange: Equatable {
-    static let minimumHours = 6
-    private static let lastHour = ServiceClock.dayEndMinutes / 60
-
-    let startHour: Int
-    let endHour: Int
-
-    init(startHour: Int, endHour: Int) {
-        var start = max(startHour, 0)
-        var end = min(max(endHour, start + 1), Self.lastHour)
-        if end - start < Self.minimumHours {
-            // a short day grows towards the morning rather than past midnight
-            end = min(start + Self.minimumHours, max(end, 24))
-            start = max(end - Self.minimumHours, 0)
-        }
-        self.startHour = start
-        self.endHour = end
-    }
-
-    init(minutes: some Sequence<Int>) {
-        var first = Int.max
-        var last = Int.min
-        for minute in minutes {
-            first = min(first, minute)
-            last = max(last, minute)
-        }
-        guard first <= last else {
-            self.init(startHour: 5, endHour: 23)
-            return
-        }
-        self.init(startHour: first / 60, endHour: (last + 59) / 60)
-    }
-
-    var minutes: ClosedRange<Int> {
-        startHour * 60 ... endHour * 60
-    }
-
-    private var span: Double {
-        Double((endHour - startHour) * 60)
-    }
-
-    func x(for minute: Int, width: CGFloat) -> CGFloat {
-        CGFloat(Double(minute - minutes.lowerBound) / span) * width
-    }
-
-    func minute(at offset: CGFloat, width: CGFloat) -> Int {
-        guard width > 0 else { return minutes.lowerBound }
-        let raw = Double(minutes.lowerBound) + Double(offset / width) * span
-        return min(max(Int(raw.rounded()), minutes.lowerBound), minutes.upperBound)
-    }
-
-    /// Hours to label, every `stride` hours on hours divisible by it, inside
-    /// the ends so no label hangs off the rail.
-    func labelHours(every stride: Int) -> [Int] {
-        (startHour + 1 ..< endHour).filter { $0 % stride == 0 }
     }
 }
 
@@ -276,10 +202,9 @@ struct DayStrip: Equatable {
 }
 
 /// A line's timetable parsed once per schedule: departures per day and
-/// direction, and the rail's range.
+/// direction.
 struct TimetableIndex {
     private let days: [ServiceDay: (inbound: [Departure], outbound: [Departure])]
-    let rail: RailRange
 
     init(_ schedule: [PlainSchedule]) {
         var days: [ServiceDay: (inbound: [Departure], outbound: [Departure])] = [:]
@@ -288,7 +213,6 @@ struct TimetableIndex {
             days[day] = (row.inDepartures.departures, row.outDepartures.departures)
         }
         self.days = days
-        rail = RailRange(minutes: days.values.flatMap { ($0.inbound + $0.outbound).map(\.serviceMinute) })
     }
 
     func runs(on day: ServiceDay) -> Bool {

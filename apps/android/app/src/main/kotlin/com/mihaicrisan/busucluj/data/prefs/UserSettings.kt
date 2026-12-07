@@ -2,6 +2,7 @@ package com.mihaicrisan.busucluj.data.prefs
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -9,19 +10,13 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsStore by preferencesDataStore(name = "user_settings")
 
-private val ONBOARDED = booleanPreferencesKey("onboarded")
 private val APPEARANCE = stringPreferencesKey("appearance")
-private val VINEREA_VERDE = booleanPreferencesKey("vinereaVerde")
-private val DETAILED_BUS_MARKERS = booleanPreferencesKey("detailedBusMarkers")
-private val SHOW_BUY_TICKETS = booleanPreferencesKey("showBuyTickets")
-private val GREEN_ON_FRIDAYS = booleanPreferencesKey("greenOnFridays")
-private val STATION_LINES_ON_MAP = booleanPreferencesKey("stationLinesOnMap")
-private val STATION_ON_LOCK_SCREEN = booleanPreferencesKey("stationOnLockScreen")
 private val SCHEDULES_VISITS = intPreferencesKey("schedulesVisits")
 private val CAROUSEL_DISCOVERED = booleanPreferencesKey("schedulesCarouselDiscovered")
 
@@ -46,57 +41,29 @@ enum class Appearance {
  * lock screen.
  */
 class UserSettings(private val context: Context) {
-    val onboarded: Flow<Boolean> = context.settingsStore.data.map { it[ONBOARDED] ?: false }
+    val onboarded = BoolPref(context, "onboarded", default = false)
 
     val appearance: Flow<Appearance> = context.settingsStore.data.map { prefs ->
         prefs[APPEARANCE]?.let { runCatching { Appearance.valueOf(it) }.getOrNull() } ?: Appearance.SYSTEM
     }
 
-    val vinereaVerdeEnabled: Flow<Boolean> = context.settingsStore.data.map { it[VINEREA_VERDE] ?: false }
+    val vinereaVerdeEnabled = BoolPref(context, "vinereaVerde", default = false)
 
-    val detailedBusMarkers: Flow<Boolean> = context.settingsStore.data.map { it[DETAILED_BUS_MARKERS] ?: false }
+    val detailedBusMarkers = BoolPref(context, "detailedBusMarkers", default = false)
 
-    val showBuyTickets: Flow<Boolean> = context.settingsStore.data.map { it[SHOW_BUY_TICKETS] ?: true }
+    val showBuyTickets = BoolPref(context, "showBuyTickets", default = true)
 
     /** Off keeps the purples on Fridays too. */
-    val greenOnFridays: Flow<Boolean> = context.settingsStore.data.map { it[GREEN_ON_FRIDAYS] ?: true }
+    val greenOnFridays = BoolPref(context, "greenOnFridays", default = true)
 
     /** An open station draws its lines faintly on the map. */
-    val stationLinesOnMap: Flow<Boolean> = context.settingsStore.data.map { it[STATION_LINES_ON_MAP] ?: true }
+    val stationLinesOnMap = BoolPref(context, "stationLinesOnMap", default = true)
 
     /** Opening a station puts its next buses on the lock screen. */
-    val stationOnLockScreen: Flow<Boolean> = context.settingsStore.data.map { it[STATION_ON_LOCK_SCREEN] ?: true }
-
-    suspend fun setOnboarded(value: Boolean) {
-        context.settingsStore.edit { it[ONBOARDED] = value }
-    }
+    val stationOnLockScreen = BoolPref(context, "stationOnLockScreen", default = true)
 
     suspend fun setAppearance(value: Appearance) {
         context.settingsStore.edit { it[APPEARANCE] = value.name }
-    }
-
-    suspend fun setVinereaVerdeEnabled(value: Boolean) {
-        context.settingsStore.edit { it[VINEREA_VERDE] = value }
-    }
-
-    suspend fun setDetailedBusMarkers(value: Boolean) {
-        context.settingsStore.edit { it[DETAILED_BUS_MARKERS] = value }
-    }
-
-    suspend fun setShowBuyTickets(value: Boolean) {
-        context.settingsStore.edit { it[SHOW_BUY_TICKETS] = value }
-    }
-
-    suspend fun setGreenOnFridays(value: Boolean) {
-        context.settingsStore.edit { it[GREEN_ON_FRIDAYS] = value }
-    }
-
-    suspend fun setStationLinesOnMap(value: Boolean) {
-        context.settingsStore.edit { it[STATION_LINES_ON_MAP] = value }
-    }
-
-    suspend fun setStationOnLockScreen(value: Boolean) {
-        context.settingsStore.edit { it[STATION_ON_LOCK_SCREEN] = value }
     }
 
     /**
@@ -112,6 +79,20 @@ class UserSettings(private val context: Context) {
     suspend fun setCarouselDiscovered() {
         context.settingsStore.edit { it[CAROUSEL_DISCOVERED] = true }
     }
+}
+
+/** One switch in the settings store: its value as it changes, [default] until first set. */
+class BoolPref internal constructor(private val context: Context, name: String, val default: Boolean) {
+    private val key = booleanPreferencesKey(name)
+
+    val flow: Flow<Boolean> = context.settingsStore.data.map { it[key] ?: default }
+
+    suspend fun set(value: Boolean) {
+        context.settingsStore.edit { it[key] = value }
+    }
+
+    @Composable
+    fun collectAsState(): State<Boolean> = flow.collectAsStateWithLifecycle(default)
 }
 
 @Composable

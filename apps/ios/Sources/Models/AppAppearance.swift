@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// App theme preference, persisted via `@AppStorage("appearance")`. Applied
+/// App theme preference, persisted via `@AppStorage(AppAppearance.key)`. Applied
 /// app-wide in `BusuApp`. (Full backend-backed preferences are a later plan.)
 enum AppAppearance: String, CaseIterable, Identifiable {
+    static let key = "appearance"
+
     case system
     case light
     case dark

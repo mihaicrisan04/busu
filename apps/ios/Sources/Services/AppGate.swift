@@ -42,7 +42,7 @@ final class AppGate {
             fetched = nil
             return
         }
-        fetched = AppStatus.screen(for: data, appVersion: Self.appVersion, language: Self.language)
+        fetched = AppStatus.screen(for: data, appVersion: AppConfig.version ?? "", language: AppConfig.language)
     }
 
     private func pollWhileInMaintenance() {
@@ -64,13 +64,5 @@ final class AppGate {
     private static var currentStatusURL: URL {
         let override = StateOverride.current.statusURL.trimmingCharacters(in: .whitespaces)
         return override.isEmpty ? statusURL : URL(string: override) ?? statusURL
-    }
-
-    private static var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-    }
-
-    private static var language: String {
-        Bundle.main.preferredLocalizations.first ?? "en"
     }
 }

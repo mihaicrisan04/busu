@@ -43,18 +43,18 @@ struct RouteScheduleSummary {
 }
 
 extension Date {
-    private static let iso8601 = ISO8601DateFormatter()
-
-    /// Parse a Tranzy timestamp (e.g. "2026-06-14T15:30:07.000Z"); fractional
+    /// Parse an ISO 8601 timestamp (e.g. "2026-06-14T15:30:07.000Z"); fractional
     /// seconds tolerated.
     static func fromISO8601(_ string: String) -> Date? {
-        iso8601.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = iso8601.date(from: string) {
-            return date
-        }
-        iso8601.formatOptions = [.withInternetDateTime]
-        return iso8601.date(from: string)
+        iso8601Fractional.date(from: string) ?? iso8601.date(from: string)
     }
+
+    private static let iso8601 = ISO8601DateFormatter()
+    private static let iso8601Fractional: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
 }
 
 extension PlainSchedule {

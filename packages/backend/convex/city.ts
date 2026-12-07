@@ -1,11 +1,14 @@
 // What the backend knows about the city it serves, in one place (BUSU-17).
 export const CITY = {
   name: "Cluj-Napoca",
+  shortName: "Cluj",
   timeZone: "Europe/Bucharest",
   siteUrl: "https://busu-cluj.app",
   // CTP Cluj's special terms require this exact notice wherever the data goes
   attribution:
     "Copyright © Romania, 2023, Tranzy AI SRL & Compania de Transport Public Cluj-Napoca SA. All rights reserved.",
+  // a service day runs past midnight: night runs at 00:05 belong after 23:30
+  serviceDayStart: "03:00",
   // when buses run, on the service day's clock: "00:30" is the night after
   serviceHours: { from: "04:30", to: "00:30" },
   // when buses are always out: an empty vehicles feed then is Tranzy's fault

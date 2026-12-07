@@ -12,6 +12,8 @@ on:
         options: [prod]
         default: prod
 
+permissions: {} # talks to Dokploy only
+
 concurrency:
   group: infra-deploy-${{ inputs.target }}
   cancel-in-progress: false

@@ -130,7 +130,8 @@ One scale everywhere; don't invent values outside it.
 
 - **Space (pt/px):** 4, 8, 12, 14 (card padding), 16, 24.
 - **Radii:** 8 (pill), 14 (badge), 17 (card), 21 (card frame), full (circular
-  controls).
+  controls). The landing adds 40 (2.5rem, `--radius-section`) for its big
+  section cards.
 
 ## Motion
 

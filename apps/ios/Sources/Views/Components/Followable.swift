@@ -33,7 +33,7 @@ private struct Followable: ViewModifier {
 
 extension TransitDataRepository {
     func stopName(_ stopId: Int) -> String {
-        allStops.first { $0.stopId == stopId }?.stopName ?? ""
+        stopsById[stopId]?.stopName ?? ""
     }
 }
 

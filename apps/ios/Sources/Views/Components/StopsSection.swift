@@ -2,39 +2,44 @@ import SwiftUI
 
 /// The stops block in the route detail — the timeline for a direction, or a
 /// skeleton timeline while the bundle is still loading.
+///
+/// Equatable on what it shows (`Content`); the actions are left out, as in
+/// `RouteSheet`.
 struct StopsSection: View, Equatable {
-    let stops: [PlainStopWithTime]
-    let isLoading: Bool
-    let color: Color
-    let routeId: Int
-    let vehicle: Vehicle?
-    let stopRoutes: [Int: [ConnectingRoute]]
+    struct Content: Equatable {
+        let stops: [PlainStopWithTime]
+        let isLoading: Bool
+        let color: Color
+        let routeId: Int
+        let vehicle: Vehicle?
+        let stopRoutes: [Int: [ConnectingRoute]]
+    }
+
+    let content: Content
     let onSelectRoute: (Int) -> Void
     let onSelectStop: (PlainStopWithTime) -> Void
 
-    /// On what it shows; the actions are left out, as in `RouteSheet`.
     nonisolated static func == (lhs: StopsSection, rhs: StopsSection) -> Bool {
-        lhs.stops == rhs.stops && lhs.isLoading == rhs.isLoading && lhs.color == rhs.color
-            && lhs.routeId == rhs.routeId && lhs.vehicle == rhs.vehicle && lhs.stopRoutes == rhs.stopRoutes
+        lhs.content == rhs.content
     }
 
     var body: some View {
-        content.animation(Skeleton.crossfade, value: stops.isEmpty)
+        rows.animation(Skeleton.crossfade, value: content.stops.isEmpty)
     }
 
     @ViewBuilder
-    private var content: some View {
-        if !stops.isEmpty {
+    private var rows: some View {
+        if !content.stops.isEmpty {
             StopsTimeline(
-                color: color,
-                routeId: routeId,
-                stops: stops,
-                vehicle: vehicle,
-                stopRoutes: stopRoutes,
+                color: content.color,
+                routeId: content.routeId,
+                stops: content.stops,
+                vehicle: content.vehicle,
+                stopRoutes: content.stopRoutes,
                 onSelectRoute: onSelectRoute,
                 onSelectStop: onSelectStop
             )
-        } else if isLoading {
+        } else if content.isLoading {
             skeleton
         }
     }

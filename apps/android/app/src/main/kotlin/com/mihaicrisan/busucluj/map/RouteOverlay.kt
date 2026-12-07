@@ -292,7 +292,7 @@ internal fun StationRoutes(routes: List<StationRoute>, colors: TransitShades, da
     TransitMode.entries.forEach { mode ->
         key(mode) {
             val source = rememberGeoJsonSourceState(sourceId = "busu-station-routes-${mode.name.lowercase()}")
-            val lines = routes.filter { transitMode(it.routeType) == mode }
+            val lines = remember(routes) { routes.filter { transitMode(it.routeType) == mode } }
             LaunchedEffect(lines) { source.data = lineData(lines.map { it.coordinates.toLineString() }) }
             val color = lerp(land, colors.forMode(mode), STATION_ROUTE_STRENGTH)
             LineLayer(

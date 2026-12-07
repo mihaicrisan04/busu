@@ -1,7 +1,8 @@
 // Every user-facing string ships in RO and EN, on every surface (AGENTS.md → "Both languages"),
 // What's New highlights in releases/*.yml included,
 // with typographic apostrophes (’) and RO contractions joined by a non-breaking hyphen (U+2011,
-// "n‑ai") so they never break across lines. Fails with the keys that don't.
+// "n‑ai") so they never break across lines, and an EN string both apps have reads the same
+// in RO on both. Fails with the keys that don't.
 // Run from the repo root: bun scripts/check-strings.ts
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -20,6 +21,7 @@ type CatalogEntry = {
 
 const problems: string[] = [];
 const typography: string[] = [];
+const drift: string[] = [];
 
 const straightApostrophe = /'/;
 const splitContraction =
@@ -129,8 +131,8 @@ function androidKeys(dir: string): Set<string> {
 }
 
 // Each translatable resource's text: a string, or a plural's or array's items.
-function androidTexts(dir: string): [string, string][] {
-  const texts: [string, string][] = [];
+function androidTexts(dir: string): [string, string, string][] {
+  const texts: [string, string, string][] = [];
   for (const file of readdirSync(dir).filter((name) =>
     /^strings.*\.xml$/.test(name),
   )) {
@@ -148,7 +150,7 @@ function androidTexts(dir: string): [string, string][] {
           : [...body.matchAll(/<item[^>]*>([\s\S]*?)<\/item>/g)].map(
               ([, item]) => item,
             );
-      for (const item of items) texts.push([name, item]);
+      for (const item of items) texts.push([name, item, tag]);
     }
   }
   return texts;
@@ -168,6 +170,58 @@ function checkAndroid(res: string) {
         apostrophe: androidStraightApostrophes.has(key),
         hyphen: androidSplitContractions.has(key),
       });
+  }
+}
+
+// A string both apps share reads the same in RO. Matched on the EN text,
+// ignoring case, placeholders, typography and trailing punctuation.
+function comparable(text: string): string {
+  return text
+    .replace(/\\(['"])/g, "$1")
+    .replace(/&amp;/g, "&")
+    .replace(/%(\d+\$)?(@|ll[du]|l?[dsf]|\.\d+f)/g, "%")
+    .replace(/[’‘]/g, "'")
+    .replace(/\u2011/g, "-")
+    .replace(/[\s.!?:;…,]+$/u, "")
+    .trim()
+    .toLowerCase()
+    .replace(/favour/g, "favor");
+}
+
+// EN text → each RO wording of it, keyed by its comparable form
+function iosRomanian(path: string): Map<string, Map<string, string>> {
+  const catalog = JSON.parse(readFileSync(path, "utf8")) as {
+    strings: Record<string, CatalogEntry>;
+  };
+  const byEnglish = new Map<string, Map<string, string>>();
+  for (const [key, entry] of Object.entries(catalog.strings)) {
+    const ro = entry.localizations?.ro?.stringUnit?.value;
+    if (!ro || entry.extractionState === "stale") continue;
+    const en = comparable(entry.localizations?.en?.stringUnit?.value ?? key);
+    byEnglish.set(en, (byEnglish.get(en) ?? new Map()).set(comparable(ro), ro));
+  }
+  return byEnglish;
+}
+
+function androidStrings(dir: string): Map<string, string> {
+  return new Map(
+    androidTexts(dir)
+      .filter(([, , tag]) => tag === "string")
+      .map(([name, text]) => [name, text]),
+  );
+}
+
+function checkSameRomanian(catalog: string, res: string) {
+  const ios = iosRomanian(catalog);
+  const ro = androidStrings(join(res, "values-ro"));
+  for (const [name, en] of androidStrings(join(res, "values"))) {
+    const iosRo = ios.get(comparable(en));
+    const androidRo = ro.get(name);
+    if (!iosRo || androidRo === undefined || iosRo.has(comparable(androidRo)))
+      continue;
+    drift.push(
+      `android "${name}" says "${androidRo}" in ro, ios says "${[...iosRo.values()].join('" / "')}" for "${en}"`,
+    );
   }
 }
 
@@ -248,17 +302,25 @@ function checkLanding(pages: string) {
 for (const catalog of ["Localizable", "InfoPlist"])
   checkCatalog(`apps/ios/Sources/Resources/${catalog}.xcstrings`);
 checkAndroid("apps/android/app/src/main/res");
+checkSameRomanian(
+  "apps/ios/Sources/Resources/Localizable.xcstrings",
+  "apps/android/app/src/main/res",
+);
 checkLanding("apps/landing/src/pages");
 checkHighlights("releases");
 
-if (problems.length || typography.length) {
-  console.error([...problems, ...typography].join("\n"));
+if (problems.length || typography.length || drift.length) {
+  console.error([...problems, ...drift, ...typography].join("\n"));
   if (problems.length)
     console.error(`\n${problems.length} string(s) miss a language`);
+  if (drift.length)
+    console.error(
+      `\n${drift.length} string(s) read differently in ro on ios and android`,
+    );
   if (typography.length)
     console.error(`\n${typography.length} string(s) need ’ or ‑`);
   process.exit(1);
 }
 console.log(
-  "strings: ro and en complete on ios, android and landing, apostrophes and hyphens typographic",
+  "strings: ro and en complete on ios, android and landing, ro the same in both apps, apostrophes and hyphens typographic",
 );

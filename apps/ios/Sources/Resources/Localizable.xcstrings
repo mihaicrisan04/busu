@@ -806,9 +806,6 @@
     "Hold loading" : {
       "shouldTranslate" : false
     },
-    "Hour rail" : {
-      "shouldTranslate" : false
-    },
     "How I remind you" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1130,17 +1127,6 @@
         }
       }
     },
-    "News" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noutăți"
-          }
-        }
-      }
-    },
     "No arrivals at stations, favourites hidden, no line has a timetable." : {
       "shouldTranslate" : false
     },
@@ -1184,17 +1170,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nicio linie „%@”"
-          }
-        }
-      }
-    },
-    "No news yet" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Încă nicio noutate"
           }
         }
       }
@@ -1416,17 +1391,6 @@
         }
       }
     },
-    "Route changes and service updates will show up here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modificările de trasee și actualizările de circulație vor apărea aici."
-          }
-        }
-      }
-    },
     "Run the leave-home path with a synthetic visit." : {
       "extractionState" : "manual",
       "shouldTranslate" : false
@@ -1546,12 +1510,12 @@
         }
       }
     },
-    "Send %@ to 7479" : {
+    "Send %@ to %@" : {
       "localizations" : {
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trimite %@ la 7479"
+            "value" : "Trimite %1$@ la %2$@"
           }
         }
       }
@@ -1802,9 +1766,6 @@
       }
     },
     "The map pill, its buses and the station sheets follow it." : {
-      "shouldTranslate" : false
-    },
-    "The sliding day under the timetable’s drums, with its Now chip." : {
       "shouldTranslate" : false
     },
     "The whole app turns green, or stays purple, whatever the day." : {
@@ -2667,7 +2628,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pe ecranul blocat"
+            "value" : "Pe ecranul de blocare"
           }
         }
       }
@@ -3686,30 +3647,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Busu+ e deja activ"
-          }
-        }
-      }
-    },
-    "Now" : {
-      "comment" : "Timetable hour rail: chip that takes the wheels back to the next departure",
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Acum"
-          }
-        }
-      }
-    },
-    "Jump to an hour" : {
-      "comment" : "VoiceOver label of the timetable hour rail",
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sari la o oră"
           }
         }
       }

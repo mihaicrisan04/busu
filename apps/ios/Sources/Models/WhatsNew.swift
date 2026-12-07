@@ -37,7 +37,7 @@ struct WhatsNewFeed: Decodable, Equatable {
 
         /// In the language the app runs in.
         var text: String {
-            Bundle.main.preferredLocalizations.first == "ro" ? ro : en
+            AppConfig.language == "ro" ? ro : en
         }
     }
 

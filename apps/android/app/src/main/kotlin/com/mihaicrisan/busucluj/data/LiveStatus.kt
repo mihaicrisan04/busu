@@ -2,11 +2,11 @@ package com.mihaicrisan.busucluj.data
 
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.model.Departure
+import com.mihaicrisan.busucluj.data.model.ServiceClock
 import com.mihaicrisan.busucluj.data.model.toDepartures
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneOffset
 
 /** What the live map can honestly say about its buses right now. */
 enum class LiveStatus {
@@ -38,11 +38,8 @@ enum class LiveStatus {
             else -> RUNNING
         }
 
-        /**
-         * Mirrors the backend's `inServiceHours` (convex/tranzy/vehicles.ts):
-         * 03:00–20:00 UTC sits inside Cluj service hours in summer and winter time.
-         */
-        fun isServiceHours(instant: Instant): Boolean = instant.atOffset(ZoneOffset.UTC).hour in 3 until 20
+        /** Mirrors the backend's `inServiceHours` (convex/calendar.ts): [City.serviceHours] in Cluj time. */
+        fun isServiceHours(instant: Instant): Boolean = ServiceClock.at(instant).minute in City.serviceHours
 
         /** The service morning the next first bus belongs to: today before noon, otherwise tomorrow. */
         fun nextServiceMorning(now: LocalDateTime): LocalDate =

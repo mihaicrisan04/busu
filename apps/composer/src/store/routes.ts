@@ -1,7 +1,8 @@
+import type { Locale } from "../core/copy";
 import { html, type Routes } from "../core/server";
 import { promos } from "./promo";
 import { promoHtml, promoSheetHtml } from "./promo-template";
-import { type Locale, locales, type Store, stores } from "./slides";
+import { locales, type Store, stores } from "./slides";
 import { sheetHtml, slideHtml } from "./template";
 
 const isLocale = (value: string): value is Locale =>

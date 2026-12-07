@@ -28,6 +28,7 @@ jobs:
       android: ${{ steps.filter.outputs.android }}
       ios: ${{ steps.filter.outputs.ios }}
       apps: ${{ steps.filter.outputs.apps }}
+      landing: ${{ steps.filter.outputs.landing }}
     steps:
       - uses: actions/checkout@v6
       - uses: dorny/paths-filter@v3
@@ -39,8 +40,8 @@ jobs:
             js:
               - *shared
               - apps/landing/**
+              - docs/design.md # served at /design.md
               - apps/composer/**
-              - docs/app-store/**
               - packages/**
               - scripts/**
               - releases/** # the landing typecheck validates the notes schema
@@ -48,27 +49,48 @@ jobs:
               - bun.lock
               - biome.json
               - turbo.json
+            landing:
+              - *shared
+              - apps/landing/**
+              - docs/design.md
+              - releases/**
+              - packages/backend/convex/** # the build reads prod's public queries
+              - package.json
+              - bun.lock
+            # mise.toml stays out of the ios filter: most of its edits are unrelated tasks, and an edit to
+            # the ios tasks or tools only shows on the next ios PR or the weekly upload
             android:
               - *shared
               - apps/android/**
-              - mise.toml
+              - mise.toml # the job's Java and tasks; it runs on Linux, unlike the iOS one
               - scripts/check-permissions.ts
               - docs/compliance/permissions.json
             ios:
               - *shared
               - apps/ios/**
-              - mise.toml # the app jobs run through mise tasks
             apps:
               - *shared
               - apps/ios/**
               - apps/android/app/src/main/res/**
               - apps/android/app/src/main/assets/**
-              - apps/android/app/src/main/kotlin/**/whatsnew/** # icon and hero ids the feed check reads
+              # icon and hero ids the feed check reads, and the values check-constants.ts compares
+              - apps/android/app/src/main/kotlin/**
+              - apps/android/app/build.gradle.kts
+              - packages/backend/convex/**
               - apps/landing/src/**
               - scripts/check-*.ts
               - scripts/whats-new.ts
               - releases/** # highlights feed whats-new.json
               - docs/compliance/permissions.json
+              - docs/app-store/**
+              - docs/play-store/**
+              # doc paths and `mise run` references check-docs.ts follows
+              - mise.toml
+              - "**/AGENTS.md"
+              - "**/README.md"
+              - docs/*.md
+              - .agents/skills/*/SKILL.md
+              - .claude/docs/*.md
 
   js:
     name: JS lint, typecheck, tests, landing build
@@ -88,12 +110,13 @@ jobs:
       # the /orar pages read the timetables from prod Convex at build time,
       # through the same public queries the apps use
       - run: bun run build
+        if: needs.changes.outputs.landing == 'true'
         working-directory: apps/landing
         env:
           PUBLIC_CONVEX_URL: https://api.busu-cluj.app
 
   strings:
-    name: RO/EN strings, iOS permissions, What's New feed
+    name: RO/EN strings, iOS permissions, What's New feed, store listings, doc links
     needs: changes
     if: needs.changes.outputs.apps == 'true'
     runs-on: ubuntu-latest
@@ -106,6 +129,9 @@ jobs:
       - run: bun scripts/check-strings.ts
       - run: bun scripts/check-permissions.ts ios
       - run: bun scripts/whats-new.ts --check
+      - run: bun scripts/check-listings.ts
+      - run: bun scripts/check-docs.ts
+      - run: bun scripts/check-constants.ts
 
   android:
     name: Android build, lint, unit tests, permissions
@@ -113,12 +139,11 @@ jobs:
     if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      MISE_DISABLE_TOOLS: xcodegen,xcbeautify,swiftformat,swiftlint,github:rorkai/App-Store-Connect-CLI
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0 # versionCode is the commit count
+          filter: blob:none # commits only; old media blobs stay on GitHub
       - uses: jdx/mise-action@v5
       - uses: gradle/actions/setup-gradle@v6
         with:

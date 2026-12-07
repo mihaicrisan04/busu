@@ -1,8 +1,8 @@
 package com.mihaicrisan.busucluj.station
 
+import com.mihaicrisan.busucluj.data.City
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
-import com.mihaicrisan.busucluj.notifications.FridayTrigger
 import java.math.RoundingMode
 import java.time.Duration
 import java.time.Instant
@@ -266,7 +266,7 @@ object StationTimes {
      * before passes named their destination, or has a line with no pass left in
      * any direction.
      */
-    fun isTimetableDue(saved: Timetable?, now: Instant, zone: ZoneId = FridayTrigger.zone): Boolean {
+    fun isTimetableDue(saved: Timetable?, now: Instant, zone: ZoneId = City.zone): Boolean {
         saved ?: return true
         val savedAt = Instant.ofEpochMilli(saved.savedAtMillis)
         if (savedAt.atZone(zone).toLocalDate() != now.atZone(zone).toLocalDate()) return true
@@ -277,7 +277,7 @@ object StationTimes {
     }
 
     /** "22:58" on Cluj's clock. */
-    fun clockTime(at: Instant, zone: ZoneId = FridayTrigger.zone): String = clock.format(at.atZone(zone))
+    fun clockTime(at: Instant, zone: ZoneId = City.zone): String = clock.format(at.atZone(zone))
 
     /** Whole minutes, halves rounded away from zero like Swift's `rounded()`. */
     fun minutes(until: Instant, from: Instant): Int =

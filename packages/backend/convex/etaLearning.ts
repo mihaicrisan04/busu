@@ -12,7 +12,6 @@ import {
   ALL_HOURS,
   addSample,
   currentRun,
-  type EtaSource,
   finish,
   follow,
   lastFixAt,
@@ -33,6 +32,7 @@ import {
   tripModel,
   tripSegments,
 } from "./network";
+import { forEachPage, type Page } from "./pages";
 import { addPass, type Run, saveRun } from "./tripRuns";
 
 // a share of moving buses carries a prediction, checked when they pass the
@@ -307,6 +307,7 @@ async function saveProgress(
   }: ProgressState,
   now: number,
 ) {
+  // picked field by field: callers pass the whole move along with the state
   const next = {
     label,
     tripId,
@@ -334,59 +335,6 @@ async function saveProgress(
     fixAt - lastFixAt(stored) < FIX_REFRESH_MS;
   if (!unchanged) await ctx.db.replace(stored._id, next);
   return !unchanged;
-}
-
-const HORIZONS = [
-  { label: "0-5 min", maxSeconds: 5 * 60 },
-  { label: "5-10 min", maxSeconds: 10 * 60 },
-  { label: "10-20 min", maxSeconds: 20 * 60 },
-  { label: "20+ min", maxSeconds: Infinity },
-];
-
-// How far predictions were from the observed pass, by model and horizon.
-// `errorSeconds` > 0 means the bus came later than predicted.
-export const etaAccuracy = internalQuery({
-  args: { hours: v.optional(v.number()) },
-  handler: async (ctx, { hours = 24 }) => {
-    const errors = await ctx.db
-      .query("etaErrors")
-      .withIndex("by_at", (q) => q.gte("at", Date.now() - hours * 3600_000))
-      .take(20_000);
-    return summarizeErrors(errors);
-  },
-});
-
-export function summarizeErrors(
-  errors: Pick<
-    Doc<"etaErrors">,
-    "source" | "horizonSeconds" | "errorSeconds"
-  >[],
-) {
-  const groups = new Map<
-    string,
-    { source: EtaSource; horizon: number; signed: number[] }
-  >();
-  for (const e of errors) {
-    const horizon = HORIZONS.findIndex((h) => e.horizonSeconds < h.maxSeconds);
-    const key = `${e.source}|${horizon}`;
-    const group = groups.get(key) ?? { source: e.source, horizon, signed: [] };
-    group.signed.push(e.errorSeconds);
-    groups.set(key, group);
-  }
-  return [...groups.values()]
-    .sort((a, b) => a.source.localeCompare(b.source) || a.horizon - b.horizon)
-    .map(({ source, horizon, signed }) => {
-      const abs = signed.map(Math.abs).sort((a, b) => a - b);
-      const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-      return {
-        source,
-        horizon: HORIZONS[horizon].label,
-        samples: signed.length,
-        maeSeconds: Math.round(mean(abs)),
-        p80Seconds: Math.round(abs[Math.ceil(abs.length * 0.8) - 1]),
-        biasSeconds: Math.round(mean(signed)),
-      };
-    });
 }
 
 const LEARNED_PAGE = 4000;
@@ -444,19 +392,15 @@ export const learnedSegments = internalAction({
   args: {},
   handler: async (ctx): Promise<Coverage & { vehiclesTracked: number }> => {
     const total = noCoverage();
-    let cursor: string | null = null;
-    for (;;) {
-      const page: {
-        coverage: Coverage;
-        continueCursor: string;
-        isDone: boolean;
-      } = await ctx.runQuery(internal.etaLearning.learnedPage, { cursor });
-      for (const key of Object.keys(total) as (keyof Coverage)[]) {
-        total[key] += page.coverage[key];
-      }
-      if (page.isDone) break;
-      cursor = page.continueCursor;
-    }
+    await forEachPage(
+      (cursor): Promise<Page & { coverage: Coverage }> =>
+        ctx.runQuery(internal.etaLearning.learnedPage, { cursor }),
+      ({ coverage }) => {
+        for (const key of Object.keys(total) as (keyof Coverage)[]) {
+          total[key] += coverage[key];
+        }
+      },
+    );
     return {
       ...total,
       vehiclesTracked: await ctx.runQuery(

@@ -1,5 +1,7 @@
 package com.mihaicrisan.busucluj.design
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -9,6 +11,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +41,11 @@ fun ListSectionHeader(text: String, modifier: Modifier = Modifier) {
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+/** [ListSectionHeader] as a lazy list item, keyed `header-[key]`. */
+fun LazyListScope.listSectionHeader(key: String, @StringRes titleRes: Int, modifier: Modifier = Modifier) {
+    item(key = "header-$key") { ListSectionHeader(stringResource(titleRes), modifier) }
 }
 
 /** The hairline between list rows, like iOS's `Divider`. */

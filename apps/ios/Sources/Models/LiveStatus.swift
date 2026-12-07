@@ -34,12 +34,10 @@ enum LiveStatus: String, Equatable {
         return now.timeIntervalSince(firstTickAt) < loadingGrace ? .loading : .running
     }
 
-    /// Mirrors the backend's `inServiceHours` (convex/tranzy/vehicles.ts):
-    /// 03:00–20:00 UTC sits inside Cluj service hours in summer and winter time.
-    static func isServiceHours(_ date: Date) -> Bool {
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = .gmt
-        return (3 ..< 20).contains(utc.component(.hour, from: date))
+    /// Mirrors the backend's `inServiceHours` (convex/calendar.ts): `City.serviceHours`
+    /// in Cluj time, 04:30 to 00:30 the night after.
+    static func isServiceHours(_ date: Date, calendar: Calendar = CityClock.calendar) -> Bool {
+        City.serviceHours.contains(ServiceClock(date, calendar: calendar).minute)
     }
 
     /// The service morning the next first bus belongs to: today before noon,

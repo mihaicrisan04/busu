@@ -44,7 +44,7 @@ class ConvexDtoTest {
     }
 
     @Test
-    fun `vehicle decodes with tripId and speed omitted`() {
+    fun `vehicle decodes with tripId omitted and the fields it doesn't read ignored`() {
         val json = """
             {"_id":"k577z0","bikeAccessible":"BIKE_INACCESSIBLE","label":"848",
              "latitude":46.7871533,"longitude":23.6284583,"routeColor":"#f3513c",
@@ -56,9 +56,6 @@ class ConvexDtoTest {
         assertEquals(82, vehicle.routeId)
         assertEquals(46.7871533, vehicle.coordinate.latitude, 1e-9)
         assertNull(vehicle.tripId)
-        assertNull(vehicle.speed)
-        assertTrue(vehicle.isWheelchairAccessible)
-        assertFalse(vehicle.isBikeAccessible)
     }
 
     @Test
@@ -69,8 +66,7 @@ class ConvexDtoTest {
         """.trimIndent()
         val stop = jsonApi.decodeFromString<PlainStop>(json)
         assertEquals(1234, stop.stopId)
-        assertNull(stop.locationType)
-        assertNull(stop.stopDesc)
+        assertEquals(46.7693, stop.stopLat, 1e-9)
     }
 
     @Test

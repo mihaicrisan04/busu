@@ -34,11 +34,18 @@ struct LiveStatusTests {
         #expect(LiveStatus.resolve(isOffline: false, hasVehicles: false, firstTickAt: tick, now: later) == .running)
     }
 
-    @Test func serviceHourEdges() {
-        #expect(!LiveStatus.isServiceHours(utc("2026-10-28 02:59")))
-        #expect(LiveStatus.isServiceHours(utc("2026-10-28 03:00")))
-        #expect(LiveStatus.isServiceHours(utc("2026-10-28 19:59")))
-        #expect(!LiveStatus.isServiceHours(utc("2026-10-28 20:00")))
+    @Test func serviceHoursRunFromHalfFourToHalfPastMidnightInCluj() {
+        // EET, UTC+2: 04:30 in Cluj is 02:30 UTC, 00:30 the night after is 22:30 UTC
+        #expect(!LiveStatus.isServiceHours(utc("2026-10-28 02:29")))
+        #expect(LiveStatus.isServiceHours(utc("2026-10-28 02:30")))
+        #expect(LiveStatus.isServiceHours(utc("2026-10-28 21:59"))) // 23:59 in Cluj
+        #expect(LiveStatus.isServiceHours(utc("2026-10-28 22:29"))) // 00:29, past midnight
+        #expect(!LiveStatus.isServiceHours(utc("2026-10-28 22:30")))
+        // EEST, UTC+3: the same Cluj hours an hour earlier in UTC
+        #expect(!LiveStatus.isServiceHours(utc("2026-07-28 01:29")))
+        #expect(LiveStatus.isServiceHours(utc("2026-07-28 01:30")))
+        #expect(LiveStatus.isServiceHours(utc("2026-07-28 21:29")))
+        #expect(!LiveStatus.isServiceHours(utc("2026-07-28 21:30")))
     }
 
     private func row() -> PlainSchedule {

@@ -57,6 +57,25 @@ extension View {
     func litCard(cornerRadius: CGFloat = DS.Radii.card, shadow: Bool = false, intensity: CGFloat = 1) -> some View {
         modifier(LitCard(cornerRadius: cornerRadius, shadow: shadow, intensity: intensity))
     }
+
+    /// A Search result's card, and its skeleton's: padded full width on the
+    /// card interior, with the lit rim.
+    func listCard() -> some View {
+        padding(.horizontal, DS.Space.card)
+            .padding(.vertical, DS.Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
+            .litCard(cornerRadius: DS.Radii.card)
+    }
+}
+
+/// The chevron closing a tappable list card.
+struct ListCardChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.footnote.weight(.bold))
+            .foregroundStyle(.tertiary)
+    }
 }
 
 private struct LitCard: ViewModifier {
