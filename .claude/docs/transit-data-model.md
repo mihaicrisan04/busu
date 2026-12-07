@@ -3,7 +3,8 @@
 How the transit tables in `packages/backend/convex/schema.ts` relate, where the
 data comes from, and the joins every feature is built on. Read this before
 touching anything that reads or writes vehicles / routes / trips / shapes /
-stops / stopTimes, or before designing a query the iOS app consumes.
+stops / stopTimes / schedules, or before designing a query the apps consume.
+Timetables are not Tranzy data: see "Timetables (ctpcj.ro)" below.
 
 The data is **GTFS-shaped**, synced from the [Tranzy API](https://api.tranzy.ai)
 (`X-Agency-Id` scopes it to one operator — Cluj-Napoca / CTP). GTFS terms:
@@ -62,8 +63,8 @@ a **shape** is the trip's drawn path, **stops** are physical stations, and
 
 | from → to | key | index used | gives you |
 |---|---|---|---|
-| `vehicles.routeId` → `routes.routeId` | routeId | `routes.by_route_id` | badge (`routeShortName`), color, type |
-| `vehicles.tripId` → `trips.tripId` | tripId | `trips.by_trip_id` | which directional run the bus is on |
+| `vehicles.routeId` → `routes.routeId` | routeId | whole `routes` table, mapped in memory | badge (`routeShortName`), color, type |
+| `vehicles.tripId` → `trips.tripId` | tripId | whole `trips` table, mapped in memory (`network.ts`) | which directional run the bus is on |
 | `trips.routeId` → `routes.routeId` | routeId | `trips.by_route` | the 2 trips (dir 0 / 1) of a line |
 | `trips.shapeId` → `shapes.shapeId` | shapeId | `shapes.by_shape_sequence` | polyline (order by `shapePtSequence`) |
 | `trips.tripId` → `stopTimes.tripId` | tripId | `stopTimes.by_trip_sequence` | stop order (by `stopSequence`) |
@@ -80,28 +81,28 @@ are Convex system fields. GTFS ids (`routeId`, `stopId`, `tripId`, `shapeId`) ar
 the **business keys** used for joins — not the Convex `_id`.
 
 - **agencies** — operators. `agencyId` (number|string), name, url, timezone, lang.
-  Index: `by_agency_id`. ~6 rows (Tranzy is multi-city; we filter by header).
+  No index. ~6 rows (Tranzy is multi-city; we filter by header).
 - **routes** — the lines. `routeId` PK, `agencyId`, `routeShortName` (the badge,
   e.g. "M43"), `routeLongName`, `routeType`, `routeColor?`, `routeDesc?`.
-  Indexes: `by_route_id`, `by_agency`, `by_type`, `by_short_name`. 169 rows.
+  Indexes: `by_route_id`, `by_short_name`. 169 rows.
 - **trips** — directional runs. `tripId` PK, `routeId`, `tripHeadsign`,
   `directionId` (0/1), `shapeId`, `blockId?`, `wheelchairAccessible?` **(number,
-  GTFS 0/1/2)**, `bikesAllowed?`. Indexes: `by_trip_id`, `by_route`, `by_shape`.
+  GTFS 0/1/2)**, `bikesAllowed?`. Index: `by_route`.
   ~2 per route.
 - **shapes** — polyline points. `shapeId`, `shapePtLat/Lon`, `shapePtSequence`,
-  `shapeDistTraveled?`. Indexes: `by_shape_id`, `by_shape_sequence`. ~110k rows /
+  `shapeDistTraveled?`. Index: `by_shape_sequence`. ~110k rows /
   ~4.4 MB total — the heavy table; the iOS app caches per-shape in SwiftData.
 - **stops** — stations. `stopId` PK, `stopName`, `stopLat/Lon`, `stopDesc?`,
-  `locationType?` (0–4), `stopCode?`. Indexes: `by_stop_id`, `by_location_type`.
+  `locationType?` (0–4), `stopCode?`. Index: `by_stop_id`.
   ~913 rows.
 - **stopTimes** — stop ↔ trip ordering. `tripId`, `stopId`, `stopSequence`,
   `arrivalTime?` / `departureTime?` (`HH:MM:SS`), + GTFS extras. Indexes:
-  `by_trip`, `by_stop`, `by_trip_sequence`. ~4083 rows.
+  `by_stop`, `by_trip_sequence`. ~4083 rows.
 - **vehicles** — REALTIME positions, refreshed ~every 20s while clients are
   active. `vehicleId?`, `label?` (fleet number), `latitude?`, `longitude?`,
   `timestamp?`, `speed?`, `routeId?`, `tripId?`, `vehicleType?`,
-  `bikeAccessible?` / `wheelchairAccessible?` **(string enums)**. Indexes:
-  `by_label`, `by_route`, `by_trip`. Mirrors the feed (one row per `label`;
+  `bikeAccessible?` / `wheelchairAccessible?` **(string enums)**. No indexes:
+  every reader takes the whole table. Mirrors the feed (one row per `label`;
   unlabeled vehicles are dropped). ~415 raw rows; ~210 with a route + coords, of
   which only those with a fix < 5 min old are displayed.
 
@@ -173,3 +174,47 @@ each run records its outcome in `syncHealth`. To seed a fresh deployment
 manually: `bunx convex run tranzy/stops:fetchStops` (likewise `fetchStopTimes`,
 `fetchAgencies`, `fetchRoutes`, `fetchTrips`, `fetchShapes`) — **data-mutating,
 needs explicit user approval per CLAUDE.md.**
+
+## Timetables (ctpcj.ro)
+
+Tranzy has no Cluj schedule data. Timetables are scraped from the ctpcj.ro
+CSVs by `ctp/schedules:fetchSchedules` (cron `sync-schedules`, hourly at :52,
+`syncSchedules.ts`) and mirrored by `schedules:updateSchedules`.
+
+- **schedules**: one row per line and service day. `routeShortName` (the join
+  key to `routes`, equal to the CTP line code), `serviceDay` (`lv` Mon–Fri, `s`
+  Saturday, `d` Sunday and public holidays, see `calendar.ts` `TIMETABLE_DAY`),
+  `serviceStart` (valid from, `DD.MM.YYYY`), `inStopName` / `outStopName` and
+  `inDepartures` / `outDepartures` (`HH:MM` lists from each terminal).
+  Indexes: `by_short_name`, `by_short_name_service`, `by_service_day`.
+- Rows are **oriented at ingest**: `in` is GTFS direction 0's terminal, matched
+  against each trip's first stop (`schedules.ts`, `timetable.ts`).
+- The lines fetched are the ones in `routes`; a timetable CTP stops serving is
+  deleted, one whose fetch failed stays as stored. A changed timetable asks
+  GitHub to rebuild the landing (`ctp/landingRebuild.ts`, prod only).
+- A service day runs from 03:00 to 03:00 city time (`timetable.ts`).
+- Readers: `queries:routeSchedule` (one line), `queries:daySchedules` (every
+  line for one service day, the Schedules tab), `queries:stopTimetable` /
+  `stopDayTimetable` (scheduled passes at a stop: terminal departures plus
+  estimated travel time, `network.ts`).
+
+## Other tables
+
+Not transit data; listed so the schema has no surprises. Details are in the
+comments in `schema.ts` and the file named.
+
+- **shapeCatalog**: one row per stored shape, with a destructive change pending a second observation (`shapes.ts`).
+- **clientActivity**: singleton heartbeat that gates the realtime syncs (`activity.ts`).
+- **syncHealth**: latest outcome per sync job, incident state for alerts (`syncHealth.ts`).
+- **tranzyUsage**: Tranzy requests per service day and the throttle level (`tranzy/usage.ts`).
+- **segmentStats**: learned travel time between consecutive stops, per hour bucket (`etaLearning.ts`).
+- **etaProgress**: per vehicle: last stop passed, the pending prediction, the run so far (`etaLearning.ts`).
+- **etaErrors**: resolved predictions, predicted vs observed; raw rows go after 14 days (`etaAccuracy.ts`).
+- **etaAccuracyDaily**: prediction accuracy per service day, kept for months (`etaAccuracy.ts`).
+- **tripRuns**: finished vehicle runs with each stop pass, matched to the scheduled departure (`tripRuns.ts`).
+- **liveActivities**: push-updated iOS Live Activities, station or bus, leased per push (`liveActivities.ts`).
+- **apnsTokens**: singleton APNs provider token, reused for ~50 minutes (`apns.ts`).
+- **plusEvents**: every RevenueCat webhook event once (`plus/webhook.ts`).
+- **plusCustomers**: Busu+ state per RevenueCat app user id (`plus/access.ts`).
+- **plusDaily**: webhook counts per Cluj day and environment (`plus/stats.ts`).
+- **waitlist**: the closed landing email waitlist; rows kept.
