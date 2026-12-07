@@ -22,7 +22,7 @@ final class LiveStationsFeed: ObservableObject {
 
     /// Subscribes the stations new to the list `delay` from now, so ones
     /// typed past never do, and drops the ones no longer in it.
-    func follow(_ stopIds: [Int], after delay: Duration) {
+    func follow(_ stopIds: [Int], after delay: Duration, from source: StationArrivalsSource) {
         let wanted = Set(stopIds)
         for (stopId, subscription) in subscriptions where !wanted.contains(stopId) {
             subscription.cancel()
@@ -34,7 +34,7 @@ final class LiveStationsFeed: ObservableObject {
             subscriptions[stopId] = Task {
                 try? await Task.sleep(for: delay)
                 guard !Task.isCancelled else { return }
-                await model.subscribe(stopId: stopId)
+                await model.subscribe(stopId: stopId, from: source)
             }
         }
     }
@@ -60,17 +60,18 @@ private struct Following: ViewModifier {
     let feed: LiveStationsFeed
     let delay: Duration
 
+    @Environment(\.stationArrivalsSource) private var source
     @State private var isOnScreen = false
 
     func body(content: Content) -> some View {
         content
             .onAppear {
                 isOnScreen = true
-                feed.follow(stopIds, after: delay)
+                feed.follow(stopIds, after: delay, from: source)
             }
             .onChange(of: stopIds) {
                 if isOnScreen {
-                    feed.follow(stopIds, after: delay)
+                    feed.follow(stopIds, after: delay, from: source)
                 }
             }
             .onDisappear {

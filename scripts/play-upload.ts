@@ -3,8 +3,9 @@
 //   mise run android:upload
 // Play auth and edits: scripts/play.ts.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { $ } from "bun";
+import { appVersion } from "./lib/release";
 import { HELD, openEdit, releaseNotes } from "./play";
 
 const TRACK = "internal";
@@ -12,9 +13,7 @@ const ANDROID = "apps/android/app";
 const AAB = `${ANDROID}/build/outputs/bundle/release/app-release.aab`;
 const MAPPING = `${ANDROID}/build/outputs/mapping/release/mapping.txt`;
 
-const version = readFileSync(`${ANDROID}/build.gradle.kts`, "utf8").match(
-  /versionName = "([^"]+)"/,
-)?.[1];
+const version = appVersion("android");
 if (!version) throw new Error("no versionName in build.gradle.kts");
 if ((await $`git status --porcelain`.text()).trim())
   throw new Error("uncommitted changes: Play builds come from commits only");

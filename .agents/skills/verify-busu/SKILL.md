@@ -9,11 +9,13 @@ Rules and report format: global `verify` skill. Build and test commands: `apps/i
 
 ## Pick the surface
 
+Build to verify by default. A change users can see gets exercised on the real surface before its PR. One simulator and one emulator for the whole machine; shut down the one you booted when the task ends (Cleanup).
+
 | change | proof |
 |---|---|
 | Swift or Kotlin with no visible effect, copy, tokens covered by a test | `mise run check` and the platform build. Do not launch anything, and say so |
 | UI on one platform | that platform's simulator or emulator, plus the twin screen on the other platform when the change has one |
-| shared behaviour (a feature, a fix both apps need) | both platforms. Android parity is part of done, not a follow-up |
+| shared behaviour (a feature, a fix both apps need) | both platforms, unless the other one has an explicit follow-up (AGENTS.md, "Hit every surface") |
 | scrolling, animation, frame drops, sheets and detents, keyboard overlap | simulator shows layout only. Performance and gesture feel are `INCONCLUSIVE` until Mihai's phone: offer `mise run ios:device` |
 | live data, sync, offline recovery | device is the ground truth (the simulator is not a reliable Convex client). Simulator result is reported as inferred |
 | backend (`packages/backend`) | vitest + `tsc -p convex`, then the query from the CLI on dev |
@@ -55,7 +57,15 @@ xcrun simctl location busu-dev set 46.7712,23.6236
 
 Taps, typing, screenshots and recordings go through the T3 device tools (`device_list`, `device_open`, then the `agent-device` command it returns). Not `simctl io`, not XcodeBuildMCP. simctl and adb stay for builds, installs, location and logs.
 
-There are no deep links or launch arguments on `main`: reach screens by tapping from the map.
+Reach most screens by tapping from the map. Two deep links are the fast route to a station or the paywall (`busu-dev://` on debug builds, `busu://` on release):
+
+```bash
+xcrun simctl openurl busu-dev busu-dev://station/<stopId>                 # iOS only: that station's sheet
+xcrun simctl openurl busu-dev 'busu-dev://plus?page=lockscreen'
+~/Library/Android/sdk/platform-tools/adb shell am start -a android.intent.action.VIEW -d 'busu-dev://plus?page=lockscreen'
+```
+
+`page` is `station`, `widgets`, `lockscreen` or `live` (Android also `icons`). Leave `from` out: `widget` and `live` mark a tap on a locked surface, which counts in analytics and on Android opens nothing while Busu+ is active. Android has no station URL: widgets open a station through an intent extra, so tap it from the map.
 
 - `agent-device open com.mihaicrisan.busucluj.dev` first; snapshots and taps need it.
 - A fresh install opens on onboarding: Skip, Continue on Location, then `alert accept` for the location prompt. Turn off "Share anonymous data" on the Usage data page so agent runs stay out of analytics, then Continue and Get started (on the Busu+ gift page while the gift runs, on Usage data after it).
@@ -64,13 +74,13 @@ There are no deep links or launch arguments on `main`: reach screens by tapping 
 | feature | iOS / Android entry | how to reach it |
 |---|---|---|
 | live map | `Views/MapScreen.swift` / `feature/map/MapScreen.kt` | start screen |
-| line sheet, line detail | `RouteSheet.swift`, `LineDetailView.swift` / `feature/map/sheet/RouteSheet.kt` | tap a bus, or Search → a line |
-| station arrivals | `StopArrivalsView.swift` / `sheet/StationSheet.kt` | tap a stop |
-| schedules | `SchedulesView.swift` / `schedules/SchedulesScreen.kt` | Schedules tab |
+| line sheet | `RouteSheet.swift` / `feature/map/sheet/RouteSheet.kt` | tap a bus, or Search → a line |
+| station arrivals | `StopArrivalsView.swift` / `feature/map/sheet/StationSheet.kt` | tap a stop |
+| schedules | `SchedulesView.swift` / `feature/schedules/SchedulesScreen.kt` | Schedules tab |
 | line timetable (wheels) | `TimetableView.swift` / `feature/map/sheet/TimetableView.kt` | the line sheet, pulled up; Android's classic/wheels switch is Developer → Timetable style |
-| search, dial pad | `SearchView.swift`, `DialPad.swift` / `search/SearchScreen.kt` | Search tab |
-| favourites | `Services/FavoritesManager.swift` / `design/FavoriteStarButton.kt` | star on a line or stop |
-| settings | `SettingsView.swift` / `settings/SettingsScreen.kt` | Settings |
+| search, dial pad | `SearchView.swift`, `DialPad.swift` / `feature/search/SearchScreen.kt` | Search tab |
+| favourites | `Services/FavoritesManager.swift` / `design/FavoriteStar.kt` | star on a line or stop |
+| settings | `SettingsView.swift` / `feature/settings/SettingsScreen.kt` | Settings |
 | onboarding | `OnboardingView.swift` / `feature/onboarding/` | Developer → Replay onboarding |
 | status states, app gate | `AppGateView.swift` / `feature/status/` | Developer → Force live status / Force app gate; `docs/app-status.md` |
 | Friday reminder, What's New | `FridayTrigger`, `WhatsNew/` / `notifications/`, `feature/whatsnew/` | iOS: Developer → Simulate Friday departure; Android: Developer → Show Vinerea Verde pill. Both: Developer → What's New |
@@ -99,6 +109,4 @@ Mihai has had to ask for this: do it every time.
 
 ## Not verifiable here
 
-Widgets, Live Activities and the Android lock screen notification over real time (forcing Busu+ access shows their locked and unlocked states, not refresh or push), real purchases (sandbox and Play test purchases need Mihai's phone), push delivery, TestFlight and store builds, real performance. Maestro smoke flows and an offline fixture backend are in PR #176: once merged, `mise run e2e:ios` and `e2e:android` become the first Drive step and this skill should say so.
-
-Last full run: 2026-11-18 at `3468f58`, iOS only. Doctor, recreating `busu-dev`, `ios:run`, the location command, onboarding, the location prompt, the map centred on Cluj with live vehicles, Search, Settings, a debug override, Reset all and Cleanup all ran. Not run: Android, a line or stop sheet, RO, dark mode, backend, landing.
+Widgets, Live Activities and the Android lock screen notification over real time (forcing Busu+ access shows their locked and unlocked states, not refresh or push), real purchases (sandbox and Play test purchases need Mihai's phone), push delivery, TestFlight and store builds, real performance.

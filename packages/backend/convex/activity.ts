@@ -1,3 +1,4 @@
+import { v } from "convex/values";
 import {
   internalMutation,
   internalQuery,
@@ -15,6 +16,11 @@ export const CLIENT_IDLE_MS = 5 * 60_000;
 // are from before the sync went idle
 const POSITIONS_STALE_MS = 60_000;
 
+// Heartbeats closer together than this don't touch the activity row, so a
+// crowd of clients costs at most one write a minute. Idle detection can then
+// fire up to this much before CLIENT_IDLE_MS after the last real heartbeat.
+const HEARTBEAT_WRITE_MS = 60_000;
+
 async function recordHeartbeat(ctx: MutationCtx, now: number) {
   const existing = await ctx.db.query("clientActivity").first();
   if (!existing) {
@@ -24,16 +30,21 @@ async function recordHeartbeat(ctx: MutationCtx, now: number) {
     });
     return;
   }
-  const wasIdle = now - existing.lastSeenAt >= CLIENT_IDLE_MS;
+  const sinceLastSeen = now - existing.lastSeenAt;
+  if (sinceLastSeen < HEARTBEAT_WRITE_MS) return;
   await ctx.db.patch(existing._id, {
     lastSeenAt: now,
-    activatedAt: wasIdle ? now : (existing.activatedAt ?? existing.lastSeenAt),
+    activatedAt:
+      sinceLastSeen >= CLIENT_IDLE_MS
+        ? now
+        : (existing.activatedAt ?? existing.lastSeenAt),
   });
 }
 
 // clients call this on app-foreground and every ~60s while active
 export const heartbeat = mutation({
   args: {},
+  returns: v.null(),
   handler: async (ctx): Promise<null> => {
     await recordHeartbeat(ctx, Date.now());
     return null;
@@ -52,6 +63,7 @@ async function positionsStale(ctx: MutationCtx, now: number) {
 // to wait one sync tick before reading arrivals.
 export const wake = mutation({
   args: {},
+  returns: v.object({ wasIdle: v.boolean() }),
   handler: async (ctx): Promise<{ wasIdle: boolean }> => {
     const now = Date.now();
     const wasIdle = await positionsStale(ctx, now);
@@ -60,19 +72,13 @@ export const wake = mutation({
   },
 });
 
-// The MCP server's wake: the same answer, but a busy assistant patches the
-// activity row at most once a minute.
-const ASSISTANT_HEARTBEAT_MS = 60_000;
-
+// The MCP server's wake: the same answer, as a boolean.
 export const wakeForAssistant = internalMutation({
   args: {},
   handler: async (ctx): Promise<boolean> => {
     const now = Date.now();
     const stale = await positionsStale(ctx, now);
-    const activity = await ctx.db.query("clientActivity").first();
-    if (!activity || now - activity.lastSeenAt >= ASSISTANT_HEARTBEAT_MS) {
-      await recordHeartbeat(ctx, now);
-    }
+    await recordHeartbeat(ctx, now);
     return stale;
   },
 });

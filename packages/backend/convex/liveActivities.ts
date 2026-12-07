@@ -77,6 +77,7 @@ export const start = mutation({
     // RevenueCat's app user id; builds before Busu+ don't send it
     appUserId: v.optional(v.string()),
   },
+  returns: v.string(),
   handler: async (ctx, args): Promise<string> => {
     const now = Date.now();
     if (!PUSH_TOKEN.test(args.pushToken)) throw new Error("bad push token");
@@ -137,6 +138,7 @@ export const start = mutation({
 
 export const updateToken = mutation({
   args: { id: v.string(), pushToken: v.string() },
+  returns: v.null(),
   handler: async (ctx, { id, pushToken }): Promise<null> => {
     if (!PUSH_TOKEN.test(pushToken)) throw new Error("bad push token");
     const rowId = ctx.db.normalizeId("liveActivities", id);
@@ -151,6 +153,7 @@ export const updateToken = mutation({
 // activity runs
 export const end = mutation({
   args: { id: v.string() },
+  returns: v.null(),
   handler: async (ctx, { id }): Promise<null> => {
     const rowId = ctx.db.normalizeId("liveActivities", id);
     if (rowId && (await ctx.db.get(rowId))) await ctx.db.delete(rowId);

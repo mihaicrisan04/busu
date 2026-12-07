@@ -1,22 +1,10 @@
 import Foundation
 
 /// How a single bus is drawn on the map. The interchange seam for marker styles:
-/// add a case + a layout branch in `VehicleAnnotationView` and it's wired
-/// everywhere that iterates `allCases`.
-enum VehiclePinStyle: String, CaseIterable, Identifiable {
+/// add a case and a layout branch in `VehicleAnnotationView`.
+enum VehiclePinStyle {
     case minimal // circle + number (default)
     case detailed // rounded rect + mode icon + number
-
-    var id: String {
-        rawValue
-    }
-
-    var label: String {
-        switch self {
-        case .minimal: "Number only"
-        case .detailed: "Icon + number"
-        }
-    }
 }
 
 /// App-wide user settings, persisted in `UserDefaults` only. Server sync (keyed

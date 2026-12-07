@@ -1,0 +1,17 @@
+[
+  {
+    "_id": "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c",
+    "bikeAccessible": "BIKE_INACCESSIBLE",
+    "label": "851",
+    "latitude": 46.7475,
+    "longitude": 23.6,
+    "routeColor": "#E4002B",
+    "routeId": 25,
+    "routeShortName": "25",
+    "routeType": 3,
+    "speed": 21,
+    "timestamp": "2026-11-02T09:59:30.000Z",
+    "tripId": "25_0",
+    "wheelchairAccessible": "WHEELCHAIR_ACCESSIBLE"
+  }
+]

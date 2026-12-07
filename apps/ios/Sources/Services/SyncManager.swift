@@ -67,7 +67,6 @@ actor SyncManager {
         }
 
         try context.save()
-        print("✅ Synced \(routes.count) routes to SwiftData")
     }
 
     // MARK: - Shape Cache
@@ -130,7 +129,6 @@ actor SyncManager {
             }
 
             try context.save()
-            print("✅ Cached \(points.count) shape points for \(shapeId)")
         } catch {
             Telemetry.report(error, "cache.shape")
         }
@@ -185,7 +183,6 @@ actor SyncManager {
             }
 
             try context.save()
-            print("✅ Cached \(rows.count) schedule rows for \(name)")
         } catch {
             Telemetry.report(error, "cache.schedule")
         }

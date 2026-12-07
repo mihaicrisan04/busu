@@ -41,7 +41,7 @@ enum PlusPaywallPresenter {
         guard isAvailable, let top = topViewController, !(top is PaywallHostingController) else { return false }
         let model = PlusPaywallModel(trigger: trigger, preset: preset, openingPlan: plan, openingSlide: slide)
         let controller = PaywallHostingController(model: model)
-        let appearance = UserDefaults.standard.string(forKey: "appearance").flatMap(AppAppearance.init(rawValue:))
+        let appearance = UserDefaults.standard.string(forKey: AppAppearance.key).flatMap(AppAppearance.init(rawValue:))
         controller.overrideUserInterfaceStyle = (appearance ?? .system).userInterfaceStyle
         top.present(controller, animated: true)
         return true

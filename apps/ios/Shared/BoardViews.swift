@@ -3,15 +3,20 @@ import WidgetKit
 
 /// Widget type: SF Rounded, no colour. The line number is the heaviest thing on
 /// the board, the terminal a small grey caption, the times a fixed-width column.
-private enum BoardType {
-    static func number(_ size: CGFloat = 19) -> Font {
-        .system(size: size, weight: .heavy, design: .rounded)
+/// The widget boards' type: the rounded system font at fixed sizes.
+enum BoardType {
+    static func rounded(_ size: CGFloat, _ weight: Font.Weight) -> Font {
+        .system(size: size, weight: weight, design: .rounded)
     }
 
-    static let terminal = Font.system(size: 10.5, weight: .bold, design: .rounded)
+    static func number(_ size: CGFloat = 19) -> Font {
+        rounded(size, .heavy)
+    }
+
+    static let terminal = rounded(10.5, .bold)
 
     static func time(_ size: CGFloat = 14, weight: Font.Weight = .bold) -> Font {
-        .system(size: size, weight: weight, design: .rounded).monospacedDigit()
+        rounded(size, weight).monospacedDigit()
     }
 }
 
@@ -139,7 +144,8 @@ private struct TimesColumn: View {
     }
 }
 
-private struct BoardMessage: View {
+/// A board with nothing to show yet: what's missing and how to fix it.
+struct BoardMessage: View {
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
     let family: WidgetFamily
@@ -151,10 +157,10 @@ private struct BoardMessage: View {
         default:
             VStack(spacing: 4) {
                 Text(title)
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .font(BoardType.rounded(15, .heavy))
                 if family != .accessoryRectangular {
                     Text(detail)
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .font(BoardType.rounded(11, .bold))
                         .foregroundStyle(.secondary)
                 }
             }

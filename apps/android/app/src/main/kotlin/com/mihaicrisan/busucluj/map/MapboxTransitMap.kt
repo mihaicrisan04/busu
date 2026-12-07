@@ -2,8 +2,6 @@ package com.mihaicrisan.busucluj.map
 
 import android.location.Location
 import android.os.SystemClock
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -31,6 +29,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.mapbox.bindgen.Value
 import com.mapbox.geojson.Point
 import com.mapbox.maps.CameraOptions
 import com.mapbox.maps.CameraState
@@ -38,7 +37,6 @@ import com.mapbox.maps.EdgeInsets
 import com.mapbox.maps.MapView
 import com.mapbox.maps.MapboxDelicateApi
 import com.mapbox.maps.ScreenCoordinate
-import com.mapbox.bindgen.Value
 import com.mapbox.maps.Style
 import com.mapbox.maps.ViewAnnotationAnchor
 import com.mapbox.maps.extension.compose.DisposableMapEffect
@@ -50,9 +48,10 @@ import com.mapbox.maps.extension.compose.animation.viewport.rememberMapViewportS
 import com.mapbox.maps.extension.compose.annotation.ViewAnnotation
 import com.mapbox.maps.extension.compose.rememberMapState
 import com.mapbox.maps.extension.compose.style.GenericStyle
-import com.mapbox.maps.extension.compose.style.layerPositionedContent
 import com.mapbox.maps.extension.compose.style.MapboxStyleComposable
+import com.mapbox.maps.extension.compose.style.layerPositionedContent
 import com.mapbox.maps.plugin.PuckBearing
+import com.mapbox.maps.plugin.attribution.Attribution as MapboxAttribution
 import com.mapbox.maps.plugin.gestures.OnMapClickListener
 import com.mapbox.maps.plugin.locationcomponent.OnIndicatorAccuracyRadiusChangedListener
 import com.mapbox.maps.plugin.locationcomponent.OnIndicatorPositionChangedListener
@@ -63,29 +62,30 @@ import com.mapbox.maps.plugin.viewport.data.FollowPuckViewportStateOptions
 import com.mapbox.maps.viewannotation.annotationAnchor
 import com.mapbox.maps.viewannotation.geometry
 import com.mapbox.maps.viewannotation.viewAnnotationOptions
+import com.mihaicrisan.busucluj.data.City
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.model.Coordinate
-import com.mihaicrisan.busucluj.feature.map.StationRoute
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
+import com.mihaicrisan.busucluj.design.noRippleClickable
 import com.mihaicrisan.busucluj.devtools.MapScaleOverlay
 import com.mihaicrisan.busucluj.devtools.rememberClusterEngine
+import com.mihaicrisan.busucluj.feature.map.StationRoute
 import com.mihaicrisan.busucluj.feature.map.sheet.clockText
-import com.mihaicrisan.busucluj.map.cluster.ScreenRect
 import com.mihaicrisan.busucluj.map.cluster.ClusterNode
+import com.mihaicrisan.busucluj.map.cluster.ScreenRect
 import com.mihaicrisan.busucluj.map.cluster.StationClusterEngine
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.log2
+import kotlin.math.pow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.log2
-import kotlin.math.pow
-import com.mapbox.maps.plugin.attribution.Attribution as MapboxAttribution
 
 /** Below this latitude span the city-wide stop layer appears. */
 private const val STATION_ZOOM_THRESHOLD = 0.02
@@ -170,7 +170,7 @@ fun MapboxTransitMap(
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
-    val darkTheme = DotStyle.isDark
+    val darkTheme = Busu.colors.isDark
 
     val mapViewportState = rememberMapViewportState()
     val mapState = rememberMapState()
@@ -499,12 +499,6 @@ private const val CALLOUT_PRIORITY = 200L
 private fun MapMarker<VehicleItem>.drawPriority(selectedVehicleId: String?): Long =
     if (selectedVehicleId != null && item?.vehicle?.id == selectedVehicleId) 100 else 0
 
-@Composable
-private fun Modifier.noRippleClickable(onClick: () -> Unit): Modifier {
-    val interaction = remember { MutableInteractionSource() }
-    return clickable(interactionSource = interaction, indication = null, onClick = onClick)
-}
-
 /** Where the active direction is cut into travelled and upcoming: the vertex
  *  nearest the selected bus. */
 private fun splitIndexFor(
@@ -644,7 +638,7 @@ private class CameraBridge {
 
     /** The zoom that fits [LOCATE_SPAN_METERS] across the screen. */
     private fun locateZoom(): Double {
-        val latitude = map?.cameraState?.center?.latitude() ?: ClujCenter.latitude
+        val latitude = map?.cameraState?.center?.latitude() ?: City.center.latitude
         val width = logicalWidth().takeIf { it > 0 } ?: return DEFAULT_LOCATE_ZOOM
         return log2(METERS_PER_DP_AT_ZOOM_0 * cos(Math.toRadians(latitude)) * width / LOCATE_SPAN_METERS)
     }

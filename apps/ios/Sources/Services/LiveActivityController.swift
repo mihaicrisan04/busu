@@ -309,48 +309,22 @@ final class LiveActivityController {
     private static func subscribeArrivals<Row: Decodable>(
         stopId: Int, as _: Row.Type, failure: String, handle: ([Row]) async -> Bool
     ) async {
-        var resubscribe = Resubscribe()
-        while !Task.isCancelled {
-            do {
-                for try await rows in ConvexService.shared.client
-                    .subscribe(to: "queries:stopArrivals", with: ["stopId": Double(stopId)], yielding: [Row].self)
-                    .values {
-                    resubscribe.received()
-                    guard await handle(rows) else { return }
-                }
-            } catch {
-                if resubscribe.failed() {
-                    Telemetry.report(error, failure)
-                }
-            }
-            if Task.isCancelled {
-                break
-            }
-            try? await Task.sleep(for: resubscribe.delay)
-            resubscribe.waited()
-        }
+        await ConvexService.shared.keepSubscribed(
+            to: "queries:stopArrivals",
+            with: ["stopId": Double(stopId)],
+            yielding: [Row].self,
+            report: { Telemetry.report($0, failure) },
+            handle: handle
+        )
     }
 
     /// The station's whole day of passes, read once: a watch lasts half an hour.
     /// A failed read retries with the feed's backoff; meanwhile the activity
     /// shows live buses alone.
     private static func dayPasses(stopId: Int) async -> [StationCountdown.Pass] {
-        var retry = Resubscribe()
-        while !Task.isCancelled {
-            do {
-                return try await ConvexService.shared.dayTimetable(stopId: stopId).flatMap(\.stationPasses)
-            } catch {
-                if retry.failed() {
-                    Telemetry.report(error, "watch.timetable")
-                }
-            }
-            if Task.isCancelled {
-                break
-            }
-            try? await Task.sleep(for: retry.delay)
-            retry.waited()
-        }
-        return []
+        await Resubscribe.retrying(report: { Telemetry.report($0, "watch.timetable") }) {
+            try await ConvexService.shared.dayTimetable(stopId: stopId).flatMap(\.stationPasses)
+        } ?? []
     }
 
     /// Sent again even when nothing changed, so it doesn't go stale while the app runs.

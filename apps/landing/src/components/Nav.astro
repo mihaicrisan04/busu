@@ -1,19 +1,22 @@
 ---
 import type { Locale } from "../i18n";
-import { CONTACT_EMAIL, otherLocale, pagePath, t } from "../i18n";
+import { otherLocale, pagePath, t } from "../i18n";
+import { CONTACT_EMAIL } from "../site";
 import DownloadButton from "./DownloadButton.astro";
 
 interface Props {
   locale: Locale;
   platform?: "ios" | "android";
   altPath: string; // this page in the other locale
+  // always shown, instead of sliding in once the page scrolls past the hero
+  pinned?: boolean;
 }
-const { locale, platform = "ios", altPath } = Astro.props;
+const { locale, platform = "ios", altPath, pinned = false } = Astro.props;
 const s = t(locale);
 const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
 ---
 
-<nav class="nav-pill" id="nav" aria-label="Main">
+<nav class:list={["nav-pill", { shown: pinned }]} id="nav" data-pinned={pinned || undefined} aria-label="Main">
   <a href={pagePath(locale)} class="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
     <img src={icon} alt="" width="28" height="28" class="app-icon size-7" />
     Busu Cluj
@@ -41,11 +44,9 @@ const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
 
 <script>
   const nav = document.getElementById("nav");
-  addEventListener(
-    "scroll",
-    () => nav?.classList.toggle("shown", scrollY > 320),
-    { passive: true },
-  );
+  if (nav && !nav.hasAttribute("data-pinned")) {
+    addEventListener("scroll", () => nav.classList.toggle("shown", scrollY > 320), { passive: true });
+  }
 
   // contact buttons copy the email address; mailto fallback if the
   // clipboard is unavailable

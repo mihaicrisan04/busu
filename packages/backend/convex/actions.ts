@@ -1,35 +1,30 @@
-import { v } from "convex/values";
+import { type Infer, v } from "convex/values";
 import { api } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
 import { action } from "./_generated/server";
+import {
+  type RouteBundle,
+  routeBundleResult,
+  routeDoc,
+  type StopPass,
+  type StopRoutes,
+  scheduleDoc,
+  stopDoc,
+  stopPass,
+  stopRoutesRow,
+} from "./validators/responses";
 
 // One-shot wrappers for the iOS client — convex-swift has no one-shot
 // query, only subscribe/mutation/action. Handler return types are
 // annotated to break api-type circularity.
 
-type StopWithArrival = Doc<"stops"> & {
-  arrivalTime: string | undefined;
-  sequence: number;
-};
-
-type TripShape = {
-  tripId: string;
-  directionId: number;
-  shapeId: string;
-  points: Doc<"shapes">[];
-};
-
-type RouteBundle = {
-  route: Doc<"routes">;
-  trips: Doc<"trips">[];
-  activeTrip: Doc<"trips"> | null;
-  shapes: TripShape[];
-  stops: StopWithArrival[];
-};
+type Route = Infer<typeof routeDoc>;
+type Stop = Infer<typeof stopDoc>;
+type Schedule = Infer<typeof scheduleDoc>;
 
 export const getAllRoutes = action({
   args: {},
-  handler: async (ctx): Promise<Doc<"routes">[]> => {
+  returns: v.array(routeDoc),
+  handler: async (ctx): Promise<Route[]> => {
     return await ctx.runQuery(api.queries.routes);
   },
 });
@@ -40,82 +35,54 @@ export const getRouteBundle = action({
     tripId: v.optional(v.string()),
     includeShapes: v.optional(v.boolean()),
   },
-  handler: async (ctx, args): Promise<RouteBundle | null> => {
+  returns: routeBundleResult,
+  handler: async (ctx, args): Promise<RouteBundle> => {
     return await ctx.runQuery(api.queries.routeBundle, args);
   },
 });
 
 export const getRouteSchedule = action({
   args: { routeShortName: v.string() },
-  handler: async (ctx, args): Promise<Doc<"schedules">[]> => {
+  returns: v.array(scheduleDoc),
+  handler: async (ctx, args): Promise<Schedule[]> => {
     return await ctx.runQuery(api.queries.routeSchedule, args);
   },
 });
 
 export const getDaySchedules = action({
   args: { serviceDay: v.string() },
-  handler: async (ctx, args): Promise<Doc<"schedules">[]> => {
+  returns: v.array(scheduleDoc),
+  handler: async (ctx, args): Promise<Schedule[]> => {
     return await ctx.runQuery(api.queries.daySchedules, args);
   },
 });
 
-type StopRoutes = {
-  stopId: number;
-  routes: { routeId: number; routeShortName: string; routeType: number }[];
-};
-
 export const getStopRoutes = action({
   args: { stopIds: v.array(v.number()) },
+  returns: v.array(stopRoutesRow),
   handler: async (ctx, args): Promise<StopRoutes[]> => {
     return await ctx.runQuery(api.queries.stopRoutes, args);
   },
 });
 
-type StopArrival = {
-  vehicleId: string;
-  label: string | undefined;
-  routeId: number;
-  routeShortName: string;
-  routeType: number;
-  routeColor: string | undefined;
-  tripId: string;
-  headsign: string;
-  etaMinutes: number;
-  stopsAway: number;
-};
-
-export const getStopArrivals = action({
-  args: { stopId: v.number() },
-  handler: async (ctx, args): Promise<StopArrival[]> => {
-    return await ctx.runQuery(api.queries.stopArrivals, args);
-  },
-});
-
-type StopPass = {
-  routeId: number;
-  routeShortName: string;
-  routeType: number;
-  routeColor: string | undefined;
-  tripId: string;
-  directionId: number;
-  headsign: string;
-  time: string;
-  at: number;
-};
-
+// `now` floored to the minute: passes are minute-level, so every call within a
+// minute shares one cached query result.
 export const getStopTimetable = action({
   args: { stopId: v.number() },
+  returns: v.array(stopPass),
   handler: async (ctx, { stopId }): Promise<StopPass[]> => {
+    const now = Date.now();
     return await ctx.runQuery(api.queries.stopTimetable, {
       stopId,
-      now: Date.now(),
+      now: now - (now % 60_000),
     });
   },
 });
 
 export const getAllStops = action({
   args: {},
-  handler: async (ctx): Promise<Doc<"stops">[]> => {
+  returns: v.array(stopDoc),
+  handler: async (ctx): Promise<Stop[]> => {
     return await ctx.runQuery(api.queries.allStops);
   },
 });

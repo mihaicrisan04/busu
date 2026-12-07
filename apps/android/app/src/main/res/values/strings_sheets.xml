@@ -2,8 +2,8 @@
 <resources>
     <string name="sheet_close">Close</string>
     <string name="sheet_back">Back</string>
-    <string name="sheet_add_favourite">Add favourite</string>
-    <string name="sheet_remove_favourite">Remove favourite</string>
+    <string name="sheet_add_favourite">Add favorite</string>
+    <string name="sheet_remove_favourite">Remove favorite</string>
     <string name="sheet_route_to">to</string>
     <string name="sheet_updated_at">Updated at %1$s</string>
 
@@ -28,12 +28,9 @@
     </plurals>
 
     <string name="sheet_timetable">Timetable</string>
-    <string name="sheet_service_day">Service day</string>
     <string name="sheet_day_weekday">Mon–Fri</string>
     <string name="sheet_day_saturday">Sat</string>
     <string name="sheet_day_sunday">Sun</string>
-    <string name="sheet_hour">Hour</string>
-    <string name="sheet_minutes">Minutes</string>
     <string name="sheet_no_departures">No departures listed in this direction</string>
     <string name="sheet_day_off_weekday">%1$s doesn’t run on weekdays</string>
     <string name="sheet_day_off_saturday">%1$s doesn’t run on Saturdays</string>

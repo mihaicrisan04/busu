@@ -39,11 +39,18 @@ class LiveStatusTest {
     }
 
     @Test
-    fun `service hour edges follow the backend`() {
-        assertFalse(LiveStatus.isServiceHours(Instant.parse("2026-10-28T02:59:00Z")))
-        assertTrue(LiveStatus.isServiceHours(Instant.parse("2026-10-28T03:00:00Z")))
-        assertTrue(LiveStatus.isServiceHours(Instant.parse("2026-10-28T19:59:00Z")))
-        assertFalse(LiveStatus.isServiceHours(Instant.parse("2026-10-28T20:00:00Z")))
+    fun `service hours run from half four to half past midnight in Cluj`() {
+        // EET, UTC+2: 04:30 in Cluj is 02:30 UTC, 00:30 the night after is 22:30 UTC
+        assertFalse(LiveStatus.isServiceHours(Instant.parse("2026-10-28T02:29:00Z")))
+        assertTrue(LiveStatus.isServiceHours(Instant.parse("2026-10-28T02:30:00Z")))
+        assertTrue(LiveStatus.isServiceHours(Instant.parse("2026-10-28T21:59:00Z"))) // 23:59 in Cluj
+        assertTrue(LiveStatus.isServiceHours(Instant.parse("2026-10-28T22:29:00Z"))) // 00:29, past midnight
+        assertFalse(LiveStatus.isServiceHours(Instant.parse("2026-10-28T22:30:00Z")))
+        // EEST, UTC+3
+        assertFalse(LiveStatus.isServiceHours(Instant.parse("2026-07-28T01:29:00Z")))
+        assertTrue(LiveStatus.isServiceHours(Instant.parse("2026-07-28T01:30:00Z")))
+        assertTrue(LiveStatus.isServiceHours(Instant.parse("2026-07-28T21:29:00Z")))
+        assertFalse(LiveStatus.isServiceHours(Instant.parse("2026-07-28T21:30:00Z")))
     }
 
     @Test

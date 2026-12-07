@@ -14,6 +14,9 @@ export function inLocale<T>(value: Localized<T>, locale: Locale): T {
 
 export const text = (value: Text, locale: Locale) => inLocale(value, locale);
 
-export const APP_STORE_URL = "https://apps.apple.com/app/id6826124052";
-export const PLAY_URL =
-  "https://play.google.com/store/apps/details?id=com.mihaicrisan.busucluj";
+export {
+  APP_STORE_URL,
+  CONTACT_EMAIL,
+  PLAY_STORE_URL,
+  SITE_URL,
+} from "../../../landing/src/site";

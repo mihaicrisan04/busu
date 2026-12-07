@@ -305,40 +305,42 @@ private fun StopTimelineRow(
 /** A line serving a stop — its number in the line's colour on a soft tint; tappable with [onClick]. */
 @Composable
 internal fun ConnectingRouteChip(route: ConnectingRoute, onClick: (() -> Unit)? = null) {
-    val color = Busu.colors.forLine(transitMode(route.routeType), route.routeShortName)
-    val label = stringResource(R.string.line_content_description, route.routeShortName)
-    Text(
+    TintChip(
         text = route.routeShortName,
-        modifier = Modifier
-            .clearAndSetSemantics { contentDescription = label }
-            .clip(CircleShape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .background(color.copy(alpha = 0.14f), CircleShape)
-            .border(1.dp, color.copy(alpha = 0.28f), CircleShape)
-            .padding(horizontal = DS.Space.s, vertical = DS.Space.xs),
-        color = color,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.ExtraBold,
+        label = stringResource(R.string.line_content_description, route.routeShortName),
+        color = Busu.colors.forLine(transitMode(route.routeType), route.routeShortName),
+        fillAlpha = 0.14f,
+        borderAlpha = 0.28f,
+        onClick = onClick,
     )
 }
 
 /** The "+N" / "less" expander for a stop's overflowing connecting lines. */
 @Composable
 private fun MoreChip(expanded: Boolean, overflow: Int, onClick: () -> Unit) {
-    val neutral = MaterialTheme.colorScheme.onSurfaceVariant
-    val label = stringResource(
-        if (expanded) R.string.sheet_show_fewer_lines else R.string.sheet_show_more_lines,
-    )
-    Text(
+    TintChip(
         text = if (expanded) stringResource(R.string.sheet_less) else "+$overflow",
+        label = stringResource(if (expanded) R.string.sheet_show_fewer_lines else R.string.sheet_show_more_lines),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fillAlpha = 0.16f,
+        borderAlpha = 0.25f,
+        onClick = onClick,
+    )
+}
+
+/** A capsule of [color] text on a tint of it, read out as [label]. */
+@Composable
+private fun TintChip(text: String, label: String, color: Color, fillAlpha: Float, borderAlpha: Float, onClick: (() -> Unit)?) {
+    Text(
+        text = text,
         modifier = Modifier
             .clearAndSetSemantics { contentDescription = label }
             .clip(CircleShape)
-            .clickable(onClick = onClick)
-            .background(neutral.copy(alpha = 0.16f), CircleShape)
-            .border(1.dp, neutral.copy(alpha = 0.25f), CircleShape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .background(color.copy(alpha = fillAlpha), CircleShape)
+            .border(1.dp, color.copy(alpha = borderAlpha), CircleShape)
             .padding(horizontal = DS.Space.s, vertical = DS.Space.xs),
-        color = neutral,
+        color = color,
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.ExtraBold,
     )

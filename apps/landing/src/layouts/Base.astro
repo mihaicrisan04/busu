@@ -1,7 +1,8 @@
 ---
 import "../styles/global.css";
 import type { Locale } from "../i18n";
-import { APP_STORE_ID, pagePath, SITE_URL, t } from "../i18n";
+import { pagePath, t } from "../i18n";
+import { APP_STORE_ID, SITE_URL } from "../site";
 import iconVersions from "../icon-versions.json";
 
 interface Props {
@@ -15,10 +16,9 @@ interface Props {
 }
 const { locale, title, path, altPath, description, darkMode = false, bodyClass } = Astro.props;
 const s = t(locale);
-const site = Astro.site ?? SITE_URL;
-const canonical = new URL(path, site);
-const altRo = new URL(locale === "ro" ? path : altPath, site);
-const altEn = new URL(locale === "en" ? path : altPath, site);
+const canonical = new URL(path, SITE_URL);
+const altRo = new URL(locale === "ro" ? path : altPath, SITE_URL);
+const altEn = new URL(locale === "en" ? path : altPath, SITE_URL);
 const pageTitle = title ?? s.title;
 const pageDescription = description ?? s.description;
 // Google shows this name above every result instead of the bare domain
@@ -28,7 +28,7 @@ const website = {
   "@type": "WebSite",
   name: "Busu Cluj",
   alternateName: "Busu",
-  url: new URL("/", site).href,
+  url: new URL("/", SITE_URL).href,
 };
 ---
 
@@ -66,7 +66,7 @@ const website = {
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={pageDescription} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={new URL(`/og-${locale}.jpg`, site)} />
+    <meta property="og:image" content={new URL(`/og-${locale}.jpg`, SITE_URL)} />
     <meta name="twitter:card" content="summary_large_image" />
     {isHome && <script is:inline type="application/ld+json" set:html={JSON.stringify(website)} />}
     <slot name="head" />

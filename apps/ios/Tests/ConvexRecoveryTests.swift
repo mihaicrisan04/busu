@@ -465,10 +465,9 @@ struct ConvexRecoveryTests {
     }
 
     @Test func mapRecoveryRefetchesShapePointsThatFailed() async throws {
-        for shapeId in ["1_0", "1_1"] {
-            _ = try await repository.cacheShape(shapeId, points: JSONDecoder().decode(
-                [PlainShapePoint].self, from: Data("[\(pointJSON(shapeId))]".utf8)
-            ))
+        for (direction, shapeId) in ["1_0", "1_1"].enumerated() {
+            let shape = #"{"tripId":"\#(shapeId)","directionId":\#(direction),"shapeId":"\#(shapeId)","points":[\#(pointJSON(shapeId))]}"#
+            _ = try await repository.coordinates(of: JSONDecoder().decode(TripShape.self, from: Data(shape.utf8)))
         }
         let map = MapViewModel()
         map.bind(to: repository)

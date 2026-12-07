@@ -137,7 +137,7 @@ final class HomeInferenceService: NSObject, CLLocationManagerDelegate {
     /// twice the runner-up's score — below that confidence we return nil.
     static func inferHome(
         from records: [VisitRecord],
-        calendar: Calendar = FridayTrigger.clujCalendar
+        calendar: Calendar = CityClock.calendar
     ) -> Home? {
         var cells: [Cell: CellStats] = [:]
         for record in records {

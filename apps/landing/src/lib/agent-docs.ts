@@ -2,14 +2,8 @@
 // one plain markdown timetable per line. Built from the same `Line` records as
 // /orar, so both always agree.
 
-import {
-  APP_STORE_URL,
-  PLAY_STORE_URL,
-  pagePath,
-  SITE_URL,
-  TRANZY_NOTICE,
-  timetablePath,
-} from "../i18n";
+import { pagePath, TRANZY_NOTICE, timetablePath } from "../i18n";
+import { APP_STORE_URL, PLAY_STORE_URL, SITE_URL } from "../site";
 import {
   CITY_TIME_ZONE,
   type Line,

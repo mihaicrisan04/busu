@@ -1,7 +1,9 @@
 ---
 import type { Locale } from "../../i18n";
 import { otherLocale, t, timetablePath } from "../../i18n";
-import { foldText, LINE_GROUPS, type Line, lineTerminals } from "../../lib/transit";
+import { foldText } from "../../lib/fold-text";
+import { LINE_GROUPS, type Line, lineTerminals } from "../../lib/transit";
+import { SITE_URL } from "../../site";
 import TimetableLayout from "./TimetableLayout.astro";
 
 interface Props {
@@ -10,7 +12,6 @@ interface Props {
 }
 const { locale, lines } = Astro.props;
 const tt = t(locale).timetables;
-const site = Astro.site ?? new URL("https://busu-cluj.app");
 
 const groups = LINE_GROUPS.map((group) => ({ group, lines: lines.filter((l) => l.group === group) })).filter(
   (g) => g.lines.length > 0,
@@ -36,7 +37,7 @@ const itemList = {
     "@type": "ListItem",
     position: i + 1,
     name: `${tt.line} ${line.shortName}`,
-    url: new URL(timetablePath(locale, line.slug), site).href,
+    url: new URL(timetablePath(locale, line.slug), SITE_URL).href,
   })),
 };
 ---
@@ -109,13 +110,8 @@ const itemList = {
 </TimetableLayout>
 
 <script>
+  import { foldText } from "../../lib/fold-text";
   import { readRecent } from "../../lib/timetable-client";
-
-  const fold = (text: string) =>
-    text
-      .normalize("NFD")
-      .replace(/\p{Diacritic}/gu, "")
-      .toLowerCase();
 
   const input = document.querySelector<HTMLInputElement>("[data-search]");
   const rows = [...document.querySelectorAll<HTMLElement>("[data-group] .tt-row")];
@@ -135,7 +131,7 @@ const itemList = {
   // every typed word must start a word of the line's text ("mara" → Mărăști);
   // a lone token also matches line numbers by prefix ("24" → 24, 24B)
   function filter() {
-    const tokens = fold(input?.value ?? "")
+    const tokens = foldText(input?.value ?? "")
       .split(/[^a-z0-9]+/)
       .filter(Boolean);
     for (const row of rows) {

@@ -100,11 +100,6 @@ enum AppGateOverride: CaseIterable {
             didSet { defaults.set(hidesScheduleStations, forKey: Key.hidesScheduleStations) }
         }
 
-        /// The wheels show the hour rail. Outside `value` so "Reset all" keeps it.
-        var showsHourRail: Bool {
-            didSet { defaults.set(showsHourRail, forKey: Key.showsHourRail) }
-        }
-
         static let shippingSoloCutoff = VehicleClusterEngine().soloBelowMetersPerPoint
 
         private let defaults = UserDefaults.standard
@@ -121,7 +116,6 @@ enum AppGateOverride: CaseIterable {
             soloCutoff = defaults.object(forKey: Key.soloCutoff) as? Double ?? Self.shippingSoloCutoff
             showsMapScale = defaults.bool(forKey: Key.showsMapScale)
             hidesScheduleStations = defaults.bool(forKey: Key.hidesScheduleStations)
-            showsHourRail = defaults.bool(forKey: Key.showsHourRail)
             BrandTheme.shared.forcedTone = value.brandTone
         }
 
@@ -148,7 +142,6 @@ enum AppGateOverride: CaseIterable {
             static let soloCutoff = "debug.soloCutoff"
             static let showsMapScale = "debug.showsMapScale"
             static let hidesScheduleStations = "debug.hidesScheduleStations"
-            static let showsHourRail = "debug.showsHourRail"
         }
     }
 

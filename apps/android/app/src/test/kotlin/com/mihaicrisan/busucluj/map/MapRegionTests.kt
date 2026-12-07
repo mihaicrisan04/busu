@@ -1,21 +1,22 @@
 package com.mihaicrisan.busucluj.map
 
+import com.mihaicrisan.busucluj.data.City
 import com.mihaicrisan.busucluj.data.model.Coordinate
+import kotlin.math.pow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.pow
 
 class MapRegionTests {
 
     @Test
     fun `cluj box accepts the city and rejects other cities`() {
-        assertTrue(isInCluj(ClujCenter))
-        assertTrue(isInCluj(Coordinate(46.83, 23.74)))
-        assertFalse(isInCluj(Coordinate(44.4268, 26.1025))) // Bucharest
-        assertFalse(isInCluj(Coordinate(46.7712, 23.51))) // just west of the box
+        assertTrue(isInCity(City.center))
+        assertTrue(isInCity(Coordinate(46.83, 23.74)))
+        assertFalse(isInCity(Coordinate(44.4268, 26.1025))) // Bucharest
+        assertFalse(isInCity(Coordinate(46.7712, 23.51))) // just west of the box
     }
 
     @Test
@@ -98,7 +99,7 @@ class MapRegionTests {
 
         assertEquals(2, nearestIndex(line, Coordinate(46.7701, 23.5902)))
         assertEquals(0, nearestIndex(line, Coordinate(46.70, 23.50)))
-        assertNull(nearestIndex(emptyList(), ClujCenter))
+        assertNull(nearestIndex(emptyList(), City.center))
     }
 
     @Test

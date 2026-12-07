@@ -19,12 +19,12 @@ import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteSheetPeekHeight
 import com.mihaicrisan.busucluj.feature.map.sheet.SheetAnchor
 import com.mihaicrisan.busucluj.feature.map.sheet.StationPeekHeight
-import com.mihaicrisan.busucluj.map.ClujRegion
+import com.mihaicrisan.busucluj.map.CityRegion
 import com.mihaicrisan.busucluj.map.MapRegion
 import com.mihaicrisan.busucluj.map.centeredRegion
 import com.mihaicrisan.busucluj.map.RouteShape
 import com.mihaicrisan.busucluj.map.fitRegion
-import com.mihaicrisan.busucluj.map.isInCluj
+import com.mihaicrisan.busucluj.map.isInCity
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -161,14 +161,16 @@ data class MapUiState(
 
     /** Trips running the direction the sheet is showing: the map grays out
      *  every other bus on the line. Empty (nothing grayed) until the bundle
-     *  arrives or when no line is on top. */
-    val activeDirectionTripIds: Set<String>
-        get() {
-            if (selection == null) return emptySet()
-            val trips = details.bundle?.trips ?: return emptySet()
-            val direction = details.direction ?: return emptySet()
-            return trips.filter { it.directionId == direction }.mapTo(HashSet()) { it.tripId }
+     *  arrives or when no line is on top. Built once per state. */
+    val activeDirectionTripIds: Set<String> by lazy {
+        val trips = details.bundle?.trips
+        val direction = details.direction
+        if (selection == null || trips == null || direction == null) {
+            emptySet()
+        } else {
+            trips.filter { it.directionId == direction }.mapTo(HashSet()) { it.tripId }
         }
+    }
 }
 
 /** Where the sheet goes for a new screen on top. A sheet rising from closed
@@ -198,7 +200,7 @@ class MapViewModel(
     private val _state = MutableStateFlow(MapUiState())
     val state: StateFlow<MapUiState> = _state.asStateFlow()
 
-    private val _region = MutableStateFlow(ClujRegion)
+    private val _region = MutableStateFlow(CityRegion)
     val region: StateFlow<MapRegion> = _region.asStateFlow()
 
     private val _shouldCenter = MutableStateFlow(false)
@@ -267,8 +269,12 @@ class MapViewModel(
             else -> FALLBACK_PEEK_COVERAGE
         }
 
-    val vehicles: StateFlow<List<Vehicle>> = combine(repository.vehicles, _state, DebugOverrides.state) { all, state, override ->
-        MapVehicleFilter(override.hidesVehicles, state.path, state.stationVehicleIds)(all)
+    val vehicles: StateFlow<List<Vehicle>> = combine(
+        repository.vehicles,
+        _state.map { it.path to it.stationVehicleIds }.distinctUntilChanged(),
+        DebugOverrides.state,
+    ) { all, (path, stationVehicleIds), override ->
+        MapVehicleFilter(override.hidesVehicles, path, stationVehicleIds)(all)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), emptyList())
 
     val stations: StateFlow<List<PlainStop>> = repository.allStops
@@ -518,7 +524,7 @@ class MapViewModel(
     /** One gentle zoom to the user per launch: only with a fix inside Cluj and
      *  nothing open. */
     fun autoCenterOnUser(fix: Coordinate) {
-        if (didAutoCenterOnUser || _state.value.path.isNotEmpty() || !isInCluj(fix)) return
+        if (didAutoCenterOnUser || _state.value.path.isNotEmpty() || !isInCity(fix)) return
         didAutoCenterOnUser = true
         _region.value = MapRegion(fix, AUTO_CENTER_SPAN, AUTO_CENTER_SPAN)
         _shouldCenter.value = true

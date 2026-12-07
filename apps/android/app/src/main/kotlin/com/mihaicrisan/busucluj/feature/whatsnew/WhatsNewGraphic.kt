@@ -78,7 +78,6 @@ import com.mihaicrisan.busucluj.feature.map.sheet.DaySwitcher
 import com.mihaicrisan.busucluj.feature.map.sheet.DepartureDrums
 import com.mihaicrisan.busucluj.feature.map.sheet.DirectionEndpoints
 import com.mihaicrisan.busucluj.feature.map.sheet.DrumColumn
-import com.mihaicrisan.busucluj.feature.map.sheet.DrumJump
 import com.mihaicrisan.busucluj.feature.map.sheet.RouteTitle
 import com.mihaicrisan.busucluj.feature.map.sheet.SheetCornerRadius
 import com.mihaicrisan.busucluj.feature.map.sheet.SheetHeader
@@ -346,7 +345,6 @@ private fun TimetableSheet(color: Color, departures: List<Departure>, direction:
                 dimBefore = now,
                 isOff = false,
                 selected = direction.id,
-                jump = DrumJump.SPRING,
                 color = color,
                 onSelect = {},
                 onFling = { _, _ -> },

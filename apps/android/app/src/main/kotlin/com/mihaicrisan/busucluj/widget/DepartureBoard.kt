@@ -1,10 +1,10 @@
 package com.mihaicrisan.busucluj.widget
 
+import com.mihaicrisan.busucluj.data.City
 import com.mihaicrisan.busucluj.data.model.Departure
 import com.mihaicrisan.busucluj.data.model.SERVICE_DAY_START_MINUTES
 import com.mihaicrisan.busucluj.data.model.ServiceClock
 import com.mihaicrisan.busucluj.data.model.ServiceDay
-import com.mihaicrisan.busucluj.notifications.FridayTrigger
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -25,7 +25,7 @@ data class DepartureBoard(val departed: Departure?, val upcoming: List<Departure
             terminal: WidgetTimetable.Terminal,
             time: Instant,
             rows: Int,
-            zone: ZoneId = FridayTrigger.zone,
+            zone: ZoneId = City.zone,
         ): DepartureBoard {
             val clock = ServiceClock.at(time.atZone(zone).toLocalDateTime())
             val today = terminal.departures(clock.day)
@@ -48,7 +48,7 @@ data class DepartureBoard(val departed: Departure?, val upcoming: List<Departure
             terminal: WidgetTimetable.Terminal,
             start: Instant,
             end: Instant,
-            zone: ZoneId = FridayTrigger.zone,
+            zone: ZoneId = City.zone,
         ): List<Instant> {
             val dates = mutableListOf<Instant>()
             var day: LocalDate = ServiceClock.at(start.atZone(zone).toLocalDateTime()).date

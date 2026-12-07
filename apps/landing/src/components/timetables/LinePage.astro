@@ -1,6 +1,7 @@
 ---
 import type { Locale } from "../../i18n";
-import { APP_STORE_URL, fill, otherLocale, PLAY_STORE_URL, pagePath, t, timetablePath } from "../../i18n";
+import { fill, otherLocale, pagePath, t, timetablePath } from "../../i18n";
+import { APP_STORE_URL, PLAY_STORE_URL, SITE_URL } from "../../site";
 import { lineMarkdownPath } from "../../lib/agent-docs";
 import { lineSeo } from "../../lib/seo";
 import { replacedLines } from "../../lib/retired-lines";
@@ -16,7 +17,6 @@ interface Props {
 }
 const { locale, line } = Astro.props;
 const tt = t(locale).timetables;
-const site = Astro.site ?? new URL("https://busu-cluj.app");
 
 const days = lineDays(line);
 const n = line.shortName;
@@ -42,9 +42,9 @@ const breadcrumbs = {
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Busu Cluj", item: new URL(pagePath(locale), site).href },
-    { "@type": "ListItem", position: 2, name: tt.nav, item: new URL(timetablePath(locale), site).href },
-    { "@type": "ListItem", position: 3, name: `${tt.line} ${n}`, item: new URL(path, site).href },
+    { "@type": "ListItem", position: 1, name: "Busu Cluj", item: new URL(pagePath(locale), SITE_URL).href },
+    { "@type": "ListItem", position: 2, name: tt.nav, item: new URL(timetablePath(locale), SITE_URL).href },
+    { "@type": "ListItem", position: 3, name: `${tt.line} ${n}`, item: new URL(path, SITE_URL).href },
   ],
 };
 ---
@@ -249,7 +249,7 @@ const breadcrumbs = {
       });
     }
 
-    if (/android/i.test(navigator.userAgent)) {
+    if (document.documentElement.dataset.os === "android") {
       const promo = root.querySelector<HTMLAnchorElement>("[data-android-href]");
       if (promo?.dataset.androidHref) promo.href = promo.dataset.androidHref;
     }

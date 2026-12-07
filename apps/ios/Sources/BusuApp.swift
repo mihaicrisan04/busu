@@ -11,15 +11,15 @@ struct BusuApp: App {
     @StateObject private var settings = AppSettings()
     @State private var favoriteStations = FavoriteStationsStore()
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("appearance") private var appearance: AppAppearance = .system
-    @AppStorage("onboarded") private var onboarded = false
+    @AppStorage(AppAppearance.key) private var appearance: AppAppearance = .system
+    @AppStorage(OnboardingView.completedKey) private var onboarded = false
 
     init() {
         Telemetry.start()
         PlusStore.shared.start()
         // history only: no paywall shows at launch yet (BUSU-57)
         PaywallHistoryStore.update { PaywallScheduler().recordOpen(&$0, now: .now) }
-        WhatsNewStore.shared.bootstrap(onboarded: UserDefaults.standard.bool(forKey: "onboarded"))
+        WhatsNewStore.shared.bootstrap(onboarded: UserDefaults.standard.bool(forKey: OnboardingView.completedKey))
         Self.configureNavigationBarFont()
         #if DEBUG
             _ = DebugOverrides.shared // a pinned brand tone applies before the first frame

@@ -12,11 +12,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,8 +29,8 @@ import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.SemanticVersion
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
-import com.mihaicrisan.busucluj.feature.settings.BackButton
 import com.mihaicrisan.busucluj.design.SettingsIcons
+import com.mihaicrisan.busucluj.feature.settings.SettingsPageScaffold
 import com.mihaicrisan.busucluj.feature.settings.SettingsRow
 import com.mihaicrisan.busucluj.feature.settings.section
 import com.mihaicrisan.busucluj.feature.whatsnew.WhatsNewContent
@@ -64,16 +61,7 @@ internal fun WhatsNewDevPage(onBack: () -> Unit) {
             ?: WhatsNewDebug.demoFeed(WhatsNewDemo.FOUR)?.let { WhatsNewRules.latest(it, SemanticVersion.current, tuning.itemCap) }
     }
 
-    Scaffold(
-        containerColor = Busu.colors.screen,
-        topBar = {
-            TopAppBar(
-                title = { Text("What’s New") },
-                navigationIcon = { BackButton(onBack) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Busu.colors.screen),
-            )
-        },
-    ) { padding ->
+    SettingsPageScaffold(title = "What’s New", onBack = onBack) { padding ->
         LazyColumn(contentPadding = padding) {
             section(R.string.devtools_whats_new_show) {
                 row {
@@ -105,7 +93,7 @@ internal fun WhatsNewDevPage(onBack: () -> Unit) {
                 }
                 row {
                     SettingsRow(
-                        icon = SettingsIcons.Replay,
+                        icon = DevIcons.Replay,
                         title = "Simulate an update",
                         subtitle = "As if updating from before What’s New existed",
                         onClick = { WhatsNewStore.setLastSeen("0") },
@@ -113,7 +101,7 @@ internal fun WhatsNewDevPage(onBack: () -> Unit) {
                 }
                 row {
                     SettingsRow(
-                        icon = SettingsIcons.Replay,
+                        icon = DevIcons.Replay,
                         title = "Simulate an update from the previous minor",
                         onClick = { WhatsNewStore.setLastSeen(SemanticVersion.current.previousMinor) },
                     )

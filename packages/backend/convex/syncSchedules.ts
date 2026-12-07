@@ -1,3 +1,5 @@
+import { v } from "convex/values";
+
 // The always-on sync jobs: UTC cronspecs shared by crons.ts and their Sentry
 // cron monitors, so a run that fails or never happens gets noticed. Fixed
 // clock times rather than intervals: intervals deployed together fire in the
@@ -73,8 +75,15 @@ export const staticTranzyCalls = (from: number, to: number) =>
   Object.values(STATIC_JOBS)
     .filter((job) => job.upstream === "tranzy")
     .reduce((calls, job) => calls + cronFires(job.cronspec, from, to), 0);
-export type RealtimeJob = "sync-vehicles" | "sync-trips";
+const REALTIME_JOBS = ["sync-vehicles", "sync-trips"] as const;
+export type RealtimeJob = (typeof REALTIME_JOBS)[number];
 export type SyncJob = StaticJob | RealtimeJob;
+
+export const syncJobValidator = v.union(
+  ...[...(Object.keys(STATIC_JOBS) as StaticJob[]), ...REALTIME_JOBS].map(
+    (job) => v.literal(job),
+  ),
+);
 
 export const isStaticJob = (job: string): job is StaticJob =>
   job in STATIC_JOBS;

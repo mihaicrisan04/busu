@@ -1,5 +1,5 @@
 import { type Infer, v } from "convex/values";
-import type { ServiceDay } from "./ctp/lib";
+import { SERVICE_DAYS, type ServiceDay } from "./ctp/lib";
 
 // Fallback when a segment hasn't been learned yet: an average commercial
 // speed, stops included. Learned segment times include dwell too, since they
@@ -457,7 +457,6 @@ export function learnedSeconds(
 }
 
 export const ALL_HOURS = -1;
-const DAY_TYPES: ServiceDay[] = ["lv", "s", "d"];
 
 // Weekdays share their hours: Mon–Fri traffic differs less than the data we'd
 // need to learn each day apart. 3 day types × 24 hours.
@@ -466,7 +465,7 @@ export function hourBucket(clock: {
   minutes: number;
 }): number {
   return (
-    DAY_TYPES.indexOf(clock.serviceDay) * 24 +
+    SERVICE_DAYS.indexOf(clock.serviceDay) * 24 +
     (Math.floor(clock.minutes / 60) % 24)
   );
 }

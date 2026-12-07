@@ -11,6 +11,7 @@ Real-time public transport for Cluj-Napoca: live bus, tram and trolleybus positi
 | `apps/landing` | Astro landing site and `/orar` timetables |
 | `apps/composer` | App Store screenshots and social posts, rendered with Playwright |
 | `packages/backend` | Convex backend, self-hosted (`infra/`) |
+| `packages/history` | ETA history store: DuckDB on mihais-box, Parquet to R2 |
 
 ## Quickstart
 

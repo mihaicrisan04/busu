@@ -74,7 +74,6 @@ import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.labelRes
 import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
-import com.mihaicrisan.busucluj.devtools.rememberTimetableStyle
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -137,7 +136,7 @@ fun RouteSheet(
     val color = Busu.colors.forLine(mode, selection.shortName)
     val isLiveBus = vehicle != null
     val override by DebugOverrides.state.collectAsStateWithLifecycle()
-    val showBuyTickets by rememberUserSettings().showBuyTickets.collectAsStateWithLifecycle(true)
+    val showBuyTickets by rememberUserSettings().showBuyTickets.collectAsState()
     var headerHeight by remember { mutableIntStateOf(0) }
     var ticketsHeight by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
@@ -170,12 +169,14 @@ fun RouteSheet(
             ?.let { RouteTitle.Endpoints(it) }
             ?: RouteTitle.Headsign(headsign(dir, bundle, directionStops, route) ?: fallbackHeadsign)
     }
-    val timetableDirections = timetableDirections(
-        directions = if (isLiveBus) listOf(direction) else directions.ifEmpty { listOf(0, 1) },
-        schedule = schedule,
-        endpoints = { dir -> directionEndpoints(dir, directionStops[dir].orEmpty(), schedule) },
-        headsign = { dir -> headsign(dir, bundle, directionStops, route) ?: fallbackHeadsign },
-    )
+    val timetableDirections = remember(isLiveBus, direction, directions, schedule, directionStops, bundle, route, fallbackHeadsign) {
+        timetableDirections(
+            directions = if (isLiveBus) listOf(direction) else directions.ifEmpty { listOf(0, 1) },
+            schedule = schedule,
+            endpoints = { dir -> directionEndpoints(dir, directionStops[dir].orEmpty(), schedule) },
+            headsign = { dir -> headsign(dir, bundle, directionStops, route) ?: fallbackHeadsign },
+        )
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         // the two forms cross over the sheet's own opaque surface, switched by
@@ -351,8 +352,7 @@ private fun RouteContent(
     onTicketsHeightChange: (Int) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val timetableStyle = rememberTimetableStyle()
-    ReportScrolled(listState, onScrolledChange, dividerKey = TimetableLegendKey)
+    ReportScrolled(listState, onScrolledChange)
     val ticketsBlock: LazyListScopeBlock = {
         buyTicketsSection(
             shortName = selection.shortName,
@@ -389,7 +389,6 @@ private fun RouteContent(
             onDayChange = onDayChange,
             onToggleFavorite = onToggleFavorite,
             onSelectDirection = onSelectDirection,
-            style = timetableStyle,
             anchors = anchors,
             onAnchorsChange = onAnchorsChange,
         )

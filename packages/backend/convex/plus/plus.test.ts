@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../_generated/server";
 import schema from "../schema";
-import { plusAccess, plusAccessMany } from "./access";
+import { plusAccessMany } from "./access";
 import { PLUS } from "./config";
 import { renewingOnPlay } from "./playRenewal";
 import {
@@ -615,6 +615,11 @@ describe("plusAccess", () => {
   const AFTER = PLUS.giftEndsAt + DAY;
   const actionCtx = (t: TestConvex) =>
     ({ runQuery: t.query, runMutation: t.mutation }) as unknown as ActionCtx;
+  const plusAccess = async (
+    ctx: ActionCtx,
+    appUserId: string | undefined,
+    now: number,
+  ) => (await plusAccessMany(ctx, [appUserId], now)).get(appUserId);
 
   function stubRevenueCat(body: unknown, status = 200) {
     const calls: { url: string; auth: string }[] = [];

@@ -8,6 +8,9 @@ import SwiftUI
 /// looping animation. `BusuApp` presents it over the app while `onboarded` is
 /// false, so people updating never see it.
 struct OnboardingView: View {
+    /// Onboarding was finished or skipped.
+    static let completedKey = "onboarded"
+
     var onFinish: () -> Void
 
     @State private var page = OnboardingStep.hello

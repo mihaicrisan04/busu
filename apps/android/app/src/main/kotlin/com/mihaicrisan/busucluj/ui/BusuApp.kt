@@ -69,7 +69,7 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
     val appearance by settings.appearance.collectAsStateWithLifecycle(Appearance.SYSTEM)
     // null until DataStore answers, so returning users never flash the onboarding
     val onboarded by remember(settings) {
-        settings.onboarded.map<Boolean, Boolean?> { it }
+        settings.onboarded.flow.map<Boolean, Boolean?> { it }
     }.collectAsStateWithLifecycle(null)
 
     // a fresh install starts with this version seen; someone onboarded before What's New catches up
@@ -108,7 +108,7 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
         onDispose {}
     }
 
-    val greenOnFridays by settings.greenOnFridays.collectAsStateWithLifecycle(true)
+    val greenOnFridays by settings.greenOnFridays.collectAsState()
     BusuTheme(darkTheme = darkTheme, tone = rememberBrandTone(greenOnFridays)) {
         Box(Modifier.fillMaxSize().hiddenFromTalkBack(gate != null)) {
             // the app under a paywall is out of TalkBack's reach, so it lands on the paywall
@@ -139,7 +139,7 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
                                 showSettings = false
                                 scope.launch {
                                     delay(REPLAY_ONBOARDING_DELAY_MS)
-                                    settings.setOnboarded(false)
+                                    settings.onboarded.set(false)
                                 }
                             },
                             onNotificationToggle = { enabled -> NotificationService.sync(context, enabled) },
@@ -158,7 +158,7 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
 
                 AnimatedVisibility(visible = onboarded == false, enter = fadeIn(tween(500)), exit = fadeOut(tween(350))) {
                     OnboardingScreen(
-                        onDone = { scope.launch { settings.setOnboarded(true) } },
+                        onDone = { scope.launch { settings.onboarded.set(true) } },
                         modifier = Modifier.swallowTouches(),
                     )
                 }

@@ -297,7 +297,7 @@ const lineTimetable: Tool = {
       day: {
         type: "string",
         enum: ["today", "weekday", "saturday", "sunday"],
-        description: "Service day. Defaults to today in Cluj.",
+        description: `Service day. Defaults to today in ${CITY.shortName}.`,
       },
     },
     required: ["line"],
@@ -343,7 +343,7 @@ const lineTimetable: Tool = {
       summary:
         directions.length === 0
           ? `Line ${route.routeShortName} has no timetable for ${DAY_NAMES[day]}${runsOn.length ? `; it runs ${runsOn.map((d) => DAY_NAMES[d]).join(", ")}` : ""}.`
-          : `Line ${route.routeShortName}, ${DAY_NAMES[day]}${today ? ` (today, now ${clockTime(clock.minutes)} in Cluj)` : ""}.`,
+          : `Line ${route.routeShortName}, ${DAY_NAMES[day]}${today ? ` (today, now ${clockTime(clock.minutes)} in ${CITY.shortName})` : ""}.`,
       ...lineDto(route),
       day: DAY_NAMES[day],
       validFrom: row?.serviceStart,

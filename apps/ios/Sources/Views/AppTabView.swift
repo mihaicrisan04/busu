@@ -3,7 +3,6 @@ import SwiftUI
 enum AppTab: String {
     case map
     case schedules
-    /// case news // hidden until the news feature is built out
     case search
 }
 
@@ -32,10 +31,6 @@ struct AppTabView: View {
                 )
                 .tint(.accentColor)
             }
-            // News tab hidden until the feature is developed.
-            // Tab("News", systemImage: "newspaper.fill", value: AppTab.news) {
-            //     NewsView()
-            // }
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 SearchView(
                     onShowLine: { showLine($0, from: .search) },
