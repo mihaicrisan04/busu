@@ -13,7 +13,7 @@ Team **Busu Cluj**, key **BUSU**, through the `linear` MCP server (Claude and Co
 
 - No plan files in the repo. `.claude/plans/` is gone on purpose; don't recreate it.
 - `.claude/scratch/` (gitignored, this machine only) is for throwaway notes while researching. Anything worth keeping goes into the issue before the session ends.
-- `.claude/docs/shipped/` is the frozen archive of plans from before Linear (2026-10-29). Read it for history; never add to it.
+- Plans from before Linear (2026-10-29) are in git history only (the old `.claude/docs/shipped/` folder).
 - Big research that would drown an issue goes in a Linear document linked from the issue, not in the repo.
 
 | Status | Means |
@@ -35,13 +35,7 @@ Labels: one or more `Area` labels (`ios`, `android`, `backend`, `landing`, `comp
 
 ## What a plan must contain
 
-- **Goal** and a one-paragraph problem statement.
-- **Context**: the relevant files, modules, and current behavior, with repo paths.
-- **Approach**: the chosen design and *why*, plus alternatives considered and rejected.
-- **Step-by-step implementation** broken into commit-sized chunks (checkboxes work).
-- **Edge cases, risks, open questions.**
-- **Testing plan**: how to verify (build, tests, device).
-- Convert relative dates to absolute (e.g. "next week" → the actual date).
+The global `write-plans` skill defines it. This skill only says where plans live and how they move.
 
 ## Conventions
 

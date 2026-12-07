@@ -1,6 +1,6 @@
 # Convex database, memory and recovery investigation
 
-> **Status:** shipped, kept as the historical record. The summary and outcome are in [`convex-db-bloat.md`](convex-db-bloat.md); the current setup is in `infra/README.md`. Links to the old recovery runbook no longer resolve: it was removed once the cutover was done. · **Updated:** 2026-10-28
+> **Status:** shipped, kept as the historical record. The current setup is in `infra/README.md`. Links to the old recovery runbook and the summary doc no longer resolve: both are in git history only. · **Updated:** 2026-10-28
 
 Findings below describe the investigated checkout `bdb978ac`; local implementation is now in progress. See [the recovery runbook](convex/RECOVERY.md) for prepared configuration changes and current rollout gates. The later authorized dev pause and prod incident restart are recorded in the recovery runbook; no remote configuration/data migration has been applied.
 

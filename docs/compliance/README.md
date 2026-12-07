@@ -1,7 +1,8 @@
 # Compliance records
 
-Evidence and paperwork for App Store review, kept in-repo so any submission can
-point at it. Referenced from `app-store-release-checklist.md`.
+Evidence and paperwork for store review, kept in-repo so any submission can
+point at it. `permissions.json` is the snapshot `scripts/check-permissions.ts`
+compares the iOS permissions against.
 
 ## `tranzy/` — third-party data authorization (guideline 5.2.2)
 
@@ -22,3 +23,11 @@ exported from apps.tranzy.ai while logged in:
 - enrollment confirmation (individual account)
 - DSA status (screenshot of the compliance page). Busu was a non-trader through 1.2; trader status for Busu+ is in progress (phone verification pending with Apple Support, BUSU-56)
 - anything App Review sends worth keeping (rejection/resolution threads)
+
+## `google/`: Play Console paperwork
+
+- payments profile (screenshot), for trader status and paid products
+
+## `revenuecat/`: Busu+ processor
+
+- the signed data processing agreement (screenshot)

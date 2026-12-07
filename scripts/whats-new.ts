@@ -11,13 +11,13 @@ import {
 } from "node:fs";
 import { dirname } from "node:path";
 import {
-  type ReleaseNotes,
   WHATS_NEW_ACTIONS,
   WHATS_NEW_CHIPS,
   WHATS_NEW_GRAPHICS,
   WHATS_NEW_ICONS,
   WHATS_NEW_TAB_MAX,
 } from "../apps/landing/src/release-notes";
+import { readReleaseNotes } from "./lib/release";
 
 const OUTPUTS = [
   "apps/ios/Sources/Resources/whats-new.json",
@@ -69,10 +69,7 @@ const ID_SOURCES = [
 
 const releases = readdirSync("releases")
   .filter((file) => file.endsWith(".yml"))
-  .map(
-    (file) =>
-      Bun.YAML.parse(readFileSync(`releases/${file}`, "utf8")) as ReleaseNotes,
-  )
+  .map((file) => readReleaseNotes(file.replace(/\.yml$/, "")))
   .filter((release) => release.highlights)
   .sort((a, b) => Bun.semver.order(b.version, a.version));
 

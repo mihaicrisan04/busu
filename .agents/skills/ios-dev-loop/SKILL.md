@@ -12,10 +12,10 @@ Commands and when to launch: `apps/ios/AGENTS.md`. This skill is what to do when
 Only when the task asks for UI verification:
 
 ```bash
-xcrun simctl spawn busu-dev log stream --level debug \
-  --predicate 'subsystem == "com.mihaicrisan.busucluj.dev"'
-xcrun simctl launch --console-pty busu-dev com.mihaicrisan.busucluj.dev   # also shows print() output
+xcrun simctl launch --console-pty busu-dev com.mihaicrisan.busucluj.dev   # the app's print() output
 ```
+
+The app logs with `print()` only (no os_log subsystem), so `log stream` shows nothing of ours.
 
 Screenshots, recordings and interaction (tap, swipe, type, accessibility tree) go through T3 Code's device tools only: `device_list` → `device_open`, then the `agent-device` command it returns. Not `simctl io`, not XcodeBuildMCP. The full verification flow is the `verify-busu` skill.
 
@@ -32,7 +32,7 @@ Read `.claude/docs/transit-data-model.md` first (tables, joins, the `liveVehicle
 - **Responses:** numbers from queries arrive tagged and need `@ConvexInt` / `@ConvexFloat`. Plain JSON from actions does not. Mixing them up gives "data isn't in the correct format".
 - **Requests:** a Swift `Int64` argument encodes as int64, which a `v.number()` validator rejects before the function runs, so the call silently returns nil. Send `Double(...)` for those args (e.g. `routeId`).
 
-`print()` doesn't reach `log stream`; launch with `--console-pty` to see these errors.
+Launch with `--console-pty` to see these errors.
 
 ## When Xcode is the right tool
 

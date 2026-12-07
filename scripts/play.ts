@@ -7,11 +7,8 @@ import { createSign } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import {
-  type Locale,
-  playText,
-  type ReleaseNotes,
-} from "../apps/landing/src/release-notes";
+import { type Locale, playText } from "../apps/landing/src/release-notes";
+import { readReleaseNotes, releaseNotesPath } from "./lib/release";
 
 const PACKAGE = "com.mihaicrisan.busucluj";
 const API = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE}`;
@@ -132,7 +129,7 @@ export const HELD =
 
 /** Play's RO and EN "What's new" from releases/<version>.yml, or `fallback` when the file doesn't exist. */
 export function releaseNotes(version: string, fallback?: string) {
-  const path = `releases/${version}.yml`;
+  const path = releaseNotesPath(version);
   const locales = Object.keys(PLAY_LOCALES) as Locale[];
   if (!existsSync(path)) {
     if (fallback === undefined)
@@ -142,7 +139,7 @@ export function releaseNotes(version: string, fallback?: string) {
       text: fallback,
     }));
   }
-  const notes = Bun.YAML.parse(readFileSync(path, "utf8")) as ReleaseNotes;
+  const notes = readReleaseNotes(version);
   return locales.map((locale) => ({
     language: PLAY_LOCALES[locale],
     text: playText(notes, locale),
