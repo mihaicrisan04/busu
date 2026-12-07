@@ -99,7 +99,7 @@ struct AppGateView: View {
 struct AppGateHost: ViewModifier {
     @Environment(TransitDataRepository.self) private var repository
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("appearance") private var appearance: AppAppearance = .system
+    @AppStorage(AppAppearance.key) private var appearance: AppAppearance = .system
     @State private var gate = AppGate.shared
 
     func body(content: Content) -> some View {

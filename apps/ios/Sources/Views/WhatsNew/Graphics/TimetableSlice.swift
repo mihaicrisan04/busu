@@ -31,7 +31,6 @@ struct TimetableSlice: View {
                         dimBefore: WhatsNewSamples.timetableNow(beat: beat),
                         isOff: false,
                         selected: WhatsNewSamples.timetableDirection.id,
-                        jump: .spring,
                         color: color,
                         onSelect: { _ in },
                         onFlick: { _, _ in },

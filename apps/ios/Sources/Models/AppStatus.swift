@@ -26,15 +26,8 @@ struct AppStatus: Decodable, Equatable {
         var message: Message?
 
         var untilDate: Date? {
-            until.flatMap { Self.iso.date(from: $0) ?? Self.isoFractional.date(from: $0) }
+            until.flatMap(Date.fromISO8601)
         }
-
-        private static let iso = ISO8601DateFormatter()
-        private static let isoFractional: ISO8601DateFormatter = {
-            let formatter = ISO8601DateFormatter()
-            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            return formatter
-        }()
     }
 
     var minVersion: MinVersion?

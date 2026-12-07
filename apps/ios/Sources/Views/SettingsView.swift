@@ -12,8 +12,8 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var settings: AppSettings
-    @AppStorage("appearance") private var appearance: AppAppearance = .system
-    @AppStorage("pref.showBuyTickets") private var showBuyTickets = true
+    @AppStorage(AppAppearance.key) private var appearance: AppAppearance = .system
+    @AppStorage(BuyTicketsSection.shownKey) private var showBuyTickets = true
     @AppStorage(StationArrivalsSheet.opensOnLockScreenKey) private var opensStationsOnLockScreen = true
     @AppStorage(StationArrivalsSheet.showsLinesOnMapKey) private var showsStationLinesOnMap = true
     @AppStorage(NotificationService.enabledKey) private var fridayReminder = false
@@ -316,8 +316,7 @@ struct SettingsView: View {
         } footer: {
             VStack(alignment: .leading, spacing: DS.Space.xs) {
                 Text("Live data from Tranzy · CTP Cluj-Napoca")
-                // exact wording required by the CTP Cluj open-data terms (docs/compliance/tranzy)
-                Text(verbatim: "Copyright © Romania, 2023, Tranzy AI SRL & Compania de Transport Public Cluj-Napoca SA. All rights reserved.")
+                Text(verbatim: City.attribution)
             }
         }
     }
@@ -387,13 +386,13 @@ extension SettingsView {
 
     /// The language the app runs in, named in itself ("Română", "English").
     private var appLanguage: String {
-        let code = Bundle.main.preferredLocalizations.first ?? "en"
+        let code = AppConfig.language
         let locale = Locale(identifier: code)
         return locale.localizedString(forLanguageCode: code)?.capitalized(with: locale) ?? code
     }
 
     private var appVersion: String {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
+        let version = AppConfig.version ?? "—"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
         return build.map { "\(version) (\($0))" } ?? version
     }

@@ -6,7 +6,7 @@ import Foundation
 enum FridayTrigger {
     static func shouldFire(
         now: Date,
-        calendar: Calendar = clujCalendar,
+        calendar: Calendar = CityClock.calendar,
         lastFired: String?
     ) -> Bool {
         guard isFriday(now, calendar: calendar), (5 ..< 12).contains(calendar.component(.hour, from: now)) else {
@@ -17,24 +17,22 @@ enum FridayTrigger {
 
     static func shouldAnnounce(
         now: Date,
-        calendar: Calendar = clujCalendar,
+        calendar: Calendar = CityClock.calendar,
         lastShown: String?
     ) -> Bool {
         isFriday(now, calendar: calendar)
+            // not the last of Thursday's night buses
+            && isFriday(ServiceClock(now, calendar: calendar).start, calendar: calendar)
             && LiveStatus.isServiceHours(now)
             && lastShown != NotificationService.dayStamp(for: now)
     }
 
-    static func isFriday(_ date: Date, calendar: Calendar = clujCalendar) -> Bool {
+    static func isFriday(_ date: Date, calendar: Calendar = CityClock.calendar) -> Bool {
         calendar.component(.weekday, from: date) == 6
     }
 
     /// The next midnight in Cluj after `date`.
-    static func nextDayStart(after date: Date, calendar: Calendar = clujCalendar) -> Date {
+    static func nextDayStart(after date: Date, calendar: Calendar = CityClock.calendar) -> Date {
         calendar.startOfDay(for: calendar.date(byAdding: .day, value: 1, to: date)!)
-    }
-
-    static var clujCalendar: Calendar {
-        CityClock.calendar
     }
 }

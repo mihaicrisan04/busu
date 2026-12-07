@@ -3,7 +3,7 @@ import UIKit
 
 extension BrandTone {
     /// Green all of Friday in Cluj time, purple every other day.
-    static func on(_ date: Date, calendar: Calendar = FridayTrigger.clujCalendar) -> BrandTone {
+    static func on(_ date: Date, calendar: Calendar = CityClock.calendar) -> BrandTone {
         FridayTrigger.isFriday(date, calendar: calendar) ? .green : .purple
     }
 }
@@ -29,15 +29,26 @@ extension Color {
     }
 }
 
-extension UIImage {
-    /// Mode glyph for a route type — tram vs bus. SF Symbols has no trolleybus
-    /// icon, so trolleybus (11) reuses the bus glyph.
-    static func forRouteType(_ type: Int) -> UIImage? {
-        let name = switch type {
-        case 0: "tram.fill"
-        default: "bus.fill"
+/// How a GTFS route type reads: tram (0), trolleybus (11), bus otherwise.
+enum RouteTypeStyle {
+    static func label(_ routeType: Int) -> String {
+        switch routeType {
+        case 0: String(localized: "Tram")
+        case 11: String(localized: "Trolleybus")
+        default: String(localized: "Bus")
         }
-        return UIImage(systemName: name)
+    }
+
+    /// The mode's SF Symbol. There's no trolleybus glyph, so it wears the bus.
+    static func symbol(_ routeType: Int, filled: Bool = true) -> String {
+        let name = routeType == 0 ? "tram" : "bus"
+        return filled ? "\(name).fill" : name
+    }
+}
+
+extension UIImage {
+    static func forRouteType(_ type: Int) -> UIImage? {
+        UIImage(systemName: RouteTypeStyle.symbol(type))
     }
 }
 

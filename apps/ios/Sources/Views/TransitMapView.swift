@@ -629,8 +629,9 @@ struct TransitMapView: UIViewRepresentable {
 
         /// Store the latest station set + gate, then reconcile. `allowed` is false
         /// while a route is selected (the route draws its own coloured stops).
+        /// Camera moves refresh the layer from `regionDidChangeAnimated`, and the
+        /// open station from `updateStopSelection`; this only reacts to the data.
         func updateStations(on map: MKMapView, stations: [PlainStop], allowed: Bool) {
-            // pans and zooms refresh the layer themselves (`regionDidChange`)
             let soloCutoff = VehicleClusterEngine.current.soloBelowMetersPerPoint
             guard allowed != stationsAllowed || stations != latestStations || soloCutoff != stationSoloCutoff else { return }
             latestStations = stations
@@ -993,10 +994,7 @@ class StopAnnotationView: MKAnnotationView {
         pin.frame = bounds
         pin.layer.cornerRadius = cornerRadius
         pin.layer.cornerCurve = .continuous
-        pin.layer.shadowColor = UIColor.black.cgColor
-        pin.layer.shadowOffset = CGSize(width: 0, height: 1)
-        pin.layer.shadowRadius = 1.5
-        pin.layer.shadowOpacity = 0.2
+        DotStyle.applyPinShadow(to: pin)
         pin.layer.shadowPath = DotStyle.shadowPath(pin.bounds, cornerRadius: cornerRadius)
         addSubview(pin)
 
@@ -1100,7 +1098,7 @@ class StationClusterAnnotation: MKPointAnnotation {
 }
 
 /// A station chip widened to hold how many stations it stands for.
-class StationClusterAnnotationView: MKAnnotationView {
+class StationClusterAnnotationView: MKAnnotationView, PoppingMarker {
     static let reuseId = "StationCluster"
 
     private let pin = UIView()
@@ -1117,10 +1115,7 @@ class StationClusterAnnotationView: MKAnnotationView {
         pin.backgroundColor = .secondaryLabel
         pin.layer.cornerRadius = cornerRadius
         pin.layer.cornerCurve = .continuous
-        pin.layer.shadowColor = UIColor.black.cgColor
-        pin.layer.shadowOffset = CGSize(width: 0, height: 1)
-        pin.layer.shadowRadius = 1.5
-        pin.layer.shadowOpacity = 0.2
+        DotStyle.applyPinShadow(to: pin)
         addSubview(pin)
 
         label.textAlignment = .center
@@ -1154,21 +1149,8 @@ class StationClusterAnnotationView: MKAnnotationView {
         DotStyle.applyLitRim(to: pin, dark: traitCollection.userInterfaceStyle == .dark, cornerRadius: cornerRadius)
     }
 
-    /// Pops in as its stations slide together, scaling the chip, not the view.
-    func playAppear() {
-        alpha = 0
-        pin.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
-        UIView.animate(withDuration: 0.26, delay: 0, options: [.curveEaseOut]) {
-            self.alpha = 1
-            self.pin.transform = .identity
-        }
-    }
-
-    func playDisappear() {
-        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseIn]) {
-            self.alpha = 0
-            self.pin.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
-        }
+    var popContent: UIView {
+        pin
     }
 }
 
@@ -1248,7 +1230,7 @@ class VehicleAnnotationView: MKAnnotationView {
         let drawn = self.look
         self.look = look
         label.text = vehicle.routeShortName
-        accessibilityLabel = "\(Self.typeLabel(vehicle.routeType)) \(vehicle.routeShortName)"
+        accessibilityLabel = "\(RouteTypeStyle.label(vehicle.routeType)) \(vehicle.routeShortName)"
 
         iconView.image = UIImage.forRouteType(look.routeType)
         // the layout and its rim are the costly part: only a new shape pays
@@ -1342,17 +1324,34 @@ class VehicleAnnotationView: MKAnnotationView {
             apply()
         }
     }
+}
 
-    private static func typeLabel(_ type: Int) -> String {
-        switch type {
-        case 0: String(localized: "Tram")
-        case 11: String(localized: "Trolleybus")
-        default: String(localized: "Bus")
+/// A group marker that pops in as its members slide together and shrinks away
+/// as they leave. It scales its content, not the annotation view, whose
+/// `centerOffset` would make it grow from an off-centre point.
+protocol PoppingMarker: UIView {
+    var popContent: UIView { get }
+}
+
+extension PoppingMarker {
+    func playAppear() {
+        alpha = 0
+        popContent.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
+        UIView.animate(withDuration: 0.26, delay: 0, options: [.curveEaseOut]) {
+            self.alpha = 1
+            self.popContent.transform = .identity
+        }
+    }
+
+    func playDisappear() {
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseIn]) {
+            self.alpha = 0
+            self.popContent.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
         }
     }
 }
 
-class ClusterAnnotationView: MKAnnotationView {
+class ClusterAnnotationView: MKAnnotationView, PoppingMarker {
     static let id = "Cluster"
 
     private var bubbleViews: [UIView] = []
@@ -1388,7 +1387,6 @@ class ClusterAnnotationView: MKAnnotationView {
 
     /// Grayed per bubble, so direction survives stacking in a mixed cluster.
     private var activeTripIds: Set<String> = []
-
     /// What the bubbles were last drawn for: buses that only moved keep them.
     private var look: [Bubble] = []
 
@@ -1427,23 +1425,8 @@ class ClusterAnnotationView: MKAnnotationView {
         }
     }
 
-    /// Pop in, scaling the *content* (not the whole annotation view, whose
-    /// `centerOffset` would make it grow from an off-center point) so it reads
-    /// as a clean centered pop as the member dots slide together.
-    func playAppear() {
-        alpha = 0
-        containerView.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
-        UIView.animate(withDuration: 0.26, delay: 0, options: [.curveEaseOut]) {
-            self.alpha = 1
-            self.containerView.transform = .identity
-        }
-    }
-
-    func playDisappear() {
-        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseIn]) {
-            self.alpha = 0
-            self.containerView.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
-        }
+    var popContent: UIView {
+        containerView
     }
 
     private func configureTwoVehicles(_ members: [Vehicle]) {
@@ -1630,6 +1613,14 @@ private enum DotStyle {
     /// line number/glyph of a bus running the other direction than the one viewed
     static let offDirectionContent = UIColor { traits in
         traits.userInterfaceStyle == .dark ? UIColor(white: 0.48, alpha: 1) : UIColor(white: 0.70, alpha: 1)
+    }
+
+    /// A station pin's soft drop shadow.
+    static func applyPinShadow(to view: UIView) {
+        view.layer.shadowColor = UIColor.black.cgColor
+        view.layer.shadowOffset = CGSize(width: 0, height: 1)
+        view.layer.shadowRadius = 1.5
+        view.layer.shadowOpacity = 0.2
     }
 
     static func roundedFont(size: CGFloat, weight: UIFont.Weight) -> UIFont {

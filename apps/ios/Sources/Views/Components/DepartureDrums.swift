@@ -2,25 +2,17 @@ import SwiftUI
 
 /// The wheels-only timetable's motion.
 enum DrumMotion {
-    /// A day switch, a rail tap, the Now chip: settles in about 450 ms.
+    /// A day switch or a VoiceOver step: settles in about 450 ms.
     static let spin: Animation = .spring(response: 0.45, dampingFraction: 0.86)
     /// The other direction's drum starts this much after the selected one.
     static let stagger: Double = 0.04
     /// A day switch with Reduce Motion: the values crossfade in place.
     static let crossfadeDuration: Duration = .milliseconds(150)
     static let crossfade: Animation = .easeInOut(duration: 0.15)
-    /// The rail's ticks on a day or direction switch.
+    /// The drums giving way to the "doesn't run" note and back.
     static let ticks: Animation = .easeInOut(duration: 0.2)
     /// When a spin looks settled; its last sub-pixel tail runs on after.
     static let settled: Duration = .milliseconds(450)
-}
-
-/// How a drum moves to a new resting row on the same day.
-enum DrumJump {
-    /// Scrubbing the rail: the drums follow the finger.
-    case instant
-    /// A rail tap, the Now chip, VoiceOver, the minute tick.
-    case spring
 }
 
 /// The selected day's departures as side-by-side drums, one per direction,
@@ -47,7 +39,6 @@ struct DepartureDrums: View {
     /// The line doesn't run on `day`: the drums spin out to nothing.
     let isOff: Bool
     let selected: Int
-    let jump: DrumJump
     let color: Color
     let onSelect: (Int) -> Void
     /// A flick rested a drum on a departure: direction, minute.
@@ -89,7 +80,6 @@ struct DepartureDrums: View {
                 isOff: isOff
             ),
             isSelected: column.id == selected,
-            jump: jump,
             rowHeight: rowHeight,
             onFlick: { onFlick(column.id, $0) }
         )
@@ -138,7 +128,6 @@ private struct Drum: View {
 
     let input: Input
     let isSelected: Bool
-    let jump: DrumJump
     let rowHeight: CGFloat
     let onFlick: (Int) -> Void
 
@@ -159,10 +148,9 @@ private struct Drum: View {
     @State private var tracker = ScrollTracker()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(input: Input, isSelected: Bool, jump: DrumJump, rowHeight: CGFloat, onFlick: @escaping (Int) -> Void) {
+    init(input: Input, isSelected: Bool, rowHeight: CGFloat, onFlick: @escaping (Int) -> Void) {
         self.input = input
         self.isSelected = isSelected
-        self.jump = jump
         self.rowHeight = rowHeight
         self.onFlick = onFlick
         _shown = State(initialValue: input)
@@ -289,8 +277,8 @@ private struct Drum: View {
         }
     }
 
-    /// The anchor moved on the same day: a scrub jumps, a tap springs. A
-    /// flick's own anchor writes land here too and are left alone.
+    /// The anchor moved on the same day: the drum springs there. A flick's
+    /// own anchor writes land here too and are left alone.
     private func follow(_ resting: Int?, wasDash: Bool) {
         guard let resting, !tracker.userDriven else { return }
         if strip.isSpinning {
@@ -299,7 +287,7 @@ private struct Drum: View {
         } else if resting == centred, !wasDash {
             return
         }
-        let animated = jump == .spring && !reduceMotion && !wasDash
+        let animated = !reduceMotion && !wasDash
         scroll(to: resting, animation: animated ? DrumMotion.spin : nil)
     }
 

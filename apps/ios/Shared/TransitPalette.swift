@@ -16,7 +16,7 @@ enum BrandTone: String, CaseIterable, Codable {
 
 /// The three shades of the brand tone, deepest to softest. Lines pick theirs by
 /// `forLine`; the brand accent is the mid one.
-enum TransitShade {
+enum TransitShade: CaseIterable {
     case deep
     case mid
     case soft
@@ -88,11 +88,18 @@ extension TransitPalette {
 
     /// A shade in `tone`, resolving light or dark with the trait it's drawn in.
     static func color(_ shade: TransitShade, tone: BrandTone) -> UIColor {
-        UIColor { trait in
-            let hex = trait.userInterfaceStyle == .dark
-                ? darkHex(shade, tone: tone)
-                : lightHex(shade, tone: tone)
-            return UIColor(Color(hex: hex))
-        }
+        colors[tone]![shade]!
     }
+
+    /// Every shade parsed once: lines resolve theirs on every map tick.
+    private static let colors: [BrandTone: [TransitShade: UIColor]] = Dictionary(
+        uniqueKeysWithValues: BrandTone.allCases.map { tone in
+            let shades = TransitShade.allCases.map { shade in
+                let light = UIColor(Color(hex: lightHex(shade, tone: tone)))
+                let dark = UIColor(Color(hex: darkHex(shade, tone: tone)))
+                return (shade, UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+            }
+            return (tone, Dictionary(uniqueKeysWithValues: shades))
+        }
+    )
 }

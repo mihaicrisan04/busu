@@ -21,7 +21,7 @@ struct SchedulesView: View {
     /// Bumped when the board's first row should peek its carousel.
     @State private var peekTrigger = 0
     @AppStorage("schedules.visits") private var visits = 0
-    @AppStorage("schedules.carouselDiscovered") private var carouselDiscovered = false
+    @AppStorage(ScheduleRouteRow.carouselDiscoveredKey) private var carouselDiscovered = false
 
     var body: some View {
         let _: Void = RenderProbe.hit("SchedulesView")
@@ -103,7 +103,7 @@ struct SchedulesView: View {
     private var stationRows: some View {
         ForEach(listedStations) { favorite in
             FavoriteStationRow(station: favorite, model: stationFeed.model(for: favorite.stopId)) {
-                onShowStation(PlainStop(favorite: favorite, in: repository.allStops))
+                onShowStation(PlainStop(favorite: favorite, in: repository.stopsById))
             }
             Divider()
         }

@@ -50,15 +50,13 @@ struct WidgetTimetable: Codable {
 
 /// The timetable file in the App Group container shared by the app and the widgets.
 enum WidgetTimetableStore {
-    static let appGroup = Bundle.main.requiredString("BusuAppGroup")
-
     private static var fileURL: URL? {
         FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
+            .containerURL(forSecurityApplicationGroupIdentifier: AppGroup.id)?
             .appendingPathComponent("widget-timetable.json")
     }
 
-    private static let defaults = UserDefaults(suiteName: appGroup)
+    private static let defaults = AppGroup.defaults
     private static let favoritesKey = "widget.favorites"
 
     static var favorites: [String] {

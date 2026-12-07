@@ -139,7 +139,8 @@ struct SearchView: View {
     // MARK: - Results (headerless — rows fade out at both edges)
 
     private var results: some View {
-        ScrollView {
+        let matches = matches
+        return ScrollView {
             LazyVStack(alignment: .leading, spacing: DS.Space.s) {
                 if !repository.hasLines {
                     if repository.isOffline {
@@ -314,11 +315,7 @@ struct LineCardsSkeleton: View {
                 }
                 Spacer(minLength: DS.Space.s)
             }
-            .padding(.horizontal, DS.Space.card)
-            .padding(.vertical, DS.Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.cardInterior, in: .rect(cornerRadius: DS.Radii.card))
-            .litCard(cornerRadius: DS.Radii.card)
+            .listCard()
         }
     }
 }

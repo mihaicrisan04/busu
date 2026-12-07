@@ -31,7 +31,7 @@ struct StationSnapshot: Codable, Equatable {
 enum StationSnapshotStore {
     private static func fileURL(stopId: Int) -> URL? {
         FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: WidgetTimetableStore.appGroup)?
+            .containerURL(forSecurityApplicationGroupIdentifier: AppGroup.id)?
             .appendingPathComponent("station-\(stopId).json")
     }
 

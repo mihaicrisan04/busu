@@ -229,7 +229,7 @@ final class PlusPaywallModel {
         /// while there's no RevenueCat key so the paywall can be laid out and tried.
         static var placeholders: [PlusProduct] {
             func product(_ plan: PlusPlan, _ price: String) -> PlusProduct {
-                let language = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+                let language = Locale(identifier: AppConfig.language)
                 let lei = { (value: Decimal) in
                     "\(value.formatted(.number.precision(.fractionLength(2)).locale(language))) lei"
                 }

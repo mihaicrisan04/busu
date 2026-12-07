@@ -46,8 +46,7 @@ final class StationRouteShapes {
         let bundles = await withTaskGroup(of: RouteBundle?.self) { group in
             for routeId in routeIds {
                 group.addTask {
-                    // the same "{routeId}_{direction}" probe as a line's screen
-                    let cached = await repository.areShapesFresh(["\(routeId)_0", "\(routeId)_1"])
+                    let cached = await repository.areShapesCached(routeId: routeId)
                     return await repository.fetchRouteBundle(routeId: routeId, tripId: nil, includeShapes: !cached)
                 }
             }
@@ -56,9 +55,7 @@ final class StationRouteShapes {
         for case let bundle? in bundles {
             var coordinates: [String: [CLLocationCoordinate2D]] = [:]
             for shape in bundle.shapes {
-                coordinates[shape.shapeId] = shape.points.isEmpty
-                    ? await repository.getCachedShape(shape.shapeId)
-                    : await repository.cacheShape(shape.shapeId, points: shape.points)
+                coordinates[shape.shapeId] = await repository.coordinates(of: shape)
             }
             let shapeIdByTrip = bundle.trips.map { ($0.tripId, $0.shapeId) }
             lines[bundle.route.routeId] = Line(

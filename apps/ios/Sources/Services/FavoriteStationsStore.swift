@@ -22,7 +22,7 @@ final class FavoriteStationsStore {
     @ObservationIgnored private let defaults: UserDefaults
     private static let key = "favorites.stations"
 
-    init(defaults: UserDefaults? = UserDefaults(suiteName: WidgetTimetableStore.appGroup)) {
+    init(defaults: UserDefaults? = AppGroup.defaults) {
         self.defaults = defaults ?? .standard
         if let data = self.defaults.data(forKey: Self.key),
            let saved = try? JSONDecoder().decode([FavoriteStation].self, from: data) {
