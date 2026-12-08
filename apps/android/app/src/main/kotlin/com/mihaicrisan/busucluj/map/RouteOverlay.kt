@@ -102,10 +102,6 @@ private const val DRAW_IN_MILLIS = 1800
 private const val GROWING = 0.75
 private const val ARROWS_FADE = 0.15
 
-/** How long a new line takes to draw in, and the last part of it its arrows fade in over. */
-private const val DRAW_IN_MILLIS = 1800
-private const val ARROWS_SHARE = 0.25
-
 /**
  * The selected route: the opposite direction dimmed underneath, then the active
  * direction split at the bus — everything behind it plain and slightly dimmed,

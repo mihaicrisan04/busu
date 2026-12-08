@@ -1,12 +1,8 @@
-// The site is static assets. Only the paths listed in wrangler.jsonc
+// The site is static assets. Only the backend paths listed in wrangler.jsonc
 // (`run_worker_first`) reach this Worker; everything else is served as a file.
-import { type QrContext, type QrEnv, qrRedirect } from "./qr";
-
 const BACKEND = "https://site.busu-cluj.app";
 
-type Env = QrEnv & {
-  ASSETS: { fetch: (request: Request) => Promise<Response> };
-};
+type Env = { ASSETS: { fetch: (request: Request) => Promise<Response> } };
 
 // Cloudflare's own fetch option: cache the backend's answer at the edge for as
 // long as its CDN-Cache-Control says
@@ -25,13 +21,12 @@ function toBackend(request: Request, path: string, cache?: EdgeCache["cf"]) {
 }
 
 export default {
-  fetch(request: Request, env: Env, ctx: QrContext) {
+  fetch(request: Request, env: Env) {
     const { pathname } = new URL(request.url);
     if (pathname === "/live.json")
       return toBackend(request, "/live.json", { cacheEverything: true });
     if (pathname === "/mcp" || pathname === "/mcp/")
       return toBackend(request, "/mcp");
-    if (/^\/qr\/?$/i.test(pathname)) return qrRedirect(request, env, ctx);
     return env.ASSETS.fetch(request);
   },
 };

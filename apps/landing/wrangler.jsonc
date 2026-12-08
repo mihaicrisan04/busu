@@ -7,27 +7,11 @@
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
-  // public, write-only PostHog client key the apps ship; counts /qr scans
-  "vars": {
-    "POSTHOG_PROJECT_KEY": "phc_BES44iWvKUuQfYLGKvstitJjQ7ortUL2JQVxic3d9xj8"
-  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
-    "run_worker_first": [
-      "/live.json",
-      "/mcp",
-      "/mcp/",
-      "/qr",
-      "/qr/",
-      "/QR",
-      "/QR/",
-      "/Qr",
-      "/Qr/",
-      "/qR",
-      "/qR/"
-    ]
+    "run_worker_first": ["/live.json", "/mcp", "/mcp/"]
   }
 }
