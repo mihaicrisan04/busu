@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -124,6 +125,21 @@ internal fun OnQueryChange(query: String, onChange: suspend () -> Unit) {
         if (query != handled) {
             handled = query
             onChange()
+        }
+    }
+}
+
+/**
+ * Runs [onRetap] each time Search's tab is tapped again while open: [retaps]
+ * counts those taps, and the count a page comes in with never replays.
+ */
+@Composable
+internal fun OnRetap(retaps: Int, onRetap: () -> Unit) {
+    var handled by remember { mutableIntStateOf(retaps) }
+    LaunchedEffect(retaps) {
+        if (retaps != handled) {
+            handled = retaps
+            onRetap()
         }
     }
 }

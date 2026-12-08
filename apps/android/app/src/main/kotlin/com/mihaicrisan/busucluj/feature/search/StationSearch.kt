@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,6 +38,7 @@ import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -77,7 +79,8 @@ import kotlinx.coroutines.flow.filterIsInstance
  * buses live, then every station with the lines that stop there. Typed, the
  * first [LIVE_MATCHES] matches show their buses live too and where they go,
  * the rest their lines. The name field floats over the bottom edge, on the
- * keyboard; scrolling the results puts the keyboard away. Picking a station
+ * keyboard, which comes up once Search rests on this page and goes when it
+ * leaves; scrolling the results puts it away too. Picking a station
  * hands it to [onSelect]. Twin of iOS `StationSearchView`.
  */
 @Composable
@@ -88,6 +91,10 @@ internal fun StationSearch(
     onRetry: () -> Unit,
     onSelect: (PlainStop) -> Unit,
     modifier: Modifier = Modifier,
+    /** Whether Search rests on this page: only then does it type and follow buses live. */
+    isActive: Boolean = true,
+    /** Taps on Search's tab while it is open: each brings the keyboard back to the field. */
+    retaps: Int = 0,
     viewModel: StationSearchViewModel = viewModel(factory = StationSearchViewModel.factory(repository)),
 ) {
     val stops by repository.allStops.collectAsStateWithLifecycle()
@@ -112,7 +119,7 @@ internal fun StationSearch(
     // the rows settle once the lines and starred stations are read: a station missing from a first
     // guess would count as gone and load again from nothing. Nearby and starred ones subscribe at
     // once; typed matches wait a moment, so ones typed past never do
-    if (lines != null && starred != null) {
+    if (isActive && lines != null && starred != null) {
         FollowStations(viewModel.feed, liveStopIds, if (query.isBlank()) Duration.ZERO else TYPED_DELAY)
     }
 
@@ -121,8 +128,18 @@ internal fun StationSearch(
     val focusManager = LocalFocusManager.current
     val focus = remember { FocusRequester() }
     val haptics = LocalHapticFeedback.current
+    val keyboard = LocalSoftwareKeyboardController.current
 
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(isActive) {
+        if (isActive) focus.requestFocus() else focusManager.clearFocus()
+    }
+    // a field still focused after the back key put the keyboard away only needs the keyboard
+    OnRetap(retaps) {
+        if (isActive) {
+            focus.requestFocus()
+            keyboard?.show()
+        }
+    }
     var scrolled by remember { mutableStateOf(false) }
     OnQueryChange(query) { listState.scrollToItem(0) }
     LaunchedEffect(listState) {
@@ -131,11 +148,13 @@ internal fun StationSearch(
             focusManager.clearFocus()
         }
     }
-    // a fix landing after the list is up puts Nearby above where it rests: bring it in unless the list was moved
-    var hadNearby by remember { mutableStateOf(nearby.isNotEmpty()) }
-    LaunchedEffect(nearby.isNotEmpty()) {
-        if (nearby.isNotEmpty() && !hadNearby && !scrolled) listState.scrollToItem(0)
-        hadNearby = nearby.isNotEmpty()
+    // a fix or the starred stations landing after the list is up put their rows above where it rests:
+    // bring them in unless the list was moved
+    val leadingRows = nearby.size + starredResults.size
+    var hadLeadingRows by remember { mutableIntStateOf(leadingRows) }
+    LaunchedEffect(leadingRows) {
+        if (leadingRows > hadLeadingRows && !scrolled) listState.scrollToItem(0)
+        hadLeadingRows = leadingRows
     }
 
     Box(modifier.fillMaxSize().imePadding()) {

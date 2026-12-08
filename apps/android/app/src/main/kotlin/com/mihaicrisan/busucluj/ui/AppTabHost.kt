@@ -31,6 +31,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -129,6 +130,8 @@ fun AppTabHost(
     }
     val tabStates = rememberSaveableStateHolder()
     var searchMode by remember { mutableStateOf<SearchMode?>(null) }
+    // a count rather than a flag, so every tap is new; not saved, so none replays
+    var searchRetaps by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         AppRequests.stationSearch.collect {
             searchMode = SearchMode.Stations
@@ -188,7 +191,10 @@ fun AppTabHost(
                     ) {
                         TabItem(AppTab.Map, AppIcons.Map, R.string.tab_map, tab) { tab = it }
                         TabItem(AppTab.Schedules, BusuIcons.Clock, R.string.tab_schedules, tab) { tab = it }
-                        TabItem(AppTab.Search, BusuIcons.Search, R.string.tab_search, tab) { tab = it }
+                        TabItem(AppTab.Search, BusuIcons.Search, R.string.tab_search, tab) {
+                            if (tab == AppTab.Search) searchRetaps++
+                            tab = it
+                        }
                     }
                 }
             },
@@ -232,6 +238,7 @@ fun AppTabHost(
                             onShowStation = { showStation(it, AnalyticsEvent.StopViewOrigin.Search) },
                             requestedMode = searchMode,
                             onModeRequestHandled = { searchMode = null },
+                            retaps = searchRetaps,
                         )
                     }
                 }

@@ -16,10 +16,12 @@ struct AppTabView: View {
     @State private var selectedTab: AppTab = .map
     @State private var linkedStopId: Int?
     @State private var searchMode = SearchView.Mode.lines
+    /// Counts taps on Search while it's already open; each one opens the page's input.
+    @State private var searchRetaps = 0
 
     var body: some View {
         let _: Void = RenderProbe.hit("AppTabView")
-        TabView(selection: $selectedTab) {
+        TabView(selection: tabSelection) {
             Tab("Map", systemImage: "map.fill", value: AppTab.map) {
                 MapScreen(mapVM: mapVM, linkedStopId: $linkedStopId)
                     .tint(.accentColor)
@@ -35,7 +37,8 @@ struct AppTabView: View {
                 SearchView(
                     onShowLine: { showLine($0, from: .search) },
                     onShowStation: { showStation($0, from: .search) },
-                    mode: $searchMode
+                    mode: $searchMode,
+                    retaps: searchRetaps
                 )
                 .tint(.accentColor)
             }
@@ -62,6 +65,18 @@ struct AppTabView: View {
         .task {
             mapVM.bind(to: repository)
             repository.start()
+        }
+    }
+
+    /// The tab bar sets the selection again when the open tab is tapped.
+    private var tabSelection: Binding<AppTab> {
+        Binding {
+            selectedTab
+        } set: { tab in
+            if tab == .search, selectedTab == .search {
+                searchRetaps += 1
+            }
+            selectedTab = tab
         }
     }
 
