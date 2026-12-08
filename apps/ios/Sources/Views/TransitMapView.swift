@@ -528,9 +528,8 @@ struct TransitMapView: UIViewRepresentable {
 
         // MARK: - Overlays
 
-        /// The open line is built once and then updated in place: a bus moving
-        /// along it only moves where "traveled" (dimmed) ends and "upcoming"
-        /// (full, with arrows) starts.
+        /// The open line is built once. A bus moving along it only moves where
+        /// "traveled" (dimmed) ends and "upcoming" (full, with arrows) starts.
         func updateOverlays(
             on map: MKMapView, routeId: Int?, shapes: [RouteShape], color: Color,
             vehicle: CLLocationCoordinate2D?, followsBus: Bool
@@ -547,14 +546,8 @@ struct TransitMapView: UIViewRepresentable {
             routeSplit = split
 
             // a line that stays follows its bus
-            if splitMoved, change == .none || change.addsDirections {
-                for line in currentPolylines where line.style != .inactive {
-                    line.setBoundary(atPoint: split)
-                    restyle(line, on: map)
-                }
-                if let active {
-                    moveStartCap(to: split, in: active.coordinates, on: map)
-                }
+            if splitMoved, change == .none || change.addsDirections, let active {
+                moveSplit(to: split, in: active.coordinates, on: map)
             }
 
             switch change {
@@ -573,20 +566,17 @@ struct TransitMapView: UIViewRepresentable {
             }
         }
 
-        /// Inactive directions underneath, then the active one: traveled, upcoming, its two caps, its arrows.
+        /// Inactive directions underneath, then the active one: traveled, upcoming, its arrows.
         private func routeLines(for shapes: [RouteShape], active: RouteShape?, color: UIColor, split: Int) -> [ColoredPolyline] {
             var lines = shapes
                 .filter { !$0.isActive && !$0.coordinates.isEmpty }
                 .map { coloredLine($0.coordinates, color: color, style: .inactive) }
             if let active {
-                for style in [RouteLineStyle.traveled, .upcoming, .endCap, .startCap, .arrows] {
-                    let coordinates = switch style {
-                    case .endCap: cap(of: active.coordinates, at: active.coordinates.count - 1)
-                    case .startCap: cap(of: active.coordinates, at: ColoredPolyline.boundary(at: split, of: active.coordinates.count))
-                    default: active.coordinates
+                for style in [RouteLineStyle.traveled, .upcoming, .arrows] {
+                    let line = coloredLine(stretch(of: active.coordinates, for: style, split: split), color: color, style: style)
+                    if style == .arrows {
+                        line.setBoundary(atPoint: split)
                     }
-                    let line = coloredLine(coordinates, color: color, style: style)
-                    line.setBoundary(atPoint: split)
                     lines.append(line)
                 }
             }
@@ -721,34 +711,39 @@ struct TransitMapView: UIViewRepresentable {
             return line
         }
 
-        /// A stretch of a line at one of its points, short enough to draw as a dot.
-        private func cap(of coords: [CLLocationCoordinate2D], at index: Int) -> [CLLocationCoordinate2D] {
-            guard coords.indices.contains(index), coords.count > 1 else { return coords }
-            let point = coords[index]
-            let neighbour = coords[index + 1 < coords.count ? index + 1 : index - 1]
-            let share = 0.01
-            let inner = CLLocationCoordinate2D(
-                latitude: point.latitude + (neighbour.latitude - point.latitude) * share,
-                longitude: point.longitude + (neighbour.longitude - point.longitude) * share
-            )
-            return [point, inner]
+        /// The part of the active direction a stroke covers: up to the bus, or on from it.
+        private func stretch(of coords: [CLLocationCoordinate2D], for style: RouteLineStyle, split: Int) -> [CLLocationCoordinate2D] {
+            let boundary = ColoredPolyline.boundary(at: split, of: coords.count)
+            return switch style {
+            case .traveled: Array(coords[...boundary])
+            case .upcoming: Array(coords[boundary...])
+            case .inactive, .arrows: coords
+            }
         }
 
-        /// The cap at the bus is its own short line, so it is swapped when the bus moves on.
-        private func moveStartCap(to split: Int, in coords: [CLLocationCoordinate2D], on map: MKMapView) {
-            guard let index = currentPolylines.firstIndex(where: { $0.style == .startCap }) else { return }
-            let old = currentPolylines[index]
-            let new = coloredLine(cap(of: coords, at: ColoredPolyline.boundary(at: split, of: coords.count)), color: old.color, style: .startCap)
-            currentPolylines[index] = new
-            DispatchQueue.main.async { [self] in
-                guard map.overlays.contains(where: { $0 === old }) else { return }
-                new.opacity = old.opacity
-                new.fade = old.fade
-                if let drawing = drawingIn.firstIndex(of: old) {
-                    drawingIn[drawing] = new
+        /// The two strokes that meet at the bus are swapped for ones cut at its new
+        /// place, so each keeps its own round end. The arrows only start later.
+        private func moveSplit(to split: Int, in coords: [CLLocationCoordinate2D], on map: MKMapView) {
+            for (index, old) in currentPolylines.enumerated() {
+                switch old.style {
+                case .inactive:
+                    break
+                case .arrows:
+                    old.setBoundary(atPoint: split)
+                    restyle(old, on: map)
+                case .upcoming, .traveled:
+                    let new = coloredLine(stretch(of: coords, for: old.style, split: split), color: old.color, style: old.style)
+                    currentPolylines[index] = new
+                    DispatchQueue.main.async { [self] in
+                        guard map.overlays.contains(where: { $0 === old }) else { return }
+                        new.continue(old)
+                        if let drawing = drawingIn.firstIndex(of: old) {
+                            drawingIn[drawing] = new
+                        }
+                        map.insertOverlay(new, above: old)
+                        map.removeOverlay(old)
+                    }
                 }
-                map.insertOverlay(new, above: old)
-                map.removeOverlay(old)
             }
         }
 
@@ -1903,14 +1898,11 @@ enum RouteLineStyle {
     case upcoming // ahead of the bus: full
     case traveled // behind the bus: a touch dimmer
     case inactive // opposite direction: thinner, dimmer
-    // MapKit leaves a trimmed stroke's ends square: these round the upcoming part's
-    case endCap // far end
-    case startCap // end at the bus
     case arrows // the upcoming part's direction arrows
 
     func lineWidth(at zoom: RouteLineZoom) -> CGFloat {
         switch self {
-        case .upcoming, .endCap, .startCap: zoom.upcomingWidth
+        case .upcoming: zoom.upcomingWidth
         case .traveled: zoom.traveledWidth
         case .inactive: zoom.inactiveWidth
         case .arrows: 0
@@ -1923,14 +1915,16 @@ class StationRoutesOverlay: MKMultiPolyline {
     var color: UIColor = .systemPurple
 }
 
-/// One stroke of the open line. The active direction's strokes all span its
-/// whole shape and share `boundary`, so a bus moving along it changes no geometry.
+/// One stroke of the open line. Traveled and upcoming each cover their side of
+/// the bus, cut there, because MapKit leaves a trimmed stroke's end square and
+/// trims by length, which lands off the bus when zoomed out. The arrows span
+/// the whole shape and start at `boundaryPoint`.
 class ColoredPolyline: MKPolyline {
     var color: UIColor = .systemBlue
     var style: RouteLineStyle = .upcoming
-    /// The point the bus is at: traveled ends here, upcoming and its arrows start here.
+    /// The point the bus is at, where the arrows start.
     private(set) var boundaryPoint = 0
-    /// How far the line is drawn each side of the bus, as a share of its length.
+    /// How far the stroke is drawn from the bus, as a share of its length.
     private(set) var reach: CGFloat = 1
     var opacity: CGFloat = 1
     var zoom = RouteLineZoom.street
@@ -1961,33 +1955,33 @@ class ColoredPolyline: MKPolyline {
         switch style {
         case .upcoming, .traveled: reach = grown < 1 ? grown * visibleSpan / max(length, 1) : 1
         case .inactive: opacity = grown
-        case .startCap: opacity = progress > 0 ? 1 : 0
-        case .endCap: opacity = grown < 1 ? 0 : 1
         case .arrows: opacity = min(1, max(0, progress - arrowsStart) / arrowsFade)
         }
+    }
+
+    /// A stroke replacing `old` when the bus moves picks up where it was.
+    func `continue`(_ old: ColoredPolyline) {
+        reach = old.reach
+        opacity = old.opacity
+        fade = old.fade
     }
 
     func apply(to renderer: MKOverlayRenderer) {
         let line = renderer as? MKPolylineRenderer
         line?.lineWidth = style.lineWidth(at: zoom)
-        let boundary = location(atPointIndex: boundaryPoint)
         switch style {
         case .upcoming:
             line?.strokeColor = color
-            line?.strokeStart = boundary
-            line?.strokeEnd = min(1, boundary + reach)
+            line?.strokeEnd = min(1, reach)
             // a stroke of no length would still draw its round cap
             renderer.alpha = reach > 0 ? opacity * fade : 0
         case .traveled:
             line?.strokeColor = color.withAlphaComponent(0.8)
-            line?.strokeStart = max(0, boundary - reach)
-            line?.strokeEnd = boundary
-            renderer.alpha = boundaryPoint > 0 && reach > 0 ? opacity * fade : 0
+            line?.strokeStart = max(0, 1 - reach)
+            // a bus at the line's start has nothing behind it
+            renderer.alpha = pointCount > 1 && reach > 0 ? opacity * fade : 0
         case .inactive:
             line?.strokeColor = color.withAlphaComponent(0.4)
-            renderer.alpha = opacity * fade
-        case .endCap, .startCap:
-            line?.strokeColor = color
             renderer.alpha = opacity * fade
         case .arrows:
             renderer.alpha = opacity * fade
