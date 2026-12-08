@@ -85,7 +85,7 @@ fun widgetTap(context: Context, appWidgetId: Int, setup: Boolean, station: Favor
         Intent(context, WidgetSetupActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
     )
     station != null -> actionStartActivity(MainActivity.openingStation(context, station.stopId))
-    else -> actionStartActivity<MainActivity>()
+    else -> actionStartActivity(MainActivity.openingFromWidget(context))
 }
 
 /** The room inside [WidgetSurface]'s padding. */

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tip_close">Close tip</string>
+
+    <string name="tip_position_age_title">How old this position is</string>
+    <string name="tip_position_age_message">The time since the bus’s GPS last reported where it is. A short delay is normal. So you know how far it may have moved since.</string>
+
+    <string name="tip_direction_title">See the way back</string>
+    <string name="tip_direction_message">Swap direction to see its route and stops.</string>
+
+    <string name="tip_favorite_title">Add to favorites for quicker access.</string>
+
+    <string name="tip_stations_title">Stations open too</string>
+    <string name="tip_stations_message">Tap a station on the map to see which bus arrives next.</string>
+
+    <string name="tip_widget_title">Your station fits in a widget</string>
+    <string name="tip_widget_message">Add a Busu widget to your home screen and see arrivals without opening the app.</string>
+
+    <string name="tip_lock_screen_title">This station is on your lock screen</string>
+    <string name="tip_lock_screen_message">Its arrivals stay there while you walk to it. Stop watching it from this menu.</string>
+</resources>

@@ -16,6 +16,7 @@ struct BusuApp: App {
 
     init() {
         Telemetry.start()
+        AppTips.start()
         PlusStore.shared.start()
         // history only: no paywall shows at launch yet (BUSU-57)
         PaywallHistoryStore.update { PaywallScheduler().recordOpen(&$0, now: .now) }
@@ -95,6 +96,12 @@ struct BusuApp: App {
             .fontDesign(.rounded)
             .preferredColorScheme(appearance.colorScheme)
             .task { await BrandTheme.shared.followClujDays() }
+            .task {
+                AppTips.riderAlreadyHas(
+                    favoriteLines: !favorites.favorites.isEmpty,
+                    favoriteStations: !favoriteStations.stations.isEmpty
+                )
+            }
             .onChange(of: PlusStore.shared.access) {
                 Task { await AppIconStore.shared.reconcile() }
             }
@@ -112,6 +119,9 @@ struct BusuApp: App {
                 let enabled = UserDefaults.standard.bool(forKey: NotificationService.enabledKey)
                 Task { await NotificationService.syncFallback(enabled: enabled) }
             } else {
+                if phase == .background {
+                    AppTips.isQuietSession = false
+                }
                 ConvexService.shared.stopHeartbeat()
             }
         }

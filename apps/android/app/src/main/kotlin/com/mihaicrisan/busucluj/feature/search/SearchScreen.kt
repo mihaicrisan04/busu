@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +52,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -87,6 +90,7 @@ import com.mihaicrisan.busucluj.design.labelRes
 import com.mihaicrisan.busucluj.design.lineNumberStyle
 import com.mihaicrisan.busucluj.design.listSectionHeader
 import com.mihaicrisan.busucluj.design.noRippleClickable
+import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.schedules.color
 import com.mihaicrisan.busucluj.feature.schedules.mode
@@ -110,8 +114,8 @@ enum class SearchMode { Lines, Stations }
  * Dial-a-line search. A keypad builds a query; matching lines update live above
  * it as tappable cards. Matching is fuzzy and order-independent — typing "31M"
  * finds "M31". A picked line goes to [onShowLine]; the query stays for when you
- * come back. A Lines | Stations switch on top swaps the keypad for a station name
- * search, whose picks go to [onShowStation].
+ * come back. A Lines | Stations switch on top, or a sideways swipe, swaps the
+ * keypad for a station name search, whose picks go to [onShowStation].
  */
 @Composable
 fun SearchScreen(
@@ -124,6 +128,8 @@ fun SearchScreen(
     /** A mode the host asks for, like Stations from What's New; [onModeRequestHandled] clears it once shown. */
     requestedMode: SearchMode? = null,
     onModeRequestHandled: () -> Unit = {},
+    /** Taps on Search's tab while it is open: each opens the page's input. */
+    retaps: Int = 0,
 ) {
     val routes by repository.routes.collectAsStateWithLifecycle()
     val routesState by repository.routesState.collectAsStateWithLifecycle()
@@ -132,11 +138,25 @@ fun SearchScreen(
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     var query by rememberSaveable { mutableStateOf("") }
-    var mode by rememberSaveable { mutableStateOf(SearchMode.Lines) }
-    val modeStates = rememberSaveableStateHolder()
+    val pager = rememberPagerState { SearchMode.entries.size }
+    val animations = rememberAnimationsEnabled()
+    val focusManager = LocalFocusManager.current
+    // the page the last haptic marked, so a tap and the settle it leads to tick once
+    var tickedPage by remember { mutableIntStateOf(pager.settledPage) }
+    fun slideTo(mode: SearchMode) {
+        if (mode != SearchMode.Stations) focusManager.clearFocus()
+        tickedPage = mode.ordinal
+        scope.launch { if (animations) pager.animateScrollToPage(mode.ordinal) else pager.scrollToPage(mode.ordinal) }
+    }
     LaunchedEffect(requestedMode) {
-        mode = requestedMode ?: return@LaunchedEffect
+        slideTo(requestedMode ?: return@LaunchedEffect)
         onModeRequestHandled()
+    }
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.collect {
+            if (it != tickedPage) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            tickedPage = it
+        }
     }
     val allStops by repository.allStops.collectAsStateWithLifecycle()
     val starred by favoriteStations.stations.collectAsStateWithLifecycle<List<FavoriteStation>?>(null)
@@ -167,25 +187,31 @@ fun SearchScreen(
         // opaque, so rows the list stops drawing under it never show through
         SegmentedPills(
             options = SearchMode.entries,
-            selected = mode,
+            selected = SearchMode.entries[pager.currentPage],
             color = MaterialTheme.colorScheme.primary,
             label = {
                 stringResource(if (it == SearchMode.Lines) R.string.search_mode_lines else R.string.search_mode_stations)
             },
             onSelect = {
-                if (it != mode) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                mode = it
+                if (it.ordinal != tickedPage) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                slideTo(it)
             },
+            position = { pager.currentPage + pager.currentPageOffsetFraction },
             modifier = Modifier
                 .background(Busu.colors.screen)
                 .statusBarsPadding()
                 .padding(horizontal = DS.Space.l)
                 .padding(top = DS.Space.s),
         )
-        // each mode keeps its query and scroll position while the other one shows
-        Box(Modifier.weight(1f)) {
-            modeStates.SaveableStateProvider(mode) {
-                when (mode) {
+        // both pages stay composed, so the first swipe never waits on building the other one
+        HorizontalPager(
+            state = pager,
+            beyondViewportPageCount = 1,
+            modifier = Modifier.weight(1f),
+        ) { page ->
+            val settled = page == pager.settledPage
+            Box(if (settled) Modifier else Modifier.clearAndSetSemantics {}) {
+                when (SearchMode.entries[page]) {
                     SearchMode.Lines -> SearchContent(
                         query = query,
                         favoriteRoutes = favoriteRoutes,
@@ -201,11 +227,15 @@ fun SearchScreen(
                             }
                         },
                         onQueryChange = { query = it },
+                        retaps = retaps,
+                        isActive = settled,
                     )
 
                     SearchMode.Stations -> StationSearch(
                         repository = repository,
                         starred = if (override.forceEmpty) emptyList() else starred,
+                        isActive = settled,
+                        retaps = retaps,
                         onRetry = { scope.launch { repository.recover() } },
                         onSelect = {
                             haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
@@ -237,6 +267,8 @@ private fun SearchContent(
     isLoadingRoutes: Boolean = false,
     routesFailed: Boolean = false,
     onRetry: () -> Unit = {},
+    retaps: Int = 0,
+    isActive: Boolean = true,
 ) {
     val haptics = LocalHapticFeedback.current
     val offline = LocalLiveStatus.current.isOffline
@@ -263,6 +295,7 @@ private fun SearchContent(
             .filter { listState.canScrollForward || listState.canScrollBackward }
             .collect { dialHidden = true }
     }
+    OnRetap(retaps) { if (isActive) dialHidden = false }
     var settledHidden by remember { mutableStateOf(dialHidden) }
     LaunchedEffect(dialHidden) {
         if (dialHidden != settledHidden) {

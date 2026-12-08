@@ -9,6 +9,9 @@ enum StationLink {
         URL(string: "\(scheme)://station/\(stopId)")!
     }
 
+    /// A widget with no station to open: Busu still knows it came from one.
+    static let widget = URL(string: "\(scheme)://widget")!
+
     static func stopId(in url: URL) -> Int? {
         guard url.scheme == scheme, url.host() == "station" else { return nil }
         return Int(url.lastPathComponent)

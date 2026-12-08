@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 
 /// A station's screen in the map's sheet: `StopArrivalsView` under a pinned
 /// header with the station's name, its star and Lock Screen marks, one "…"
@@ -97,7 +98,7 @@ struct StationArrivalsSheet: View {
 
     @ViewBuilder
     private var trailing: some View {
-        StationActionsMenu(actions: actions)
+        StationActionsMenu(actions: actions, showsLockScreenTip: actions.isWatching && !isAnnounced)
         HeaderCloseButton(action: onClose)
     }
 }
@@ -205,6 +206,8 @@ struct StationActions {
 /// not the Lock Screen switching on as the station opens.
 private struct StationActionsMenu: View {
     let actions: StationActions
+    /// The station is on the Lock Screen and the map has finished saying so.
+    let showsLockScreenTip: Bool
 
     @State private var taps = 0
 
@@ -237,6 +240,8 @@ private struct StationActionsMenu: View {
         .tint(.primary)
         .glassCircleButton()
         .accessibilityLabel("More")
+        .popoverTip(showsLockScreenTip ? LockScreenTip() : nil, arrowEdge: .top)
+        .tipViewStyle(PlainTipStyle())
         .sensoryFeedback(.selection, trigger: taps)
     }
 }

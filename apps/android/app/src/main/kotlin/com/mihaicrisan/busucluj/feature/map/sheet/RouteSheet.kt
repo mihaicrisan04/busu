@@ -74,6 +74,7 @@ import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.labelRes
 import com.mihaicrisan.busucluj.design.transitMode
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
+import com.mihaicrisan.busucluj.feature.tips.TipStore
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -178,6 +179,12 @@ fun RouteSheet(
         )
     }
 
+    // the title menu, the swap button and the wheels alike retire the tip that teaches the swap
+    val changeDirection: (Int) -> Unit = { picked ->
+        if (picked != direction) TipStore.directionChanged()
+        onDirectionChange(picked)
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
         // the two forms cross over the sheet's own opaque surface, switched by
         // how tall the sheet is right now rather than by the anchor it rests at
@@ -193,7 +200,7 @@ fun RouteSheet(
                 compact = compact,
                 onBack = onBack,
                 onClose = onClose,
-                onSelectDirection = onDirectionChange,
+                onSelectDirection = changeDirection,
                 modifier = if (compact) Modifier else Modifier.onSizeChanged { headerHeight = it.height },
             )
         }
@@ -219,7 +226,7 @@ fun RouteSheet(
                 onDayChange = { pickedDay = it.takeIf { it != today } },
                 onAnchorsChange = { anchors.value = it },
                 onToggleFavorite = onToggleFavorite,
-                onSelectDirection = onDirectionChange,
+                onSelectDirection = changeDirection,
                 onSelectConnectingRoute = onSelectConnectingRoute,
                 onSelectStop = onSelectStop,
                 onScrolledChange = { scrolled = it },

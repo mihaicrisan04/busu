@@ -30,6 +30,7 @@ final class FavoritesManager: ObservableObject {
         try? context.save()
         loadFavorites()
         Telemetry.track(.favoriteAdded(line: shortName))
+        AppTips.favoriteWasAdded(station: false)
     }
 
     func removeFavorite(routeId: Int) {

@@ -11,6 +11,8 @@ struct StationSearchView: View {
     /// Shown, not just built: built with Search, so the list and the first
     /// rows' buses are ready before Stations is picked.
     let isActive: Bool
+    /// Bumped when Search is tapped again while open: the field takes focus.
+    let retaps: Int
     let onSelect: (PlainStop) -> Void
 
     @Environment(TransitDataRepository.self) private var repository
@@ -90,6 +92,11 @@ struct StationSearchView: View {
             await listAll()
         }
         .onChange(of: isActive) { focused = isActive }
+        .onChange(of: retaps) {
+            if isActive {
+                focused = true
+            }
+        }
         .onAppear {
             focused = isActive
             if LocationService.isAuthorized {

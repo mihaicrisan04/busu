@@ -47,6 +47,8 @@ import com.mihaicrisan.busucluj.design.CircleButton
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.FavoriteStarGlyph
 import com.mihaicrisan.busucluj.feature.status.LockScreenAnnouncement
+import com.mihaicrisan.busucluj.feature.tips.AppTip
+import com.mihaicrisan.busucluj.feature.tips.TipAnchor
 import com.mihaicrisan.busucluj.live.LiveWatch
 import com.mihaicrisan.busucluj.live.rememberLiveWatchToggle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,19 +90,23 @@ fun StationSheet(
     val watch = LiveWatch.Station(stopId, stationName)
     val isWatched = live.isOn(watch)
     val announced by LockScreenAnnouncement.shown.collectAsStateWithLifecycle(null)
+    // the map is saying so for a moment: the mark joins the name, and the tip the menu, once it stops
+    val showsWatched = isWatched && !watch.isSameAs(announced)
     Column(modifier = modifier.fillMaxSize()) {
         // the two forms cross over the sheet's own opaque surface, switched by
         // how tall the sheet is right now rather than by the anchor it rests at
-        Crossfade(targetState = compact, animationSpec = DS.Motion.fade(), label = "station header") { compact ->
+        Crossfade(targetState = compact, animationSpec = DS.Motion.fade(), label = "station header") { form ->
             SheetHeader(
                 scrolled = scrolled,
-                compact = compact,
+                compact = form,
                 onBack = onBack,
                 onClose = onClose,
                 actions = {
                     StationMenu(
                         isFavorite = isFavorite,
                         isWatched = isWatched,
+                        // the header fading out keeps no tip
+                        showsLockScreenTip = showsWatched && form == compact,
                         needsPlus = live.needsPlus(watch),
                         onToggleFavorite = onToggleFavorite,
                         onToggleWatch = { live.toggle(watch) },
@@ -110,9 +116,8 @@ fun StationSheet(
                 StationTitle(
                     name = stationName,
                     isFavorite = isFavorite,
-                    // the map is saying so for a moment: the mark joins the name once it stops
-                    isWatched = isWatched && !watch.isSameAs(announced),
-                    compact = compact,
+                    isWatched = showsWatched,
+                    compact = form,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -194,23 +199,29 @@ private fun StationTitle(
 /** How far the name shrinks before it ellipsizes. */
 private const val MIN_TITLE_SCALE = 0.7f
 
-/** Favourite and the lock screen behind one "more" button; the lock screen wears a Busu+ tag when it [needsPlus]. */
+/**
+ * Favourite and the lock screen behind one "more" button; the lock screen wears a Busu+ tag when it [needsPlus].
+ * While [showsLockScreenTip], the tip on turning the lock screen off may point at it.
+ */
 @Composable
 private fun StationMenu(
     isFavorite: Boolean,
     isWatched: Boolean,
+    showsLockScreenTip: Boolean,
     needsPlus: Boolean,
     onToggleFavorite: () -> Unit,
     onToggleWatch: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        CircleButton(onClick = { expanded = true }, contentDescription = stringResource(R.string.sheet_more)) {
-            Icon(
-                painter = painterResource(R.drawable.ic_sheet_more),
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-            )
+        TipAnchor(AppTip.LOCK_SCREEN, active = showsLockScreenTip && !expanded) {
+            CircleButton(onClick = { expanded = true }, contentDescription = stringResource(R.string.sheet_more)) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_sheet_more),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(

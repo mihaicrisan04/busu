@@ -160,6 +160,7 @@ struct TransitMapView: UIViewRepresentable {
         private var routeSplit = 0
         private var leavingPolylines: [ColoredPolyline] = []
         private var drawingIn: [ColoredPolyline] = []
+        private var routeZoom = RouteLineZoom.street
         private var routeAnimation: FrameAnimation?
         private var currentStationRoutes: [StationRoutesOverlay] = []
         private var stationRoutesSignature: String?
@@ -174,6 +175,7 @@ struct TransitMapView: UIViewRepresentable {
         private var currentStations: [String: MKAnnotation] = [:]
         /// region span (latitudeDelta) below which the station layer appears
         private let stationZoomThreshold = 0.02
+        private weak var tipStation: StationAnnotationView?
 
         /// the stop pin drawn in the active state (route-stop or station)
         private var selectedStopId: Int?
@@ -526,9 +528,8 @@ struct TransitMapView: UIViewRepresentable {
 
         // MARK: - Overlays
 
-        /// The open line is built once and then updated in place: a bus moving
-        /// along it only moves where "traveled" (dimmed) ends and "upcoming"
-        /// (full, with arrows) starts.
+        /// The open line is built once. A bus moving along it only moves where
+        /// "traveled" (dimmed) ends and "upcoming" (full, with arrows) starts.
         func updateOverlays(
             on map: MKMapView, routeId: Int?, shapes: [RouteShape], color: Color,
             vehicle: CLLocationCoordinate2D?, followsBus: Bool
@@ -545,14 +546,8 @@ struct TransitMapView: UIViewRepresentable {
             routeSplit = split
 
             // a line that stays follows its bus
-            if splitMoved, change == .none || change.addsDirections {
-                for line in currentPolylines where line.style != .inactive {
-                    line.setBoundary(atPoint: split)
-                    restyle(line, on: map)
-                }
-                if let active {
-                    moveStartCap(to: split, in: active.coordinates, on: map)
-                }
+            if splitMoved, change == .none || change.addsDirections, let active {
+                moveSplit(to: split, in: active.coordinates, on: map)
             }
 
             switch change {
@@ -571,20 +566,17 @@ struct TransitMapView: UIViewRepresentable {
             }
         }
 
-        /// Inactive directions underneath, then the active one: traveled, upcoming, its two caps, its arrows.
+        /// Inactive directions underneath, then the active one: traveled, upcoming, its arrows.
         private func routeLines(for shapes: [RouteShape], active: RouteShape?, color: UIColor, split: Int) -> [ColoredPolyline] {
             var lines = shapes
                 .filter { !$0.isActive && !$0.coordinates.isEmpty }
                 .map { coloredLine($0.coordinates, color: color, style: .inactive) }
             if let active {
-                for style in [RouteLineStyle.traveled, .upcoming, .endCap, .startCap, .arrows] {
-                    let coordinates = switch style {
-                    case .endCap: cap(of: active.coordinates, at: active.coordinates.count - 1)
-                    case .startCap: cap(of: active.coordinates, at: ColoredPolyline.boundary(at: split, of: active.coordinates.count))
-                    default: active.coordinates
+                for style in [RouteLineStyle.traveled, .upcoming, .arrows] {
+                    let line = coloredLine(stretch(of: active.coordinates, for: style, split: split), color: color, style: style)
+                    if style == .arrows {
+                        line.setBoundary(atPoint: split)
                     }
-                    let line = coloredLine(coordinates, color: color, style: style)
-                    line.setBoundary(atPoint: split)
                     lines.append(line)
                 }
             }
@@ -715,37 +707,43 @@ struct TransitMapView: UIViewRepresentable {
             let line = ColoredPolyline(coordinates: &c, count: c.count)
             line.color = color
             line.style = style
+            line.zoom = routeZoom
             return line
         }
 
-        /// A stretch of a line at one of its points, short enough to draw as a dot.
-        private func cap(of coords: [CLLocationCoordinate2D], at index: Int) -> [CLLocationCoordinate2D] {
-            guard coords.indices.contains(index), coords.count > 1 else { return coords }
-            let point = coords[index]
-            let neighbour = coords[index + 1 < coords.count ? index + 1 : index - 1]
-            let share = 0.01
-            let inner = CLLocationCoordinate2D(
-                latitude: point.latitude + (neighbour.latitude - point.latitude) * share,
-                longitude: point.longitude + (neighbour.longitude - point.longitude) * share
-            )
-            return [point, inner]
+        /// The part of the active direction a stroke covers: up to the bus, or on from it.
+        private func stretch(of coords: [CLLocationCoordinate2D], for style: RouteLineStyle, split: Int) -> [CLLocationCoordinate2D] {
+            let boundary = ColoredPolyline.boundary(at: split, of: coords.count)
+            return switch style {
+            case .traveled: Array(coords[...boundary])
+            case .upcoming: Array(coords[boundary...])
+            case .inactive, .arrows: coords
+            }
         }
 
-        /// The cap at the bus is its own short line, so it is swapped when the bus moves on.
-        private func moveStartCap(to split: Int, in coords: [CLLocationCoordinate2D], on map: MKMapView) {
-            guard let index = currentPolylines.firstIndex(where: { $0.style == .startCap }) else { return }
-            let old = currentPolylines[index]
-            let new = coloredLine(cap(of: coords, at: ColoredPolyline.boundary(at: split, of: coords.count)), color: old.color, style: .startCap)
-            currentPolylines[index] = new
-            DispatchQueue.main.async { [self] in
-                guard map.overlays.contains(where: { $0 === old }) else { return }
-                new.opacity = old.opacity
-                new.fade = old.fade
-                if let drawing = drawingIn.firstIndex(of: old) {
-                    drawingIn[drawing] = new
+        /// The two strokes that meet at the bus are swapped for ones cut at its new
+        /// place, so each keeps its own round end. The arrows only start later.
+        private func moveSplit(to split: Int, in coords: [CLLocationCoordinate2D], on map: MKMapView) {
+            for (index, old) in currentPolylines.enumerated() {
+                switch old.style {
+                case .inactive:
+                    break
+                case .arrows:
+                    old.setBoundary(atPoint: split)
+                    restyle(old, on: map)
+                case .upcoming, .traveled:
+                    let new = coloredLine(stretch(of: coords, for: old.style, split: split), color: old.color, style: old.style)
+                    currentPolylines[index] = new
+                    DispatchQueue.main.async { [self] in
+                        guard map.overlays.contains(where: { $0 === old }) else { return }
+                        new.continue(old)
+                        if let drawing = drawingIn.firstIndex(of: old) {
+                            drawingIn[drawing] = new
+                        }
+                        map.insertOverlay(new, above: old)
+                        map.removeOverlay(old)
+                    }
                 }
-                map.insertOverlay(new, above: old)
-                map.removeOverlay(old)
             }
         }
 
@@ -797,6 +795,29 @@ struct TransitMapView: UIViewRepresentable {
         /// by item so a pan/zoom only touches the markers that actually changed.
         private func refreshStations(on map: MKMapView) {
             applyStations(stationsAllowed ? stationItems(on: map) : [], on: map)
+            // once the markers that came in have their views and have settled
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.stationMotion + 0.1) { [weak self, weak map] in
+                guard let self, let map else { return }
+                placeStationsTip(on: map)
+            }
+        }
+
+        /// The tip that stations open rides on the station nearest the middle
+        /// of the map, with room around it for the bubble.
+        private func placeStationsTip(on map: MKMapView) {
+            guard stationsAllowed, selectedStopId == nil, tipStation?.hasTip != true, AppTips.mayShowBubble, StationsTip().shouldDisplay else { return }
+            let room = map.bounds
+                .inset(by: map.safeAreaInsets)
+                .inset(by: UIEdgeInsets(top: 130, left: 150, bottom: 40, right: 150))
+            let middle = CGPoint(x: room.midX, y: room.midY)
+            let nearest = currentStations.values
+                .compactMap { $0 as? StationAnnotation }
+                .map { (station: $0, point: map.convert($0.coordinate, toPointTo: map)) }
+                .filter { room.contains($0.point) }
+                .min { hypot($0.point.x - middle.x, $0.point.y - middle.y) < hypot($1.point.x - middle.x, $1.point.y - middle.y) }
+            guard let nearest, let view = map.view(for: nearest.station) as? StationAnnotationView else { return }
+            view.addTip()
+            tipStation = view
         }
 
         /// Zoomed in past the threshold: the stations in the (padded) visible
@@ -1032,7 +1053,6 @@ struct TransitMapView: UIViewRepresentable {
                     return arrows
                 }
                 let renderer = MKPolylineRenderer(polyline: polyline)
-                renderer.lineWidth = polyline.style.lineWidth
                 renderer.lineCap = .round
                 renderer.lineJoin = .round
                 polyline.apply(to: renderer)
@@ -1065,11 +1085,25 @@ struct TransitMapView: UIViewRepresentable {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work)
         }
 
-        #if DEBUG
-            func mapViewDidChangeVisibleRegion(_ map: MKMapView) {
+        func mapViewDidChangeVisibleRegion(_ map: MKMapView) {
+            #if DEBUG
                 MapScaleProbe.shared.track(map)
+            #endif
+            zoomRoute(on: map)
+        }
+
+        /// The open line, its arrows and their spacing step down together as the map zooms out.
+        private func zoomRoute(on map: MKMapView) {
+            guard map.bounds.width > 0 else { return }
+            let metersPerPoint = MKMetersPerMapPointAtLatitude(map.centerCoordinate.latitude) * map.visibleMapRect.width / map.bounds.width
+            let zoom = routeZoom.moved(to: metersPerPoint)
+            guard zoom != routeZoom else { return }
+            routeZoom = zoom
+            for line in currentPolylines + leavingPolylines {
+                line.zoom = zoom
+                restyle(line, on: map)
             }
-        #endif
+        }
     }
 }
 
@@ -1116,7 +1150,7 @@ class StopAnnotationView: MKAnnotationView {
     private let icon = UIImageView()
     private let size: CGFloat = 18
     private let cornerRadius: CGFloat = 5
-    private var isSelectedState = false
+    private(set) var isSelectedState = false
     private var color: UIColor = .secondaryLabel
     /// The pin's colour while it's the open one; nil keeps its own.
     var activeColor: UIColor? {
@@ -1222,6 +1256,67 @@ class StationAnnotationView: StopAnnotationView {
         .brandAccent
     }
 
+    private var tip: UIHostingController<AnchoredTipBubble<StationsTip>>?
+    private var isTipShown = false
+
+    var hasTip: Bool {
+        tip != nil
+    }
+
+    /// The one-time tip that stations open, on this one as the example.
+    func addTip() {
+        guard tip == nil else { return }
+        let bubble = AnchoredTipBubble(tip: StationsTip()) { [weak self] isShown in
+            guard let self else { return }
+            let wentDown = isTipShown && !isShown
+            isTipShown = isShown
+            if wentDown {
+                // after the bubble has faded
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.removeTip() }
+            }
+        }
+        let host = UIHostingController(rootView: bubble)
+        host.sizingOptions = .intrinsicContentSize
+        host.safeAreaRegions = []
+        host.view.backgroundColor = .clear
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.centerXAnchor.constraint(equalTo: centerXAnchor),
+            host.view.bottomAnchor.constraint(equalTo: topAnchor, constant: -2)
+        ])
+        tip = host
+        zPriority = .max
+    }
+
+    override func setActive(_ selected: Bool, animated: Bool = true) {
+        super.setActive(selected, animated: animated)
+        if hasTip {
+            zPriority = .max
+        }
+    }
+
+    /// The tip hangs outside the marker's bounds and still takes its tap.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        if isTipShown, let tip = tip?.view, tip.frame.contains(point) {
+            return true
+        }
+        return super.point(inside: point, with: event)
+    }
+
+    private func removeTip() {
+        guard let tip, !isTipShown else { return }
+        tip.view.removeFromSuperview()
+        self.tip = nil
+        zPriority = isSelectedState ? .max : .defaultUnselected
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        isTipShown = false
+        removeTip()
+    }
+
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError()
@@ -1297,6 +1392,34 @@ class StationClusterAnnotationView: MKAnnotationView, PoppingMarker {
     }
 }
 
+/// How old the selected bus's position is, counting up on its own clock until
+/// the next update resets it.
+struct PositionAgeBadge: View {
+    /// One size whatever it reads, so it stays put as it counts.
+    static let size = CGSize(width: 30, height: 17)
+    /// How much of the badge lies over the marker's top right corner.
+    static let overlap = CGSize(width: 12, height: 8)
+
+    let fixedAt: Date
+    let color: Color
+
+    var body: some View {
+        TimelineView(.periodic(from: fixedAt, by: 1)) { context in
+            let seconds = PositionAge.seconds(since: fixedAt, now: context.date)
+            Text(verbatim: PositionAge.text(seconds: seconds))
+                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+                .contentTransition(.numericText(value: Double(seconds)))
+                .animation(.default, value: seconds)
+                .foregroundStyle(color)
+                .frame(width: Self.size.width, height: Self.size.height)
+                .background(Color(DotStyle.background), in: Capsule())
+                .overlay(Capsule().strokeBorder(.black.opacity(0.14), lineWidth: 0.5))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 class VehicleAnnotationView: MKAnnotationView {
     static let id = "Vehicle"
 
@@ -1311,6 +1434,12 @@ class VehicleAnnotationView: MKAnnotationView {
     private var isSelectedState = false
     /// What the chip is drawn for: a bus that only moved keeps it.
     private var look: Look?
+    /// When the bus's position was measured, as the feed sends it; the selected marker counts up from it.
+    private var timestamp: String?
+    private var ageBadge: UIHostingController<PositionAgeBadge>?
+    private var ageTip: UIHostingController<AnchoredTipBubble<PositionAgeTip>>?
+    private var isAgeTipShown = false
+    private static let selectedScale: CGFloat = 1.2
 
     private struct Look: Equatable {
         let routeType: Int
@@ -1369,7 +1498,14 @@ class VehicleAnnotationView: MKAnnotationView {
             offDirection: offDirection, tone: BrandTheme.shared.tone,
             isDark: traitCollection.userInterfaceStyle == .dark
         )
-        guard look != self.look else { return }
+        let moved = vehicle.timestamp != timestamp
+        timestamp = vehicle.timestamp
+        guard look != self.look else {
+            if moved {
+                updateAgeBadge()
+            }
+            return
+        }
         let drawn = self.look
         self.look = look
         label.text = vehicle.routeShortName
@@ -1381,6 +1517,88 @@ class VehicleAnnotationView: MKAnnotationView {
             layoutChip()
         }
         applyColors()
+        updateAgeBadge()
+    }
+
+    /// The age badge sits on the selected marker's top right and keeps its own
+    /// clock, so its ticking never reaches the map's state.
+    private func updateAgeBadge() {
+        // only the selected bus has its timestamp parsed
+        guard isSelectedState, let look, let fixedAt = timestamp.flatMap(Date.fromISO8601) else {
+            ageBadge?.view.removeFromSuperview()
+            ageBadge = nil
+            ageTip?.view.removeFromSuperview()
+            ageTip = nil
+            isAgeTipShown = false
+            return
+        }
+        let badge = PositionAgeBadge(fixedAt: fixedAt, color: Color(UIColor.forLine(routeType: look.routeType, shortName: look.shortName)))
+        if let ageBadge {
+            ageBadge.rootView = badge
+            return
+        }
+        let host = UIHostingController(rootView: badge)
+        host.sizingOptions = .intrinsicContentSize
+        // unparented, the host would otherwise shift its content under the status bar
+        host.safeAreaRegions = []
+        host.view.backgroundColor = .clear
+        host.view.isUserInteractionEnabled = false
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.leadingAnchor.constraint(equalTo: chip.trailingAnchor, constant: -PositionAgeBadge.overlap.width),
+            host.view.bottomAnchor.constraint(equalTo: chip.topAnchor, constant: PositionAgeBadge.overlap.height)
+        ])
+        ageBadge = host
+        addAgeTip()
+    }
+
+    /// The one-time tip on what the badge counts rides on the marker, so it
+    /// follows the bus as it glides. Under it: a selected bus sits near the
+    /// top of the map, with no room above for the bubble.
+    private func addAgeTip() {
+        if case .invalidated = PositionAgeTip().status {
+            return
+        }
+        let bubble = AnchoredTipBubble(tip: PositionAgeTip(), tail: .top, scale: 1 / Self.selectedScale) { [weak self] in
+            self?.isAgeTipShown = $0
+        }
+        let host = UIHostingController(rootView: bubble)
+        host.sizingOptions = .intrinsicContentSize
+        host.safeAreaRegions = []
+        host.view.backgroundColor = .clear
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.centerXAnchor.constraint(equalTo: centerXAnchor),
+            host.view.topAnchor.constraint(equalTo: bottomAnchor, constant: 2)
+        ])
+        ageTip = host
+    }
+
+    /// The tip hangs outside the marker's bounds and still takes its tap.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        if isAgeTipShown, let tip = ageTip?.view, tip.frame.contains(point) {
+            return true
+        }
+        return super.point(inside: point, with: event)
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        isSelectedState = false
+        transform = .identity
+        timestamp = nil
+        look = nil
+        updateAgeBadge()
+    }
+
+    override var accessibilityValue: String? {
+        get {
+            guard isSelectedState, let fixedAt = timestamp.flatMap(Date.fromISO8601) else { return nil }
+            return String(localized: "Position from \(PositionAge.spoken(seconds: PositionAge.seconds(since: fixedAt, now: .now))) ago")
+        }
+        set { super.accessibilityValue = newValue }
     }
 
     /// Resize/reshape the chip for the current style (via bounds, not frame — the
@@ -1457,9 +1675,12 @@ class VehicleAnnotationView: MKAnnotationView {
         zPriority = selected ? .max : .defaultUnselected
         guard selected != isSelectedState else { return }
         isSelectedState = selected
+        updateAgeBadge()
+        ageBadge?.view.alpha = 0
         let apply = {
             self.applyColors()
-            self.transform = selected ? CGAffineTransform(scaleX: 1.2, y: 1.2) : .identity
+            self.transform = selected ? CGAffineTransform(scaleX: Self.selectedScale, y: Self.selectedScale) : .identity
+            self.ageBadge?.view.alpha = 1
         }
         if animated {
             UIView.animate(withDuration: 0.2, animations: apply)
@@ -1677,16 +1898,13 @@ enum RouteLineStyle {
     case upcoming // ahead of the bus: full
     case traveled // behind the bus: a touch dimmer
     case inactive // opposite direction: thinner, dimmer
-    // MapKit leaves a trimmed stroke's ends square: these round the upcoming part's
-    case endCap // far end
-    case startCap // end at the bus
     case arrows // the upcoming part's direction arrows
 
-    var lineWidth: CGFloat {
+    func lineWidth(at zoom: RouteLineZoom) -> CGFloat {
         switch self {
-        case .upcoming, .endCap, .startCap: 18
-        case .traveled: 7.5
-        case .inactive: 4
+        case .upcoming: zoom.upcomingWidth
+        case .traveled: zoom.traveledWidth
+        case .inactive: zoom.inactiveWidth
         case .arrows: 0
         }
     }
@@ -1697,16 +1915,19 @@ class StationRoutesOverlay: MKMultiPolyline {
     var color: UIColor = .systemPurple
 }
 
-/// One stroke of the open line. The active direction's strokes all span its
-/// whole shape and share `boundary`, so a bus moving along it changes no geometry.
+/// One stroke of the open line. Traveled and upcoming each cover their side of
+/// the bus, cut there, because MapKit leaves a trimmed stroke's end square and
+/// trims by length, which lands off the bus when zoomed out. The arrows span
+/// the whole shape and start at `boundaryPoint`.
 class ColoredPolyline: MKPolyline {
     var color: UIColor = .systemBlue
     var style: RouteLineStyle = .upcoming
-    /// The point the bus is at: traveled ends here, upcoming and its arrows start here.
+    /// The point the bus is at, where the arrows start.
     private(set) var boundaryPoint = 0
-    /// How far the line is drawn each side of the bus, as a share of its length.
+    /// How far the stroke is drawn from the bus, as a share of its length.
     private(set) var reach: CGFloat = 1
     var opacity: CGFloat = 1
+    var zoom = RouteLineZoom.street
     /// A line leaving the map fades from whatever it had drawn.
     var fade: CGFloat = 1
     private(set) lazy var length: Double = {
@@ -1724,44 +1945,50 @@ class ColoredPolyline: MKPolyline {
     }
 
     /// The strokes grow out from the bus across the visible map while the
-    /// other direction fades in, then the arrows fade in.
+    /// other direction fades in. The arrows fade in as the strokes fill the
+    /// screen: half way for a line growing both ways from its bus, at the end
+    /// for one growing from its first stop.
     func setDrawIn(_ progress: CGFloat, across visibleSpan: Double) {
-        let arrowsShare = 0.25
-        let grown = min(1, progress / (1 - arrowsShare))
+        let growing = 0.75, arrowsFade = 0.15
+        let grown = min(1, progress / growing)
+        let arrowsStart = (boundaryPoint > 0 ? 0.5 : 1) * growing
         switch style {
         case .upcoming, .traveled: reach = grown < 1 ? grown * visibleSpan / max(length, 1) : 1
         case .inactive: opacity = grown
-        case .startCap: opacity = progress > 0 ? 1 : 0
-        case .endCap, .arrows: opacity = max(0, progress - (1 - arrowsShare)) / arrowsShare
+        case .arrows: opacity = min(1, max(0, progress - arrowsStart) / arrowsFade)
         }
+    }
+
+    /// A stroke replacing `old` when the bus moves picks up where it was.
+    func `continue`(_ old: ColoredPolyline) {
+        reach = old.reach
+        opacity = old.opacity
+        fade = old.fade
     }
 
     func apply(to renderer: MKOverlayRenderer) {
         let line = renderer as? MKPolylineRenderer
-        let boundary = location(atPointIndex: boundaryPoint)
+        line?.lineWidth = style.lineWidth(at: zoom)
         switch style {
         case .upcoming:
             line?.strokeColor = color
-            line?.strokeStart = boundary
-            line?.strokeEnd = min(1, boundary + reach)
+            line?.strokeEnd = min(1, reach)
             // a stroke of no length would still draw its round cap
             renderer.alpha = reach > 0 ? opacity * fade : 0
         case .traveled:
             line?.strokeColor = color.withAlphaComponent(0.8)
-            line?.strokeStart = max(0, boundary - reach)
-            line?.strokeEnd = boundary
-            renderer.alpha = boundaryPoint > 0 && reach > 0 ? opacity * fade : 0
+            line?.strokeStart = max(0, 1 - reach)
+            // a bus at the line's start has nothing behind it
+            renderer.alpha = pointCount > 1 && reach > 0 ? opacity * fade : 0
         case .inactive:
             line?.strokeColor = color.withAlphaComponent(0.4)
             renderer.alpha = opacity * fade
-        case .endCap, .startCap:
-            line?.strokeColor = color
-            renderer.alpha = opacity * fade
         case .arrows:
             renderer.alpha = opacity * fade
-            // drawn into tiles, so only a moved start has them drawn again
-            guard let arrows = renderer as? RouteArrowsRenderer, arrows.startPoint != boundaryPoint else { return }
-            arrows.startPoint = boundaryPoint
+            // drawn into tiles, so only a changed look has them drawn again
+            let look = RouteArrowsRenderer.Look(startPoint: boundaryPoint, zoom: zoom)
+            guard let arrows = renderer as? RouteArrowsRenderer, arrows.look != look else { return }
+            arrows.look = look
             arrows.setNeedsDisplay()
         }
     }
@@ -1808,19 +2035,25 @@ final class FrameAnimation: NSObject {
     }
 }
 
-/// Filled white arrowheads stamped along the upcoming part of the line, each
-/// pointing in the travel direction. Sized and spaced in screen points ÷
-/// zoomScale so they stay constant as you zoom, and spaced from the line's
-/// start so they stay put as the bus moves.
+/// White chevrons stamped along the upcoming part of the line, each pointing in the
+/// travel direction. Sized and spaced in screen points ÷ zoomScale so they stay
+/// constant as you zoom, and spaced from the line's start so they stay put as
+/// the bus moves.
 final class RouteArrowsRenderer: MKOverlayRenderer {
-    /// Set once in `init`; only `startPoint` changes while MapKit draws.
-    private var points: [CGPoint] = []
-    private let start = OSAllocatedUnfairLock(initialState: 0)
+    struct Look: Equatable {
+        /// The line's point the arrows begin at.
+        var startPoint = 0
+        var zoom = RouteLineZoom.street
+    }
 
-    /// The line's point the arrows begin at. MapKit draws tiles off the main thread.
-    var startPoint: Int {
-        get { start.withLock { $0 } }
-        set { start.withLock { $0 = newValue } }
+    /// Set once in `init`; only `look` changes while MapKit draws.
+    private var points: [CGPoint] = []
+    private let state = OSAllocatedUnfairLock(initialState: Look())
+
+    /// MapKit draws tiles off the main thread.
+    var look: Look {
+        get { state.withLock { $0 } }
+        set { state.withLock { $0 = newValue } }
     }
 
     init(polyline: MKPolyline) {
@@ -1831,12 +2064,14 @@ final class RouteArrowsRenderer: MKOverlayRenderer {
 
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
         guard points.count > 1 else { return }
-        let spacing = 62 / zoomScale
-        let length = 11 / zoomScale
-        let halfWidth = 5.5 / zoomScale
-        let tile = rect(for: mapRect).insetBy(dx: -length, dy: -length)
-        let startPoint = startPoint
-        context.setFillColor(UIColor.white.withAlphaComponent(0.9).cgColor)
+        let look = look
+        let spacing = look.zoom.arrowSpacing / zoomScale
+        let size = look.zoom.arrowSize / zoomScale
+        let tile = rect(for: mapRect).insetBy(dx: -size, dy: -size)
+        context.setStrokeColor(UIColor.white.cgColor)
+        context.setLineWidth(look.zoom.arrowStroke / zoomScale)
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
 
         var sinceLast = spacing * 0.5
         for i in 1 ..< points.count {
@@ -1850,28 +2085,28 @@ final class RouteArrowsRenderer: MKOverlayRenderer {
                 traveled += spacing - sinceLast
                 sinceLast = 0
                 let center = CGPoint(x: a.x + ux * traveled, y: a.y + uy * traveled)
-                if i > startPoint, tile.contains(center) {
-                    fillArrow(at: center, ux: ux, uy: uy, length: length, halfWidth: halfWidth, in: context)
+                if i > look.startPoint, tile.contains(center) {
+                    strokeChevron(at: center, ux: ux, uy: uy, size: size, in: context)
                 }
             }
             sinceLast += segment - traveled
         }
     }
 
-    private func fillArrow(at c: CGPoint, ux: CGFloat, uy: CGFloat, length: CGFloat, halfWidth: CGFloat, in context: CGContext) {
+    /// A ">" as tall as `size`, its arms at 45°.
+    private func strokeChevron(at c: CGPoint, ux: CGFloat, uy: CGFloat, size: CGFloat, in context: CGContext) {
         let px = -uy, py = ux // perpendicular to the heading
-        let tip = CGPoint(x: c.x + ux * length * 0.6, y: c.y + uy * length * 0.6)
-        let backX = c.x - ux * length * 0.4, backY = c.y - uy * length * 0.4
-        context.move(to: CGPoint(x: backX + px * halfWidth, y: backY + py * halfWidth))
-        context.addLine(to: tip)
-        context.addLine(to: CGPoint(x: backX - px * halfWidth, y: backY - py * halfWidth))
-        context.closePath()
-        context.fillPath()
+        let half = size / 2
+        let backX = c.x - ux * half / 2, backY = c.y - uy * half / 2
+        context.move(to: CGPoint(x: backX + px * half, y: backY + py * half))
+        context.addLine(to: CGPoint(x: c.x + ux * half / 2, y: c.y + uy * half / 2))
+        context.addLine(to: CGPoint(x: backX - px * half, y: backY - py * half))
+        context.strokePath()
     }
 }
 
 /// Shared dot styling: theme-aware backgrounds + Apple's rounded label font.
-private enum DotStyle {
+enum DotStyle {
     /// white in light mode, Apple-Maps-style dark gray in dark mode
     static let background = UIColor { traits in
         traits.userInterfaceStyle == .dark ? UIColor(white: 0.20, alpha: 1) : .white

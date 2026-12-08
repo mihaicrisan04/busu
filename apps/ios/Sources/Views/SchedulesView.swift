@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 
 /// Schedules tab — a Transit-style list of every line with its next scheduled
 /// departure per direction (swipe a row to flip direction). Favourites sit in
@@ -84,6 +85,12 @@ struct SchedulesView: View {
     @ViewBuilder
     private var favoritesHead: some View {
         ScheduleSectionHeader(title: "Favorites")
+        // widgets are part of Busu+
+        if PlusStore.shared.access.isEntitled {
+            InlineTip(tip: WidgetTip())
+                .padding(.horizontal)
+                .padding(.bottom, DS.Space.s)
+        }
         stationRows
         if favorites.listed.isEmpty, listedStations.isEmpty {
             StatusView.noFavorites

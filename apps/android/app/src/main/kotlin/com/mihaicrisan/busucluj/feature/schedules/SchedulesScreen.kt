@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mihaicrisan.busucluj.BuildConfig
@@ -64,6 +65,9 @@ import com.mihaicrisan.busucluj.design.SkeletonRow
 import com.mihaicrisan.busucluj.design.listSectionHeader
 import com.mihaicrisan.busucluj.design.topFade
 import com.mihaicrisan.busucluj.feature.status.NoFavoritesStatus
+import com.mihaicrisan.busucluj.feature.tips.AppTip
+import com.mihaicrisan.busucluj.feature.tips.InlineTip
+import com.mihaicrisan.busucluj.appGraph
 import com.mihaicrisan.busucluj.feature.status.OfflineStatus
 import com.mihaicrisan.busucluj.station.FollowStations
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -258,6 +262,15 @@ private fun LazyListScope.favoritesSection(
     lines: LazyListScope.() -> Unit,
 ) {
     listSectionHeader("favorites", R.string.schedules_favorites, SectionHeaderPadding)
+    item(key = "widget-tip") {
+        // widgets are part of Busu+
+        val access by LocalContext.current.appGraph.plus.access.collectAsStateWithLifecycle()
+        InlineTip(
+            AppTip.WIDGET,
+            active = access.isEntitled,
+            padding = PaddingValues(start = DS.Space.l, end = DS.Space.l, bottom = DS.Space.s),
+        )
+    }
     items(stations, key = { "station-${it.stopId}" }) { station ->
         val buses by stationLines(station.stopId).collectAsStateWithLifecycle()
         Column(Modifier.animateItem()) {

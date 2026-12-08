@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tip_close">Închide sfatul</string>
+
+    <string name="tip_position_age_title">Cât de veche e poziția</string>
+    <string name="tip_position_age_message">Atât a trecut de când GPS‑ul autobuzului i‑a raportat poziția. O mică întârziere e normală. Așa știi cât s‑a mai putut mișca de atunci.</string>
+
+    <string name="tip_direction_title">Vezi și sensul opus</string>
+    <string name="tip_direction_message">Schimbă direcția ca să‑i vezi traseul și stațiile.</string>
+
+    <string name="tip_favorite_title">Adaugă la favorite pentru acces mai rapid.</string>
+
+    <string name="tip_stations_title">Și stațiile se deschid</string>
+    <string name="tip_stations_message">Apasă o stație pe hartă ca să vezi ce bus vine.</string>
+
+    <string name="tip_widget_title">Stația ta încape într‑un widget</string>
+    <string name="tip_widget_message">Adaugă un widget Busu pe ecranul principal și vezi sosirile fără să deschizi aplicația.</string>
+
+    <string name="tip_lock_screen_title">Stația e pe ecranul de blocare</string>
+    <string name="tip_lock_screen_message">Sosirile rămân acolo cât mergi spre ea. Oprește urmărirea din acest meniu.</string>
+</resources>

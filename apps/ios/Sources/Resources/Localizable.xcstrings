@@ -484,6 +484,17 @@
         }
       }
     },
+    "Position from %@ ago" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poziție de acum %@"
+          }
+        }
+      }
+    },
     "Public transport in Cluj is free on Fridays." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2622,6 +2633,83 @@
         }
       }
     },
+    "How old this position is" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cât de veche e poziția"
+          }
+        }
+      }
+    },
+    "Stations open too" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Și stațiile se deschid"
+          }
+        }
+      }
+    },
+    "Tap a station on the map to see which bus arrives next." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apasă o stație pe hartă ca să vezi ce bus vine."
+          }
+        }
+      }
+    },
+    "Your station fits in a widget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stația ta încape într‑un widget"
+          }
+        }
+      }
+    },
+    "Add a Busu widget to your Home Screen and see arrivals without opening the app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adaugă un widget Busu pe ecranul principal și vezi sosirile fără să deschizi aplicația."
+          }
+        }
+      }
+    },
+    "This station is on your Lock Screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stația e pe ecranul de blocare"
+          }
+        }
+      }
+    },
+    "Its arrivals stay there while you walk to it. Turn it off from this menu." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sosirile rămân acolo cât mergi spre ea. O oprești din acest meniu."
+          }
+        }
+      }
+    },
     "On your Lock Screen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4172,6 +4260,48 @@
     "Where the app gate reads status.json. Empty reads the live one." : {
       "extractionState" : "manual",
       "shouldTranslate" : false
+    },
+    "The time since the bus’s GPS last reported where it is. A short delay is normal. So you know how far it may have moved since." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atât a trecut de când GPS‑ul autobuzului i‑a raportat poziția. O mică întârziere e normală. Așa știi cât s‑a mai putut mișca de atunci."
+          }
+        }
+      }
+    },
+    "Add to favorites for quicker access." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adaugă la favorite pentru acces mai rapid."
+          }
+        }
+      }
+    },
+    "See the way back" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vezi și sensul opus"
+          }
+        }
+      }
+    },
+    "Swap direction to see its route and stops." : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schimbă direcția ca să‑i vezi traseul și stațiile."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

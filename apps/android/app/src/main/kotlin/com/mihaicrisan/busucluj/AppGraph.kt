@@ -10,6 +10,7 @@ import com.mihaicrisan.busucluj.data.local.SyncManager
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStationsStore
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.devtools.PlusDebug
+import com.mihaicrisan.busucluj.feature.tips.TipStore
 import com.mihaicrisan.busucluj.plus.AppIconStore
 import com.mihaicrisan.busucluj.plus.PlusPaywallPresenter
 import com.mihaicrisan.busucluj.plus.PlusStore
@@ -20,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
@@ -63,6 +65,12 @@ class AppGraph(context: Context) {
         // widgets lock when the gift ends and unlock on a purchase
         scope.launch {
             plus.entitled.drop(1).collect { BusuWidgets.updateAll(context) }
+        }
+        scope.launch {
+            TipStore.riderAlreadyHas(
+                favoriteLines = database.favoriteRouteDao().observeAll().first().isNotEmpty(),
+                favoriteStations = favoriteStations.stations.first().isNotEmpty(),
+            )
         }
     }
 }

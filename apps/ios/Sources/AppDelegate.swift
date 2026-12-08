@@ -32,7 +32,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        await MainActor.run { WhatsNewStore.shared.isDeferredThisLaunch = true }
+        await MainActor.run {
+            WhatsNewStore.shared.isDeferredThisLaunch = true
+            AppTips.isQuietSession = true
+        }
         if response.notification.request.identifier.hasPrefix(NotificationService.idPrefix) {
             Telemetry.track(.fridayReminderOpened)
         }
