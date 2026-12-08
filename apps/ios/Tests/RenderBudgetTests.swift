@@ -92,6 +92,21 @@ struct RenderBudgetTests {
 
     // MARK: - A line open in the sheet
 
+    @Test func anotherBusOfTheOpenLineKeepsItsRouteDrawn() async throws {
+        let stage = try await Stage()
+        defer { stage.close() }
+        stage.mount(stage.mapScreen)
+        await stage.settle(for: .seconds(2))
+        stage.mapVM.selectVehicle(stage.fleet[0])
+        await stage.lineLoaded()
+        let drawn = stage.mapVM.shownShapes.map(\.coordinates.count)
+        #expect(drawn.contains { $0 > 0 })
+
+        // the same line's next bus: the line reloads for it
+        stage.mapVM.selectVehicle(stage.fleet[60])
+        #expect(stage.mapVM.shownShapes.map(\.coordinates.count) == drawn)
+    }
+
     @Test func anOpenLineSitsStillThroughTicksAndPans() async throws {
         let stage = try await Stage()
         defer { stage.close() }

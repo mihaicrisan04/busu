@@ -1,10 +1,13 @@
 import CoreLocation
 import MapKit
+import os
 import SwiftUI
 
 struct TransitMapView: UIViewRepresentable {
     let vehicles: [Vehicle]
     let selectedVehicleId: String?
+    /// The open line: tells a new line from the same one after a bus moved along it.
+    let routeLineId: Int?
     let routeShapes: [RouteShape]
     /// The open station's lines, faint and thin under everything else.
     let stationRoutes: [StationRoute]
@@ -101,7 +104,10 @@ struct TransitMapView: UIViewRepresentable {
             tone: tone
         )
         let vehicleLocation = vehicles.first { $0.id == selectedVehicleId }?.coordinate
-        context.coordinator.updateOverlays(on: map, shapes: routeShapes, color: selectionColor ?? .blue, vehicle: vehicleLocation)
+        context.coordinator.updateOverlays(
+            on: map, routeId: routeLineId, shapes: routeShapes, color: selectionColor ?? .blue,
+            vehicle: vehicleLocation, followsBus: selectedVehicleId != nil
+        )
         context.coordinator.updateStationRoutes(on: map, routes: stationRoutes, tone: tone)
         context.coordinator.updateStops(on: map, stops: routeStops, color: selectionColor ?? .blue)
         // stations are secondary context — only with no active route selection
@@ -148,12 +154,17 @@ struct TransitMapView: UIViewRepresentable {
         private var pendingRecompute: DispatchWorkItem?
         private var cameraIdleWork: DispatchWorkItem?
 
-        private var currentPolylines: [MKPolyline] = []
+        private var currentPolylines: [ColoredPolyline] = []
+        private var routeLine: RouteLineSnapshot?
+        /// The active shape's point nearest the tapped bus; 0 without one.
+        private var routeSplit = 0
+        private var leavingPolylines: [ColoredPolyline] = []
+        private var drawingIn: [ColoredPolyline] = []
+        private var routeAnimation: FrameAnimation?
         private var currentStationRoutes: [StationRoutesOverlay] = []
         private var stationRoutesSignature: String?
         private var currentStops: [StopAnnotation] = []
         private var stopColor: UIColor = .systemBlue
-        private var overlaySignature: String?
 
         // global station layer — shown zoomed in with no selection, keyed by stopId
         private var latestStations: [PlainStop] = []
@@ -307,9 +318,12 @@ struct TransitMapView: UIViewRepresentable {
             }
         }
 
-        /// Repaint the selected route's stops and have its lines rebuilt in the new tone.
+        /// Repaint the selected route's lines and stops in the new tone.
         private func recolorRoute(on map: MKMapView, color: UIColor) {
-            overlaySignature = nil
+            for line in currentPolylines + leavingPolylines {
+                line.color = color
+                restyle(line, on: map)
+            }
             stopColor = color
             for stop in currentStops {
                 (map.view(for: stop) as? StopAnnotationView)?.configure(color: color)
@@ -512,46 +526,161 @@ struct TransitMapView: UIViewRepresentable {
 
         // MARK: - Overlays
 
-        func updateOverlays(on map: MKMapView, shapes: [RouteShape], color: Color, vehicle: CLLocationCoordinate2D?) {
-            // Split the active line at the bus's nearest point: behind it is
-            // "traveled" (dimmed, plain), ahead is "upcoming" (full + arrows).
+        /// The open line is built once and then updated in place: a bus moving
+        /// along it only moves where "traveled" (dimmed) ends and "upcoming"
+        /// (full, with arrows) starts.
+        func updateOverlays(
+            on map: MKMapView, routeId: Int?, shapes: [RouteShape], color: Color,
+            vehicle: CLLocationCoordinate2D?, followsBus: Bool
+        ) {
+            let line = RouteLineSnapshot(routeId: routeId, shapes: shapes)
+            let change = RouteLineChange.between(routeLine, line)
+            routeLine = line
+
             let active = shapes.first { $0.isActive && !$0.coordinates.isEmpty }
-            let split = vehicle.flatMap { v in active.map { nearestIndex(in: $0.coordinates, to: v) } }
+            let nearest = vehicle.flatMap { v in active.map { nearestIndex(in: $0.coordinates, to: v) } }
+            // a followed bus missing from one update keeps its place on the line
+            let split = nearest ?? (change == .none && followsBus ? routeSplit : 0)
+            let splitMoved = split != routeSplit
+            routeSplit = split
 
-            // rebuild only when the route or the split point actually changes
-            let signature = Self.overlaySignature(for: shapes) + "|\(split ?? -1)"
-            guard signature != overlaySignature else { return }
-            overlaySignature = signature
-
-            // Build the polylines now (pure data), but defer the map mutation to its
-            // own runloop turn — mutating overlays synchronously here can land while
-            // MapKit is mid-enumeration (vehicle animation) and crash with "mutated
-            // while being enumerated".
-            var lines: [ColoredPolyline] = []
-            if !shapes.isEmpty {
-                let base = UIColor(color)
-                // inactive direction(s) first, underneath
-                for shape in shapes where !shape.isActive && !shape.coordinates.isEmpty {
-                    lines.append(coloredLine(shape.coordinates, color: base, style: .inactive))
+            // a line that stays follows its bus
+            if splitMoved, change == .none || change.addsDirections {
+                for line in currentPolylines where line.style != .inactive {
+                    line.setBoundary(atPoint: split)
+                    restyle(line, on: map)
                 }
                 if let active {
-                    if let split, split > 0, split < active.coordinates.count - 1 {
-                        lines.append(coloredLine(Array(active.coordinates[0 ... split]), color: base, style: .traveled))
-                        lines.append(coloredLine(Array(active.coordinates[split...]), color: base, style: .upcoming))
-                    } else {
-                        lines.append(coloredLine(active.coordinates, color: base, style: .upcoming))
-                    }
+                    moveStartCap(to: split, in: active.coordinates, on: map)
                 }
             }
 
+            switch change {
+            case .none:
+                break
+            case .remove:
+                swapRoute(on: map, for: [], motion: .fadeOut)
+            case .add, .replace:
+                swapRoute(on: map, for: routeLines(for: shapes, active: active, color: UIColor(color), split: split), motion: .drawIn)
+            case .switchDirection:
+                swapRoute(on: map, for: routeLines(for: shapes, active: active, color: UIColor(color), split: split), motion: .none)
+            case let .addDirections(added):
+                let arrived = shapes.filter { added.contains($0.directionId) }
+                let lines = routeLines(for: arrived, active: arrived.first { $0.directionId == active?.directionId }, color: UIColor(color), split: split)
+                addToRoute(lines, on: map)
+            }
+        }
+
+        /// Inactive directions underneath, then the active one: traveled, upcoming, its two caps, its arrows.
+        private func routeLines(for shapes: [RouteShape], active: RouteShape?, color: UIColor, split: Int) -> [ColoredPolyline] {
+            var lines = shapes
+                .filter { !$0.isActive && !$0.coordinates.isEmpty }
+                .map { coloredLine($0.coordinates, color: color, style: .inactive) }
+            if let active {
+                for style in [RouteLineStyle.traveled, .upcoming, .endCap, .startCap, .arrows] {
+                    let coordinates = switch style {
+                    case .endCap: cap(of: active.coordinates, at: active.coordinates.count - 1)
+                    case .startCap: cap(of: active.coordinates, at: ColoredPolyline.boundary(at: split, of: active.coordinates.count))
+                    default: active.coordinates
+                    }
+                    let line = coloredLine(coordinates, color: color, style: style)
+                    line.setBoundary(atPoint: split)
+                    lines.append(line)
+                }
+            }
+            return lines
+        }
+
+        /// Deferred to its own runloop turn: mutating overlays synchronously in an
+        /// update pass can land while MapKit is mid-enumeration (vehicle animation)
+        /// and crash with "mutated while being enumerated".
+        private func swapRoute(on map: MKMapView, for lines: [ColoredPolyline], motion: RouteMotion) {
             let old = currentPolylines
             currentPolylines = lines
-            DispatchQueue.main.async {
+            let motion = UIAccessibility.isReduceMotionEnabled ? .none : motion
+            if motion == .drawIn {
+                lines.forEach { $0.setDrawIn(0, across: 0) }
+            }
+            DispatchQueue.main.async { [self] in
+                stopRouteAnimation(on: map)
+                guard motion != .fadeOut else { return fadeOut(old, on: map) }
                 map.removeOverlays(old)
                 for line in lines {
                     map.addOverlay(line, level: .aboveRoads)
                 }
+                if motion == .drawIn {
+                    drawIn(lines, on: map)
+                }
             }
+        }
+
+        /// Directions whose points loaded later join the line, and its draw-in
+        /// when one is running, without redrawing what is already there.
+        private func addToRoute(_ lines: [ColoredPolyline], on map: MKMapView) {
+            let animated = !UIAccessibility.isReduceMotionEnabled
+            if animated {
+                lines.forEach { $0.setDrawIn(0, across: 0) }
+            }
+            let inactive = lines.filter { $0.style == .inactive }
+            let active = lines.filter { $0.style != .inactive }
+            currentPolylines = inactive + currentPolylines + active
+            DispatchQueue.main.async { [self] in
+                inactive.forEach { map.insertOverlay($0, at: 0, level: .aboveRoads) }
+                active.forEach { map.addOverlay($0, level: .aboveRoads) }
+                guard animated else { return }
+                if drawingIn.isEmpty {
+                    drawIn(lines, on: map)
+                } else {
+                    drawingIn += lines
+                }
+            }
+        }
+
+        /// Progress never touches SwiftUI state: it goes straight to the lines' renderers.
+        private func drawIn(_ lines: [ColoredPolyline], on map: MKMapView) {
+            drawingIn = lines
+            routeAnimation = FrameAnimation(duration: 1.8) { [weak self, weak map] progress in
+                guard let self, let map else { return }
+                let span = hypot(map.visibleMapRect.width, map.visibleMapRect.height)
+                for line in drawingIn {
+                    line.setDrawIn(progress, across: span)
+                    restyle(line, on: map)
+                }
+            } finish: { [weak self] in
+                self?.drawingIn = []
+                self?.routeAnimation = nil
+            }
+            routeAnimation?.start()
+        }
+
+        private func fadeOut(_ lines: [ColoredPolyline], on map: MKMapView) {
+            leavingPolylines = lines
+            routeAnimation = FrameAnimation(duration: 0.25) { [weak self, weak map] progress in
+                guard let self, let map else { return }
+                for line in leavingPolylines {
+                    line.fade = 1 - progress
+                    restyle(line, on: map)
+                }
+            } finish: { [weak self, weak map] in
+                guard let self, let map else { return }
+                stopRouteAnimation(on: map)
+            }
+            routeAnimation?.start()
+        }
+
+        /// A line caught fading out is taken off the map.
+        private func stopRouteAnimation(on map: MKMapView) {
+            routeAnimation?.cancel()
+            routeAnimation = nil
+            drawingIn = []
+            map.removeOverlays(leavingPolylines)
+            leavingPolylines = []
+        }
+
+        /// A line not on the map yet picks its look up when its renderer is made.
+        private func restyle(_ line: ColoredPolyline, on map: MKMapView) {
+            guard let renderer = map.renderer(for: line) else { return }
+            line.apply(to: renderer)
         }
 
         /// One overlay per mode, so where its lines share a street the street
@@ -589,6 +718,37 @@ struct TransitMapView: UIViewRepresentable {
             return line
         }
 
+        /// A stretch of a line at one of its points, short enough to draw as a dot.
+        private func cap(of coords: [CLLocationCoordinate2D], at index: Int) -> [CLLocationCoordinate2D] {
+            guard coords.indices.contains(index), coords.count > 1 else { return coords }
+            let point = coords[index]
+            let neighbour = coords[index + 1 < coords.count ? index + 1 : index - 1]
+            let share = 0.01
+            let inner = CLLocationCoordinate2D(
+                latitude: point.latitude + (neighbour.latitude - point.latitude) * share,
+                longitude: point.longitude + (neighbour.longitude - point.longitude) * share
+            )
+            return [point, inner]
+        }
+
+        /// The cap at the bus is its own short line, so it is swapped when the bus moves on.
+        private func moveStartCap(to split: Int, in coords: [CLLocationCoordinate2D], on map: MKMapView) {
+            guard let index = currentPolylines.firstIndex(where: { $0.style == .startCap }) else { return }
+            let old = currentPolylines[index]
+            let new = coloredLine(cap(of: coords, at: ColoredPolyline.boundary(at: split, of: coords.count)), color: old.color, style: .startCap)
+            currentPolylines[index] = new
+            DispatchQueue.main.async { [self] in
+                guard map.overlays.contains(where: { $0 === old }) else { return }
+                new.opacity = old.opacity
+                new.fade = old.fade
+                if let drawing = drawingIn.firstIndex(of: old) {
+                    drawingIn[drawing] = new
+                }
+                map.insertOverlay(new, above: old)
+                map.removeOverlay(old)
+            }
+        }
+
         private func nearestIndex(in coords: [CLLocationCoordinate2D], to target: CLLocationCoordinate2D) -> Int {
             let t = MKMapPoint(target)
             var best = 0
@@ -601,13 +761,6 @@ struct TransitMapView: UIViewRepresentable {
                 }
             }
             return best
-        }
-
-        private static func overlaySignature(for shapes: [RouteShape]) -> String {
-            shapes.map { s in
-                let first = s.coordinates.first
-                return "\(s.isActive):\(s.coordinates.count):\(first?.latitude ?? 0):\(first?.longitude ?? 0)"
-            }.joined(separator: ";")
         }
 
         // MARK: - Stops
@@ -873,26 +1026,16 @@ struct TransitMapView: UIViewRepresentable {
 
         func mapView(_: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let polyline = overlay as? ColoredPolyline {
-                let base = polyline.color
-                let renderer: MKPolylineRenderer
-                switch polyline.style {
-                case .upcoming:
-                    renderer = UpcomingLineRenderer(polyline: polyline) // line + direction arrows
-                    renderer.strokeColor = base
-                    renderer.lineWidth = 7.5
-                case .traveled:
-                    // the route already covered — same width as the upcoming line,
-                    // just a touch dimmer, and clearly above the inactive lane
-                    renderer = MKPolylineRenderer(polyline: polyline)
-                    renderer.strokeColor = base.withAlphaComponent(0.8)
-                    renderer.lineWidth = 7.5
-                case .inactive:
-                    renderer = MKPolylineRenderer(polyline: polyline)
-                    renderer.strokeColor = base.withAlphaComponent(0.4)
-                    renderer.lineWidth = 4
+                guard polyline.style != .arrows else {
+                    let arrows = RouteArrowsRenderer(polyline: polyline)
+                    polyline.apply(to: arrows)
+                    return arrows
                 }
+                let renderer = MKPolylineRenderer(polyline: polyline)
+                renderer.lineWidth = polyline.style.lineWidth
                 renderer.lineCap = .round
                 renderer.lineJoin = .round
+                polyline.apply(to: renderer)
                 return renderer
             }
             if let routes = overlay as? StationRoutesOverlay {
@@ -1531,9 +1674,22 @@ class ClusterAnnotationView: MKAnnotationView, PoppingMarker {
 }
 
 enum RouteLineStyle {
-    case upcoming // ahead of the bus — full width + direction arrows
-    case traveled // behind the bus — plain, dimmed
-    case inactive // opposite direction — thinner, dimmer
+    case upcoming // ahead of the bus: full
+    case traveled // behind the bus: a touch dimmer
+    case inactive // opposite direction: thinner, dimmer
+    // MapKit leaves a trimmed stroke's ends square: these round the upcoming part's
+    case endCap // far end
+    case startCap // end at the bus
+    case arrows // the upcoming part's direction arrows
+
+    var lineWidth: CGFloat {
+        switch self {
+        case .upcoming, .endCap, .startCap: 18
+        case .traveled: 7.5
+        case .inactive: 4
+        case .arrows: 0
+        }
+    }
 }
 
 /// A station's lines of one mode, drawn as one faint stroke.
@@ -1541,36 +1697,150 @@ class StationRoutesOverlay: MKMultiPolyline {
     var color: UIColor = .systemPurple
 }
 
+/// One stroke of the open line. The active direction's strokes all span its
+/// whole shape and share `boundary`, so a bus moving along it changes no geometry.
 class ColoredPolyline: MKPolyline {
     var color: UIColor = .systemBlue
     var style: RouteLineStyle = .upcoming
+    /// The point the bus is at: traveled ends here, upcoming and its arrows start here.
+    private(set) var boundaryPoint = 0
+    /// How far the line is drawn each side of the bus, as a share of its length.
+    private(set) var reach: CGFloat = 1
+    var opacity: CGFloat = 1
+    /// A line leaving the map fades from whatever it had drawn.
+    var fade: CGFloat = 1
+    private(set) lazy var length: Double = {
+        let points = UnsafeBufferPointer(start: points(), count: pointCount)
+        return zip(points, points.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
+    }()
+
+    /// A bus at either end, or none, leaves the whole line upcoming.
+    func setBoundary(atPoint index: Int) {
+        boundaryPoint = Self.boundary(at: index, of: pointCount)
+    }
+
+    static func boundary(at index: Int, of pointCount: Int) -> Int {
+        index > 0 && index < pointCount - 1 ? index : 0
+    }
+
+    /// The strokes grow out from the bus across the visible map while the
+    /// other direction fades in, then the arrows fade in.
+    func setDrawIn(_ progress: CGFloat, across visibleSpan: Double) {
+        let arrowsShare = 0.25
+        let grown = min(1, progress / (1 - arrowsShare))
+        switch style {
+        case .upcoming, .traveled: reach = grown < 1 ? grown * visibleSpan / max(length, 1) : 1
+        case .inactive: opacity = grown
+        case .startCap: opacity = progress > 0 ? 1 : 0
+        case .endCap, .arrows: opacity = max(0, progress - (1 - arrowsShare)) / arrowsShare
+        }
+    }
+
+    func apply(to renderer: MKOverlayRenderer) {
+        let line = renderer as? MKPolylineRenderer
+        let boundary = location(atPointIndex: boundaryPoint)
+        switch style {
+        case .upcoming:
+            line?.strokeColor = color
+            line?.strokeStart = boundary
+            line?.strokeEnd = min(1, boundary + reach)
+            // a stroke of no length would still draw its round cap
+            renderer.alpha = reach > 0 ? opacity * fade : 0
+        case .traveled:
+            line?.strokeColor = color.withAlphaComponent(0.8)
+            line?.strokeStart = max(0, boundary - reach)
+            line?.strokeEnd = boundary
+            renderer.alpha = boundaryPoint > 0 && reach > 0 ? opacity * fade : 0
+        case .inactive:
+            line?.strokeColor = color.withAlphaComponent(0.4)
+            renderer.alpha = opacity * fade
+        case .endCap, .startCap:
+            line?.strokeColor = color
+            renderer.alpha = opacity * fade
+        case .arrows:
+            renderer.alpha = opacity * fade
+            // drawn into tiles, so only a moved start has them drawn again
+            guard let arrows = renderer as? RouteArrowsRenderer, arrows.startPoint != boundaryPoint else { return }
+            arrows.startPoint = boundaryPoint
+            arrows.setNeedsDisplay()
+        }
+    }
 }
 
-/// The upcoming segment: the colored line plus filled white arrowheads stamped
-/// along it (sized/spaced in screen points ÷ zoomScale so they stay constant as
-/// you zoom), each pointing in the travel direction.
-class UpcomingLineRenderer: MKPolylineRenderer {
-    override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
-        super.draw(mapRect, zoomScale: zoomScale, in: context) // the colored line
+enum RouteMotion {
+    case none, drawIn, fadeOut
+}
 
-        let count = polyline.pointCount
-        guard count > 1 else { return }
+/// Runs a 0 to 1 progress on the display's frames.
+final class FrameAnimation: NSObject {
+    private let duration: CFTimeInterval
+    private let step: (CGFloat) -> Void
+    private let finish: () -> Void
+    private var link: CADisplayLink?
+    private var started: CFTimeInterval?
+
+    init(duration: CFTimeInterval, step: @escaping (CGFloat) -> Void, finish: @escaping () -> Void) {
+        self.duration = duration
+        self.step = step
+        self.finish = finish
+    }
+
+    func start() {
+        link = CADisplayLink(target: self, selector: #selector(tick))
+        link?.add(to: .main, forMode: .common)
+    }
+
+    func cancel() {
+        link?.invalidate()
+        link = nil
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        let start = started ?? link.timestamp
+        started = start
+        let progress = min(1, (link.targetTimestamp - start) / duration)
+        step(progress)
+        guard progress >= 1 else { return }
+        cancel()
+        // finishing may drop the last reference to this animation
+        let finish = finish
+        finish()
+    }
+}
+
+/// Filled white arrowheads stamped along the upcoming part of the line, each
+/// pointing in the travel direction. Sized and spaced in screen points ÷
+/// zoomScale so they stay constant as you zoom, and spaced from the line's
+/// start so they stay put as the bus moves.
+final class RouteArrowsRenderer: MKOverlayRenderer {
+    /// Set once in `init`; only `startPoint` changes while MapKit draws.
+    private var points: [CGPoint] = []
+    private let start = OSAllocatedUnfairLock(initialState: 0)
+
+    /// The line's point the arrows begin at. MapKit draws tiles off the main thread.
+    var startPoint: Int {
+        get { start.withLock { $0 } }
+        set { start.withLock { $0 = newValue } }
+    }
+
+    init(polyline: MKPolyline) {
+        super.init(overlay: polyline)
         let mapPoints = polyline.points()
+        points = (0 ..< polyline.pointCount).map { point(for: mapPoints[$0]) }
+    }
 
-        var pts = [CGPoint]()
-        pts.reserveCapacity(count)
-        for i in 0 ..< count {
-            pts.append(point(for: mapPoints[i]))
-        }
-
+    override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
+        guard points.count > 1 else { return }
         let spacing = 62 / zoomScale
         let length = 11 / zoomScale
         let halfWidth = 5.5 / zoomScale
+        let tile = rect(for: mapRect).insetBy(dx: -length, dy: -length)
+        let startPoint = startPoint
         context.setFillColor(UIColor.white.withAlphaComponent(0.9).cgColor)
 
         var sinceLast = spacing * 0.5
-        for i in 1 ..< count {
-            let a = pts[i - 1], b = pts[i]
+        for i in 1 ..< points.count {
+            let a = points[i - 1], b = points[i]
             let dx = b.x - a.x, dy = b.y - a.y
             let segment = hypot(dx, dy)
             guard segment > 0 else { continue }
@@ -1579,8 +1849,10 @@ class UpcomingLineRenderer: MKPolylineRenderer {
             while sinceLast + (segment - traveled) >= spacing {
                 traveled += spacing - sinceLast
                 sinceLast = 0
-                fillArrow(at: CGPoint(x: a.x + ux * traveled, y: a.y + uy * traveled),
-                          ux: ux, uy: uy, length: length, halfWidth: halfWidth, in: context)
+                let center = CGPoint(x: a.x + ux * traveled, y: a.y + uy * traveled)
+                if i > startPoint, tile.contains(center) {
+                    fillArrow(at: center, ux: ux, uy: uy, length: length, halfWidth: halfWidth, in: context)
+                }
             }
             sinceLast += segment - traveled
         }

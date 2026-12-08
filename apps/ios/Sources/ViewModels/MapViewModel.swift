@@ -56,6 +56,10 @@ struct RouteShape {
     let coordinates: [CLLocationCoordinate2D]
     let isActive: Bool
     let directionId: Int
+
+    func showing(_ direction: Int) -> RouteShape {
+        RouteShape(coordinates: coordinates, isActive: directionId == direction, directionId: directionId)
+    }
 }
 
 /// A line's details as far as they have loaded: what its screen shows.
@@ -452,9 +456,7 @@ final class MapViewModel {
     /// stops on the map (both are already loaded, so no fetch).
     func selectDirection(_ dir: Int) {
         details.direction = dir
-        details.shapes = details.shapes.map {
-            RouteShape(coordinates: $0.coordinates, isActive: $0.directionId == dir, directionId: $0.directionId)
-        }
+        details.shapes = details.shapes.map { $0.showing(dir) }
         if let stops = details.directionStops[dir] {
             details.stops = stops
         }
@@ -504,6 +506,8 @@ final class MapViewModel {
         retryTask?.cancel()
         retryTask = nil
         fitToShapeOnLoad = false
+        // another bus of the line, or the line opened again: its route stays drawn through the reload
+        let sameLine = loadedLine?.routeId == line.routeId ? details : nil
         if let loadedLine, loadedLine != line {
             covered[loadedLine] = details
         }
@@ -513,7 +517,14 @@ final class MapViewModel {
             return
         }
         // a direction flipped before this line was covered survives the reload
-        details = LineDetails(direction: covered[line]?.direction ?? line.direction)
+        let direction = covered[line]?.direction ?? line.direction
+        // a bus's direction isn't in the feed: the bundle already loaded for its line knows its trip's
+        let drawnDirection = direction ?? sameLine?.bundle?.trips.first { $0.tripId == line.tripId }?.directionId
+        let drawnShapes = sameLine?.shapes ?? []
+        details = LineDetails(
+            direction: direction,
+            shapes: drawnDirection.map { direction in drawnShapes.map { $0.showing(direction) } } ?? drawnShapes
+        )
 
         loadTask = Task {
             async let scheduleLoad: Void = loadSchedule(for: line)

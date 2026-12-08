@@ -78,6 +78,7 @@ import com.mihaicrisan.busucluj.map.cluster.ClusterNode
 import com.mihaicrisan.busucluj.map.cluster.ScreenRect
 import com.mihaicrisan.busucluj.map.cluster.StationClusterEngine
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.log2
 import kotlin.math.pow
 import kotlinx.coroutines.CoroutineScope
@@ -308,6 +309,9 @@ fun MapboxTransitMap(
             shapes = routeShapes,
             color = routeColor,
             splitIndex = splitIndexFor(routeShapes, vehicles, selectedVehicleId),
+            visibleMeters = {
+                mapView?.mapboxMap?.cameraState?.let { it.metersPerDp() * hypot(viewport.width.toDouble(), viewport.height.toDouble()) / density }
+            },
         )
     }
     val style: @Composable @MapboxStyleComposable () -> Unit = { TransitMapStyle(darkTheme, routes) }
