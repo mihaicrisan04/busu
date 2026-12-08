@@ -13,12 +13,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,7 +35,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -57,7 +57,6 @@ import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.Intern
-import com.mihaicrisan.busucluj.design.RollingText
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.iconRes
 import com.mihaicrisan.busucluj.design.labelRes
@@ -121,9 +120,15 @@ private const val SELECTED_SCALE = 1.1f
  *  bounds — Mapbox clips overflow to a visible square. */
 private val MARKER_BLEED = 5.dp
 
-/** Margin above and beside the selected bus chip for the age badge that overlaps
- *  its top right corner. Only while selected, so no other marker's tap area grows. */
-private val BADGE_ROOM = 11.dp
+/** The age badge is one size whatever it reads, so it stays put as it counts. */
+private val BADGE_WIDTH = 30.dp
+private val BADGE_HEIGHT = 17.dp
+
+/** Margin beside and above the selected bus chip for the age badge, which only
+ *  touches the chip's top right corner. Only while selected, so no other marker's
+ *  tap area grows. */
+private val BADGE_ROOM_BESIDE = BADGE_WIDTH - 8.dp
+private val BADGE_ROOM_ABOVE = BADGE_HEIGHT - 5.dp
 
 /**
  * A live bus. Unselected it is a neutral chip carrying the line number in the
@@ -181,8 +186,9 @@ fun VehicleChip(
         contentAlignment = Alignment.Center,
     ) {
         // the marker stands on its bottom edge, so room above and beside it never moves the chip
-        val room = if (selected) BADGE_ROOM else MARKER_BLEED
-        Box(modifier = Modifier.padding(start = room, top = room, end = room, bottom = MARKER_BLEED).scale(scale)) {
+        val beside = if (selected) BADGE_ROOM_BESIDE else MARKER_BLEED
+        val above = if (selected) BADGE_ROOM_ABOVE else MARKER_BLEED
+        Box(modifier = Modifier.padding(start = beside, top = above, end = beside, bottom = MARKER_BLEED).scale(scale)) {
             when (style) {
                 VehiclePinStyle.MINIMAL -> MinimalChip(vehicle.routeShortName, color, neutral, content, selected)
                 VehiclePinStyle.DETAILED -> DetailedChip(vehicle.routeShortName, mode, color, neutral, content, selected)
@@ -210,8 +216,8 @@ private fun rememberPositionAge(timestamp: String?, counting: Boolean): State<In
         }
     }
 
-/** How old the selected bus's position is, on the marker's top right: it fades
- *  in with the selection and its digits roll as it counts. */
+/** How old the selected bus's position is, off the marker's top right: it fades
+ *  in with the selection. */
 @Composable
 private fun PositionAgeBadge(age: State<Int?>, color: Color, modifier: Modifier = Modifier) {
     val shown = remember { Ref<Int>() }
@@ -224,15 +230,13 @@ private fun PositionAgeBadge(age: State<Int?>, color: Color, modifier: Modifier 
     ) {
         Box(
             modifier = Modifier
-                .defaultMinSize(minWidth = 24.dp, minHeight = 17.dp)
+                .width(BADGE_WIDTH)
+                .heightIn(min = BADGE_HEIGHT)
                 .background(DotStyle.background, CircleShape)
-                .border(0.5.dp, Color.Black.copy(alpha = 0.14f), CircleShape)
-                // the digits roll inside the pill
-                .clip(CircleShape)
-                .padding(horizontal = 5.dp),
+                .border(0.5.dp, Color.Black.copy(alpha = 0.14f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            RollingText(PositionAge.text(shown.value ?: 0)) { MarkerLabel(it, color, 11.sp) }
+            MarkerLabel(PositionAge.text(shown.value ?: 0), color, 11.sp)
         }
     }
 }

@@ -1400,8 +1400,10 @@ class StationClusterAnnotationView: MKAnnotationView, PoppingMarker {
 /// How old the selected bus's position is, counting up on its own clock until
 /// the next update resets it.
 struct PositionAgeBadge: View {
-    /// How far in from the marker's top right corner the badge is centred.
-    static let inset: CGFloat = 4
+    /// One size whatever it reads, so it stays put as it counts.
+    static let size = CGSize(width: 30, height: 17)
+    /// How much of the badge lies over the marker's top right corner.
+    static let overlap = CGSize(width: 12, height: 8)
 
     let fixedAt: Date
     let color: Color
@@ -1415,8 +1417,7 @@ struct PositionAgeBadge: View {
                 .contentTransition(.numericText(value: Double(seconds)))
                 .animation(.default, value: seconds)
                 .foregroundStyle(color)
-                .padding(.horizontal, 5)
-                .frame(minWidth: 24, minHeight: 17)
+                .frame(width: Self.size.width, height: Self.size.height)
                 .background(Color(DotStyle.background), in: Capsule())
                 .overlay(Capsule().strokeBorder(.black.opacity(0.14), lineWidth: 0.5))
         }
@@ -1550,8 +1551,8 @@ class VehicleAnnotationView: MKAnnotationView {
         host.view.translatesAutoresizingMaskIntoConstraints = false
         addSubview(host.view)
         NSLayoutConstraint.activate([
-            host.view.centerXAnchor.constraint(equalTo: chip.trailingAnchor, constant: -PositionAgeBadge.inset),
-            host.view.centerYAnchor.constraint(equalTo: chip.topAnchor, constant: PositionAgeBadge.inset)
+            host.view.leadingAnchor.constraint(equalTo: chip.trailingAnchor, constant: -PositionAgeBadge.overlap.width),
+            host.view.bottomAnchor.constraint(equalTo: chip.topAnchor, constant: PositionAgeBadge.overlap.height)
         ])
         ageBadge = host
         addAgeTip()
