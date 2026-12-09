@@ -1182,11 +1182,95 @@ describe("trip runs", () => {
     expect(await runs(t)).toEqual([]);
   });
 
+  const DAY = 24 * 3600_000;
+  // a row created that many days before NOW; oldest first, creation times
+  // only move forward
+  const insertAged = async (
+    t: TestConvex,
+    table: "tripRuns" | "etaErrors",
+    days: number,
+  ) => {
+    vi.setSystemTime(NOW - days * DAY);
+    await t.run(async (ctx) => {
+      if (table === "tripRuns") {
+        await ctx.db.insert("tripRuns", {
+          serviceDate: "2026-11-01",
+          dayKind: "sunday",
+          routeId: 25,
+          shapeId: "S25",
+          tripId: "25_0",
+          label: "851",
+          startedAt: Date.now(),
+          passes: [],
+        });
+      } else {
+        await ctx.db.insert("etaErrors", {
+          source: "learned",
+          horizonSeconds: 120,
+          errorSeconds: 10,
+          at: Date.now(),
+        });
+      }
+    });
+    vi.setSystemTime(NOW);
+  };
+  const agesInDays = async (t: TestConvex, table: "tripRuns" | "etaErrors") =>
+    (await t.run((ctx) => ctx.db.query(table).collect()))
+      .map((row) => Math.round((NOW - row._creationTime) / DAY))
+      .sort((a, b) => a - b);
+  const cleanUp = async (t: TestConvex, args: { olderBy?: number } = {}) => {
+    await t.mutation(internal.etaLearning.cleanup, args);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+  };
+
+  test("cleanup keeps a week of runs and three days of errors", async () => {
+    vi.useFakeTimers();
+    const t = newTest();
+    for (const days of [8, 6]) await insertAged(t, "tripRuns", days);
+    for (const days of [4, 2]) await insertAged(t, "etaErrors", days);
+    await cleanUp(t);
+
+    expect(await agesInDays(t, "tripRuns")).toEqual([6]);
+    expect(await agesInDays(t, "etaErrors")).toEqual([2]);
+  });
+
+  test("cleanup reaches three days past what's kept, an older backlog takes a longer run", async () => {
+    vi.useFakeTimers();
+    const t = newTest();
+    await insertAged(t, "tripRuns", 10.5);
+    await cleanUp(t);
+    expect(await runs(t)).toHaveLength(1);
+
+    await cleanUp(t, { olderBy: 4 * DAY });
+    expect(await runs(t)).toEqual([]);
+  });
+
+  test("cleanup takes an hour with more rows than one batch in several runs", async () => {
+    vi.useFakeTimers();
+    const t = newTest();
+    vi.setSystemTime(NOW - 4 * DAY);
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 2001; i++) {
+        await ctx.db.insert("etaErrors", {
+          source: "learned",
+          horizonSeconds: 120,
+          errorSeconds: 10,
+          at: Date.now(),
+        });
+      }
+    });
+    vi.setSystemTime(NOW);
+    await cleanUp(t);
+
+    expect(await agesInDays(t, "etaErrors")).toEqual([]);
+  });
+
   test("cleanup writes a run before deleting its progress, on the day it started", async () => {
+    vi.useFakeTimers();
     const t = newTest();
     // Monday 00:10 in Cluj is the end of Sunday's service day
     const startedAt = Date.UTC(2026, 10, 1, 22, 10);
-    vi.setSystemTime(startedAt - 71 * 24 * 3600_000);
+    vi.setSystemTime(startedAt - 6 * DAY);
     await t.run((ctx) =>
       ctx.db.insert("tripRuns", {
         serviceDate: "2026-08-23",
@@ -1220,8 +1304,8 @@ describe("trip runs", () => {
         updatedAt: startedAt + 120_000,
       }),
     );
-    vi.setSystemTime(startedAt + 2 * 24 * 3600_000);
-    await t.mutation(internal.etaLearning.cleanup, {});
+    vi.setSystemTime(startedAt + 2 * DAY);
+    await cleanUp(t);
 
     expect(await progress(t)).toBeNull();
     expect(await runs(t)).toEqual([
@@ -1305,10 +1389,10 @@ describe("accuracy rollup", () => {
     ]);
 
     await t.action(internal.etaAccuracy.rollupDay, {
-      serviceDate: "2026-10-20",
+      serviceDate: "2026-10-31",
     });
     await expect(
-      t.action(internal.etaAccuracy.rollupDay, { serviceDate: "2026-10-19" }),
-    ).rejects.toThrow("past the 14 days");
+      t.action(internal.etaAccuracy.rollupDay, { serviceDate: "2026-10-30" }),
+    ).rejects.toThrow("past the 3 days");
   });
 });

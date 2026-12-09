@@ -218,7 +218,7 @@ export default defineSchema({
     .index("by_date", ["serviceDate"]),
 
   // a service day's prediction accuracy (etaAccuracy.ts), kept for months
-  // while raw etaErrors go after 14 days
+  // while raw etaErrors go after 3 days
   etaAccuracyDaily: defineTable({
     serviceDate: v.string(),
     dayKind: dayKindValidator,

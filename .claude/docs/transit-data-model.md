@@ -209,9 +209,9 @@ comments in `schema.ts` and the file named.
 - **tranzyUsage**: Tranzy requests per service day and the throttle level (`tranzy/usage.ts`).
 - **segmentStats**: learned travel time between consecutive stops, per hour bucket (`etaLearning.ts`).
 - **etaProgress**: per vehicle: last stop passed, the pending prediction, the run so far (`etaLearning.ts`).
-- **etaErrors**: resolved predictions, predicted vs observed; raw rows go after 14 days (`etaAccuracy.ts`).
+- **etaErrors**: resolved predictions, predicted vs observed; raw rows go after 3 days here and stay in the history store (`etaAccuracy.ts`, `packages/history`).
 - **etaAccuracyDaily**: prediction accuracy per service day, kept for months (`etaAccuracy.ts`).
-- **tripRuns**: finished vehicle runs with each stop pass, matched to the scheduled departure (`tripRuns.ts`).
+- **tripRuns**: finished vehicle runs with each stop pass, matched to the scheduled departure; kept a week here, forever in the history store (`tripRuns.ts`, `packages/history`).
 - **liveActivities**: push-updated iOS Live Activities, station or bus, leased per push (`liveActivities.ts`).
 - **apnsTokens**: singleton APNs provider token, reused for ~50 minutes (`apns.ts`).
 - **plusEvents**: every RevenueCat webhook event once (`plus/webhook.ts`).
