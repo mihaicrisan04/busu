@@ -43,14 +43,23 @@ const PREDICTION_MAX_STOPS_AHEAD = 12;
 // layover in sight doesn't read as lost track
 const FIX_REFRESH_MS = RUN_GAP_MS / 2;
 
-const DAY_MS = 24 * 60 * 60_000;
-export const KEEP_ERRORS_DAYS = 14;
+const HOUR_MS = 60 * 60_000;
+const DAY_MS = 24 * HOUR_MS;
+// errors and runs live on in the history store (packages/history, BUSU-121):
+// here they stay only as long as the backend reads them
+export const KEEP_ERRORS_DAYS = 3;
 const KEEP_ERRORS_MS = KEEP_ERRORS_DAYS * DAY_MS;
 const KEEP_PROGRESS_MS = DAY_MS;
 // segments nobody drove for this long left the network (re-routed lines)
 const KEEP_SEGMENTS_MS = 60 * DAY_MS;
-const KEEP_RUNS_MS = 70 * DAY_MS;
+const KEEP_RUNS_MS = 7 * DAY_MS;
 const CLEANUP_BATCH = 2000;
+// a range read costs its whole range and every delete is a stored revision,
+// so the cleanup takes an hour of old rows at a time and rests in between
+const CLEANUP_WINDOW_MS = HOUR_MS;
+const CLEANUP_PAUSE_MS = 5_000;
+// how far past what's kept the nightly cleanup starts: a missed night or two
+const CLEANUP_REACH_MS = 3 * DAY_MS;
 
 const fix = v.object({ lat: v.number(), lon: v.number(), at: v.number() });
 
@@ -411,31 +420,47 @@ export const learnedSegments = internalAction({
   },
 });
 
+// Deletes what each table no longer keeps, oldest first, one window per run:
+// this run takes the rows `olderBy` past their keep, the next one the hour
+// after them. A backlog older than the nightly reach needs one run started
+// with a bigger `olderBy`.
 export const cleanup = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    const now = Date.now();
+  args: { now: v.optional(v.number()), olderBy: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    const now = args.now ?? Date.now();
+    const olderBy = args.olderBy ?? CLEANUP_REACH_MS;
+    const window = (keepMs: number) => {
+      const keptFrom = now - keepMs;
+      const from = keptFrom - olderBy;
+      return { from, to: Math.min(from + CLEANUP_WINDOW_MS, keptFrom) };
+    };
+    const errorsIn = window(KEEP_ERRORS_MS);
+    const progressIn = window(KEEP_PROGRESS_MS);
+    const segmentsIn = window(KEEP_SEGMENTS_MS);
+    const runsIn = window(KEEP_RUNS_MS);
     const [errors, progress, segments, runs] = await Promise.all([
       ctx.db
         .query("etaErrors")
-        .withIndex("by_at", (q) => q.lt("at", now - KEEP_ERRORS_MS))
+        .withIndex("by_at", (q) =>
+          q.gte("at", errorsIn.from).lt("at", errorsIn.to),
+        )
         .take(CLEANUP_BATCH),
       ctx.db
         .query("etaProgress")
         .withIndex("by_updated", (q) =>
-          q.lt("updatedAt", now - KEEP_PROGRESS_MS),
+          q.gte("updatedAt", progressIn.from).lt("updatedAt", progressIn.to),
         )
         .take(CLEANUP_BATCH),
       ctx.db
         .query("segmentStats")
         .withIndex("by_updated", (q) =>
-          q.lt("updatedAt", now - KEEP_SEGMENTS_MS),
+          q.gte("updatedAt", segmentsIn.from).lt("updatedAt", segmentsIn.to),
         )
         .take(CLEANUP_BATCH),
       ctx.db
         .query("tripRuns")
         .withIndex("by_creation_time", (q) =>
-          q.lt("_creationTime", now - KEEP_RUNS_MS),
+          q.gte("_creationTime", runsIn.from).lt("_creationTime", runsIn.to),
         )
         .take(CLEANUP_BATCH),
     ]);
@@ -448,8 +473,14 @@ export const cleanup = internalMutation({
     }
     const stale = [errors, progress, segments, runs];
     for (const doc of stale.flat()) await ctx.db.delete(doc._id);
-    if (stale.some((batch) => batch.length === CLEANUP_BATCH)) {
-      await ctx.scheduler.runAfter(0, internal.etaLearning.cleanup, {});
+    const full = stale.some((batch) => batch.length === CLEANUP_BATCH);
+    const next = full ? olderBy : olderBy - CLEANUP_WINDOW_MS;
+    if (next > 0) {
+      await ctx.scheduler.runAfter(
+        CLEANUP_PAUSE_MS,
+        internal.etaLearning.cleanup,
+        { now, olderBy: next },
+      );
     }
     return stale.flat().length;
   },
