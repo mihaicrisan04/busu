@@ -4,11 +4,11 @@ name: CI
 # Two jobs, both required checks: `ci` runs `mise run check` (the same lint, typecheck, tests and repo checks
 # as local work) and builds the landing; `android` runs `mise run ci:android`. A job the filter skips reports
 # success. iOS builds and tests on Xcode Cloud instead (apps/ios/AGENTS.md), which adds its own check.
-# Main doesn't re-run this: the PR already did, and the deploy workflows test what they ship.
+# It runs again on main, because two PRs that each pass can still break each other once both are merged.
 on:
   pull_request:
   push:
-    branches: ["release/**"] # a release branch's head is what the hotfix tag ships
+    branches: [main, "release/**"] # a release branch's head is what the hotfix tag ships
 
 permissions:
   contents: read
@@ -75,7 +75,7 @@ jobs:
       - if: steps.filter.outputs.check == 'true' || steps.filter.outputs.landing == 'true'
         uses: ./.github/actions/setup
       - if: steps.filter.outputs.check == 'true'
-        run: mise run check
+        run: mise run check --continue-on-error # every failing check shows, not just the first
       # the /orar pages read the timetables from prod Convex at build time, through the public queries the apps use
       - if: steps.filter.outputs.landing == 'true'
         run: bun run build
