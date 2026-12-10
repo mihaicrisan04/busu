@@ -32,6 +32,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -230,6 +231,10 @@ class MapViewModel(
 
     private var loadJob: Job? = null
 
+    /** The waits an opened line has left for asking again by itself, see [retryLater]. */
+    private var retryDelaysLeft = emptyList<Long>()
+    private var laterRetry: Job? = null
+
     /** Set when a line opens without a bus: frame its whole polyline once the
      *  shape loads instead of settling on one bus. */
     private var fitToShapeOnLoad = false
@@ -408,9 +413,16 @@ class MapViewModel(
 
         val line = top?.line
         when {
-            line != null -> if (line != _state.value.loadedLine || old.isEmpty()) load(line)
+            line != null -> if (line != _state.value.loadedLine || old.isEmpty()) {
+                retryDelaysLeft = RETRY_DELAYS_MS
+                load(line)
+            } else {
+                // back on top: what failed while it was covered
+                retryFailedLoads()
+            }
             top == null -> {
                 loadJob?.cancel()
+                laterRetry?.cancel()
                 _state.update { it.copy(covered = emptyMap()) }
             }
         }
@@ -587,6 +599,7 @@ class MapViewModel(
      *  line covered it, or a fresh load. */
     private fun load(line: RouteSelection) {
         loadJob?.cancel()
+        laterRetry?.cancel()
         fitToShapeOnLoad = false
         var restored = false
         _state.update { current ->
@@ -620,19 +633,19 @@ class MapViewModel(
             schedule.join()
             updateIfCurrent(line) { it.copy(isLoading = false) }
             loadStopRoutes(line)
+            retryLater(line)
         }
     }
 
     /** Recovery: rerun whatever the top line failed to load, in place. A load
      *  still running is left to finish rather than restarted. */
     private fun retryFailedLoads() {
+        laterRetry?.cancel()
         val line = _state.value.selection ?: return
         if (loadJob?.isActive == true) return
+        if (!hasFailedLoads(line)) return
         val details = detailsOf(line) ?: return
         val bundle = details.bundle
-        val failed = bundle == null || details.scheduleFailed || details.shapesFailed || details.stopRoutesFailed ||
-            missingDirections(line, bundle).isNotEmpty()
-        if (!failed) return
         if (bundle == null) updateIfCurrent(line) { it.copy(isLoading = true) }
         loadJob = viewModelScope.launch {
             coroutineScope {
@@ -646,6 +659,28 @@ class MapViewModel(
             }
             updateIfCurrent(line) { it.copy(isLoading = false) }
             loadStopRoutes(line)
+            retryLater(line)
+        }
+    }
+
+    /** Something of [line] is still missing once its load has ended. */
+    private fun hasFailedLoads(line: RouteSelection): Boolean {
+        val details = detailsOf(line) ?: return false
+        val bundle = details.bundle ?: return true
+        return details.scheduleFailed || details.shapesFailed || details.stopRoutesFailed ||
+            missingDirections(line, bundle).isNotEmpty()
+    }
+
+    /** A failed load is usually a slow moment on the backend: [line] asks again
+     *  shortly, without waiting for a reconnect. */
+    private fun retryLater(line: RouteSelection) {
+        val wait = retryDelaysLeft.firstOrNull() ?: return
+        // covered by a station, it asks again when it is back on top
+        if (_state.value.selection != line || !hasFailedLoads(line)) return
+        retryDelaysLeft = retryDelaysLeft.drop(1)
+        laterRetry = viewModelScope.launch {
+            delay(wait)
+            retryFailedLoads()
         }
     }
 
@@ -738,6 +773,9 @@ private fun isSameLineOrStation(a: MapDestination?, b: MapDestination?): Boolean
 }
 
 private const val SUBSCRIPTION_TIMEOUT_MS = 5_000L
+
+/** What a load leaves failed is asked for again by itself after each of these waits, before recovery has to. */
+private val RETRY_DELAYS_MS = listOf(1_000L, 3_000L)
 
 /** Peek coverage before the map has been measured: a typical phone's share. */
 private const val FALLBACK_PEEK_COVERAGE = 0.4
