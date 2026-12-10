@@ -82,6 +82,14 @@ jobs:
         working-directory: apps/landing
         env:
           PUBLIC_CONVEX_URL: https://api.busu-cluj.app
+      # landing-preview.yml uploads this build as a preview of the Worker once CI passes (BUSU-171)
+      - if: github.event_name == 'pull_request' && steps.filter.outputs.landing == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: landing-preview
+          path: apps/landing/dist
+          include-hidden-files: true # .well-known/
+          retention-days: 3
 
   android:
     name: android
