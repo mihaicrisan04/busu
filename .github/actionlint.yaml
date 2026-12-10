@@ -1,0 +1,4 @@
+# Runner labels actionlint doesn't know yet: xcode-27 is the GitHub-hosted macOS image ios-testflight.yml runs on.
+self-hosted-runner:
+  labels:
+    - xcode-27

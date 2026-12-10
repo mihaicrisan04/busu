@@ -37,15 +37,10 @@ jobs:
           fetch-depth: 0
           filter: blob:none # commits only; old media blobs stay on GitHub
       - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          if last=$(gh run list --workflow ios-testflight.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha') &&
-            [ -n "$last" ] && git diff --quiet "$last" HEAD -- apps/ios releases mise.toml; then
-            echo "nothing iOS-relevant changed since ${last::8}" >> "$GITHUB_STEP_SUMMARY"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
+        uses: ./.github/actions/changed-since-last-run
+        with:
+          workflow: ios-testflight.yml
+          paths: apps/ios releases mise.toml
 
   upload:
     name: Upload to TestFlight
@@ -56,14 +51,17 @@ jobs:
     timeout-minutes: 60 # archive plus up to 30 min of Apple's processing
     environment: testflight
     env:
-      MISE_DISABLE_TOOLS: java
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0 # build number = commit count, notes = commits since the last tag
           filter: blob:none # commits only; old media blobs stay on GitHub
-      - uses: jdx/mise-action@v5
+      # release:upload is bun scripts/release.ts (asc), which runs ios:archive (xcodegen, xcbeautify, bunx sentry-cli)
+      - uses: ./.github/actions/setup
+        with:
+          tools: bun xcodegen xcbeautify github:rorkai/App-Store-Connect-CLI
+          bun-install: "false"
       - name: Install the signing identity, App Store profiles and App Store Connect key
         env:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}

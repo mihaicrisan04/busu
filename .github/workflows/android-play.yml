@@ -36,15 +36,10 @@ jobs:
           fetch-depth: 0
           filter: blob:none # commits only; old media blobs stay on GitHub
       - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          if last=$(gh run list --workflow android-play.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha') &&
-            [ -n "$last" ] && git diff --quiet "$last" HEAD -- apps/android releases mise.toml; then
-            echo "nothing Android-relevant changed since ${last::8}" >> "$GITHUB_STEP_SUMMARY"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
+        uses: ./.github/actions/changed-since-last-run
+        with:
+          workflow: android-play.yml
+          paths: apps/android releases mise.toml
 
   upload:
     name: Upload to Play internal testing
@@ -67,7 +62,10 @@ jobs:
         run: |
           version=$(grep -oP 'versionName = "\K[^"]+' apps/android/app/build.gradle.kts)
           [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, versionName $version"; exit 1; }
-      - uses: jdx/mise-action@v5
+      - uses: ./.github/actions/setup
+        with:
+          tools: java bun
+          bun-install: "false"
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
