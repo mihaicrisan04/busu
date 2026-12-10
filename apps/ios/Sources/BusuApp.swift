@@ -17,6 +17,7 @@ struct BusuApp: App {
     init() {
         Telemetry.start()
         AppTips.start()
+        TransportWatch.start()
         PlusStore.shared.start()
         // history only: no paywall shows at launch yet (BUSU-57)
         PaywallHistoryStore.update { PaywallScheduler().recordOpen(&$0, now: .now) }

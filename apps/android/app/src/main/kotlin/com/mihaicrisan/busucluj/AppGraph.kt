@@ -14,6 +14,7 @@ import com.mihaicrisan.busucluj.feature.tips.TipStore
 import com.mihaicrisan.busucluj.plus.AppIconStore
 import com.mihaicrisan.busucluj.plus.PlusPaywallPresenter
 import com.mihaicrisan.busucluj.plus.PlusStore
+import com.mihaicrisan.busucluj.telemetry.TransportWatch
 import com.mihaicrisan.busucluj.widget.BusuWidgets
 import com.mihaicrisan.busucluj.widget.WidgetTimetables
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +61,7 @@ class AppGraph(context: Context) {
     val paywall = PlusPaywallPresenter(PlusDebug.purchases(plus), mainScope, isAvailable = plus.isEnabled || BuildConfig.DEBUG)
 
     init {
+        TransportWatch.watch(scope, convex.webSocketState, network.networkInterface)
         // a Busu+ icon goes back to the standard one when its access ends; MainActivity asks again on every start
         mainScope.launch { plus.access.drop(1).collect { appIcons.reconcile() } }
         // widgets lock when the gift ends and unlock on a purchase
