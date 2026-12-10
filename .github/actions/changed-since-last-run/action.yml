@@ -1,0 +1,35 @@
+name: Changed since last run
+description: "Whether any of the paths changed between the last successful run of a workflow on main and HEAD. Needs a full-history checkout and `actions: read`."
+inputs:
+  workflow:
+    description: Workflow file name whose last successful run on main is the baseline (e.g. ios-testflight.yml).
+    required: true
+  paths:
+    description: Paths to compare, space-separated.
+    required: true
+  token:
+    description: Token gh lists the runs with.
+    default: ${{ github.token }}
+outputs:
+  skip:
+    description: "\"true\" when nothing under the paths changed since that run; \"false\" when something did, there is no such run, or the lookup failed."
+    value: ${{ steps.check.outputs.skip }}
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        GH_REPO: ${{ github.repository }}
+        WORKFLOW: ${{ inputs.workflow }}
+        WATCHED_PATHS: ${{ inputs.paths }}
+      run: |
+        read -ra paths <<< "$WATCHED_PATHS"
+        if last=$(gh run list --workflow "$WORKFLOW" --branch main --status success --limit 1 --json headSha --jq '.[0].headSha') &&
+          [ -n "$last" ] && git diff --quiet "$last" HEAD -- "${paths[@]}"; then
+          echo "nothing in $WATCHED_PATHS changed since ${last::8}" >> "$GITHUB_STEP_SUMMARY"
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+        fi
