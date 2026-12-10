@@ -1,0 +1,101 @@
+name: Landing preview
+
+# Every PR that changes the landing gets a preview URL (BUSU-171). Once CI passes, this uploads the build CI made
+# as a version of the busu-landing Worker under the alias pr-<n>, and links it from the PR as the
+# `landing preview` status. `wrangler versions upload` never deploys, so busu-cluj.app doesn't change.
+# workflow_run runs main's copy of this file on main's code, so the Cloudflare token never meets PR code:
+# the preview serves the PR's static build with main's worker/ and wrangler.jsonc. The artifact is data only.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: landing-preview-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  find:
+    name: Find the landing build
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      found: ${{ steps.artifact.outputs.found }}
+    steps:
+      # CI uploads it only when the PR touched the landing
+      - id: artifact
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
+            --jq '[.artifacts[] | select(.name == "landing-preview" and .expired == false)] | length')
+          echo "found=$([ "$count" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+
+  preview:
+    name: Upload the preview
+    needs: find
+    if: needs.find.outputs.found == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production # holds the Cloudflare token; it allows main only, which is what workflow_run runs on
+      deployment: false # a preview isn't a production deploy
+    permissions:
+      contents: read
+      actions: read # the CI run's artifact
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f context="landing preview" \
+            -f state=pending -f target_url="$RUN_URL" -f description="Uploading the preview"
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: landing-preview
+          path: apps/landing
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - id: pr
+        run: |
+          number=$(cat apps/landing/pr-number)
+          [[ "$number" =~ ^[0-9]+$ ]] || { echo "::error::pr-number isn't a number"; exit 1; }
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/setup
+      - id: upload
+        working-directory: apps/landing
+        run: |
+          bunx wrangler versions upload --preview-alias "pr-$PR" --message "PR #$PR at ${HEAD_SHA::8}" \
+            | tee "$RUNNER_TEMP/wrangler.log"
+          url=$(grep -o 'Version Preview Alias URL: .*' "$RUNNER_TEMP/wrangler.log" | cut -d' ' -f5)
+          [ -n "$url" ] || { echo "::error::no preview URL; are preview_urls on in wrangler.jsonc?"; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "PR #$PR preview: $url" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          PR: ${{ steps.pr.outputs.number }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - if: always()
+        run: |
+          if [ "$JOB_STATUS" = success ]; then
+            set -- success "$URL" "Preview of this PR's landing build"
+          else
+            set -- failure "$RUN_URL" "The preview upload failed"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f context="landing preview" \
+            -f state="$1" -f target_url="$2" -f description="$3"
+        env:
+          JOB_STATUS: ${{ job.status }}
+          URL: ${{ steps.upload.outputs.url }}
