@@ -39,9 +39,7 @@ struct AppStatusTests {
     // MARK: - Gate decision
 
     @Test func shippedFileGatesNothing() throws {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appending(path: "../../landing/public/status.json")
+        let url = try #require(Bundle(for: BundleToken.self).url(forResource: "status", withExtension: "json"))
         #expect(try AppStatus.screen(for: Data(contentsOf: url), appVersion: "1.0.0", language: "en") == nil)
     }
 
@@ -97,3 +95,5 @@ struct AppStatusTests {
         #expect(screen(status(active: true, en: "\"Back soon\""), language: "ro") == .maintenance(message: nil, until: nil))
     }
 }
+
+private final class BundleToken {}
