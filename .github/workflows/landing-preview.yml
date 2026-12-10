@@ -4,7 +4,8 @@ name: Landing preview
 # as a version of the busu-landing Worker under the alias pr-<n>, and links it from the PR as the
 # `landing preview` status. `wrangler versions upload` never deploys, so busu-cluj.app doesn't change.
 # workflow_run runs main's copy of this file on main's code, so the Cloudflare token never meets PR code:
-# the preview serves the PR's static build with main's worker/ and wrangler.jsonc. The artifact is data only.
+# the preview serves the PR's static build with main's worker/ and wrangler.jsonc. The artifact is untrusted data:
+# it unpacks outside the checkout and only plain files and folders become apps/landing/dist. The PR number comes from the event.
 on:
   workflow_run:
     workflows: [CI]
@@ -19,7 +20,10 @@ concurrency:
 jobs:
   find:
     name: Find the landing build
-    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -53,6 +57,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      PR: ${{ github.event.workflow_run.pull_requests[0].number }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     defaults:
       run:
@@ -65,29 +70,30 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: landing-preview
-          path: apps/landing
+          path: ${{ runner.temp }}/preview
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
-      - id: pr
+      - name: Take only the static build from the artifact
         run: |
-          number=$(cat apps/landing/pr-number)
-          [[ "$number" =~ ^[0-9]+$ ]] || { echo "::error::pr-number isn't a number"; exit 1; }
-          echo "number=$number" >> "$GITHUB_OUTPUT"
+          [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::no PR number on this run"; exit 1; }
+          [ -z "$(find "$RUNNER_TEMP/preview" ! -type f ! -type d)" ] || { echo "::error::the build has links or special files"; exit 1; }
+          cp -R "$RUNNER_TEMP/preview" apps/landing/dist # a fresh checkout has no dist yet
       - uses: ./.github/actions/setup
+        with:
+          bun-install: "false" # wrangler bundles worker/, which imports only repo files
       - id: upload
         working-directory: apps/landing
         run: |
-          bunx wrangler versions upload --preview-alias "pr-$PR" --message "PR #$PR at ${HEAD_SHA::8}" \
+          bunx "wrangler@$(jq -r .devDependencies.wrangler package.json)" versions upload --preview-alias "pr-$PR" --message "PR #$PR at ${HEAD_SHA::8}" \
             | tee "$RUNNER_TEMP/wrangler.log"
           url=$(grep -o 'Version Preview Alias URL: .*' "$RUNNER_TEMP/wrangler.log" | cut -d' ' -f5)
           [ -n "$url" ] || { echo "::error::no preview URL; are preview_urls on in wrangler.jsonc?"; exit 1; }
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "PR #$PR preview: $url" >> "$GITHUB_STEP_SUMMARY"
         env:
-          PR: ${{ steps.pr.outputs.number }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - if: always()
+      - if: success() || failure() # a cancelled run was superseded by a newer push, which posts its own
         run: |
           if [ "$JOB_STATUS" = success ]; then
             set -- success "$URL" "Preview of this PR's landing build"
