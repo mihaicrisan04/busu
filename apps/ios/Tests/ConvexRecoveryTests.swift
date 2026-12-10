@@ -562,7 +562,7 @@ struct ConvexRecoveryTests {
     }
 
     @Test func anotherLineOpenedCancelsTheRetryOfTheOneBefore() async throws {
-        let map = MapViewModel(retryDelays: [.milliseconds(300)])
+        let map = MapViewModel(retryDelays: [.milliseconds(1500)])
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
         reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
@@ -570,11 +570,13 @@ struct ConvexRecoveryTests {
         map.openLine(route(1), from: .search)
         await reads.answer("actions:getRouteBundle", with: timedOut)
         await until { !map.details.isLoading }
+        try await Task.sleep(for: .milliseconds(900))
         map.openLine(route(2), from: .search)
-        await reads.answer("actions:getRouteBundle", with: .success(bundleJSON))
-        await until { map.details.bundle != nil && !map.details.isLoading }
+        await reads.answer("actions:getRouteBundle", with: timedOut)
+        await until { !map.details.isLoading }
 
-        try await Task.sleep(for: .milliseconds(400))
+        // the first line's retry was due by now, the second line's is not
+        try await Task.sleep(for: .milliseconds(900))
         #expect(reads.count("actions:getRouteBundle") == 2)
     }
 
