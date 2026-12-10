@@ -18,8 +18,8 @@ bun scripts/check-permissions.ts ios   # entitlements + usage strings vs docs/co
 
 PRs that touch `apps/ios/` are built and tested on Xcode Cloud (25 free compute hours a month with the Developer Program), not on GitHub's macOS runners (BUSU-168). TestFlight uploads stay on GitHub: `ios-testflight.yml`.
 
-- `ci_scripts/ci_post_clone.sh` runs after Xcode Cloud clones: it installs the xcodegen `mise.toml` pins, generates the project and resolves its packages into Xcode Cloud's DerivedData. It runs under plain `sh`; try it locally with `CI_PRIMARY_REPOSITORY_PATH=$(git rev-parse --show-toplevel) sh apps/ios/ci_scripts/ci_post_clone.sh` (it uses the mise you have).
-- Xcode Cloud lists schemes from the repo, so `Busu.xcodeproj/xcshareddata/` is committed: the `Busu` scheme and Xcode Cloud's `manifest.json`. XcodeGen writes the same scheme on every run; when a `project.yml` change shows up as a diff there, commit it.
+- `ci_scripts/ci_post_clone.sh` runs after Xcode Cloud clones: it installs the xcodegen `mise.toml` pins and generates the project. It runs under plain `sh`; try it locally with `CI_PRIMARY_REPOSITORY_PATH=$(git rev-parse --show-toplevel) sh apps/ios/ci_scripts/ci_post_clone.sh` (it uses the mise you have).
+- Xcode Cloud lists schemes from the repo and only builds packages from a `Package.resolved`, so three generated files are committed: the `Busu` scheme, Xcode Cloud's `manifest.json` (both in `Busu.xcodeproj/xcshareddata/`) and `project.xcworkspace/xcshareddata/swiftpm/Package.resolved`. XcodeGen leaves them as they are; when a `project.yml` change or a package update shows up as a diff there, commit it.
 - The workflow lives in App Store Connect, not in git: Busu → Xcode Cloud → "PR tests". Start condition: pull request changes to `main`, files in `apps/ios/`, auto-cancel on. Xcode 27, Test action, scheme `Busu`, latest iPhone simulator.
 - Its result shows on the PR as its own check next to `ci`. It can't be a required check, because it only runs on PRs that touch `apps/ios/`, so look at it before merging an iOS PR. Usage: App Store Connect → Xcode Cloud → Usage.
 
