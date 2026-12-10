@@ -1,9 +1,10 @@
 name: CI
 
-# Checks every PR runs before it merges, path-filtered so a change only pays for what it touched.
-# JS, strings and Android run here on Linux through the same mise tasks as local work. The iOS build and unit
-# tests run on Xcode Cloud instead (workflow "PR tests", apps/ios/AGENTS.md), which reports its own check on the PR:
-# GitHub bills macOS minutes at about 10x Linux. `ci` is the one required check here.
+# What every PR proves before it merges, path-filtered so a change only pays for what it touched.
+# Two jobs, both required checks: `ci` runs `mise run check` (the same lint, typecheck, tests and repo checks
+# as local work) and builds the landing; `android` runs `mise run ci:android`. A job the filter skips reports
+# success. iOS builds and tests on Xcode Cloud instead (apps/ios/AGENTS.md), which adds its own check.
+# It runs again on main, because two PRs that each pass can still break each other once both are merged.
 on:
   pull_request:
   push:
@@ -18,15 +19,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    name: Changes
+  ci:
+    name: ci
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     outputs:
-      js: ${{ steps.filter.outputs.js }}
       android: ${{ steps.filter.outputs.android }}
-      apps: ${{ steps.filter.outputs.apps }}
-      landing: ${{ steps.filter.outputs.landing }}
     steps:
       - uses: actions/checkout@v6
       - uses: dorny/paths-filter@v3
@@ -35,22 +33,35 @@ jobs:
           filters: |
             shared: &shared
               - .github/workflows/ci.yml
-            js:
+              - .github/actions/**
+            check:
               - *shared
-              - apps/landing/**
-              - docs/design.md # served at /design.md
-              - apps/composer/**
-              - packages/**
-              - scripts/**
-              - releases/** # the landing typecheck validates the notes schema
               - package.json
               - bun.lock
               - biome.json
               - turbo.json
+              - mise.toml
+              - apps/landing/**
+              - apps/composer/**
+              - packages/**
+              - scripts/**
+              - releases/** # the notes schema, and the What's New feed
+              - apps/ios/**
+              # icon and hero ids the feed check reads, and the values check-constants.ts compares
+              - apps/android/app/src/main/res/**
+              - apps/android/app/src/main/assets/**
+              - apps/android/app/src/main/kotlin/**
+              - apps/android/app/build.gradle.kts
+              - docs/**
+              # doc paths and `mise run` references check-docs.ts follows
+              - "**/AGENTS.md"
+              - "**/README.md"
+              - .agents/skills/*/SKILL.md
+              - .claude/docs/*.md
             landing:
               - *shared
               - apps/landing/**
-              - docs/design.md
+              - docs/design.md # served at /design.md
               - releases/**
               - packages/backend/convex/** # the build reads prod's public queries
               - package.json
@@ -61,75 +72,21 @@ jobs:
               - mise.toml # the job's Java and tasks
               - scripts/check-permissions.ts
               - docs/compliance/permissions.json
-            apps:
-              - *shared
-              - apps/ios/**
-              - apps/android/app/src/main/res/**
-              - apps/android/app/src/main/assets/**
-              # icon and hero ids the feed check reads, and the values check-constants.ts compares
-              - apps/android/app/src/main/kotlin/**
-              - apps/android/app/build.gradle.kts
-              - packages/backend/convex/**
-              - apps/landing/src/**
-              - scripts/check-*.ts
-              - scripts/whats-new.ts
-              - releases/** # highlights feed whats-new.json
-              - docs/compliance/permissions.json
-              - docs/app-store/**
-              - docs/play-store/**
-              # doc paths and `mise run` references check-docs.ts follows
-              - mise.toml
-              - "**/AGENTS.md"
-              - "**/README.md"
-              - docs/*.md
-              - .agents/skills/*/SKILL.md
-              - .claude/docs/*.md
-
-  js:
-    name: JS lint, typecheck, tests, landing build
-    needs: changes
-    if: needs.changes.outputs.js == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - run: bun run lint
-      - run: bun run typecheck
-      - run: bun run test
-      # the /orar pages read the timetables from prod Convex at build time,
-      # through the same public queries the apps use
-      - run: bun run build
-        if: needs.changes.outputs.landing == 'true'
+      - if: steps.filter.outputs.check == 'true' || steps.filter.outputs.landing == 'true'
+        uses: ./.github/actions/setup
+      - if: steps.filter.outputs.check == 'true'
+        run: mise run check --continue-on-error # every failing check shows, not just the first
+      # the /orar pages read the timetables from prod Convex at build time, through the public queries the apps use
+      - if: steps.filter.outputs.landing == 'true'
+        run: bun run build
         working-directory: apps/landing
         env:
           PUBLIC_CONVEX_URL: https://api.busu-cluj.app
 
-  strings:
-    name: RO/EN strings, iOS permissions, What's New feed, store listings, doc links
-    needs: changes
-    if: needs.changes.outputs.apps == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v6
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: package.json
-      - run: bun scripts/check-strings.ts
-      - run: bun scripts/check-permissions.ts ios
-      - run: bun scripts/whats-new.ts --check
-      - run: bun scripts/check-listings.ts
-      - run: bun scripts/check-docs.ts
-      - run: bun scripts/check-constants.ts
-
   android:
-    name: Android build, lint, unit tests, permissions
-    needs: changes
-    if: needs.changes.outputs.android == 'true'
+    name: android
+    needs: ci
+    if: needs.ci.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -137,25 +94,11 @@ jobs:
         with:
           fetch-depth: 0 # versionCode is the commit count
           filter: blob:none # commits only; old media blobs stay on GitHub
-      - uses: jdx/mise-action@v5
+      - uses: ./.github/actions/setup
+        with:
+          tools: java bun
+          bun-install: "false"
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
-      - run: mise run android:build
-      - run: mise run android:lint
-      - run: mise run android:test
-      - run: bun scripts/check-permissions.ts android
-
-  ci:
-    name: ci
-    if: always()
-    needs: [changes, js, strings, android]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Every job passed or was skipped by the path filter
-        env:
-          RESULTS: ${{ toJSON(needs) }}
-        run: |
-          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
+      - run: mise run ci:android
