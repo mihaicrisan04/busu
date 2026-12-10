@@ -26,11 +26,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.UiComposable
@@ -196,6 +199,8 @@ fun MapboxTransitMap(
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var cameraPlaced by remember { mutableStateOf(false) }
     var stationsTipStop by remember { mutableStateOf<PlainStop?>(null) }
+    // the selected bus's chip, which places its age badge
+    var selectedChipSize by remember(selectedVehicleId) { mutableStateOf(IntSize.Zero) }
     // where the location puck sits, which draws over the station layer
     val puck = remember { Ref<Point>() }
 
@@ -369,10 +374,17 @@ fun MapboxTransitMap(
         )
     }
     val style: @Composable @MapboxStyleComposable () -> Unit = { TransitMapStyle(darkTheme, routes) }
+    // the line's stops join nearest the bus first, as the line draws out from it; nearest to where the bus was
+    // when the line opened, so a bus moving on does not reorder them
+    val stopsFromBus = remember(routeStops, selectedVehicleId) {
+        val bus = vehicles.firstOrNull { it.id == selectedVehicleId }?.coordinate
+        if (bus == null) routeStops else routeStops.sortedBy { it.coordinate.squaredDegreesTo(bus) }
+    }
+    val joinedStops = rememberJoinedOneAFrame(stopsFromBus.map { it.stopId })
     val content: @Composable @MapboxMapComposable MapboxMapScope.() -> Unit = {
         StationBadges(stationHost.markers, selectedStopId, stationFill, openStationFill, darkTheme)
 
-        routeStops.forEach { stop ->
+        stopsFromBus.filter { it.stopId in joinedStops }.forEach { stop ->
             key(stop.stopId) {
                 // a stop badge sits centred on its coordinate; only vehicles and
                 // clusters stand above theirs, exactly as on iOS
@@ -420,7 +432,11 @@ fun MapboxTransitMap(
             }
         }
 
-        host.markers.firstOrNull { it.item?.vehicle?.id == selectedVehicleId }?.let { marker ->
+        val selectedMarker = host.markers.firstOrNull { it.item?.vehicle?.id == selectedVehicleId }
+        val selectedBus = selectedMarker?.item?.vehicle
+        // read only by the badge and the bus's semantics, so the map does not recompose as it counts
+        val selectedAge = rememberPositionAge(selectedBus?.timestamp)
+        selectedMarker?.let { marker ->
             key("age-tip-$selectedVehicleId") {
                 // under the bus, which sits near the top of the map; its own annotation, so the bus never shifts
                 val tip = rememberMarkerTip(AppTip.POSITION_AGE, active = marker.item?.vehicle?.timestamp != null)
@@ -437,18 +453,28 @@ fun MapboxTransitMap(
             }
         }
 
+        if (selectedMarker != null && selectedBus != null) {
+            key("age-badge-${selectedBus.id}") {
+                SelectedBusAgeBadge(selectedMarker, selectedBus, selectedAge, { selectedChipSize }) { onVehicleTap(selectedBus) }
+            }
+        }
+
         host.markers.forEach { marker ->
             key(marker.id) {
                 MarkerAnnotation({ marker.position }, priority = marker.drawPriority(selectedVehicleId)) {
                     val solo = marker.item?.vehicle
                     val fade = Modifier.alpha(marker.opacity)
                     if (solo != null) {
+                        val selected = solo.id == selectedVehicleId
                         VehicleChip(
                             vehicle = solo,
                             style = vehiclePinStyle,
-                            selected = solo.id == selectedVehicleId,
+                            selected = selected,
                             offDirection = solo.runsOtherDirection(activeDirectionTripIds),
-                            modifier = fade.noRippleClickable { onVehicleTap(solo) },
+                            age = selectedAge.takeIf { selected },
+                            modifier = fade
+                                .noRippleClickable { onVehicleTap(solo) }
+                                .then(if (selected) Modifier.onSizeChanged { selectedChipSize = it } else Modifier),
                         )
                     } else {
                         val members = marker.members.map { it.vehicle }
@@ -563,6 +589,7 @@ private fun MarkerAnnotation(
     coordinate: () -> Coordinate,
     priority: Long = 0,
     anchor: ViewAnnotationAnchor = ViewAnnotationAnchor.BOTTOM,
+    offsetX: Double = 0.0,
     offsetY: Double = 0.0,
     content: @Composable @UiComposable () -> Unit,
 ) {
@@ -575,6 +602,7 @@ private fun MarkerAnnotation(
             priority(priority)
             annotationAnchor {
                 anchor(anchor)
+                offsetX(offsetX)
                 offsetY(offsetY)
             }
         },
@@ -591,6 +619,55 @@ private val AgeTipGap = DS.Space.xs / 2
 
 /** A stop callout floats above every marker, the selected bus included. */
 private const val CALLOUT_PRIORITY = 200L
+
+/** The selected bus's age badge sits on the bus, under the callouts. */
+private const val AGE_BADGE_PRIORITY = 150L
+
+/**
+ * The selected bus's age badge on its chip's top right corner, which [chipSize] places: a view of its own, so the
+ * chip never changes size, and a scope of its own, so only the badge recomposes as it counts.
+ */
+@Composable
+@MapboxMapComposable
+private fun SelectedBusAgeBadge(
+    marker: MapMarker<VehicleItem>,
+    bus: Vehicle,
+    age: State<Int?>,
+    chipSize: () -> IntSize,
+    onTap: () -> Unit,
+) {
+    val seconds = age.value
+    val size = chipSize()
+    // added once there is something to show: Mapbox never shows an annotation that started out empty
+    if (seconds == null || size == IntSize.Zero) return
+    val offset = with(LocalDensity.current) { positionAgeBadgeOffset(size) }
+    MarkerAnnotation(
+        coordinate = { marker.position },
+        priority = AGE_BADGE_PRIORITY,
+        anchor = ViewAnnotationAnchor.TOP_LEFT,
+        offsetX = offset.x.toDouble(),
+        offsetY = offset.y.toDouble(),
+    ) {
+        PositionAgeBadge(bus, seconds, Modifier.alpha(marker.opacity).noRippleClickable(onClick = onTap))
+    }
+}
+
+/**
+ * The [ids] that have joined the map, one more each frame: each marker is a view of its own, and building a
+ * line's worth in one frame stalls it. Ids already on the map stay when the list changes.
+ */
+@Composable
+private fun rememberJoinedOneAFrame(ids: List<Any>): Set<Any> {
+    val joined = remember { mutableStateSetOf<Any>() }
+    LaunchedEffect(ids) {
+        joined.retainAll(ids.toSet())
+        ids.filterNot(joined::contains).forEach {
+            withFrameNanos {}
+            joined += it
+        }
+    }
+    return joined
+}
 
 /** The selected bus draws above every other marker, as it does on iOS. */
 private fun MapMarker<VehicleItem>.drawPriority(selectedVehicleId: String?): Long =
