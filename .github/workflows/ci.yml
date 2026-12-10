@@ -1,10 +1,9 @@
 name: CI
 
 # Checks every PR runs before it merges, path-filtered so a change only pays for what it touched.
-# Everything runs on GitHub-hosted runners through the same mise tasks as local work: JS, strings and Android
-# on Linux (inside the free allowance), iOS on the xcode-27 image (billed per minute at 10x, so it only runs when
-# apps/ios changes, and not again on the push to main: the PR already ran it, and ios-testflight.yml archives main).
-# `ci` is the one required check.
+# JS, strings and Android run here on Linux through the same mise tasks as local work. The iOS build and unit
+# tests run on Xcode Cloud instead (workflow "PR tests", apps/ios/AGENTS.md), which reports its own check on the PR:
+# GitHub bills macOS minutes at about 10x Linux. `ci` is the one required check here.
 on:
   pull_request:
   push:
@@ -26,7 +25,6 @@ jobs:
     outputs:
       js: ${{ steps.filter.outputs.js }}
       android: ${{ steps.filter.outputs.android }}
-      ios: ${{ steps.filter.outputs.ios }}
       apps: ${{ steps.filter.outputs.apps }}
       landing: ${{ steps.filter.outputs.landing }}
     steps:
@@ -57,17 +55,12 @@ jobs:
               - packages/backend/convex/** # the build reads prod's public queries
               - package.json
               - bun.lock
-            # mise.toml stays out of the ios filter: most of its edits are unrelated tasks, and an edit to
-            # the ios tasks or tools only shows on the next ios PR or the weekly upload
             android:
               - *shared
               - apps/android/**
-              - mise.toml # the job's Java and tasks; it runs on Linux, unlike the iOS one
+              - mise.toml # the job's Java and tasks
               - scripts/check-permissions.ts
               - docs/compliance/permissions.json
-            ios:
-              - *shared
-              - apps/ios/**
             apps:
               - *shared
               - apps/ios/**
@@ -153,28 +146,10 @@ jobs:
       - run: mise run android:test
       - run: bun scripts/check-permissions.ts android
 
-  ios:
-    name: iOS build and unit tests
-    needs: changes
-    if: needs.changes.outputs.ios == 'true' && github.ref != 'refs/heads/main'
-    runs-on: xcode-27 # same Xcode as local; macos-latest still ships Xcode 26
-    timeout-minutes: 30
-    env:
-      MISE_DISABLE_TOOLS: java,github:rorkai/App-Store-Connect-CLI
-    steps:
-      - uses: actions/checkout@v6
-      - uses: jdx/mise-action@v5
-      - uses: actions/cache@v6
-        with:
-          path: apps/ios/.build/SourcePackages
-          key: ios-spm-${{ hashFiles('apps/ios/project.yml') }}
-          restore-keys: ios-spm-
-      - run: mise run ios:test
-
   ci:
     name: ci
     if: always()
-    needs: [changes, js, strings, android, ios]
+    needs: [changes, js, strings, android]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

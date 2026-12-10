@@ -27,7 +27,7 @@ settings:
 packages:
   ConvexMobile:
     url: https://github.com/get-convex/convex-swift
-    # exact: no Package.resolved is committed, and ConvexService.isDroppedChannel matches this SDK's error text
+    # exact: ConvexService.isDroppedChannel matches this SDK's error text
     exactVersion: "0.9.0"
   PostHog:
     url: https://github.com/PostHog/posthog-ios
@@ -182,6 +182,9 @@ targets:
     platform: iOS
     sources:
       - path: Tests
+      # tests run where the source tree isn't (Xcode Cloud), so the shipped status.json travels in the bundle
+      - path: ../landing/public/status.json
+        buildPhase: resources
     dependencies:
       - target: Busu
     settings:
