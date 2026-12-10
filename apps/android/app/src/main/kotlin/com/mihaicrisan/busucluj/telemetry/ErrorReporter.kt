@@ -1,6 +1,7 @@
 package com.mihaicrisan.busucluj.telemetry
 
 import com.mihaicrisan.busucluj.data.convex.ReadTimeoutException
+import com.mihaicrisan.busucluj.data.convex.isDroppedChannel
 import dev.convex.android.ClientException
 import dev.convex.android.ConvexError
 import dev.convex.android.InternalError
@@ -17,6 +18,7 @@ enum class ErrorCategory { TRANSPORT, DECODE, SERVER, STORAGE }
 fun errorCategory(error: Throwable): ErrorCategory = when (error) {
     is SerializationException -> ErrorCategory.DECODE
     is InternalError -> if (error.causes().any { it is ClientException }) ErrorCategory.TRANSPORT else ErrorCategory.DECODE
+    is ServerError if error.isDroppedChannel -> ErrorCategory.TRANSPORT
     is ClientException.InternalException, is ReadTimeoutException, is IOException -> ErrorCategory.TRANSPORT
     is ClientException, is ServerError, is ConvexError -> ErrorCategory.SERVER
     else -> ErrorCategory.STORAGE

@@ -70,6 +70,7 @@ class FakeFfi : MobileConvexClientInterface {
 }
 
 val droppedChannel get() = ClientException.InternalException("channel closed")
+val lostInFlight get() = ClientException.ServerException("Connection lost while action was in flight")
 
 fun convexOver(ffi: FakeFfi, scope: CoroutineScope = CoroutineScope(SupervisorJob())) = ConvexService(
     ConvexClient("https://unused.invalid", { _, _, socket -> ffi.also { it.socket = socket } }),

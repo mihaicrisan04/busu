@@ -27,7 +27,8 @@ settings:
 packages:
   ConvexMobile:
     url: https://github.com/get-convex/convex-swift
-    from: "0.8.1"
+    # exact: no Package.resolved is committed, and ConvexService.isDroppedChannel matches this SDK's error text
+    exactVersion: "0.9.0"
   PostHog:
     url: https://github.com/PostHog/posthog-ios
     from: "3.92.0"

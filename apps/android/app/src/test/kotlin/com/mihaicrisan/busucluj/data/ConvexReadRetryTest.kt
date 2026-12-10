@@ -75,6 +75,21 @@ class ConvexReadRetryTest {
     }
 
     @Test
+    fun `an action lost in flight is retried like a dropped channel`() = runTest {
+        failing("actions:getAllStops", times = 2, error = { lostInFlight })
+        assertEquals(emptyList<Any>(), convex.getAllStops())
+        assertEquals(3, ffi.calls("actions:getAllStops"))
+    }
+
+    @Test
+    fun `an action that stays lost in flight gives up after three calls as the SDK's ServerError`() = runTest {
+        failing("actions:getAllStops", times = Int.MAX_VALUE, error = { lostInFlight })
+        val error = assertThrows<ServerError> { convex.getAllStops() }
+        assertEquals("Connection lost while action was in flight", error.message)
+        assertEquals(3, ffi.calls("actions:getAllStops"))
+    }
+
+    @Test
     fun `retries wait 500ms then 2s, stretched by at most a quarter`() = runTest {
         val attemptsAt = mutableListOf<Long>()
         ffi.action("actions:getAllStops") {
@@ -93,6 +108,8 @@ class ConvexReadRetryTest {
         val errors = listOf<() -> Exception>(
             { ClientException.InternalException("socket reset") },
             { ClientException.ServerException("boom") },
+            { ClientException.ServerException("Authentication changed before the request completed") },
+            { ClientException.InternalException("Connection lost while action was in flight") },
             { ClientException.ConvexException("\"bad\"") },
         )
         errors.forEachIndexed { index, error ->

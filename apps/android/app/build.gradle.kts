@@ -185,8 +185,6 @@ dependencies {
     implementation("dev.convex:android-convexmobile:${libs.versions.convex.get()}@aar") {
         isTransitive = true
     }
-    // convex pulls JNA 5.14, whose x86_64 libjnidispatch.so isn't 16 KB page aligned
-    implementation("${libs.jna.get()}@aar")
 
     implementation(libs.posthog.android)
     // core + native crashes; the umbrella artifact would also pull session replay
