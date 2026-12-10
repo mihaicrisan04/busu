@@ -44,7 +44,7 @@ jobs:
             status=$(curl --fail --silent --show-error "$DOKPLOY_URL/api/compose.one?composeId=$DOKPLOY_COMPOSE_ID" \
               -H "x-api-key: $DOKPLOY_API_KEY" | jq -r .composeStatus)
             echo "dokploy: $status"
-            [ "$status" = done ] && exit 0
+            [ "$status" = "done" ] && exit 0
             [ "$status" = error ] && exit 1
             sleep 10
           done
