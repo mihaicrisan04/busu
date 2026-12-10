@@ -3,6 +3,7 @@ import Foundation
 import os
 import PostHog
 import Sentry
+import UIKit
 
 /// Anonymous product analytics (PostHog, EU cloud) and crash + error reporting
 /// (Sentry), behind the single Settings → "Share anonymous data" switch.
@@ -27,6 +28,8 @@ enum Telemetry {
         config.optOut = !isEnabled
         PostHogSDK.shared.setup(config)
         PostHogSDK.shared.register(["environment": AppConfig.environment.rawValue])
+        watchForeground()
+        _ = NetworkPath.shared // a reading before any read can time out
 
         if isEnabled {
             startSentry()
@@ -104,21 +107,78 @@ enum Telemetry {
         }
     }
 
-    private static let reportedSlots = OSAllocatedUnfairLock(initialState: Set<String>())
+    /// Sends each failure once per launch, context and category, so a load that
+    /// keeps failing offline can't burn the error quota and a transport outage
+    /// can't hide a later decode or storage bug. A transport failure while the app
+    /// can't reach the network (no network, or not in front of the user) says
+    /// nothing about the backend and isn't sent. A slot is only taken when the
+    /// error is actually sent.
+    final class ErrorReporter: Sendable {
+        private let isEnabled: @Sendable () -> Bool
+        private let canReachNetwork: @Sendable () -> Bool
+        private let capture: @Sendable (Error, String, Category) -> Void
+        private let sent = OSAllocatedUnfairLock(initialState: Set<String>())
+
+        init(
+            isEnabled: @escaping @Sendable () -> Bool,
+            canReachNetwork: @escaping @Sendable () -> Bool,
+            capture: @escaping @Sendable (Error, String, Category) -> Void
+        ) {
+            self.isEnabled = isEnabled
+            self.canReachNetwork = canReachNetwork
+            self.capture = capture
+        }
+
+        func report(_ error: Error, _ context: String) {
+            guard !(error is CancellationError), !Task.isCancelled, isEnabled() else { return }
+            let category = Telemetry.category(of: error)
+            guard category != .transport || canReachNetwork() else { return }
+            if sent.withLock({ $0.insert("\(context)/\(category)").inserted }) {
+                capture(error, context, category)
+            }
+        }
+    }
+
+    /// Background launches (a widget, a Live Activity, a location wake-up) run
+    /// reads nobody is waiting for, and a timeout there says nothing about the
+    /// backend. False until the first activation: `start()` runs before it.
+    private static let isInForeground = OSAllocatedUnfairLock(initialState: false)
+
+    private static func watchForeground() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { _ in
+            isInForeground.withLock { $0 = true }
+        }
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { _ in
+            isInForeground.withLock { $0 = false }
+        }
+    }
+
+    /// Before the first path reading the network is unknown, not missing.
+    static func canReachNetwork(inForeground: Bool, networkSatisfied: Bool?) -> Bool {
+        inForeground && networkSatisfied != false
+    }
+
+    private static let errors = ErrorReporter(
+        isEnabled: { SentrySDK.isEnabled },
+        canReachNetwork: {
+            canReachNetwork(
+                inForeground: isInForeground.withLock { $0 },
+                networkSatisfied: NetworkPath.shared.isSatisfied.value
+            )
+        },
+        capture: { error, context, category in
+            SentrySDK.capture(error: error) { scope in
+                scope.setTag(value: context, key: "context")
+                scope.setTag(value: category.rawValue, key: "category")
+            }
+        }
+    )
 
     /// A failure the user would notice (missing buses, stops, timetable), after
-    /// any retries ran out. Each context reports once per launch and category,
-    /// so a load that keeps failing offline can't burn the error quota, and a
-    /// transport outage can't hide a later decode or storage bug.
+    /// any retries ran out.
     static func report(_ error: Error, _ context: String) {
-        guard !(error is CancellationError), !Task.isCancelled, SentrySDK.isEnabled else { return }
-        let category = category(of: error)
-        let isFirst = reportedSlots.withLock { $0.insert("\(context)/\(category)").inserted }
-        guard isFirst else { return }
-        SentrySDK.capture(error: error) { scope in
-            scope.setTag(value: context, key: "context")
-            scope.setTag(value: category.rawValue, key: "category")
-        }
+        errors.report(error, context)
     }
 
     // MARK: - Performance
