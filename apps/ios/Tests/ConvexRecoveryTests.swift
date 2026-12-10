@@ -630,6 +630,74 @@ struct TelemetryCategoryTests {
     }
 }
 
+/// A `Telemetry.ErrorReporter` behind a network gate the test flips, and what it sent.
+private final class Reports {
+    let reporter: Telemetry.ErrorReporter
+    private let reachable = OSAllocatedUnfairLock(initialState: true)
+    private let captured = OSAllocatedUnfairLock(initialState: [String]())
+
+    init() {
+        let reachable = reachable, captured = captured
+        reporter = Telemetry.ErrorReporter(
+            isEnabled: { true },
+            canReachNetwork: { reachable.withLock { $0 } },
+            capture: { _, context, category in captured.withLock { $0.append("\(context)/\(category)") } }
+        )
+    }
+
+    var canReachNetwork: Bool {
+        get { reachable.withLock { $0 } }
+        set { reachable.withLock { $0 = newValue } }
+    }
+
+    var sent: [String] { captured.withLock { $0 } }
+}
+
+struct ErrorReporterTests {
+    @Test func transportFailuresAreDroppedWhileTheNetworkIsOutOfReach() {
+        let reports = Reports()
+        reports.canReachNetwork = false
+        reports.reporter.report(ConvexService.ReadTimedOut(), "sync.routes")
+        reports.reporter.report(URLError(.notConnectedToInternet), "stops.fetchAll")
+        #expect(reports.sent.isEmpty)
+    }
+
+    @Test func aDroppedFailureLeavesItsSlotForTheNextOne() {
+        let reports = Reports()
+        reports.canReachNetwork = false
+        reports.reporter.report(ConvexService.ReadTimedOut(), "sync.routes")
+        #expect(reports.sent.isEmpty)
+        reports.canReachNetwork = true
+        reports.reporter.report(ConvexService.ReadTimedOut(), "sync.routes")
+        #expect(reports.sent == ["sync.routes/transport"])
+    }
+
+    @Test func otherFailuresAreSentWithoutANetwork() {
+        let reports = Reports()
+        reports.canReachNetwork = false
+        reports.reporter.report(DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "")), "sync.routes")
+        reports.reporter.report(ClientError.ServerError(msg: "Server Error"), "sync.routes")
+        #expect(reports.sent == ["sync.routes/decode", "sync.routes/server"])
+    }
+
+    @Test func eachContextAndCategoryIsSentOncePerLaunch() {
+        let reports = Reports()
+        for _ in 0 ..< 3 {
+            reports.reporter.report(ConvexService.ReadTimedOut(), "sync.routes")
+        }
+        reports.reporter.report(ConvexService.ReadTimedOut(), "stops.fetchAll")
+        #expect(reports.sent == ["sync.routes/transport", "stops.fetchAll/transport"])
+    }
+
+    @Test func theNetworkIsOnlyOutOfReachInTheBackgroundOrWhenKnownMissing() {
+        #expect(Telemetry.canReachNetwork(inForeground: true, networkSatisfied: true))
+        #expect(Telemetry.canReachNetwork(inForeground: true, networkSatisfied: nil))
+        #expect(!Telemetry.canReachNetwork(inForeground: true, networkSatisfied: false))
+        #expect(!Telemetry.canReachNetwork(inForeground: false, networkSatisfied: true))
+        #expect(!Telemetry.canReachNetwork(inForeground: false, networkSatisfied: nil))
+    }
+}
+
 struct ResubscribeTests {
     @Test func backsOffFromTwoSecondsToThirty() {
         var resubscribe = Resubscribe()
