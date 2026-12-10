@@ -32,6 +32,13 @@ description = "Run Android unit tests"
 dir = "{{config_root}}/apps/android"
 run = "./gradlew --console=plain :app:testDebugUnitTest"
 
+[tasks."ci:android"]
+description = "What CI proves for Android: build, lint and unit tests in one Gradle run, then the permissions check"
+run = [
+  "apps/android/gradlew -p apps/android --console=plain :app:assembleDebug :app:lintDebug :app:testDebugUnitTest",
+  "bun scripts/check-permissions.ts android",
+]
+
 [tasks."android:run"]
 description = "Build, install and launch on the running emulator/device"
 dir = "{{config_root}}/apps/android"

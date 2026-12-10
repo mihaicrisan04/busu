@@ -103,12 +103,26 @@ async function status() {
     `${landing.length ? `${landing.length} file(s) changed since ${lastTag}` : "unchanged"} · status.json minVersion ios ${appStatus.minVersion?.ios} android ${appStatus.minVersion?.android}, maintenance ${appStatus.maintenance?.active ? "ON" : "off"}`,
   );
 
-  const ci =
-    await $`gh run list --workflow ci.yml --branch main --limit 1 --json conclusion,headSha --jq ${'.[0] // empty | "\\(.conclusion // "running") on \\(.headSha[0:8])"'}`
+  // CI runs on PRs, not on main: report the checks of the PR main's head was merged from
+  const head = await git("rev-parse", main);
+  const pr = (
+    await $`gh api repos/{owner}/{repo}/commits/${head}/pulls --jq ${".[0].number // empty"}`
       .quiet()
       .nothrow()
-      .text();
-  line("ci", ci.trim() || "no ci run on main yet");
+      .text()
+  ).trim();
+  const checks = pr
+    ? await $`gh pr checks ${pr} --json name,bucket --jq ${'map("\\(.name) \\(.bucket)") | join(", ")'}`
+        .quiet()
+        .nothrow()
+        .text()
+    : "";
+  line(
+    "ci",
+    pr
+      ? `#${pr}: ${checks.trim() || "no checks"}`
+      : `main's head ${head.slice(0, 8)} came from no PR`,
+  );
   const prs =
     await $`gh pr list --state open --json number,title --jq ${'.[] | "#\\(.number) \\(.title)"'}`
       .quiet()
