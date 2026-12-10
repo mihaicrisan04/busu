@@ -130,8 +130,8 @@ class PlusStore(context: Context, private val scope: CoroutineScope) : PlusPurch
             scope.launch { loadProducts() }
             // RevenueCat's lifecycle events reach PostHog tied to this install only with consent
             scope.launch {
-                Telemetry.enabled.collect { on ->
-                    Purchases.sharedInstance.setAttributes(mapOf("\$posthogUserId" to if (on) PostHog.distinctId() else ""))
+                Telemetry.enabled.collect {
+                    Purchases.sharedInstance.setAttributes(mapOf("\$posthogUserId" to if (Telemetry.sending) PostHog.distinctId() else ""))
                 }
             }
         }

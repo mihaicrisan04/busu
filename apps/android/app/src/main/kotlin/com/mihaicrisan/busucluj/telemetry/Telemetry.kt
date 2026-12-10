@@ -6,6 +6,7 @@ import android.app.ActivityManager.RunningAppProcessInfo
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
+import android.provider.Settings
 import android.util.Log
 import androidx.core.content.edit
 import com.mihaicrisan.busucluj.BuildConfig
@@ -27,7 +28,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * Anonymous product analytics (PostHog, EU cloud) and crash + error reporting
  * (Sentry), behind the single "Share anonymous data" switch. No identify
  * calls, person profiles, screenshots or session replay: events carry a random
- * install id and nothing that links them to a person.
+ * install id and nothing that links them to a person. Play's pre-launch robots
+ * run on Firebase Test Lab and never send anything, whatever the switch says.
  */
 // holds only the application context, which lives as long as the process
 @SuppressLint("StaticFieldLeak")
@@ -36,8 +38,9 @@ object Telemetry {
 
     private lateinit var app: Context
     private lateinit var prefs: SharedPreferences
+    private var onTestLab = false
     private val errors = ErrorReporter(
-        isEnabled = { _enabled.value && Sentry.isEnabled() },
+        isEnabled = { sending && Sentry.isEnabled() },
         canReachNetwork = { isVisible() && app.getSystemService(ConnectivityManager::class.java).hasUsableNetwork() },
     ) { error, context, category ->
         Sentry.captureException(error) { scope ->
@@ -59,6 +62,7 @@ object Telemetry {
         app = context.applicationContext
         prefs = app.getSharedPreferences("telemetry", Context.MODE_PRIVATE)
         _enabled.value = prefs.getBoolean(ENABLED_KEY, false)
+        onTestLab = Settings.System.getString(app.contentResolver, "firebase.test.lab") == "true"
 
         val config = PostHogAndroidConfig(BuildConfig.POSTHOG_KEY, "https://eu.i.posthog.com").apply {
             personProfiles = PersonProfiles.NEVER
@@ -66,13 +70,13 @@ object Telemetry {
             captureScreenViews = false
             captureDeepLinks = false
             sessionReplay = false
-            optOut = !_enabled.value
+            optOut = !sending
         }
         PostHogAndroid.setup(app, config)
         PostHog.register("environment", BuildConfig.ENVIRONMENT)
         PostHog.register("\$geoip_disable", true)
 
-        if (_enabled.value) startSentry()
+        if (sending) startSentry()
     }
 
     /** The Settings switch: the change itself is sent while tracking is on —
@@ -86,7 +90,7 @@ object Telemetry {
     fun setEnabled(on: Boolean) {
         prefs.edit { putBoolean(ENABLED_KEY, on) }
         _enabled.value = on
-        if (on) {
+        if (sending) {
             PostHog.optIn()
             startSentry()
         } else {
@@ -94,6 +98,10 @@ object Telemetry {
             Sentry.close()
         }
     }
+
+    /** The user's choice, overruled on Test Lab devices. */
+    val sending: Boolean
+        get() = _enabled.value && !onTestLab
 
     private fun startSentry() {
         SentryAndroid.init(app) { options ->
