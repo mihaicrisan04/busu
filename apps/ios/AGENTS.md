@@ -14,6 +14,14 @@ bun scripts/check-permissions.ts ios   # entitlements + usage strings vs docs/co
 
 - When to launch the simulator, and how: `verify-busu` skill ("Pick the surface"). `mise run ios:device` installs on the paired iPhone (signing notes in `README.md`).
 
+## CI
+
+PRs that touch `apps/ios/` are built and tested on Xcode Cloud (25 free compute hours a month with the Developer Program), not on GitHub's macOS runners (BUSU-168). TestFlight uploads stay on GitHub: `ios-testflight.yml`.
+
+- `ci_scripts/ci_post_clone.sh` runs after Xcode Cloud clones: it installs the xcodegen `mise.toml` pins, generates the project and resolves its packages into Xcode Cloud's DerivedData. It runs under plain `sh`; try it locally with `CI_PRIMARY_REPOSITORY_PATH=$(git rev-parse --show-toplevel) sh apps/ios/ci_scripts/ci_post_clone.sh` (it uses the mise you have).
+- The workflow lives in App Store Connect, not in git: Busu → Xcode Cloud → "PR tests". Start condition: pull request changes to `main`, files in `apps/ios/`, auto-cancel on. Xcode 27, Test action, scheme `Busu`, latest iPhone simulator.
+- Its result shows on the PR as its own check next to `ci`. It can't be a required check, because it only runs on PRs that touch `apps/ios/`, so look at it before merging an iOS PR. Usage: App Store Connect → Xcode Cloud → Usage.
+
 ## Layout
 
 - `Sources/Extensions/DesignSystem.swift`, `Shared/TransitPalette.swift` (shared with the widgets): design tokens (colours, spacing, radii, type). Never hardcode a value that has a token.
