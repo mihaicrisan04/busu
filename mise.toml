@@ -6,6 +6,8 @@ xcbeautify = { version = "latest", os = ["macos"] }
 swiftformat = { version = "latest", os = ["macos"] }
 swiftlint = { version = "latest", os = ["macos"] }
 java = "temurin-21"
+actionlint = "1.7.12" # with shellcheck, lints .github in `mise run check`
+shellcheck = "0.11.0"
 "github:rorkai/App-Store-Connect-CLI" = { version = "5.17.1", bin = "asc", os = ["macos"] }
 
 [env]
@@ -344,7 +346,7 @@ echo "worktree:setup done:$summary"
 '''
 
 [tasks.check]
-description = "Lint, typecheck (release notes included), tests, RO/EN strings, cross-app constants, store listing limits, iOS permissions, the bundled What's New feed and doc links, in parallel"
+description = "Lint, typecheck (release notes included), tests, GitHub workflows, RO/EN strings, cross-app constants, store listing limits, iOS permissions, the bundled What's New feed and doc links, in parallel"
 depends = ["check:*"]
 
 [tasks."check:lint"]
@@ -378,6 +380,10 @@ run = "bun scripts/check-permissions.ts ios"
 [tasks."check:whats-new"]
 hide = true
 run = "bun scripts/whats-new.ts --check"
+
+[tasks."check:workflows"]
+hide = true
+run = "actionlint"
 
 [tasks."check:docs"]
 hide = true
