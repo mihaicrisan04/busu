@@ -13,3 +13,4 @@ mise trust "$repo/mise.toml"
 cd "$repo/apps/ios"
 mise install xcodegen # only the version mise.toml pins, none of its other tools
 mise exec xcodegen -- xcodegen generate
+
