@@ -5,7 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -36,10 +36,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.node.Ref
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -48,7 +48,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -124,11 +126,10 @@ private val MARKER_BLEED = 5.dp
 private val BADGE_WIDTH = 30.dp
 private val BADGE_HEIGHT = 17.dp
 
-/** Margin beside and above the selected bus chip for the age badge, which only
- *  touches the chip's top right corner. Only while selected, so no other marker's
- *  tap area grows. */
-private val BADGE_ROOM_BESIDE = BADGE_WIDTH - 8.dp
-private val BADGE_ROOM_ABOVE = BADGE_HEIGHT - 5.dp
+/** Where the age badge sits on the bus chip's top right corner: its left edge this far in from the chip's
+ *  right, its top this far above the chip's top. */
+private val BADGE_INTO_CHIP = 8.dp
+private val BADGE_ABOVE_CHIP = BADGE_HEIGHT - 5.dp
 
 /**
  * A live bus. Unselected it is a neutral chip carrying the line number in the
@@ -143,6 +144,8 @@ fun VehicleChip(
     selected: Boolean,
     offDirection: Boolean,
     modifier: Modifier = Modifier,
+    /** How old the bus's position is, read out with it; the map shows it on a badge of its own. */
+    age: State<Int?>? = null,
 ) {
     val mode = transitMode(vehicle.routeType)
     val color = Busu.colors.forLine(mode, vehicle.routeShortName)
@@ -167,14 +170,12 @@ fun VehicleChip(
         vehicle.routeShortName,
     )
 
-    // read only by the badge and the semantics: the chip itself does not recompose each second
-    val age = rememberPositionAge(vehicle.timestamp, counting = selected)
     val resources = LocalContext.current.resources
 
     Box(
         modifier = modifier.clearAndSetSemantics {
             contentDescription = description
-            age.value?.let { seconds ->
+            age?.value?.let { seconds ->
                 val spoken = if (seconds < 60) {
                     resources.getQuantityString(R.plurals.map_seconds_accessibility, seconds, seconds)
                 } else {
@@ -185,25 +186,20 @@ fun VehicleChip(
         },
         contentAlignment = Alignment.Center,
     ) {
-        // the marker stands on its bottom edge, so room above and beside it never moves the chip
-        val beside = if (selected) BADGE_ROOM_BESIDE else MARKER_BLEED
-        val above = if (selected) BADGE_ROOM_ABOVE else MARKER_BLEED
-        Box(modifier = Modifier.padding(start = beside, top = above, end = beside, bottom = MARKER_BLEED).scale(scale)) {
+        Box(modifier = Modifier.padding(MARKER_BLEED).scale(scale)) {
             when (style) {
                 VehiclePinStyle.MINIMAL -> MinimalChip(vehicle.routeShortName, color, neutral, content, selected)
                 VehiclePinStyle.DETAILED -> DetailedChip(vehicle.routeShortName, mode, color, neutral, content, selected)
             }
         }
-        PositionAgeBadge(age, color, Modifier.align(Alignment.TopEnd))
     }
 }
 
-/** Whole seconds since the bus's position was measured, ticking while [counting];
- *  null otherwise, or when the bus carries no readable timestamp. */
+/** Whole seconds since a bus's position was measured at [timestamp], ticking; null without a readable one. */
 @Composable
-private fun rememberPositionAge(timestamp: String?, counting: Boolean): State<Int?> =
-    produceState<Int?>(initialValue = null, timestamp, counting) {
-        val fix = timestamp?.takeIf { counting }?.let { runCatching { Instant.parse(it) }.getOrNull() }
+fun rememberPositionAge(timestamp: String?): State<Int?> =
+    produceState<Int?>(initialValue = null, timestamp) {
+        val fix = timestamp?.let { runCatching { Instant.parse(it) }.getOrNull() }
         if (fix == null) {
             value = null
             return@produceState
@@ -216,17 +212,19 @@ private fun rememberPositionAge(timestamp: String?, counting: Boolean): State<In
         }
     }
 
-/** How old the selected bus's position is, off the marker's top right: it fades
- *  in with the selection. */
+/**
+ * How old the selected bus's position is, [seconds], over its chip's top right corner: a map view of its own, so the
+ * chip never changes size for it. It fades in as it appears and leaves with the selection.
+ */
 @Composable
-private fun PositionAgeBadge(age: State<Int?>, color: Color, modifier: Modifier = Modifier) {
-    val shown = remember { Ref<Int>() }
-    age.value?.let { shown.value = it }
+fun PositionAgeBadge(vehicle: Vehicle, seconds: Int, modifier: Modifier = Modifier) {
+    val color = Busu.colors.forLine(transitMode(vehicle.routeType), vehicle.routeShortName)
+    val appearing = remember { MutableTransitionState(false).apply { targetState = true } }
     AnimatedVisibility(
-        visible = age.value != null,
-        modifier = modifier,
+        visibleState = appearing,
+        // the chip reads the age out
+        modifier = modifier.clearAndSetSemantics {},
         enter = fadeIn(tween(DS.Motion.QuickMillis)),
-        exit = fadeOut(tween(DS.Motion.QuickMillis)),
     ) {
         Box(
             modifier = Modifier
@@ -236,10 +234,17 @@ private fun PositionAgeBadge(age: State<Int?>, color: Color, modifier: Modifier 
                 .border(0.5.dp, Color.Black.copy(alpha = 0.14f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            MarkerLabel(PositionAge.text(shown.value ?: 0), color, 11.sp)
+            MarkerLabel(PositionAge.text(seconds), color, 11.sp)
         }
     }
 }
+
+/** From a bus chip's anchor, its bottom centre, to the age badge's top left, in pixels, for a [VehicleChip]
+ *  measured at [chipSize]. */
+fun Density.positionAgeBadgeOffset(chipSize: IntSize): Offset = Offset(
+    x = chipSize.width / 2f - (MARKER_BLEED + BADGE_INTO_CHIP).toPx(),
+    y = chipSize.height - MARKER_BLEED.toPx() + BADGE_ABOVE_CHIP.toPx(),
+)
 
 /** Circle with the line number; when selected the ring darkens around a
  *  full-colour core — iOS's "container in container" look. */

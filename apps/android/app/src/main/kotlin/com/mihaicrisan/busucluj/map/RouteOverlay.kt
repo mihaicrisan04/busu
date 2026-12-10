@@ -11,7 +11,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -47,7 +46,6 @@ import com.mapbox.maps.extension.compose.style.sources.generated.rememberGeoJson
 import com.mapbox.maps.extension.style.expressions.generated.Expression
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.model.Coordinate
-import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
 import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.TransitShades
@@ -109,35 +107,12 @@ private const val ARROWS_FADE = 0.15
  *
  * The geometry is rebuilt only when the shapes or the split point actually
  * change, so a vehicle tick that leaves the bus on its point never touches the style. A new line grows out from
- * the bus across [visibleMeters] of map; one that closes stays as it was drawn
- * while it fades out.
+ * the bus across [visibleMeters] of map; one that closes leaves at once.
  */
 @Composable
 @MapboxMapComposable
 @OptIn(MapboxDelicateApi::class)
 internal fun RouteOverlay(shapes: List<RouteShape>, color: Color, splitIndex: Int?, visibleMeters: () -> Double?) {
-    val open = shapes.any { it.coordinates.isNotEmpty() }
-    val current = DrawnRoute(shapes, color, splitIndex)
-    val lastOpen = remember { Ref<DrawnRoute>() }
-    if (open) lastOpen.value = current
-
-    val presence = remember { Animatable(if (open) 1f else 0f) }
-    LaunchedEffect(open) {
-        if (open) presence.snapTo(1f) else presence.animateTo(0f, tween(DS.Motion.QuickMillis))
-    }
-    val visible by remember { derivedStateOf { presence.value > 0f } }
-    val drawn = if (!open && visible) lastOpen.value ?: current else current
-
-    RouteLayers(drawn, visibleMeters) { presence.value.toDouble() }
-}
-
-private data class DrawnRoute(val shapes: List<RouteShape>, val color: Color, val splitIndex: Int?)
-
-@Composable
-@MapboxMapComposable
-@OptIn(MapboxDelicateApi::class)
-private fun RouteLayers(route: DrawnRoute, visibleMeters: () -> Double?, presence: () -> Double) {
-    val (shapes, color, splitIndex) = route
     val geometry = remember(routeSignature(shapes, splitIndex)) { splitRoute(shapes, splitIndex) }
 
     val inactiveSource = rememberGeoJsonSourceState(sourceId = "busu-route-inactive")
@@ -165,15 +140,12 @@ private fun RouteLayers(route: DrawnRoute, visibleMeters: () -> Double?, presenc
     val drawIn = remember { Animatable(1f) }
     val drawnShapes = remember { Ref<Set<String>>() }
     val latestGeometry by rememberUpdatedState(geometry)
-    // straight into the style: neither the draw-in nor the fade recomposes anything
+    // straight into the style: the draw-in recomposes nothing
     fun restyle() {
         val progress = drawIn.value.toDouble()
         val grown = (progress / GROWING).coerceAtMost(1.0)
         val reach = if (grown < 1) grown * (visibleMeters() ?: Double.MAX_VALUE) else Double.MAX_VALUE
-        val shown = presence()
-        inactive.lineOpacity = DoubleValue(INACTIVE_OPACITY * grown * shown)
-        traveled.lineOpacity = DoubleValue(TRAVELED_OPACITY * shown)
-        upcoming.lineOpacity = DoubleValue(shown)
+        inactive.lineOpacity = DoubleValue(INACTIVE_OPACITY * grown)
         // the two parts meet at the bus: traveled ends there, upcoming starts there
         val traveledReach = (reach / latestGeometry.traveledMeters).coerceAtMost(1.0)
         val upcomingReach = (reach / latestGeometry.upcomingMeters).coerceAtMost(1.0)
@@ -182,7 +154,7 @@ private fun RouteLayers(route: DrawnRoute, visibleMeters: () -> Double?, presenc
         // the arrows fade in as the strokes fill the screen: half way for a line growing
         // both ways from its bus, at the end for one growing from its first stop
         val arrowsStart = (if (latestGeometry.traveled != null) 0.5 else 1.0) * GROWING
-        arrows.iconOpacity = DoubleValue(((progress - arrowsStart) / ARROWS_FADE).coerceIn(0.0, 1.0) * shown)
+        arrows.iconOpacity = DoubleValue(((progress - arrowsStart) / ARROWS_FADE).coerceIn(0.0, 1.0))
     }
 
     LaunchedEffect(geometry) {
@@ -202,7 +174,7 @@ private fun RouteLayers(route: DrawnRoute, visibleMeters: () -> Double?, presenc
         }
     }
     LaunchedEffect(inactive, traveled, upcoming, arrows) {
-        snapshotFlow { drawIn.value to presence() }.collect { restyle() }
+        snapshotFlow { drawIn.value }.collect { restyle() }
     }
 
     LineLayer(sourceState = inactiveSource, layerId = "busu-route-inactive-layer", lineLayerState = inactive)

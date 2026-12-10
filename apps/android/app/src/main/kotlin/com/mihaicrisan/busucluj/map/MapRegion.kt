@@ -48,11 +48,14 @@ fun lerp(from: Coordinate, to: Coordinate, fraction: Float): Coordinate {
 /** Index of the polyline vertex closest to [target] — where the route splits into
  *  travelled and upcoming. Squared degrees are fine at city scale. */
 fun nearestIndex(coordinates: List<Coordinate>, target: Coordinate): Int? =
-    coordinates.indices.minByOrNull {
-        val dLat = coordinates[it].latitude - target.latitude
-        val dLon = coordinates[it].longitude - target.longitude
-        dLat * dLat + dLon * dLon
-    }
+    coordinates.indices.minByOrNull { coordinates[it].squaredDegreesTo(target) }
+
+/** Squared distance in degrees: enough to order points by nearness across a city. */
+fun Coordinate.squaredDegreesTo(other: Coordinate): Double {
+    val lat = latitude - other.latitude
+    val lon = longitude - other.longitude
+    return lat * lat + lon * lon
+}
 
 /**
  * The region a set of coordinates fits into, with iOS's 1.3x breathing room.
