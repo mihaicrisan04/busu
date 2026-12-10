@@ -171,6 +171,9 @@ enum Telemetry {
             SentrySDK.capture(error: error) { scope in
                 scope.setTag(value: context, key: "context")
                 scope.setTag(value: category.rawValue, key: "category")
+                if category == .transport {
+                    TransportWatch.shared.annotate(scope)
+                }
             }
         }
     )

@@ -46,6 +46,7 @@ object Telemetry {
         Sentry.captureException(error) { scope ->
             scope.setTag("context", context)
             scope.setTag("category", category.name.lowercase())
+            if (category == ErrorCategory.TRANSPORT) TransportWatch.annotate(scope)
         }
     }
 
