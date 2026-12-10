@@ -95,7 +95,7 @@ enum Telemetry {
         switch error {
         case is DecodingError, is EncodingError: .decode
         case is ConvexService.ReadTimedOut: .transport
-        case ClientError.InternalError where ConvexService.isDroppedChannel(error): .transport
+        case _ where ConvexService.isDroppedChannel(error): .transport
         // ConvexMobile also reports a subscription update it couldn't decode this way
         case ClientError.InternalError: .internal
         case is ClientError: .server

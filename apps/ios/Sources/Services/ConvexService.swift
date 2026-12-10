@@ -112,8 +112,7 @@ final class ConvexService: ConvexReading {
         }
     }
 
-    /// Up to three attempts, retrying only the dropped channel ConvexMobile throws
-    /// when a call races the websocket (re)connecting.
+    /// Up to three attempts, retrying only a call the websocket dropped.
     static func retryingDroppedChannel<T>(
         delays: [Duration] = [.milliseconds(500), .seconds(2)],
         _ operation: () async throws -> T
@@ -128,9 +127,14 @@ final class ConvexService: ConvexReading {
         return try await operation()
     }
 
+    /// ConvexMobile fails a call that races the websocket (re)connecting with "channel closed",
+    /// and one already sent when the connection drops with "Connection lost while action was in flight".
     static func isDroppedChannel(_ error: Error) -> Bool {
-        guard case let ClientError.InternalError(msg) = error else { return false }
-        return msg.contains("channel closed")
+        switch error {
+        case let ClientError.InternalError(msg): msg.contains("channel closed")
+        case let ClientError.ServerError(msg): msg.contains("Connection lost while action was in flight")
+        default: false
+        }
     }
 
     /// the backend only fetches live vehicles and trips while a heartbeat came

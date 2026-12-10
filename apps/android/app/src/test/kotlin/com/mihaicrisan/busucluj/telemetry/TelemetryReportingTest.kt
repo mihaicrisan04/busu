@@ -4,6 +4,7 @@ import com.mihaicrisan.busucluj.data.FakeFfi
 import com.mihaicrisan.busucluj.data.convex.ReadTimeoutException
 import com.mihaicrisan.busucluj.data.convexOver
 import com.mihaicrisan.busucluj.data.droppedChannel
+import com.mihaicrisan.busucluj.data.lostInFlight
 import dev.convex.android.ClientException
 import dev.convex.android.ConvexError
 import dev.convex.android.ServerError
@@ -86,6 +87,13 @@ class TelemetryReportingTest {
     @Test
     fun `an action that lost its channel is transport`() = runTest {
         val ffi = FakeFfi().apply { action("actions:getAllStops") { throw droppedChannel } }
+        val error = errorFrom { convexOver(ffi).getAllStops() }
+        assertEquals(ErrorCategory.TRANSPORT, errorCategory(error))
+    }
+
+    @Test
+    fun `an action lost in flight is transport, though the SDK calls it a ServerError`() = runTest {
+        val ffi = FakeFfi().apply { action("actions:getAllStops") { throw lostInFlight } }
         val error = errorFrom { convexOver(ffi).getAllStops() }
         assertEquals(ErrorCategory.TRANSPORT, errorCategory(error))
     }

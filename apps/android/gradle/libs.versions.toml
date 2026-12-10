@@ -14,8 +14,8 @@ glance = "1.2.0"
 serializationJson = "1.9.0"
 coroutines = "1.10.2"
 mapbox = "11.23.1"
-convex = "0.8.0"
-jna = "5.19.1"
+# isDroppedChannel in data/convex/ConvexService.kt matches this SDK's error text: re-check on bump
+convex = "0.9.0"
 posthog = "3.72.8"
 sentry = "8.61.1"
 sentryGradle = "6.24.0"
@@ -44,7 +44,6 @@ kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 mapbox-maps = { group = "com.mapbox.maps", name = "android-ndk27", version.ref = "mapbox" }
 mapbox-compose = { group = "com.mapbox.extension", name = "maps-compose-ndk27", version.ref = "mapbox" }
 mapbox-telemetry = { group = "com.mapbox.module", name = "maps-telemetry-ndk27", version.ref = "mapbox" }
-jna = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
 posthog-android = { group = "com.posthog", name = "posthog-android", version.ref = "posthog" }
 sentry-android-core = { group = "io.sentry", name = "sentry-android-core", version.ref = "sentry" }
 sentry-android-ndk = { group = "io.sentry", name = "sentry-android-ndk", version.ref = "sentry" }

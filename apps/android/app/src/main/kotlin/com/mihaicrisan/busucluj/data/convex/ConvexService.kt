@@ -11,6 +11,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.StopPass
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import dev.convex.android.ConvexClient
 import dev.convex.android.InternalError
+import dev.convex.android.ServerError
 import dev.convex.android.WebSocketState
 import kotlin.random.Random
 import kotlin.reflect.typeOf
@@ -41,15 +42,19 @@ private const val READ_DEADLINE_MS = 30_000L
 /** A half-up backend keeps the socket open but never answers. */
 class ReadTimeoutException : Exception("no answer within ${READ_DEADLINE_MS / 1000}s")
 
-/** The error a call gets when it races the websocket (re)connecting. */
-private val InternalError.isDroppedChannel: Boolean get() = message == "channel closed"
+/** A call the websocket dropped: one racing the (re)connect, or one already sent when the connection went. */
+internal val Throwable.isDroppedChannel: Boolean get() = when (this) {
+    is InternalError -> message == "channel closed"
+    is ServerError -> message == "Connection lost while action was in flight"
+    else -> false
+}
 
 /** Up to three attempts, retrying only a dropped channel; each wait is stretched by up to 25%. */
 internal suspend fun <T> retryingDroppedChannel(operation: suspend () -> T): T {
     for (wait in READ_RETRY_DELAYS_MS) {
         try {
             return operation().also { currentCoroutineContext().ensureActive() }
-        } catch (e: InternalError) {
+        } catch (e: Exception) {
             if (!e.isDroppedChannel) throw e
         }
         delay((wait * Random.nextDouble(1.0, 1.25)).toLong())

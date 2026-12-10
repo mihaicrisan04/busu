@@ -67,6 +67,7 @@ private func until(_ condition: () -> Bool) async {
 }
 
 private let dropped: Result<String, Error> = .failure(ClientError.InternalError(msg: "channel closed"))
+private let lostInFlight: Result<String, Error> = .failure(ClientError.ServerError(msg: "Connection lost while action was in flight"))
 
 private let stopsJSON = #"[{"_id":"s1","stopId":1,"stopName":"Piața Unirii","stopLat":46.77,"stopLon":23.59}]"#
 private let routeJSON = #"{"_id":"r1","routeId":1,"agencyId":2,"routeShortName":"25","routeLongName":"Bucium - Unirii","routeType":3}"#
@@ -271,7 +272,22 @@ struct ConvexRecoveryTests {
         #expect(ConvexService.isDroppedChannel(ClientError.InternalError(msg: "UniFFI.ClientError.InternalError(msg: \"channel closed\")")))
         #expect(!ConvexService.isDroppedChannel(ClientError.InternalError(msg: "connection refused")))
         #expect(!ConvexService.isDroppedChannel(ClientError.ServerError(msg: "channel closed")))
+        #expect(ConvexService.isDroppedChannel(ClientError.ServerError(msg: "Connection lost while action was in flight")))
+        #expect(!ConvexService.isDroppedChannel(ClientError.InternalError(msg: "Connection lost while action was in flight")))
+        #expect(!ConvexService.isDroppedChannel(ClientError.ServerError(msg: "Authentication changed before the request completed")))
         #expect(!ConvexService.isDroppedChannel(URLError(.notConnectedToInternet)))
+    }
+
+    @Test func anActionLostInFlightIsRetried() async {
+        let load = Task { await repository.loadAllStops() }
+        await reads.answer("actions:getAllStops", with: lostInFlight)
+        await reads.answer("actions:getAllStops", with: .success(stopsJSON))
+        await load.value
+
+        #expect(repository.stopsLoad.state == .loaded)
+        #expect(repository.allStops.map(\.stopId) == [1])
+        #expect(reads.count("actions:getAllStops") == 2)
+        #expect(captures.contexts.isEmpty)
     }
 
     @Test func exhaustedRetriesCaptureOnce() async {
@@ -604,6 +620,7 @@ struct InFlightCallsTests {
 struct TelemetryCategoryTests {
     @Test func transportOutagesDontShareASlotWithRealBugs() {
         #expect(Telemetry.category(of: ClientError.InternalError(msg: "channel closed")) == .transport)
+        #expect(Telemetry.category(of: ClientError.ServerError(msg: "Connection lost while action was in flight")) == .transport)
         #expect(Telemetry.category(of: URLError(.timedOut)) == .transport)
         #expect(Telemetry.category(of: ConvexService.ReadTimedOut()) == .transport)
         // a subscription update ConvexMobile couldn't decode
