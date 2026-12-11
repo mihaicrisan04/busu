@@ -1,5 +1,6 @@
 [tools]
 bun = "1.3.14" # same as packageManager in package.json, which CI reads
+node = "26" # astro, convex, vitest and wrangler run under node through their bin shebangs, so CI and laptops share one
 # macOS-only tools: the Linux CI jobs skip them
 xcodegen = { version = "2.46.0", os = ["macos"] } # pinned: Xcode Cloud generates the project too (apps/ios/ci_scripts)
 xcbeautify = { version = "latest", os = ["macos"] }
