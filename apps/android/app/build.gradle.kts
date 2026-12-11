@@ -1,8 +1,8 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
@@ -39,7 +39,9 @@ if (mapboxToken.isBlank()) {
 
 android {
     namespace = "com.mihaicrisan.busucluj"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     // strips native libs and extracts their symbols for Play; AGP skips both silently without it
     ndkVersion = "27.1.12297006"
 
@@ -75,10 +77,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
     }
 
     // the Convex SDK logs through android.util.Log, which a JVM unit test has no body for
@@ -130,6 +128,12 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
+    }
+}
+
 room {
     schemaDirectory("$projectDir/schemas")
 }
@@ -149,7 +153,7 @@ sentry {
     telemetry.set(false)
 }
 
-val checkReleaseMapboxToken by tasks.registering {
+val checkReleaseMapboxToken = tasks.register("checkReleaseMapboxToken") {
     val tokenPresent = mapboxToken.isNotBlank()
     doLast {
         check(tokenPresent) { "MAPBOX_ACCESS_TOKEN is missing: a release build would ship a blank map" }

@@ -39,15 +39,17 @@ class SyncManager(
     val schedulesRevision: Long get() = scheduleWrites.get()
 
     /** Runs before any schedule-cache read; does work at most once per process. */
-    private suspend fun purgeStaleScheduleCache() = purgeLock.withLock {
-        if (checkedScheduleCacheVersion) return
-        checkedScheduleCacheVersion = true
-        if (prefs.getInt(scheduleCacheVersionKey, 0) >= scheduleCacheVersion) return
-        scheduleDao.deleteAll()
-        scheduleWrites.incrementAndGet()
-        prefs.edit {
-            putInt(scheduleCacheVersionKey, scheduleCacheVersion)
-            remove(allSchedulesCachedAtKey)
+    private suspend fun purgeStaleScheduleCache() {
+        purgeLock.withLock {
+            if (checkedScheduleCacheVersion) return
+            checkedScheduleCacheVersion = true
+            if (prefs.getInt(scheduleCacheVersionKey, 0) >= scheduleCacheVersion) return
+            scheduleDao.deleteAll()
+            scheduleWrites.incrementAndGet()
+            prefs.edit {
+                putInt(scheduleCacheVersionKey, scheduleCacheVersion)
+                remove(allSchedulesCachedAtKey)
+            }
         }
     }
 
