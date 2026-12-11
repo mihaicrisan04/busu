@@ -25,7 +25,6 @@ export default defineConfig({
     },
   },
   vite: {
-    // @ts-expect-error Astro 5 runs Vite 6, @tailwindcss/vite is typed against Vite 8 (gone with Astro 7)
     plugins: [tailwindcss()],
     // worker/index.ts proxies /live.json to the backend; `astro dev` does the same
     server: {

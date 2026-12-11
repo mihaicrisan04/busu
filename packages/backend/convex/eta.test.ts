@@ -1003,10 +1003,13 @@ describe("a Live Activity following a bus", () => {
       await expect(
         t.action(internal.liveActivities.push, {}),
       ).rejects.toThrow();
-      const [ending] = await t.run((ctx) =>
+      const rows = await t.run((ctx) =>
         ctx.db.query("liveActivities").collect(),
       );
+      expect(rows).toHaveLength(1);
+      const [ending] = rows;
       expect(ending.endingSince).toBeGreaterThanOrEqual(NOW);
+      expect(ending.endingSince).toBeLessThan(NOW + 1000);
 
       await t.finishAllScheduledFunctions(vi.runAllTimers);
       expect(Date.now()).toBe((ending.endingSince ?? 0) + 5 * 60_000);
