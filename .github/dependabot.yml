@@ -25,7 +25,7 @@ updates:
     groups:
       js:
         update-types: [minor, patch]
-    # each needs its own migration: Astro 7 (Vite 8, content config changes), TypeScript 7 (native compiler, no implicit @types)
+    # Astro 7 needs its own migration (Vite 8, content config changes). TypeScript: the landing stays on 6 until @astrojs/check supports 7
     ignore:
       - dependency-name: astro
         update-types: [version-update:semver-major]
