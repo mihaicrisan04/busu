@@ -71,6 +71,7 @@ object Telemetry {
             captureScreenViews = false
             captureDeepLinks = false
             sessionReplay = false
+            surveys = false
             optOut = !sending
         }
         PostHogAndroid.setup(app, config)
