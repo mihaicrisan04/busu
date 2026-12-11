@@ -2,6 +2,13 @@
 # never hides in a batch. Merging stays manual. Not covered: Swift packages (no committed Package.resolved)
 # and the tool pins in mise.toml.
 version: 2
+# Mapbox's Maven serves artifacts without auth, so no credentials. Declared so Dependabot's proxy lets Gradle reach it;
+# it has no maven-metadata.xml, so Mapbox SDK bumps stay manual.
+registries:
+  mapbox:
+    type: maven-repository
+    url: https://api.mapbox.com/downloads/v2/releases/maven
+
 updates:
   - package-ecosystem: github-actions
     directories: ["/", "/.github/actions/*"]
@@ -30,6 +37,7 @@ updates:
 
   - package-ecosystem: gradle
     directory: /apps/android
+    registries: [mapbox]
     schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Bucharest }
     commit-message: { prefix: chore(android) }
     groups:
