@@ -19,7 +19,7 @@ convex = "0.9.0"
 posthog = "3.72.8"
 sentry = "8.67.0"
 sentryGradle = "6.28.0"
-revenuecat = "10.30.1"
+revenuecat = "11.7.0"
 junit = "4.13.2"
 
 [libraries]
