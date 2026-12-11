@@ -80,6 +80,7 @@ jobs:
           cp -R "$RUNNER_TEMP/preview" apps/landing/dist # a fresh checkout has no dist yet
       - uses: ./.github/actions/setup
         with:
+          tools: bun node
           bun-install: "false" # wrangler bundles worker/, which imports only repo files
       - id: upload
         working-directory: apps/landing

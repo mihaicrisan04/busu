@@ -68,11 +68,9 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: ./.github/actions/setup
         with:
-          bun-version-file: package.json
-
-      - run: bun install --frozen-lockfile
+          tools: bun node
 
       - name: Typecheck and test
         working-directory: packages/backend

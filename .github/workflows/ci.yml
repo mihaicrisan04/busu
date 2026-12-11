@@ -76,7 +76,7 @@ jobs:
       - if: steps.filter.outputs.check == 'true' || steps.filter.outputs.landing == 'true'
         uses: ./.github/actions/setup
         with:
-          tools: bun actionlint shellcheck
+          tools: bun node actionlint shellcheck
       - if: steps.filter.outputs.check == 'true'
         run: mise run check --continue-on-error # every failing check shows, not just the first
       # the /orar pages read the timetables from prod Convex at build time, through the public queries the apps use
