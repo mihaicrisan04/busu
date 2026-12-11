@@ -129,9 +129,7 @@ describe("protocol", () => {
       },
       reader(),
     );
-    expect(
-      (response?.result as { protocolVersion: string }).protocolVersion,
-    ).toBe("2025-11-25");
+    expect(response?.result).toMatchObject({ protocolVersion: "2025-11-25" });
   });
 
   test("notifications get no reply", async () => {
@@ -147,9 +145,12 @@ describe("protocol", () => {
       { jsonrpc: "2.0", id: 1, method: "tools/list" },
       reader(),
     );
-    const tools = (
-      response?.result as { tools: { name: string; annotations: object }[] }
-    ).tools;
+    const tools =
+      (
+        response?.result as
+          | { tools: { name: string; annotations: object }[] }
+          | undefined
+      )?.tools ?? [];
     expect(tools.map((t) => t.name)).toEqual([
       "find_line",
       "find_stop",
