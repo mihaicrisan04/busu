@@ -110,13 +110,14 @@ describe("tranzyFetch", () => {
     expect(calls).toHaveLength(1);
   });
 
-  test.each([
-    401, 403, 404,
-  ])("%i is a config error and never retried", async (code) => {
-    const calls = stubTranzy(status(code), ok);
-    await expect(fetchRoutes()).rejects.toBeInstanceOf(TranzyConfigError);
-    expect(calls).toHaveLength(1);
-  });
+  test.each([401, 403, 404])(
+    "%i is a config error and never retried",
+    async (code) => {
+      const calls = stubTranzy(status(code), ok);
+      await expect(fetchRoutes()).rejects.toBeInstanceOf(TranzyConfigError);
+      expect(calls).toHaveLength(1);
+    },
+  );
 
   test("a missing key is a config error without a request", async () => {
     vi.stubEnv("TRANZY_API_KEY", undefined);

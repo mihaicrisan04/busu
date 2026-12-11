@@ -102,18 +102,20 @@ describe("registration", () => {
     await seedStop(t);
     const vehicleId = await seedVehicle(t);
     await t.mutation(api.liveActivities.start, station);
+    const later = NOW + 60_000;
+    vi.setSystemTime(later);
     await t.mutation(api.liveActivities.start, {
       ...station,
       kind: "bus",
       vehicleId,
       routeShortName: "25",
-      expiresAt: NOW + 8 * 3600_000 + 60_000,
+      expiresAt: later + 8 * 3600_000 + 60_000,
     });
     expect(await activities(t)).toEqual([
       expect.objectContaining({
         kind: "bus",
         vehicleId,
-        expiresAt: NOW + 8 * 3600_000,
+        expiresAt: later + 8 * 3600_000,
       }),
     ]);
   });
