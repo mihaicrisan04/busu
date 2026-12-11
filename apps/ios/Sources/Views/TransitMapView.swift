@@ -117,7 +117,15 @@ struct TransitMapView: UIViewRepresentable {
         if let cameraMove, cameraMove.id != context.coordinator.ranMove {
             context.coordinator.ranMove = cameraMove.id
             map.setRegion(cameraMove.region, animated: true)
+            context.coordinator.landingSpan = Self.diagonal(of: map.regionThatFits(cameraMove.region))
         }
+    }
+
+    private static func diagonal(of region: MKCoordinateRegion) -> Double {
+        let center = region.center, span = region.span
+        let topLeft = MKMapPoint(CLLocationCoordinate2D(latitude: center.latitude + span.latitudeDelta / 2, longitude: center.longitude - span.longitudeDelta / 2))
+        let bottomRight = MKMapPoint(CLLocationCoordinate2D(latitude: center.latitude - span.latitudeDelta / 2, longitude: center.longitude + span.longitudeDelta / 2))
+        return hypot(bottomRight.x - topLeft.x, bottomRight.y - topLeft.y)
     }
 
     func makeCoordinator() -> Coordinator {
@@ -128,6 +136,8 @@ struct TransitMapView: UIViewRepresentable {
         var parent: TransitMapView
         /// The last camera command run.
         var ranMove: Int?
+        /// The diagonal of the view the camera is flying to, until it lands.
+        var landingSpan: Double?
         private var engine = VehicleClusterEngine()
 
         // what's currently on the map, keyed for stable diffing: solo dots by
@@ -629,11 +639,13 @@ struct TransitMapView: UIViewRepresentable {
         }
 
         /// Progress never touches SwiftUI state: it goes straight to the lines' renderers.
+        /// The strokes grow across the view the camera lands on: measured against the
+        /// view mid-flight, they would shrink back along the streets as it zooms in.
         private func drawIn(_ lines: [ColoredPolyline], on map: MKMapView) {
             drawingIn = lines
             routeAnimation = FrameAnimation(duration: 1.8) { [weak self, weak map] progress in
                 guard let self, let map else { return }
-                let span = hypot(map.visibleMapRect.width, map.visibleMapRect.height)
+                let span = landingSpan ?? hypot(map.visibleMapRect.width, map.visibleMapRect.height)
                 for line in drawingIn {
                     line.setDrawIn(progress, across: span)
                     restyle(line, on: map)
@@ -1074,6 +1086,7 @@ struct TransitMapView: UIViewRepresentable {
         /// pan/zoom gesture recomputes once on idle, not every frame — this is
         /// also the only place the resting region is reported back.
         func mapView(_ map: MKMapView, regionDidChangeAnimated _: Bool) {
+            landingSpan = nil
             cameraIdleWork?.cancel()
             let work = DispatchWorkItem { [weak self, weak map] in
                 guard let self, let map else { return }
@@ -1945,17 +1958,18 @@ class ColoredPolyline: MKPolyline {
     }
 
     /// The strokes grow out from the bus across the visible map while the
-    /// other direction fades in. The arrows fade in as the strokes fill the
+    /// other direction fades in. The arrows appear as the strokes fill the
     /// screen: half way for a line growing both ways from its bus, at the end
-    /// for one growing from its first stop.
+    /// for one growing from its first stop. They appear in one step: they are
+    /// drawn into tiles, and every opacity step would draw all of them again.
     func setDrawIn(_ progress: CGFloat, across visibleSpan: Double) {
-        let growing = 0.75, arrowsFade = 0.15
+        let growing = 0.75
         let grown = min(1, progress / growing)
         let arrowsStart = (boundaryPoint > 0 ? 0.5 : 1) * growing
         switch style {
         case .upcoming, .traveled: reach = grown < 1 ? grown * visibleSpan / max(length, 1) : 1
         case .inactive: opacity = grown
-        case .arrows: opacity = min(1, max(0, progress - arrowsStart) / arrowsFade)
+        case .arrows: opacity = progress >= arrowsStart ? 1 : 0
         }
     }
 
@@ -2004,7 +2018,8 @@ final class FrameAnimation: NSObject {
     private let step: (CGFloat) -> Void
     private let finish: () -> Void
     private var link: CADisplayLink?
-    private var started: CFTimeInterval?
+    private var elapsed: CFTimeInterval = 0
+    private var lastShown: CFTimeInterval?
 
     init(duration: CFTimeInterval, step: @escaping (CGFloat) -> Void, finish: @escaping () -> Void) {
         self.duration = duration
@@ -2022,10 +2037,13 @@ final class FrameAnimation: NSObject {
         link = nil
     }
 
+    /// A frame held up on the main thread moves it on by two frames at most:
+    /// a stall pauses the animation instead of making it jump ahead.
     @objc private func tick(_ link: CADisplayLink) {
-        let start = started ?? link.timestamp
-        started = start
-        let progress = min(1, (link.targetTimestamp - start) / duration)
+        let frame = link.targetTimestamp - link.timestamp
+        elapsed += min(link.targetTimestamp - (lastShown ?? link.timestamp), 2 * frame)
+        lastShown = link.targetTimestamp
+        let progress = min(1, elapsed / duration)
         step(progress)
         guard progress >= 1 else { return }
         cancel()
