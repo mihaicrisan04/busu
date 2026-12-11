@@ -1,5 +1,6 @@
-import { defineCollection, z } from "astro:content";
+import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
+import { z } from "astro/zod";
 import {
   APP_STORE_LIMIT,
   appStoreText,
@@ -16,7 +17,7 @@ import {
 // One file per version in releases/ at the repo root. The website changelog, App Store and
 // TestFlight text, Play notes and the GitHub Release all come from it (bun scripts/release-notes.ts).
 // Strict, so an unquoted comma in `{ ro: a, b, en: c }` fails as a stray key instead of cutting the text.
-const perLanguage = <T extends z.ZodTypeAny>(value: T) =>
+const perLanguage = <T extends z.ZodType>(value: T) =>
   z.object({ ro: value, en: value }).strict();
 
 const text = perLanguage(z.string().min(1));
