@@ -148,7 +148,11 @@ final class MapViewModel {
     private let routeShapes = StationRouteShapes()
     @ObservationIgnored private var stationRouteLoads: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private var loadTask: Task<Void, Never>?
-    @ObservationIgnored private var retryTask: Task<Void, Never>?
+    /// What a load leaves failed is asked for again by itself after each of
+    /// these waits, before recovery has to. An opened line starts with all of them.
+    private let retryDelays: [Duration]
+    @ObservationIgnored private var retryDelaysLeft: [Duration] = []
+    @ObservationIgnored private var laterRetry: Task<Void, Never>?
     /// Fit the region to the full route shape when it loads, even if the line
     /// has live vehicles.
     @ObservationIgnored private var fitToShapeOnLoad = false
@@ -163,6 +167,10 @@ final class MapViewModel {
     private struct LeftCamera {
         let screen: MapDestination
         let region: MKCoordinateRegion
+    }
+
+    init(retryDelays: [Duration] = [.seconds(1), .seconds(3)]) {
+        self.retryDelays = retryDelays
     }
 
     func bind(to repository: TransitDataRepository) {
@@ -374,14 +382,18 @@ final class MapViewModel {
         switch new.last {
         case let .line(line):
             if line != loadedLine || old.isEmpty {
+                retryDelaysLeft = retryDelays
                 load(line)
+            } else {
+                // back on top: what failed while it was covered
+                retryFailedLoads()
             }
         case .station:
             break
         case nil:
             loadTask?.cancel()
-            retryTask?.cancel()
-            retryTask = nil
+            loadTask = nil
+            laterRetry?.cancel()
             covered = [:]
         }
 
@@ -467,35 +479,52 @@ final class MapViewModel {
     /// Recovery: rerun the selected line's loads that failed, in place, keeping
     /// whatever already loaded on screen.
     func retryFailedLoads() {
-        guard let selection, !details.isLoading, retryTask == nil else { return }
-        guard let bundle = details.bundle else {
-            let fitToShape = fitToShapeOnLoad
-            load(selection)
-            fitToShapeOnLoad = fitToShape
-            return
-        }
+        laterRetry?.cancel()
+        guard let selection, loadTask == nil, hasFailedLoads else { return }
+        let bundle = details.bundle
         let retrySchedule = details.scheduleFailed
         let retryShapes = details.shapesFailed
-        let retryDirections = !missingDirections(of: bundle, for: selection).isEmpty
-        let retryConnections = details.stopRoutesFailed || retryDirections
-        guard retrySchedule || retryShapes || retryConnections else { return }
-        retryTask = Task {
+        let retryConnections = bundle.map { details.stopRoutesFailed || !missingDirections(of: $0, for: selection).isEmpty } ?? true
+        details.isLoading = bundle == nil
+        loadTask = Task {
             if retrySchedule {
                 await loadSchedule(for: selection)
             }
-            if retryShapes {
-                await loadShapePoints(for: selection)
-            }
-            if retryDirections {
+            if let bundle {
+                if retryShapes {
+                    await loadShapePoints(for: selection)
+                }
                 await loadOtherDirections(of: bundle, for: selection)
+            } else {
+                await loadDetails(for: selection)
+                if isCurrent(selection) {
+                    details.isLoading = false
+                }
             }
             if retryConnections {
                 await loadStopRoutes(for: selection)
             }
-            // a cancelled retry was already replaced by a new selection
-            if !Task.isCancelled {
-                retryTask = nil
-            }
+            finishLoad(of: selection)
+        }
+    }
+
+    /// Something of the top line is still missing once its load has ended.
+    private var hasFailedLoads: Bool {
+        guard let selection else { return false }
+        guard let bundle = details.bundle else { return true }
+        return details.scheduleFailed || details.shapesFailed || details.stopRoutesFailed
+            || !missingDirections(of: bundle, for: selection).isEmpty
+    }
+
+    /// A failed load is usually a slow moment on the backend: `line` asks again
+    /// shortly, without waiting for a reconnect.
+    private func retryLater(_ line: RouteSelection) {
+        guard repository != nil, selection == line, hasFailedLoads, !retryDelaysLeft.isEmpty else { return }
+        let delay = retryDelaysLeft.removeFirst()
+        laterRetry = Task {
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            retryFailedLoads()
         }
     }
 
@@ -505,8 +534,8 @@ final class MapViewModel {
     /// line covered it, or a fresh load.
     private func load(_ line: RouteSelection) {
         loadTask?.cancel()
-        retryTask?.cancel()
-        retryTask = nil
+        loadTask = nil
+        laterRetry?.cancel()
         fitToShapeOnLoad = false
         // another bus of the line, or the line opened again: its route stays drawn through the reload
         let sameLine = loadedLine?.routeId == line.routeId ? details : nil
@@ -536,7 +565,15 @@ final class MapViewModel {
                 details.isLoading = false
             }
             await loadStopRoutes(for: line)
+            finishLoad(of: line)
         }
+    }
+
+    /// A cancelled load was already replaced by a new selection.
+    private func finishLoad(of line: RouteSelection) {
+        guard !Task.isCancelled else { return }
+        loadTask = nil
+        retryLater(line)
     }
 
     /// A load's result still belongs on screen: not cancelled, same line.
