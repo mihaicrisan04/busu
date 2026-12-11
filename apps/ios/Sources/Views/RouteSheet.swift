@@ -2,38 +2,120 @@ import CoreLocation
 import SwiftUI
 import TipKit
 
-/// How far the route sheet has risen off its peek detent, as the bottom
-/// fade's 0…1 progress. Observable on purpose: only the fade reads it, so a
-/// drag doesn't re-render the sheet. `isCompact` flips once, when the sheet is
-/// too short for its full header. A drag reports the height every frame and
-/// the progress follows it as is; a release reports one jump to the detent,
-/// and that step is animated.
+/// The route sheet's peek and how far the sheet has risen off it, as the
+/// bottom fade's 0…1 progress. Observable on purpose: only the fade and the
+/// header read it, so neither a drag nor a measurement re-renders the sheet.
+/// `isCompact` flips once, when the sheet is too short for its full header.
+/// A drag reports the height every frame and the progress follows it as is;
+/// a release reports one jump to the detent, and that step is animated.
 @MainActor @Observable
 final class SheetRise {
+    /// What the peek is made of, as the sheet measured it.
+    struct PeekParts: Equatable {
+        var showsTickets = true
+        var header: CGFloat = 0
+        var tickets: CGFloat = 0
+        var bottomInset: CGFloat = 0
+    }
+
     private(set) var fade: Double = 1
     private(set) var isCompact = false
     @ObservationIgnored private var lastHeight: CGFloat = .infinity
     /// A height change bigger than a drag frame can produce: a snap.
     private static let jump: CGFloat = 24
 
-    @ObservationIgnored var peek: CGFloat = 0 {
-        didSet { update() }
+    @ObservationIgnored private var peek: CGFloat = 0
+    /// The first height comes from a sizing pass, header-high, not from where
+    /// the sheet rests. Nothing follows the height until a turn later, when
+    /// the sheet has its real size: a pill header for one pass would cost the
+    /// opening frame two more.
+    @ObservationIgnored private var isSized = false
+    @ObservationIgnored private var report: Task<Void, Never>?
+    /// Only the screen on top speaks for the sheet's peek.
+    @ObservationIgnored private var isShown = false
+
+    @ObservationIgnored var parts = PeekParts() {
+        didSet {
+            if parts != oldValue {
+                measurePeek()
+            }
+        }
     }
 
     @ObservationIgnored var height: CGFloat = .infinity {
-        didSet { update() }
+        didSet {
+            if oldValue == .infinity {
+                Task { [weak self] in
+                    self?.isSized = true
+                    // a sheet opening on its pill shows it at once, not morphing into it
+                    var settle = Transaction()
+                    settle.disablesAnimations = true
+                    withTransaction(settle) { self?.update() }
+                }
+            }
+            update()
+        }
     }
 
     @ObservationIgnored private let fadeRise: ClosedRange<CGFloat>
     @ObservationIgnored private let compactBelow: CGFloat
+    @ObservationIgnored private let onPeekChange: (CGFloat) -> Void
 
     /// `fade` is points risen above the peek; `compactBelow` is a sheet height.
-    init(fade: ClosedRange<CGFloat>, compactBelow: CGFloat) {
+    init(fade: ClosedRange<CGFloat>, compactBelow: CGFloat, onPeekChange: @escaping (CGFloat) -> Void) {
         fadeRise = fade
         self.compactBelow = compactBelow
+        self.onPeekChange = onPeekChange
+    }
+
+    /// Back on top, this line's peek is the sheet's again.
+    func show() {
+        isShown = true
+        reportPeek()
+    }
+
+    func hide() {
+        isShown = false
+        report?.cancel()
+    }
+
+    /// Hands the peek to the host once it has held for a moment: the title
+    /// can re-wrap as the line loads, and the detent moves once it settles.
+    private func reportPeek() {
+        guard isShown, peek > 0 else { return }
+        report?.cancel()
+        report = Task { [peek, onPeekChange] in
+            try? await Task.sleep(for: .milliseconds(150))
+            if !Task.isCancelled {
+                onPeekChange(peek)
+            }
+        }
+    }
+
+    private func measurePeek() {
+        guard let measured = Self.peek(of: parts), measured != peek else { return }
+        peek = measured
+        update()
+        reportPeek()
+    }
+
+    /// With the ticket tiles on, the peek shows the header and the tiles,
+    /// ending one `DS.Space.l` under them: the inset the close button keeps
+    /// from the top corner, so they sit concentric in the sheet. The sheet's
+    /// bottom safe area counts towards it. Nil until measured. With the tiles
+    /// off, the peek is the pill: just the compact header.
+    private static func peek(of parts: PeekParts) -> CGFloat? {
+        guard parts.showsTickets else { return SheetPill.detent }
+        guard parts.header > 0, parts.tickets > 0 else { return nil }
+        let content = parts.header + DS.Space.s + parts.tickets
+        return max((content + DS.Space.l - parts.bottomInset).rounded(.up), SheetPill.steadyShapeMinHeight)
     }
 
     private func update() {
+        guard isSized else {
+            lastHeight = height
+            return
+        }
         let snapped = abs(height - lastHeight) > Self.jump
         // the change belongs to the low end of the snap, where the sheet is
         // near its peek: late on the way down, early on the way up
@@ -139,15 +221,17 @@ struct RouteSheet: View, Equatable {
     /// Where each direction's timetable drum rests, by direction; a missing
     /// entry follows now. Only the timetable reads it.
     @State private var timetableAnchors: [Int: Int] = [:]
-    @State private var rise = SheetRise(fade: Self.fadeRise, compactBelow: SheetPill.steadyShapeMinHeight)
-    @State private var headerHeight: CGFloat = 0
-    @State private var ticketsHeight: CGFloat = 0
+    /// Holds the measured peek too: measuring it never re-renders the sheet.
+    @State private var rise: SheetRise
     @State private var bottomInset: CGFloat = 0
 
     init(content: Content, actions: Actions) {
         self.content = content
         self.actions = actions
         _currentDirection = State(initialValue: content.initialDirection)
+        _rise = State(initialValue: SheetRise(
+            fade: Self.fadeRise, compactBelow: SheetPill.steadyShapeMinHeight, onPeekChange: actions.onPeekHeightChange
+        ))
     }
 
     nonisolated static func == (lhs: RouteSheet, rhs: RouteSheet) -> Bool {
@@ -183,23 +267,18 @@ struct RouteSheet: View, Equatable {
         // forms: their crossfade never lets the rows show through
         .pinnedSheetHeader { header }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rise.height = $0 }
-        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: {
+            bottomInset = $0
+            rise.parts.bottomInset = $0
+        }
         .animation(.easeInOut(duration: 0.25), value: displayDirection)
         .animation(DS.Motion.snappy, value: rise.isCompact)
         .onChange(of: isLiveBus, initial: true) { _, isLiveBus in AppTips.isBusSelected = isLiveBus }
-        .onDisappear { AppTips.isBusSelected = false }
-        .onChange(of: peekHeight, initial: true) { _, height in
-            if let height {
-                rise.peek = height
-            }
-        }
-        // the title can re-wrap as the line loads: the detent moves once it settles
-        .task(id: peekHeight) {
-            guard let peekHeight else { return }
-            try? await Task.sleep(for: .milliseconds(150))
-            if !Task.isCancelled {
-                actions.onPeekHeightChange(peekHeight)
-            }
+        .onChange(of: showBuyTickets, initial: true) { _, shows in rise.parts.showsTickets = shows }
+        .onAppear { rise.show() }
+        .onDisappear {
+            AppTips.isBusSelected = false
+            rise.hide()
         }
     }
 
@@ -237,7 +316,7 @@ struct RouteSheet: View, Equatable {
         if showBuyTickets {
             buyTicketsSection
                 .padding(.horizontal)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { ticketsHeight = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rise.parts.tickets = $0 }
         }
         timetableSection(dir)
         // crossfades on a direction flip, overlapping rather than stacking
@@ -257,18 +336,6 @@ struct RouteSheet: View, Equatable {
     /// enters under the ticket tiles must already be dissolving, and a longer
     /// ramp let the next section flash lit before it dimmed.
     private static let fadeRise: ClosedRange<CGFloat> = 0 ... DS.Space.xs
-
-    /// With the ticket tiles on, the peek shows the header and the tiles,
-    /// ending one `DS.Space.l` under them: the inset the close button keeps
-    /// from the top corner, so they sit concentric in the sheet. The sheet's
-    /// bottom safe area counts towards it. Nil until measured. With the tiles
-    /// off, the peek is the pill: just the compact header.
-    private var peekHeight: CGFloat? {
-        guard showBuyTickets else { return SheetPill.detent }
-        guard headerHeight > 0, ticketsHeight > 0 else { return nil }
-        let content = headerHeight + DS.Space.s + ticketsHeight
-        return max((content + DS.Space.l - bottomInset).rounded(.up), SheetPill.steadyShapeMinHeight)
-    }
 
     // MARK: - Direction flip (tap the title → glass menu of the two directions)
 
@@ -332,7 +399,7 @@ struct RouteSheet: View, Equatable {
             } trailing: {
                 HeaderCloseButton(action: actions.onClose)
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rise.parts.header = $0 }
         }
     }
 

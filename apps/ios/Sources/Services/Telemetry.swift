@@ -36,12 +36,13 @@ enum Telemetry {
         }
     }
 
+    /// Opting in or out waits for the events tracked before it.
     static func apply(enabled: Bool) {
         if enabled {
-            PostHogSDK.shared.optIn()
+            trackQueue.async { PostHogSDK.shared.optIn() }
             startSentry()
         } else {
-            PostHogSDK.shared.optOut()
+            trackQueue.async { PostHogSDK.shared.optOut() }
             SentrySDK.close()
         }
         let distinctID = enabled ? PostHogSDK.shared.getDistinctId() : nil
@@ -84,8 +85,15 @@ enum Telemetry {
 
     // MARK: - Product analytics
 
+    /// PostHog writes each event to disk before sending it, so events leave the main thread.
+    private static let trackQueue = DispatchQueue(label: "busu.telemetry.track", qos: .utility)
+
     static func track(_ event: AnalyticsEvent) {
-        PostHogSDK.shared.capture(event.name, properties: event.properties)
+        let name = event.name
+        let properties = event.properties
+        trackQueue.async {
+            PostHogSDK.shared.capture(name, properties: properties)
+        }
     }
 
     // MARK: - Errors

@@ -123,10 +123,10 @@ struct RenderBudgetTests {
         #expect(opening.count("MapSheet") > 0, "\(opening.redraws)")
         #expect(opening.count("LineScreen") > 0, "\(opening.redraws)")
         #expect(opening.count("TimetableView") > 0, "\(opening.redraws)")
-        // the sheet draws for the tap and for each part that lands; the heavy
-        // sections under it only when theirs does, and the stops only the rows
-        // near the screen
-        #expect(opening.count("RouteSheet") <= 14, "\(opening.redraws)")
+        // the sheet draws for the tap and for each part that lands, never
+        // for measuring itself; the heavy sections under it only when theirs
+        // does, and the stops only the rows near the screen
+        #expect(opening.count("RouteSheet") <= 7, "\(opening.redraws)")
         #expect(opening.count("StopTimelineRow") <= 12, "\(opening.redraws)")
         #expect(opening.count("MapScreen") <= 3, "\(opening.redraws)")
 
