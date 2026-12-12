@@ -1400,3 +1400,33 @@ describe("accuracy rollup", () => {
     ).rejects.toThrow("past the 3 days");
   });
 });
+
+describe("busStopEtas", () => {
+  test("each stop ahead of the bus gets the minutes stopArrivals gives it", async () => {
+    const t = newTest();
+    await seedLine(t);
+    // between stops 1 and 2
+    const bus = await insertVehicle(t, "851", 46.7475, NOW - 30_000);
+
+    const etas = await t.query(api.queries.busStopEtas, { vehicleId: bus });
+    expect(etas.map((e) => e.stopId)).toEqual([102, 103, 104]);
+    // 278 m, 834 m and 1.39 km at 18 km/h, from the fix 30 s ago
+    expect(etas.map((e) => e.etaMinutes)).toEqual([0, 2, 4]);
+    for (const { stopId, etaMinutes } of etas) {
+      const [arrival] = await t.query(api.queries.stopArrivals, { stopId });
+      expect(etaMinutes).toBe(arrival.etaMinutes);
+    }
+  });
+
+  test("an unknown or parked bus has none", async () => {
+    const t = newTest();
+    await seedLine(t);
+    const parked = await insertVehicle(t, "851", 46.7475, NOW - 60 * 60_000);
+    expect(
+      await t.query(api.queries.busStopEtas, { vehicleId: parked }),
+    ).toEqual([]);
+    expect(
+      await t.query(api.queries.busStopEtas, { vehicleId: "nope" }),
+    ).toEqual([]);
+  });
+});

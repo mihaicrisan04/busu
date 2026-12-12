@@ -19,6 +19,7 @@ import {
   tripModel,
   tripSegments,
 } from "./network";
+import type { BusStopEta } from "./validators/responses";
 import { isLive, VEHICLE_STALE_MS } from "./vehicles";
 
 // a bus whose predicted pass is this far behind us has left the stop
@@ -100,22 +101,16 @@ export async function stopArrivalRows(
       if (!placed) return [];
       const { model, position, positionAt } = placed;
       const { chain, stops, route, trip } = model;
-      const targetIdx = stops.findIndex(
-        (s, i) =>
-          s.stopId === stopId &&
-          chain.cumKm[i] + AT_STOP_KM >= position.progressKm,
-      );
+      const targetIdx = nextCallIdx(model, position, stopId);
       if (targetIdx === -1) return [];
 
-      const segments = await tripSegments(ctx, model, network);
-      const eta = predictSeconds(
-        chain,
-        position,
-        targetIdx,
-        segmentLookup(segments, model.bucket),
+      const lookup = segmentLookup(
+        await tripSegments(ctx, model, network),
+        model.bucket,
       );
+      const eta = predictSeconds(chain, position, targetIdx, lookup);
       const arrivesAt = positionAt + eta.seconds * 1000;
-      if (arrivesAt < network.now - GONE_AFTER_MS) return [];
+      if (gone(arrivesAt, network)) return [];
       const stop = stops[targetIdx];
       const nearestIdx = position.segIdx + (position.fraction < 0.5 ? 0 : 1);
 
@@ -129,10 +124,7 @@ export async function stopArrivalRows(
           routeColor: route.routeColor,
           tripId: trip.tripId,
           headsign: trip.tripHeadsign,
-          etaMinutes: Math.max(
-            0,
-            Math.round((arrivesAt - network.now) / 60_000),
-          ),
+          etaMinutes: minutesUntil(arrivesAt, network),
           stopsAway: Math.max(0, targetIdx - nearestIdx),
           positionAt,
           etaSource: eta.source,
@@ -150,3 +142,44 @@ export async function stopArrivalRows(
     .flat()
     .sort((a, b) => a.arrivesAt - b.arrivesAt || a.stopsAway - b.stopsAway);
 }
+
+// A live bus's estimate at every stop still ahead on its run, the same number
+// stopArrivalRows gives that stop for this bus.
+export async function busStopEtaRows(
+  ctx: QueryCtx,
+  network: Network,
+  vehicle: Doc<"vehicles">,
+): Promise<BusStopEta[]> {
+  const placed = await placeVehicle(ctx, network, vehicle);
+  if (!placed) return [];
+  const { model, position, positionAt } = placed;
+  const lookup = segmentLookup(
+    await tripSegments(ctx, model, network),
+    model.bucket,
+  );
+  const stopIds = new Set(model.stops.map((s) => s.stopId));
+  return [...stopIds].flatMap((stopId) => {
+    const idx = nextCallIdx(model, position, stopId);
+    if (idx === -1) return [];
+    const eta = predictSeconds(model.chain, position, idx, lookup);
+    const arrivesAt = positionAt + eta.seconds * 1000;
+    return gone(arrivesAt, network)
+      ? []
+      : [{ stopId, etaMinutes: minutesUntil(arrivesAt, network) }];
+  });
+}
+
+// The run's next call at the stop, -1 when it's behind the bus.
+function nextCallIdx(model: TripModel, position: Projection, stopId: number) {
+  return model.stops.findIndex(
+    (s, i) =>
+      s.stopId === stopId &&
+      model.chain.cumKm[i] + AT_STOP_KM >= position.progressKm,
+  );
+}
+
+const gone = (arrivesAt: number, network: Network) =>
+  arrivesAt < network.now - GONE_AFTER_MS;
+
+const minutesUntil = (arrivesAt: number, network: Network) =>
+  Math.max(0, Math.round((arrivesAt - network.now) / 60_000));
