@@ -12,6 +12,8 @@ struct TransitMapView: UIViewRepresentable {
     /// The open station's lines, faint and thin under everything else.
     let stationRoutes: [StationRoute]
     let routeStops: [PlainStopWithTime]
+    /// Minutes until the open bus reaches each stop still ahead of it, by stop id.
+    let routeStopMinutes: [Int: Int]
     let selectionColor: Color?
     /// Trips on the sheet's viewed direction — those buses' chips get the tint.
     let activeDirectionTripIds: Set<String>
@@ -38,6 +40,8 @@ struct TransitMapView: UIViewRepresentable {
     let onRegionSettled: (MKCoordinateRegion) -> Void
     let onVehicleTap: (Vehicle) -> Void
     let onStationTap: (PlainStop) -> Void
+    /// The tapped route stop's label was tapped.
+    let onRouteStopOpen: (PlainStopWithTime) -> Void
     /// Location button tapped while access is denied/restricted — the host
     /// shows the recovery path (Settings deep link) instead of a silent no-op.
     let onLocationDenied: () -> Void
@@ -57,7 +61,7 @@ struct TransitMapView: UIViewRepresentable {
         context.coordinator.ranMove = cameraMove?.id
 
         map.register(VehicleAnnotationView.self, forAnnotationViewWithReuseIdentifier: VehicleAnnotationView.id)
-        map.register(StopAnnotationView.self, forAnnotationViewWithReuseIdentifier: StopAnnotationView.id)
+        map.register(RouteStopAnnotationView.self, forAnnotationViewWithReuseIdentifier: RouteStopAnnotationView.reuseId)
         map.register(StationAnnotationView.self, forAnnotationViewWithReuseIdentifier: StationAnnotationView.reuseId)
         map.register(StationClusterAnnotationView.self, forAnnotationViewWithReuseIdentifier: StationClusterAnnotationView.reuseId)
         map.register(ClusterAnnotationView.self, forAnnotationViewWithReuseIdentifier: ClusterAnnotationView.id)
@@ -110,6 +114,7 @@ struct TransitMapView: UIViewRepresentable {
         )
         context.coordinator.updateStationRoutes(on: map, routes: stationRoutes, tone: tone)
         context.coordinator.updateStops(on: map, stops: routeStops, color: selectionColor ?? .blue)
+        context.coordinator.updateStopMinutes(on: map, minutes: routeStopMinutes)
         // stations are secondary context — only with no active route selection
         context.coordinator.updateStations(on: map, stations: stations, allowed: selectionColor == nil)
         context.coordinator.updateStopSelection(on: map, selectedStopId: selectedStopId)
@@ -176,6 +181,7 @@ struct TransitMapView: UIViewRepresentable {
         private var stationRoutesSignature: String?
         private var currentStops: [StopAnnotation] = []
         private var stopColor: UIColor = .systemBlue
+        private var stopMinutes: [Int: Int] = [:]
 
         // global station layer — shown zoomed in with no selection, keyed by stopId
         private var latestStations: [PlainStop] = []
@@ -340,6 +346,7 @@ struct TransitMapView: UIViewRepresentable {
             for stop in currentStops {
                 (map.view(for: stop) as? StopAnnotationView)?.configure(color: color)
             }
+            refreshLabels(on: map)
         }
 
         private func scheduleRecompute(on map: MKMapView, immediate: Bool) {
@@ -788,6 +795,25 @@ struct TransitMapView: UIViewRepresentable {
             map.addAnnotations(currentStops)
         }
 
+        /// Keep the open label's minutes live as the bus moves.
+        func updateStopMinutes(on map: MKMapView, minutes: [Int: Int]) {
+            guard minutes != stopMinutes else { return }
+            stopMinutes = minutes
+            refreshLabels(on: map)
+        }
+
+        private func refreshLabels(on map: MKMapView) {
+            for case let stop as StopAnnotation in map.selectedAnnotations {
+                (map.view(for: stop) as? RouteStopAnnotationView)?.showLabel(label(for: stop))
+            }
+        }
+
+        private func label(for stop: StopAnnotation) -> RouteStopLabel {
+            RouteStopLabel(name: stop.stop.stopName, minutes: stopMinutes[stop.stopId], color: Color(stopColor)) { [weak self] in
+                self?.parent.onRouteStopOpen(stop.stop)
+            }
+        }
+
         // MARK: - Stations (global layer)
 
         /// Store the latest station set + gate, then reconcile. `allowed` is false
@@ -999,10 +1025,13 @@ struct TransitMapView: UIViewRepresentable {
             }
 
             if let stop = annotation as? StopAnnotation {
-                let view = map.dequeueReusableAnnotationView(withIdentifier: StopAnnotationView.id, for: stop) as? StopAnnotationView
-                    ?? StopAnnotationView(annotation: stop, reuseIdentifier: StopAnnotationView.id)
+                let view = map.dequeueReusableAnnotationView(withIdentifier: RouteStopAnnotationView.reuseId, for: stop) as? RouteStopAnnotationView
+                    ?? RouteStopAnnotationView(annotation: stop, reuseIdentifier: RouteStopAnnotationView.reuseId)
                 view.configure(color: stopColor)
                 view.setActive(stop.stopId == selectedStopId, animated: false)
+                if map.selectedAnnotations.contains(where: { $0 === stop }) {
+                    view.showLabel(label(for: stop))
+                }
                 return view
             }
 
@@ -1040,8 +1069,9 @@ struct TransitMapView: UIViewRepresentable {
         }
 
         func mapView(_ map: MKMapView, didSelect view: MKAnnotationView) {
-            // let a route stop keep its selection so its name callout stays up
-            if view.annotation is StopAnnotation {
+            // a route stop keeps its selection while its label is up
+            if let stop = view.annotation as? StopAnnotation, let view = view as? RouteStopAnnotationView {
+                view.showLabel(label(for: stop))
                 return
             }
             map.deselectAnnotation(view.annotation, animated: false)
@@ -1055,6 +1085,10 @@ struct TransitMapView: UIViewRepresentable {
             } else if let group = view.annotation as? StationClusterAnnotation {
                 zoomToFit(group.members.map(\.coordinate), on: map)
             }
+        }
+
+        func mapView(_: MKMapView, didDeselect view: MKAnnotationView) {
+            (view as? RouteStopAnnotationView)?.hideLabel()
         }
 
         func mapView(_: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
@@ -1145,23 +1179,24 @@ class VehicleClusterAnnotation: MKPointAnnotation {
 }
 
 class StopAnnotation: MKPointAnnotation {
-    let stopId: Int
+    let stop: PlainStopWithTime
+
+    var stopId: Int {
+        stop.stopId
+    }
 
     init(stop: PlainStopWithTime) {
-        stopId = stop.stopId
+        self.stop = stop
         super.init()
         coordinate = CLLocationCoordinate2D(latitude: stop.stopLat, longitude: stop.stopLon)
         title = stop.stopName
-        subtitle = stop.arrivalTime
     }
 }
 
 class StopAnnotationView: MKAnnotationView {
-    static let id = "Stop"
-
-    private let pin = UIView()
+    fileprivate let pin = UIView()
     private let icon = UIImageView()
-    private let size: CGFloat = 18
+    fileprivate let size: CGFloat = 18
     private let cornerRadius: CGFloat = 5
     private(set) var isSelectedState = false
     private var color: UIColor = .secondaryLabel
@@ -1176,7 +1211,6 @@ class StopAnnotationView: MKAnnotationView {
         // them out as you zoom out
         collisionMode = .circle
         displayPriority = .defaultLow
-        canShowCallout = true
 
         // a small rounded-rect chip with the same "lit" card edge (bright top,
         // faint dark bottom) instead of a flat circle
@@ -1193,7 +1227,7 @@ class StopAnnotationView: MKAnnotationView {
         icon.contentMode = .scaleAspectFit
         icon.tintColor = .white
         icon.image = UIImage(
-            systemName: "door.garage.open",
+            systemName: RouteStopLabel.glyph,
             withConfiguration: UIImage.SymbolConfiguration(pointSize: 9, weight: .bold)
         )
         pin.addSubview(icon)
@@ -1221,11 +1255,21 @@ class StopAnnotationView: MKAnnotationView {
     /// Active pin: scales up, takes its `activeColor` and rises above the
     /// others. Idempotent so a recycled view can be reset without animation in
     /// `viewFor`.
+    /// The pin's size at rest: larger while it's the open stop. The pin
+    /// alone, so what hangs off the marker keeps its size.
+    var restingPinTransform: CGAffineTransform {
+        isSelectedState ? CGAffineTransform(scaleX: 1.4, y: 1.4) : .identity
+    }
+
+    var restingZPriority: MKAnnotationViewZPriority {
+        isSelectedState ? .max : .defaultUnselected
+    }
+
     func setActive(_ selected: Bool, animated: Bool = true) {
-        zPriority = selected ? .max : .defaultUnselected
         isSelectedState = selected
+        zPriority = restingZPriority
         let apply = {
-            self.transform = selected ? CGAffineTransform(scaleX: 1.4, y: 1.4) : .identity
+            self.pin.transform = self.restingPinTransform
             self.pin.layer.shadowOpacity = selected ? 0.35 : 0.2
             self.pin.backgroundColor = selected ? self.activeColor ?? self.color : self.color
         }
@@ -1236,6 +1280,120 @@ class StopAnnotationView: MKAnnotationView {
         } else {
             apply()
         }
+    }
+}
+
+/// A stop on the open line. Tapped, its pin grows into a `RouteStopLabel`
+/// with the circle on the stop, extending to whichever side has room, until
+/// the map deselects it.
+final class RouteStopAnnotationView: StopAnnotationView {
+    static let reuseId = "RouteStop"
+
+    private var label: UIHostingController<RouteStopLabel>?
+    /// Which side the label grew to: decided as it comes up, kept through its updates.
+    private var flipped = false
+
+    func showLabel(_ content: RouteStopLabel) {
+        var content = content
+        if let label {
+            content.flipped = flipped
+            label.rootView = content
+            return
+        }
+        let host = UIHostingController(rootView: content)
+        host.sizingOptions = .intrinsicContentSize
+        host.safeAreaRegions = []
+        host.view.backgroundColor = .clear
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        let width = host.sizeThatFits(in: UIView.layoutFittingExpandedSize).width
+        flipped = !hasRoom(forWidth: width, onRight: true) && hasRoom(forWidth: width, onRight: false)
+        content.flipped = flipped
+        host.rootView = content
+        addSubview(host.view)
+        let inset = RouteStopLabel.circleInset
+        NSLayoutConstraint.activate([
+            flipped
+                ? host.view.trailingAnchor.constraint(equalTo: centerXAnchor, constant: inset)
+                : host.view.leadingAnchor.constraint(equalTo: centerXAnchor, constant: -inset),
+            host.view.centerYAnchor.constraint(equalTo: centerYAnchor)
+        ])
+        layoutIfNeeded()
+        label = host
+        zPriority = .max
+
+        let collapsed = collapsedTransform(of: host.view, flipped: flipped)
+        host.view.alpha = 0
+        if !UIAccessibility.isReduceMotionEnabled {
+            host.view.transform = collapsed
+        }
+        UIView.animate(
+            withDuration: 0.3, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0,
+            options: [.allowUserInteraction]
+        ) {
+            host.view.alpha = 1
+            host.view.transform = .identity
+            self.pin.alpha = 0
+            if !UIAccessibility.isReduceMotionEnabled {
+                self.pin.transform = CGAffineTransform(scaleX: self.grownScale, y: self.grownScale)
+            }
+        }
+    }
+
+    func hideLabel() {
+        guard let host = label else { return }
+        label = nil
+        zPriority = restingZPriority
+        let collapsed = collapsedTransform(of: host.view, flipped: flipped)
+        pin.transform = UIAccessibility.isReduceMotionEnabled ? restingPinTransform : CGAffineTransform(scaleX: grownScale, y: grownScale)
+        UIView.animate(withDuration: 0.18, delay: 0, options: [.curveEaseIn, .allowUserInteraction]) {
+            host.view.alpha = 0
+            self.pin.alpha = 1
+            if !UIAccessibility.isReduceMotionEnabled {
+                host.view.transform = collapsed
+                self.pin.transform = self.restingPinTransform
+            }
+        } completion: { _ in
+            host.view.removeFromSuperview()
+        }
+    }
+
+    /// The pin's scale that matches the capsule's circle.
+    private var grownScale: CGFloat {
+        RouteStopLabel.circleSize / size
+    }
+
+    private func hasRoom(forWidth width: CGFloat, onRight: Bool) -> Bool {
+        guard let window else { return true }
+        let x = convert(CGPoint(x: bounds.midX, y: bounds.midY), to: window).x
+        let inset = RouteStopLabel.circleInset
+        let margin = DS.Space.s
+        return onRight
+            ? x - inset + width <= window.bounds.maxX - margin
+            : x + inset - width >= window.bounds.minX + margin
+    }
+
+    /// The capsule shrunk to the pin's size around its circle, which sits on the stop.
+    private func collapsedTransform(of view: UIView, flipped: Bool) -> CGAffineTransform {
+        let scale = size / view.bounds.height
+        let dx = (view.bounds.width / 2 - RouteStopLabel.circleInset) * (flipped ? 1 : -1)
+        return CGAffineTransform(translationX: dx, y: 0)
+            .scaledBy(x: scale, y: scale)
+            .translatedBy(x: -dx, y: 0)
+    }
+
+    /// The capsule reaches past the marker's bounds and still takes its tap.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        if let view = label?.view, view.frame.contains(point) {
+            return true
+        }
+        return super.point(inside: point, with: event)
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        label?.view.removeFromSuperview()
+        label = nil
+        pin.alpha = 1
     }
 }
 
@@ -1252,14 +1410,12 @@ class StationAnnotation: MKPointAnnotation {
     }
 }
 
-/// Reuses the route-stop dot styling (neutral colour) but opens its arrivals on
-/// tap instead of a name callout.
+/// Reuses the route-stop dot styling (neutral colour) and opens its arrivals on tap.
 class StationAnnotationView: StopAnnotationView {
     static let reuseId = "Station"
 
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        canShowCallout = false
         // the cluster engine owns density: never let MapKit collision-hide one
         displayPriority = .required
     }
@@ -1684,8 +1840,8 @@ class VehicleAnnotationView: MKAnnotationView {
     /// `animated` is false for a recycled pin: it must not play its last
     /// bus's deselection as it appears.
     func setSelected(_ selected: Bool, routeColor _: Color?, animated: Bool = true) {
-        // draw the selected marker above clusters and every other marker
-        zPriority = selected ? .max : .defaultUnselected
+        // the selected marker draws above clusters and every other marker, under only the open stop and what hangs off a stop
+        zPriority = selected ? .selectedVehicle : .defaultUnselected
         guard selected != isSelectedState else { return }
         isSelectedState = selected
         updateAgeBadge()
@@ -2234,4 +2390,9 @@ private extension Vehicle {
         guard let tripId, !activeTripIds.isEmpty else { return false }
         return !activeTripIds.contains(tripId)
     }
+}
+
+extension MKAnnotationViewZPriority {
+    /// Under the open stop and a stop's tip or label, which sit at `.max`, so they never tie with the bus.
+    static let selectedVehicle = MKAnnotationViewZPriority(rawValue: MKAnnotationViewZPriority.max.rawValue - 1)
 }

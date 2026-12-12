@@ -51,6 +51,23 @@ final class ConvexService: ConvexReading {
         }
     }
 
+    /// A query's answer, again on every change, until the caller stops listening.
+    func updates<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]) -> AsyncThrowingStream<T, Error> {
+        AsyncThrowingStream { [client] continuation in
+            let feed = Task {
+                do {
+                    for try await update in client.subscribe(to: name, with: args, yielding: T.self).values {
+                        continuation.yield(update)
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in feed.cancel() }
+        }
+    }
+
     /// A station's passes today (`queries:stopDayTimetable`), read once.
     func dayTimetable(stopId: Int) async throws -> [StationFeed.DayRow] {
         try await first(

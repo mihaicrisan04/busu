@@ -1286,6 +1286,17 @@
         }
       }
     },
+    "Opens the stop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deschide stația"
+          }
+        }
+      }
+    },
     "Page %lld of %lld" : {
       "extractionState" : "manual",
       "localizations" : {

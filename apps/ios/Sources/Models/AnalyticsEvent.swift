@@ -49,6 +49,8 @@ enum AnalyticsEvent {
     enum StopViewOrigin: String {
         case line
         case mapStation = "map_station"
+        /// a stop on the open line, from its label on the map
+        case mapLineStop = "map_line_stop"
         case favorites
         case search
         /// a station widget or Live Activity

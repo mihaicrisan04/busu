@@ -77,6 +77,55 @@ struct MapPathTests {
 
     // MARK: - Moving through the stack
 
+    // MARK: - The tapped bus's minutes to its stops
+
+    @Test func theTappedBussMinutesToEveryStopAheadFollowItThroughADroppedFeed() async {
+        let map = MapViewModel()
+        map.selectVehicle(bus("a", line: 25))
+        let feeds = Feeds()
+        let follow = Task { await map.followTappedBus(feeds.source) }
+
+        await until { feeds.all.count == 1 }
+        #expect(feeds.vehicleIds == ["a"])
+        feeds.all[0].yield([BusStopEta(stopId: 7, etaMinutes: 2), BusStopEta(stopId: 8, etaMinutes: 5)])
+        await until { map.routeStopMinutes == [7: 2, 8: 5] }
+
+        // past stop 7
+        feeds.all[0].yield([BusStopEta(stopId: 8, etaMinutes: 4)])
+        await until { map.routeStopMinutes == [8: 4] }
+
+        // dropped: the last answer stays up while it resubscribes
+        feeds.all[0].finish(throwing: CancellationError())
+        await until { feeds.all.count == 2 }
+        #expect(map.routeStopMinutes == [8: 4])
+        feeds.all[1].yield([BusStopEta(stopId: 8, etaMinutes: 3)])
+        await until { map.routeStopMinutes == [8: 3] }
+
+        follow.cancel()
+        await follow.value
+    }
+
+    @Test func anotherTappedBusStartsWithNoMinutesUntilItsOwnArrive() async {
+        let map = MapViewModel()
+        let feeds = Feeds()
+        map.selectVehicle(bus("a", line: 25))
+        let first = Task { await map.followTappedBus(feeds.source) }
+        await until { feeds.all.count == 1 }
+        feeds.all[0].yield([BusStopEta(stopId: 7, etaMinutes: 2)])
+        await until { map.routeStopMinutes == [7: 2] }
+
+        first.cancel()
+        map.selectVehicle(bus("b", line: 25))
+        let second = Task { await map.followTappedBus(feeds.source) }
+        await until { feeds.all.count == 2 }
+        #expect(feeds.vehicleIds == ["a", "b"])
+        #expect(map.routeStopMinutes.isEmpty)
+
+        second.cancel()
+        await first.value
+        await second.value
+    }
+
     @Test func aBusInAStationPushesItsLineAndBackReturnsToTheStation() {
         let map = MapViewModel()
         map.selectStation(station)
@@ -224,4 +273,27 @@ struct MapPathTests {
         #expect(map.lowDetent == .height(SheetPill.detent))
         #expect(map.routeDetent == .height(SheetPill.detent))
     }
+}
+
+/// The bus stop minutes feeds handed out so far, answered by the test.
+@MainActor
+private final class Feeds {
+    var all: [AsyncThrowingStream<[BusStopEta], Error>.Continuation] = []
+    var vehicleIds: [String] = []
+
+    var source: BusStopEtasSource {
+        BusStopEtasSource { vehicleId in
+            let (stream, feed) = AsyncThrowingStream<[BusStopEta], Error>.makeStream()
+            self.vehicleIds.append(vehicleId)
+            self.all.append(feed)
+            return stream
+        }
+    }
+}
+
+private func until(_ condition: () -> Bool) async {
+    for _ in 0 ..< 500 where !condition() {
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(condition())
 }
