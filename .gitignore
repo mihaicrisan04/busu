@@ -39,3 +39,6 @@ __pycache__/
 
 # media lives in iCloud Drive ("Busu Media"); assets is a symlink to it, see docs/media.md
 /assets
+
+# python bytecode
+__pycache__/

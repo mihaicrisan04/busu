@@ -88,8 +88,8 @@ internal fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 internal data class DirectionEndpoints(val origin: String, val destination: String)
 
 /**
- * Where a direction boards and terminates — its first/last stop, so it always
- * agrees with the stops rail. The scraped timetable's terminal pair (direction 0
+ * Where a direction boards and terminates — its first/last stop, named as
+ * titles show them ([routeTitleStop]), for the header and the timetable wheels. The scraped timetable's terminal pair (direction 0
  * rides in→out, 1 out→in) covers the gap before stops load.
  */
 internal fun directionEndpoints(
@@ -97,15 +97,33 @@ internal fun directionEndpoints(
     stops: List<PlainStopWithTime>,
     schedule: List<PlainSchedule>,
 ): DirectionEndpoints? {
-    if (stops.size > 1) return DirectionEndpoints(stops.first().stopName, stops.last().stopName)
+    if (stops.size > 1) return titleEndpoints(stops.first().stopName, stops.last().stopName)
     val row = schedule.firstOrNull()?.takeIf { it.inStopName.isNotEmpty() && it.outStopName.isNotEmpty() }
         ?: return null
     return if (direction == 1) {
-        DirectionEndpoints(row.outStopName, row.inStopName)
+        titleEndpoints(row.outStopName, row.inStopName)
     } else {
-        DirectionEndpoints(row.inStopName, row.outStopName)
+        titleEndpoints(row.inStopName, row.outStopName)
     }
 }
+
+private fun titleEndpoints(origin: String, destination: String) =
+    DirectionEndpoints(routeTitleStop(origin), routeTitleStop(destination))
+
+/**
+ * A stop as a route title names it: no arrival or departure suffix, no
+ * underscores or doubled spaces, and a short prefix ("P-ța", "M-") never ends a line.
+ */
+internal fun routeTitleStop(name: String): String = name
+    .replace('_', ' ')
+    .trim()
+    .replace(TerminalSuffix, "")
+    .replace(Whitespace, " ")
+    .replace(ShortPrefix, "$1\u2011")
+
+private val TerminalSuffix = Regex("""\s+(Sosire|Plecare|Sos\.?|Pl\.?)$""")
+private val Whitespace = Regex("""\s{2,}""")
+private val ShortPrefix = Regex("""(?<!\p{L})(\p{L}{1,3})-(?=\p{L})""")
 
 /** A sheet header title: two lines at most (one in the compact header), then an ellipsis. */
 @Composable
