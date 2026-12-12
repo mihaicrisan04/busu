@@ -66,6 +66,13 @@ private func until(_ condition: () -> Bool) async {
     #expect(condition())
 }
 
+/// The line's load has ended: its connections are the last thing it loads, and
+/// `finishLoad` runs in the same main-actor turn that puts them on screen.
+@MainActor
+private func untilTheLoadEnds(_ map: MapViewModel) async {
+    await until { !map.details.isLoading && (!map.details.stopRoutes.isEmpty || map.details.stopRoutesFailed) }
+}
+
 private let dropped: Result<String, Error> = .failure(ClientError.InternalError(msg: "channel closed"))
 private let lostInFlight: Result<String, Error> = .failure(ClientError.ServerError(msg: "Connection lost while action was in flight"))
 private let timedOut: Result<String, Error> = .failure(ClientError.ServerError(msg: "Function execution timed out (maximum duration: 1s)"))
@@ -400,7 +407,8 @@ struct ConvexRecoveryTests {
         for _ in 0 ..< 3 {
             await reads.answer("actions:getRouteBundle", with: dropped) // the other direction
         }
-        await until { !map.details.isLoading && reads.count("actions:getStopRoutes") == 1 }
+        await untilTheLoadEnds(map)
+        #expect(reads.count("actions:getStopRoutes") == 1)
         #expect(map.details.scheduleFailed)
         #expect(map.details.directionStops[1] == nil)
         #expect(map.details.directionStops[0] != nil)
@@ -427,7 +435,7 @@ struct ConvexRecoveryTests {
         reads.immediate["actions:getRouteBundle"] = .success(bundleJSON)
         reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
         map.openLine(route(1), from: .search)
-        await until { !map.details.isLoading }
+        await untilTheLoadEnds(map)
         #expect(map.details.scheduleFailed)
         #expect(map.details.schedule.map(\.inDepartures) == [["07:20"]])
 
@@ -496,7 +504,7 @@ struct ConvexRecoveryTests {
         for _ in 0 ..< 3 {
             await reads.answer("actions:getRouteBundle", with: dropped) // the points refetch
         }
-        await until { !map.details.isLoading }
+        await untilTheLoadEnds(map)
         #expect(map.details.shapesFailed)
         #expect(map.details.shapes.allSatisfy { $0.coordinates.isEmpty })
 
