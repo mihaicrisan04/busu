@@ -5,11 +5,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +22,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.data.convex.dto.toStop
+import com.mihaicrisan.busucluj.data.prefs.MapType
 import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
@@ -42,14 +50,15 @@ import com.mihaicrisan.busucluj.data.LocalLiveStatus
 import com.mihaicrisan.busucluj.feature.status.MapStatusSlot
 import com.mihaicrisan.busucluj.location.LocationPermissions
 import com.mihaicrisan.busucluj.location.hasLocationPermission
-import com.mihaicrisan.busucluj.map.CompassOrnamentClearance
-import com.mihaicrisan.busucluj.map.CompassOrnamentSize
 import com.mihaicrisan.busucluj.map.LocationTracking
+import com.mihaicrisan.busucluj.map.CompassOrnamentSize
 import com.mihaicrisan.busucluj.map.MapIcons
 import com.mihaicrisan.busucluj.map.MapboxTransitMap
 import com.mihaicrisan.busucluj.map.VehiclePinStyle
 import com.mihaicrisan.busucluj.map.next
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
+import com.mihaicrisan.busucluj.telemetry.Telemetry
+import kotlinx.coroutines.launch
 
 /**
  * The map tab: a full-bleed live map with the location and settings controls
@@ -67,13 +76,18 @@ fun MapScreen(
     onLocationDenied: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val vehicles by viewModel.vehicles.collectAsStateWithLifecycle()
     val stations by viewModel.stations.collectAsStateWithLifecycle()
     val routeStopMinutes by viewModel.routeStopMinutes.collectAsStateWithLifecycle()
     val region by viewModel.region.collectAsStateWithLifecycle()
     val shouldCenter by viewModel.shouldCenter.collectAsStateWithLifecycle()
-    val detailedMarkers by rememberUserSettings().detailedBusMarkers.collectAsState()
+    val settings = rememberUserSettings()
+    val detailedMarkers by settings.detailedBusMarkers.collectAsState()
+    val mapType by settings.mapType.collectAsStateWithLifecycle(MapType.SIMPLE)
+    var showsMapType by rememberSaveable { mutableStateOf(false) }
+    var capsuleHeight by remember { mutableStateOf(0.dp) }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
 
     var tracking by remember { mutableStateOf(LocationTracking.NONE) }
@@ -109,6 +123,11 @@ fun MapScreen(
             tracking = tracking,
             ornamentsBottomInset = ornamentsBottomInset,
             vehiclePinStyle = if (detailedMarkers) VehiclePinStyle.DETAILED else VehiclePinStyle.MINIMAL,
+            showsTraffic = mapType == MapType.TRAFFIC,
+            compassPadding = PaddingValues(
+                top = DS.Space.l + capsuleHeight + DS.Space.s,
+                end = DS.Space.l + (MapControlSize - CompassOrnamentSize) / 2,
+            ),
             onCenterHandled = viewModel::onCenterHandled,
             onVehicleTap = viewModel::selectVehicle,
             onStationTap = viewModel::selectStation,
@@ -117,15 +136,16 @@ fun MapScreen(
             onUserFix = viewModel::autoCenterOnUser,
         )
 
-        MapControl(
-            icon = MapIcons.Settings,
-            label = stringResource(R.string.map_open_settings),
-            tint = MaterialTheme.colorScheme.onSurface,
-            onClick = onOpenSettings,
-            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(DS.Space.l),
-        )
+        MapControlCapsule(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(DS.Space.l)) {
+            MapControlButton(
+                icon = MapIcons.Settings,
+                label = stringResource(R.string.map_open_settings),
+                tint = MaterialTheme.colorScheme.onSurface,
+                onClick = onOpenSettings,
+            )
+        }
 
-        // between the settings button and the compass column
+        // between the settings button and the control capsule
         MapStatusSlot(
             state = LocalLiveStatus.current,
             isMapVisible = !isCovered && lifecycle.isAtLeast(Lifecycle.State.RESUMED),
@@ -135,44 +155,62 @@ fun MapScreen(
                 .padding(horizontal = DS.Space.l + MapControlSize + DS.Space.s, vertical = DS.Space.l + 6.dp),
         )
 
-        // top-right, centred under Mapbox's own compass ornament — the same
-        // stacking iOS uses for its compass + location pair
-        MapControl(
-            icon = if (tracking == LocationTracking.FOLLOW_WITH_BEARING) MapIcons.Heading else MapIcons.Locate,
-            label = stringResource(R.string.map_locate_me),
-            tint = if (tracking == LocationTracking.NONE) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.primary
-            },
-            onClick = { if (granted) tracking = tracking.next() else request.launch(LocationPermissions) },
-            modifier = Modifier
+        // top-right, the compass under it while the map is turned, as on iOS
+        MapControlCapsule(
+            Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
-                .padding(
-                    end = DS.Space.l + (CompassOrnamentSize - MapControlSize) / 2,
-                    top = CompassOrnamentClearance,
-                ),
+                .padding(DS.Space.l)
+                .onSizeChanged { capsuleHeight = with(density) { it.height.toDp() } },
+        ) {
+            MapControlButton(
+                icon = MapIcons.Map,
+                label = stringResource(R.string.map_type),
+                tint = MaterialTheme.colorScheme.onSurface,
+                onClick = { showsMapType = true },
+            )
+            HorizontalDivider(Modifier.width(24.dp), thickness = 1.dp, color = Busu.colors.cardBorder)
+            MapControlButton(
+                icon = if (tracking == LocationTracking.FOLLOW_WITH_BEARING) MapIcons.Heading else MapIcons.Locate,
+                label = stringResource(R.string.map_locate_me),
+                tint = if (tracking == LocationTracking.NONE) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+                onClick = { if (granted) tracking = tracking.next() else request.launch(LocationPermissions) },
+            )
+        }
+    }
+
+    if (showsMapType) {
+        MapTypeSheet(
+            selected = mapType,
+            onSelect = {
+                scope.launch { settings.setMapType(it) }
+                Telemetry.track(AnalyticsEvent.SettingChanged("map_type", it.name.lowercase()))
+            },
+            onDismiss = { showsMapType = false },
         )
     }
 }
 
-/** Flat circular control: the card surface on a hairline border, no glow. */
+/** Controls stacked in one flat capsule on a hairline border, no glow: the twin of iOS's glass one. One control makes a circle. */
 @Composable
-private fun MapControl(
-    icon: ImageVector,
-    label: String,
-    tint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    IconButton(
-        onClick = onClick,
+private fun MapControlCapsule(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
         modifier = modifier
-            .size(MapControlSize)
+            .width(MapControlSize)
             .background(Busu.colors.cardInterior, CircleShape)
             .border(1.dp, Busu.colors.cardBorder, CircleShape),
-    ) {
+        horizontalAlignment = Alignment.CenterHorizontally,
+        content = content,
+    )
+}
+
+@Composable
+private fun MapControlButton(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick = onClick, modifier = modifier.size(MapControlSize)) {
         Icon(imageVector = icon, contentDescription = label, tint = tint, modifier = Modifier.size(20.dp))
     }
 }

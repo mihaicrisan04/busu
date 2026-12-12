@@ -13,6 +13,9 @@
     <string name="map_cluster_content_description">%1$d vehicles</string>
     <string name="map_locate_me">Show my location</string>
     <string name="map_open_settings">Settings</string>
+    <string name="map_type">Map type</string>
+    <string name="map_type_simple">Simple</string>
+    <string name="map_type_traffic">Traffic</string>
     <string name="map_open_stop">Open the stop</string>
     <string name="map_status_loading">Loading buses…</string>
     <string name="map_status_asleep_detail">First one at %1$s</string>

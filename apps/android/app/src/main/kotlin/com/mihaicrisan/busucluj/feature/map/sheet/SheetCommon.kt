@@ -247,19 +247,21 @@ internal fun SheetHeader(
             leading?.invoke()
             title()
             actions()
-            CircleButton(
-                onClick = onClose,
-                contentDescription = stringResource(R.string.sheet_close),
-                modifier = Modifier.align(buttonAlignment),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_sheet_close),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            SheetCloseButton(onClose, Modifier.align(buttonAlignment))
         }
         ListDivider(Modifier.alpha(hairline))
+    }
+}
+
+/** A sheet's round X. */
+@Composable
+internal fun SheetCloseButton(onClose: () -> Unit, modifier: Modifier = Modifier) {
+    CircleButton(onClick = onClose, contentDescription = stringResource(R.string.sheet_close), modifier = modifier) {
+        Icon(
+            painter = painterResource(R.drawable.ic_sheet_close),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 
