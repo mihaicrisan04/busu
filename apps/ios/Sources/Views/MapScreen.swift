@@ -15,6 +15,8 @@ struct MapScreen: View {
     @Environment(\.openStationSearch) private var openStationSearch
     @AppStorage(OnboardingView.completedKey) private var onboarded = false
     @State private var showSettings = false
+    /// The map type picker, over the map or over the map's sheet when one is up.
+    @State private var showMapType = false
     @State private var isOnScreen = false
     @State private var location = LocationService()
     @State private var showLocationDeniedAlert = false
@@ -33,9 +35,14 @@ struct MapScreen: View {
     var body: some View {
         let _: Void = RenderProbe.hit("MapScreen")
         ZStack(alignment: .topLeading) {
-            LiveMap(mapVM: mapVM, attributionInset: tabBarInset) { showLocationDeniedAlert = true }
-                .ignoresSafeArea()
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { mapVM.mapSize = $0 }
+            LiveMap(
+                mapVM: mapVM,
+                attributionInset: tabBarInset,
+                onLocationDenied: { showLocationDeniedAlert = true },
+                onMapTypeTap: { showMapType = true }
+            )
+            .ignoresSafeArea()
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { mapVM.mapSize = $0 }
 
             // settings shares the controls' top inset (8) so they line up
             VStack(alignment: .leading, spacing: DS.Space.s) {
@@ -55,7 +62,7 @@ struct MapScreen: View {
                     .environment(\.openStationSearch, stationSearchAfterSheets)
             }
         }
-        // between the settings button and the compass column
+        // between the settings button and the control capsule
         .overlay(alignment: .top) {
             MapStatusSlot(isMapVisible: isOnScreen && onboarded && !showSettings && scenePhase == .active && whatsNew.presented == nil)
                 .padding(.horizontal, 68)
@@ -67,8 +74,9 @@ struct MapScreen: View {
             }
         }
         .toolbarVisibility(sheetSettled ? .hidden : .automatic, for: .tabBar)
+        .sheet(isPresented: mapTypeOverMap, onDismiss: openLinkedStation) { MapTypeSheet() }
         .sheet(item: presentedPath) { presented in
-            MapSheet(path: presented.path, mapVM: mapVM)
+            MapSheet(path: presented.path, mapVM: mapVM, showsMapType: $showMapType)
                 .task {
                     try? await Task.sleep(for: .milliseconds(600))
                     if !Task.isCancelled {
@@ -82,6 +90,8 @@ struct MapScreen: View {
                 withAnimation(.easeInOut(duration: 0.3)) { sheetSettled = false }
             }
         }
+        // the picker's presenter swaps with the map's sheet, so it closes instead of jumping between them
+        .onChange(of: mapVM.path.isEmpty) { showMapType = false }
         // a widget's station, once the stops have loaded on a cold launch
         .onChange(of: LinkedStation(stopId: linkedStopId, stopsLoaded: !repository.allStops.isEmpty), initial: true) {
             openLinkedStation()
@@ -147,14 +157,15 @@ struct MapScreen: View {
         ))
     }
 
-    /// Settings closes first, and this runs again once it has: one view can't
+    /// Settings or the map type picker closes first, and this runs again once it has: one view can't
     /// present two sheets.
     private func openLinkedStation() {
         guard let stopId = linkedStopId,
               let station = repository.stopsById[stopId]
         else { return }
-        guard !showSettings else {
+        guard !showSettings, !mapTypeOverMap.wrappedValue else {
             showSettings = false
+            showMapType = false
             return
         }
         linkedStopId = nil
@@ -183,9 +194,18 @@ struct MapScreen: View {
     }
 
     private var isSettledForWhatsNew: Bool {
-        isOnScreen && onboarded && scenePhase == .active && !showSettings && !showLocationDeniedAlert
+        isOnScreen && onboarded && scenePhase == .active && !showSettings && !showMapType && !showLocationDeniedAlert
             && mapVM.path.isEmpty
             && AppGate.shared.screen == nil && !AppGate.shared.isChecking
+    }
+
+    /// The map's sheet presents the picker itself while it's up: one view can't
+    /// present two sheets.
+    private var mapTypeOverMap: Binding<Bool> {
+        Binding(
+            get: { showMapType && mapVM.path.isEmpty },
+            set: { showMapType = $0 }
+        )
     }
 
     /// The sheet's identity never changes, so a new path updates it in place;
@@ -205,7 +225,7 @@ struct MapScreen: View {
         Button { showSettings = true } label: {
             Image(systemName: "gearshape")
                 .font(.system(size: 17, weight: .regular))
-                .frame(width: 30, height: 30)
+                .frame(width: 34, height: 34)
         }
         .tint(.primary)
         .controlSize(.small)
@@ -221,6 +241,7 @@ private struct LiveMap: View {
     let mapVM: MapViewModel
     let attributionInset: CGFloat
     let onLocationDenied: () -> Void
+    let onMapTypeTap: () -> Void
 
     @Environment(TransitDataRepository.self) private var repository
     @Environment(\.busStopEtasSource) private var busStopEtasSource
@@ -240,6 +261,7 @@ private struct LiveMap: View {
             stations: repository.allStops,
             selectedStopId: mapVM.selectedStopId,
             vehiclePinStyle: settings.vehiclePinStyle,
+            mapType: settings.mapType,
             tone: BrandTheme.shared.tone,
             clusterEngine: .current,
             attributionInset: attributionInset,
@@ -249,7 +271,8 @@ private struct LiveMap: View {
             onVehicleTap: { mapVM.selectVehicle($0) },
             onStationTap: { mapVM.selectStation($0) },
             onRouteStopOpen: { mapVM.pushStation(PlainStop($0), from: .mapLineStop) },
-            onLocationDenied: onLocationDenied
+            onLocationDenied: onLocationDenied,
+            onMapTypeTap: onMapTypeTap
         )
         .task(id: mapVM.selection?.tappedVehicleId) { await mapVM.followTappedBus(busStopEtasSource) }
     }

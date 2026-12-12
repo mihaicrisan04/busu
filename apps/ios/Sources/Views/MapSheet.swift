@@ -8,6 +8,8 @@ struct MapSheet: View {
     /// The path the sheet was last given: it keeps drawing it while it closes.
     let path: [MapDestination]
     @Bindable var mapVM: MapViewModel
+    /// The map type picker, presented over this sheet while it's up.
+    @Binding var showsMapType: Bool
 
     var body: some View {
         let _: Void = RenderProbe.hit("MapSheet")
@@ -29,6 +31,7 @@ struct MapSheet: View {
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         // closes only by its X: a drag moves it between detents
         .interactiveDismissDisabled()
+        .sheet(isPresented: $showsMapType) { MapTypeSheet() }
     }
 
     private var pushed: Binding<[MapDestination]> {

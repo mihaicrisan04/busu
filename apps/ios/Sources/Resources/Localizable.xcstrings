@@ -484,6 +484,17 @@
         }
       }
     },
+    "Map type" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipul hărții"
+          }
+        }
+      }
+    },
     "Position from %@ ago" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1028,6 +1039,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Localizarea este oprită"
+          }
+        }
+      }
+    },
+    "Show my location" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arată locația mea"
+          }
+        }
+      }
+    },
+    "Simple" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simplă"
+          }
+        }
+      }
+    },
+    "Traffic" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trafic"
           }
         }
       }

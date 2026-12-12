@@ -25,6 +25,8 @@ struct TransitMapView: UIViewRepresentable {
     let selectedStopId: Int?
     /// How buses are drawn (circle+number vs icon+number rounded rect).
     let vehiclePinStyle: VehiclePinStyle
+    /// The base map under the buses.
+    let mapType: MapType
     /// The brand tone the markers, lines and stops are drawn in; a flip restyles them.
     let tone: BrandTone
     /// Groups the buses; swapping it re-clusters right away.
@@ -45,6 +47,8 @@ struct TransitMapView: UIViewRepresentable {
     /// Location button tapped while access is denied/restricted — the host
     /// shows the recovery path (Settings deep link) instead of a silent no-op.
     let onLocationDenied: () -> Void
+    /// The map type button was tapped.
+    let onMapTypeTap: () -> Void
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
@@ -52,11 +56,7 @@ struct TransitMapView: UIViewRepresentable {
         map.showsUserLocation = true
         map.showsCompass = false // replaced by our own MKCompassButton (placement control)
         map.insetsLayoutMarginsFromSafeArea = false
-        // streets and their names only: shops, restaurants and Apple's own
-        // transit stops would compete with our buses and stations
-        let configuration = MKStandardMapConfiguration()
-        configuration.pointOfInterestFilter = .excludingAll
-        map.preferredConfiguration = configuration
+        context.coordinator.updateMapType(on: map, to: mapType)
         map.setRegion(initialRegion, animated: false)
         context.coordinator.ranMove = cameraMove?.id
 
@@ -70,30 +70,35 @@ struct TransitMapView: UIViewRepresentable {
         return map
     }
 
-    /// Native compass rose + a circular glass location button, stacked top-right
-    /// (top inset matches the settings button so they line up).
+    /// The map type and location buttons in one capsule top-right, the compass
+    /// under it only while the map is turned (top inset matches the settings
+    /// button so they line up).
     private func addControls(to map: MKMapView, coordinator: Coordinator) {
+        let mapTypeButton = MapControlCapsule.button(systemImage: "map", label: String(localized: "Map type"))
+        mapTypeButton.addAction(UIAction { [weak coordinator] _ in coordinator?.parent.onMapTypeTap() }, for: .touchUpInside)
+        let capsule = MapControlCapsule(buttons: [mapTypeButton, coordinator.makeLocationButton(for: map)])
+
+        // Pinned on its own, not stacked with the capsule: the compass fades in
+        // place as it shows and hides, and never moves the capsule.
         let compass = MKCompassButton(mapView: map)
-        compass.compassVisibility = .visible
+        compass.compassVisibility = .adaptive
 
-        let location = coordinator.makeLocationButton(for: map)
-
-        let stack = UIStackView(arrangedSubviews: [compass, location])
-        stack.axis = .vertical
-        stack.spacing = 10
-        stack.alignment = .center
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        map.addSubview(stack)
-
+        for control in [capsule, compass] {
+            control.translatesAutoresizingMaskIntoConstraints = false
+            map.addSubview(control)
+        }
         NSLayoutConstraint.activate([
-            stack.trailingAnchor.constraint(equalTo: map.safeAreaLayoutGuide.trailingAnchor, constant: -16),
-            stack.topAnchor.constraint(equalTo: map.safeAreaLayoutGuide.topAnchor, constant: 8)
+            capsule.trailingAnchor.constraint(equalTo: map.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            capsule.topAnchor.constraint(equalTo: map.safeAreaLayoutGuide.topAnchor, constant: 8),
+            compass.centerXAnchor.constraint(equalTo: capsule.centerXAnchor),
+            compass.topAnchor.constraint(equalTo: capsule.bottomAnchor, constant: 10)
         ])
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
         RenderProbe.hit("TransitMapView.update")
         context.coordinator.parent = self
+        context.coordinator.updateMapType(on: map, to: mapType)
         if map.layoutMargins.bottom != attributionInset {
             map.layoutMargins = UIEdgeInsets(top: 0, left: 0, bottom: attributionInset, right: 0)
         }
@@ -199,6 +204,8 @@ struct TransitMapView: UIViewRepresentable {
         /// how solo bus pins are drawn (user setting)
         private var vehiclePinStyle: VehiclePinStyle = .minimal
 
+        private var mapType: MapType?
+
         private let locationManager = CLLocationManager()
         private weak var locationButton: UIButton?
 
@@ -217,24 +224,23 @@ struct TransitMapView: UIViewRepresentable {
         /// tapping it jumps straight to street level instead of stepping in.
         private static let pileUpMeters: CLLocationDistance = 60
 
-        /// Circular glass button that cycles user tracking none → follow →
+        /// Streets and their names only: shops, restaurants and Apple's own
+        /// transit stops would compete with our buses and stations.
+        func updateMapType(on map: MKMapView, to type: MapType) {
+            guard type != mapType else { return }
+            mapType = type
+            let configuration = MKStandardMapConfiguration()
+            configuration.pointOfInterestFilter = .excludingAll
+            configuration.showsTraffic = type.showsTraffic
+            map.preferredConfiguration = configuration
+        }
+
+        /// The capsule's location button: cycles user tracking none → follow →
         /// follow-with-heading, mirroring the system tracking button. Entering
         /// a follow mode also zooms right in on the fix — follow alone keeps
         /// whatever zoom the map had.
         func makeLocationButton(for map: MKMapView) -> UIButton {
-            var config: UIButton.Configuration
-            if #available(iOS 26, *) {
-                config = .glass()
-            } else {
-                config = .filled()
-                config.baseBackgroundColor = .secondarySystemBackground
-                config.baseForegroundColor = .label
-            }
-            config.cornerStyle = .capsule
-            config.image = UIImage(systemName: "location")
-
-            let button = UIButton(configuration: config)
-            button.translatesAutoresizingMaskIntoConstraints = false
+            let button = MapControlCapsule.button(systemImage: "location", label: String(localized: "Show my location"))
             button.addAction(UIAction { [weak self, weak map] _ in
                 guard let self, let map else { return }
                 let status = locationManager.authorizationStatus
@@ -258,10 +264,6 @@ struct TransitMapView: UIViewRepresentable {
                 }
                 map.setUserTrackingMode(next, animated: true)
             }, for: .touchUpInside)
-            NSLayoutConstraint.activate([
-                button.widthAnchor.constraint(equalToConstant: 44),
-                button.heightAnchor.constraint(equalToConstant: 44)
-            ])
             locationButton = button
             return button
         }
