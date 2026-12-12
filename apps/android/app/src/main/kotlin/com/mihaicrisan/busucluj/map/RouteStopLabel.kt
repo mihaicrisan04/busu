@@ -20,20 +20,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -45,6 +44,7 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.RollingText
 import com.mihaicrisan.busucluj.design.noRippleClickable
 import com.mihaicrisan.busucluj.station.shortMinutes
+import com.mihaicrisan.busucluj.station.spokenMinutes
 
 private val CIRCLE_SIZE = 26.dp
 private val GLYPH_SIZE = 14.dp
@@ -57,8 +57,8 @@ val RouteStopLabelInset = DS.Space.xs + CIRCLE_SIZE / 2
  * The open line's tapped stop: its chip grown into a capsule, a circle in the line colour with the stop glyph on the
  * stop, then the name and, while the open bus is still headed there, `· 5m`. [flipped] puts the circle on the end.
  * It grows out of the chip as [visible] turns true and shrinks back into it as it turns false. A tap opens the stop.
- * It sits in a frame as wide as it can get: Mapbox resizes an annotation frames late and clips it meanwhile, so the
- * minutes landing, or gaining a digit, widen it inside the frame instead.
+ * It sits in [frame], as wide as it can get ([routeStopLabelWidth]): Mapbox resizes an annotation's frame late and
+ * clips it meanwhile, so the minutes landing, or gaining a digit, widen it inside the frame instead.
  */
 @Composable
 fun RouteStopLabel(
@@ -66,6 +66,7 @@ fun RouteStopLabel(
     minutes: Int?,
     color: Color,
     flipped: Boolean,
+    frame: Dp,
     visible: MutableTransitionState<Boolean>,
     onOpen: () -> Unit,
 ) {
@@ -79,9 +80,7 @@ fun RouteStopLabel(
     val openLabel = stringResource(R.string.map_open_stop)
     val style = routeStopNameStyle()
     val resources = LocalResources.current
-    val density = LocalDensity.current
-    val measurer = rememberTextMeasurer()
-    val frame = remember(name, style, resources, density) { routeStopLabelWidth(name, resources, measurer, style, density) }
+    val spoken = if (minutes == null) name else "$name, ${resources.spokenMinutes(minutes)}"
     Box(Modifier.width(frame), contentAlignment = if (flipped) Alignment.CenterEnd else Alignment.CenterStart) {
         Row(
             modifier = Modifier
@@ -93,7 +92,7 @@ fun RouteStopLabel(
                     val circle = RouteStopLabelInset.toPx() / size.width
                     transformOrigin = TransformOrigin(if (flipped) 1f - circle else circle, 0.5f)
                 }
-                .semantics(mergeDescendants = true) {}
+                .semantics(mergeDescendants = true) { contentDescription = spoken }
                 .noRippleClickable(onClickLabel = openLabel, onClick = onOpen)
                 .dotChip(CircleShape, DotStyle.background)
                 .padding(
@@ -107,7 +106,8 @@ fun RouteStopLabel(
         ) {
             if (!flipped) StopCircle(color)
             Row(
-                modifier = Modifier.weight(1f, fill = false),
+                // read as "Name, 5 minutes" instead: the dot and "5m" read badly aloud
+                modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics {},
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
@@ -144,20 +144,11 @@ fun routeStopLabelWidth(name: String, resources: Resources, measurer: TextMeasur
     }
 
 /** Whether the label, grown from a stop at [x] px on a map [mapWidth] px wide, runs past the right edge and fits on the left. */
-fun routeStopLabelFlips(
-    name: String,
-    x: Float,
-    mapWidth: Int,
-    resources: Resources,
-    measurer: TextMeasurer,
-    style: TextStyle,
-    density: Density,
-): Boolean =
+fun routeStopLabelFlips(width: Dp, x: Float, mapWidth: Int, density: Density): Boolean =
     with(density) {
-        val width = routeStopLabelWidth(name, resources, measurer, style, density).toPx()
         val inset = RouteStopLabelInset.toPx()
         val margin = DS.Space.s.toPx()
-        x - inset + width > mapWidth - margin && x + inset - width >= margin
+        x - inset + width.toPx() > mapWidth - margin && x + inset - width.toPx() >= margin
     }
 
 @Composable

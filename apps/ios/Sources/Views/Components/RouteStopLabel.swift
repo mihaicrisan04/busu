@@ -36,7 +36,14 @@ struct RouteStopLabel: View {
         .buttonStyle(.plain)
         .fontDesign(.rounded)
         .animation(DS.Motion.snappy, value: minutes)
+        .accessibilityLabel(spokenLabel)
         .accessibilityHint(Text("Opens the stop"))
+    }
+
+    /// "Name, 5 minutes": the dot and `5m` read badly aloud.
+    private var spokenLabel: String {
+        guard let minutes else { return name }
+        return "\(name), \(StationCountdown.When.minutes(minutes).spoken)"
     }
 
     private var circle: some View {

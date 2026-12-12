@@ -360,6 +360,8 @@ fun MapboxTransitMap(
     var labelOpen by remember(routeStops) { mutableStateOf(false) }
     // the click listener outlives the label state, which restarts with every line
     val closeLabel by rememberUpdatedState({ labelOpen = false })
+    // another bus closes it, as on iOS: its minutes belonged to the bus before
+    LaunchedEffect(selectedVehicleId) { labelOpen = false }
     val labelMeasurer = rememberTextMeasurer()
     val labelStyle = routeStopNameStyle()
     val labelResources = LocalResources.current
@@ -424,15 +426,16 @@ fun MapboxTransitMap(
                     snapshotFlow { visible.isIdle && !visible.targetState }.first { it }
                     labelStop = null
                 }
+                val frame = remember { routeStopLabelWidth(stop.stopName, labelResources, labelMeasurer, labelStyle, Density(density)) }
                 // decided once, as it grows: flipping later would jump it across the stop
                 val flipped = remember {
                     val x = mapView?.mapboxMap?.pixelForCoordinate(stop.coordinate.toPoint())?.x?.toFloat()
-                    x != null && routeStopLabelFlips(stop.stopName, x, viewport.width, labelResources, labelMeasurer, labelStyle, Density(density))
+                    x != null && routeStopLabelFlips(frame, x, viewport.width, Density(density))
                 }
                 val inset = RouteStopLabelInset.value * density.toDouble()
                 MarkerAnnotation(
                     coordinate = { stop.coordinate },
-                    priority = CALLOUT_PRIORITY,
+                    priority = OVERLAY_PRIORITY,
                     anchor = if (flipped) ViewAnnotationAnchor.RIGHT else ViewAnnotationAnchor.LEFT,
                     offsetX = if (flipped) inset else -inset,
                 ) {
@@ -441,6 +444,7 @@ fun MapboxTransitMap(
                         minutes = routeStopMinutes[stop.stopId],
                         color = routeColor,
                         flipped = flipped,
+                        frame = frame,
                         visible = visible,
                         onOpen = { onRouteStopOpen(stop) },
                     )
@@ -455,8 +459,8 @@ fun MapboxTransitMap(
                 if (tip.appeared) {
                     MarkerAnnotation(
                         coordinate = { stop.coordinate },
-                        priority = CALLOUT_PRIORITY,
-                        offsetY = StopCalloutClearance.value * density.toDouble(),
+                        priority = OVERLAY_PRIORITY,
+                        offsetY = StopTipClearance.value * density.toDouble(),
                     ) {
                         MarkerTip(AppTip.STATIONS, tip, TipTail.BOTTOM)
                     }
@@ -475,7 +479,7 @@ fun MapboxTransitMap(
                 if (tip.appeared) {
                     MarkerAnnotation(
                         coordinate = { marker.position },
-                        priority = CALLOUT_PRIORITY,
+                        priority = OVERLAY_PRIORITY,
                         anchor = ViewAnnotationAnchor.TOP,
                         offsetY = -AgeTipGap.value * density.toDouble(),
                     ) {
@@ -650,7 +654,7 @@ private val StationsTipFootroom = DS.Space.xl + DS.Space.l
 private val AgeTipGap = DS.Space.xs / 2
 
 /** A stop callout floats above every marker, the selected bus included. */
-private const val CALLOUT_PRIORITY = 200L
+private const val OVERLAY_PRIORITY = 200L
 
 /** The selected bus's age badge sits on the bus, under the callouts. */
 private const val AGE_BADGE_PRIORITY = 150L

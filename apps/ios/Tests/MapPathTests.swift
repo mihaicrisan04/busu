@@ -75,8 +75,6 @@ struct MapPathTests {
         #expect(shown([.station(station)], arriving: [7: ["a"]], hidesVehicles: true).isEmpty)
     }
 
-    // MARK: - Moving through the stack
-
     // MARK: - The tapped bus's minutes to its stops
 
     @Test func theTappedBussMinutesToEveryStopAheadFollowItThroughADroppedFeed() async {
@@ -125,6 +123,8 @@ struct MapPathTests {
         await first.value
         await second.value
     }
+
+    // MARK: - Moving through the stack
 
     @Test func aBusInAStationPushesItsLineAndBackReturnsToTheStation() {
         let map = MapViewModel()

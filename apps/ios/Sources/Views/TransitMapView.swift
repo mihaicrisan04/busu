@@ -1252,9 +1252,6 @@ class StopAnnotationView: MKAnnotationView {
         pin.backgroundColor = isSelectedState ? activeColor ?? color : color
     }
 
-    /// Active pin: scales up, takes its `activeColor` and rises above the
-    /// others. Idempotent so a recycled view can be reset without animation in
-    /// `viewFor`.
     /// The pin's size at rest: larger while it's the open stop. The pin
     /// alone, so what hangs off the marker keeps its size.
     var restingPinTransform: CGAffineTransform {
@@ -1265,6 +1262,9 @@ class StopAnnotationView: MKAnnotationView {
         isSelectedState ? .max : .defaultUnselected
     }
 
+    /// Active pin: scales up, takes its `activeColor` and rises above the
+    /// others. Idempotent so a recycled view can be reset without animation in
+    /// `viewFor`.
     func setActive(_ selected: Bool, animated: Bool = true) {
         isSelectedState = selected
         zPriority = restingZPriority
@@ -1477,7 +1477,7 @@ class StationAnnotationView: StopAnnotationView {
         guard let tip, !isTipShown else { return }
         tip.view.removeFromSuperview()
         self.tip = nil
-        zPriority = isSelectedState ? .max : .defaultUnselected
+        zPriority = restingZPriority
     }
 
     override func prepareForReuse() {
