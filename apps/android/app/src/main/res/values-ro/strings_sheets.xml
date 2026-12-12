@@ -4,6 +4,7 @@
     <string name="sheet_back">Înapoi</string>
     <string name="sheet_add_favourite">Adaugă la favorite</string>
     <string name="sheet_remove_favourite">Elimină de la favorite</string>
+    <string name="sheet_open_in_google_maps">Deschide în Google Maps</string>
     <string name="sheet_route_to">spre</string>
     <string name="sheet_route_loop_from">Circular din</string>
     <string name="sheet_updated_at">Actualizat la %1$s</string>

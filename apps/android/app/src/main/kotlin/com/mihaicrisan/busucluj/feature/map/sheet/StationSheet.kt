@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -46,6 +47,7 @@ import com.mihaicrisan.busucluj.design.BusuTheme
 import com.mihaicrisan.busucluj.design.CircleButton
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.FavoriteStarGlyph
+import com.mihaicrisan.busucluj.design.openUrl
 import com.mihaicrisan.busucluj.feature.status.LockScreenAnnouncement
 import com.mihaicrisan.busucluj.feature.tips.AppTip
 import com.mihaicrisan.busucluj.feature.tips.TipAnchor
@@ -70,6 +72,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun StationSheet(
     stationName: String,
     stopId: Int,
+    /** Null while the stop isn't located yet. */
+    googleMapsUrl: String?,
     /** Null while they load. */
     lines: List<StationLine>?,
     isFavorite: Boolean,
@@ -108,6 +112,7 @@ fun StationSheet(
                         // the header fading out keeps no tip
                         showsLockScreenTip = showsWatched && form == compact,
                         needsPlus = live.needsPlus(watch),
+                        googleMapsUrl = googleMapsUrl,
                         onToggleFavorite = onToggleFavorite,
                         onToggleWatch = { live.toggle(watch) },
                     )
@@ -200,7 +205,7 @@ private fun StationTitle(
 private const val MIN_TITLE_SCALE = 0.7f
 
 /**
- * Favourite and the lock screen behind one "more" button; the lock screen wears a Busu+ tag when it [needsPlus].
+ * Favourite, the lock screen and Google Maps behind one "more" button; the lock screen wears a Busu+ tag when it [needsPlus].
  * While [showsLockScreenTip], the tip on turning the lock screen off may point at it.
  */
 @Composable
@@ -209,9 +214,11 @@ private fun StationMenu(
     isWatched: Boolean,
     showsLockScreenTip: Boolean,
     needsPlus: Boolean,
+    googleMapsUrl: String?,
     onToggleFavorite: () -> Unit,
     onToggleWatch: () -> Unit,
 ) {
+    val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     Box {
         TipAnchor(AppTip.LOCK_SCREEN, active = showsLockScreenTip && !expanded) {
@@ -242,6 +249,22 @@ private fun StationMenu(
                     onToggleWatch()
                 },
             )
+            if (googleMapsUrl != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sheet_open_in_google_maps)) },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_sheet_map),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        context.openUrl(googleMapsUrl)
+                    },
+                )
+            }
         }
     }
 }
@@ -253,6 +276,7 @@ private fun StationSheetPreview() {
         StationSheet(
             stationName = "Piața Mihai Viteazu",
             stopId = 1,
+            googleMapsUrl = null,
             lines = previewLines,
             isFavorite = true,
             onToggleFavorite = {},

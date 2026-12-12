@@ -24,6 +24,9 @@ data class PlainStop(
     /** Placed on the map; one made [unlocated] isn't until the stops load. */
     val isLocated: Boolean get() = stopLat != 0.0 || stopLon != 0.0
 
+    /** A pin on the stop in Google Maps: its app takes the link when installed, the browser otherwise. */
+    val googleMapsUrl: String? get() = if (isLocated) "https://www.google.com/maps/search/?api=1&query=$stopLat,$stopLon" else null
+
     companion object {
         /** A stop known only by its id and name, as a favourite keeps it. */
         fun unlocated(stopId: Int, name: String) = PlainStop(id = "", stopId = stopId, stopName = name, stopLat = 0.0, stopLon = 0.0)

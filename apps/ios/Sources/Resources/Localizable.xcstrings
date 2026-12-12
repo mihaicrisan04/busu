@@ -4181,6 +4181,17 @@
         }
       }
     },
+    "Open in Google Maps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deschide în Google Maps"
+          }
+        }
+      }
+    },
     "Remove favorite" : {
       "extractionState" : "manual",
       "localizations" : {
