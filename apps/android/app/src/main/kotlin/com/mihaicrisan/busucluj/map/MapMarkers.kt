@@ -109,7 +109,7 @@ object DotStyle {
 }
 
 @Composable
-private fun Modifier.dotChip(shape: Shape, fill: Color): Modifier =
+internal fun Modifier.dotChip(shape: Shape, fill: Color): Modifier =
     background(fill, shape).border(1.dp, DotStyle.litRim, shape)
 
 /** Blend toward black — the dimmed outer ring of a selected minimal dot. */
@@ -397,7 +397,7 @@ private fun Bubble(vehicle: Vehicle, activeTripIds: Set<String>, size: Dp, x: Dp
 
 private const val ACTIVE_STOP_SCALE = 1.4f
 
-private val STOP_CHIP_SIZE = DotStyle.STOP_CHIP_DP.dp
+internal val STOP_CHIP_SIZE = DotStyle.STOP_CHIP_DP.dp
 private val STOP_GLYPH_SIZE = (DotStyle.STOP_CHIP_DP - 2 * DotStyle.STOP_GLYPH_INSET_DP).dp
 
 /**
@@ -446,32 +446,3 @@ internal fun Vehicle.runsOtherDirection(activeTripIds: Set<String>): Boolean {
 
 /** Clearance from a stop's coordinate to the bottom of its callout: half the chip plus a gap. */
 val StopCalloutClearance = STOP_CHIP_SIZE / 2 + 6.dp
-
-/** A route stop's name over its scheduled time, floating above the stop. */
-@Composable
-fun StopCallout(name: String, time: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.widthIn(max = 220.dp),
-        shape = RoundedCornerShape(DS.Radii.pill),
-        color = Busu.colors.cardInterior,
-        shadowElevation = 4.dp,
-    ) {
-        Column(Modifier.padding(horizontal = DS.Space.m, vertical = DS.Space.s)) {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (time.isNotEmpty()) {
-                Text(
-                    text = time,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}

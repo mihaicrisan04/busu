@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.data.convex.dto.toStop
 import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
@@ -48,6 +49,7 @@ import com.mihaicrisan.busucluj.map.MapIcons
 import com.mihaicrisan.busucluj.map.MapboxTransitMap
 import com.mihaicrisan.busucluj.map.VehiclePinStyle
 import com.mihaicrisan.busucluj.map.next
+import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 
 /**
  * The map tab: a full-bleed live map with the location and settings controls
@@ -68,6 +70,7 @@ fun MapScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val vehicles by viewModel.vehicles.collectAsStateWithLifecycle()
     val stations by viewModel.stations.collectAsStateWithLifecycle()
+    val routeStopMinutes by viewModel.routeStopMinutes.collectAsStateWithLifecycle()
     val region by viewModel.region.collectAsStateWithLifecycle()
     val shouldCenter by viewModel.shouldCenter.collectAsStateWithLifecycle()
     val detailedMarkers by rememberUserSettings().detailedBusMarkers.collectAsState()
@@ -95,6 +98,7 @@ fun MapScreen(
             selectedVehicleId = state.selection?.tappedVehicleId,
             routeShapes = state.shownShapes,
             routeStops = state.shownStops,
+            routeStopMinutes = routeStopMinutes,
             selectionColor = selectionColor,
             activeDirectionTripIds = state.activeDirectionTripIds,
             stations = stations,
@@ -108,6 +112,7 @@ fun MapScreen(
             onCenterHandled = viewModel::onCenterHandled,
             onVehicleTap = viewModel::selectVehicle,
             onStationTap = viewModel::selectStation,
+            onRouteStopOpen = { viewModel.pushStation(it.toStop(), AnalyticsEvent.StopViewOrigin.MapLineStop) },
             onRegionChange = viewModel::onRegionChange,
             onUserFix = viewModel::autoCenterOnUser,
         )

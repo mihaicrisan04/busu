@@ -207,6 +207,11 @@ class TransitDataRepository(
             .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 0, replayExpirationMillis = 0), replay = 1)
     }
 
+    /** Minutes until a live bus reaches each stop still ahead of it, by stop id, resubscribed on failure. */
+    fun busStopMinutes(vehicleId: String): Flow<Map<Int, Int>> =
+        convex.busStopEtas(vehicleId).resubscribing("map.busStopEtas")
+            .map { etas -> etas.associate { it.stopId to it.etaMinutes } }
+
     /**
      * A station's lines, one per line+direction ([StationLine.merge]), starred
      * lines first: the live arrivals over the day's timetable, which gives lines
