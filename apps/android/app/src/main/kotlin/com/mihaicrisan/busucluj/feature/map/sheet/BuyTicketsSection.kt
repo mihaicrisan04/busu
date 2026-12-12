@@ -98,22 +98,13 @@ internal fun LazyListScope.buyTicketsSection(
                             tint = SmsGreen,
                             modifier = Modifier.size(24.dp),
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(
-                                text = stringResource(R.string.sheet_sms_ticket),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp),
-                            )
-                            Text(
-                                text = stringResource(R.string.sheet_send_to_7479, shortName),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 11.sp),
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.sheet_sms_ticket),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp),
+                        )
                     }
                 }
                 TicketTile(

@@ -1532,16 +1532,6 @@
         }
       }
     },
-    "Send %@ to %@" : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trimite %1$@ la %2$@"
-          }
-        }
-      }
-    },
     "Send feedback" : {
       "extractionState" : "manual",
       "localizations" : {
