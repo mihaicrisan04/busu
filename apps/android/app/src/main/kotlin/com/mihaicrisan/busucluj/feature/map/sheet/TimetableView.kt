@@ -289,7 +289,7 @@ private fun WheelsSkeleton(columns: Int) {
     Column {
         SkeletonBlock(Modifier.fillMaxWidth().height(DayTabsHeight), CircleShape)
         Spacer(Modifier.height(WheelsGap))
-        DepartureWheelSkeleton(columns = columns, rows = DayStrip.ROWS, scalesWithFont = true)
+        DepartureWheelSkeleton(columns = columns, scalesWithFont = true)
     }
 }
 

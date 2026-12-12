@@ -97,9 +97,8 @@ import kotlinx.coroutines.launch
 @Immutable
 internal data class TimetableDirection(val id: Int, val origin: String, val destination: String)
 
-private val RowHeight = 44.dp
+private val RowHeight = 40.dp
 private val WheelWidth = 112.dp
-private const val VisibleRows = 4
 
 /**
  * The selected direction's origin in the line colour and its destination in grey
@@ -146,7 +145,6 @@ private fun Terminal(
 internal fun DepartureWheelSkeleton(
     columns: Int,
     modifier: Modifier = Modifier,
-    rows: Int = VisibleRows,
     scalesWithFont: Boolean = false,
 ) {
     val terminal = MaterialTheme.typography.titleSmall
@@ -163,7 +161,7 @@ internal fun DepartureWheelSkeleton(
             ) {
                 SkeletonText(style = terminal, height = 10.dp, width = if (column == 0) 96.dp else 80.dp)
                 Column(Modifier.width(WheelWidth), horizontalAlignment = Alignment.CenterHorizontally) {
-                    repeat(rows) { row ->
+                    repeat(DayStrip.ROWS) { row ->
                         Box(Modifier.height(rowHeight), contentAlignment = Alignment.Center) {
                             SkeletonBlock(
                                 modifier = Modifier
@@ -463,7 +461,7 @@ private class DrumMotionState(initial: DrumInput, private val scope: CoroutineSc
 /**
  * One direction's drum: a snapping list of the day's departures, the dash once
  * the day is done, and the [DayStrip] that stands in for both while a day switch
- * is in flight. Rows: a spacer, the departures, three spacers, all one height,
+ * is in flight. Rows: a spacer, the departures, four spacers, all one height,
  * so with departure `i` first in the viewport it rests second from the top.
  */
 @Composable
@@ -560,7 +558,7 @@ private const val FlingHandOffMs = 80L
 /**
  * The rows of a day switch in flight, positioned by the animated offset and
  * turned with the same falloff as the list's rows. Composed once per switch;
- * every frame only re-places and redraws them, over at most 15 rows.
+ * every frame only re-places and redraws them, over at most 18 rows.
  */
 @Composable
 private fun StripRows(strip: DayStrip, offset: Animatable<Float, *>, rowHeight: Dp, rowPx: Float, animate: Boolean) {
@@ -607,14 +605,15 @@ private fun DrumRowText(row: DrumRow, modifier: Modifier = Modifier) {
 }
 
 /** [DrumFalloff] at [distance] rows from the resting row, read per frame; Remove animations keeps only the fade. */
-private fun Modifier.drumFalloff(animate: Boolean, distance: () -> Float, fade: () -> Float = { 1f }): Modifier =
+internal fun Modifier.drumFalloff(animate: Boolean, distance: () -> Float, fade: () -> Float = { 1f }): Modifier =
     graphicsLayer {
         val falloff = DrumFalloff.at(distance())
         if (animate) {
             scaleX = falloff.scale
             scaleY = falloff.scale
             rotationX = falloff.rotationX
-            cameraDistance = 6f * density
+            translationY = falloff.shift * size.height
+            cameraDistance = 15f * density
         }
         alpha = falloff.alpha * fade()
     }
@@ -626,8 +625,8 @@ private fun Modifier.drumMask(): Modifier = graphicsLayer { compositingStrategy 
         drawRect(
             brush = Brush.verticalGradient(
                 0f to Color.Transparent,
-                0.18f to Color.Black,
-                0.59f to Color.Black,
+                0.14f to Color.Black,
+                0.72f to Color.Black,
                 1f to Color.Transparent,
             ),
             blendMode = BlendMode.DstIn,

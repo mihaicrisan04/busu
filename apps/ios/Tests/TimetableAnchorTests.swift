@@ -123,32 +123,32 @@ struct TimetableAnchorTests {
     private let saturday = DayStrip.window(["09:40", "09:50", "10:04"].departures, resting: 1, dimBefore: nil)
     private let sunday = DayStrip.window(["09:55"].departures, resting: 0, dimBefore: nil)
 
-    @Test func windowIsOneRowAboveTheRestingRowAndThreeBelow() throws {
+    @Test func windowIsOneRowAboveTheRestingRowAndFourBelow() throws {
         let window = DayStrip.window(["09:40", "09:50", "10:04"].departures, resting: 1, dimBefore: minute("09:45"))
-        #expect(window.count == 5)
+        #expect(window.count == 6)
         #expect(try window[0] == .departure(#require(Departure("09:40")), isPast: true))
         #expect(try window[1] == .departure(#require(Departure("09:50")), isPast: false))
-        #expect(window[3] == nil && window[4] == nil)
+        #expect(window[3...].allSatisfy { $0 == nil })
     }
 
-    @Test func forwardStripPutsTheNewDayFiveRowsBelow() {
+    @Test func forwardStripPutsTheNewDaySixRowsBelow() {
         var strip = DayStrip()
         strip.spin(.forward, from: weekday, drift: 0, to: saturday, drawn: 0)
-        #expect(strip.target == 5)
-        #expect(strip.groups.map(\.base) == [0, 5])
+        #expect(strip.target == 6)
+        #expect(strip.groups.map(\.base) == [0, 6])
         let old = strip.groups[0]
         let new = strip.groups[1]
-        #expect((0 ..< 5).map { old.slot(ofRow: $0, offset: 0) } == [0, 1, 2, 3, 4])
-        #expect((0 ..< 5).map { new.slot(ofRow: $0, offset: 0) } == [5, 6, 7, 8, 9])
-        #expect((0 ..< 5).map { new.slot(ofRow: $0, offset: 5) } == [0, 1, 2, 3, 4])
+        #expect((0 ..< 6).map { old.slot(ofRow: $0, offset: 0) } == [0, 1, 2, 3, 4, 5])
+        #expect((0 ..< 6).map { new.slot(ofRow: $0, offset: 0) } == [6, 7, 8, 9, 10, 11])
+        #expect((0 ..< 6).map { new.slot(ofRow: $0, offset: 6) } == [0, 1, 2, 3, 4, 5])
     }
 
-    @Test func backwardStripPutsTheNewDayFiveRowsAbove() {
+    @Test func backwardStripPutsTheNewDaySixRowsAbove() {
         var strip = DayStrip()
         strip.spin(.backward, from: saturday, drift: 0, to: weekday, drawn: 0)
-        #expect(strip.target == -5)
+        #expect(strip.target == -6)
         let new = strip.groups[1]
-        #expect((0 ..< 5).map { new.slot(ofRow: $0, offset: 0) } == [-5, -4, -3, -2, -1])
+        #expect((0 ..< 6).map { new.slot(ofRow: $0, offset: 0) } == [-6, -5, -4, -3, -2, -1])
     }
 
     @Test func oldRowsFadeOutAsNewRowsFadeInWithTheOffset() {
@@ -157,8 +157,8 @@ struct TimetableAnchorTests {
         let old = strip.groups[0]
         let new = strip.groups[1]
         #expect(old.alpha(at: 0) == 1 && new.alpha(at: 0) == 0)
-        #expect(old.alpha(at: 2.5) == 0.5 && new.alpha(at: 2.5) == 0.5)
-        #expect(old.alpha(at: 5) == 0 && new.alpha(at: 5) == 1)
+        #expect(old.alpha(at: 3) == 0.5 && new.alpha(at: 3) == 0.5)
+        #expect(old.alpha(at: 6) == 0 && new.alpha(at: 6) == 1)
     }
 
     @Test func aFlickLeftMidRowStartsTheStripWhereTheRowsWere() {
@@ -172,8 +172,8 @@ struct TimetableAnchorTests {
         var strip = DayStrip()
         strip.spin(.forward, from: weekday, drift: 0, to: saturday, drawn: 0)
         strip.spin(.forward, from: [], drift: 0, to: sunday, drawn: 2)
-        #expect(strip.target == 10)
-        #expect(strip.groups.map(\.base) == [0, 5, 10])
+        #expect(strip.target == 12)
+        #expect(strip.groups.map(\.base) == [0, 6, 12])
         #expect(strip.groups.last?.rows == sunday)
     }
 
@@ -189,20 +189,20 @@ struct TimetableAnchorTests {
         var strip = DayStrip()
         strip.spin(.forward, from: weekday, drift: 0, to: saturday, drawn: 0)
         strip.spin(.backward, from: [], drift: 0, to: sunday, drawn: 0.3)
-        #expect(strip.target == -5)
+        #expect(strip.target == -6)
         #expect(strip.groups.contains { $0.fadeCenter == 0 && $0.rows == weekday })
-        #expect(strip.groups.contains { $0.fadeCenter == -5 && $0.rows == sunday })
+        #expect(strip.groups.contains { $0.fadeCenter == -6 && $0.rows == sunday })
     }
 
     @Test func aFaintDayAheadIsDroppedRatherThanPassedThrough() {
         var strip = DayStrip()
         strip.spin(.forward, from: weekday, drift: 0, to: saturday, drawn: 0)
-        strip.spin(.backward, from: [], drift: 0, to: sunday, drawn: 4.9)
+        strip.spin(.backward, from: [], drift: 0, to: sunday, drawn: 5.9)
         #expect(!strip.groups.contains { $0.rows == weekday })
         #expect(abs(strip.target - -0.1) < 1e-9)
     }
 
-    @Test func theStripNeverHoldsMoreThanFifteenRows() {
+    @Test func theStripNeverHoldsMoreThanEighteenRows() {
         var strip = DayStrip()
         strip.spin(.forward, from: weekday, drift: 0, to: saturday, drawn: 0)
         strip.spin(.forward, from: [], drift: 0, to: sunday, drawn: 1)
@@ -220,7 +220,7 @@ struct TimetableAnchorTests {
         var calm = DayStrip()
         calm.spin(nil, from: weekday, drift: 0, to: saturday, drawn: 0)
         #expect(calm.groups.allSatisfy { !$0.moves })
-        #expect(calm.target == 5)
+        #expect(calm.target == 6)
     }
 
     @Test func settlingClearsTheStripButKeepsTheOffset() {
@@ -229,19 +229,33 @@ struct TimetableAnchorTests {
         strip.settle()
         #expect(!strip.isSpinning)
         strip.spin(.forward, from: saturday, drift: 0, to: sunday, drawn: 0)
-        #expect(strip.groups.map(\.base) == [5, 10])
+        #expect(strip.groups.map(\.base) == [6, 12])
     }
 
     // MARK: - Falloff and VoiceOver
 
     @Test func falloffMatchesTheBoard() {
+        #expect(DrumFalloff.opacity(1) == 0.8)
+        #expect(abs(DrumFalloff.opacity(1.5) - 0.71) < 1e-9)
+        #expect(DrumFalloff.opacity(-2) == 0.62)
+        #expect(DrumFalloff.opacity(3) == 0.45)
+        #expect(DrumFalloff.opacity(4) == 0.3)
+        #expect(DrumFalloff.opacity(7) == 0.3)
+    }
+
+    @Test func rowsRideAWheelSevenRowsInRadius() {
+        #expect(DrumFalloff.shift(0) == 0)
         #expect(DrumFalloff.scale(0) == 1)
-        #expect(abs(DrumFalloff.scale(-1) - 0.92) < 1e-9)
-        #expect(abs(DrumFalloff.scale(3) - 0.76) < 1e-9)
-        #expect(DrumFalloff.opacity(1) == 0.7)
-        #expect(DrumFalloff.opacity(-2) == 0.45)
-        #expect(DrumFalloff.opacity(3) == 0.22)
-        #expect(DrumFalloff.opacity(7) == 0.22)
+        #expect(DrumFalloff.tilt(0) == 0)
+        // a row away turns about 8 degrees and closes up a hair
+        #expect(abs(DrumFalloff.tilt(1) + 8.185) < 1e-3)
+        #expect(DrumFalloff.shift(1) < 0)
+        #expect(DrumFalloff.shift(-3) == -DrumFalloff.shift(3))
+        #expect(DrumFalloff.scale(4) < DrumFalloff.scale(2))
+        #expect(abs(DrumFalloff.tilt(20) + 90) < 1e-9)
+        // rows close up but never cross, past the wheel's edge included
+        let drawn = stride(from: -12.0, through: 20, by: 0.5).map { $0 + DrumFalloff.shift($0) }
+        #expect(zip(drawn, drawn.dropFirst()).allSatisfy { $0 < $1 })
     }
 
     @Test func voiceOverReadsTheDayAndTime() {

@@ -53,11 +53,11 @@ import com.mihaicrisan.busucluj.design.litCard
 import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
 import com.mihaicrisan.busucluj.design.reveal
 import com.mihaicrisan.busucluj.feature.map.sheet.StationLineRowSample
+import com.mihaicrisan.busucluj.feature.map.sheet.drumFalloff
 import com.mihaicrisan.busucluj.widget.SampleLine
 import com.mihaicrisan.busucluj.widget.WidgetSamples
 import com.mihaicrisan.busucluj.widget.shadowBleed
 import com.mihaicrisan.busucluj.widget.widgetShadow
-import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 /**
@@ -165,6 +165,7 @@ internal fun OnboardingTimetableCard(shown: Boolean, modifier: Modifier = Modifi
 private fun SampleWheel(origin: String, times: List<String>, isSelected: Boolean, settle: () -> Float, modifier: Modifier = Modifier) {
     val rowHeight = with(LocalDensity.current) { WheelRowHeight.toDp() }
     val ink = MaterialTheme.colorScheme.onSurface
+    val animations = rememberAnimationsEnabled()
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = "$origin →",
@@ -185,12 +186,7 @@ private fun SampleWheel(origin: String, times: List<String>, isSelected: Boolean
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(rowHeight)
-                            .graphicsLayer {
-                                val falloff = Falloff.at(abs(index - settle() - RestingRow))
-                                scaleX = falloff.scale
-                                scaleY = falloff.scale
-                                alpha = falloff.alpha
-                            },
+                            .drumFalloff(animations, distance = { index - settle() - RestingRow }),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -203,17 +199,6 @@ private fun SampleWheel(origin: String, times: List<String>, isSelected: Boolean
                     }
                 }
             }
-        }
-    }
-}
-
-/** The drums' falloff: a row one away from the resting one shrinks to 0.92 and fades to 0.70, two away 0.84 and 0.45. */
-private data class Falloff(val scale: Float, val alpha: Float) {
-    companion object {
-        fun at(distance: Float): Falloff {
-            val d = distance.coerceIn(0f, 2f)
-            val alpha = if (d <= 1f) 1f - 0.30f * d else 0.70f - 0.25f * (d - 1f)
-            return Falloff(scale = 1f - 0.08f * d, alpha = alpha)
         }
     }
 }

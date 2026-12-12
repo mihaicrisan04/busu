@@ -4,7 +4,10 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.model.Departure
 import com.mihaicrisan.busucluj.data.model.ServiceDay
 import com.mihaicrisan.busucluj.data.model.toDepartures
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * The wheels-only timetable's rules, kept out of the composables so they can be
@@ -87,10 +90,10 @@ internal sealed interface DrumRow {
 
 /**
  * What a drum draws while a day switch is in flight: the old day's visible rows
- * leaving and the new day's arriving, five rows apart, under one animated
+ * leaving and the new day's arriving, a drum's height apart, under one animated
  * offset. A row shows in slot `base + index − offset`, slot 1 being the resting
  * row, and a day fades as the offset moves away from it. Rapid taps retarget
- * from where the strip is drawn: the newest day lands five rows past every day
+ * from where the strip is drawn: the newest day lands a drum's height past every day
  * still showing in the direction of travel, so a reversal never swaps rows that
  * are on screen. Immutable; each step returns the next strip. Twin of iOS `DayStrip`.
  */
@@ -100,12 +103,12 @@ internal data class DayStrip(
     val target: Float = 0f,
     private val nextId: Int = 0,
 ) {
-    /** One day's rows, top to bottom resting −1 … +3; null where the day has no row. */
+    /** One day's rows, top to bottom resting −1 … +4; null where the day has no row. */
     data class Group(
         val id: Int,
         /** Strip index of the top row (fractional when a fling left it mid-row). */
         val base: Float,
-        /** The offset at which the group is fully opaque; it fades over five rows. */
+        /** The offset at which the group is fully opaque; it fades over a drum's height. */
         val fadeCenter: Float,
         val rows: List<DrumRow?>,
         /** Departures travel with the offset; a dash, or a Remove-animations crossfade, only fades. */
@@ -159,10 +162,10 @@ internal data class DayStrip(
     fun settle(): DayStrip = copy(groups = emptyList())
 
     companion object {
-        /** Rows a drum shows: one above the resting row, three below. */
-        const val ROWS = 5
+        /** Rows a drum shows: one above the resting row, four below. */
+        const val ROWS = 6
 
-        /** The most days kept in flight: 15 rows. */
+        /** The most days kept in flight: 18 rows. */
         const val MAX_GROUPS = 3
 
         /** A day this faint ahead of the drum is dropped rather than passed through. */
@@ -180,21 +183,35 @@ internal data class DayStrip(
 }
 
 /**
- * How a drum's rows turn away from the resting row, by distance in rows:
- * smaller, tilted and fainter. The list and the day strip both read it, so a
- * switch hands over without a jump.
+ * How a drum's rows turn away from the resting row, by distance in rows: they
+ * ride a wheel seen from the front, turning and closing up toward its edge, and
+ * fade. [shift] is in rows. The list and the day strip both read it, so a switch
+ * hands over without a jump.
  */
-internal data class DrumFalloff(val scale: Float, val alpha: Float, val rotationX: Float) {
+internal data class DrumFalloff(val scale: Float, val alpha: Float, val rotationX: Float, val shift: Float) {
     companion object {
-        /** Opacity at 0, 1, 2 and 3 rows away. */
-        private val Alphas = floatArrayOf(1f, 0.7f, 0.45f, 0.22f)
+        /** The wheel's radius in rows: big, so only a gentle slice of it shows. */
+        const val RADIUS = 7f
+
+        /** Opacity at 0 to 4 rows away. */
+        private val Alphas = floatArrayOf(1f, 0.8f, 0.62f, 0.45f, 0.3f)
+        private val Farthest = Alphas.lastIndex
+        private const val QuarterTurn = (PI / 2).toFloat()
 
         fun at(distance: Float): DrumFalloff {
-            val away = abs(distance).coerceAtMost(3f)
+            val away = abs(distance).coerceAtMost(Farthest.toFloat())
             val lower = away.toInt()
-            val upper = minOf(lower + 1, 3)
+            val upper = minOf(lower + 1, Farthest)
             val alpha = Alphas[lower] + (Alphas[upper] - Alphas[lower]) * (away - lower)
-            return DrumFalloff(scale = 1f - away * 0.08f, alpha = alpha, rotationX = -distance * 18f)
+            // radians round the wheel; past its edge rows keep going in a straight line, off screen
+            val angle = (distance / RADIUS).coerceIn(-QuarterTurn, QuarterTurn)
+            return DrumFalloff(
+                // farther round the wheel is farther away, so a little smaller
+                scale = 3f / (4f - cos(angle)),
+                alpha = alpha,
+                rotationX = -angle * 180f / PI.toFloat(),
+                shift = RADIUS * sin(angle) - RADIUS * angle,
+            )
         }
     }
 }
