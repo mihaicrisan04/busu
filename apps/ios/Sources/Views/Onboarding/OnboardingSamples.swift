@@ -159,6 +159,7 @@ private struct SampleWheel: View {
                         .visualEffect { [rowHeight, reduceMotion] content, proxy in
                             content.drumFalloff(
                                 distance: (proxy.frame(in: .named(Self.space)).midY - rowHeight * 1.5) / rowHeight,
+                                rowHeight: rowHeight,
                                 reduceMotion: reduceMotion
                             )
                         }

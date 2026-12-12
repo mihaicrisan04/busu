@@ -88,17 +88,17 @@ enum DaySpin: Equatable {
 }
 
 /// What a drum draws while a day switch is in flight: the old day's visible
-/// rows leaving and the new day's arriving, five rows apart, under one
+/// rows leaving and the new day's arriving, a drum's height apart, under one
 /// animated offset. Rows sit at strip indices; a row shows in slot
 /// `index − offset`, slot 1 being the resting row, and a day fades as the
 /// offset moves away from it. Rapid taps retarget from where the strip is
-/// drawn: the newest day lands five rows past every day still showing in
+/// drawn: the newest day lands a drum's height past every day still showing in
 /// the direction of travel, so a reversal never swaps rows that are on
 /// screen, and the offset keeps its velocity on the way.
 struct DayStrip: Equatable {
-    /// Rows a drum shows: one above the resting row, three below.
-    static let rows = 5
-    /// The most groups (days) kept in flight: 15 rows.
+    /// Rows a drum shows: one above the resting row, four below.
+    static let rows = 6
+    /// The most groups (days) kept in flight: 18 rows.
     static let maxGroups = 3
     /// A day this faint ahead of the drum is dropped rather than passed through.
     static let faint = 0.15
@@ -114,9 +114,9 @@ struct DayStrip: Equatable {
         let id: Int
         /// Strip index of the group's top row (fractional when frozen mid-flick).
         let base: Double
-        /// The offset at which the group is fully opaque; it fades over five rows.
+        /// The offset at which the group is fully opaque; it fades over a drum's height.
         let fadeCenter: Double
-        /// Top to bottom, resting −1 … +3; nil where the day has no row.
+        /// Top to bottom, resting −1 … +4; nil where the day has no row.
         let rows: [Row?]
         /// Departures travel with the offset; a dash, or a reduced-motion
         /// crossfade, stays in place and only fades.

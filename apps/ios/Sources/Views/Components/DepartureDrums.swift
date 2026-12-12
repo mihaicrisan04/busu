@@ -46,7 +46,7 @@ struct DepartureDrums: View {
     /// VoiceOver stepped a drum to a departure: direction, minute.
     let onAdjust: (Int, Int) -> Void
 
-    @ScaledMetric(relativeTo: .title) private var rowHeight: CGFloat = 44
+    @ScaledMetric(relativeTo: .title) private var rowHeight: CGFloat = 40
     @ScaledMetric(relativeTo: .title) private var wheelWidth: CGFloat = 112
 
     var body: some View {
@@ -186,8 +186,8 @@ private struct Drum: View {
             LinearGradient(
                 stops: [
                     .init(color: .clear, location: 0),
-                    .init(color: .black, location: 0.18),
-                    .init(color: .black, location: 0.59),
+                    .init(color: .black, location: 0.14),
+                    .init(color: .black, location: 0.72),
                     .init(color: .clear, location: 1)
                 ],
                 startPoint: .top,
@@ -198,7 +198,7 @@ private struct Drum: View {
         .sensoryFeedback(.selection, trigger: landed)
     }
 
-    /// Rows between a one-row spacer above and a three-row spacer below, so a
+    /// Rows between a one-row spacer above and a four-row spacer below, so a
     /// content offset of `i` rows rests departure `i` second from the top. The
     /// spacers sit outside the lazy stack, which would size them as rows
     /// until they're laid out and clamp an offset near the end of the day.
@@ -214,6 +214,7 @@ private struct Drum: View {
                             .visualEffect { [rowHeight, reduceMotion] content, proxy in
                                 content.drumFalloff(
                                     distance: (proxy.frame(in: .scrollView).midY - rowHeight * 1.5) / rowHeight,
+                                    rowHeight: rowHeight,
                                     reduceMotion: reduceMotion
                                 )
                             }
@@ -396,7 +397,7 @@ private final class ScrollTracker {
 
 /// The rows of a day switch in flight, positioned by the animated offset and
 /// turned with the same falloff as the scroll view's rows. Animatable, so the
-/// body runs per frame — over at most 15 rows — and reports the drawn offset
+/// body runs per frame — over at most 18 rows — and reports the drawn offset
 /// to the drum's tracker for the next retarget.
 private struct StripView: View, Animatable {
     let strip: DayStrip
@@ -428,8 +429,12 @@ private struct StripView: View, Animatable {
                     if let row = group.rows[index] {
                         let slot = group.slot(ofRow: index, offset: offset)
                         DrumRow(row: row, rowHeight: rowHeight)
-                            .visualEffect { [reduceMotion] content, _ in
-                                content.drumFalloff(distance: slot - 1, reduceMotion: reduceMotion)
+                            .visualEffect { [rowHeight, reduceMotion] content, _ in
+                                content.drumFalloff(
+                                    distance: slot - 1,
+                                    rowHeight: rowHeight,
+                                    reduceMotion: reduceMotion
+                                )
                             }
                             .opacity(alpha)
                             .offset(y: slot * rowHeight)
@@ -472,39 +477,57 @@ struct DrumRow: View {
 }
 
 /// How a drum's rows turn away from the resting row, by distance in rows:
-/// smaller, tilted and fainter. The scroll view and the day strip both read
-/// it, so a switch hands over without a jump.
+/// they ride a wheel seen from the front, turning and closing up toward its
+/// edge, and fade. The scroll view and the day strip both read it, so a
+/// switch hands over without a jump.
 enum DrumFalloff {
-    /// Opacity at 0, 1, 2 and 3 rows away.
-    static let opacities: [Double] = [1, 0.7, 0.45, 0.22]
+    /// The wheel's radius in rows: big, so only a gentle slice of it shows.
+    static let radius = 7.0
+    /// Opacity at 0 to 4 rows away.
+    static let opacities: [Double] = [1, 0.8, 0.62, 0.45, 0.3]
+    private static let farthest = opacities.count - 1
 
+    /// Radians round the wheel, stopping at its top and bottom.
+    private static func angle(_ distance: Double) -> Double {
+        min(max(distance / radius, -.pi / 2), .pi / 2)
+    }
+
+    /// Rows a row moves from its place in the list to its place on the wheel.
+    /// Past the wheel's edge rows keep going in a straight line, off screen.
+    static func shift(_ distance: Double) -> Double {
+        let angle = angle(distance)
+        return radius * sin(angle) - radius * angle
+    }
+
+    /// Farther round the wheel is farther away, so a little smaller.
     static func scale(_ distance: Double) -> Double {
-        1 - min(abs(distance), 3) * 0.08
+        3 / (4 - cos(angle(distance)))
     }
 
     static func opacity(_ distance: Double) -> Double {
-        let away = min(abs(distance), 3)
+        let away = min(abs(distance), Double(farthest))
         let lower = Int(away)
-        let upper = min(lower + 1, 3)
+        let upper = min(lower + 1, farthest)
         return opacities[lower] + (opacities[upper] - opacities[lower]) * (away - Double(lower))
     }
 
     /// Degrees about the horizontal axis.
     static func tilt(_ distance: Double) -> Double {
-        -distance * 18
+        -angle(distance) * 180 / .pi
     }
 }
 
 extension VisualEffect {
-    /// `DrumFalloff` at `distance` rows from the resting row; Reduce Motion
-    /// keeps only the fade.
-    func drumFalloff(distance: Double, reduceMotion: Bool) -> some VisualEffect {
+    /// `DrumFalloff` at `distance` rows from the resting row, for a row
+    /// `rowHeight` tall; Reduce Motion keeps only the fade.
+    func drumFalloff(distance: Double, rowHeight: Double, reduceMotion: Bool) -> some VisualEffect {
         scaleEffect(reduceMotion ? 1 : DrumFalloff.scale(distance))
             .rotation3DEffect(
                 .degrees(reduceMotion ? 0 : DrumFalloff.tilt(distance)),
                 axis: (x: 1, y: 0, z: 0),
-                perspective: 0.5
+                perspective: 0.2
             )
+            .offset(y: reduceMotion ? 0 : DrumFalloff.shift(distance) * rowHeight)
             .opacity(DrumFalloff.opacity(distance))
     }
 }
@@ -569,9 +592,8 @@ struct TimetableDirection: Identifiable, Equatable {
 /// terminals and the resting row, with the rows around it fainter.
 struct DepartureWheelSkeleton: View {
     let columns: Int
-    var rows = DayStrip.rows
 
-    @ScaledMetric(relativeTo: .title) private var rowHeight: CGFloat = 44
+    @ScaledMetric(relativeTo: .title) private var rowHeight: CGFloat = 40
     @ScaledMetric(relativeTo: .title) private var wheelWidth: CGFloat = 112
 
     var body: some View {
@@ -580,7 +602,7 @@ struct DepartureWheelSkeleton: View {
                 VStack(spacing: DS.Space.xs) {
                     SkeletonText(font: .subheadline.weight(.bold), height: 10, width: column == 0 ? 96 : 80)
                     VStack(spacing: 0) {
-                        ForEach(0 ..< rows, id: \.self) { row in
+                        ForEach(0 ..< DayStrip.rows, id: \.self) { row in
                             SkeletonBlock(cornerRadius: 8)
                                 .frame(width: 84, height: 22)
                                 .opacity(row == 1 ? 1 : 0.5)

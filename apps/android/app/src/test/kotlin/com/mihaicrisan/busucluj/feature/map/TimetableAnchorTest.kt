@@ -126,31 +126,30 @@ class TimetableAnchorTest {
     private fun DayStrip.Group.slots(offset: Float) = (0 until DayStrip.ROWS).map { slot(it, offset) }
 
     @Test
-    fun windowIsOneRowAboveTheRestingRowAndThreeBelow() {
+    fun windowIsOneRowAboveTheRestingRowAndFourBelow() {
         val window = DayStrip.window(times("09:40", "09:50", "10:04"), resting = 1, dimBefore = minute("09:45"))
-        assertEquals(5, window.size)
+        assertEquals(6, window.size)
         assertEquals(DrumRow.Time(Departure(9, 40), isPast = true), window[0])
         assertEquals(DrumRow.Time(Departure(9, 50), isPast = false), window[1])
-        assertNull(window[3])
-        assertNull(window[4])
+        assertTrue(window.drop(3).all { it == null })
     }
 
     @Test
-    fun forwardStripPutsTheNewDayFiveRowsBelow() {
+    fun forwardStripPutsTheNewDaySixRowsBelow() {
         val strip = DayStrip().spin(DaySpin.FORWARD, weekday, drift = 0f, next = saturday, drawn = 0f)
-        assertEquals(5f, strip.target)
-        assertEquals(listOf(0f, 5f), strip.groups.map { it.base })
+        assertEquals(6f, strip.target)
+        assertEquals(listOf(0f, 6f), strip.groups.map { it.base })
         val (old, new) = strip.groups
-        assertEquals(listOf(0f, 1f, 2f, 3f, 4f), old.slots(0f))
-        assertEquals(listOf(5f, 6f, 7f, 8f, 9f), new.slots(0f))
-        assertEquals(listOf(0f, 1f, 2f, 3f, 4f), new.slots(5f))
+        assertEquals(listOf(0f, 1f, 2f, 3f, 4f, 5f), old.slots(0f))
+        assertEquals(listOf(6f, 7f, 8f, 9f, 10f, 11f), new.slots(0f))
+        assertEquals(listOf(0f, 1f, 2f, 3f, 4f, 5f), new.slots(6f))
     }
 
     @Test
-    fun backwardStripPutsTheNewDayFiveRowsAbove() {
+    fun backwardStripPutsTheNewDaySixRowsAbove() {
         val strip = DayStrip().spin(DaySpin.BACKWARD, saturday, drift = 0f, next = weekday, drawn = 0f)
-        assertEquals(-5f, strip.target)
-        assertEquals(listOf(-5f, -4f, -3f, -2f, -1f), strip.groups[1].slots(0f))
+        assertEquals(-6f, strip.target)
+        assertEquals(listOf(-6f, -5f, -4f, -3f, -2f, -1f), strip.groups[1].slots(0f))
     }
 
     @Test
@@ -158,10 +157,10 @@ class TimetableAnchorTest {
         val (old, new) = DayStrip().spin(DaySpin.FORWARD, weekday, drift = 0f, next = saturday, drawn = 0f).groups
         assertEquals(1f, old.alpha(0f))
         assertEquals(0f, new.alpha(0f))
-        assertEquals(0.5f, old.alpha(2.5f))
-        assertEquals(0.5f, new.alpha(2.5f))
-        assertEquals(0f, old.alpha(5f))
-        assertEquals(1f, new.alpha(5f))
+        assertEquals(0.5f, old.alpha(3f))
+        assertEquals(0.5f, new.alpha(3f))
+        assertEquals(0f, old.alpha(6f))
+        assertEquals(1f, new.alpha(6f))
     }
 
     @Test
@@ -176,8 +175,8 @@ class TimetableAnchorTest {
         val strip = DayStrip()
             .spin(DaySpin.FORWARD, weekday, drift = 0f, next = saturday, drawn = 0f)
             .spin(DaySpin.FORWARD, emptyList(), drift = 0f, next = sunday, drawn = 2f)
-        assertEquals(10f, strip.target)
-        assertEquals(listOf(0f, 5f, 10f), strip.groups.map { it.base })
+        assertEquals(12f, strip.target)
+        assertEquals(listOf(0f, 6f, 12f), strip.groups.map { it.base })
         assertEquals(sunday, strip.groups.last().rows)
     }
 
@@ -195,22 +194,22 @@ class TimetableAnchorTest {
         val strip = DayStrip()
             .spin(DaySpin.FORWARD, weekday, drift = 0f, next = saturday, drawn = 0f)
             .spin(DaySpin.BACKWARD, emptyList(), drift = 0f, next = sunday, drawn = 0.3f)
-        assertEquals(-5f, strip.target)
+        assertEquals(-6f, strip.target)
         assertTrue(strip.groups.any { it.fadeCenter == 0f && it.rows == weekday })
-        assertTrue(strip.groups.any { it.fadeCenter == -5f && it.rows == sunday })
+        assertTrue(strip.groups.any { it.fadeCenter == -6f && it.rows == sunday })
     }
 
     @Test
     fun aFaintDayAheadIsDroppedRatherThanPassedThrough() {
         val strip = DayStrip()
             .spin(DaySpin.FORWARD, weekday, drift = 0f, next = saturday, drawn = 0f)
-            .spin(DaySpin.BACKWARD, emptyList(), drift = 0f, next = sunday, drawn = 4.9f)
+            .spin(DaySpin.BACKWARD, emptyList(), drift = 0f, next = sunday, drawn = 5.9f)
         assertFalse(strip.groups.any { it.rows == weekday })
         assertEquals(-0.1f, strip.target, 1e-5f)
     }
 
     @Test
-    fun theStripNeverHoldsMoreThanFifteenRows() {
+    fun theStripNeverHoldsMoreThanEighteenRows() {
         var strip = DayStrip()
             .spin(DaySpin.FORWARD, weekday, drift = 0f, next = saturday, drawn = 0f)
             .spin(DaySpin.FORWARD, emptyList(), drift = 0f, next = sunday, drawn = 1f)
@@ -228,7 +227,7 @@ class TimetableAnchorTest {
         assertEquals(1f, dash.groups[1].slot(1, 0f))
         val calm = DayStrip().spin(null, weekday, drift = 0f, next = saturday, drawn = 0f)
         assertTrue(calm.groups.none { it.moves })
-        assertEquals(5f, calm.target)
+        assertEquals(6f, calm.target)
     }
 
     @Test
@@ -236,22 +235,36 @@ class TimetableAnchorTest {
         val settled = DayStrip().spin(DaySpin.FORWARD, weekday, drift = 0f, next = saturday, drawn = 0f).settle()
         assertFalse(settled.isSpinning)
         val next = settled.spin(DaySpin.FORWARD, saturday, drift = 0f, next = sunday, drawn = 0f)
-        assertEquals(listOf(5f, 10f), next.groups.map { it.base })
+        assertEquals(listOf(6f, 12f), next.groups.map { it.base })
     }
 
     // falloff and TalkBack
 
     @Test
     fun falloffMatchesTheBoard() {
-        assertEquals(1f, DrumFalloff.at(0f).scale)
-        assertEquals(0.92f, DrumFalloff.at(-1f).scale, 1e-6f)
-        assertEquals(0.84f, DrumFalloff.at(2f).scale, 1e-6f)
-        assertEquals(0.76f, DrumFalloff.at(3f).scale, 1e-6f)
-        assertEquals(0.7f, DrumFalloff.at(1f).alpha, 1e-6f)
-        assertEquals(0.45f, DrumFalloff.at(-2f).alpha, 1e-6f)
-        assertEquals(0.22f, DrumFalloff.at(3f).alpha, 1e-6f)
-        assertEquals(0.22f, DrumFalloff.at(7f).alpha, 1e-6f)
-        assertEquals(-18f, DrumFalloff.at(1f).rotationX)
+        assertEquals(0.8f, DrumFalloff.at(1f).alpha, 1e-6f)
+        assertEquals(0.71f, DrumFalloff.at(1.5f).alpha, 1e-6f)
+        assertEquals(0.62f, DrumFalloff.at(-2f).alpha, 1e-6f)
+        assertEquals(0.45f, DrumFalloff.at(3f).alpha, 1e-6f)
+        assertEquals(0.3f, DrumFalloff.at(4f).alpha, 1e-6f)
+        assertEquals(0.3f, DrumFalloff.at(7f).alpha, 1e-6f)
+    }
+
+    @Test
+    fun rowsRideAWheelSevenRowsInRadius() {
+        val front = DrumFalloff.at(0f)
+        assertEquals(1f, front.scale, 1e-6f)
+        assertEquals(0f, front.rotationX, 1e-6f)
+        assertEquals(0f, front.shift, 1e-6f)
+        // a row away turns about 8 degrees and closes up a hair
+        assertEquals(-8.185f, DrumFalloff.at(1f).rotationX, 1e-3f)
+        assertTrue(DrumFalloff.at(1f).shift < 0f)
+        assertEquals(-DrumFalloff.at(3f).shift, DrumFalloff.at(-3f).shift, 1e-6f)
+        assertTrue(DrumFalloff.at(4f).scale < DrumFalloff.at(2f).scale)
+        assertEquals(-90f, DrumFalloff.at(20f).rotationX, 1e-4f)
+        // rows close up but never cross, past the wheel's edge included
+        val drawn = (-24..40).map { it / 2f }.map { it + DrumFalloff.at(it).shift }
+        assertTrue(drawn.zipWithNext().all { (a, b) -> a < b })
     }
 
     /** A string as the app ships it, read from the module's resources (unit tests run in the module directory). */
