@@ -465,39 +465,86 @@ struct RouteSheet: View, Equatable {
         guard let endpoints = directionEndpoints(dir) else {
             return Text(headsign(dir))
         }
+        if endpoints.origin == endpoints.destination {
+            return loopText(endpoints.origin)
+        }
         return Text("to").fontWeight(.regular) + Text(" ") + Text(endpoints.destination)
     }
 
     /// Font and scaling come from `SheetHeader`; the title takes the full width
-    /// so long stop names wrap instead of truncating (and the whole row is the
-    /// menu's tap target). Always two lines tall, so flipping direction or the
-    /// stops loading never resizes the header.
+    /// (and the whole row is the menu's tap target). Always two lines tall, so
+    /// flipping direction or the stops loading never resizes the header; a
+    /// one-line title sits centred in that height, on the line number's centre.
     private func routeTitle(_ dir: Int, interactive: Bool) -> some View {
-        HStack(spacing: DS.Space.xs) {
-            routeText(dir)
-                .lineLimit(2, reservesSpace: true)
-                .foregroundStyle(content.selection.color)
-                .multilineTextAlignment(.leading)
-            if interactive {
-                Image(systemName: "chevron.down")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.secondary)
+        Text(verbatim: " ")
+            .lineLimit(2, reservesSpace: true)
+            .hidden()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .leading) {
+                HStack(spacing: DS.Space.xs) {
+                    fittedRouteText(dir)
+                        .foregroundStyle(content.selection.color)
+                        .multilineTextAlignment(.leading)
+                    if interactive {
+                        Image(systemName: "chevron.down")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
+            .contentShape(Rectangle())
+    }
+
+    /// The route text when it fits in two lines. Otherwise the destination
+    /// keeps a line of its own and the origin gives way in the middle, so
+    /// where the bus is headed is never cut.
+    @ViewBuilder
+    private func fittedRouteText(_ dir: Int) -> some View {
+        if let endpoints = directionEndpoints(dir), endpoints.origin != endpoints.destination {
+            ViewThatFits(in: .vertical) {
+                routeText(dir)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 0) {
+                        Text(endpoints.origin)
+                            .lineLimit(1)
+                            .minimumScaleFactor(1)
+                            .truncationMode(.middle)
+                        (Text(verbatim: " ") + Text("to"))
+                            .fontWeight(.regular)
+                            .fixedSize()
+                    }
+                    Text(endpoints.destination)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        } else {
+            routeText(dir).lineLimit(2)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// "Origin to Destination" — the endpoints bold, the joining word light.
-    /// Falls back to the headsign alone before the stops load.
+    /// The headsign alone before the stops load.
     private func routeText(_ dir: Int) -> Text {
         guard let endpoints = directionEndpoints(dir) else {
             return Text(headsign(dir))
+        }
+        if endpoints.origin == endpoints.destination {
+            return loopText(endpoints.origin)
         }
         return Text(endpoints.origin)
             + Text(" ")
             + Text("to").fontWeight(.regular)
             + Text(" ")
             + Text(endpoints.destination)
+    }
+
+    /// A direction that ends where it starts.
+    private func loopText(_ origin: String) -> Text {
+        Text("Loop from").fontWeight(.regular) + Text(" ") + Text(origin)
     }
 
     private func headsign(_ dir: Int) -> String {
@@ -576,18 +623,19 @@ struct RouteSheet: View, Equatable {
     }
 
     /// Where this direction boards and terminates — the first/last stop of the
-    /// displayed direction, so the header always agrees with the stops rail. The
+    /// displayed direction, named as titles show them (`routeTitleStop`), for
+    /// the header and the timetable wheels. The
     /// scraped timetable's terminal pair (direction 0 rides in→out, 1 out→in,
     /// matching `RouteScheduleSummary`) covers the gap before stops load.
     private func directionEndpoints(_ dir: Int) -> (origin: String, destination: String)? {
         if let stops = content.directionStops[dir], stops.count > 1,
            let first = stops.first?.stopName, let last = stops.last?.stopName {
-            return (first, last)
+            return (first.routeTitleStop, last.routeTitleStop)
         }
         guard let row = content.schedule.first, !row.inStopName.isEmpty, !row.outStopName.isEmpty else { return nil }
         return dir == 1
-            ? (row.outStopName, row.inStopName)
-            : (row.inStopName, row.outStopName)
+            ? (row.outStopName.routeTitleStop, row.inStopName.routeTitleStop)
+            : (row.inStopName.routeTitleStop, row.outStopName.routeTitleStop)
     }
 
     // MARK: - Last updated footer
@@ -631,5 +679,18 @@ private struct RisingFade: ViewModifier {
 
     func body(content: Content) -> some View {
         content.bottomFade(height, overhang: overhang, strength: liftsAtPeek ? rise.fade : 1)
+    }
+}
+
+extension String {
+    /// A stop as a route title names it: no arrival or departure suffix, no
+    /// underscores or doubled spaces, and a short prefix ("P-ța", "M-") never
+    /// ends a line.
+    var routeTitleStop: String {
+        replacingOccurrences(of: "_", with: " ")
+            .trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: #"\s+(Sosire|Plecare|Sos\.?|Pl\.?)$"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\s{2,}"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: #"(?<!\p{L})(\p{L}{1,3})-(?=\p{L})"#, with: "$1\u{2011}", options: .regularExpression)
     }
 }

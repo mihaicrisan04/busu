@@ -5,6 +5,7 @@
     <string name="sheet_add_favourite">Add favorite</string>
     <string name="sheet_remove_favourite">Remove favorite</string>
     <string name="sheet_route_to">to</string>
+    <string name="sheet_route_loop_from">Loop from</string>
     <string name="sheet_updated_at">Updated at %1$s</string>
 
     <string name="sheet_buy_ticket_for">Buy a ticket for</string>

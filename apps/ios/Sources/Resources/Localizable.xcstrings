@@ -2124,6 +2124,17 @@
         }
       }
     },
+    "Loop from" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circular din"
+          }
+        }
+      }
+    },
     "to" : {
       "extractionState" : "manual",
       "localizations" : {

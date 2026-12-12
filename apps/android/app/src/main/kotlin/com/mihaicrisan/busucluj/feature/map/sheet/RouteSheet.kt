@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -36,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -46,13 +49,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -167,7 +174,7 @@ fun RouteSheet(
     val fallbackHeadsign = stringResource(mode.labelRes)
     val title: (Int) -> RouteTitle = { dir ->
         directionEndpoints(dir, directionStops[dir].orEmpty(), schedule)
-            ?.let { RouteTitle.Endpoints(it) }
+            ?.let { if (it.origin == it.destination) RouteTitle.Loop(it.origin) else RouteTitle.Endpoints(it) }
             ?: RouteTitle.Headsign(headsign(dir, bundle, directionStops, route) ?: fallbackHeadsign)
     }
     val timetableDirections = remember(isLiveBus, direction, directions, schedule, directionStops, bundle, route, fallbackHeadsign) {
@@ -433,15 +440,17 @@ private fun SectionGap() {
     Spacer(Modifier.fillMaxWidth().height(DS.Space.l))
 }
 
-/** How the header names a direction: its endpoints, or a headsign before stops load. */
+/** How the header names a direction: its endpoints, where a loop starts, or a headsign before stops load. */
 internal sealed interface RouteTitle {
     data class Endpoints(val endpoints: DirectionEndpoints) : RouteTitle
+    data class Loop(val origin: String) : RouteTitle
     data class Headsign(val text: String) : RouteTitle
 }
 
 @Composable
 internal fun RouteTitle.text(): AnnotatedString = when (this) {
     is RouteTitle.Headsign -> AnnotatedString(text)
+    is RouteTitle.Loop -> loopText(origin)
     is RouteTitle.Endpoints -> {
         val to = stringResource(R.string.sheet_route_to)
         buildAnnotatedString {
@@ -456,12 +465,69 @@ internal fun RouteTitle.text(): AnnotatedString = when (this) {
 @Composable
 private fun RouteTitle.destinationText(): AnnotatedString = when (this) {
     is RouteTitle.Headsign -> AnnotatedString(text)
+    is RouteTitle.Loop -> loopText(origin)
     is RouteTitle.Endpoints -> {
         val to = stringResource(R.string.sheet_route_to)
         buildAnnotatedString {
             withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append("$to ") }
             withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(endpoints.destination) }
         }
+    }
+}
+
+/** "Loop from Origin", for a direction that ends where it starts. */
+@Composable
+private fun loopText(origin: String): AnnotatedString {
+    val loopFrom = stringResource(R.string.sheet_route_loop_from)
+    return buildAnnotatedString {
+        withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append("$loopFrom ") }
+        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(origin) }
+    }
+}
+
+/**
+ * "Origin to / Destination" for a route too long for two lines: the
+ * destination keeps a line of its own and the origin gives way in the middle,
+ * so where the bus is headed is never cut.
+ */
+@Composable
+private fun TrimmedRouteTitle(endpoints: DirectionEndpoints, color: Color, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.titleLarge
+    val to = stringResource(R.string.sheet_route_to)
+    val originLayout = remember { TextLayoutHolder() }
+    Column(modifier) {
+        Row {
+            Text(
+                text = endpoints.origin,
+                modifier = Modifier.weight(1f, fill = false).hugLines(originLayout),
+                style = style,
+                fontWeight = FontWeight.SemiBold,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis,
+                onTextLayout = { originLayout.result = it },
+            )
+            Text(text = " $to", style = style, fontWeight = FontWeight.Normal, color = color, maxLines = 1, softWrap = false)
+        }
+        Text(
+            text = endpoints.destination,
+            style = style,
+            fontWeight = FontWeight.SemiBold,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(style.fontSize * 0.7f, style.fontSize, 1.sp),
+        )
+    }
+}
+
+/** Whether [text] needs more than the header title's two lines at [widthPx]. */
+@Composable
+private fun overflowsTwoLines(text: AnnotatedString, widthPx: Int): Boolean {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.titleLarge
+    return remember(measurer, text, widthPx, style) {
+        measurer.measure(text, style, maxLines = 2, constraints = Constraints(maxWidth = widthPx)).hasVisualOverflow
     }
 }
 
@@ -518,7 +584,17 @@ private fun DirectionTitle(
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box(modifier = modifier) {
+    Box(modifier = modifier, contentAlignment = Alignment.CenterStart) {
+        // two lines tall whatever the title, so a direction flip never resizes
+        // the header; a one-line title sits centred in that height
+        if (!compact) {
+            SheetTitle(
+                text = AnnotatedString(" "),
+                modifier = Modifier.alpha(0f).clearAndSetSemantics {},
+                maxLines = 2,
+                minLines = 2,
+            )
+        }
         // the title wraps over two lines on its own; the chevron keeps a slot at
         // the end, centred on the title like the line number and the close button
         Row(
@@ -528,16 +604,23 @@ private fun DirectionTitle(
             horizontalArrangement = Arrangement.spacedBy(DS.Space.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val titleLayout = remember { TextLayoutHolder() }
-            val text = title(displayDirection).let { if (compact) it.destinationText() else it.text() }
-            SheetTitle(
-                text = text,
-                modifier = Modifier.weight(1f, fill = false).hugLines(titleLayout),
-                color = color,
-                maxLines = if (compact) 1 else 2,
-                minLines = if (compact) 1 else 2,
-                onTextLayout = { titleLayout.result = it },
-            )
+            val current = title(displayDirection)
+            val text = if (compact) current.destinationText() else current.text()
+            // the width the chevron leaves, exactly as the Row hands it out
+            BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+                if (!compact && current is RouteTitle.Endpoints && overflowsTwoLines(text, constraints.maxWidth)) {
+                    TrimmedRouteTitle(current.endpoints, color)
+                } else {
+                    val titleLayout = remember { TextLayoutHolder() }
+                    SheetTitle(
+                        text = text,
+                        modifier = Modifier.hugLines(titleLayout),
+                        color = color,
+                        maxLines = if (compact) 1 else 2,
+                        onTextLayout = { titleLayout.result = it },
+                    )
+                }
+            }
             if (canSwitch) {
                 Icon(
                     painter = painterResource(R.drawable.ic_sheet_chevron_down),
