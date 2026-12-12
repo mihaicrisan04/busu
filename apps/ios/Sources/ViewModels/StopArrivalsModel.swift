@@ -12,22 +12,7 @@ struct StationArrivalsSource {
 
     static let convex = StationArrivalsSource(
         arrivals: { stopId in
-            AsyncThrowingStream { continuation in
-                let feed = Task {
-                    do {
-                        let updates = ConvexService.shared.client
-                            .subscribe(to: "queries:stopArrivals", with: ["stopId": Double(stopId)], yielding: [StopArrival].self)
-                            .values
-                        for try await update in updates {
-                            continuation.yield(update)
-                        }
-                        continuation.finish()
-                    } catch {
-                        continuation.finish(throwing: error)
-                    }
-                }
-                continuation.onTermination = { _ in feed.cancel() }
-            }
+            ConvexService.shared.updates("queries:stopArrivals", with: ["stopId": Double(stopId)])
         },
         timetable: { stopId in
             async let next: [StopPass] = ConvexService.shared.read(

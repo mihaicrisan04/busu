@@ -223,6 +223,7 @@ private struct LiveMap: View {
     let onLocationDenied: () -> Void
 
     @Environment(TransitDataRepository.self) private var repository
+    @Environment(\.busStopEtasSource) private var busStopEtasSource
     @EnvironmentObject private var settings: AppSettings
 
     var body: some View {
@@ -233,6 +234,7 @@ private struct LiveMap: View {
             routeShapes: mapVM.shownShapes,
             stationRoutes: mapVM.shownStationRoutes,
             routeStops: mapVM.shownStops,
+            routeStopMinutes: mapVM.routeStopMinutes,
             selectionColor: mapVM.selection?.color,
             activeDirectionTripIds: mapVM.activeDirectionTripIds,
             stations: repository.allStops,
@@ -246,8 +248,10 @@ private struct LiveMap: View {
             onRegionSettled: { mapVM.region = $0 },
             onVehicleTap: { mapVM.selectVehicle($0) },
             onStationTap: { mapVM.selectStation($0) },
+            onRouteStopOpen: { mapVM.pushStation(PlainStop($0), from: .mapLineStop) },
             onLocationDenied: onLocationDenied
         )
+        .task(id: mapVM.selection?.tappedVehicleId) { await mapVM.followTappedBus(busStopEtasSource) }
     }
 }
 

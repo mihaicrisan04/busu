@@ -14,6 +14,7 @@
     <string name="map_cluster_content_description">%1$d vehicule</string>
     <string name="map_locate_me">Arată locația mea</string>
     <string name="map_open_settings">Setări</string>
+    <string name="map_open_stop">Deschide stația</string>
     <string name="map_status_loading">Se încarcă autobuzele…</string>
     <string name="map_status_asleep_detail">Primul pleacă la %1$s</string>
     <string name="map_status_offline_detail">Reîncerc…</string>

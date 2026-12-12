@@ -164,6 +164,7 @@ class MapPathTest {
             when (name) {
                 "queries:liveVehicles" -> subscriber.onUpdate(fleet.joinToString(",", "[", "]") { vehicleJson(it) })
                 "queries:stopArrivals" -> arrivals = subscriber
+                "queries:busStopEtas" -> busStopEtas += subscriber
             }
         }
         backend.repository.start()
@@ -185,6 +186,34 @@ class MapPathTest {
             """"headsign":"Unirii","etaMinutes":3.0,"stopsAway":1.0,"positionAt":1.8e12}"""
 
     private val MapViewModel.shownIds get() = vehicles.value.map { it.id }
+
+    /** Every stop minutes feed opened, one per tapped bus. */
+    private val busStopEtas = mutableListOf<QuerySubscriber>()
+
+    private fun QuerySubscriber.answer(vararg etas: Pair<Int, Int>) =
+        onUpdate(etas.joinToString(",", "[", "]") { (stop, eta) -> """{"stopId":$stop.0,"etaMinutes":$eta.0}""" })
+
+    @Test
+    fun `the tapped bus's minutes to every stop ahead follow it and go when another bus is tapped`() = runTest {
+        val (map, _) = liveMap()
+        backgroundScope.launch { map.routeStopMinutes.collect {} }
+        map.selectVehicle(bus("a", 25))
+        runCurrent()
+        val feed = busStopEtas.single()
+        feed.answer(7 to 2, 8 to 5)
+        runCurrent()
+        assertEquals(mapOf(7 to 2, 8 to 5), map.routeStopMinutes.value)
+
+        // past stop 7
+        feed.answer(8 to 4)
+        runCurrent()
+        assertEquals(mapOf(8 to 4), map.routeStopMinutes.value)
+
+        map.selectVehicle(bus("b", 25))
+        runCurrent()
+        assertEquals(emptyMap<Int, Int>(), map.routeStopMinutes.value)
+        assertEquals(2, busStopEtas.size)
+    }
 
     @Test
     fun `an open station keeps only its buses and closing brings every bus back`() = runTest {

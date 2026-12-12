@@ -80,6 +80,12 @@ export const stopArrival = v.object({
   etaSource: etaSourceValidator,
 });
 
+export const busStopEta = v.object({
+  stopId: v.number(),
+  etaMinutes: v.number(),
+});
+export type BusStopEta = Infer<typeof busStopEta>;
+
 export const stopPass = v.object({
   routeId: v.number(),
   routeShortName: v.string(),

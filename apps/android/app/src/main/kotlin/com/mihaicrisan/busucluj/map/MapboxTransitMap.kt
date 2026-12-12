@@ -20,10 +20,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.State
@@ -42,6 +44,9 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -89,7 +94,6 @@ import com.mihaicrisan.busucluj.design.noRippleClickable
 import com.mihaicrisan.busucluj.devtools.MapScaleOverlay
 import com.mihaicrisan.busucluj.devtools.rememberClusterEngine
 import com.mihaicrisan.busucluj.feature.map.StationRoute
-import com.mihaicrisan.busucluj.feature.map.sheet.clockText
 import com.mihaicrisan.busucluj.map.cluster.ClusterNode
 import com.mihaicrisan.busucluj.map.cluster.ScreenRect
 import com.mihaicrisan.busucluj.map.cluster.StationClusterEngine
@@ -100,6 +104,7 @@ import kotlin.math.pow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
@@ -163,6 +168,8 @@ fun MapboxTransitMap(
     selectedVehicleId: String?,
     routeShapes: List<RouteShape>,
     routeStops: List<PlainStopWithTime>,
+    /** Minutes until the open bus reaches each stop still ahead of it, by stop id. */
+    routeStopMinutes: Map<Int, Int>,
     selectionColor: Color?,
     /** Trips on the sheet's viewed direction — those buses' chips get the tint. */
     activeDirectionTripIds: Set<String>,
@@ -180,6 +187,8 @@ fun MapboxTransitMap(
     onCenterHandled: () -> Unit = {},
     onVehicleTap: (Vehicle) -> Unit = {},
     onStationTap: (PlainStop) -> Unit = {},
+    /** The tapped route stop's label was tapped. */
+    onRouteStopOpen: (PlainStopWithTime) -> Unit = {},
     onRegionChange: (MapRegion) -> Unit = {},
     onCameraIdle: () -> Unit = {},
     onUserFix: (Coordinate) -> Unit = {},
@@ -345,13 +354,21 @@ fun MapboxTransitMap(
     val openStationFill = Busu.colors.mid
     val shades = Busu.colors.shades
     val onStationHit by rememberUpdatedState(onStationTap)
-    // a tapped stop on the selected line names itself in a callout; the map
-    // doesn't move and the sheet is left alone, like iOS
-    var calloutStop by remember(routeStops) { mutableStateOf<PlainStopWithTime?>(null) }
+    // a tapped stop on the open line grows into its label; the map doesn't move and the sheet is left alone, like
+    // iOS. The label stays drawn while it shrinks away, after it's closed
+    var labelStop by remember(routeStops) { mutableStateOf<PlainStopWithTime?>(null) }
+    var labelOpen by remember(routeStops) { mutableStateOf(false) }
+    // the click listener outlives the label state, which restarts with every line
+    val closeLabel by rememberUpdatedState({ labelOpen = false })
+    // another bus closes it, as on iOS: its minutes belonged to the bus before
+    LaunchedEffect(selectedVehicleId) { labelOpen = false }
+    val labelMeasurer = rememberTextMeasurer()
+    val labelStyle = routeStopNameStyle()
+    val labelResources = LocalResources.current
     val stationClick = remember(camera, density) {
         object : OnMapClickListener {
             override fun onMapClick(point: Point): Boolean {
-                calloutStop = null
+                closeLabel()
                 val hit = stationHost.markers.nearestTo(point.toCoordinate(), camera, density) ?: return false
                 val stop = hit.item?.stop
                 if (stop != null) onStationHit(stop) else camera.zoomToFit(hit.members.map { it.stop.coordinate })
@@ -394,23 +411,42 @@ fun MapboxTransitMap(
                         active = stop.stopId == selectedStopId,
                         name = stop.stopName,
                         modifier = Modifier.noRippleClickable {
-                            calloutStop = stop.takeIf { it.stopId != calloutStop?.stopId }
+                            labelOpen = !(labelOpen && stop.stopId == labelStop?.stopId)
+                            if (labelOpen) labelStop = stop
                         },
                     )
                 }
             }
         }
-        calloutStop?.let { stop ->
-            key("callout-${stop.stopId}") {
+        labelStop?.let { stop ->
+            key("label-${stop.stopId}") {
+                val visible = remember { MutableTransitionState(false).apply { targetState = true } }
+                SideEffect { visible.targetState = labelOpen }
+                LaunchedEffect(visible) {
+                    snapshotFlow { visible.isIdle && !visible.targetState }.first { it }
+                    labelStop = null
+                }
+                val frame = remember { routeStopLabelWidth(stop.stopName, labelResources, labelMeasurer, labelStyle, Density(density)) }
+                // decided once, as it grows: flipping later would jump it across the stop
+                val flipped = remember {
+                    val x = mapView?.mapboxMap?.pixelForCoordinate(stop.coordinate.toPoint())?.x?.toFloat()
+                    x != null && routeStopLabelFlips(frame, x, viewport.width, Density(density))
+                }
+                val inset = RouteStopLabelInset.value * density.toDouble()
                 MarkerAnnotation(
                     coordinate = { stop.coordinate },
-                    priority = CALLOUT_PRIORITY,
-                    offsetY = StopCalloutClearance.value * density.toDouble(),
+                    priority = OVERLAY_PRIORITY,
+                    anchor = if (flipped) ViewAnnotationAnchor.RIGHT else ViewAnnotationAnchor.LEFT,
+                    offsetX = if (flipped) inset else -inset,
                 ) {
-                    StopCallout(
+                    RouteStopLabel(
                         name = stop.stopName,
-                        time = clockText(stop.arrivalTime),
-                        modifier = Modifier.noRippleClickable { calloutStop = null },
+                        minutes = routeStopMinutes[stop.stopId],
+                        color = routeColor,
+                        flipped = flipped,
+                        frame = frame,
+                        visible = visible,
+                        onOpen = { onRouteStopOpen(stop) },
                     )
                 }
             }
@@ -423,8 +459,8 @@ fun MapboxTransitMap(
                 if (tip.appeared) {
                     MarkerAnnotation(
                         coordinate = { stop.coordinate },
-                        priority = CALLOUT_PRIORITY,
-                        offsetY = StopCalloutClearance.value * density.toDouble(),
+                        priority = OVERLAY_PRIORITY,
+                        offsetY = StopTipClearance.value * density.toDouble(),
                     ) {
                         MarkerTip(AppTip.STATIONS, tip, TipTail.BOTTOM)
                     }
@@ -443,7 +479,7 @@ fun MapboxTransitMap(
                 if (tip.appeared) {
                     MarkerAnnotation(
                         coordinate = { marker.position },
-                        priority = CALLOUT_PRIORITY,
+                        priority = OVERLAY_PRIORITY,
                         anchor = ViewAnnotationAnchor.TOP,
                         offsetY = -AgeTipGap.value * density.toDouble(),
                     ) {
@@ -618,7 +654,7 @@ private val StationsTipFootroom = DS.Space.xl + DS.Space.l
 private val AgeTipGap = DS.Space.xs / 2
 
 /** A stop callout floats above every marker, the selected bus included. */
-private const val CALLOUT_PRIORITY = 200L
+private const val OVERLAY_PRIORITY = 200L
 
 /** The selected bus's age badge sits on the bus, under the callouts. */
 private const val AGE_BADGE_PRIORITY = 150L

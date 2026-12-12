@@ -46,7 +46,9 @@ import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -285,6 +287,18 @@ class MapViewModel(
 
     val stations: StateFlow<List<PlainStop>> = repository.allStops
 
+    /**
+     * Minutes until the tapped bus reaches each stop still ahead of it, by stop id: the backend's estimate, the one
+     * the station sheet a label opens shows. Ready before any stop's label opens, so it opens at its full width.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val routeStopMinutes: StateFlow<Map<Int, Int>> = _state.map { it.selection?.tappedVehicleId }
+        .distinctUntilChanged()
+        .flatMapLatest { vehicleId ->
+            vehicleId?.let { repository.busStopMinutes(it).onStart { emit(emptyMap()) } } ?: flowOf(emptyMap())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), emptyMap())
+
     init {
         viewModelScope.launch { repository.recoveryToken.drop(1).collect { retryFailedLoads() } }
         // only the station on top draws its lines; a covered one keeps what it had
@@ -333,8 +347,8 @@ class MapViewModel(
     }
 
     /** One of a line's stops: on top of what's open, centred. */
-    fun pushStation(station: PlainStop) {
-        show(station, on = _state.value.path, AnalyticsEvent.StopViewOrigin.Line)
+    fun pushStation(station: PlainStop, origin: AnalyticsEvent.StopViewOrigin = AnalyticsEvent.StopViewOrigin.Line) {
+        show(station, on = _state.value.path, origin)
         center(station)
     }
 

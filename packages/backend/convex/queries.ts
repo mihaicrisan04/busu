@@ -1,10 +1,11 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
-import { stopArrivalRows } from "./arrivals";
-import { loadNetwork } from "./network";
+import { busStopEtaRows, stopArrivalRows } from "./arrivals";
+import { loadNetwork, networkVehicles } from "./network";
 import { stopTimetablePasses, stopTripPlans } from "./stopTimetable";
 import { serviceMinutes } from "./timetable";
 import {
+  busStopEta,
   liveVehicle,
   routeBundleResult,
   routeDoc,
@@ -160,6 +161,22 @@ export const stopArrivals = query({
     const network = await loadNetwork(ctx, Date.now());
     const rows = await stopArrivalRows(ctx, network, stopId);
     return rows.map(({ arrivesAt, atStop, ...row }) => row);
+  },
+});
+
+// The minutes until a live bus reaches each stop still ahead of it, for the
+// map's stop labels while its line is open: one subscription instead of one per
+// stop, giving the same numbers as stopArrivals. Reads the whole vehicles table
+// like stopArrivals, so it re-runs on every sync: a bus whose own row stops
+// changing still counts down, and drops out once its fix goes stale.
+export const busStopEtas = query({
+  args: { vehicleId: v.string() },
+  returns: v.array(busStopEta),
+  handler: async (ctx, { vehicleId }) => {
+    const network = await loadNetwork(ctx, Date.now());
+    const vehicles = await networkVehicles(ctx, network);
+    const vehicle = vehicles.find((vh) => vh._id === vehicleId);
+    return vehicle ? busStopEtaRows(ctx, network, vehicle) : [];
   },
 });
 

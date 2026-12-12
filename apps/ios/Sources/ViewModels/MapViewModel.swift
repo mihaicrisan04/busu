@@ -208,6 +208,36 @@ final class MapViewModel {
         selection == nil ? [] : details.stops
     }
 
+    /// Minutes until the tapped bus reaches each stop still ahead of it, ready
+    /// before any stop's label opens so it comes up at its full width.
+    private(set) var routeStopMinutes: [Int: Int] = [:]
+
+    /// Keep `routeStopMinutes` on the tapped bus's live estimates: the
+    /// backend's, the ones the station sheet a label opens shows. Like that
+    /// sheet, a dropped feed keeps its last answer until it's back.
+    func followTappedBus(_ source: BusStopEtasSource) async {
+        routeStopMinutes = [:]
+        guard let vehicleId = selection?.tappedVehicleId else { return }
+        var resubscribe = Resubscribe()
+        while !Task.isCancelled {
+            do {
+                for try await etas in source.etas(vehicleId) {
+                    // an answer already on its way for the bus before
+                    guard !Task.isCancelled else { return }
+                    resubscribe.received()
+                    routeStopMinutes = Dictionary(etas.map { ($0.stopId, $0.etaMinutes) }, uniquingKeysWith: min)
+                }
+            } catch {
+                if resubscribe.failed() {
+                    Telemetry.report(error, "map.busStopEtas")
+                }
+            }
+            guard !Task.isCancelled else { break }
+            try? await Task.sleep(for: resubscribe.delay)
+            resubscribe.waited()
+        }
+    }
+
     func details(for line: RouteSelection) -> LineDetails {
         line == loadedLine ? details : covered[line] ?? LineDetails()
     }

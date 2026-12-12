@@ -38,11 +38,14 @@ fun Resources.spokenLater(later: StationTimes.Later): String =
 /** What TalkBack reads for a row's next bus: "6 minutes", "arriving now", "at about 22:58"
  *  for an aging bus or an approximate pass, "22:58" for the published departure. */
 fun Resources.spokenTime(time: StationTimes.Time): String = when {
-    time is StationTimes.Time.Minutes && time.minutes <= 0 -> getString(R.string.sheet_arriving_now)
-    time is StationTimes.Time.Minutes -> getQuantityString(R.plurals.sheet_minutes_accessibility, time.minutes, time.minutes)
+    time is StationTimes.Time.Minutes -> spokenMinutes(time.minutes)
     time.isApproximate -> getString(R.string.sheet_at_about, StationTimes.clockTime(time.at))
     else -> StationTimes.clockTime(time.at)
 }
+
+/** What TalkBack reads for minutes to go: "6 minutes", or "arriving now". */
+fun Resources.spokenMinutes(minutes: Int): String =
+    if (minutes <= 0) getString(R.string.sheet_arriving_now) else getQuantityString(R.plurals.sheet_minutes_accessibility, minutes, minutes)
 
 /** What TalkBack reads for a row. */
 fun Resources.stationRowDescription(row: StationTimes.Row): String = when (val time = row.time) {
