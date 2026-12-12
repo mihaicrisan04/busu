@@ -29,15 +29,10 @@ struct BuyTicketsSection: View {
                         Image(systemName: "message.fill")
                             .font(.title2)
                             .foregroundStyle(Self.iMessageGreen)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("SMS ticket")
-                                .font(.subheadline.weight(.bold))
-                            Text("Send \(shortName) to \(City.smsTicketNumber)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        Text("SMS ticket")
+                            .font(.subheadline.weight(.bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
                 }
                 TicketTile(brand: Self.pay24Yellow, label: "24pay", action: open24Pay) {
