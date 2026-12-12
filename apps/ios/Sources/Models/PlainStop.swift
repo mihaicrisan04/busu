@@ -71,4 +71,16 @@ extension PlainStop {
     var isLocated: Bool {
         stopLat != 0 || stopLon != 0
     }
+
+    /// A pin on the stop in Google Maps: its app takes the link when installed,
+    /// the browser otherwise.
+    var googleMapsURL: URL? {
+        guard isLocated else { return nil }
+        var components = URLComponents(string: "https://www.google.com/maps/search/")
+        components?.queryItems = [
+            URLQueryItem(name: "api", value: "1"),
+            URLQueryItem(name: "query", value: "\(stopLat),\(stopLon)")
+        ]
+        return components?.url
+    }
 }

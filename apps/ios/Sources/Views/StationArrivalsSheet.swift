@@ -202,13 +202,14 @@ struct StationActions {
     }
 }
 
-/// Favourite and Lock Screen behind one "…" button. Only a tap here buzzes,
-/// not the Lock Screen switching on as the station opens.
+/// Favourite, Lock Screen and Google Maps behind one "…" button. Only a tap
+/// here buzzes, not the Lock Screen switching on as the station opens.
 private struct StationActionsMenu: View {
     let actions: StationActions
     /// The station is on the Lock Screen and the map has finished saying so.
     let showsLockScreenTip: Bool
 
+    @Environment(\.openURL) private var openURL
     @State private var taps = 0
 
     var body: some View {
@@ -230,6 +231,12 @@ private struct StationActionsMenu: View {
                         systemImage: "platter.filled.bottom.iphone"
                     )
                     PlusMenuTag(isShown: actions.isLocked && !actions.isWatching)
+                }
+            }
+            if let url = actions.station.googleMapsURL {
+                Button("Open in Google Maps", systemImage: "map") {
+                    taps += 1
+                    openURL(url)
                 }
             }
         } label: {

@@ -164,6 +164,7 @@ private fun StationScreen(
     StationSheet(
         stationName = stop.stopName,
         stopId = stop.stopId,
+        googleMapsUrl = stop.googleMapsUrl,
         lines = lines,
         isFavorite = isFavorite,
         onToggleFavorite = { scope.launch { graph.favoriteStations.toggle(stop.stopId, stop.stopName) } },
