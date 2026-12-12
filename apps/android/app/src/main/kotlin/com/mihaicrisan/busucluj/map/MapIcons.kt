@@ -2,7 +2,7 @@ package com.mihaicrisan.busucluj.map
 
 import com.mihaicrisan.busucluj.design.pathIcon
 
-/** The two map control glyphs, built in code so the map package ships no
+/** The map control glyphs, built in code so the map package ships no
  *  drawables of its own. */
 internal object MapIcons {
     val Locate by pathIcon(
@@ -10,6 +10,11 @@ internal object MapIcons {
             "-7.94,-7.94L13,1h-2v2.06C6.83,3.52 3.52,6.83 3.06,11L1,11v2h2.06c0.46,4.17 3.77,7.48 7.94,7.94L11,23h2v-2.06" +
             "c4.17,-0.46 7.48,-3.77 7.94,-7.94L23,13v-2h-2.06zM12,19c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7 7,3.13 7,7 " +
             "-3.13,7 -7,7z",
+    )
+    val Map by pathIcon(
+        "M20.5,3l-0.16,0.03L15,5.1 9,3 3.36,4.9c-0.21,0.07 -0.36,0.25 -0.36,0.48V20.5c0,0.28 0.22,0.5 0.5,0.5l0.16,-0.03" +
+            "L9,18.9l6,2.1 5.64,-1.9c0.21,-0.07 0.36,-0.25 0.36,-0.48V3.5c0,-0.28 -0.22,-0.5 -0.5,-0.5zM10,5.47l4,1.4v11.66" +
+            "l-4,-1.4V5.47zM5,6.46l3,-1.01v11.7l-3,1.16V6.46zM19,17.54l-3,1.01V6.86l3,-1.16v11.84z",
     )
     val Heading by pathIcon("M12,2L4.5,20.29l0.71,0.71L12,18l6.79,3 0.71,-0.71z")
     val Settings by pathIcon(

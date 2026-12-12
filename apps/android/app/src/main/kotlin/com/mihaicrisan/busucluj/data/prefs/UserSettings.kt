@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.map
 private val Context.settingsStore by preferencesDataStore(name = "user_settings")
 
 private val APPEARANCE = stringPreferencesKey("appearance")
+private val MAP_TYPE = stringPreferencesKey("mapType")
 private val SCHEDULES_VISITS = intPreferencesKey("schedulesVisits")
 private val CAROUSEL_DISCOVERED = booleanPreferencesKey("schedulesCarouselDiscovered")
 
@@ -34,10 +35,16 @@ enum class Appearance {
     }
 }
 
+/** How the base map is drawn under the buses, picked from the map's map type button. */
+enum class MapType {
+    SIMPLE,
+    TRAFFIC,
+}
+
 /**
  * Device-local preferences: whether onboarding has been seen, the theme, the
  * Vinerea Verde reminder switch, the Friday green, the bus marker style, the
- * line page's ticket shortcuts, and the station page's lines on the map and
+ * map type, the line page's ticket shortcuts, and the station page's lines on the map and
  * lock screen.
  */
 class UserSettings(private val context: Context) {
@@ -45,6 +52,10 @@ class UserSettings(private val context: Context) {
 
     val appearance: Flow<Appearance> = context.settingsStore.data.map { prefs ->
         prefs[APPEARANCE]?.let { runCatching { Appearance.valueOf(it) }.getOrNull() } ?: Appearance.SYSTEM
+    }
+
+    val mapType: Flow<MapType> = context.settingsStore.data.map { prefs ->
+        prefs[MAP_TYPE]?.let { runCatching { MapType.valueOf(it) }.getOrNull() } ?: MapType.SIMPLE
     }
 
     val vinereaVerdeEnabled = BoolPref(context, "vinereaVerde", default = false)
@@ -64,6 +75,10 @@ class UserSettings(private val context: Context) {
 
     suspend fun setAppearance(value: Appearance) {
         context.settingsStore.edit { it[APPEARANCE] = value.name }
+    }
+
+    suspend fun setMapType(value: MapType) {
+        context.settingsStore.edit { it[MAP_TYPE] = value.name }
     }
 
     /**

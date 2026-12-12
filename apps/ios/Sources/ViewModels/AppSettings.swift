@@ -23,10 +23,17 @@ final class AppSettings: ObservableObject {
         set { vehiclePinStyle = newValue ? .detailed : .minimal }
     }
 
+    /// The base map under the buses.
+    @Published var mapType: MapType {
+        didSet { defaults.set(mapType.rawValue, forKey: mapTypeKey) }
+    }
+
     private let defaults = UserDefaults.standard
     private let cacheKey = "pref.detailedBusMarkers"
+    private let mapTypeKey = "pref.mapType"
 
     init() {
         vehiclePinStyle = UserDefaults.standard.bool(forKey: cacheKey) ? .detailed : .minimal
+        mapType = UserDefaults.standard.string(forKey: mapTypeKey).flatMap(MapType.init(rawValue:)) ?? .simple
     }
 }

@@ -140,11 +140,8 @@ internal fun CameraState.metersPerDp() =
 
 private val MapboxOptInUrls = setOf(MapboxAttribution.ABOUT_TELEMETRY_URL, MapboxAttribution.GEOFENCING_URL_MARKER)
 
-/** Mapbox's compass rose is a fixed 48dp image; it sits top-right on the same
- *  inset as the floating controls, and [CompassOrnamentClearance] is where a
- *  control stacked under it starts. */
+/** Mapbox's compass rose is a fixed 48dp image. */
 val CompassOrnamentSize = 48.dp
-val CompassOrnamentClearance = DS.Space.l + CompassOrnamentSize + DS.Space.s
 
 /** Where the map tracks the user, cycled by the location button. */
 enum class LocationTracking { NONE, FOLLOW, FOLLOW_WITH_BEARING }
@@ -184,6 +181,9 @@ fun MapboxTransitMap(
     /** Lifts the logo and attribution off the bottom edge, e.g. over a navigation bar. */
     ornamentsBottomInset: Dp = 0.dp,
     vehiclePinStyle: VehiclePinStyle = VehiclePinStyle.MINIMAL,
+    showsTraffic: Boolean = false,
+    /** Where the compass sits from the top-end corner, under the status bar; it shows only while the map is turned. */
+    compassPadding: PaddingValues = PaddingValues(DS.Space.l),
     onCenterHandled: () -> Unit = {},
     onVehicleTap: (Vehicle) -> Unit = {},
     onStationTap: (PlainStop) -> Unit = {},
@@ -390,7 +390,7 @@ fun MapboxTransitMap(
             },
         )
     }
-    val style: @Composable @MapboxStyleComposable () -> Unit = { TransitMapStyle(darkTheme, routes) }
+    val style: @Composable @MapboxStyleComposable () -> Unit = { TransitMapStyle(darkTheme, showsTraffic, routes) }
     // the line's stops join nearest the bus first, as the line draws out from it; nearest to where the bus was
     // when the line opened, so a bus moving on does not reorder them
     val stopsFromBus = remember(routeStops, selectedVehicleId) {
@@ -583,22 +583,26 @@ fun MapboxTransitMap(
         compass = {
             Compass(
                 modifier = Modifier.statusBarsPadding(),
-                contentPadding = PaddingValues(top = DS.Space.l, end = DS.Space.l),
+                contentPadding = compassPadding,
                 alignment = Alignment.TopEnd,
-                fadeWhenFacingNorth = false,
             )
         },
         content = content,
     )
 }
 
-/** The lines go under the street names, as iOS lays them over roads but under labels. */
+/** Traffic and the lines go under the street names, as iOS lays them over roads but under labels. */
 @Composable
 @MapboxStyleComposable
-private fun TransitMapStyle(dark: Boolean, routes: @Composable @MapboxMapComposable () -> Unit) {
+private fun TransitMapStyle(dark: Boolean, showsTraffic: Boolean, routes: @Composable @MapboxMapComposable () -> Unit) {
     GenericStyle(
         style = if (dark) Style.DARK else Style.LIGHT,
-        layerPositionedContent = layerPositionedContent { belowLayer(FIRST_LABEL_LAYER, routes) },
+        layerPositionedContent = layerPositionedContent {
+            belowLayer(FIRST_LABEL_LAYER) {
+                if (showsTraffic) TrafficLayer()
+                routes()
+            }
+        },
     )
 }
 
