@@ -123,10 +123,12 @@ struct RenderBudgetTests {
         #expect(opening.count("MapSheet") > 0, "\(opening.redraws)")
         #expect(opening.count("LineScreen") > 0, "\(opening.redraws)")
         #expect(opening.count("TimetableView") > 0, "\(opening.redraws)")
-        // the sheet draws for the tap and for each part that lands, never
-        // for measuring itself; the heavy sections under it only when theirs
-        // does, and the stops only the rows near the screen
-        #expect(opening.count("RouteSheet") <= 7, "\(opening.redraws)")
+        // the sheet draws about 4 times to present and once for each of the
+        // line's 5 parts (one to spare), never for measuring itself; a fast Mac
+        // lands some parts in one frame, a slow CI machine none. The heavy
+        // sections under it draw only when theirs lands, the stops only near
+        // the screen
+        #expect(opening.count("RouteSheet") <= 10, "\(opening.redraws)")
         #expect(opening.count("StopTimelineRow") <= 12, "\(opening.redraws)")
         #expect(opening.count("MapScreen") <= 3, "\(opening.redraws)")
 
@@ -162,6 +164,27 @@ struct RenderBudgetTests {
         #expect(pans.count("LineScreen") == 0, "\(pans.redraws)")
         #expect(pans.count("RouteSheet") == 0, "\(pans.redraws)")
         #expect(pans.count("TransitMapView.update") == 0, "\(pans.redraws)")
+
+        // the SDKs keep writing their own defaults; none of it is the sheet's
+        let unrelatedKey = "render-budget.unrelated"
+        defer { UserDefaults.standard.removeObject(forKey: unrelatedKey) }
+        let writes = await stage.measure("line open, 3 unrelated defaults writes") {
+            for step in 0 ..< 3 {
+                UserDefaults.standard.set(step, forKey: unrelatedKey)
+                await stage.settle(for: .milliseconds(300))
+            }
+        }
+        #expect(writes.count("MapScreen") == 0, "\(writes.redraws)")
+        #expect(writes.count("LineScreen") == 0, "\(writes.redraws)")
+        #expect(writes.count("RouteSheet") == 0, "\(writes.redraws)")
+
+        // while the Settings toggle still reaches it
+        let toggled = await stage.measure("line open, tickets turned off") {
+            stage.settings.showsBuyTickets = false
+            await stage.settle(for: .milliseconds(500))
+        }
+        #expect(toggled.count("RouteSheet") > 0, "\(toggled.redraws)")
+        #expect(UserDefaults.standard.object(forKey: BuyTicketsSection.shownKey) as? Bool == false)
 
         stage.mapVM.close()
         await stage.settle(for: .seconds(1))
@@ -319,14 +342,16 @@ private final class Stage {
     }
 
     /// The settings a test sets; `close` puts back what the host app had.
-    private static let preferenceKeys = [StationArrivalsSheet.opensOnLockScreenKey, StationArrivalsSheet.showsLinesOnMapKey]
+    private static let preferenceKeys = [
+        StationArrivalsSheet.opensOnLockScreenKey, StationArrivalsSheet.showsLinesOnMapKey, BuyTicketsSection.shownKey
+    ]
 
     var mapScreen: some View {
         MapScreen(mapVM: mapVM, linkedStopId: .constant(nil))
     }
 
-    /// Takes the host app's window over, so its own screens stop drawing;
-    /// `close` gives it back.
+    /// Mounts the view as the root of the test host's window (empty under
+    /// tests, see `AppLauncher`); `close` puts the host's root back.
     func mount(_ view: some View) {
         hostRoot = window.rootViewController
         // What's New would take the map's place as the screen that presents

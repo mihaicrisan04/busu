@@ -169,6 +169,8 @@ struct RouteSheet: View, Equatable {
         let schedule: [PlainSchedule]
         let isLoading: Bool
         let isFavorite: Bool
+        /// The ticket tiles lead the sheet (a setting).
+        let showsTickets: Bool
         /// Which direction to open on (a Schedules row's current page).
         let initialDirection: Int
 
@@ -182,6 +184,7 @@ struct RouteSheet: View, Equatable {
             schedule: [PlainSchedule],
             isLoading: Bool,
             isFavorite: Bool,
+            showsTickets: Bool,
             initialDirection: Int
         ) {
             self.selection = selection
@@ -194,6 +197,7 @@ struct RouteSheet: View, Equatable {
             self.schedule = override.holdLoading || override.forceEmpty ? [] : schedule
             self.isLoading = isLoading || override.holdLoading
             self.isFavorite = isFavorite
+            self.showsTickets = showsTickets
             self.initialDirection = initialDirection
         }
     }
@@ -214,7 +218,6 @@ struct RouteSheet: View, Equatable {
     let content: Content
     let actions: Actions
 
-    @AppStorage(BuyTicketsSection.shownKey) private var showBuyTickets = true
     @State private var scrolled = false
     @State private var currentDirection: Int
     @State private var timetableDay: ServiceDay = .current
@@ -274,7 +277,7 @@ struct RouteSheet: View, Equatable {
         .animation(.easeInOut(duration: 0.25), value: displayDirection)
         .animation(DS.Motion.snappy, value: rise.isCompact)
         .onChange(of: isLiveBus, initial: true) { _, isLiveBus in AppTips.isBusSelected = isLiveBus }
-        .onChange(of: showBuyTickets, initial: true) { _, shows in rise.parts.showsTickets = shows }
+        .onChange(of: content.showsTickets, initial: true) { _, shows in rise.parts.showsTickets = shows }
         .onAppear { rise.show() }
         .onDisappear {
             AppTips.isBusSelected = false
@@ -302,7 +305,7 @@ struct RouteSheet: View, Equatable {
         // rows dissolve into the sheet's bottom edge; the peek drops the fade
         // only when it ends at the ticket tiles
         .modifier(RisingFade(
-            rise: rise, height: Self.bottomFade, overhang: bottomInset, liftsAtPeek: showBuyTickets
+            rise: rise, height: Self.bottomFade, overhang: bottomInset, liftsAtPeek: content.showsTickets
         ))
     }
 
@@ -313,7 +316,7 @@ struct RouteSheet: View, Equatable {
     @ViewBuilder
     private var sections: some View {
         let dir = displayDirection
-        if showBuyTickets {
+        if content.showsTickets {
             buyTicketsSection
                 .padding(.horizontal)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rise.parts.tickets = $0 }

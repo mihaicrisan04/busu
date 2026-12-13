@@ -28,6 +28,11 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(mapType.rawValue, forKey: mapTypeKey) }
     }
 
+    /// The SMS and 24pay tiles lead an open line's sheet.
+    @Published var showsBuyTickets: Bool {
+        didSet { defaults.set(showsBuyTickets, forKey: BuyTicketsSection.shownKey) }
+    }
+
     private let defaults = UserDefaults.standard
     private let cacheKey = "pref.detailedBusMarkers"
     private let mapTypeKey = "pref.mapType"
@@ -35,5 +40,6 @@ final class AppSettings: ObservableObject {
     init() {
         vehiclePinStyle = UserDefaults.standard.bool(forKey: cacheKey) ? .detailed : .minimal
         mapType = UserDefaults.standard.string(forKey: mapTypeKey).flatMap(MapType.init(rawValue:)) ?? .simple
+        showsBuyTickets = UserDefaults.standard.object(forKey: BuyTicketsSection.shownKey) as? Bool ?? true
     }
 }

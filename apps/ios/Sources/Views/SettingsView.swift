@@ -5,7 +5,8 @@ import SwiftUI
 /// hairlines under small caps headers, and one sub-page per feature that needs
 /// explaining. Sections: Busu+, Map & lines, Outside the app, Appearance,
 /// Privacy, Help & feedback, About, and Developer in Debug builds. "Detailed
-/// bus markers" is backed by `AppSettings`; the rest is device-local. No
+/// bus markers" and "Buy a ticket" go through `AppSettings`, the other
+/// toggles are `@AppStorage`. No
 /// accounts by design: the app is anonymous, keyed by device (BUSU-10).
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -13,7 +14,6 @@ struct SettingsView: View {
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var settings: AppSettings
     @AppStorage(AppAppearance.key) private var appearance: AppAppearance = .system
-    @AppStorage(BuyTicketsSection.shownKey) private var showBuyTickets = true
     @AppStorage(StationArrivalsSheet.opensOnLockScreenKey) private var opensStationsOnLockScreen = true
     @AppStorage(StationArrivalsSheet.showsLinesOnMapKey) private var showsStationLinesOnMap = true
     @AppStorage(NotificationService.enabledKey) private var fridayReminder = false
@@ -81,7 +81,7 @@ struct SettingsView: View {
             .onChange(of: settings.detailedPins) { _, on in
                 Telemetry.track(.settingChanged(name: "detailed_bus_markers", value: String(on)))
             }
-            .onChange(of: showBuyTickets) { _, on in
+            .onChange(of: settings.showsBuyTickets) { _, on in
                 Telemetry.track(.settingChanged(name: "show_buy_tickets", value: String(on)))
             }
             .onChange(of: opensStationsOnLockScreen) { _, on in
@@ -162,7 +162,7 @@ struct SettingsView: View {
                 subtitle: "The open station’s lines show faintly on the map."
             )
             SettingsToggle(
-                isOn: $showBuyTickets, icon: "ticket.fill", title: "Buy a ticket",
+                isOn: $settings.showsBuyTickets, icon: "ticket.fill", title: "Buy a ticket",
                 subtitle: "Show the SMS and 24pay buttons."
             )
         } header: {
