@@ -40,15 +40,22 @@ final class SchedulesViewModel: ObservableObject {
                   !rows.isEmpty,
                   day == self.day
             else { return false }
-            let byShortName = Dictionary(rows.map { ($0.routeShortName, $0) },
-                                         uniquingKeysWith: { first, _ in first })
+            let byShortName = await Task.detached(priority: .userInitiated) {
+                Dictionary(rows.map { ($0.routeShortName, RouteScheduleSummary($0)) },
+                           uniquingKeysWith: { first, _ in first })
+            }.value
+            guard day == self.day else { return false }
+            var updated = summaries
+            var ids = Set<Int>()
             for route in repository.routes {
                 if let today = byShortName[route.shortName] {
-                    summaries[route.routeId] = RouteScheduleSummary(today)
+                    updated[route.routeId] = today
                 }
-                loaded.insert(route.routeId)
-                refreshed.insert(route.routeId)
+                ids.insert(route.routeId)
             }
+            summaries = updated
+            loaded.formUnion(ids)
+            refreshed.formUnion(ids)
             return true
         }
     }

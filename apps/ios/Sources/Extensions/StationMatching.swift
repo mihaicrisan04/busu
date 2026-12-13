@@ -4,6 +4,7 @@ import Foundation
 struct StationResult: Identifiable, Equatable {
     let stop: PlainStop
     let lines: [ConnectingRoute]
+    let foldedName: String
 
     var id: Int {
         stop.stopId
@@ -49,37 +50,36 @@ enum StationMatching {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
-    /// Stops whose name holds every word of the query; names with a word
-    /// starting with the query's first word come first, then natural order.
-    static func filter(_ stops: [PlainStop], query: String) -> [PlainStop] {
+    /// Search the deduplicated A–Z list for every query word. Rank the first
+    /// word by name prefix, then word prefix, then substring, keeping ties in order.
+    static func filter(_ stations: [StationResult], query: String) -> [StationResult] {
         let words = fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
         guard let first = words.first else { return [] }
-        return stops
-            .map { (stop: $0, name: fold($0.stopName)) }
-            .filter { entry in words.allSatisfy { entry.name.contains($0) } }
-            .map { (stop: $0.stop, rank: relevance($0.name, first)) }
-            .sorted { a, b in
-                if a.rank != b.rank {
-                    return a.rank < b.rank
-                }
-                return a.stop.stopName.localizedStandardCompare(b.stop.stopName) == .orderedAscending
+        var prefixes: [StationResult] = []
+        var wordStarts: [StationResult] = []
+        var others: [StationResult] = []
+        for station in stations {
+            let name = station.foldedName
+            guard words.allSatisfy({ name.contains($0) }) else { continue }
+            if name.hasPrefix(first) {
+                prefixes.append(station)
+            } else if startsWord(first, in: name) {
+                wordStarts.append(station)
+            } else {
+                others.append(station)
             }
-            .map(\.stop)
+        }
+        return prefixes + wordStarts + others
+    }
+
+    private static func startsWord(_ prefix: String, in name: String) -> Bool {
+        let words = name.split { !$0.isLetter && !$0.isNumber }
+        return words.contains { $0.hasPrefix(prefix) }
     }
 
     /// Every stop, A to Z, for the list before a name is typed.
     static func sortedByName(_ stops: [PlainStop]) -> [PlainStop] {
         stops.sorted { $0.stopName.localizedStandardCompare($1.stopName) == .orderedAscending }
-    }
-
-    /// Lower is better: the name starts with the word, then one of its words
-    /// does, then it's somewhere inside.
-    static func relevance(_ name: String, _ word: String) -> Int {
-        if name.hasPrefix(word) {
-            return 0
-        }
-        let nameWords = name.split { !$0.isLetter && !$0.isNumber }
-        return nameWords.contains { $0.hasPrefix(word) } ? 1 : 2
     }
 
     /// The matches as results. The feed lists a few places twice under one name
@@ -95,11 +95,12 @@ enum StationMatching {
                 return nil
             }
             let routeIds = served.map { $0.map(\.routeId).sorted().map(String.init).joined(separator: ",") } ?? "?"
-            guard seen.insert("\(fold(stop.stopName))|\(routeIds)").inserted else { return nil }
+            let foldedName = fold(stop.stopName)
+            guard seen.insert("\(foldedName)|\(routeIds)").inserted else { return nil }
             let sorted = (served ?? []).sorted {
                 $0.routeShortName.localizedStandardCompare($1.routeShortName) == .orderedAscending
             }
-            return StationResult(stop: stop, lines: sorted)
+            return StationResult(stop: stop, lines: sorted, foldedName: foldedName)
         }
     }
 }

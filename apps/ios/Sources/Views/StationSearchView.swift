@@ -88,7 +88,10 @@ struct StationSearchView: View {
         .task(id: repository.allStops.count) {
             guard !repository.allStops.isEmpty else { return }
             await listAll() // names first; the lines fill in when they arrive
-            lines = await repository.fetchStopRoutes(stopIds: repository.allStops.map(\.stopId)) ?? lines
+            guard !Task.isCancelled,
+                  let routes = await repository.fetchStopRoutes(stopIds: repository.allStops.map(\.stopId)),
+                  !Task.isCancelled else { return }
+            lines = routes
             await listAll()
         }
         .onChange(of: isActive) { focused = isActive }
@@ -117,9 +120,11 @@ struct StationSearchView: View {
     private func listAll() async {
         let stops = repository.allStops
         let lines = lines
-        all = await Task.detached(priority: .userInitiated) {
+        let results = await Task.detached(priority: .userInitiated) {
             StationMatching.results(StationMatching.sortedByName(stops), lines: lines)
         }.value
+        guard !Task.isCancelled else { return }
+        all = results
         allRows = StationRow.rows(all, section: "all")
         search()
         findNearby()
@@ -146,9 +151,7 @@ struct StationSearchView: View {
     }
 
     private func search() {
-        let matches = isQueryEmpty
-            ? []
-            : StationMatching.results(StationMatching.filter(repository.allStops, query: query), lines: lines)
+        let matches = StationMatching.filter(all, query: query)
         liveMatchRows = StationRow.rows(matches.prefix(Self.liveMatches), section: "live")
         matchRows = StationRow.rows(matches.dropFirst(Self.liveMatches), section: "results")
     }
