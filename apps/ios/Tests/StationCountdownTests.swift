@@ -419,7 +419,16 @@ struct LiveActivityContentTests {
     }
 
     @Test func stationLinksRoundTrip() {
-        #expect(StationLink.stopId(in: StationLink.url(stopId: 123)) == 123)
-        #expect(StationLink.stopId(in: URL(string: "https://busu-cluj.app/station/123")!) == nil)
+        #expect(StationLink.target(in: StationLink.url(stopId: 123, from: .widget)) == .init(stopId: 123, opener: .widget))
+        #expect(
+            StationLink.target(in: StationLink.url(stopId: 123, from: .liveActivity))
+                == .init(stopId: 123, opener: .liveActivity)
+        )
+        #expect(StationLink.target(in: URL(string: "https://busu-cluj.app/station/123")!) == nil)
+    }
+
+    @Test func stationLinksWithoutAnOpenerCountAsWidgets() throws {
+        let old = try #require(URL(string: "\(StationLink.scheme)://station/123"))
+        #expect(StationLink.target(in: old) == .init(stopId: 123, opener: .widget))
     }
 }

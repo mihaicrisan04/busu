@@ -159,7 +159,7 @@ struct StationWidgetView: View {
             .widgetURL(
                 entry.isLocked
                     ? PlusLink.url(page: .station, trigger: .widget)
-                    : entry.station.map { StationLink.url(stopId: $0.id) } ?? StationLink.widget
+                    : entry.station.map { StationLink.url(stopId: $0.id, from: .widget) } ?? StationLink.widget
             )
     }
 

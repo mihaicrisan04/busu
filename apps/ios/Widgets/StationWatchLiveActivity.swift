@@ -16,7 +16,7 @@ struct StationWatchLiveActivity: Widget {
                 StationWatchBoard(attributes: context.attributes, state: context.state, isStale: context.isStale)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 16)
-                    .widgetURL(StationLink.url(stopId: context.attributes.stopId))
+                    .widgetURL(StationLink.url(stopId: context.attributes.stopId, from: .liveActivity))
             }
         } dynamicIsland: { context in
             if context.state.showsLocked(isStale: context.isStale) {
@@ -50,7 +50,7 @@ struct StationWatchLiveActivity: Widget {
                     Image(systemName: "bus.fill")
                 }
             }
-            .widgetURL(StationLink.url(stopId: context.attributes.stopId))
+            .widgetURL(StationLink.url(stopId: context.attributes.stopId, from: .liveActivity))
         }
     }
 }
