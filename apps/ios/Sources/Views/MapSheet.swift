@@ -73,6 +73,7 @@ private struct LineScreen: View {
 
     @Environment(TransitDataRepository.self) private var repository
     @EnvironmentObject private var favorites: FavoritesManager
+    @EnvironmentObject private var settings: AppSettings
 
     var body: some View {
         let _: Void = RenderProbe.hit("LineScreen")
@@ -88,6 +89,7 @@ private struct LineScreen: View {
                 schedule: details.schedule,
                 isLoading: details.isLoading,
                 isFavorite: favorites.isFavorite(routeId: line.routeId),
+                showsTickets: settings.showsBuyTickets,
                 initialDirection: details.direction ?? 0
             ),
             actions: RouteSheet.Actions(

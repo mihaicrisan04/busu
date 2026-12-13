@@ -2,7 +2,6 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-@main
 struct BusuApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     let container: ModelContainer
