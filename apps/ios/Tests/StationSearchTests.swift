@@ -35,7 +35,22 @@ struct StationMatchingTests {
         ("xyz", [])
     ])
     func matchesIgnoringCaseAndDiacritics(query: String, expected: [Int]) {
-        #expect(StationMatching.filter(stops, query: query).map(\.stopId) == expected)
+        let all = StationMatching.results(StationMatching.sortedByName(stops), lines: [:])
+        #expect(StationMatching.filter(all, query: query).map(\.id) == expected)
+    }
+
+    @Test func ranksMatchingStationsAndRefreshesTheirLines() {
+        let sorted = StationMatching.sortedByName([
+            stop(1, "Amara"), stop(2, "La-Mare"), stop(3, "Mare 10"), stop(4, "Mare 2"), stop(5, "Mare 2"),
+        ])
+        let names = StationMatching.results(sorted, lines: [:])
+        #expect(StationMatching.filter(names, query: "mar").map(\.id) == [4, 3, 2, 1])
+
+        let lines = [1: [], 4: [line(1, "25"), line(2, "9")], 5: [line(3, "6")]]
+        let updated = StationMatching.results(sorted, lines: lines)
+        let matches = StationMatching.filter(updated, query: "mar")
+        #expect(matches.map(\.id) == [4, 5, 3, 2])
+        #expect(matches.first?.lines.map(\.routeShortName) == ["9", "25"])
     }
 
     @Test func foldsCommaAndCedillaVariants() {

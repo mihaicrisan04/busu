@@ -466,6 +466,26 @@ struct ConvexRecoveryTests {
         #expect(reads.count("actions:getRouteSchedule") == calls + 1)
     }
 
+    @Test func bulkSchedulesPublishTogetherAndKeepTheFirstRowPerName() async {
+        repository.routes = (1 ... 170).map(route)
+        let schedules = SchedulesViewModel()
+        schedules.bind(repository: repository)
+        let rows = [scheduleJSON(firstDeparture: "07:20"), scheduleJSON(firstDeparture: "07:25")]
+        reads.immediate["actions:getDaySchedules"] = .success("[\(rows.joined(separator: ","))]")
+        var changes = 0
+        let observation = schedules.objectWillChange.sink { changes += 1 }
+        defer { observation.cancel() }
+
+        await schedules.loadAll()
+
+        #expect(changes <= 2)
+        #expect(schedules.summary(for: 1)?.directions.first?.departures.first?.text == "07:20")
+        #expect(schedules.isLoaded(170))
+        #expect(schedules.summary(for: 170) == nil)
+        await schedules.load(route: route(170))
+        #expect(reads.count("actions:getRouteSchedule") == 0)
+    }
+
     @Test func aSchedulesRowWaitsForTheBulkLoadInsteadOfFetchingItsOwn() async {
         reads.immediate["actions:getAllRoutes"] = .success("[\(routeJSON)]")
         await repository.loadRoutes()
