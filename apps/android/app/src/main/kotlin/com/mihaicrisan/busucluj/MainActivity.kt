@@ -24,10 +24,15 @@ import com.mihaicrisan.busucluj.plus.PlusLink
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import com.mihaicrisan.busucluj.ui.BusuApp
+import com.mihaicrisan.busucluj.widget.WidgetCensus
 import com.mihaicrisan.busucluj.widget.WidgetClock
 import java.time.Instant
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+/** A station a widget or the live notification asked to open, and which of them asked. */
+data class StationToOpen(val stopId: Int, val origin: AnalyticsEvent.StopViewOrigin)
 
 class MainActivity : AppCompatActivity() {
     private val app get() = application as BusuApplication
@@ -35,14 +40,14 @@ class MainActivity : AppCompatActivity() {
 
     /** A station tapped on its widget or live notification, until the map opens it. Saved, so
      *  a rotation while the stops still load doesn't drop it. */
-    private var stopIdToOpen by mutableStateOf<Int?>(null)
+    private var stationToOpen by mutableStateOf<StationToOpen?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            BusuApp(graph = graph, stopIdToOpen = stopIdToOpen, onStationOpened = { stopIdToOpen = null })
+            BusuApp(graph = graph, stationToOpen = stationToOpen, onStationOpened = { stationToOpen = null })
         }
         val isRestoredInSameProcess = savedInstanceState != null && app.hasMainActivityStarted
         app.hasMainActivityStarted = true
@@ -50,13 +55,16 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) {
             handle(intent)
         } else {
-            stopIdToOpen = savedInstanceState.getInt(STATE_STOP_ID, -1).takeIf { it >= 0 }
+            stationToOpen = savedInstanceState.stationToOpen()
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        stopIdToOpen?.let { outState.putInt(STATE_STOP_ID, it) }
+        stationToOpen?.let {
+            outState.putInt(EXTRA_STOP_ID, it.stopId)
+            outState.putString(EXTRA_ORIGIN, it.origin.value)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -67,7 +75,7 @@ class MainActivity : AppCompatActivity() {
     private fun handle(intent: Intent) {
         if (intent.isForOneThing()) TipStore.startQuietSession()
         trackReminderOpen(intent)
-        stopIdToOpen = intent.stopId()
+        stationToOpen = intent.extras?.stationToOpen()
         openPaywallLink(intent)
     }
 
@@ -91,7 +99,12 @@ class MainActivity : AppCompatActivity() {
             getBooleanExtra(NotificationService.EXTRA_FROM_FRIDAY_REMINDER, false)
     }
 
-    private fun Intent.stopId(): Int? = getIntExtra(EXTRA_STOP_ID, -1).takeIf { it >= 0 }
+    /** A widget that hasn't redrawn since the update still holds a tap without an origin: it counts as a widget's. */
+    private fun Bundle.stationToOpen(): StationToOpen? {
+        val stopId = getInt(EXTRA_STOP_ID, -1).takeIf { it >= 0 } ?: return null
+        val origin = AnalyticsEvent.StopViewOrigin.entries.firstOrNull { it.value == getString(EXTRA_ORIGIN) }
+        return StationToOpen(stopId, origin ?: AnalyticsEvent.StopViewOrigin.Widget)
+    }
 
     private fun trackReminderOpen(intent: Intent) {
         if (intent.getBooleanExtra(NotificationService.EXTRA_FROM_FRIDAY_REMINDER, false)) {
@@ -106,6 +119,7 @@ class MainActivity : AppCompatActivity() {
         graph.repository.start()
         graph.convex.startHeartbeat(HeartbeatHolder.APP)
         graph.appGate.start()
+        lifecycleScope.launch(Dispatchers.IO) { Telemetry.registerWidgetCensus(WidgetCensus.current(applicationContext)) }
         lifecycleScope.launch {
             graph.widgetTimetables.refresh()
             WidgetClock.redrawDue(applicationContext)
@@ -124,7 +138,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val EXTRA_STOP_ID = "com.mihaicrisan.busucluj.STOP_ID"
-        private const val STATE_STOP_ID = "stopIdToOpen"
+        private const val EXTRA_ORIGIN = "com.mihaicrisan.busucluj.ORIGIN"
         private const val EXTRA_FROM_WIDGET = "com.mihaicrisan.busucluj.FROM_WIDGET"
 
         /** Opens the app from a widget with no station to show. */
@@ -132,10 +146,12 @@ class MainActivity : AppCompatActivity() {
             Intent(context, MainActivity::class.java).putExtra(EXTRA_FROM_WIDGET, true)
 
         /** Opens the app on [stopId]'s station, reusing the running app rather than stacking a second one. */
-        fun openingStation(context: Context, stopId: Int): Intent = Intent(context, MainActivity::class.java)
-            // each station its own intent, so two widgets never share one tap
-            .setData(Uri.parse("busu://station/$stopId"))
+        fun openingStation(context: Context, stopId: Int, origin: AnalyticsEvent.StopViewOrigin): Intent =
+            Intent(context, MainActivity::class.java)
+            // each station and origin its own intent, so two widgets, or a widget and the notification, never share one tap
+            .setData(Uri.parse("busu://station/$stopId?from=${origin.value}"))
             .putExtra(EXTRA_STOP_ID, stopId)
+            .putExtra(EXTRA_ORIGIN, origin.value)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

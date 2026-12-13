@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.mihaicrisan.busucluj.AppGraph
+import com.mihaicrisan.busucluj.StationToOpen
 import com.mihaicrisan.busucluj.data.prefs.Appearance
 import com.mihaicrisan.busucluj.data.prefs.rememberUserSettings
 import com.mihaicrisan.busucluj.design.BrandTone
@@ -62,7 +63,7 @@ import java.time.Duration
 import java.time.Instant
 
 @Composable
-fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> Unit = {}) {
+fun BusuApp(graph: AppGraph, stationToOpen: StationToOpen? = null, onStationOpened: () -> Unit = {}) {
     val settings = rememberUserSettings()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -79,7 +80,7 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
 
     var showSettings by remember { mutableStateOf(false) }
     // a station link opens on the map, so Settings gets out of its way
-    LaunchedEffect(stopIdToOpen) { if (stopIdToOpen != null) showSettings = false }
+    LaunchedEffect(stationToOpen) { if (stationToOpen != null) showSettings = false }
     val paywall by graph.paywall.model.collectAsStateWithLifecycle()
     // the last paywall stays drawn while it slides away
     var lastPaywall by remember { mutableStateOf(paywall) }
@@ -121,7 +122,7 @@ fun BusuApp(graph: AppGraph, stopIdToOpen: Int? = null, onStationOpened: () -> U
                         AppTabHost(
                             graph = graph,
                             onOpenSettings = { showSettings = true },
-                            stopIdToOpen = stopIdToOpen,
+                            stationToOpen = stationToOpen,
                             onStationOpened = onStationOpened,
                             isCovered = showSettings || onboarded != true || gate != null || paywall != null,
                         )

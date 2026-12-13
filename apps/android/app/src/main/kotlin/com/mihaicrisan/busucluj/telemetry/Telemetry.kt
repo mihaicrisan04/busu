@@ -12,6 +12,7 @@ import androidx.core.content.edit
 import com.mihaicrisan.busucluj.BuildConfig
 import com.mihaicrisan.busucluj.data.hasUsableNetwork
 import com.mihaicrisan.busucluj.plus.PlusAccess
+import com.mihaicrisan.busucluj.widget.WidgetCensus
 import com.posthog.PersonProfiles
 import com.posthog.PostHog
 import com.posthog.android.PostHogAndroid
@@ -119,6 +120,11 @@ object Telemetry {
     /** The `plus_access` super property every event carries. */
     fun registerPlusAccess(access: PlusAccess) {
         PostHog.register("plus_access", access.analyticsValue)
+    }
+
+    /** The widget census super properties, read again every time the app comes to the front. */
+    fun registerWidgetCensus(census: WidgetCensus) {
+        census.properties.forEach { (key, value) -> PostHog.register(key, value) }
     }
 
     fun track(event: AnalyticsEvent) {

@@ -14,6 +14,7 @@ import com.mihaicrisan.busucluj.design.SadLock
 import com.mihaicrisan.busucluj.plus.PlusLink
 import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.station.stationTime
+import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.widget.WidgetColors
 import java.time.Duration
 import java.time.Instant
@@ -103,7 +104,7 @@ object LiveNotification {
         val open = PendingIntent.getActivity(
             context,
             watch.stopId,
-            MainActivity.openingStation(context, watch.stopId),
+            MainActivity.openingStation(context, watch.stopId, AnalyticsEvent.StopViewOrigin.LiveActivity),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val stop = LiveWatchService.stopAction(context)

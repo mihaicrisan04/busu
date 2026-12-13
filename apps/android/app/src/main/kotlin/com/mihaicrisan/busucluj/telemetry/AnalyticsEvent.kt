@@ -87,9 +87,15 @@ sealed class AnalyticsEvent(val name: String, val properties: Map<String, Any> =
      *  connection on the map, or a pick in Schedules or Search. */
     enum class LineViewOrigin(val value: String) { Map("map"), Schedules("schedules"), Search("search") }
 
-    /** [Widget] is a station widget or the live notification; [MapLineStop] a stop on the open line, from its label on the map. */
+    /** [MapLineStop] is a stop on the open line, from its label on the map; [LiveActivity] the live notification, named like iOS's. */
     enum class StopViewOrigin(val value: String) {
-        Line("line"), MapStation("map_station"), MapLineStop("map_line_stop"), Favorites("favorites"), Search("search"), Widget("widget")
+        Line("line"),
+        MapStation("map_station"),
+        MapLineStop("map_line_stop"),
+        Favorites("favorites"),
+        Search("search"),
+        Widget("widget"),
+        LiveActivity("live_activity"),
     }
 
     enum class TicketMethod(val value: String) { Sms("sms"), Pay24("24pay") }
