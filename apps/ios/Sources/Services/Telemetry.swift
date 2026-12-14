@@ -36,17 +36,25 @@ enum Telemetry {
         }
     }
 
-    /// Opting in or out waits for the events tracked before it.
+    /// Opting in or out waits for the events tracked before it. PostHog stays on
+    /// `trackQueue`: `optIn()` can wait on SwiftUI's update lock (BUSU-187).
     static func apply(enabled: Bool) {
         if enabled {
-            trackQueue.async { PostHogSDK.shared.optIn() }
             startSentry()
         } else {
-            trackQueue.async { PostHogSDK.shared.optOut() }
             SentrySDK.close()
         }
-        let distinctID = enabled ? PostHogSDK.shared.getDistinctId() : nil
-        Task { @MainActor in PlusStore.shared.linkAnalytics(distinctID) }
+        trackQueue.async {
+            let distinctID: String?
+            if enabled {
+                PostHogSDK.shared.optIn()
+                distinctID = PostHogSDK.shared.getDistinctId()
+            } else {
+                PostHogSDK.shared.optOut()
+                distinctID = nil
+            }
+            Task { @MainActor in PlusStore.shared.linkAnalytics(distinctID) }
+        }
     }
 
     /// The PostHog install id, only while the user shares usage data.
