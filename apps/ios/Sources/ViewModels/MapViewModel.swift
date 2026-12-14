@@ -191,7 +191,7 @@ final class MapViewModel {
         let filter = MapVehicleFilter(
             hidesVehicles: StateOverride.current.hidesVehicles, path: path, stationVehicleIds: stationVehicleIds
         )
-        return filter(repository?.vehicles ?? [])
+        return filter(repository?.mapVehicles ?? [])
     }
 
     /// The station on top's lines, faint behind its buses.
@@ -218,6 +218,7 @@ final class MapViewModel {
     func followTappedBus(_ source: BusStopEtasSource) async {
         routeStopMinutes = [:]
         guard let vehicleId = selection?.tappedVehicleId else { return }
+        guard MapProbe.options.live else { return }
         var resubscribe = Resubscribe()
         while !Task.isCancelled {
             do {
@@ -254,7 +255,7 @@ final class MapViewModel {
     /// gracefully if the vehicle goes out of service mid-selection.
     var selectedVehicle: Vehicle? {
         guard let id = selection?.tappedVehicleId else { return nil }
-        return repository?.vehicles.first { $0.id == id }
+        return repository?.mapVehicles.first { $0.id == id }
     }
 
     // MARK: - Path
@@ -268,7 +269,7 @@ final class MapViewModel {
 
     /// A bus in a station's rows: that bus, or its line once it has left the feed.
     func selectArrival(_ arrival: StopArrival) {
-        if let vehicle = repository?.vehicles.first(where: { $0.id == arrival.vehicleId }) {
+        if let vehicle = repository?.mapVehicles.first(where: { $0.id == arrival.vehicleId }) {
             selectVehicle(vehicle)
         } else if let route = repository?.route(for: arrival.routeId) {
             pushLine(route)
@@ -383,6 +384,9 @@ final class MapViewModel {
     private func setPath(_ new: [MapDestination]) {
         let old = path
         guard new != old else { return }
+        #if DEBUG
+            MapPerformance.shared.pathChanged(to: new.last)
+        #endif
         let isPop = !new.isEmpty && new.count < old.count && old.starts(with: new)
         let wasPeeking = !old.isEmpty && routeDetent == lowDetent
         let returning = isPop ? leftCameras[new.count - 1].region : nil
@@ -574,6 +578,7 @@ final class MapViewModel {
         }
         loadedLine = line
         if let kept = covered[line], kept.isComplete {
+            MapProbe.mark("Reused line details")
             details = kept
             return
         }
@@ -619,10 +624,12 @@ final class MapViewModel {
         if details.schedule.isEmpty {
             let cached = await repository.cachedRouteSchedule(routeShortName: selection.shortName)
             guard isCurrent(selection) else { return }
+            MapProbe.mark(cached.isEmpty ? "Schedule cache miss" : "Schedule cache hit")
             details.schedule = cached
         }
         let rows = await repository.fetchRouteSchedule(routeShortName: selection.shortName)
         guard isCurrent(selection) else { return }
+        MapProbe.mark(rows == nil ? "Schedule failed" : "Schedule received")
         if let rows {
             details.schedule = rows
         }
@@ -634,14 +641,17 @@ final class MapViewModel {
 
         let tripId = selection.tripId
 
+        MapProbe.mark("Load route")
         let includePoints = await !repository.areShapesCached(routeId: selection.routeId)
 
+        MapProbe.mark(includePoints ? "Shape cache miss" : "Shape cache hit")
         guard let bundle = await repository.fetchRouteBundle(
             routeId: selection.routeId,
             tripId: tripId,
             includeShapes: includePoints
         ), isCurrent(selection) else { return }
 
+        MapProbe.mark("Bundle received")
         details.bundle = bundle
         if let activeDir = bundle.activeTrip?.directionId {
             details.directionStops[activeDir] = bundle.stops
@@ -654,6 +664,7 @@ final class MapViewModel {
 
         let shapes = await resolveShapes(from: bundle)
         guard isCurrent(selection) else { return }
+        MapProbe.mark("Shapes resolved")
         details.shapes = shapes
 
         // Cache probe guessed wrong shapeIds: points were skipped but aren't in

@@ -52,6 +52,25 @@ struct VehicleFeedTests {
         return heard
     }
 
+    #if DEBUG
+        @Test func frozenMapKeepsItsBusesWithoutStoppingTheFeed() throws {
+            let repository = try repository()
+            repository.vehicles = fleet(["a"])
+            repository.freezeMapFleet(true)
+            repository.vehicles = fleet(["b"])
+            repository.freezeMapFleet(true)
+            #expect(repository.isLiveOnMap("a"))
+            #expect(!repository.isLiveOnMap("b"))
+            #expect(repository.mapVehicles.map(\.id) == ["a"])
+            #expect(repository.vehicleIds == ["b"])
+            repository.vehicles = fleet(["c"])
+            repository.freezeMapFleet(false)
+            #expect(repository.mapVehicles.map(\.id) == ["c"])
+            #expect(!repository.isLiveOnMap("a"))
+            #expect(repository.isLiveOnMap("c"))
+        }
+    #endif
+
     @Test func itFollowsTheFeed() throws {
         let repository = try repository()
         repository.vehicles = fleet(["a", "b"])

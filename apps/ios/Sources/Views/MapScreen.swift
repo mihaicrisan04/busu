@@ -96,8 +96,14 @@ struct MapScreen: View {
         .onChange(of: LinkedStation(target: linkedStation, stopsLoaded: !repository.allStops.isEmpty), initial: true) {
             openLinkedStation()
         }
-        // dragging the sheet to another detent re-frames the focus for the
-        // strip of map it leaves visible
+        #if DEBUG
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active {
+                MapPerformance.shared.finish("App inactive")
+            }
+        }
+        #endif
+        // Re-frame the map for the strip left visible above the sheet.
         .onChange(of: mapVM.routeDetent) { _, _ in mapVM.detentChanged() }
         // after an update, once the map has sat still with nothing over it
         .task(id: isSettledForWhatsNew) {
@@ -274,7 +280,14 @@ private struct LiveMap: View {
             onLocationDenied: onLocationDenied,
             onMapTypeTap: onMapTypeTap
         )
-        .task(id: mapVM.selection?.tappedVehicleId) { await mapVM.followTappedBus(busStopEtasSource) }
+        #if DEBUG
+        .onChange(of: MapProbe.options.live, initial: true) { _, live in
+            repository.freezeMapFleet(!live)
+        }
+        #endif
+        .task(id: MapProbe.options.live ? mapVM.selection?.tappedVehicleId : nil) {
+            await mapVM.followTappedBus(busStopEtasSource)
+        }
     }
 }
 

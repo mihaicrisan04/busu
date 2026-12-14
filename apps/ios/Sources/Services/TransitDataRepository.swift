@@ -212,6 +212,37 @@ final class TransitDataRepository {
     /// Vehicle subscription start → first buses on the map.
     @ObservationIgnored private var firstBusesTiming: Telemetry.Timing?
 
+    #if DEBUG
+        private var frozenFleet: [Vehicle]?
+
+        func freezeMapFleet(_ freeze: Bool) {
+            if freeze, frozenFleet == nil {
+                frozenFleet = vehicles
+            }
+            if !freeze, frozenFleet != nil {
+                frozenFleet = nil
+            }
+        }
+    #endif
+
+    var mapVehicles: [Vehicle] {
+        #if DEBUG
+            if let frozenFleet {
+                return frozenFleet
+            }
+        #endif
+        return vehicles
+    }
+
+    func isLiveOnMap(_ id: String) -> Bool {
+        #if DEBUG
+            if let frozenFleet {
+                return frozenFleet.contains { $0.id == id }
+            }
+        #endif
+        return vehicleIds.contains(id)
+    }
+
     private func startVehicleSubscription() {
         firstBusesTiming = Telemetry.startTiming("first buses on map", operation: "ui.load")
         subscriptionTask = Task {
@@ -220,6 +251,9 @@ final class TransitDataRepository {
                 yielding: [Vehicle].self,
                 report: { report($0, "vehicles.subscribe") }
             ) { update in
+                #if DEBUG
+                    MapPerformance.shared.mark(frozenFleet == nil ? "Vehicle update" : "Vehicle update while frozen")
+                #endif
                 vehicles = update
                 if firstVehicleTickAt == nil {
                     firstVehicleTickAt = .now
