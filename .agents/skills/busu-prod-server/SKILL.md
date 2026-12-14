@@ -45,7 +45,7 @@ Convex env vars: print names only, through a parser. `convex env list | cut -d= 
 
 1. Better Stack: `incidents` and `heartbeats` (monitors `busu prod API`, `vps Dokploy panel`; heartbeats `busu prod realtime sync`, `busu prod backup`).
 2. `curl -s https://api.busu-cluj.app/version`: 200 + version is up; **404 means Traefik has no healthy backend**, i.e. the container is down or restarting.
-3. `mise run vps:report`. Alarm: pressure `some avg10` > 10, swap > 80%, a backend whose RSS+swap is far above its idle (~0.7 GiB prod).
+3. `mise run vps:report`. Alarm: pressure `some avg10` > 10, swap > 80%, a backend whose RSS+swap is far above its idle (~0.3 GiB prod).
 4. `journalctl -k --since -1d | grep -i oom` for OOM kills; `last -x reboot` for reboots.
 5. Backend logs: `docker logs --since 1h busu-convex-prod-<suffix>-backend-1 2>&1 | sed -E 's/\x1b\[[0-9;]*m//g'`.
 
@@ -55,13 +55,13 @@ Convex env vars: print names only, through a parser. `convex env list | cut -d= 
 - Tables `documents` (every revision: `id, ts, table_id, json_value, deleted`) and `indexes` (every index entry, ~4–5 per document). Index rows are most of the file: ~2 KB on disk per live document.
 - History is capped by `DOCUMENT_RETENTION_DELAY` (prod 6 h, dev 1 h). Check it holds: revisions ≈ documents.
 - To size tables, stop dev (`infra/convex/dev-box.sh down`), copy `db.sqlite3` from the `busu-convex-dev_data` volume on mihais-box and query it locally with `sqlite3 -readonly`. Table names come from `_tables` rows: `json_extract(json_value,'$.name')`. Don't run scans against prod's live file.
-- `storage/exports/` keeps every export zip Convex ever made; nothing prunes it.
+- `storage/exports/` keeps every export zip Convex ever made; the nightly backup deletes all but the newest.
 
-## The nightly backup and how it hurts prod
+## The nightly backup
 
-Self-hosted Convex on SQLite reads document ranges without a LIMIT, so **prod's resident memory grows with its row count** (~0.7 GiB at 260k rows, ~2 GiB at 630k), and a `convex export` costs O(n²) per table. The export runs **inside the prod backend**: it walks every table at one snapshot and writes a zip into `storage/exports`, while prod keeps serving. The zip size says nothing about its cost; the row count does. Keeping history out of prod is BUSU-121. On 2026-11-21/22, ~520k documents (mostly `tripRuns`, `etaErrors`, `segmentStats`, `shapes`) took 19 min, pushed the backend past 3 GiB anon RSS, and the kernel OOM-killed it (prod 404s and missed heartbeats for ~2 h, then a reboot). A backend that survived an export keeps the memory (seen: 1.8 GiB RSS + 4 GiB swap) until it restarts.
+`busu-backup.timer` on the vps, 01:30 UTC: `convex export` → checks → R2 `busu-backups/prod/daily/` (14-day lifecycle rule) → heartbeat `busu prod backup` (`infra/backups/README.md`). The export runs **inside the prod backend**: it walks every table at one snapshot and writes a zip into `storage/exports` while prod keeps serving. On the December image (`17e3bda`, BUSU-116) that takes ~30 s and peaks around 360 MiB.
 
-So: before re-enabling `busu-backup.timer` on mihais-box, or running an export by hand, check document counts and free memory. If the box is already swapping, an export is how it falls over.
+The September image read SQLite ranges without a LIMIT, so memory grew with the row count and an export cost O(n²) per table. On 2026-11-21/22, ~520k documents took 19 min, pushed the backend past 3 GiB and the kernel OOM-killed it (prod 404s for ~2 h, then a reboot). If exports get slow or memory climbs again after an image bump, that bug is back: check document counts and free memory before running one by hand.
 
 ## Incident triage
 
@@ -70,7 +70,7 @@ So: before re-enabling `busu-backup.timer` on mihais-box, or running an export b
 | prod 404 for minutes, heartbeat missed | backend restarting or OOM-killed | OOM in `journalctl -k`; what ran just before (export, deploy, cron) |
 | prod timeouts, Dokploy panel timeouts too | whole box swapping | `vps:report`; check what besides prod grew (Dokploy, leftovers) |
 | backend RSS+swap many GiB at idle | leftover from an export or a big query | a restart at night drops it (seconds; ask) |
-| backup heartbeat down | export failed, or mihais-box was off | `ssh mihais-box 'journalctl -u busu-backup -n 50'` |
+| backup heartbeat down | export failed a check, or R2 unreachable | `ssh mihais-vps 'journalctl -u busu-backup -n 50'` |
 | disk > 85% | old export blobs, docker images, logs | `du` on volumes and `docker system df` before deleting anything (ask) |
 
 After any change on the box: a line in `~/dev/personal/fleet/LOG.md`, and `machines/vps.md` if the stack changed.

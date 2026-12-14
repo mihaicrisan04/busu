@@ -1,122 +1,115 @@
 #!/usr/bin/env bash
-# Prod Convex backups on mihais-box (README.md next to this file).
-#   busu-backup nightly         export prod, validate, keep on the HDD, copy to R2 with restic, ping Better Stack
-#   busu-backup ingest <zip>    same for an export taken by hand (before an image bump), no heartbeat
-#   busu-backup maintain        weekly: restic forget/prune and a rotating quarter of the data checked
-#   busu-backup drill           restore a random snapshot from R2 into a throwaway backend and compare
-#   busu-backup restic <args>   restic against the R2 repository, credentials loaded
+# Prod Convex backups to Cloudflare R2 (README.md next to this file).
+#   busu-backup nightly       on the vps: export prod, check it, upload to R2, verify, prune old export blobs, ping Better Stack
+#   busu-backup pull [name]   download an export from R2 into BACKUP_DIR (default: the latest) and check it
+#   busu-backup drill         on mihais-box: import the latest export into a throwaway backend and compare
 set -euo pipefail
+shopt -s inherit_errexit
 umask 077
 
 APP=/opt/busu-backup
 CONFIG=/etc/busu-backup
 . "$CONFIG/busu-backup.conf"
+WORK=$(mktemp -d /var/tmp/busu-backup.XXXXXX)
+DRILL_CONTAINER=
 
 secret() { tr -d '\r\n' < "$CONFIG/credentials/$1"; }
 
-restic() {
-  RESTIC_PASSWORD_FILE="$CONFIG/credentials/restic-password" AWS_DEFAULT_REGION=auto \
-    AWS_ACCESS_KEY_ID="$(secret r2-access-key-id)" AWS_SECRET_ACCESS_KEY="$(secret r2-secret-access-key)" \
-    command restic --repo "$RESTIC_REPOSITORY" --cache-dir /var/cache/busu-backup/restic "$@"
-}
-
-convex() {
-  (cd "$APP" && "$APP/bin/bun" --bun node_modules/.bin/convex "$@")
-}
+json_field() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$@"; }
 
 heartbeat() {
   curl -fsS -m 10 --retry 3 -o /dev/null "$(secret heartbeat-url)$1" || echo "heartbeat ping failed" >&2
 }
 
-json_field() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$@"; }
+# The convex CLI pinned by package.json, in the bun image install.sh recorded. WORK is /work inside.
+convex() {
+  docker run --rm --network host -e HOME=/tmp --tmpfs /tmp \
+    -e CONVEX_SELF_HOSTED_URL -e CONVEX_SELF_HOSTED_ADMIN_KEY \
+    -v "$APP:/app:ro" -v "$WORK:/work" -w /app "$(cat "$APP/bun-image")" \
+    bun --bun node_modules/.bin/convex "$@"
+}
 
-backup() {
-  local origin=$1 source=${2:-}
+# r2 <key> [curl args]: a signed S3 request to the bucket; the keys go through a config file, not argv
+r2() {
+  local key=$1
+  shift
+  curl -fsS --retry 3 --aws-sigv4 aws:amz:auto:s3 \
+    -K <(printf 'user = "%s:%s"\n' "$(secret r2-access-key-id)" "$(secret r2-secret-access-key)") \
+    "$R2_ENDPOINT/$R2_BUCKET/$key" "$@"
+}
+
+latest() {
+  r2 "?list-type=2&prefix=$R2_PREFIX/" |
+    python3 -c 'import re, sys; keys = re.findall(r"<Key>[^<]*/(prod-[^<]*)\.zip</Key>", sys.stdin.read()); print(max(keys)) if keys else sys.exit("no exports in R2")'
+}
+
+# fetch <dir> [name]: download an export and its manifest, check the archive against it, print the zip's path
+fetch() {
+  local dir=$1 name=${2:-}
+  name=${name:-$(latest)}
+  name=${name%.zip}
+  mkdir -p "$dir"
+  r2 "$R2_PREFIX/$name.json" -o "$dir/$name.json"
+  r2 "$R2_PREFIX/$name.zip" -o "$dir/$name.zip"
+  [[ $(sha256sum < "$dir/$name.zip" | cut -d' ' -f1) == "$(json_field "$dir/$name.json" archive_sha256)" ]] ||
+    { echo "$name.zip does not match its manifest" >&2; return 1; }
+  echo "$dir/$name.zip"
+}
+
+nightly() {
   local name
-  name="prod-$(date -u ${source:+-r "$source"} +%Y%m%dT%H%M%SZ)"
-  local staging="$BACKUP_DIR/staging/$name" daily="$BACKUP_DIR/daily"
-  mkdir -p "$staging" "$daily"
+  name="prod-$(date -u +%Y%m%dT%H%M%SZ)"
+  CONVEX_SELF_HOSTED_URL=$CONVEX_URL CONVEX_SELF_HOSTED_ADMIN_KEY=$(secret convex-admin-key) \
+    convex export --include-file-storage --path "/work/$name.zip"
 
-  if [[ $origin == nightly ]]; then
-    local key
-    key=$(secret convex-admin-key)
-    CONVEX_SELF_HOSTED_URL=$CONVEX_URL CONVEX_SELF_HOSTED_ADMIN_KEY=$key \
-      convex export --include-file-storage --path "$staging/$name.zip"
-  else
-    cp "$source" "$staging/$name.zip"
-  fi
-
-  local checks=(--meta "source=$CONVEX_URL" --meta "origin=$origin" --meta "exported_at=${name#prod-}")
+  local checks=(--meta "source=$CONVEX_URL" --meta "exported_at=${name#prod-}")
   for table in $GUARDED_TABLES; do
     checks+=(--require "$table")
     [[ ${ALLOW_SHRINK:-} == 1 ]] || checks+=(--guard "$table")
   done
+  mkdir -p "$STATE_DIR"
   local previous
-  previous=$(ls -1t "$daily"/prod-*.json 2>/dev/null | head -1 || true)
+  previous=$(find "$STATE_DIR" -name 'prod-*.json' | sort | tail -1)
   [[ -z $previous ]] || checks+=(--previous "$previous")
-  python3 "$APP/export-manifest.py" "${checks[@]}" "$staging/$name.zip" > "$staging/$name.json"
+  python3 "$APP/export-manifest.py" "${checks[@]}" "$WORK/$name.zip" > "$WORK/$name.json"
 
-  mv "$staging/$name.zip" "$staging/$name.json" "$daily/"
-  rmdir "$staging"
-  echo "kept $daily/$name.zip ($(du -h "$daily/$name.zip" | cut -f1))"
+  r2 "$R2_PREFIX/$name.zip" -T "$WORK/$name.zip" -o /dev/null
+  r2 "$R2_PREFIX/$name.json" -T "$WORK/$name.json" -o /dev/null
+  [[ $(r2 "$R2_PREFIX/$name.zip" | sha256sum | cut -d' ' -f1) == "$(json_field "$WORK/$name.json" archive_sha256)" ]] ||
+    { echo "R2's $name.zip does not match the export" >&2; return 1; }
+  echo "uploaded $name.zip ($(du -h "$WORK/$name.zip" | cut -f1)) to R2 and read it back"
 
-  local used
-  used=$(restic stats --mode raw-data --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["total_size"])')
-  if ((used > R2_BUDGET_BYTES)); then
-    echo "restic repository holds $used bytes, over the $R2_BUDGET_BYTES budget: not uploading" >&2
-    return 1
-  fi
-
-  local snapshot
-  snapshot=$(restic backup --json --tag prod --tag "$origin" "$daily/$name.zip" "$daily/$name.json" |
-    python3 -c 'import json, sys; print([m for m in map(json.loads, sys.stdin) if m["message_type"] == "summary"][0]["snapshot_id"])')
-  local uploaded
-  uploaded=$(restic dump "$snapshot" "$daily/$name.zip" | sha256sum | cut -d' ' -f1)
-  if [[ $uploaded != "$(json_field "$daily/$name.json" archive_sha256)" ]]; then
-    echo "restic snapshot $snapshot does not match the local archive" >&2
-    return 1
-  fi
-  echo "restic snapshot $snapshot verified"
-
-  ls -1t "$daily"/prod-*.zip | tail -n +$((KEEP_LOCAL + 1)) | while read -r old; do rm -f "$old" "${old%.zip}.json"; done
-  find "$BACKUP_DIR/staging" -mindepth 1 -maxdepth 1 -mtime +"$KEEP_LOCAL" -exec rm -rf {} +
+  mv "$WORK/$name.json" "$STATE_DIR/"
+  find "$STATE_DIR" -name 'prod-*.json' | sort | head -n -14 | xargs -r rm -f
+  prune_export_blobs
 }
 
-maintain() {
-  restic forget --tag prod --keep-daily 14 --keep-weekly 4 --keep-monthly 3 --prune
-  restic check --read-data-subset "$(($(date +%-V) % 4 + 1))/4"
+# Convex keeps every export zip in its storage and never deletes one: keep only tonight's.
+prune_export_blobs() {
+  local dirs
+  mapfile -t dirs < <(compgen -G "$EXPORTS_GLOB")
+  [[ ${#dirs[@]} == 1 && -d ${dirs[0]} ]] || { echo "EXPORTS_GLOB matches '${dirs[*]}', want one directory" >&2; return 1; }
+  find "${dirs[0]}" -maxdepth 1 -name '*.blob' -printf '%T@ %p\n' | sort -n | head -n -1 | cut -d' ' -f2- | xargs -r rm -f --
 }
 
 drill() {
-  local work
-  work=$(mktemp -d /var/tmp/busu-drill.XXXXXX)
-  local container="busu-drill-$$"
-  # shellcheck disable=SC2064 # the locals are gone by the time EXIT fires
-  trap "docker rm -f $container >/dev/null 2>&1; rm -rf $work" EXIT
-
-  local snapshot
-  snapshot=$(restic snapshots --tag prod --json | python3 -c 'import json, random, sys; print(random.choice(json.load(sys.stdin))["short_id"])')
-  restic restore "$snapshot" --target "$work/restore" >/dev/null
   local zip
-  zip=$(find "$work/restore" -name 'prod-*.zip')
-  python3 "$APP/export-manifest.py" "$zip" > "$work/restored.json"
-  [[ $(json_field "$work/restored.json" archive_sha256) == "$(json_field "${zip%.zip}.json" archive_sha256)" ]] ||
-    { echo "snapshot $snapshot: archive does not match its manifest" >&2; return 1; }
-
-  docker run -d --name "$container" -p 127.0.0.1::3210 "$(cat "$APP/backend-image")" >/dev/null
+  zip=$(fetch "$WORK")
+  DRILL_CONTAINER="busu-drill-$$"
+  docker run -d --name "$DRILL_CONTAINER" -p 127.0.0.1::3210 "$(cat "$APP/backend-image")" >/dev/null
   local url
-  url="http://$(docker port "$container" 3210/tcp | head -1)"
+  url="http://$(docker port "$DRILL_CONTAINER" 3210/tcp | head -1)"
   for _ in $(seq 60); do curl -fs -m 2 "$url/version" >/dev/null && break; sleep 2; done
   local key
-  key=$(docker exec "$container" ./generate_admin_key.sh | tail -1)
+  key=$(docker exec "$DRILL_CONTAINER" ./generate_admin_key.sh | tail -1)
 
   local start=$SECONDS
-  CONVEX_SELF_HOSTED_URL=$url CONVEX_SELF_HOSTED_ADMIN_KEY=$key convex import --replace-all --yes "$zip"
+  CONVEX_SELF_HOSTED_URL=$url CONVEX_SELF_HOSTED_ADMIN_KEY=$key convex import --replace-all --yes "/work/$(basename "$zip")"
   local imported=$((SECONDS - start))
-  CONVEX_SELF_HOSTED_URL=$url CONVEX_SELF_HOSTED_ADMIN_KEY=$key convex export --include-file-storage --path "$work/roundtrip.zip"
-  python3 "$APP/export-manifest.py" "$work/roundtrip.zip" > "$work/roundtrip.json"
+  CONVEX_SELF_HOSTED_URL=$url CONVEX_SELF_HOSTED_ADMIN_KEY=$key convex export --include-file-storage --path /work/roundtrip.zip
+  python3 "$APP/export-manifest.py" "$WORK/roundtrip.zip" > "$WORK/roundtrip.json"
 
-  python3 - "${zip%.zip}.json" "$work/roundtrip.json" <<'EOF'
+  python3 - "${zip%.zip}.json" "$WORK/roundtrip.json" <<'EOF'
 import json, sys
 expected, actual = ({t["table"]: t for t in json.load(open(path))["tables"]} for path in sys.argv[1:])
 diff = [name for name in expected.keys() | actual.keys() if expected.get(name) != actual.get(name)]
@@ -124,18 +117,21 @@ if diff:
     sys.exit(f"restored tables differ: {', '.join(sorted(diff))}")
 print(f"{len(expected)} tables, {sum(t['documents'] for t in expected.values())} documents, ids identical")
 EOF
-  echo "drill ok: snapshot $snapshot ($(basename "$zip")), import took ${imported}s"
+  echo "drill ok: $(basename "$zip"), import took ${imported}s"
+}
+
+cleanup() {
+  [[ -z $DRILL_CONTAINER ]] || docker rm -fv "$DRILL_CONTAINER" >/dev/null 2>&1 || true
+  rm -rf "$WORK"
 }
 
 case ${1:-} in
   nightly)
-    trap 'status=$?; ((status == 0)) || heartbeat /fail' EXIT
-    backup nightly
+    trap 'status=$?; cleanup; ((status == 0)) || heartbeat /fail' EXIT
+    nightly
     heartbeat ""
     ;;
-  ingest) backup manual "${2:?usage: busu-backup ingest <export.zip>}" ;;
-  maintain) maintain ;;
-  drill) drill ;;
-  restic) shift; restic "$@" ;;
-  *) sed -n '2,7p' "$0" >&2; exit 2 ;;
+  pull) trap cleanup EXIT; fetch "$BACKUP_DIR" "${2:-}" ;;
+  drill) trap cleanup EXIT; drill ;;
+  *) rm -rf "$WORK"; sed -n '3,5p' "$0" >&2; exit 2 ;;
 esac

@@ -1,9 +1,0 @@
-[Unit]
-Description=Busu backups: restic forget/prune and partial check on R2
-OnFailure=mihais-box-failed@%n.service
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-Type=oneshot
-ExecStart=/opt/busu-backup/busu-backup maintain
