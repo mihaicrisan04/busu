@@ -34,6 +34,10 @@ Read `.claude/docs/transit-data-model.md` first (tables, joins, the `liveVehicle
 
 Launch with `--console-pty` to see these errors.
 
+## "PosterBoard quit unexpectedly" dialogs
+
+The simulator's wallpaper service is crash-looping on a bad StandBy clock descriptor (`descriptors must have descriptorIdentifiers` in its log), an iOS 27 runtime bug that is harmless to the app. Once nothing else is using that simulator, `mise run ios:simulator:reset-posters busu-dev` (or `"Busu Tests"`) stops it. A new simulator can still crash once on its first boot. The task is temporary: it and this section go once a runtime ships without the bug.
+
 ## When Xcode is the right tool
 
 Instruments, animation tuning, signing and capabilities. Open with `xed apps/ios`, and mirror any project change into `project.yml`.

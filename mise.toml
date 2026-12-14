@@ -201,6 +201,19 @@ fi
 echo "$UDID"
 '''
 
+# Temporary: delete this task and its note in the ios-dev-loop skill once a simulator runtime ships without the PosterBoard crash loop.
+[tasks."ios:simulator:reset-posters"]
+description = "Temporary (iOS 27 simulator bug). Stop a 'PosterBoard quit unexpectedly' crash loop: shut the simulator <name> down and clear its wallpaper store"
+usage = 'arg "<name>"'
+run = '''
+set -eo pipefail
+UDID=$(mise run -q ios:simulator "$usage_name")
+xcrun simctl shutdown "$UDID" 2>/dev/null || true
+LIBRARY="$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library"
+rm -rf "$LIBRARY/Application Support/PRBPosterExtensionDataStore" "$LIBRARY/Caches/com.apple.PosterBoard"
+echo "Cleared the poster store of $usage_name; it is rebuilt on the next boot"
+'''
+
 [tasks."ios:build"]
 description = "Regenerate the project and build the iOS app for the simulator (no Xcode needed)"
 dir = "{{config_root}}/apps/ios"
