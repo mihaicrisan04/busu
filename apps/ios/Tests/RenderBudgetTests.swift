@@ -347,7 +347,7 @@ private final class Stage {
     ]
 
     var mapScreen: some View {
-        MapScreen(mapVM: mapVM, linkedStopId: .constant(nil))
+        MapScreen(mapVM: mapVM, linkedStation: .constant(nil))
     }
 
     /// Mounts the view as the root of the test host's window (empty under

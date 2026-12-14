@@ -57,6 +57,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mihaicrisan.busucluj.AppGraph
 import com.mihaicrisan.busucluj.R
+import com.mihaicrisan.busucluj.StationToOpen
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStation
@@ -100,7 +101,7 @@ fun AppTabHost(
     /** Settings or onboarding is drawn over the tabs. */
     isCovered: Boolean = false,
     /** A station tapped on its widget or live notification: it opens on the map once the stops load. */
-    stopIdToOpen: Int? = null,
+    stationToOpen: StationToOpen? = null,
     onStationOpened: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(AppTab.Map) }
@@ -163,12 +164,12 @@ fun AppTabHost(
     LaunchedEffect(Unit) {
         snapshotFlow { tab }.drop(1).collect { Telemetry.track(AnalyticsEvent.TabViewed(it.name.lowercase())) }
     }
-    LaunchedEffect(stopIdToOpen) {
-        val stopId = stopIdToOpen ?: return@LaunchedEffect
+    LaunchedEffect(stationToOpen) {
+        val (stopId, origin) = stationToOpen ?: return@LaunchedEffect
         tab = AppTab.Map
         // a cold start has no stops yet: the station opens, centred, once they land
         val stop = graph.repository.allStops.mapNotNull { stops -> stops.firstOrNull { it.stopId == stopId } }.first()
-        showStation(stop, AnalyticsEvent.StopViewOrigin.Widget)
+        showStation(stop, origin)
         onStationOpened()
     }
 

@@ -13,7 +13,7 @@ struct FollowLiveActivity: Widget {
                     .widgetURL(LockedActivity.url(.lockScreen))
             } else {
                 FollowLockScreen(attributes: context.attributes, state: context.state, isStale: context.isStale)
-                    .widgetURL(StationLink.url(stopId: context.attributes.stopId))
+                    .widgetURL(StationLink.url(stopId: context.attributes.stopId, from: .liveActivity))
             }
         } dynamicIsland: { context in
             if context.state.showsLocked(isStale: context.isStale) {
@@ -50,7 +50,7 @@ struct FollowLiveActivity: Widget {
             } minimal: {
                 LineNumberText(following: context.attributes, size: 15)
             }
-            .widgetURL(StationLink.url(stopId: context.attributes.stopId))
+            .widgetURL(StationLink.url(stopId: context.attributes.stopId, from: .liveActivity))
         }
     }
 }

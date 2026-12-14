@@ -105,7 +105,7 @@ export const strings = {
       "Date live de la Tranzy și CTP Cluj‑Napoca. Busu nu e afiliată cu Tranzy sau CTP.",
     privacy: {
       title: "Politica de confidențialitate",
-      updated: "Actualizată: 5 decembrie 2026",
+      updated: "Actualizată: 13 decembrie 2026",
       intro:
         "Pe scurt: Busu nu are conturi, reclame sau tracking. Locația ta rămâne pe telefon. Aplicația trimite statistici anonime de utilizare și rapoarte de crash, pe care le poți opri dintr-un buton. Dacă îți iei Busu+, plătești la Apple sau Google, iar eu nu văd numele, emailul sau cardul tău. Singurele lucruri care te identifică și pe care le păstrez sunt emailul, dacă intri pe waitlist, și mesajele pe care mi le trimiți.",
       sections: [
@@ -119,7 +119,7 @@ export const strings = {
         },
         {
           h: "Statistici anonime și rapoarte de crash",
-          p: "Ca să știu ce funcții se folosesc și ce trebuie reparat, aplicația trimite, pe iPhone și pe Android, statistici anonime de utilizare prin PostHog (serverele din UE, Frankfurt) și rapoarte de crash și erori prin Sentry (serverele din UE, Germania). Statisticile spun ce ai deschis în aplicație, de exemplu ce linie sau ce tab, ce număr de linie ai căutat, ce linie ai pus sau ai scos de la favorite, ce setare ai schimbat, dacă ai Busu+, ce plan ai ales și dacă plata a mers. Rapoartele de crash conțin detalii tehnice: modelul telefonului, versiunea sistemului (iOS sau Android) și a aplicației, ce s-a întâmplat înainte de eroare și cât de repede s-a încărcat. Toate poartă doar un identificator aleator al instalării, nu numele, emailul, locația sau adresa ta IP (localizarea după IP e dezactivată), și nu sunt legate de identitatea ta. Aplicația nu trimite nimic până nu alegi, la prima pornire. Le poți opri oricând din Setări → Confidențialitate → „Trimite date anonime de utilizare”; de atunci aplicația nu mai trimite nimic.",
+          p: "Ca să știu ce funcții se folosesc și ce trebuie reparat, aplicația trimite, pe iPhone și pe Android, statistici anonime de utilizare prin PostHog (serverele din UE, Frankfurt) și rapoarte de crash și erori prin Sentry (serverele din UE, Germania). Statisticile spun ce ai deschis în aplicație, de exemplu ce linie sau ce tab, ce număr de linie ai căutat, ce linie ai pus sau ai scos de la favorite, ce setare ai schimbat, câte widgeturi Busu ai pe ecran și de ce fel, dacă Busu e pe ecranul de blocare, dacă ai Busu+, ce plan ai ales și dacă plata a mers. Rapoartele de crash conțin detalii tehnice: modelul telefonului, versiunea sistemului (iOS sau Android) și a aplicației, ce s-a întâmplat înainte de eroare și cât de repede s-a încărcat. Toate poartă doar un identificator aleator al instalării, nu numele, emailul, locația sau adresa ta IP (localizarea după IP e dezactivată), și nu sunt legate de identitatea ta. Aplicația nu trimite nimic până nu alegi, la prima pornire. Le poți opri oricând din Setări → Confidențialitate → „Trimite date anonime de utilizare”; de atunci aplicația nu mai trimite nimic.",
         },
         {
           h: "Locația",
@@ -504,7 +504,7 @@ export const strings = {
       "Live data from Tranzy and CTP Cluj‑Napoca. Busu isn't affiliated with Tranzy or CTP.",
     privacy: {
       title: "Privacy policy",
-      updated: "Last updated: December 5, 2026",
+      updated: "Last updated: December 13, 2026",
       intro:
         "The short version: Busu has no accounts, no ads and no tracking. Your location stays on your phone. The app sends anonymous usage stats and crash reports, which you can turn off with one switch. If you get Busu+, you pay Apple or Google, and I never see your name, email or card. The only things I keep that identify you are your email, if you join the waitlist, and the messages you send me.",
       sections: [
@@ -518,7 +518,7 @@ export const strings = {
         },
         {
           h: "Anonymous usage stats and crash reports",
-          p: "To learn which features get used and what needs fixing, the app sends anonymous usage stats through PostHog (EU servers, Frankfurt) and crash and error reports through Sentry (EU servers, Germany), on both iPhone and Android. Usage stats say what you opened in the app, for example which line or tab, which line number you searched for, which line you added to or removed from favorites, which setting you changed, whether you have Busu+, which plan you picked and whether the payment went through. Crash reports carry technical details: phone model, OS version (iOS or Android) and app version, what happened right before the error and how fast things loaded. They only carry a random install identifier, never your name, email, location or IP address (IP geolocation is turned off), and they aren't linked to who you are. Nothing is sent until you choose, during the first-run setup. Turn them off any time in Settings → Privacy → “Share anonymous usage data”; from then on the app sends nothing.",
+          p: "To learn which features get used and what needs fixing, the app sends anonymous usage stats through PostHog (EU servers, Frankfurt) and crash and error reports through Sentry (EU servers, Germany), on both iPhone and Android. Usage stats say what you opened in the app, for example which line or tab, which line number you searched for, which line you added to or removed from favorites, which setting you changed, how many Busu widgets you have on screen and which kinds, whether Busu is on your lock screen, whether you have Busu+, which plan you picked and whether the payment went through. Crash reports carry technical details: phone model, OS version (iOS or Android) and app version, what happened right before the error and how fast things loaded. They only carry a random install identifier, never your name, email, location or IP address (IP geolocation is turned off), and they aren't linked to who you are. Nothing is sent until you choose, during the first-run setup. Turn them off any time in Settings → Privacy → “Share anonymous usage data”; from then on the app sends nothing.",
         },
         {
           h: "Location",

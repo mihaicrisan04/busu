@@ -131,14 +131,10 @@ enum PlusLink {
     }
 
     static func page(in url: URL) -> Page? {
-        query("page", in: url).flatMap(Page.init(rawValue:))
+        url.queryValue("page").flatMap(Page.init(rawValue:))
     }
 
     static func trigger(in url: URL) -> PaywallTrigger? {
-        query("from", in: url).flatMap(PaywallTrigger.init(rawValue:))
-    }
-
-    private static func query(_ name: String, in url: URL) -> String? {
-        URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == name }?.value
+        url.queryValue("from").flatMap(PaywallTrigger.init(rawValue:))
     }
 }

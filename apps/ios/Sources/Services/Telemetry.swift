@@ -59,6 +59,12 @@ enum Telemetry {
         PostHogSDK.shared.register(["plus_access": access.analyticsValue])
     }
 
+    /// The widget census super properties, read again on every return to the foreground.
+    static func registerWidgetCensus() async {
+        guard let census = await WidgetCensus.current() else { return }
+        PostHogSDK.shared.register(census.properties)
+    }
+
     private static func startSentry() {
         SentrySDK.start { options in
             options.dsn = AppConfig.sentryDSN

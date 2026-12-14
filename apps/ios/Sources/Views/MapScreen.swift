@@ -9,7 +9,7 @@ struct MapScreen: View {
     @Environment(TransitDataRepository.self) private var repository
     let mapVM: MapViewModel
     /// A station a widget or Live Activity asked to open, until its sheet is up.
-    @Binding var linkedStopId: Int?
+    @Binding var linkedStation: StationLink.Target?
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openStationSearch) private var openStationSearch
@@ -93,7 +93,7 @@ struct MapScreen: View {
         // the picker's presenter swaps with the map's sheet, so it closes instead of jumping between them
         .onChange(of: mapVM.path.isEmpty) { showMapType = false }
         // a widget's station, once the stops have loaded on a cold launch
-        .onChange(of: LinkedStation(stopId: linkedStopId, stopsLoaded: !repository.allStops.isEmpty), initial: true) {
+        .onChange(of: LinkedStation(target: linkedStation, stopsLoaded: !repository.allStops.isEmpty), initial: true) {
             openLinkedStation()
         }
         // dragging the sheet to another detent re-frames the focus for the
@@ -160,16 +160,16 @@ struct MapScreen: View {
     /// Settings or the map type picker closes first, and this runs again once it has: one view can't
     /// present two sheets.
     private func openLinkedStation() {
-        guard let stopId = linkedStopId,
-              let station = repository.stopsById[stopId]
+        guard let target = linkedStation,
+              let station = repository.stopsById[target.stopId]
         else { return }
         guard !showSettings, !mapTypeOverMap.wrappedValue else {
             showSettings = false
             showMapType = false
             return
         }
-        linkedStopId = nil
-        mapVM.openStation(station, from: .widget)
+        linkedStation = nil
+        mapVM.openStation(station, from: AnalyticsEvent.StopViewOrigin(target.opener))
     }
 
     private func settingsClosed() {
@@ -288,6 +288,6 @@ private struct PresentedPath: Identifiable {
 
 /// When a linked station can open: it's set, and the stops it's looked up in have loaded.
 private struct LinkedStation: Equatable {
-    let stopId: Int?
+    let target: StationLink.Target?
     let stopsLoaded: Bool
 }

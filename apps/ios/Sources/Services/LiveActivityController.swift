@@ -112,6 +112,11 @@ final class LiveActivityController {
         Task { await Self.endAll(StationWatchAttributes.self) }
     }
 
+    /// Either activity is on the Lock Screen, by the same rule `resume()` picks them up with.
+    static var isAnyRunning: Bool {
+        running(FollowAttributes.self) != nil || running(StationWatchAttributes.self) != nil
+    }
+
     /// Picks running activities back up after the app was relaunched, or ends
     /// them if their time ran out meanwhile, and ends the push registrations of
     /// those that ended while it was closed. A stale one (no update for a

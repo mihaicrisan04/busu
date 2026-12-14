@@ -27,6 +27,7 @@ import com.mihaicrisan.busucluj.design.TransitPalette
 import com.mihaicrisan.busucluj.design.darkScheme
 import com.mihaicrisan.busucluj.design.lightScheme
 import com.mihaicrisan.busucluj.design.transitMode
+import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 
 /** One colour for the light home screen and one for the dark. */
 data class DayNight(val day: Color, val night: Color) {
@@ -84,7 +85,7 @@ fun widgetTap(context: Context, appWidgetId: Int, setup: Boolean, station: Favor
     setup -> actionStartActivity(
         Intent(context, WidgetSetupActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
     )
-    station != null -> actionStartActivity(MainActivity.openingStation(context, station.stopId))
+    station != null -> actionStartActivity(MainActivity.openingStation(context, station.stopId, AnalyticsEvent.StopViewOrigin.Widget))
     else -> actionStartActivity(MainActivity.openingFromWidget(context))
 }
 

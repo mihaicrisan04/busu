@@ -53,8 +53,15 @@ enum AnalyticsEvent {
         case mapLineStop = "map_line_stop"
         case favorites
         case search
-        /// a station widget or Live Activity
         case widget
+        case liveActivity = "live_activity"
+
+        init(_ opener: StationLink.Opener) {
+            switch opener {
+            case .widget: self = .widget
+            case .liveActivity: self = .liveActivity
+            }
+        }
     }
 
     enum TicketMethod: String {
