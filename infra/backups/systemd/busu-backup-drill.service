@@ -1,5 +1,5 @@
 [Unit]
-Description=Busu backups: restore drill from R2 into a throwaway Convex backend
+Description=Busu backups: restore drill of the latest R2 export in a throwaway Convex backend
 OnFailure=mihais-box-failed@%n.service
 After=network-online.target docker.service
 Wants=network-online.target

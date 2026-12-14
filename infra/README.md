@@ -60,7 +60,7 @@ Nothing secret is in git. Every item is in 1Password, tagged `busu`.
 | Dokploy API key (`Dokploy API key (busu automation)`) | GitHub environment secret `DOKPLOY_API_KEY` |
 | Cloudflare deploy token (`Edit Cloudflare Workers` template, zone busu-cluj.app) | GitHub environment secret `CLOUDFLARE_API_TOKEN`; the account ID is the variable `CLOUDFLARE_ACCOUNT_ID`. Local deploys use `wrangler login`. |
 | Mapbox token for the landing's route maps | GitHub environment secret `MAPBOX_TOKEN`, `apps/landing/.env` |
-| Backups: prod admin key, `Busu backup restic password`, `Busu R2 backup token (mihais-box)`, heartbeat URL | `/etc/busu-backup/credentials/` on mihais-box ([`backups/`](backups/README.md)) |
+| Backups: prod admin key, `Busu R2 backup token (mihais-vps)`, heartbeat URL | `/etc/busu-backup/credentials/` on the vps. mihais-box keeps `Busu R2 backup token (mihais-box)` there for the drill and the ETA history ([`backups/`](backups/README.md)) |
 | ETA history: prod admin key, heartbeat URL (R2 keys shared with the backup) | `/etc/busu-history/credentials/` on mihais-box ([`history/`](history/README.md)) |
 
 Per-app settings (`INSTANCE_NAME`, `BASE_DOMAIN`, `DOCUMENT_RETENTION_DELAY`) are in [`prod.env.example`](convex/prod.env.example) and [`dev.env.example`](convex/dev.env.example). Retention is a backend process setting, not a `convex env set` value.
@@ -68,7 +68,7 @@ Per-app settings (`INSTANCE_NAME`, `BASE_DOMAIN`, `DOCUMENT_RETENTION_DELAY`) ar
 ## What pages you
 
 - Better Stack heartbeat `busu prod realtime sync` (10 min + 5 min grace): the `realtime-health` cron pings it only while the sync is healthy, so a dead backend, a dead cron and a frozen vehicle feed all end as a missed ping.
-- Better Stack heartbeat `busu prod backup` (24 h + 2 h grace): the nightly backup pings it only after the export is checked, on the HDD and verified on R2 ([`backups/`](backups/README.md)).
+- Better Stack heartbeat `busu prod backup` (24 h + 2 h grace): the nightly backup on the vps pings it only after the export is checked, uploaded to R2 and read back ([`backups/`](backups/README.md)).
 - Better Stack heartbeat `busu history pull` (15 min + 45 min grace): each clean ETA history pull on mihais-box pings it ([`history/`](history/README.md)).
 - Better Stack uptime monitors on the prod API, landing and the Dokploy panel. Dev is tailnet-only, so its public monitor is paused.
 - Sentry (`busu-backend`): the `realtime-health` and per-job cron monitors, one issue per incident.
@@ -97,6 +97,6 @@ The 2026-10-28 cutover took about 4 minutes of downtime, and import is ~30 s for
 - `convex/mem-report.sh`: read-only memory snapshot of the vps
 - `convex/dev-box.sh`: ships the compose to mihais-box and runs dev there (`up`, `down`, `ps`, `logs`)
 - `convex/export-manifest.py`: checks an export zip and prints per-table counts and id digests
-- `backups/`: the nightly prod backup on mihais-box, its install and the restore drill
+- `backups/`: the nightly prod export from the vps to R2, its install, and `pull` and the restore drill on mihais-box
 - `history/`: the ETA history pull and weekly Parquet archive on mihais-box (code in `packages/history`)
 - Measurements and the incident write-up: [`.claude/docs/convex-db-bloat-investigation.md`](../.claude/docs/convex-db-bloat-investigation.md)
