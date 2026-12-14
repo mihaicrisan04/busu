@@ -21,7 +21,8 @@ exported from apps.tranzy.ai while logged in:
 ## `apple/` — developer account paperwork
 
 - enrollment confirmation (individual account)
-- DSA status (screenshot of the compliance page). Busu was a non-trader through 1.2; trader status for Busu+ is in progress (phone verification pending with Apple Support, BUSU-56)
+- DSA status (screenshot of the compliance page). Busu was a non-trader through 1.2; trader status for Busu+ is still pending (no verification code arrives; Apple Support case 103025483589, BUSU-56)
+- Small Business Program confirmation (approved 2026-12-12, screenshot still to add)
 - anything App Review sends worth keeping (rejection/resolution threads)
 
 ## `google/`: Play Console paperwork
