@@ -289,7 +289,6 @@ struct RouteSheet: View, Equatable {
         ScrollView {
             VStack(spacing: DS.Space.l) {
                 sections
-                lastUpdatedFooter
             }
             .padding(.top, DS.Space.s)
             .padding(.bottom, Self.bottomFade + DS.Space.s)
@@ -321,14 +320,19 @@ struct RouteSheet: View, Equatable {
                 .padding(.horizontal)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rise.parts.tickets = $0 }
         }
-        timetableSection(dir)
-        // crossfades on a direction flip, overlapping rather than stacking
-        ZStack(alignment: .top) {
-            stopsSection(dir)
-                .id(dir)
-                .transition(.opacity)
+        RouteDetails(isRoot: actions.onBack == nil) {
+            TimetableView.placeholder(columns: timetableDirections.count)
+        } content: {
+            timetableSection(dir)
+            // crossfades on a direction flip, overlapping rather than stacking
+            ZStack(alignment: .top) {
+                stopsSection(dir)
+                    .id(dir)
+                    .transition(.opacity)
+            }
+            .padding(.horizontal)
+            lastUpdatedFooter
         }
-        .padding(.horizontal)
     }
 
     // MARK: - Peek
@@ -557,9 +561,11 @@ struct RouteSheet: View, Equatable {
             ?? content.route?.longName
             ?? content.selection.typeLabel
     }
+}
 
-    // MARK: - Sections (composed from extracted component views)
+// MARK: - Sections
 
+extension RouteSheet {
     /// Hero ticket shortcuts — buying a ticket is the top job on this screen.
     private var buyTicketsSection: some View {
         BuyTicketsSection(
@@ -659,6 +665,30 @@ struct RouteSheet: View, Equatable {
     }
 }
 
+/// Keep the expensive rows out of the first sheet layout. Pushed lines
+/// already have a sheet, and returning to a mounted line keeps its state.
+private struct RouteDetails<Placeholder: View, Content: View>: View {
+    let isRoot: Bool
+    @ViewBuilder let placeholder: () -> Placeholder
+    @ViewBuilder let content: () -> Content
+
+    @State private var ready = false
+
+    var body: some View {
+        if ready || !isRoot {
+            content()
+        } else {
+            placeholder()
+                .task {
+                    try? await Task.sleep(for: .milliseconds(90))
+                    guard !Task.isCancelled else { return }
+                    MapProbe.mark("Route details requested")
+                    ready = true
+                }
+        }
+    }
+}
+
 /// The tapped bus as the live feed has it now, read right where it's drawn.
 private struct LiveBus<Content: View>: View {
     let id: String?
@@ -667,7 +697,7 @@ private struct LiveBus<Content: View>: View {
     @Environment(TransitDataRepository.self) private var repository
 
     var body: some View {
-        content(id.flatMap { id in repository.vehicles.first { $0.id == id } })
+        content(id.flatMap { id in repository.mapVehicles.first { $0.id == id } })
     }
 }
 

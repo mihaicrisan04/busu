@@ -68,29 +68,50 @@ struct TimetableView: View {
                 )
                 .padding(.bottom, Self.bottom)
             } else {
-                loading
+                Self.loading(columns: directions.count)
                     .padding(.bottom, Self.bottom)
             }
         }
         .animation(Skeleton.crossfade, value: schedule.isEmpty)
     }
 
+    static func placeholder(columns: Int) -> some View {
+        VStack(alignment: .leading, spacing: DS.Space.card) {
+            title {
+                ForEach(0 ..< min(columns, 2), id: \.self) { _ in
+                    FavoriteStarButton(isFavorite: false, color: .clear) {}
+                        .hidden()
+                }
+            }
+            .padding(.horizontal)
+            loading(columns: columns)
+                .padding(.bottom, bottom)
+        }
+        .accessibilityHidden(true)
+    }
+
     /// The switcher and drums in blocks, laid out where they'll land.
-    private var loading: some View {
+    private static func loading(columns: Int) -> some View {
         VStack(spacing: DS.Space.l) {
             SkeletonBlock(cornerRadius: 9)
                 .frame(height: 32)
-            DepartureWheelSkeleton(columns: max(directions.count, 1))
+            DepartureWheelSkeleton(columns: max(columns, 1))
         }
         .padding(.horizontal)
         .transition(.opacity)
     }
 
-    private var titleRow: some View {
+    private static func title(@ViewBuilder actions: () -> some View) -> some View {
         HStack(spacing: DS.Space.s) {
             Text("Timetable")
                 .dsSectionTitle()
                 .frame(maxWidth: .infinity, alignment: .leading)
+            actions()
+        }
+    }
+
+    private var titleRow: some View {
+        Self.title {
             if let otherDirection {
                 actionButton("Swap direction") {
                     onSelectDirection(otherDirection)

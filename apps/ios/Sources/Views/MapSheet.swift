@@ -25,6 +25,10 @@ struct MapSheet: View {
                 screen(destination) { mapVM.pop() }
             }
         }
+        #if DEBUG
+        .onAppear { MapProbe.mark("Sheet mounted") }
+        .onDisappear { MapProbe.mark("Sheet disappeared") }
+        #endif
         .fontDesign(.rounded)
         .presentationDetents(detents, selection: $mapVM.routeDetent)
         .presentationDragIndicator(.visible)
@@ -47,21 +51,34 @@ struct MapSheet: View {
 
     private func screen(_ destination: MapDestination, onBack: (() -> Void)?) -> some View {
         Group {
-            switch destination {
-            case let .station(station):
-                StationArrivalsSheet(
-                    station: station,
-                    onSelect: { mapVM.selectArrival($0) },
-                    onBack: onBack,
-                    onClose: { mapVM.close() },
-                    onVehicles: { mapVM.stationVehiclesChanged($0, at: station.stopId) },
-                    onLines: { mapVM.stationLinesChanged($0, at: station.stopId) }
-                )
-            case let .line(line):
-                LineScreen(line: line, mapVM: mapVM, onBack: onBack)
-            }
+            #if DEBUG
+                if !MapPerformance.shared.options.sheet {
+                    HeaderCloseButton(action: mapVM.close)
+                } else {
+                    content(destination, onBack: onBack)
+                }
+            #else
+                content(destination, onBack: onBack)
+            #endif
         }
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    @ViewBuilder
+    private func content(_ destination: MapDestination, onBack: (() -> Void)?) -> some View {
+        switch destination {
+        case let .station(station):
+            StationArrivalsSheet(
+                station: station,
+                onSelect: { mapVM.selectArrival($0) },
+                onBack: onBack,
+                onClose: { mapVM.close() },
+                onVehicles: { mapVM.stationVehiclesChanged($0, at: station.stopId) },
+                onLines: { mapVM.stationLinesChanged($0, at: station.stopId) }
+            )
+        case let .line(line):
+            LineScreen(line: line, mapVM: mapVM, onBack: onBack)
+        }
     }
 }
 
@@ -83,7 +100,7 @@ private struct LineScreen: View {
                 selection: line,
                 route: repository.route(for: line.routeId),
                 bundle: details.bundle,
-                liveVehicleId: line.tappedVehicleId.flatMap { repository.vehicleIds.contains($0) ? $0 : nil },
+                liveVehicleId: line.tappedVehicleId.flatMap { repository.isLiveOnMap($0) ? $0 : nil },
                 directionStops: details.directionStops,
                 stopRoutes: details.stopRoutes,
                 schedule: details.schedule,
@@ -128,6 +145,7 @@ private struct BackSwipe: UIViewControllerRepresentable {
 
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
+            MapProbe.mark("Sheet root visible")
             guard let navigationController else { return }
             var swipes = [navigationController.interactivePopGestureRecognizer]
             if #available(iOS 26.0, *) {

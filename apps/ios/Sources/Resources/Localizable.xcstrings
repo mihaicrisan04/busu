@@ -329,6 +329,9 @@
         }
       }
     },
+    "Record line and station taps, switch parts off, export JSON." : {
+      "shouldTranslate" : false
+    },
     "about %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1108,6 +1111,9 @@
           }
         }
       }
+    },
+    "Map performance" : {
+      "shouldTranslate" : false
     },
     "Map zoom readout" : {
       "shouldTranslate" : false

@@ -115,6 +115,15 @@
                 }
                 .settingsRow()
                 NavigationLink {
+                    MapPerformanceView()
+                } label: {
+                    SettingsRowLabel(
+                        icon: "gauge.with.dots.needle.67percent", title: "Map performance",
+                        subtitle: "Record line and station taps, switch parts off, export JSON."
+                    )
+                }
+                .settingsRow()
+                NavigationLink {
                     StateGalleryView()
                 } label: {
                     SettingsRowLabel(
@@ -218,10 +227,11 @@
                 soloCutoffRow
                 Button {
                     overrides.reset()
+                    MapPerformance.shared.reset()
                 } label: {
                     SettingsActionLabel(icon: "arrow.uturn.backward.circle.fill", title: "Reset all", accessory: "xmark")
                 }
-                .disabled(overrides.value == StateOverride())
+                .disabled(overrides.value == StateOverride() && MapPerformance.shared.isDefault)
                 .settingsRow()
             } header: {
                 Text(verbatim: "Developer")

@@ -97,6 +97,7 @@ struct TransitMapView: UIViewRepresentable {
 
     func updateUIView(_ map: MKMapView, context: Context) {
         RenderProbe.hit("TransitMapView.update")
+        MapProbe.mark("Map update")
         context.coordinator.parent = self
         context.coordinator.updateMapType(on: map, to: mapType)
         if map.layoutMargins.bottom != attributionInset {
@@ -126,6 +127,13 @@ struct TransitMapView: UIViewRepresentable {
 
         if let cameraMove, cameraMove.id != context.coordinator.ranMove {
             context.coordinator.ranMove = cameraMove.id
+            MapProbe.mark("Camera requested")
+            if !MapProbe.options.camera {
+                map.setRegion(cameraMove.region, animated: false)
+                MapProbe.mark("Camera snapped")
+                context.coordinator.landingSpan = nil
+                return
+            }
             map.setRegion(cameraMove.region, animated: true)
             context.coordinator.landingSpan = Self.diagonal(of: map.regionThatFits(cameraMove.region))
         }
@@ -383,7 +391,9 @@ struct TransitMapView: UIViewRepresentable {
             guard !needsRecompute else { return }
 
             let zoomScale = width / rect.size.width
+            MapProbe.mark("Cluster start")
             let items = engine.clusterItems(for: latestVehicles, in: rect, zoomScale: zoomScale, selectedId: selectedId)
+            MapProbe.mark("Cluster end")
             apply(items, on: map)
         }
 
@@ -461,17 +471,24 @@ struct TransitMapView: UIViewRepresentable {
                 dissolving.append(annotation)
             }
 
+            MapProbe.count("Markers added", newAnnotations.count)
+            MapProbe.count("Markers removed", mergingOut.count + dissolving.count)
             let departing: [MKAnnotation] = mergingOut.map(\.0) + dissolving
 
             // everything off the view-update pass: adding here is also what lets
             // viewFor's appear animations actually animate
             DispatchQueue.main.async { [weak self, weak map] in
                 guard let self, let map else { return }
+                let animate = MapProbe.options.vehicles
+                if !animate {
+                    appearingClusterIds.removeAll()
+                    appearingVehicleIds.removeAll()
+                }
                 if !newAnnotations.isEmpty {
                     map.addAnnotations(newAnnotations)
                 }
 
-                UIView.animate(withDuration: 0.3) {
+                UIView.animate(withDuration: animate ? 0.3 : 0) {
                     for (annotation, vehicle) in vehicleMoves {
                         annotation.vehicle = vehicle
                         annotation.coordinate = vehicle.coordinate
@@ -495,9 +512,13 @@ struct TransitMapView: UIViewRepresentable {
                 }
                 for (key, annotation) in vehicleAnnotations {
                     (map.view(for: annotation) as? VehicleAnnotationView)?
-                        .setSelected(key == selectedId, routeColor: selectionColor)
+                        .setSelected(key == selectedId, routeColor: selectionColor, animated: animate)
                 }
 
+                if !animate {
+                    map.removeAnnotations(departing)
+                    return
+                }
                 // fade merging dots out as they slide in; shrink dissolving clusters
                 for (annotation, _) in mergingOut {
                     if let view = map.view(for: annotation) {
@@ -587,11 +608,16 @@ struct TransitMapView: UIViewRepresentable {
 
         /// Inactive directions underneath, then the active one: traveled, upcoming, its arrows.
         private func routeLines(for shapes: [RouteShape], active: RouteShape?, color: UIColor, split: Int) -> [ColoredPolyline] {
+            MapProbe.mark("Build polylines")
+            defer { MapProbe.mark("Polylines built") }
             var lines = shapes
                 .filter { !$0.isActive && !$0.coordinates.isEmpty }
                 .map { coloredLine($0.coordinates, color: color, style: .inactive) }
             if let active {
                 for style in [RouteLineStyle.traveled, .upcoming, .arrows] {
+                    if style == .arrows, !MapProbe.options.chevrons {
+                        continue
+                    }
                     let line = coloredLine(stretch(of: active.coordinates, for: style, split: split), color: color, style: style)
                     if style == .arrows {
                         line.setBoundary(atPoint: split)
@@ -608,18 +634,19 @@ struct TransitMapView: UIViewRepresentable {
         private func swapRoute(on map: MKMapView, for lines: [ColoredPolyline], motion: RouteMotion) {
             let old = currentPolylines
             currentPolylines = lines
-            let motion = UIAccessibility.isReduceMotionEnabled ? .none : motion
-            if motion == .drawIn {
+            let skip = UIAccessibility.isReduceMotionEnabled || (motion == .drawIn && !MapProbe.options.draw)
+            let effectiveMotion = skip ? RouteMotion.none : motion
+            if effectiveMotion == .drawIn {
                 lines.forEach { $0.setDrawIn(0, across: 0) }
             }
             DispatchQueue.main.async { [self] in
                 stopRouteAnimation(on: map)
-                guard motion != .fadeOut else { return fadeOut(old, on: map) }
+                guard effectiveMotion != .fadeOut else { return fadeOut(old, on: map) }
                 map.removeOverlays(old)
                 for line in lines {
                     map.addOverlay(line, level: .aboveRoads)
                 }
-                if motion == .drawIn {
+                if effectiveMotion == .drawIn {
                     drawIn(lines, on: map)
                 }
             }
@@ -628,7 +655,7 @@ struct TransitMapView: UIViewRepresentable {
         /// Directions whose points loaded later join the line, and its draw-in
         /// when one is running, without redrawing what is already there.
         private func addToRoute(_ lines: [ColoredPolyline], on map: MKMapView) {
-            let animated = !UIAccessibility.isReduceMotionEnabled
+            let animated = !UIAccessibility.isReduceMotionEnabled && MapProbe.options.draw
             if animated {
                 lines.forEach { $0.setDrawIn(0, across: 0) }
             }
@@ -652,14 +679,25 @@ struct TransitMapView: UIViewRepresentable {
         /// view mid-flight, they would shrink back along the streets as it zooms in.
         private func drawIn(_ lines: [ColoredPolyline], on map: MKMapView) {
             drawingIn = lines
-            routeAnimation = FrameAnimation(duration: 1.8) { [weak self, weak map] progress in
+            MapProbe.mark("Draw started")
+            let duration = MapProbe.options.slow ? 3.6 : 1.8
+            routeAnimation = FrameAnimation(duration: duration) { [weak self, weak map] progress in
                 guard let self, let map else { return }
                 let span = landingSpan ?? hypot(map.visibleMapRect.width, map.visibleMapRect.height)
                 for line in drawingIn {
+                    #if DEBUG
+                        let reveal = line.style == .arrows && line.opacity == 0
+                    #endif
                     line.setDrawIn(progress, across: span)
+                    #if DEBUG
+                        if reveal, line.opacity > 0 {
+                            MapProbe.mark("Chevrons enabled")
+                        }
+                    #endif
                     restyle(line, on: map)
                 }
             } finish: { [weak self] in
+                MapProbe.mark("Draw finished")
                 self?.drawingIn = []
                 self?.routeAnimation = nil
             }
@@ -667,6 +705,7 @@ struct TransitMapView: UIViewRepresentable {
         }
 
         private func fadeOut(_ lines: [ColoredPolyline], on map: MKMapView) {
+            MapProbe.mark("Fade started")
             leavingPolylines = lines
             routeAnimation = FrameAnimation(duration: 0.25) { [weak self, weak map] progress in
                 guard let self, let map else { return }
@@ -675,6 +714,7 @@ struct TransitMapView: UIViewRepresentable {
                     restyle(line, on: map)
                 }
             } finish: { [weak self, weak map] in
+                MapProbe.mark("Fade finished")
                 guard let self, let map else { return }
                 stopRouteAnimation(on: map)
             }
@@ -787,10 +827,14 @@ struct TransitMapView: UIViewRepresentable {
         /// The active trip's stops as small markers. They only change on selection
         /// change, so diff by stopId and skip the no-op rebuilds on vehicle ticks.
         func updateStops(on map: MKMapView, stops: [PlainStopWithTime], color: Color) {
+            let stops = MapProbe.options.stops ? stops : []
             let newIds = Set(stops.map(\.stopId))
             let existingIds = Set(currentStops.map(\.stopId))
             guard newIds != existingIds else { return }
 
+            MapProbe.count("Stops added", stops.count)
+            MapProbe.count("Stops removed", currentStops.count)
+            MapProbe.mark("Replace stops")
             map.removeAnnotations(currentStops)
             stopColor = UIColor(color)
             currentStops = stops.map { StopAnnotation(stop: $0) }
@@ -1095,6 +1139,7 @@ struct TransitMapView: UIViewRepresentable {
 
         func mapView(_: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let polyline = overlay as? ColoredPolyline {
+                MapProbe.count("Route renderers")
                 guard polyline.style != .arrows else {
                     let arrows = RouteArrowsRenderer(polyline: polyline)
                     polyline.apply(to: arrows)
@@ -1122,6 +1167,9 @@ struct TransitMapView: UIViewRepresentable {
         /// pan/zoom gesture recomputes once on idle, not every frame — this is
         /// also the only place the resting region is reported back.
         func mapView(_ map: MKMapView, regionDidChangeAnimated _: Bool) {
+            if landingSpan != nil {
+                MapProbe.mark("Camera settled")
+            }
             landingSpan = nil
             cameraIdleWork?.cancel()
             let work = DispatchWorkItem { [weak self, weak map] in
