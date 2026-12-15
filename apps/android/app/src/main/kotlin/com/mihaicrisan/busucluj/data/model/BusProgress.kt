@@ -97,7 +97,7 @@ private class StopOffsets(stops: List<PlainStopWithTime>, origin: Coordinate) {
         val ahead = (continuing.leg until minOf(continuing.leg + LEGS_AHEAD + 1, last)).map(::leg)
         val closest = ahead.minOf { it.distance }
         if (closest > all.distance + JUMP_MARGIN) return all
-        return ahead.first { it.distance <= closest + LANE_MARGIN }
+        return ahead.firstOrNull { it.distance <= closest + LANE_MARGIN } ?: all
     }
 
     private fun closestLeg(legs: IntRange): Leg = legs.map(::leg).minBy { it.distance }

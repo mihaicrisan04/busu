@@ -102,7 +102,6 @@ import com.mihaicrisan.busucluj.map.BusDot
 import com.mihaicrisan.busucluj.map.BusDotSize
 import com.mihaicrisan.busucluj.map.darkened
 import com.mihaicrisan.busucluj.station.shortMinutes
-import kotlin.math.roundToInt
 
 private const val CollapsedChipCount = 4
 private val DotSize = 22.dp
@@ -123,7 +122,7 @@ internal class TimelineBus(
     val label: String,
     val progress: BusProgress,
     val stopMinutes: Map<Int, Int>,
-    internal val fold: PassedFold,
+    val fold: PassedFold,
 )
 
 /** Whether the stops behind the bus are unfolded. */
@@ -211,8 +210,7 @@ internal fun LazyListScope.stopsTimelineSection(
         }
     }
     item(key = "stops-bus", contentType = RaisedItem) {
-        val description = busDescription(stops, bus)
-        BusGap(bus.label, color, atStop, Modifier.clearAndSetSemantics { contentDescription = description })
+        BusGap(bus.label, busDescription(stops, bus), color, atStop)
     }
     items(stops.size - passed, key = { stops[passed + it].id }) { offset ->
         val index = passed + offset
@@ -407,14 +405,14 @@ private fun DrawScope.drawRail(look: RailLook, colors: RailColors) {
  * the stop's dot, the same marker all along.
  */
 @Composable
-private fun BusGap(label: String, color: Color, atStop: Boolean, modifier: Modifier = Modifier) {
+private fun BusGap(label: String, description: String, color: Color, atStop: Boolean) {
     val spec: FiniteAnimationSpec<Dp> = if (rememberAnimationsEnabled()) DS.Motion.snappy() else tween(DS.Motion.QuickMillis)
     val height by animateDpAsState(if (atStop) 0.dp else BusGapHeight, spec, label = "busGapHeight")
     val markerY by animateDpAsState(if (atStop) DotCenterY else BusGapHeight / 2, spec, label = "busMarkerY")
     val travelled = Busu.colors.railTravelled
     val density = LocalDensity.current
     Box(
-        modifier = modifier
+        modifier = Modifier
             .zIndex(1f)
             .fillMaxWidth()
             .height(height)
@@ -441,7 +439,8 @@ private fun BusGap(label: String, color: Color, atStop: Boolean, modifier: Modif
                     }
                 }
                 .wrapContentSize(Alignment.TopStart, unbounded = true)
-                .shadow(4.dp, CircleShape),
+                .shadow(4.dp, CircleShape)
+                .clearAndSetSemantics { contentDescription = description },
         )
     }
 }
