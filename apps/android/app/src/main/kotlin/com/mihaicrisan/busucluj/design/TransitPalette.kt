@@ -18,6 +18,14 @@ fun transitMode(routeType: Int): TransitMode = when (routeType) {
     else -> TransitMode.BUS
 }
 
+/** The GTFS route type Tranzy gives the mode: [transitMode]'s inverse. */
+val TransitMode.routeType: Int
+    get() = when (this) {
+        TransitMode.TRAM -> 0
+        TransitMode.TROLLEYBUS -> 11
+        TransitMode.BUS -> 3
+    }
+
 /** The colour family the app wears: purple, Cluj's colour, or green on Vinerea Verde Fridays. */
 enum class BrandTone {
     PURPLE,

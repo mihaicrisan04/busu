@@ -64,8 +64,18 @@ final class MapControlCapsule: UIView {
         fatalError("init(coder:) is not supported")
     }
 
+    /// The map type button, which opens the map type sheet.
+    static func mapTypeButton() -> UIButton {
+        button(systemImage: "map", label: String(localized: "Map type"))
+    }
+
+    /// The locate button, which cycles user tracking.
+    static func locationButton() -> UIButton {
+        button(systemImage: "location", label: String(localized: "Show my location"))
+    }
+
     /// A monochrome glyph button sized for a capsule row.
-    static func button(systemImage: String, label: String) -> UIButton {
+    private static func button(systemImage: String, label: String) -> UIButton {
         var config = UIButton.Configuration.plain()
         config.image = UIImage(systemName: systemImage)
         config.baseForegroundColor = .label

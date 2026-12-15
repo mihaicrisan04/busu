@@ -47,50 +47,12 @@ struct StationSlice: View {
     }
 }
 
-/// The live map's own UIKit marker, drawn at its size.
-private struct MapMarker<Marker: UIView>: UIViewRepresentable {
-    let make: () -> Marker
-
-    init(_ make: @escaping () -> Marker) {
-        self.make = make
-    }
-
-    func makeUIView(context _: Context) -> UIView {
-        let marker = make()
-        let host = UIView(frame: CGRect(origin: .zero, size: marker.bounds.size))
-        marker.center = CGPoint(x: host.bounds.midX, y: host.bounds.midY)
-        host.addSubview(marker)
-        return host
-    }
-
-    func updateUIView(_: UIView, context _: Context) {}
-
-    func sizeThatFits(_: ProposedViewSize, uiView: UIView, context _: Context) -> CGSize? {
-        uiView.bounds.size
-    }
-}
-
 /// The station the sheet is about, as the map marks it once it's open.
 private final class OpenStationMarker: StationAnnotationView {
     init() {
         super.init(annotation: nil, reuseIdentifier: nil)
         configure(color: .secondaryLabel)
         setActive(true, animated: false)
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError()
-    }
-}
-
-/// A bus as the map draws it, in the minimal style.
-private final class VehicleMarker: VehicleAnnotationView {
-    static let size: CGFloat = 36
-
-    init(vehicle: Vehicle) {
-        super.init(annotation: nil, reuseIdentifier: nil)
-        configure(vehicle: vehicle, style: .minimal, offDirection: false)
     }
 
     @available(*, unavailable)

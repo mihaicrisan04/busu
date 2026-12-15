@@ -6,9 +6,8 @@ import SwiftUI
 struct TimetableSlice: View {
     let beat: Bool
 
-    /// The line's shade, in today's tone (green on Fridays), like the route sheet's.
     private var color: Color {
-        Color.forLine(routeType: WhatsNewSamples.timetableMode.rawValue, shortName: WhatsNewSamples.timetableLine)
+        WhatsNewSamples.line25.color
     }
 
     var body: some View {
@@ -46,7 +45,7 @@ struct TimetableSlice: View {
     private var header: some View {
         let direction = WhatsNewSamples.timetableDirection
         return SheetHeader(scrolled: false) {
-            LineNumber(shortName: WhatsNewSamples.timetableLine, color: color, size: 28)
+            LineNumber(shortName: WhatsNewSamples.line25.shortName, color: color, size: 28)
                 .fixedSize()
         } title: {
             let joiner = Text(" ") + Text("to").fontWeight(.regular) + Text(" ")
