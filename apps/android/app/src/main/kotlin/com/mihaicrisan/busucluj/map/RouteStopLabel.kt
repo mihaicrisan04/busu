@@ -69,6 +69,7 @@ fun RouteStopLabel(
     frame: Dp,
     visible: MutableTransitionState<Boolean>,
     onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val transition = rememberTransition(visible, label = "routeStopLabel")
     val progress by transition.animateFloat(
@@ -81,7 +82,7 @@ fun RouteStopLabel(
     val style = routeStopNameStyle()
     val resources = LocalResources.current
     val spoken = if (minutes == null) name else "$name, ${resources.spokenMinutes(minutes)}"
-    Box(Modifier.width(frame), contentAlignment = if (flipped) Alignment.CenterEnd else Alignment.CenterStart) {
+    Box(modifier.width(frame), contentAlignment = if (flipped) Alignment.CenterEnd else Alignment.CenterStart) {
         Row(
             modifier = Modifier
                 .graphicsLayer {

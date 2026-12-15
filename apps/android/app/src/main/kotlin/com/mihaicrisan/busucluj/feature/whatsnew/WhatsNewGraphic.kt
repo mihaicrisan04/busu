@@ -1,5 +1,6 @@
 package com.mihaicrisan.busucluj.feature.whatsnew
 
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -30,8 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +48,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -52,9 +59,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -64,6 +75,7 @@ import com.mihaicrisan.busucluj.data.City
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.data.model.Departure
 import com.mihaicrisan.busucluj.data.model.ServiceDay
+import com.mihaicrisan.busucluj.data.prefs.MapType
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.BusuIcon
 import com.mihaicrisan.busucluj.design.DS
@@ -72,8 +84,9 @@ import com.mihaicrisan.busucluj.design.ListDivider
 import com.mihaicrisan.busucluj.design.SheetHandle
 import com.mihaicrisan.busucluj.design.Stamp
 import com.mihaicrisan.busucluj.design.StampTone
-import com.mihaicrisan.busucluj.design.TransitMode
 import com.mihaicrisan.busucluj.design.rememberAnimationsEnabled
+import com.mihaicrisan.busucluj.feature.map.MapControls
+import com.mihaicrisan.busucluj.feature.map.MapTypePicker
 import com.mihaicrisan.busucluj.feature.map.sheet.DaySwitcher
 import com.mihaicrisan.busucluj.feature.map.sheet.DepartureDrums
 import com.mihaicrisan.busucluj.feature.map.sheet.DirectionEndpoints
@@ -85,15 +98,25 @@ import com.mihaicrisan.busucluj.feature.map.sheet.SheetTitle
 import com.mihaicrisan.busucluj.feature.map.sheet.StationLineRowSample
 import com.mihaicrisan.busucluj.feature.map.sheet.TimetableAnchor
 import com.mihaicrisan.busucluj.feature.map.sheet.TimetableDirection
+import com.mihaicrisan.busucluj.feature.map.sheet.rememberTimelineBus
+import com.mihaicrisan.busucluj.feature.map.sheet.stopsTimelineSection
 import com.mihaicrisan.busucluj.feature.map.sheet.text
 import com.mihaicrisan.busucluj.live.LiveNotificationPreview
+import com.mihaicrisan.busucluj.map.LocationTracking
+import com.mihaicrisan.busucluj.map.PositionAgeBadge
+import com.mihaicrisan.busucluj.map.RouteStopLabel
+import com.mihaicrisan.busucluj.map.RouteStopLabelInset
 import com.mihaicrisan.busucluj.map.StopChip
 import com.mihaicrisan.busucluj.map.VehicleChip
 import com.mihaicrisan.busucluj.map.VehiclePinStyle
+import com.mihaicrisan.busucluj.map.positionAgeBadgeOffset
+import com.mihaicrisan.busucluj.map.routeStopLabelWidth
+import com.mihaicrisan.busucluj.map.routeStopNameStyle
 import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.widget.StationWidgetPreview
 import com.mihaicrisan.busucluj.widget.WidgetSamples
 import com.mihaicrisan.busucluj.widget.widgetShadow
+import kotlin.math.roundToInt
 
 /** The graphic's drawing size; the sheet scales it to its width. */
 internal val GraphicCanvas = DpSize(372.dp, 276.dp)
@@ -133,6 +156,9 @@ internal fun WhatsNewGraphic(id: String?, icon: String, beat: Boolean, modifier:
                     "lockScreen" -> LockScreenSlice(beat)
                     "station" -> StationSlice(beat)
                     "timetable" -> TimetableSlice(beat)
+                    "stopsTimeline" -> StopsTimelineSlice(beat)
+                    "mapType" -> MapTypeSlice(beat)
+                    "stopLabel" -> StopLabelSlice(beat)
                     else -> LegacyStamp(icon)
                 }
             }
@@ -252,19 +278,25 @@ private fun BoxScope.StationSlice(beat: Boolean) {
 }
 
 /**
- * The map around [center], running on [runsOn] past the box's bottom under a
- * sheet's rounded top, with [center] in the middle of what the [covered] strip
- * along its bottom leaves; faded in once its still is drawn, credited along the top.
+ * The map around [center] with [layers] on it, running on [runsOn] past the box's bottom under a sheet's rounded top,
+ * with [center] in the middle of what the [covered] strip along its bottom leaves; faded in once its still is drawn,
+ * credited along the [credit] edge.
  */
 @Composable
-private fun MapStill(center: Coordinate, covered: Dp, runsOn: Dp, modifier: Modifier) {
+private fun MapStill(
+    center: Coordinate,
+    covered: Dp,
+    runsOn: Dp,
+    modifier: Modifier,
+    layers: MapStillLayers = MapStillLayers(),
+    credit: Alignment.Vertical = Alignment.Top,
+) {
     BoxWithConstraints(modifier) {
         val context = LocalContext.current
         val density = LocalDensity.current.density
-        val dark = Busu.colors.isDark
-        val size = DpSize(maxWidth, maxHeight + runsOn)
-        val shot by produceState(WhatsNewMapSnapshot.cached(center, size, covered, density, dark), center, size, covered, density, dark) {
-            value = WhatsNewMapSnapshot.shot(context, center, size, covered, density, dark)
+        val key = WhatsNewMapSnapshot.Key(center, DpSize(maxWidth, maxHeight + runsOn), covered, density, Busu.colors.isDark, layers)
+        val shot by produceState(WhatsNewMapSnapshot.cached(key), key) {
+            value = WhatsNewMapSnapshot.shot(context, key)
         }
         val shown by animateFloatAsState(
             if (shot != null) 1f else 0f,
@@ -277,10 +309,204 @@ private fun MapStill(center: Coordinate, covered: Dp, runsOn: Dp, modifier: Modi
                 contentDescription = null,
                 modifier = Modifier
                     .wrapContentSize(Alignment.TopStart, unbounded = true)
-                    .requiredSize(size)
+                    .requiredSize(key.size)
                     .graphicsLayer { alpha = shown },
             )
-            MapCredit(Modifier.fillMaxWidth().padding(horizontal = DS.Space.s, vertical = DS.Space.xs).graphicsLayer { alpha = shown })
+            MapCredit(
+                Modifier
+                    .align(if (credit == Alignment.Top) Alignment.TopStart else Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = DS.Space.s, vertical = DS.Space.xs)
+                    .graphicsLayer { alpha = shown },
+            )
+        }
+    }
+}
+
+/**
+ * 1.4, item 1: line 25's stops with one of its trolleybuses on the rail, the real timeline over a frozen trip from
+ * Disp. Clăbucet: the first stop greyed with the three after it folded, the bus halfway past Izlazului, and the minutes
+ * to the stops ahead. On the beat it reaches Calea Mănăștur, its marker rides onto the dot and the minutes roll down
+ * by one. Laid out at a phone's width like item 4 and shrunk into the frame, so the stops below run off its bottom.
+ */
+@Composable
+private fun BoxScope.StopsTimelineSlice(beat: Boolean) {
+    val stops = WhatsNewSamples.line25Stops
+    val bus = WhatsNewSamples.line25Bus(beat)
+    val timelineBus = rememberTimelineBus(
+        stops = stops,
+        id = bus.id,
+        label = bus.routeShortName,
+        coordinate = bus.coordinate,
+        stopMinutes = WhatsNewSamples.line25StopMinutes(beat),
+    )
+    val color = line25Color()
+    Box(Modifier.fillMaxSize().background(Busu.colors.cardInterior))
+    PhoneWidth(Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = DS.Space.l, end = DS.Space.l, top = DS.Space.l),
+            userScrollEnabled = false,
+        ) {
+            stopsTimelineSection(
+                stops = stops,
+                color = color,
+                routeId = WhatsNewSamples.line25RouteId,
+                bus = timelineBus,
+                stopRoutes = emptyMap(),
+                onSelectConnectingRoute = {},
+                onSelectStop = {},
+            )
+        }
+    }
+}
+
+@Composable
+private fun line25Color() = Busu.colors.forLine(WhatsNewSamples.line25Mode, WhatsNewSamples.line25)
+
+/**
+ * 1.4, item 2: the map with its control capsule, and the map type picker floating over it on Simple, the map all
+ * round it so the picture keeps its edge on a sheet of the picker's own colour. On the beat the outline moves to
+ * Traffic and the map behind fades to Mapbox's live traffic, as far as the snapshot has any there; offline the map
+ * is the screen colour.
+ */
+@Composable
+private fun BoxScope.MapTypeSlice(beat: Boolean) {
+    val traffic by animateFloatAsState(
+        if (beat) 1f else 0f,
+        if (rememberAnimationsEnabled()) DS.Motion.fade() else snap(),
+        label = "traffic",
+    )
+    val center = WhatsNewSamples.trafficCoordinate
+    val covered = GraphicCanvas.height - MapTypePickerTop
+    Box(Modifier.fillMaxSize().background(Busu.colors.screen))
+    MapStill(center, covered = covered, runsOn = 0.dp, Modifier.fillMaxSize())
+    MapStill(
+        center,
+        covered = covered,
+        runsOn = 0.dp,
+        Modifier.fillMaxSize().graphicsLayer { alpha = traffic },
+        layers = MapStillLayers(traffic = true),
+    )
+    MapControls(
+        LocationTracking.NONE,
+        onMapType = {},
+        onLocate = {},
+        modifier = Modifier.align(Alignment.TopEnd).padding(top = DS.Space.xl, end = DS.Space.m),
+    )
+    Column(
+        Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = DS.Space.m)
+            .width(MapTypePickerWidth)
+            .drawnAt(MapTypePickerScale)
+            .shadow(SheetElevation, RoundedCornerShape(SheetCorner))
+            .background(Busu.colors.screen, RoundedCornerShape(SheetCorner)),
+    ) {
+        SheetHandle(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 10.dp))
+        MapTypePicker(selected = if (beat) MapType.TRAFFIC else MapType.SIMPLE, onSelect = {}, onClose = {})
+    }
+}
+
+/**
+ * The picker's width and how much smaller than on a phone it draws: narrow enough to clear the capsule's column, so
+ * the map shows on every side. Its top, for centring the map in what it leaves.
+ */
+private val MapTypePickerWidth = 244.dp
+private const val MapTypePickerScale = 0.72f
+private val MapTypePickerTop = 96.dp
+
+/**
+ * 1.4, item 3: line 25 open on Memorandumului, drawn as the live map draws it, its selected trolleybus with the age of
+ * its position, and the tapped Memorandumului Sud: its label, flipped to the stop's left where there's room, with the
+ * bus's minutes, which roll from 5 to 4 on the beat. The markers stand where the still's projection puts their
+ * coordinates.
+ */
+@Composable
+private fun BoxScope.StopLabelSlice(beat: Boolean) {
+    val color = line25Color()
+    val stop = WhatsNewSamples.memorandumuluiStop
+    val center = WhatsNewMapSnapshot.center(placing = stop.coordinate, at = StopLabelStop, size = GraphicCanvas, covered = 0.dp)
+    fun at(point: Coordinate) = WhatsNewMapSnapshot.position(center, point, size = GraphicCanvas, covered = 0.dp)
+    Box(Modifier.fillMaxSize().background(Busu.colors.screen))
+    MapStill(
+        center,
+        covered = 0.dp,
+        runsOn = 0.dp,
+        Modifier.fillMaxSize(),
+        layers = MapStillLayers(route = StillRoute(WhatsNewSamples.memorandumuluiShape, WhatsNewSamples.memorandumuluiSplit, color)),
+    )
+    WhatsNewSamples.line25Stops.forEach {
+        StopChip(color = color, active = false, name = it.stopName, modifier = Modifier.anchoredAt(at(it.coordinate), Alignment.Center))
+    }
+    val bus = WhatsNewSamples.memorandumuluiBus
+    var chipSize by remember { mutableStateOf(IntSize.Zero) }
+    val busAt = at(bus.coordinate)
+    VehicleChip(
+        bus,
+        VehiclePinStyle.MINIMAL,
+        selected = true,
+        offDirection = false,
+        modifier = Modifier.anchoredAt(busAt, Alignment.BottomCenter).onSizeChanged { chipSize = it },
+    )
+    if (chipSize != IntSize.Zero) {
+        val badge = with(LocalDensity.current) { positionAgeBadgeOffset(chipSize).let { DpOffset(it.x.toDp(), -it.y.toDp()) } }
+        PositionAgeBadge(bus, WhatsNewSamples.positionAge, Modifier.anchoredAt(busAt + badge, Alignment.TopStart))
+    }
+    val style = routeStopNameStyle()
+    val measurer = rememberTextMeasurer()
+    val resources = LocalResources.current
+    val density = LocalDensity.current
+    val frame = remember(stop.stopName, resources, style, density) { routeStopLabelWidth(stop.stopName, resources, measurer, style, density) }
+    val visible = remember { MutableTransitionState(true) }
+    RouteStopLabel(
+        name = stop.stopName,
+        minutes = WhatsNewSamples.memorandumuluiMinutes(beat),
+        color = color,
+        flipped = true,
+        frame = frame,
+        visible = visible,
+        onOpen = {},
+        modifier = Modifier.anchoredAt(at(stop.coordinate) + DpOffset(RouteStopLabelInset, 0.dp), Alignment.CenterEnd),
+    )
+}
+
+/** Where the tapped stop sits on the canvas: right of centre, its label reaching left over the line, as on iOS. */
+private val StopLabelStop = DpOffset(292.dp, 104.dp)
+
+/** Places the content with its [anchor] point on [point], measured from the parent's top left, as the live map anchors its markers. */
+private fun Modifier.anchoredAt(point: DpOffset, anchor: Alignment): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+    layout(placeable.width, placeable.height) {
+        val inside = anchor.align(IntSize.Zero, IntSize(placeable.width, placeable.height), layoutDirection)
+        placeable.place(point.x.roundToPx() - inside.x, point.y.roundToPx() - inside.y)
+    }
+}
+
+/** [content] laid out at a common phone's width and shrunk into the box, as the 1.3 boards draw sheets. */
+@Composable
+private fun PhoneWidth(modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
+    BoxWithConstraints(modifier) {
+        Box(Modifier.fillMaxSize().drawnAt(maxWidth / PhoneLayoutWidth), content = content)
+    }
+}
+
+/** Lays the content out [scale] times smaller than it then shows, so it keeps a phone's proportions in a smaller space. */
+private fun Modifier.drawnAt(scale: Float): Modifier = layout { measurable, constraints ->
+    fun Int.unscaled() = if (this == Constraints.Infinity) this else (this / scale).roundToInt()
+    val placeable = measurable.measure(
+        Constraints(
+            minWidth = constraints.minWidth.unscaled(),
+            maxWidth = constraints.maxWidth.unscaled(),
+            minHeight = constraints.minHeight.unscaled(),
+            maxHeight = constraints.maxHeight.unscaled(),
+        ),
+    )
+    layout((placeable.width * scale).roundToInt(), (placeable.height * scale).roundToInt()) {
+        placeable.placeWithLayer(0, 0) {
+            scaleX = scale
+            scaleY = scale
+            transformOrigin = TransformOrigin(0f, 0f)
         }
     }
 }
@@ -289,12 +515,12 @@ private fun MapStill(center: Coordinate, covered: Dp, runsOn: Dp, modifier: Modi
  * Item 4: line 25 opened from one of its buses, its sheet over the map: the
  * real header, day switcher and drum, resting on the next departure at 9:41.
  * On the beat it's 9:45, the 09:44 has left, and the drum rolls on to the 09:50.
- * The sheet lays out at a phone's width and shrinks into the frame, so the
+ * The sheet lays out at a phone's width ([PhoneWidth]) and shrinks into the frame, so the
  * title keeps to one line and the drum shows the rows around its resting one.
  */
 @Composable
 private fun BoxScope.TimetableSlice(beat: Boolean) {
-    val color = Busu.colors.forLine(TransitMode.BUS, TimetableLine)
+    val color = line25Color()
     val now = WhatsNewSamples.timetableNow(beat)
     val departures = WhatsNewSamples.timetableDepartures
     val direction = WhatsNewSamples.timetableDirection
@@ -305,20 +531,8 @@ private fun BoxScope.TimetableSlice(beat: Boolean) {
         runsOn = 0.dp,
         modifier = Modifier.fillMaxSize(),
     )
-    BoxWithConstraints(Modifier.padding(start = TimetableSheetSide, end = TimetableSheetSide, top = TimetableSheetTop).fillMaxSize()) {
-        val scale = maxWidth / TimetableSheetWidth
-        Box(
-            Modifier
-                .wrapContentSize(Alignment.TopStart, unbounded = true)
-                .requiredSize(TimetableSheetWidth, maxHeight / scale)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    transformOrigin = TransformOrigin(0f, 0f)
-                }
-                .shadow(TimetableSheetElevation, TimetableSheetShape)
-                .background(Busu.colors.cardInterior, TimetableSheetShape),
-        ) {
+    PhoneWidth(Modifier.padding(start = TimetableSheetSide, end = TimetableSheetSide, top = TimetableSheetTop).fillMaxSize()) {
+        Box(Modifier.fillMaxSize().shadow(SheetElevation, TimetableSheetShape).background(Busu.colors.cardInterior, TimetableSheetShape)) {
             TimetableSheet(color, departures, direction, now)
             SheetHandle(Modifier.align(Alignment.TopCenter).padding(top = 5.dp))
         }
@@ -328,7 +542,7 @@ private fun BoxScope.TimetableSlice(beat: Boolean) {
 @Composable
 private fun TimetableSheet(color: Color, departures: List<Departure>, direction: TimetableDirection, now: Int) {
     Column {
-        SheetHeader(scrolled = false, onClose = {}, leading = { LineNumber(TimetableLine, color, size = 28.sp) }) {
+        SheetHeader(scrolled = false, onClose = {}, leading = { LineNumber(WhatsNewSamples.line25, color, size = 28.sp) }) {
             SheetTitle(
                 RouteTitle.Endpoints(DirectionEndpoints(direction.origin, direction.destination)).text(),
                 modifier = Modifier.weight(1f),
@@ -354,17 +568,17 @@ private fun TimetableSheet(color: Color, departures: List<Departure>, direction:
     }
 }
 
-private const val TimetableLine = "25"
 /** Room above the sheet for a band of map and its credit, as on item 3. */
 private val TimetableSheetTop = 28.dp
 private val TimetableSheetSide = DS.Space.l
 
 /** A common phone's width, the one the 1.3 boards are drawn at. */
-private val TimetableSheetWidth = 412.dp
-private val TimetableSheetElevation = 12.dp
+private val PhoneLayoutWidth = 412.dp
+/** A sheet's lift over the map, so it keeps an edge where its colour meets a pale map. */
+private val SheetElevation = 12.dp
 private val TimetableSheetShape = RoundedCornerShape(topStart = SheetCornerRadius, topEnd = SheetCornerRadius)
 
-/** Mapbox's wordmark and the map data credit, along the band's top edge, clear of the markers in its middle. */
+/** Mapbox's wordmark and the map data credit, along one edge of the band, clear of the markers in its middle. */
 @Composable
 private fun MapCredit(modifier: Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {

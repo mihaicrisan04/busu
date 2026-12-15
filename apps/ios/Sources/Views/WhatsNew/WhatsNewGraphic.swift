@@ -7,6 +7,9 @@ enum WhatsNewGraphicKind: String {
     case lockScreen
     case station
     case timetable
+    case stopsTimeline
+    case mapType
+    case stopLabel
 
     /// How much of the canvas's top a short frame may crop before its
     /// bottom: the timetable's map band and header margin, so its drum's
@@ -30,6 +33,8 @@ struct WhatsNewGraphic: View {
     let beat: Bool
 
     static let canvas = CGSize(width: 376, height: 300)
+    /// A map sheet's corners in a graphic.
+    static let sheetRadius: CGFloat = 30
 
     var body: some View {
         GeometryReader { proxy in
@@ -53,6 +58,9 @@ struct WhatsNewGraphic: View {
         case .lockScreen: LockScreenSlice(beat: beat)
         case .station: StationSlice(beat: beat)
         case .timetable: TimetableSlice(beat: beat)
+        case .stopsTimeline: StopsTimelineSlice(beat: beat)
+        case .mapType: MapTypeSlice(beat: beat)
+        case .stopLabel: StopLabelSlice(beat: beat)
         case nil:
             WhatsNewItemIcon(icon: icon, size: 72)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -607,7 +607,7 @@ private fun TransitMapStyle(dark: Boolean, showsTraffic: Boolean, routes: @Compo
 }
 
 /** The lowest label layer in the classic light and dark styles. */
-private const val FIRST_LABEL_LAYER = "road-label-simple"
+internal const val FIRST_LABEL_LAYER = "road-label-simple"
 
 /** The classic styles' shops, restaurants and Mapbox's own transit stops, which
  *  would compete with our buses and stations; streets keep their names. */

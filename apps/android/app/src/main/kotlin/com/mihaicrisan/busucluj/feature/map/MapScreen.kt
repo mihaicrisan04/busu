@@ -156,31 +156,16 @@ fun MapScreen(
         )
 
         // top-right, the compass under it while the map is turned, as on iOS
-        MapControlCapsule(
-            Modifier
+        MapControls(
+            tracking = tracking,
+            onMapType = { showsMapType = true },
+            onLocate = { if (granted) tracking = tracking.next() else request.launch(LocationPermissions) },
+            modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
                 .padding(DS.Space.l)
                 .onSizeChanged { capsuleHeight = with(density) { it.height.toDp() } },
-        ) {
-            MapControlButton(
-                icon = MapIcons.Map,
-                label = stringResource(R.string.map_type),
-                tint = MaterialTheme.colorScheme.onSurface,
-                onClick = { showsMapType = true },
-            )
-            HorizontalDivider(Modifier.width(24.dp), thickness = 1.dp, color = Busu.colors.cardBorder)
-            MapControlButton(
-                icon = if (tracking == LocationTracking.FOLLOW_WITH_BEARING) MapIcons.Heading else MapIcons.Locate,
-                label = stringResource(R.string.map_locate_me),
-                tint = if (tracking == LocationTracking.NONE) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
-                onClick = { if (granted) tracking = tracking.next() else request.launch(LocationPermissions) },
-            )
-        }
+        )
     }
 
     if (showsMapType) {
@@ -191,6 +176,26 @@ fun MapScreen(
                 Telemetry.track(AnalyticsEvent.SettingChanged("map_type", it.name.lowercase()))
             },
             onDismiss = { showsMapType = false },
+        )
+    }
+}
+
+/** The map type and locate buttons, in one capsule. */
+@Composable
+internal fun MapControls(tracking: LocationTracking, onMapType: () -> Unit, onLocate: () -> Unit, modifier: Modifier = Modifier) {
+    MapControlCapsule(modifier) {
+        MapControlButton(
+            icon = MapIcons.Map,
+            label = stringResource(R.string.map_type),
+            tint = MaterialTheme.colorScheme.onSurface,
+            onClick = onMapType,
+        )
+        HorizontalDivider(Modifier.width(24.dp), thickness = 1.dp, color = Busu.colors.cardBorder)
+        MapControlButton(
+            icon = if (tracking == LocationTracking.FOLLOW_WITH_BEARING) MapIcons.Heading else MapIcons.Locate,
+            label = stringResource(R.string.map_locate_me),
+            tint = if (tracking == LocationTracking.NONE) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+            onClick = onLocate,
         )
     }
 }

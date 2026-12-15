@@ -37,6 +37,9 @@ export const WHATS_NEW_GRAPHICS = [
   "lockScreen",
   "station",
   "timetable",
+  "stopsTimeline",
+  "mapType",
+  "stopLabel",
 ] as const;
 // the chip over an item's text while the Busu+ gift runs: "Free until 8 March"
 export const WHATS_NEW_CHIPS = ["gift", "inPlus"] as const;

@@ -203,14 +203,29 @@ struct WhatsNewTests {
 struct WhatsNewAccessibilityTests {
     @Test func graphicsAreNeverInTheAccessibilityTree() async throws {
         let content = try #require(WhatsNewStore.shared.latest)
-        let labels = try await AccessibilityTree.labels(of: WhatsNewSheet(content: content)) { labels in
-            labels.contains { $0.contains("Busu+") }
+        let firstTitle: ([String]) -> Bool = { labels in
+            labels.contains { $0.contains("list of stops") || $0.contains("lista de stații") }
         }
-        #expect(labels.contains { $0.contains("Busu+") }, "\(labels)")
-        // the station widget sample (item 1) and A. Vlaicu's sheet (item 3)
-        #expect(labels.filter { $0.contains("Unirii") || $0.contains("Vlaicu") }.isEmpty, "\(labels)")
+        let labels = try await AccessibilityTree.labels(of: WhatsNewSheet(content: content), isReady: firstTitle)
+        #expect(firstTitle(labels), "\(labels)")
+        // line 25's stops (item 1) and the stop on the map (item 3)
+        #expect(labels.filter { $0.contains("Mănăștur") || $0.contains("Memorandumului") }.isEmpty, "\(labels)")
         // only the current item's text speaks, not item 2's
-        #expect(labels.filter { $0.contains("Touch and hold a line") || $0.contains("Ține apăsat") }.isEmpty, "\(labels)")
+        #expect(labels.filter { $0.contains("pick Traffic") || $0.contains("alege Trafic") }.isEmpty, "\(labels)")
+    }
+
+    @Test func theMapTypeGraphicsControlsStaySilent() async throws {
+        let latest = try #require(WhatsNewStore.shared.latest)
+        let content = WhatsNewContent(version: latest.version, items: latest.items.filter { $0.graphic == "mapType" })
+        try #require(content.items.count == 1)
+        let bodyText: ([String]) -> Bool = { labels in
+            labels.contains { $0.contains("pick Traffic") || $0.contains("alege Trafic") }
+        }
+        let labels = try await AccessibilityTree.labels(of: WhatsNewSheet(content: content), isReady: bodyText)
+        #expect(bodyText(labels), "\(labels)")
+        // the capsule's buttons and the picker's title and options
+        let controls = ["Show my location", "Arată locația mea", "Map type", "Tipul hărții", "Simple", "Simplă"]
+        #expect(labels.filter { label in controls.contains { label.contains($0) } }.isEmpty, "\(labels)")
     }
 }
 

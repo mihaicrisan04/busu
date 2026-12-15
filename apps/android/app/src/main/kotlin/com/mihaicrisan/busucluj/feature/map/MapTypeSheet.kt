@@ -52,39 +52,46 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MapTypeSheet(selected: MapType, onSelect: (MapType) -> Unit, onDismiss: () -> Unit) {
-    val haptics = LocalHapticFeedback.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     BusuBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(
-            Modifier.padding(horizontal = DS.Space.l).padding(bottom = DS.Space.xl),
-            verticalArrangement = Arrangement.spacedBy(DS.Space.l),
-        ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(R.string.map_type),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() },
+        MapTypePicker(
+            selected = selected,
+            onSelect = onSelect,
+            onClose = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
+        )
+    }
+}
+
+/** The sheet's content: its title and close button over one drawn map per type, [selected] outlined. */
+@Composable
+internal fun MapTypePicker(selected: MapType, onSelect: (MapType) -> Unit, onClose: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Column(
+        Modifier.padding(horizontal = DS.Space.l).padding(bottom = DS.Space.xl),
+        verticalArrangement = Arrangement.spacedBy(DS.Space.l),
+    ) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Text(
+                text = stringResource(R.string.map_type),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
+            SheetCloseButton(onClose = onClose, modifier = Modifier.align(Alignment.CenterEnd))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(DS.Space.m)) {
+            MapType.entries.forEach { type ->
+                MapTypeOption(
+                    type = type,
+                    selected = type == selected,
+                    onClick = {
+                        if (type != selected) {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            onSelect(type)
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
                 )
-                SheetCloseButton(
-                    onClose = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(DS.Space.m)) {
-                MapType.entries.forEach { type ->
-                    MapTypeOption(
-                        type = type,
-                        selected = type == selected,
-                        onClick = {
-                            if (type != selected) {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                onSelect(type)
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
             }
         }
     }
