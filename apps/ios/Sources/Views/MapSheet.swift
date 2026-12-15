@@ -123,7 +123,7 @@ private struct LineScreen: View {
                 onSelectStop: { mapVM.pushStation(PlainStop($0), from: .line) },
                 onDirectionChange: { mapVM.selectDirection($0) },
                 onPeekHeightChange: { mapVM.linePeekHeightChanged($0) },
-                busStopMinutes: { mapVM.routeStopMinutes }
+                busStopMinutes: { mapVM.stopMinutes(of: line.tappedVehicleId) }
             )
         )
         .equatable()

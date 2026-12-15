@@ -216,6 +216,34 @@ class MapPathTest {
     }
 
     @Test
+    fun `a station over the bus's line keeps the line sheet's minutes live until the line closes`() = runTest {
+        val (map, _) = liveMap()
+        backgroundScope.launch { map.routeStopMinutes.collect {} }
+        backgroundScope.launch { map.busStopMinutes.collect {} }
+        map.selectVehicle(bus("a", 25))
+        runCurrent()
+        val feed = busStopEtas.single()
+        feed.answer(7 to 2)
+        runCurrent()
+
+        map.pushStation(station)
+        runCurrent()
+
+        // the map's labels go with the line, the covered sheet keeps its numbers
+        assertEquals(emptyMap<Int, Int>(), map.routeStopMinutes.value)
+        assertEquals(mapOf(7 to 2), map.busStopMinutes.value.of("a"))
+        feed.answer(7 to 1)
+        runCurrent()
+        assertEquals(mapOf(7 to 1), map.busStopMinutes.value.of("a"))
+        assertEquals(1, busStopEtas.size)
+
+        // tapped again later, the bus starts with no minutes
+        map.close()
+        runCurrent()
+        assertEquals(null, map.busStopMinutes.value)
+    }
+
+    @Test
     fun `an open station keeps only its buses and closing brings every bus back`() = runTest {
         val (map, answerArrivals) = liveMap()
         map.openStation(station, StopViewOrigin.Search)

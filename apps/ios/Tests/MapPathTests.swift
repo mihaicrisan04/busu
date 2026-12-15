@@ -124,6 +124,34 @@ struct MapPathTests {
         await second.value
     }
 
+    @Test func aStationOverTheBussLineKeepsTheLineSheetsMinutesLiveUntilTheLineCloses() async {
+        let map = MapViewModel()
+        let feeds = Feeds()
+        map.selectVehicle(bus("a", line: 25))
+        let follow = Task { await map.followTappedBus(feeds.source) }
+        await until { feeds.all.count == 1 }
+        feeds.all[0].yield([BusStopEta(stopId: 7, etaMinutes: 2)])
+        await until { map.routeStopMinutes == [7: 2] }
+
+        // the same bus is followed, so the screen's task doesn't restart
+        map.pushStation(station, from: .line)
+        #expect(map.followedVehicleId == "a")
+
+        // the map's labels go with the line, the covered sheet keeps its numbers
+        #expect(map.routeStopMinutes.isEmpty)
+        #expect(map.stopMinutes(of: "a") == [7: 2])
+        feeds.all[0].yield([BusStopEta(stopId: 7, etaMinutes: 1)])
+        await until { map.stopMinutes(of: "a") == [7: 1] }
+
+        // tapped again later, the bus starts with no minutes
+        follow.cancel()
+        await follow.value
+        map.close()
+        #expect(map.followedVehicleId == nil)
+        await map.followTappedBus(feeds.source)
+        #expect(map.stopMinutes(of: "a").isEmpty)
+    }
+
     // MARK: - Moving through the stack
 
     @Test func aBusInAStationPushesItsLineAndBackReturnsToTheStation() {

@@ -42,8 +42,6 @@ struct StopsSection: View, Equatable {
                 onSelectRoute: onSelectRoute,
                 onSelectStop: onSelectStop
             )
-            // another bus of the line starts from its own position and fold
-            .id(content.vehicle?.id)
         } else if content.isLoading {
             skeleton
         }
