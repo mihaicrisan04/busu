@@ -97,3 +97,5 @@ extension [PlainStopWithTime] {
         return best
     }
 }
+
+typealias RouteGeometry = [String: [CLLocationCoordinate2D]]

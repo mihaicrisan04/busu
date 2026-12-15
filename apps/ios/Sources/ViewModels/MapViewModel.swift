@@ -642,7 +642,9 @@ final class MapViewModel {
         let tripId = selection.tripId
 
         MapProbe.mark("Load route")
-        let includePoints = await !repository.areShapesCached(routeId: selection.routeId)
+        let cached = await repository.cachedShapes(routeId: selection.routeId)
+        guard isCurrent(selection) else { return }
+        let includePoints = cached.isEmpty
 
         MapProbe.mark(includePoints ? "Shape cache miss" : "Shape cache hit")
         guard let bundle = await repository.fetchRouteBundle(
@@ -662,13 +664,11 @@ final class MapViewModel {
         }
         details.stops = details.direction.flatMap { details.directionStops[$0] } ?? []
 
-        let shapes = await resolveShapes(from: bundle)
-        guard isCurrent(selection) else { return }
+        let shapes = resolveShapes(from: bundle, cached: cached)
         MapProbe.mark("Shapes resolved")
         details.shapes = shapes
 
-        // Cache probe guessed wrong shapeIds: points were skipped but aren't in
-        // the cache. Refetch once with points and re-resolve.
+        // The server may have changed shape IDs since the last full bundle.
         if !includePoints, shapes.contains(where: { $0.coordinates.isEmpty }) {
             await loadShapePoints(for: selection)
             guard isCurrent(selection) else { return }
@@ -700,8 +700,7 @@ final class MapViewModel {
             return
         }
         details.bundle = refetched
-        let shapes = await resolveShapes(from: refetched)
-        guard isCurrent(selection) else { return }
+        let shapes = resolveShapes(from: refetched, cached: [:])
         details.shapes = shapes
         details.shapesFailed = false
     }
@@ -741,20 +740,18 @@ final class MapViewModel {
     }
 
     /// Resolves each direction's coordinates from the bundle payload (caching it)
-    /// or, when points were skipped, from the SwiftData cache. The direction the
+    /// or, when points were skipped, from the route cache. The direction the
     /// screen shows is the active one.
-    private func resolveShapes(from bundle: RouteBundle) async -> [RouteShape] {
+    private func resolveShapes(from bundle: RouteBundle, cached: RouteGeometry) -> [RouteShape] {
         guard let repository else { return [] }
-
-        var shapes: [RouteShape] = []
-        for shape in bundle.shapes {
-            await shapes.append(RouteShape(
-                coordinates: repository.coordinates(of: shape),
+        let geometry = repository.resolveAndCacheGeometry(for: bundle, cached: cached)
+        return bundle.shapes.map { shape in
+            RouteShape(
+                coordinates: geometry[shape.shapeId] ?? [],
                 isActive: shape.directionId == details.direction,
                 directionId: shape.directionId
-            ))
+            )
         }
-        return shapes
     }
 
     // MARK: - Region

@@ -24,13 +24,18 @@ struct StationRoute: Equatable {
 final class StationRouteShapes {
     private struct Line {
         var shapeIdByTrip: [String: String]
-        var coordinates: [String: [CLLocationCoordinate2D]]
+        var coordinates: RouteGeometry
+
+        var isComplete: Bool {
+            shapeIdByTrip.values.allSatisfy { coordinates[$0] != nil }
+        }
     }
 
     private var lines: [Int: Line] = [:]
 
     func routes(for keys: Set<StationRouteKey>, from repository: TransitDataRepository) async -> [StationRoute] {
-        await load(Set(keys.map(\.routeId)).subtracting(lines.keys), from: repository)
+        let missing = Set(keys.map(\.routeId)).filter { lines[$0]?.isComplete != true }
+        await load(missing, from: repository)
         var routes: [String: StationRoute] = [:]
         for key in keys {
             guard let line = lines[key.routeId],
@@ -43,25 +48,31 @@ final class StationRouteShapes {
     }
 
     private func load(_ routeIds: Set<Int>, from repository: TransitDataRepository) async {
-        let bundles = await withTaskGroup(of: RouteBundle?.self) { group in
+        await withTaskGroup(of: (Int, Line)?.self) { group in
             for routeId in routeIds {
                 group.addTask {
-                    let cached = await repository.areShapesCached(routeId: routeId)
-                    return await repository.fetchRouteBundle(routeId: routeId, tripId: nil, includeShapes: !cached)
+                    let cached = await repository.cachedShapes(routeId: routeId)
+                    guard var bundle = await repository.fetchRouteBundle(
+                        routeId: routeId, tripId: nil, includeShapes: cached.isEmpty
+                    ) else { return nil }
+                    if !cached.isEmpty, bundle.shapes.contains(where: { cached[$0.shapeId] == nil }) {
+                        guard let refreshed = await repository.fetchRouteBundle(
+                            routeId: routeId, tripId: nil, includeShapes: true
+                        ) else { return nil }
+                        bundle = refreshed
+                    }
+                    let geometry = await repository.resolveAndCacheGeometry(for: bundle, cached: cached)
+                    guard !geometry.isEmpty else { return nil }
+                    let trips = bundle.trips.map { ($0.tripId, $0.shapeId) }
+                    return (routeId, Line(
+                        shapeIdByTrip: Dictionary(trips, uniquingKeysWith: { first, _ in first }),
+                        coordinates: geometry
+                    ))
                 }
             }
-            return await group.reduce(into: []) { $0.append($1) }
-        }
-        for case let bundle? in bundles {
-            var coordinates: [String: [CLLocationCoordinate2D]] = [:]
-            for shape in bundle.shapes {
-                coordinates[shape.shapeId] = await repository.coordinates(of: shape)
+            for await case let (routeId, line)? in group {
+                lines[routeId] = line
             }
-            let shapeIdByTrip = bundle.trips.map { ($0.tripId, $0.shapeId) }
-            lines[bundle.route.routeId] = Line(
-                shapeIdByTrip: Dictionary(shapeIdByTrip, uniquingKeysWith: { first, _ in first }),
-                coordinates: coordinates
-            )
         }
     }
 }

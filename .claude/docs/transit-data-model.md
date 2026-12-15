@@ -91,7 +91,7 @@ the **business keys** used for joins — not the Convex `_id`.
   ~2 per route.
 - **shapes** — polyline points. `shapeId`, `shapePtLat/Lon`, `shapePtSequence`,
   `shapeDistTraveled?`. Index: `by_shape_sequence`. ~110k rows /
-  ~4.4 MB total — the heavy table; the iOS app caches per-shape in SwiftData.
+  ~4.4 MB total — the heavy table; iOS caches each route’s shapes together in Caches.
 - **stops** — stations. `stopId` PK, `stopName`, `stopLat/Lon`, `stopDesc?`,
   `locationType?` (0–4), `stopCode?`. Index: `by_stop_id`.
   ~913 rows.
@@ -128,8 +128,8 @@ the **business keys** used for joins — not the Convex `_id`.
   is a **GTFS number** (0/1/2). Don't compare either to `"1"`.
 - **Cluj id conventions** (this agency only — don't assume across operators):
   `tripId` is `"{routeId}_{directionId}"` (e.g. `82_0`, `82_1`), and `shapeId`
-  equals `tripId`. The iOS shape cache uses this as a probe to skip the heavy
-  shape payload; always confirm against the bundle's `activeTrip.shapeId`.
+  usually equals `tripId`. iOS caches the bundle’s actual shape IDs for 30 days
+  and requests points again if a later bundle names a missing shape.
 - **`trip_id` is optional in Tranzy** — many vehicles have no `tripId`. Fall back
   to `directionId == 0` when resolving a route's "active" trip.
 - **Tranzy's payloads drift**: new fields appear (`agency_fare_url`) and IDs

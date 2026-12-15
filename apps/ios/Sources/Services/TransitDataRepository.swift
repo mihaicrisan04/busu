@@ -68,6 +68,7 @@ final class TransitDataRepository {
     private let networkPath: AnyPublisher<Bool?, Never>
     private let capture: (Error, String) -> Void
     private let syncManager: SyncManager
+    private let shapeCache: ShapeCache
     @ObservationIgnored private var subscriptionTask: Task<Void, Never>?
     @ObservationIgnored private var connectionWatch: AnyCancellable?
     @ObservationIgnored private var offlineTimer: Task<Void, Never>?
@@ -89,6 +90,8 @@ final class TransitDataRepository {
         networkGrace: Duration = .seconds(2),
         capture: @escaping (Error, String) -> Void = Telemetry.report
     ) {
+        let inMemory = container.configurations.allSatisfy(\.isStoredInMemoryOnly)
+        shapeCache = ShapeCache(directory: inMemory ? nil : URL.cachesDirectory.appending(path: "route-geometry-v1"))
         self.reader = reader
         self.socketState = socketState
         self.networkPath = networkPath
@@ -335,7 +338,7 @@ final class TransitDataRepository {
         }
     }
 
-    // MARK: - Schedule (Cached, Like Shapes)
+    // MARK: - Schedule Cache
 
     /// The line's last fetched timetable, to show while the current one loads
     /// and when it can't.
@@ -430,18 +433,35 @@ final class TransitDataRepository {
 
     // MARK: - Shape Cache
 
-    /// Both of a line's polylines are cached and fresh (30-day TTL), going by
-    /// the "{routeId}_{direction}" shapeId convention: a probe to skip the
-    /// bundle's heavy points payload. The bundle's real shapeIds confirm it.
-    func areShapesCached(routeId: Int) async -> Bool {
-        await syncManager.areShapesFresh(["\(routeId)_0", "\(routeId)_1"])
+    @ObservationIgnored private var shapeWrites: [Int: Task<Void, Never>] = [:]
+
+    func cachedShapes(routeId: Int) async -> RouteGeometry {
+        await shapeWrites[routeId]?.value
+        return await shapeCache.read(routeId: routeId)
     }
 
-    /// A bundle polyline's coordinates: its points, cached on the way, or the
-    /// cached ones when the bundle skipped them.
-    func coordinates(of shape: TripShape) async -> [CLLocationCoordinate2D] {
-        shape.points.isEmpty
-            ? await syncManager.getCachedShape(shape.shapeId)
-            : await syncManager.cacheShape(shape.shapeId, points: shape.points)
+    /// The map can use the points as soon as they're ordered. Save complete
+    /// bundles in arrival order so an older write can't overwrite a newer one.
+    func resolveAndCacheGeometry(for bundle: RouteBundle, cached: RouteGeometry) -> RouteGeometry {
+        var geometry: RouteGeometry = [:]
+        for shape in bundle.shapes where geometry[shape.shapeId] == nil {
+            if shape.points.isEmpty {
+                geometry[shape.shapeId] = cached[shape.shapeId]
+            } else {
+                geometry[shape.shapeId] = shape.points
+                    .sorted { $0.shapePtSequence < $1.shapePtSequence }
+                    .map(\.coordinate)
+            }
+        }
+        guard !geometry.isEmpty, bundle.shapes.allSatisfy({ !$0.points.isEmpty }),
+              Set(bundle.trips.map(\.shapeId)) == Set(geometry.keys) else { return geometry }
+
+        let routeId = bundle.route.routeId
+        let previous = shapeWrites[routeId]
+        shapeWrites[routeId] = Task(priority: .utility) { [shapeCache, geometry] in
+            await previous?.value
+            await shapeCache.write(routeId: routeId, geometry: geometry)
+        }
+        return geometry
     }
 }

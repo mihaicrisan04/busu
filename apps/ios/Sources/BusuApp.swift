@@ -13,6 +13,17 @@ struct BusuApp: App {
     @AppStorage(AppAppearance.key) private var appearance: AppAppearance = .system
     @AppStorage(OnboardingView.completedKey) private var onboarded = false
 
+    /// Keep the original shape tables so older builds can reopen this store.
+    static var storeSchema: Schema {
+        Schema([
+            LocalRoute.self,
+            LocalShape.self,
+            ShapeCacheMetadata.self,
+            LocalSchedule.self,
+            FavoriteRoute.self
+        ])
+    }
+
     init() {
         Telemetry.start()
         AppTips.start()
@@ -26,13 +37,7 @@ struct BusuApp: App {
             _ = DebugOverrides.shared // a pinned brand tone applies before the first frame
         #endif
 
-        let schema = Schema([
-            LocalRoute.self,
-            LocalShape.self,
-            ShapeCacheMetadata.self,
-            LocalSchedule.self,
-            FavoriteRoute.self
-        ])
+        let schema = Self.storeSchema
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
         let container: ModelContainer

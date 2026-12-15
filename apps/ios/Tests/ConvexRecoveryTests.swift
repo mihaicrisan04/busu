@@ -91,10 +91,11 @@ private func pointJSON(_ shapeId: String) -> String {
     #"{"_id":"p_\#(shapeId)","shapeId":"\#(shapeId)","shapePtLat":46.77,"shapePtLon":23.59,"shapePtSequence":1,"shapeDistTraveled":null}"#
 }
 
-/// A bundle whose shape ids miss the cache probe's "{routeId}_{direction}" guess.
+/// A bundle whose shape ID changed since the previous download.
 private func renamedShapeBundleJSON(points: Bool) -> String {
     let shape = #"{"tripId":"1_0","directionId":0,"shapeId":"1_0b","points":[\#(points ? pointJSON("1_0b") : "")]}"#
-    return #"{"route":\#(routeJSON),"trips":[\#(tripJSON)],"activeTrip":\#(tripJSON),"shapes":[\#(shape)],"stops":[\#(stopJSON)]}"#
+    let trip = tripJSON.replacingOccurrences(of: #""shapeId":"1_0""#, with: #""shapeId":"1_0b""#)
+    return #"{"route":\#(routeJSON),"trips":[\#(trip)],"activeTrip":\#(trip),"shapes":[\#(shape)],"stops":[\#(stopJSON)]}"#
 }
 
 private func scheduleJSON(firstDeparture: String) -> String {
@@ -509,11 +510,71 @@ struct ConvexRecoveryTests {
         #expect(await repository.cachedRouteSchedule(routeShortName: "1").isEmpty)
     }
 
+    @Test func aSingleDirectionWithANonstandardIDSurvivesAReopen() async throws {
+        let json = renamedShapeBundleJSON(points: true)
+        let bundle = try JSONDecoder().decode(RouteBundle.self, from: Data(json.utf8))
+        let first = repository.resolveAndCacheGeometry(for: bundle, cached: [:])
+        #expect(first["1_0b"]?.count == 1)
+        let cached = await repository.cachedShapes(routeId: 1)
+        #expect(cached.keys.sorted() == ["1_0b"])
+        reads.immediate["actions:getRouteBundle"] = .success(renamedShapeBundleJSON(points: false))
+        let key = StationRouteKey(routeId: 1, tripId: "1_0", routeType: 3)
+        let routes = await StationRouteShapes().routes(for: [key], from: repository)
+        #expect(routes.first?.coordinates.first?.latitude == 46.77)
+        #expect(reads.count("actions:getRouteBundle") == 1)
+    }
+
+    @Test func queuedWritesKeepTheLatestPolylineInSequenceOrder() async throws {
+        let json = renamedShapeBundleJSON(points: true)
+        let first = try JSONDecoder().decode(RouteBundle.self, from: Data(json.utf8))
+        let point = pointJSON("1_0b")
+        let later = point.replacingOccurrences(of: "46.77", with: "46.78")
+            .replacingOccurrences(of: #""shapePtSequence":1"#, with: #""shapePtSequence":2"#)
+        let updated = json.replacingOccurrences(of: point, with: "\(later),\(point)")
+        let second = try JSONDecoder().decode(RouteBundle.self, from: Data(updated.utf8))
+        _ = repository.resolveAndCacheGeometry(for: first, cached: [:])
+        let ready = repository.resolveAndCacheGeometry(for: second, cached: [:])
+        #expect(ready["1_0b"]?.map(\.latitude) == [46.77, 46.78])
+        let cached = await repository.cachedShapes(routeId: 1)
+        #expect(cached["1_0b"]?.map(\.latitude) == [46.77, 46.78])
+    }
+
+    @Test func stationRefreshesChangedIDs() async throws {
+        let json = renamedShapeBundleJSON(points: true)
+        let old = json.replacingOccurrences(of: "1_0b", with: "old")
+        let bundle = try JSONDecoder().decode(RouteBundle.self, from: Data(old.utf8))
+        _ = repository.resolveAndCacheGeometry(for: bundle, cached: [:])
+        let key = StationRouteKey(routeId: 1, tripId: "1_0", routeType: 3)
+        let request = Task { await StationRouteShapes().routes(for: [key], from: repository) }
+        await reads.answer("actions:getRouteBundle", with: .success(renamedShapeBundleJSON(points: false)))
+        await reads.answer("actions:getRouteBundle", with: .success(json))
+        let lines = await request.value
+        #expect(lines.map(\.shapeId) == ["1_0b"])
+        #expect(await repository.cachedShapes(routeId: 1).keys.sorted() == ["1_0b"])
+    }
+
+    @Test func stationDrawsAvailableDirectionsAndRetriesIncompleteGeometry() async {
+        let outbound = #"{"tripId":"1_0","directionId":0,"shapeId":"1_0","points":[\#(pointJSON("1_0"))]}"#
+        let inbound = #"{"tripId":"1_1","directionId":1,"shapeId":"1_1","points":[]}"#
+        let shapes = #""shapes":[\#(outbound),\#(inbound)]"#
+        let partial = twoWayBundleJSON.replacingOccurrences(of: #""shapes":[]"#, with: shapes)
+        reads.immediate["actions:getRouteBundle"] = .success(partial)
+        let lines = StationRouteShapes()
+        let keys = Set(["1_0", "1_1"].map { StationRouteKey(routeId: 1, tripId: $0, routeType: 3) })
+        let first = await lines.routes(for: keys, from: repository)
+        #expect(first.map(\.shapeId) == ["1_0"])
+        #expect(await repository.cachedShapes(routeId: 1).isEmpty)
+        let full = partial.replacingOccurrences(of: #""points":[]"#, with: #""points":[\#(pointJSON("1_1"))]"#)
+        reads.immediate["actions:getRouteBundle"] = .success(full)
+        let second = await lines.routes(for: keys, from: repository)
+        #expect(second.map(\.shapeId) == ["1_0", "1_1"])
+        #expect(await repository.cachedShapes(routeId: 1).count == 2)
+    }
+
     @Test func mapRecoveryRefetchesShapePointsThatFailed() async throws {
-        for (direction, shapeId) in ["1_0", "1_1"].enumerated() {
-            let shape = #"{"tripId":"\#(shapeId)","directionId":\#(direction),"shapeId":"\#(shapeId)","points":[\#(pointJSON(shapeId))]}"#
-            _ = try await repository.coordinates(of: JSONDecoder().decode(TripShape.self, from: Data(shape.utf8)))
-        }
+        let original = renamedShapeBundleJSON(points: true).replacingOccurrences(of: "1_0b", with: "1_0")
+        let bundle = try JSONDecoder().decode(RouteBundle.self, from: Data(original.utf8))
+        _ = repository.resolveAndCacheGeometry(for: bundle, cached: [:])
         let map = MapViewModel(retryDelays: [])
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
