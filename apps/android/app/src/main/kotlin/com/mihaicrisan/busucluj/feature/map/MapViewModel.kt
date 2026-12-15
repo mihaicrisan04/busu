@@ -71,6 +71,12 @@ data class RouteSelection(
     val direction: Int? = null,
 )
 
+/** A bus's minutes to each stop still ahead of it, by stop id. */
+data class BusStopMinutes(val vehicleId: String, val minutes: Map<Int, Int>)
+
+/** The minutes when they are [vehicleId]'s; none for another bus or no bus. */
+fun BusStopMinutes?.of(vehicleId: String?): Map<Int, Int> = this?.takeIf { it.vehicleId == vehicleId }?.minutes.orEmpty()
+
 fun RouteSelection(vehicle: Vehicle) = RouteSelection(
     routeId = vehicle.routeId,
     shortName = vehicle.routeShortName,
@@ -287,16 +293,27 @@ class MapViewModel(
 
     val stations: StateFlow<List<PlainStop>> = repository.allStops
 
+    private val tappedVehicleId = _state.map { it.selection?.tappedVehicleId }.distinctUntilChanged()
+
+    /** The bus of the topmost line opened by one: still followed while a station covers its line. */
+    private val followedVehicleId = _state.map { state -> state.path.asReversed().firstNotNullOfOrNull { it.line?.tappedVehicleId } }
+        .distinctUntilChanged()
+
     /**
-     * Minutes until the tapped bus reaches each stop still ahead of it, by stop id: the backend's estimate, the one
-     * the station sheet a label opens shows. Ready before any stop's label opens, so it opens at its full width.
+     * The followed bus's minutes to each stop still ahead of it: the backend's estimate, the one the station sheet a
+     * label opens shows. Live while a station covers the bus's line, so the line sheet under it holds its numbers;
+     * none until a bus's own arrive.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val routeStopMinutes: StateFlow<Map<Int, Int>> = _state.map { it.selection?.tappedVehicleId }
-        .distinctUntilChanged()
+    val busStopMinutes: StateFlow<BusStopMinutes?> = followedVehicleId
         .flatMapLatest { vehicleId ->
-            vehicleId?.let { repository.busStopMinutes(it).onStart { emit(emptyMap()) } } ?: flowOf(emptyMap())
+            vehicleId?.let { repository.busStopMinutes(it).map { minutes -> BusStopMinutes(vehicleId, minutes) }.onStart<BusStopMinutes?> { emit(null) } }
+                ?: flowOf(null)
         }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), null)
+
+    /** [busStopMinutes] for the bus of the line on top, by stop id. Ready before any stop's label opens, so it opens at its full width. */
+    val routeStopMinutes: StateFlow<Map<Int, Int>> = combine(tappedVehicleId, busStopMinutes) { vehicleId, minutes -> minutes.of(vehicleId) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), emptyMap())
 
     init {

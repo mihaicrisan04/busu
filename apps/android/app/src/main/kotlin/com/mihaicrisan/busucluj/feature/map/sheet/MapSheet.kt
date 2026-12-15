@@ -37,6 +37,7 @@ import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.feature.map.MapDestination
 import com.mihaicrisan.busucluj.feature.map.MapViewModel
 import com.mihaicrisan.busucluj.feature.map.RouteSelection
+import com.mihaicrisan.busucluj.feature.map.of
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -194,14 +195,14 @@ private fun LineScreen(
     val vehicle by rememberTappedVehicle(graph.repository.vehicles, line.tappedVehicleId)
     val details = uiState.details(line)
     // the tapped bus's ETAs, the ones the map's stop labels show
-    val stopMinutes by viewModel.routeStopMinutes.collectAsStateWithLifecycle()
+    val busStopMinutes by viewModel.busStopMinutes.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     RouteSheet(
         selection = RouteSheetSelection(line.routeId, line.shortName, line.routeType),
         bundle = details.bundle,
         route = graph.repository.route(line.routeId),
         vehicle = vehicle,
-        stopMinutes = stopMinutes,
+        stopMinutes = busStopMinutes.of(line.tappedVehicleId),
         directionStops = details.directionStops,
         stopRoutes = details.stopRoutes,
         schedule = details.schedule,

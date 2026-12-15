@@ -285,7 +285,7 @@ private struct LiveMap: View {
             repository.freezeMapFleet(!live)
         }
         #endif
-        .task(id: MapProbe.options.live ? mapVM.selection?.tappedVehicleId : nil) {
+        .task(id: MapProbe.options.live ? mapVM.followedVehicleId : nil) {
             await mapVM.followTappedBus(busStopEtasSource)
         }
     }

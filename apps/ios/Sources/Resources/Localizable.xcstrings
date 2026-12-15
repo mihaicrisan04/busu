@@ -365,6 +365,26 @@
         }
       }
     },
+    "Collapsed" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restrâns"
+          }
+        }
+      }
+    },
+    "Expanded" : {
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extins"
+          }
+        }
+      }
+    },
     "Record line and station taps, switch parts off, export JSON." : {
       "shouldTranslate" : false
     },

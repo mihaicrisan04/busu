@@ -20,14 +20,18 @@ struct StopsTimeline: View {
     /// The stops showing every connecting line, by stop id. Kept here: a
     /// row is only built while it's near the screen.
     @State private var expanded: Set<String> = []
-    @State private var showsPassedStops = false
-    /// Where the bus was at the last redraw, for `busProgress` to continue from.
-    @State private var settled: BusProgress?
+    /// The bus whose passed stops are unfolded.
+    @State private var unfoldedBusId: String?
+    /// Where which bus was at the last redraw, for `busProgress` to continue
+    /// from. Kept when the bus drops out of the feed for a moment.
+    @State private var settled: SettledBus?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let _: Void = RenderProbe.hit("StopsTimeline")
-        let progress = vehicle.flatMap { stops.busProgress(at: $0.coordinate, previous: settled) }
+        let previous = settled.flatMap { $0.busId == vehicle?.id ? $0.progress : nil }
+        let progress = vehicle.flatMap { stops.busProgress(at: $0.coordinate, previous: previous) }
+        let placed = vehicle.flatMap { bus in progress.map { SettledBus(busId: bus.id, progress: $0) } }
         let base = progress.flatMap { serviceMinute(stops[$0.leg].arrivalTime) }
         // lazy: a line opens with its stops below the fold, and laying out
         // every row and its chips up front dropped frames as the sheet rose
@@ -42,8 +46,8 @@ struct StopsTimeline: View {
                     stopRow(index: index, state: state, rail: rail, liveBase: base)
                         .transition(.identity)
                 case let .passed(passed):
-                    PassedStops(stops: passed, isOpen: showsPassedStops, toggle: toggleFold) { index in
-                        passedRow(index: index, firstFolded: passed.lowerBound + 1, busMoved: progress != settled)
+                    PassedStops(stops: passed, isOpen: unfoldedBusId == vehicle?.id, toggle: toggleFold) { index in
+                        passedRow(index: index, firstFolded: passed.lowerBound + 1, busMoved: progress != previous)
                     }
                     .transition(.identity)
                 case let .bus(atStop):
@@ -54,10 +58,15 @@ struct StopsTimeline: View {
                 }
             }
         }
-        .animation(busAnimation, value: progress)
+        // another bus of the line shows where it is in one step
+        .animation(previous == nil ? nil : busAnimation, value: progress)
         // on the rows' own animation, so a rolling ETA moves with its row
         .animation(busAnimation, value: stopMinutes)
-        .onChange(of: progress, initial: true) { settled = progress }
+        .onChange(of: placed, initial: true) {
+            if let placed {
+                settled = placed
+            }
+        }
     }
 
     private var header: some View {
@@ -78,7 +87,7 @@ struct StopsTimeline: View {
 
     private func toggleFold() {
         withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.25)) {
-            showsPassedStops.toggle()
+            unfoldedBusId = unfoldedBusId == vehicle?.id ? nil : vehicle?.id
         }
     }
 
@@ -296,6 +305,12 @@ struct TimelineRail: View {
     }
 }
 
+/// A bus and where it was along the stops.
+private struct SettledBus: Equatable {
+    let busId: String
+    let progress: BusProgress
+}
+
 /// A passed stop unfolding from the pill: it starts `distance` above its
 /// place, around the pill, blurred and clear, and settles into its row.
 private struct FoldReveal: Transition {
@@ -406,6 +421,7 @@ private struct PassedStops<Row: View>: View {
             .background(Color(.tertiarySystemFill), in: .capsule)
         }
         .buttonStyle(.plain)
+        .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
         .padding(.leading, StopTimelineRow.dotSize + DS.Space.card - 2)
         .frame(maxWidth: .infinity, minHeight: 38, alignment: .topLeading)
     }

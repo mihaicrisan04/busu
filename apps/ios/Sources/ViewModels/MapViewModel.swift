@@ -208,16 +208,36 @@ final class MapViewModel {
         selection == nil ? [] : details.stops
     }
 
-    /// Minutes until the tapped bus reaches each stop still ahead of it, ready
-    /// before any stop's label opens so it comes up at its full width.
-    private(set) var routeStopMinutes: [Int: Int] = [:]
+    /// The bus of the topmost line opened by one: still followed while a
+    /// station covers its line.
+    var followedVehicleId: String? {
+        path.last { $0.line?.tappedVehicleId != nil }?.line?.tappedVehicleId
+    }
 
-    /// Keep `routeStopMinutes` on the tapped bus's live estimates: the
+    /// The followed bus's minutes to each stop still ahead of it. Live while
+    /// a station covers the bus's line, so the line sheet under it holds its
+    /// numbers.
+    private var busStopMinutes: (vehicleId: String, minutes: [Int: Int])?
+
+    /// Minutes until the bus of the line on top reaches each stop still ahead
+    /// of it, ready before any stop's label opens so it comes up at its full
+    /// width.
+    var routeStopMinutes: [Int: Int] {
+        stopMinutes(of: selection?.tappedVehicleId)
+    }
+
+    /// `vehicleId`'s minutes to each stop still ahead of it, by stop id; none
+    /// for a bus that isn't the followed one.
+    func stopMinutes(of vehicleId: String?) -> [Int: Int] {
+        busStopMinutes.flatMap { $0.vehicleId == vehicleId ? $0.minutes : nil } ?? [:]
+    }
+
+    /// Keep `busStopMinutes` on the followed bus's live estimates: the
     /// backend's, the ones the station sheet a label opens shows. Like that
     /// sheet, a dropped feed keeps its last answer until it's back.
     func followTappedBus(_ source: BusStopEtasSource) async {
-        routeStopMinutes = [:]
-        guard let vehicleId = selection?.tappedVehicleId else { return }
+        busStopMinutes = nil
+        guard let vehicleId = followedVehicleId else { return }
         guard MapProbe.options.live else { return }
         var resubscribe = Resubscribe()
         while !Task.isCancelled {
@@ -226,7 +246,8 @@ final class MapViewModel {
                     // an answer already on its way for the bus before
                     guard !Task.isCancelled else { return }
                     resubscribe.received()
-                    routeStopMinutes = Dictionary(etas.map { ($0.stopId, $0.etaMinutes) }, uniquingKeysWith: min)
+                    let minutes = Dictionary(etas.map { ($0.stopId, $0.etaMinutes) }, uniquingKeysWith: min)
+                    busStopMinutes = (vehicleId, minutes)
                 }
             } catch {
                 if resubscribe.failed() {

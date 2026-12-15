@@ -72,7 +72,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -134,9 +137,12 @@ internal class PassedFold {
 /** Where the bus last was, for [busProgress] to continue from: a plain field, written as each position is placed. */
 private class SettledProgress(var progress: BusProgress? = null)
 
+/** The bus last on the timeline: a plain field, written as each bus is placed. */
+private class LastBus(var id: String? = null)
+
 /**
  * The bus [id] labelled [label] at [coordinate] along [stops], continuing from where it was at the last position; null
- * without one. Another bus starts from its own position and fold.
+ * without one. Another bus starts from its own position and fold; the same bus back after a gap in the feed keeps both.
  */
 @Composable
 internal fun rememberTimelineBus(
@@ -146,10 +152,13 @@ internal fun rememberTimelineBus(
     coordinate: Coordinate?,
     stopMinutes: Map<Int, Int>,
 ): TimelineBus? {
-    val settled = remember(stops, id) { SettledProgress() }
-    val fold = remember(stops, id) { PassedFold() }
-    val progress = remember(stops, id, coordinate) {
-        coordinate?.let { stops.busProgress(it, previous = settled.progress) }.also { settled.progress = it }
+    val lastBus = remember(stops) { LastBus() }
+    if (id != null) lastBus.id = id
+    val busId = lastBus.id
+    val settled = remember(stops, busId) { SettledProgress() }
+    val fold = remember(stops, busId) { PassedFold() }
+    val progress = remember(stops, busId, coordinate) {
+        coordinate?.let { stops.busProgress(it, previous = settled.progress).also { settled.progress = it } }
     }
     if (label == null || progress == null) return null
     return TimelineBus(label, progress, stopMinutes, fold)
@@ -537,6 +546,10 @@ private fun PassedPill(count: Int, isOpen: Boolean, onClick: () -> Unit) {
             modifier = Modifier
                 .clip(CircleShape)
                 .clickable(onClick = onClick)
+                .semantics {
+                    val toggle = { onClick(); true }
+                    if (isOpen) collapse(action = toggle) else expand(action = toggle)
+                }
                 .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
                 .padding(horizontal = DS.Space.m, vertical = DS.Space.xs),
             horizontalArrangement = Arrangement.spacedBy(DS.Space.xs),
