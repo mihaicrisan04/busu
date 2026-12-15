@@ -108,7 +108,7 @@ internal fun Modifier.dotChip(shape: Shape, fill: Color): Modifier =
     background(fill, shape).border(1.dp, DotStyle.litRim, shape)
 
 /** Blend toward black — the dimmed outer ring of a selected minimal dot. */
-private fun Color.darkened(amount: Float) =
+internal fun Color.darkened(amount: Float) =
     copy(red = red * (1 - amount), green = green * (1 - amount), blue = blue * (1 - amount))
 
 private const val SELECTED_SCALE = 1.1f
@@ -261,14 +261,22 @@ private fun MinimalChip(
         animationSpec = tween(DS.Motion.QuickMillis),
         label = "minimalChipInner",
     )
+    BusDot(shortName, ring = outer, core = inner, content = contentColor)
+}
+
+/** The minimal bus marker's look: [shortName] on a [core] circle inside a [ring]. The route sheet's rail carries the selected one. */
+@Composable
+internal fun BusDot(shortName: String, ring: Color, core: Color, content: Color, modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier.requiredSize(36.dp).dotChip(CircleShape, outer),
+        modifier = modifier.requiredSize(BusDotSize).dotChip(CircleShape, ring),
         contentAlignment = Alignment.Center,
     ) {
-        Box(modifier = Modifier.requiredSize(30.dp).background(inner, CircleShape))
-        MarkerLabel(shortName, contentColor, 13.sp)
+        Box(modifier = Modifier.requiredSize(BusDotSize - 6.dp).background(core, CircleShape))
+        MarkerLabel(shortName, content, 13.sp)
     }
 }
+
+internal val BusDotSize = 36.dp
 
 /** Rounded rect with a mode glyph beside the number. */
 @Composable

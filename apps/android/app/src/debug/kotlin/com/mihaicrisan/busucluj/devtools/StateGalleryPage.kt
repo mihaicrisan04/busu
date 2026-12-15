@@ -100,6 +100,13 @@ import com.mihaicrisan.busucluj.design.BusStrip
 import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.data.LocalLiveStatus
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.mutableDoubleStateOf
+import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
+import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
+import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.feature.map.sheet.rememberTimelineBus
+import com.mihaicrisan.busucluj.feature.map.sheet.stopsTimelineSection
 
 private const val SAMPLE_DEPARTURE = "05:12"
 private val SampleMaintenance = AppStatus.Message(
@@ -239,6 +246,13 @@ private fun LazyListScope.galleryItems() {
     labeled("stopsSkeletonSection · line sheet") { MiniList(inset = true, spacing = 0.dp) { stopsSkeletonSection() } }
     labeled("lineCardsSkeleton · Search") { MiniList(inset = true) { lineCardsSkeleton(count = 3) } }
 
+    group("Stops timeline")
+    labeled("stopsTimelineSection · plain route") { SampleStopsTimeline(bus = null) }
+    labeled("stopsTimelineSection · bus between stops, 3 passed folded") { SampleStopsTimeline(bus = 3.5) }
+    labeled("stopsTimelineSection · bus at a stop") { SampleStopsTimeline(bus = 4.0) }
+    labeled("stopsTimelineSection · one stop passed") { SampleStopsTimeline(bus = 1.5) }
+    labeled("stopsTimelineSection · moving bus") { MovingBusTimeline() }
+
     group("Timetable")
     labeled("timetableSection · loading, two directions") { SampleTimetable(emptyList(), isLoading = true) }
     labeled("DepartureWheelSkeleton · one direction (live bus)") {
@@ -357,6 +371,67 @@ private val SampleStripReordered = listOf(
     sampleStripLine("101", 0, minutes(7)),
     sampleStripLine("43P", 3, StationTimes.Time.Scheduled(clock(22), exact = true)),
 )
+
+private val SampleStopNames = listOf(
+    "Bucium", "Ion Meșter", "Lunii", "Observatorului", "Piața Cipariu", "Piața Avram Iancu", "Piața Mihai Viteazu",
+)
+
+/** A sample line's stops on a straight north-bound street, a stop every ~445 m. */
+private val SampleStops = SampleStopNames.mapIndexed { index, name ->
+    PlainStopWithTime(
+        id = "sample-$index",
+        stopId = index,
+        stopName = name,
+        stopLat = 46.75 + index * 0.004,
+        stopLon = 23.6,
+        arrivalTime = "22:%02d".format(10 + index * 2),
+        sequence = index,
+    )
+}
+
+private val SampleStopRoutes = mapOf(4 to listOf(ConnectingRoute(35, "35", 3), ConnectingRoute(101, "101", 3)))
+
+/** The sample line's timeline, with a bus [bus] stops along it (3.5: halfway from the fourth stop to the fifth). */
+@Composable
+private fun SampleStopsTimeline(bus: Double?) {
+    val color = Busu.colors.forLine(transitMode(SampleRoute.routeType), SampleRoute.shortName)
+    val timelineBus = rememberTimelineBus(
+        stops = SampleStops,
+        id = "sample",
+        label = SampleRoute.shortName,
+        coordinate = bus?.let { Coordinate(46.75 + it * 0.004, 23.6) },
+        stopMinutes = emptyMap(),
+    )
+    MiniList(inset = true, spacing = 0.dp) {
+        stopsTimelineSection(
+            stops = SampleStops,
+            color = color,
+            routeId = SampleRoute.routeId,
+            bus = timelineBus,
+            stopRoutes = SampleStopRoutes,
+            onSelectConnectingRoute = {},
+            onSelectStop = {},
+        )
+    }
+}
+
+/** [SampleStopsTimeline] with buttons that move its bus a quarter of a stop. */
+@Composable
+private fun MovingBusTimeline() {
+    var position by remember { mutableDoubleStateOf(0.0) }
+    Column(verticalArrangement = Arrangement.spacedBy(DS.Space.s)) {
+        Row(
+            modifier = Modifier.padding(horizontal = DS.Space.l),
+            horizontalArrangement = Arrangement.spacedBy(DS.Space.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(onClick = { position = (position - 0.25).coerceAtLeast(0.0) }) { Text("Bus back") }
+            OutlinedButton(onClick = { position += 0.25 }) { Text("Bus forward") }
+            Text(position.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        SampleStopsTimeline(position)
+    }
+}
 
 @Composable
 private fun SampleTimetable(

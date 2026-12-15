@@ -62,6 +62,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
@@ -113,6 +114,8 @@ fun RouteSheet(
     bundle: RouteBundle?,
     route: LocalRoute?,
     vehicle: Vehicle?,
+    /** Minutes until [vehicle] reaches each stop still ahead of it, by stop id: the map's stop labels' numbers. */
+    stopMinutes: Map<Int, Int>,
     directionStops: Map<Int, List<PlainStopWithTime>>,
     stopRoutes: Map<Int, List<ConnectingRoute>>,
     schedule: List<PlainSchedule>,
@@ -224,6 +227,7 @@ fun RouteSheet(
                 stopRoutes = stopRoutes,
                 schedule = timetable,
                 vehicle = vehicle,
+                stopMinutes = stopMinutes,
                 isLoading = isLoading || override.holdLoading,
                 day = day,
                 anchors = { anchors.value },
@@ -304,11 +308,13 @@ private class SheetLazyListScope(private val scope: LazyListScope) : LazyListSco
     var count = 0
         private set
     var inset = true
+    var fades = true
 
     override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
         count++
         val inset = inset
-        scope.item(key, contentType) { SheetInset(inset) { content() } }
+        val fades = fades
+        scope.item(key, contentType) { SheetInset(inset, fades, raised = contentType === RaisedItem) { content() } }
     }
 
     override fun items(
@@ -319,22 +325,31 @@ private class SheetLazyListScope(private val scope: LazyListScope) : LazyListSco
     ) {
         this.count += count
         val inset = inset
-        scope.items(count, key, contentType) { index -> SheetInset(inset) { itemContent(index) } }
+        val fades = fades
+        scope.items(count, key, contentType) { index ->
+            SheetInset(inset, fades, raised = contentType(index) === RaisedItem) { itemContent(index) }
+        }
     }
 
     override fun stickyHeader(key: Any?, contentType: Any?, content: @Composable LazyItemScope.(Int) -> Unit) {
         count++
         val inset = inset
-        scope.stickyHeader(key, contentType) { index -> SheetInset(inset) { content(index) } }
+        val fades = fades
+        scope.stickyHeader(key, contentType) { index -> SheetInset(inset, fades, raised = false) { content(index) } }
     }
 }
 
-/** Every row fades in and out as it comes and goes — a direction flip crossfades the rows keyed by it. */
+/**
+ * Every row that [fades] fades in and out as it comes and goes — a direction flip crossfades the rows keyed by it.
+ * A [raised] row draws above its neighbours.
+ */
 @Composable
-private fun LazyItemScope.SheetInset(inset: Boolean, content: @Composable () -> Unit) {
+private fun LazyItemScope.SheetInset(inset: Boolean, fades: Boolean, raised: Boolean, content: @Composable () -> Unit) {
+    val fade = if (fades) DS.Motion.fade<Float>() else null
     Box(
         Modifier
-            .animateItem(fadeInSpec = DS.Motion.fade(), placementSpec = null, fadeOutSpec = DS.Motion.fade())
+            .then(if (raised) Modifier.zIndex(1f) else Modifier)
+            .animateItem(fadeInSpec = fade, placementSpec = null, fadeOutSpec = fade)
             .then(if (inset) Modifier.padding(horizontal = DS.Space.l) else Modifier),
     ) { content() }
 }
@@ -349,6 +364,7 @@ private fun RouteContent(
     stopRoutes: Map<Int, List<ConnectingRoute>>,
     schedule: List<PlainSchedule>,
     vehicle: Vehicle?,
+    stopMinutes: Map<Int, Int>,
     isLoading: Boolean,
     day: ServiceDay,
     anchors: () -> Map<Int, Int>,
@@ -375,13 +391,14 @@ private fun RouteContent(
             onHeightChange = onTicketsHeightChange,
         )
     }
+    val bus = rememberTimelineBus(stops, vehicle?.id, vehicle?.routeShortName, vehicle?.coordinate, stopMinutes)
     val stopsBlock: LazyListScopeBlock = {
         when {
             stops.isNotEmpty() -> stopsTimelineSection(
                 stops = stops,
                 color = color,
                 routeId = selection.routeId,
-                vehicleCoordinate = vehicle?.coordinate,
+                bus = bus,
                 stopRoutes = stopRoutes,
                 onSelectConnectingRoute = onSelectConnectingRoute,
                 onSelectStop = onSelectStop,
@@ -425,8 +442,11 @@ private fun RouteContent(
         val sheet = SheetLazyListScope(this)
         blocks.forEachIndexed { index, block ->
             sheet.inset = block !== timetableBlock
+            // a stop the bus leaves swaps over to the passed ones in place: a fade would ghost
+            sheet.fades = block !== stopsBlock || bus == null
             sheet.block()
             sheet.inset = true
+            sheet.fades = true
             if (index != blocks.lastIndex) sheet.item(key = "gap-$index") { SectionGap() }
         }
         vehicle?.timestamp?.let { timestamp ->
@@ -720,6 +740,7 @@ private fun RouteSheetBusPreview() {
             bundle = previewBundle,
             route = null,
             vehicle = previewVehicle,
+            stopMinutes = emptyMap(),
             directionStops = mapOf(0 to previewStops),
             stopRoutes = previewStopRoutes,
             schedule = previewSchedule,
@@ -745,6 +766,7 @@ private fun RouteSheetRoutePreview() {
             bundle = previewBundle,
             route = null,
             vehicle = null,
+            stopMinutes = emptyMap(),
             directionStops = mapOf(0 to previewStops, 1 to previewStops.reversed()),
             stopRoutes = previewStopRoutes,
             schedule = previewSchedule,

@@ -12,6 +12,8 @@ struct StopsSection: View, Equatable {
         let color: Color
         let routeId: Int
         let vehicle: Vehicle?
+        /// Minutes until `vehicle` reaches each stop ahead, by stop id.
+        let stopMinutes: [Int: Int]
         let stopRoutes: [Int: [ConnectingRoute]]
     }
 
@@ -35,10 +37,13 @@ struct StopsSection: View, Equatable {
                 routeId: content.routeId,
                 stops: content.stops,
                 vehicle: content.vehicle,
+                stopMinutes: content.stopMinutes,
                 stopRoutes: content.stopRoutes,
                 onSelectRoute: onSelectRoute,
                 onSelectStop: onSelectStop
             )
+            // another bus of the line starts from its own position and fold
+            .id(content.vehicle?.id)
         } else if content.isLoading {
             skeleton
         }

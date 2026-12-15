@@ -83,14 +83,3 @@ fun PlainStopWithTime.toStop() = PlainStop(
     stopLat = stopLat,
     stopLon = stopLon,
 )
-
-/**
- * Index of the stop nearest a coordinate (squared lat/lon distance — fine at
- * city scale). Used to anchor a live bus on its timeline.
- */
-fun List<PlainStopWithTime>.nearestIndex(to: Coordinate): Int? =
-    indices.minByOrNull {
-        val dLat = this[it].stopLat - to.latitude
-        val dLon = this[it].stopLon - to.longitude
-        dLat * dLat + dLon * dLon
-    }
