@@ -1,6 +1,63 @@
 {
   "releases": [
     {
+      "version": "1.4.0",
+      "platforms": [
+        "ios",
+        "android"
+      ],
+      "items": [
+        {
+          "icon": "bus",
+          "graphic": "stopsTimeline",
+          "tab": {
+            "ro": "Traseu",
+            "en": "Route"
+          },
+          "title": {
+            "ro": "Urmărești autobuzul stație cu stație",
+            "en": "Follow the bus stop by stop"
+          },
+          "body": {
+            "ro": "Pe lista de stații vezi unde e și în câte minute ajunge la fiecare. Cele pe care le-a trecut se strâng deoparte.",
+            "en": "The list of stops shows where it is and how many minutes until each one. The ones it has passed fold away."
+          }
+        },
+        {
+          "icon": "map",
+          "graphic": "mapType",
+          "tab": {
+            "ro": "Trafic",
+            "en": "Traffic"
+          },
+          "title": {
+            "ro": "Acum vezi și traficul",
+            "en": "Now with traffic"
+          },
+          "body": {
+            "ro": "Apasă butonul de hartă din dreapta sus și alege Trafic. Vezi direct unde e aglomerat.",
+            "en": "Tap the map button at the top right and pick Traffic to see where it’s busy."
+          }
+        },
+        {
+          "icon": "stop",
+          "graphic": "stopLabel",
+          "tab": {
+            "ro": "Pe hartă",
+            "en": "On the map"
+          },
+          "title": {
+            "ro": "Cât mai are până la stația ta",
+            "en": "How long until your stop"
+          },
+          "body": {
+            "ro": "Atinge o stație de pe linia deschisă și vezi în câte minute ajunge autobuzul acolo.",
+            "en": "Tap a stop on an open line to see how many minutes until the bus gets there."
+          }
+        }
+      ]
+    },
+    {
       "version": "1.3.0",
       "platforms": [
         "ios",

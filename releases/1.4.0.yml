@@ -1,0 +1,47 @@
+version: 1.4.0
+released: null
+platforms: [ios, android]
+notes:
+  ro:
+    - Deschide o linie și vezi autobuzul cum merge pe lista de stații, la fel ca pe hartă. Stațiile pe care le-a trecut se strâng deoparte, iar la celelalte vezi în câte minute ajunge.
+    - Atinge o stație pe linia deschisă și vezi cum se numește și în câte minute ajunge autobuzul acolo.
+    - Harta are acum și trafic. Apasă butonul de hartă din dreapta sus și alege Trafic.
+    - Linia deschisă pornește din autobuz, săgețile arată mai clar încotro merge, iar pe autobuzul selectat vezi de cât timp e poziția lui.
+    - Roata orarului se învârte ca una adevărată și îți mai arată o plecare.
+    - Din meniul ⋯ al unei stații o deschizi direct în Google Maps.
+    - În Căutare glisezi între linii și stații. Mai apeși o dată pe Căutare și poți scrie direct.
+    - Numele traseelor apar întregi, fără „Plecare” sau „Sosire” la coadă.
+    - Harta merge mai lin, iar o linie care nu s-a încărcat mai încearcă singură. Am reparat și câteva cazuri în care datele se opreau până reporneai aplicația.
+  en:
+    - Open a line and watch the bus move down its list of stops, just like on the map. Stops it has passed fold away, and the rest show how many minutes until it gets there.
+    - Tap a stop on an open line to see its name and how many minutes until the bus gets there.
+    - The map now has traffic. Tap the map button at the top right and pick Traffic.
+    - An open line starts from its bus, the arrows show more clearly where it’s heading, and the selected bus shows how old its position is.
+    - The timetable wheel turns like a real one and shows one more departure.
+    - A station’s ⋯ menu opens it straight in Google Maps.
+    - In Search, swipe between lines and stations. Tap Search again to start typing.
+    - Route names show in full, without “Plecare” or “Sosire” at the end.
+    - The map runs smoother, and a line that didn’t load tries again by itself. I also fixed a few cases where data stopped coming until you restarted the app.
+play:
+  ro: "Deschide o linie și vezi autobuzul pe lista de stații, cu minutele până la fiecare. Atinge o stație pe linie și vezi în câte minute ajunge autobuzul acolo. Harta are acum și trafic, iar linia deschisă pornește din autobuz. Roata orarului îți mai arată o plecare, stațiile se deschid în Google Maps, iar aplicația merge mai lin."
+  en: "Open a line and watch the bus move down its list of stops, with the minutes to each one. Tap a stop on the line to see how many minutes until the bus gets there. The map now has traffic, and an open line starts from its bus. The timetable wheel shows one more departure, stations open in Google Maps, and the app runs smoother."
+testers:
+  ro: Deschide câteva linii cu autobuze pe traseu și spune-mi dacă lista de stații ține pasul cu autobuzul de pe hartă. Încearcă și harta cu trafic și atinge stațiile de pe o linie deschisă.
+  en: Open a few lines with buses on the move and tell me if the list of stops keeps up with the bus on the map. Also try the traffic map and tap the stops on an open line.
+highlights:
+  items:
+    - icon: bus
+      graphic: stopsTimeline
+      tab: { ro: Traseu, en: Route }
+      title: { ro: "Urmărești autobuzul stație cu stație", en: "Follow the bus stop by stop" }
+      body: { ro: "Pe lista de stații vezi unde e și în câte minute ajunge la fiecare. Cele pe care le-a trecut se strâng deoparte.", en: "The list of stops shows where it is and how many minutes until each one. The ones it has passed fold away." }
+    - icon: map
+      graphic: mapType
+      tab: { ro: Trafic, en: Traffic }
+      title: { ro: Acum vezi și traficul, en: Now with traffic }
+      body: { ro: "Apasă butonul de hartă din dreapta sus și alege Trafic. Vezi direct unde e aglomerat.", en: "Tap the map button at the top right and pick Traffic to see where it’s busy." }
+    - icon: stop
+      graphic: stopLabel
+      tab: { ro: Pe hartă, en: On the map }
+      title: { ro: "Cât mai are până la stația ta", en: "How long until your stop" }
+      body: { ro: "Atinge o stație de pe linia deschisă și vezi în câte minute ajunge autobuzul acolo.", en: "Tap a stop on an open line to see how many minutes until the bus gets there." }
