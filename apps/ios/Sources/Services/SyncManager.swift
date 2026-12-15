@@ -1,4 +1,3 @@
-import CoreLocation
 import Foundation
 import SwiftData
 
@@ -67,87 +66,6 @@ actor SyncManager {
         }
 
         try context.save()
-    }
-
-    // MARK: - Shape Cache
-
-    /// Shapes are GTFS-stable; refetch after this long so a reshaped route can't
-    /// show a stale polyline forever.
-    static let shapeCacheTTL: TimeInterval = 30 * 24 * 60 * 60
-
-    /// True only when every shape is cached AND younger than the TTL — a stale
-    /// entry triggers a refetch, which re-caches and bumps `downloadedAt`.
-    func areShapesFresh(_ shapeIds: [String]) async -> Bool {
-        let context = ModelContext(container)
-        let oldestAllowed = Date().addingTimeInterval(-Self.shapeCacheTTL)
-        for shapeId in shapeIds {
-            let shapeIdToFind = shapeId
-            let descriptor = FetchDescriptor<ShapeCacheMetadata>(
-                predicate: #Predicate { $0.shapeId == shapeIdToFind }
-            )
-            guard let meta = try? context.fetch(descriptor).first,
-                  meta.downloadedAt > oldestAllowed
-            else { return false }
-        }
-        return true
-    }
-
-    func cacheShape(_ shapeId: String, points: [PlainShapePoint]) async -> [CLLocationCoordinate2D] {
-        let shapeIdToFind = shapeId
-
-        do {
-            let context = ModelContext(container)
-
-            let deleteDescriptor = FetchDescriptor<LocalShape>(
-                predicate: #Predicate { $0.shapeId == shapeIdToFind }
-            )
-            let existing = try context.fetch(deleteDescriptor)
-            for point in existing {
-                context.delete(point)
-            }
-
-            for point in points {
-                let local = LocalShape(
-                    shapeId: shapeId,
-                    sequence: point.shapePtSequence,
-                    latitude: point.shapePtLat,
-                    longitude: point.shapePtLon,
-                    distTraveled: point.shapeDistTraveled
-                )
-                context.insert(local)
-            }
-
-            let metaDescriptor = FetchDescriptor<ShapeCacheMetadata>(
-                predicate: #Predicate { $0.shapeId == shapeIdToFind }
-            )
-            if let meta = try context.fetch(metaDescriptor).first {
-                meta.downloadedAt = Date()
-                meta.pointCount = points.count
-            } else {
-                let meta = ShapeCacheMetadata(shapeId: shapeId, pointCount: points.count)
-                context.insert(meta)
-            }
-
-            try context.save()
-        } catch {
-            Telemetry.report(error, "cache.shape")
-        }
-
-        return points
-            .sorted { $0.shapePtSequence < $1.shapePtSequence }
-            .map { $0.coordinate }
-    }
-
-    func getCachedShape(_ shapeId: String) async -> [CLLocationCoordinate2D] {
-        let context = ModelContext(container)
-        let shapeIdToFind = shapeId
-        var descriptor = FetchDescriptor<LocalShape>(
-            predicate: #Predicate { $0.shapeId == shapeIdToFind }
-        )
-        descriptor.sortBy = [SortDescriptor(\.sequence)]
-
-        guard let points = try? context.fetch(descriptor) else { return [] }
-        return points.map { $0.coordinate }
     }
 
     // MARK: - Schedule Cache

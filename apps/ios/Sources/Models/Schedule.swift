@@ -3,7 +3,7 @@ import Foundation
 /// One service day's departure timetable for a line, from `actions:getRouteSchedule`
 /// (originally scraped from ctpcj.ro). `inDepartures` / `outDepartures` are two
 /// independent per-terminal lists of "HH:MM" departures. Cached per line in
-/// SwiftData (`LocalSchedule`), like shapes.
+/// SwiftData (`LocalSchedule`).
 struct PlainSchedule: Decodable, Identifiable, Equatable {
     let _id: String
     let routeShortName: String
