@@ -152,7 +152,7 @@ private fun BusStripItem(line: StationLine, size: TextUnit) {
  * the roll's container no longer reports its child's, and the time would ride
  * up off the number's.
  */
-private fun Modifier.baseline(style: TextStyle): Modifier = composed {
+internal fun Modifier.baseline(style: TextStyle): Modifier = composed {
     val measurer = rememberTextMeasurer()
     val baseline = remember(measurer, style) { measurer.measure("0", style).firstBaseline.roundToInt() }
     layout { measurable, constraints ->

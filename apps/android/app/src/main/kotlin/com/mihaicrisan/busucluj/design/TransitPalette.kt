@@ -137,6 +137,8 @@ data class BusuColors(
     val stampFill: Color,
     /** Flat fill of the loading skeleton blocks, fainter than the stamp. */
     val skeletonFill: Color,
+    /** The rail behind a live bus on a line's stops: iOS `systemGray4`. */
+    val railTravelled: Color,
     val rim: LitRim,
 ) {
     val deep: Color get() = shades.deep
@@ -172,6 +174,7 @@ internal val LightBusuColors = BusuColors(
     vinereaVerde = Color(0xFF34C759),
     stampFill = Color.Black.copy(alpha = 0.2f),
     skeletonFill = Color.Black.copy(alpha = 0.06f),
+    railTravelled = Color(0xFFD1D1D6),
     rim = LitRim(
         top = Color.White.copy(alpha = 0.5f),
         bottom = Color.Black.copy(alpha = 0.08f),
@@ -191,6 +194,7 @@ internal val DarkBusuColors = BusuColors(
     vinereaVerde = Color(0xFF30D158),
     stampFill = Color.White.copy(alpha = 0.22f),
     skeletonFill = Color.White.copy(alpha = 0.07f),
+    railTravelled = Color(0xFF3A3A3C),
     rim = LitRim(
         top = Color.White.copy(alpha = 0.18f),
         bottom = Color.Black.copy(alpha = 0.04f),

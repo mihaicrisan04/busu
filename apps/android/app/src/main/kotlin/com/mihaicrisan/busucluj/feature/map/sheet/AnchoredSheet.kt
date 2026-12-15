@@ -287,6 +287,7 @@ private fun AnchoredSheetPreview() {
                     bundle = previewBundle,
                     route = null,
                     vehicle = previewVehicle,
+                    stopMinutes = emptyMap(),
                     directionStops = mapOf(0 to previewStops),
                     stopRoutes = previewStopRoutes,
                     schedule = previewSchedule,

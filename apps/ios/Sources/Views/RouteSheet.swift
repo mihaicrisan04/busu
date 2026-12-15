@@ -213,6 +213,8 @@ struct RouteSheet: View, Equatable {
         let onDirectionChange: (Int) -> Void
         /// The peek this sheet needs (header, plus the ticket tiles when they're on).
         let onPeekHeightChange: (CGFloat) -> Void
+        /// Minutes until the tapped bus reaches each stop ahead, by stop id.
+        var busStopMinutes: () -> [Int: Int] = { [:] }
     }
 
     let content: Content
@@ -584,6 +586,7 @@ extension RouteSheet {
                     color: content.selection.color,
                     routeId: content.selection.routeId,
                     vehicle: vehicle,
+                    stopMinutes: vehicle == nil ? [:] : actions.busStopMinutes(),
                     stopRoutes: content.stopRoutes
                 ),
                 onSelectRoute: actions.onSelectRoute,

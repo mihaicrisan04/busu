@@ -123,6 +123,7 @@
                                     color: sampleRoute.color,
                                     routeId: sampleRoute.routeId,
                                     vehicle: nil,
+                                    stopMinutes: [:],
                                     stopRoutes: [:]
                                 ),
                                 onSelectRoute: { _ in },
@@ -134,6 +135,13 @@
                             VStack(spacing: DS.Space.s) { LineCardsSkeleton(count: 3) }
                                 .padding(.horizontal)
                         }
+                    }
+                    group("Stops timeline") {
+                        item("StopsTimeline · plain route") { stopsTimeline(bus: nil) }
+                        item("StopsTimeline · bus between stops, 3 passed folded") { stopsTimeline(bus: 3.5) }
+                        item("StopsTimeline · bus at a stop") { stopsTimeline(bus: 4) }
+                        item("StopsTimeline · one stop passed") { stopsTimeline(bus: 1.5) }
+                        item("StopsTimeline · moving bus") { MovingBusTimeline(timeline: stopsTimeline) }
                     }
                     group("Timetable") {
                         item("TimetableView · loading, two directions") {
@@ -279,6 +287,69 @@
             .padding(.horizontal)
             .padding(.vertical, DS.Space.s)
             .background(.bar)
+        }
+
+        private static let sampleStopNames = [
+            "Bucium", "Grigore Alexandrescu", "Cluj Arena", "Sala Sporturilor", "Piața Mihai Viteazu",
+            "Memorandumului", "Piața Unirii", "Clinicilor"
+        ]
+
+        /// A bus of line 25 on a straight run of stops two minutes apart; `bus` is its
+        /// position in stops from the first (3.5 is halfway from the 4th to the 5th).
+        private func stopsTimeline(bus: Double?) -> some View {
+            let stops = Self.sampleStopNames.enumerated().map { index, name in
+                PlainStopWithTime(
+                    _id: "sample-\(index)", stopId: index, stopName: name, stopDesc: nil,
+                    stopLat: 46.75 + Double(index) * 0.004, stopLon: 23.6,
+                    locationType: nil, stopCode: nil,
+                    arrivalTime: String(format: "22:%02d", 10 + index * 2), sequence: index
+                )
+            }
+            let vehicle = bus.flatMap { position -> Vehicle? in
+                let json = """
+                {"_id":"sample-25","label":null,"latitude":\(46.75 + position * 0.004),"longitude":23.6,"timestamp":null,
+                 "speed":null,"routeId":25,"tripId":null,"routeShortName":"25","routeColor":null,"routeType":3,
+                 "wheelchairAccessible":null,"bikeAccessible":null}
+                """
+                return try? JSONDecoder().decode(Vehicle.self, from: Data(json.utf8))
+            }
+            let connections = [
+                ConnectingRoute(routeId: 35, routeShortName: "35", routeType: 3),
+                ConnectingRoute(routeId: 101, routeShortName: "101", routeType: 3)
+            ]
+            return StopsTimeline(
+                color: sampleRoute.color,
+                routeId: sampleRoute.routeId,
+                stops: stops,
+                vehicle: vehicle,
+                stopMinutes: [:],
+                stopRoutes: [4: connections],
+                onSelectRoute: { _ in },
+                onSelectStop: { _ in }
+            )
+            .padding(.horizontal)
+        }
+
+        /// `stopsTimeline` with buttons that move its bus a quarter of a stop.
+        private struct MovingBusTimeline<Timeline: View>: View {
+            let timeline: (Double?) -> Timeline
+
+            @State private var position = 0.0
+
+            var body: some View {
+                VStack(alignment: .leading, spacing: DS.Space.s) {
+                    HStack {
+                        Button("Bus back") { position = max(position - 0.25, 0) }
+                        Button("Bus forward") { position += 0.25 }
+                        Text(verbatim: position.formatted())
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.bordered)
+                    .padding(.horizontal)
+                    timeline(position)
+                }
+            }
         }
 
         private func group(_ title: String, @ViewBuilder content: () -> some View) -> some View {

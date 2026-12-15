@@ -177,17 +177,6 @@
         }
       }
     },
-    "%lld remaining" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "încă %lld"
-          }
-        }
-      }
-    },
     "%lld stations" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -228,6 +217,53 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld de stații"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld stops passed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld stop passed"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld stops passed"
+                }
+              }
+            }
+          }
+        },
+        "ro" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld stații trecute"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "o stație trecută"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de stații trecute"
                 }
               }
             }
@@ -483,6 +519,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Autobuzele, tramvaiele și troleibuzele sunt gratuite azi în Cluj."
+          }
+        }
+      }
+    },
+    "Line %@ is at %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linia %1$@ e în stația %2$@"
+          }
+        }
+      }
+    },
+    "Line %@, between %@ and %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linia %1$@, între %2$@ și %3$@"
           }
         }
       }

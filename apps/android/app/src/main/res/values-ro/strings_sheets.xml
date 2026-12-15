@@ -14,13 +14,19 @@
     <string name="sheet_swap_direction">Schimbă direcția</string>
 
     <string name="sheet_stops">Stații</string>
-    <string name="sheet_stops_remaining">încă %1$d</string>
     <string name="sheet_now">acum</string>
     <string name="sheet_minutes_short">%1$dm</string>
     <string name="sheet_hours_minutes_short">%1$dh %2$02dm</string>
     <string name="sheet_less">mai puțin</string>
     <string name="sheet_show_more_lines">Arată mai multe linii</string>
     <string name="sheet_show_fewer_lines">Arată mai puține linii</string>
+    <plurals name="sheet_stops_passed">
+        <item quantity="one">o stație trecută</item>
+        <item quantity="few">%1$d stații trecute</item>
+        <item quantity="other">%1$d de stații trecute</item>
+    </plurals>
+    <string name="sheet_bus_at_stop">Linia %1$s e în stația %2$s</string>
+    <string name="sheet_bus_between_stops">Linia %1$s, între %2$s și %3$s</string>
 
     <plurals name="sheet_minutes_unit">
         <item quantity="one">minut</item>

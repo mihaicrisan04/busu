@@ -193,12 +193,15 @@ private fun LineScreen(
     val uiState by viewModel.state.collectAsStateWithLifecycle()
     val vehicle by rememberTappedVehicle(graph.repository.vehicles, line.tappedVehicleId)
     val details = uiState.details(line)
+    // the tapped bus's ETAs, the ones the map's stop labels show
+    val stopMinutes by viewModel.routeStopMinutes.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     RouteSheet(
         selection = RouteSheetSelection(line.routeId, line.shortName, line.routeType),
         bundle = details.bundle,
         route = graph.repository.route(line.routeId),
         vehicle = vehicle,
+        stopMinutes = stopMinutes,
         directionStops = details.directionStops,
         stopRoutes = details.stopRoutes,
         schedule = details.schedule,

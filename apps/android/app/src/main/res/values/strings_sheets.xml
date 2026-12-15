@@ -15,13 +15,18 @@
     <string name="sheet_swap_direction">Swap direction</string>
 
     <string name="sheet_stops">Stops</string>
-    <string name="sheet_stops_remaining">%1$d remaining</string>
     <string name="sheet_now">now</string>
     <string name="sheet_minutes_short">%1$dm</string>
     <string name="sheet_hours_minutes_short">%1$dh %2$02dm</string>
     <string name="sheet_less">less</string>
     <string name="sheet_show_more_lines">Show more lines</string>
     <string name="sheet_show_fewer_lines">Show fewer lines</string>
+    <plurals name="sheet_stops_passed">
+        <item quantity="one">%1$d stop passed</item>
+        <item quantity="other">%1$d stops passed</item>
+    </plurals>
+    <string name="sheet_bus_at_stop">Line %1$s is at %2$s</string>
+    <string name="sheet_bus_between_stops">Line %1$s, between %2$s and %3$s</string>
 
     <plurals name="sheet_minutes_unit">
         <item quantity="one">minute</item>
