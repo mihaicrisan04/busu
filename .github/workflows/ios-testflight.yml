@@ -63,6 +63,7 @@ jobs:
           tools: bun xcodegen xcbeautify github:rorkai/App-Store-Connect-CLI
           bun-install: "false"
       - name: Install the signing identity, App Store profiles and App Store Connect key
+        id: signing
         env:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           DISTRIBUTION_P12: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
@@ -95,3 +96,16 @@ jobs:
             mv "$RUNNER_TEMP/app-store.mobileprovision" "$profiles/$uuid.mobileprovision"
           done
       - run: mise run release:upload
+      # archiving on a fresh runner makes Xcode create an Apple Development certificate ("Created via API"),
+      # and Apple caps an account at about 10 (BUSU-189). Only CI makes these and the upload is signed with
+      # the distribution identity, so every one of them can go.
+      - name: Revoke the development certificates Xcode created
+        if: ${{ always() && steps.signing.outcome == 'success' }}
+        shell: bash # pipefail, so a failed list fails the step
+        run: |
+          mise exec -- asc certificates list --paginate --certificate-type DEVELOPMENT --display-name "Created via API" --output json |
+            jq -r '.data[] | select(.attributes.displayName == "Created via API") | .id' |
+            while read -r id; do
+              mise exec -- asc certificates revoke --id "$id" --confirm > /dev/null
+              echo "revoked $id"
+            done
