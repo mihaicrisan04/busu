@@ -65,6 +65,8 @@ import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -478,6 +480,8 @@ private fun PassedStops(stops: IntRange, fold: PassedFold, row: @Composable (Int
         row(stops.first)
         AnimatedVisibility(
             visible = folded.size >= 2,
+            // folding stops slide in and out under the pill, so a quick second tap still reaches it
+            modifier = Modifier.zIndex(1f),
             enter = fadeIn(DS.Motion.fade()),
             exit = fadeOut(DS.Motion.fade()),
         ) {
@@ -520,14 +524,23 @@ private fun AnimatedVisibilityScope.FoldReveal(distance: Dp, animated: Boolean, 
         label = "foldReveal",
     ) { if (it == EnterExitState.Visible) 1f else 0f }
     val hidden = 1f - shown
+    val settled = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
     Box(
         Modifier
             .graphicsLayer {
                 alpha = shown.coerceIn(0f, 1f)
                 translationY = -distance.toPx() * hidden
             }
-            .then(if (animated && hidden > 0.01f) Modifier.blur((FoldBlurRadius * hidden.coerceIn(0f, 1f)).dp) else Modifier),
+            .then(if (animated && hidden > 0.01f) Modifier.blur((FoldBlurRadius * hidden.coerceIn(0f, 1f)).dp) else Modifier)
+            .then(if (settled) Modifier else Modifier.swallowTouches()),
     ) { content() }
+}
+
+/** Takes every touch on the area before its content sees it: a stop still folding isn't where it looks. */
+private fun Modifier.swallowTouches(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+    }
 }
 
 /** "N stops passed" with a chevron that turns as the stops unfold. */
