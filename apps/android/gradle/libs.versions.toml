@@ -1,9 +1,9 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.5.0"
-ksp = "2.3.15"
+ksp = "2.3.16"
 composeBom = "2026.12.00"
-coreKtx = "1.17.0"
+coreKtx = "1.20.0"
 coreSplashscreen = "1.2.0"
 appcompat = "1.8.0"
 activityCompose = "1.10.1"
@@ -16,10 +16,10 @@ coroutines = "1.11.0"
 mapbox = "11.23.1"
 # isDroppedChannel in data/convex/ConvexService.kt matches this SDK's error text: re-check on bump
 convex = "0.9.0"
-posthog = "4.3.4"
-sentry = "8.68.0"
+posthog = "4.3.13"
+sentry = "8.69.0"
 sentryGradle = "6.29.0"
-revenuecat = "11.8.0"
+revenuecat = "11.10.1"
 junit = "4.13.2"
 
 [libraries]
