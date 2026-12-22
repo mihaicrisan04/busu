@@ -2,7 +2,7 @@ name: CI
 
 # What every PR proves before it merges, path-filtered so a change only pays for what it touched.
 # Two jobs, both required checks: `ci` runs `mise run check` (the same lint, typecheck, tests and repo checks
-# as local work) and builds the landing; `android` runs `mise run ci:android`. A job the filter skips reports
+# as local work), builds the landing and weighs its pages; `android` runs `mise run ci:android`. A job the filter skips reports
 # success. iOS builds and tests on Xcode Cloud instead (apps/ios/AGENTS.md), which adds its own check.
 # It runs again on main, because two PRs that each pass can still break each other once both are merged.
 on:
@@ -85,6 +85,9 @@ jobs:
         working-directory: apps/landing
         env:
           PUBLIC_CONVEX_URL: https://api.busu-cluj.app
+      - if: steps.filter.outputs.landing == 'true'
+        run: bun scripts/check-weight.ts
+        working-directory: apps/landing
       # landing-preview.yml uploads this build as a preview of the Worker once CI passes (BUSU-171)
       - if: github.event_name == 'pull_request' && steps.filter.outputs.landing == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

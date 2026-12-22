@@ -9,7 +9,10 @@ bun run typecheck      # astro check
 bun run test           # vitest
 bun run build          # full static build, ~230 pages
 mise run landing:seo   # build + how every /orar page shows on Google
+mise run landing:weight   # build + the heaviest page of each kind against its budget
 ```
+
+- CI fails when a page's gzipped HTML, CSS or JS goes over its budget (`scripts/check-weight.ts`). Look for a dependency or styles that crept in first; raise a budget only for something visitors get, and say why in the PR. Scripts from other sites fail it too, except the visit counter. Images, fonts and the route map aren't weighed.
 
 - PR previews (BUSU-171): once CI passes on a PR that touched the landing, `landing-preview.yml` uploads CI's build as a Worker version aliased `pr-<n>` (`wrangler versions upload`, never a deploy) and the PR's `landing preview` status links to `https://pr-<n>-busu-landing.busu-landing.workers.dev`. It runs main's `worker/` and `wrangler.jsonc`, so a PR that changes those previews only its static pages. By hand: `bun run build && bunx wrangler versions upload --preview-alias <name>`. Version URLs are public; `workers_dev` stays off, so the site itself has no workers.dev URL.
 - Something broke after a deploy: `bunx wrangler deployments list`, then `bunx wrangler rollback <version-id>` (or the dashboard: Workers → busu-landing → Deployments). It switches traffic back in seconds, no rebuild. Zone settings (DNS, the www redirect rule, cache TTL) aren't versioned and a rollback leaves them as they are. Worker requests (`/live.json`, `/mcp/`, `/qr`) are in Workers Logs (dashboard, 3 days) or live with `bunx wrangler tail`; Better Stack watches the home page and `/live.json`.

@@ -22,6 +22,7 @@ mise run check         # repo-wide lint + typecheck + strings
 
 - Keep schema and API changes additive. Released app builds keep calling the old API for months.
 - Self-hosted SQLite: an index range read costs the **whole range**, retained versions and tombstones included. `.first()`, `.take(n)` and `.paginate()` bound the results, not the work. Bound every query by equality on a range that stays small after heavy churn (e.g. `eq("shapeId", id)`); never walk distinct keys with `gt(lastKey)` across a big table.
+- Every public query in `convex/queries.ts` has a budget for documents read and KB sent, on a Cluj-sized network (`convex/budgets.test.ts`). A new query needs its line there. Over budget, look for a missing index or an unbounded range first; raise a number only when the feature needs the reads, and say why in the PR.
 - Per transaction: 32k docs read, 16k written, 15 s of system time.
 - Every write is a stored revision until the history window passes (dev 1 h, prod 6 h). Diff before writing high-churn rows (`mirrorRows`); don't add per-tick writes without checking the revision rate.
 - Crons are native in `convex/crons.ts`; never register them at runtime.
