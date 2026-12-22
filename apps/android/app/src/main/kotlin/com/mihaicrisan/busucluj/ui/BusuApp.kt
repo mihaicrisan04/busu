@@ -44,6 +44,7 @@ import com.mihaicrisan.busucluj.devtools.DebugOverrides
 import com.mihaicrisan.busucluj.feature.onboarding.OnboardingScreen
 import com.mihaicrisan.busucluj.feature.plus.PlusPaywall
 import com.mihaicrisan.busucluj.feature.plus.plusStatus
+import com.mihaicrisan.busucluj.feature.plus.rememberPlusOffers
 import com.mihaicrisan.busucluj.feature.settings.AppIconPage
 import com.mihaicrisan.busucluj.feature.settings.SettingsScreen
 import com.mihaicrisan.busucluj.feature.status.AppGateView
@@ -148,7 +149,7 @@ fun BusuApp(graph: AppGraph, stationToOpen: StationToOpen? = null, onStationOpen
                             onNotificationToggle = { enabled -> NotificationService.sync(context, enabled) },
                             settings = settings,
                             modifier = Modifier.fillMaxSize(),
-                            plusStatus = if (graph.paywall.isAvailable) plusStatus(graph.plus) else null,
+                            plusStatus = if (graph.paywall.isAvailable) plusStatus(plusAccess, rememberPlusOffers(graph.plus)) else null,
                             plusAccess = plusAccess,
                             onOpenPlus = { graph.paywall.present(PaywallTrigger.SETTINGS) },
                             lockScreenNeedsPlus = liveLock.isLocked,
@@ -175,7 +176,8 @@ fun BusuApp(graph: AppGraph, stationToOpen: StationToOpen? = null, onStationOpen
             ) {
                 lastPaywall?.let { model ->
                     PlusPaywall(
-                        store = graph.plus,
+                        access = plusAccess,
+                        offers = rememberPlusOffers(graph.plus),
                         model = model,
                         onClose = graph.paywall::dismiss,
                         onUseGoldIcon = { graph.appIcons.select(AppIcon.GOLD) },

@@ -37,6 +37,10 @@ if (mapboxToken.isBlank()) {
     logger.warn("MAPBOX_ACCESS_TOKEN missing (local.properties or env): debug builds will show a blank map")
 }
 
+// `mise run android:shots` names a folder here: only then do src/shots and Robolectric join the
+// unit tests, so no other build or test run compiles, downloads or runs them
+val shotsDir = providers.gradleProperty("shotsDir").orNull
+
 android {
     namespace = "com.mihaicrisan.busucluj"
     compileSdk {
@@ -82,6 +86,10 @@ android {
     // the Convex SDK logs through android.util.Log, which a JVM unit test has no body for
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = shotsDir != null
+    }
+    if (shotsDir != null) {
+        sourceSets.getByName("test").kotlin.directories += "src/shots/kotlin"
     }
 
     buildTypes {
@@ -162,6 +170,19 @@ val checkReleaseMapboxToken = tasks.register("checkReleaseMapboxToken") {
 
 tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseMapboxToken) }
 
+if (shotsDir != null) {
+    tasks.withType<Test>().configureEach {
+        maxHeapSize = "2g"
+        systemProperty("busu.shots.dir", shotsDir)
+        systemProperty("busu.shots.screen", providers.gradleProperty("shotsScreen").getOrElse(""))
+        // draws with the GPU's pipeline, as a phone does: shadows, blurs and layers included
+        systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+        // delays wait on the main looper's clock, which the renders advance, not on real time
+        systemProperty("kotlinx.coroutines.main.delay", "true")
+        outputs.upToDateWhen { false } // the pictures aren't a declared output
+    }
+}
+
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.androidx.core.ktx)
@@ -198,4 +219,5 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    if (shotsDir != null) testImplementation(libs.robolectric)
 }

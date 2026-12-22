@@ -10,14 +10,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.BusuIcons
@@ -25,7 +23,6 @@ import com.mihaicrisan.busucluj.plus.Plus
 import com.mihaicrisan.busucluj.plus.PlusAccess
 import com.mihaicrisan.busucluj.plus.PlusOffer
 import com.mihaicrisan.busucluj.plus.PlusPlan
-import com.mihaicrisan.busucluj.plus.PlusStore
 
 /**
  * Busu+ at the top of Settings: the lockup over [status], one button. Settings
@@ -60,10 +57,8 @@ fun PlusSettingsRow(status: String, onClick: () -> Unit, showsGift: Boolean, mod
 
 /** What the Settings row says under "Busu+": the gift, the cheapest month, or the plan and its next date. */
 @Composable
-fun plusStatus(store: PlusStore): String {
-    val access by store.access.collectAsStateWithLifecycle()
-    val offers = rememberPlusOffers(store)
-    return when (val now = access) {
+fun plusStatus(now: PlusAccess, offers: List<PlusOffer>): String {
+    return when (now) {
         is PlusAccess.Gift -> stringResource(R.string.settings_plus_gift_status, dayText(Plus.giftLastDay(now.until)))
         PlusAccess.Free -> PlusOffer.cheapestMonth(offers)?.let { stringResource(R.string.plus_status_from, it) }
             ?: stringResource(R.string.plus_status_features)

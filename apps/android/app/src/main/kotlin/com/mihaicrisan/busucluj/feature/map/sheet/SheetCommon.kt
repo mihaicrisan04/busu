@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -45,27 +46,37 @@ import com.mihaicrisan.busucluj.design.CircleButton
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.ListDivider
 import com.mihaicrisan.busucluj.feature.plus.PlusTag
+import java.time.Clock
 import java.time.LocalTime
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
 
+/** What time the timetable goes by. Real time, unless a render (`mise run android:shots`) pins it. */
+internal val LocalClock = staticCompositionLocalOf<Clock> { Clock.systemUTC() }
+
 /** Now on the timetable, re-emitted on every wall-clock minute. */
 @Composable
-internal fun rememberServiceClock(): ServiceClock = produceState(ServiceClock.now()) {
-    while (true) {
-        delay(millisToNextMinute())
-        value = ServiceClock.now()
-    }
-}.value
+internal fun rememberServiceClock(): ServiceClock {
+    val clock = LocalClock.current
+    return produceState(ServiceClock.at(clock.instant())) {
+        while (true) {
+            delay(millisToNextMinute())
+            value = ServiceClock.at(clock.instant())
+        }
+    }.value
+}
 
 /** Today's service day, changing only when it turns at 03:00. */
 @Composable
-internal fun rememberServiceDay(): ServiceDay = produceState(ServiceClock.now().day) {
-    while (true) {
-        delay(millisToNextMinute())
-        value = ServiceClock.now().day
-    }
-}.value
+internal fun rememberServiceDay(): ServiceDay {
+    val clock = LocalClock.current
+    return produceState(ServiceClock.at(clock.instant()).day) {
+        while (true) {
+            delay(millisToNextMinute())
+            value = ServiceClock.at(clock.instant()).day
+        }
+    }.value
+}
 
 private fun millisToNextMinute(): Long = LocalTime.now().let {
     60_000L - (it.second * 1_000L + it.nano / 1_000_000L)

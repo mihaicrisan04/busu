@@ -35,6 +35,19 @@ description = "Run Android unit tests"
 dir = "{{config_root}}/apps/android"
 run = "./gradlew --console=plain :app:testDebugUnitTest"
 
+[tasks."android:shots"]
+description = "Draw the app's screens from made-up data into apps/android/build/shots, light and dark, RO and EN; [screen] draws just that one (app/src/shots)"
+dir = "{{config_root}}/apps/android"
+usage = 'arg "[screen]" help="station, line, search, settings, paywall"'
+run = '''
+set -e
+mkdir -p build/shots
+rm -f build/shots/"${usage_screen:-}"*.png
+./gradlew --console=plain :app:testDebugUnitTest --tests '*.ShotTest' \
+  -PshotsDir="$PWD/build/shots" -PshotsScreen="${usage_screen:-}"
+ls "$PWD"/build/shots/"${usage_screen:-}"*.png
+'''
+
 [tasks."ci:android"]
 description = "What CI proves for Android: build, lint and unit tests in one Gradle run, then the permissions check"
 run = [

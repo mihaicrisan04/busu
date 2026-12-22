@@ -90,7 +90,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.Busu
 import com.mihaicrisan.busucluj.design.DS
@@ -104,7 +103,6 @@ import com.mihaicrisan.busucluj.plus.PlusOffer
 import com.mihaicrisan.busucluj.plus.PlusPaywallModel
 import com.mihaicrisan.busucluj.plus.PlusPaywallPresenter
 import com.mihaicrisan.busucluj.plus.PlusPlan
-import com.mihaicrisan.busucluj.plus.PlusStore
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent
 import com.mihaicrisan.busucluj.telemetry.Telemetry
 import java.time.Instant
@@ -143,7 +141,8 @@ private const val MAX_FONT_SCALE = 1.3f
  */
 @Composable
 fun PlusPaywall(
-    store: PlusStore,
+    access: PlusAccess,
+    offers: List<PlusOffer>,
     model: PlusPaywallModel,
     onClose: () -> Unit,
     onUseGoldIcon: () -> Unit,
@@ -172,7 +171,7 @@ fun PlusPaywall(
                     },
                 )
             } else {
-                PaywallPage(store, model, onClose)
+                PaywallPage(access, offers, model, onClose)
             }
         }
     }
@@ -180,11 +179,9 @@ fun PlusPaywall(
 }
 
 @Composable
-private fun PaywallPage(store: PlusStore, model: PlusPaywallModel, onClose: () -> Unit) {
+private fun PaywallPage(access: PlusAccess, offers: List<PlusOffer>, model: PlusPaywallModel, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current
-    val access by store.access.collectAsStateWithLifecycle()
-    val offers = rememberPlusOffers(store)
     val plans = rememberPagerState(
         initialPage = offers.indexOfFirst { it.plan == model.openingPlan }.coerceAtLeast(0),
     ) { offers.size }
