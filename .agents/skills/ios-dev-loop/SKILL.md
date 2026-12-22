@@ -23,7 +23,8 @@ Screenshots, recordings and interaction (tap, swipe, type, accessibility tree) g
 
 - Pipe xcodebuild through `xcbeautify --quieter`; raw output is enormous.
 - New targets, dependencies or settings go in `project.yml`, never in Xcode (the project is regenerated on every `ios:build`).
-- SPM resolution issues: `rm -rf apps/ios/.build` and rebuild.
+- "out-of-date resolved file": `project.yml` and `Package.resolved` disagree, run `mise run ios:packages`.
+- Broken package checkouts: once no other worktree is building, `rm -rf ~/Library/Caches/busu-spm` (shared by all of them) and rebuild.
 
 ## Data that doesn't show up
 
