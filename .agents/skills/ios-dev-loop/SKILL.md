@@ -35,6 +35,18 @@ Read `.claude/docs/transit-data-model.md` first (tables, joins, the `liveVehicle
 
 Launch with `--console-pty` to see these errors.
 
+## Freezes and false alarms seen before
+
+| What you see | Cause | Where |
+|---|---|---|
+| the app freezes when a switch that touches PostHog is flipped | PostHog's lock and SwiftUI's update lock wait on each other: PostHog calls stay on `trackQueue` | `Telemetry.apply`, BUSU-187 |
+| main thread stuck in a date loop | CoreLocation gives `distantPast` or `distantFuture` for a visit it didn't fully record | `VisitRecord.isComplete`, BUSU-107 |
+| every read times out after 30 s with a working network | a Convex socket stuck by a deadlock in SDK 0.8. 0.9 fixes that one, but Android 1.4.0 and 1.5.0 still report timeouts, so there is another cause (iOS: none from 1.4.0 as of 2026-12-22) | BUSU-167; Sentry's `ws.*` tags say what the socket was doing |
+| Sentry shows watchdog kills from one phone, each with another git sha | dev builds reinstalled over a running app, not crashes | tracking is on in production only |
+| Sentry shows hangs of several minutes on an idle main thread | the old hang detector counted time in the background; MetricKit replaced it | `Telemetry.startSentry` |
+
+To see where a frozen simulator app is stuck: `pgrep -fl 'Busu.app/Busu'` (the path has the simulator's UDID), then `sample <pid> 3`.
+
 ## "PosterBoard quit unexpectedly" dialogs
 
 The simulator's wallpaper service is crash-looping on a bad StandBy clock descriptor (`descriptors must have descriptorIdentifiers` in its log), an iOS 27 runtime bug that is harmless to the app. Once nothing else is using that simulator, `mise run ios:simulator:reset-posters busu-dev` (or `"Busu Tests"`) stops it. A new simulator can still crash once on its first boot. The task is temporary: it and this section go once a runtime ships without the bug.

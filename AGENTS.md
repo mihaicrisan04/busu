@@ -33,6 +33,7 @@ Load the matching skill before the work (Claude: Skill tool; Codex: read `.agent
 | `busu-cluj-conventions` | any commit, branch or PR |
 | `ios-dev-loop` | debugging `apps/ios` without Xcode: failed builds, logs, data that doesn't show up |
 | `verify-busu` | proving a change on the running apps: which surface it needs, reaching each screen and state, evidence for both platforms, cleanup |
+| `investigate-user-report` | a rider says something is wrong: a review, an email, a message; "is it only them?" |
 | `release` | cutting, building, uploading or submitting a release, hotfixes, "what's ready to ship" |
 | `app-status` | maintenance windows and forced updates via `busu-cluj.app/status.json` |
 | `busu-prod-server` | the Hetzner vps running Convex: health, hcloud, alerts, OOMs, backups hurting prod |
