@@ -181,7 +181,7 @@ private struct WheelsTimetable: View {
             .pickerStyle(.segmented)
             .padding(.horizontal)
             TimelineView(.everyMinute) { context in
-                let clock = ServiceClock(context.date)
+                let clock = ServiceClock(AppClock.at(context.date))
                 wheels(now: clock.minute, today: clock.day)
                     .onChange(of: clock.day) { old, new in
                         // at 03:00 a tab following now moves on to the new service day

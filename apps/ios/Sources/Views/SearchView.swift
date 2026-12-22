@@ -22,7 +22,7 @@ struct SearchView: View {
         case lines, stations
     }
 
-    @State private var query = ""
+    @State private var query: String
     /// Scrolling the results tucks the dial away (keyboard-style) so the list
     /// gets the height; tapping the query bar — or clearing the query — brings
     /// it back.
@@ -62,12 +62,14 @@ struct SearchView: View {
         onShowLine: @escaping (Route) -> Void,
         onShowStation: @escaping (PlainStop) -> Void,
         mode: Binding<Mode>,
-        retaps: Int = 0
+        retaps: Int = 0,
+        query: String = ""
     ) {
         self.onShowLine = onShowLine
         self.onShowStation = onShowStation
         _mode = mode
         self.retaps = retaps
+        _query = State(initialValue: query)
         _page = State(initialValue: mode.wrappedValue)
         _settled = State(initialValue: mode.wrappedValue)
         _progress = State(initialValue: PagerProgress(mode.wrappedValue == .lines ? 0 : 1))
