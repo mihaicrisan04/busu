@@ -161,6 +161,10 @@ run = "bun scripts/release-notes.ts"
 description = "Bundle every release's highlights into both apps' What's New feed (whats-new.json)"
 run = "bun scripts/whats-new.ts"
 
+[tasks."pr:self-merge"]
+description = "Say whether a PR is low-risk enough for an agent to merge (scripts/lib/self-merge.ts); --confirm squash-merges it"
+run = "bun scripts/self-merge.ts"
+
 [tasks."social:render"]
 description = "Render social posts for every platform into assets/social/<slug>/ (apps/composer/src/social/posts; SLUG=<slug> for one)"
 dir = "{{config_root}}/apps/composer"
@@ -391,6 +395,10 @@ run = "bun run typecheck"
 [tasks."check:test"]
 hide = true
 run = "bun run test"
+
+[tasks."check:scripts"]
+hide = true
+run = "bun test scripts"
 
 [tasks."check:strings"]
 hide = true

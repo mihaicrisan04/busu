@@ -38,7 +38,8 @@ Style: very concise, casual, very little uppercase.
 
 ## Branching
 
-- Trunk-based: every PR targets `main` and is squash-merged (`gh pr merge --squash`), so the PR title becomes the commit. Merging is Mihai's call.
+- Trunk-based: every PR targets `main` and is squash-merged (`gh pr merge --squash`), so the PR title becomes the commit. Merging is Mihai's call, with one exception below.
+- **Low-risk PRs an agent may merge itself**: once Mihai has asked for the PR and its checks are done, run `mise run pr:self-merge <n>`. If it says the PR qualifies, `--confirm` merges it; then say so, with the link. If it says no, the PR waits for Mihai: never split a PR, retarget it or merge another way to get around it. What qualifies is in `scripts/lib/self-merge.ts`: internal docs, composer sources and new test files. Nothing that reaches riders, goes to prod or sets the rules for agents, that file included.
 - Branch name: the one Linear generates for the issue (`gitBranchName`, "Copy git branch name"), e.g. `mihai/busu-123-short-slug`. Without an issue: `mihai/short-kebab-slug`.
 - One request is one PR. Small PRs over big ones.
 - Releases, tags, hotfixes and version bumps: the `release` skill.
