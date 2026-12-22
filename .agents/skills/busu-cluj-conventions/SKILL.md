@@ -24,6 +24,13 @@ chore(dev): worktrees run setup on create
 
 - The problem in a sentence or two, then what changed and why as short bullets. Headers (`problem` / `change` / `verification`) only for large PRs.
 - A **verification** line: what you actually ran or checked and the result, and what you couldn't check. "builds" alone isn't enough for behavior changes. UI changes get before/after screenshots uploaded to the PR, never committed.
+- Three optional sections, each only when it has something to say. A small fix needs none of them:
+  - **behaviour changes to sign off**: what users have today → what they get now, for anything removed, moved or with a new default. Mihai reads this one first, so a change that isn't listed is a change he didn't approve.
+  - **edge cases**: `case: how it was checked → result`, one line each. "How" is a test, a simulator, a phone, or "read in code". Cover AGENTS.md's "Hit every surface" entries that apply.
+  - **not tried**: platforms, devices or states nobody has run this on.
+- Report flaky tests with counts, on `main` too: "fails 3 of 16 on main, 7 of 16 here".
+- An approach you measured and dropped gets one line with the number, so nobody tries it again.
+- Lists, not tables or `<details>`: the body becomes the squash commit's message.
 - `Fixes BUSU-123` when the PR finishes the issue, `Refs BUSU-123` for a partial step. Before merging, note in the issue what shipped and open new issues for leftovers.
 - Last line: the model and harness that actually did the work, `Made with <model> in <harness> (T3 Code).` (e.g. `Made with GPT-6.1 Sol in Codex (T3 Code).`). This repo opts in to that line; it overrides the global no-AI-mention rule for PR bodies only. Commits never mention AI and never carry `Co-Authored-By`.
 

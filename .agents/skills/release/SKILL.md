@@ -56,7 +56,12 @@ highlights:                       # the in-app What's New sheet (BUSU-25, BUSU-1
         afterGift: { title: { ro: "…", en: "…" }, body: { ro: "…", en: "…" } }
 ```
 
-- **What goes in:** user-visible changes only, 4–9 bullets per language, most noticeable first. Backend, CI and refactors stay out.
+- **What goes in:** user-visible changes only, at least 4 bullets per language. Backend, CI and refactors stay out.
+- **Order:** the first bullet is what most riders notice in their first minute after updating, not the change that took the most work. Things that got better come next. Fixes go last, in one or two bullets.
+- **Fixes are told as symptoms**, with the condition, so a rider can tell whether it was their bug: "a line that didn’t load tries again by itself", not "fixed a loading issue".
+- **A change someone could miss or dislike** (something removed, moved or off by default) gets its own bullet that says so plainly.
+- **Check each bullet against its PR**: the button names, and that both platforms really have it.
+- **Limits**, enforced by `mise run check`: at most 9 bullets per language, 200 characters each, no em dashes.
 - **Voice:** `docs/copy.md`. RO can carry a bullet EN doesn't need (e.g. "Setările sunt acum complet în română").
 - **Quote** any bullet that contains `": "`, or YAML reads it as a map, and every `{ ro: …, en: … }` string with a comma, or YAML cuts it there (the schema rejects the stray key).
 - **Highlights** are not the notes again: a few short, concrete wins, a title and one line each. After writing them, `mise run release:whats-new` bundles them into both apps (`whats-new.json`, committed with the notes); `mise run check` fails while it's stale.
@@ -148,6 +153,20 @@ iOS goes through the App Store Connect API: the `asc` CLI with the team key "bus
 - Close out:
   - finish the log in the `Release x.y.0` issue and mark it Done;
   - the release status in the agent's own notes, if it keeps any (Claude: the `release-track-status` memory).
+
+## Seen before
+
+Failures that already happened here. Add a row when a release hits a new one.
+
+| What you see | Cause | Fix |
+|---|---|---|
+| a workflow fails in seconds with no log; the run page says "recent account payments have failed or your spending limit needs to be increased" | the GitHub Actions budget is used up | Mihai raises it, or use the by-hand fallbacks in step 6 and `infra/README.md` |
+| "The job was not acquired by Runner of type hosted" | GitHub had no macOS runner | rerun it |
+| archive fails on the limit of development certificates | every CI run made a new "Created via API" certificate (BUSU-189) | the workflow revokes them now; if it comes back, check its last step ran |
+| "No profiles for …", "Cloud signing permission error", "Invalid Signature" | a missing or stale profile or certificate (BUSU-51, BUSU-150) | step 6, iOS |
+| `asc`: "private key file is too permissive" | the `.p8` is readable by others | `chmod 600` it |
+| Play warns that native code has no debug symbols | the pinned NDK isn't installed, and AGP skips the symbols silently | `sdkmanager "ndk;<version>"` (`apps/android/AGENTS.md`) |
+| the landing deploy fails in `bun run build`, in `transit` | a public query to prod failed during the build | check that prod is up (`busu-prod-server`), then rerun |
 
 ## Hotfix x.y.z
 
