@@ -14,7 +14,8 @@ Build to verify by default. A change users can see gets exercised on the real su
 | change | proof |
 |---|---|
 | Swift or Kotlin with no visible effect, copy, tokens covered by a test | `mise run check` and the platform build. Do not launch anything, and say so |
-| UI on one platform | that platform's simulator or emulator, plus the twin screen on the other platform when the change has one |
+| static layout, text, colours, dark mode, RO/EN on a screen the shots draw | `mise run ios:shots <screen>` and `mise run android:shots <screen>`, before and after, and look at the pictures. No device needed |
+| any other UI on one platform | that platform's simulator or emulator, plus the twin screen on the other platform when the change has one |
 | shared behaviour (a feature, a fix both apps need) | both platforms, unless the other one has an explicit follow-up (AGENTS.md, "Hit every surface") |
 | scrolling, animation, frame drops, sheets and detents, keyboard overlap | simulator shows layout only. Performance and gesture feel are `INCONCLUSIVE` until Mihai's phone: offer `mise run ios:device` |
 | live data, sync, offline recovery | device is the ground truth (the simulator is not a reliable Convex client). Simulator result is reported as inferred |
@@ -22,6 +23,8 @@ Build to verify by default. A change users can see gets exercised on the real su
 | landing | `bun dev` (astro) and the page in the browser |
 
 `mise run check` first, always.
+
+Shots (`apps/ios/AGENTS.md`, `apps/android/AGENTS.md`: where they land, how to add a screen) draw the real views from made-up data. They prove nothing about gestures, sheets and detents, the keyboard, animation, the map or live data: those still need the simulator, the emulator or the phone.
 
 ## Doctor
 
@@ -92,7 +95,7 @@ Every UI change is walked through AGENTS.md's "Hit every surface" list: both app
 
 ## Evidence
 
-- Before and after screenshots per platform, named with the SHA, uploaded to the PR and never committed.
+- Before and after screenshots per platform (shots where they are enough), named with the SHA, uploaded to the PR and never committed.
 - iOS `print` output: `xcrun simctl launch --console-pty busu-dev com.mihaicrisan.busucluj.dev` (the app has no os_log subsystem, so `log stream` shows nothing of ours).
 - Android: `adb logcat --pid=$(adb shell pidof com.mihaicrisan.busucluj.dev)`.
 - Backend on dev: `cd packages/backend && ./selfhost/env.sh dev bunx convex logs`, `./selfhost/env.sh dev bunx convex data <table>`.

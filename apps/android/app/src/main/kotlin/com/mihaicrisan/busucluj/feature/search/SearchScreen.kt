@@ -130,6 +130,7 @@ fun SearchScreen(
     onModeRequestHandled: () -> Unit = {},
     /** Taps on Search's tab while it is open: each opens the page's input. */
     retaps: Int = 0,
+    initialQuery: String = "",
 ) {
     val routes by repository.routes.collectAsStateWithLifecycle()
     val routesState by repository.routesState.collectAsStateWithLifecycle()
@@ -137,7 +138,7 @@ fun SearchScreen(
     val override by DebugOverrides.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
     val pager = rememberPagerState { SearchMode.entries.size }
     val animations = rememberAnimationsEnabled()
     val focusManager = LocalFocusManager.current

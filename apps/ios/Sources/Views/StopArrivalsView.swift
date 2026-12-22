@@ -29,7 +29,7 @@ struct StopArrivalsView: View {
         let _: Void = RenderProbe.hit("StopArrivalsView")
         ScrollView {
             TimelineView(StationLine.clock) { context in
-                let lines = model.lines(at: context.date, starred: favorites.favoriteIds)
+                let lines = model.lines(at: AppClock.at(context.date), starred: favorites.favoriteIds)
                 VStack(spacing: 0) {
                     if lines.isEmpty, repository.isOffline {
                         offline

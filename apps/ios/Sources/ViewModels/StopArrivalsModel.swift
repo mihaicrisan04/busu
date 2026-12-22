@@ -51,7 +51,7 @@ extension EnvironmentValues {
 final class StopArrivalsModel {
     private var live: [StopArrival] = []
     /// When `live` landed: its ETAs count from then.
-    private var receivedAt = Date.now
+    private var receivedAt = AppClock.now
     private var timetable: [StopPass] = []
     private var received = false
     private var timetableAnswered = false
@@ -98,7 +98,7 @@ final class StopArrivalsModel {
             do {
                 for try await update in source.arrivals(stopId) {
                     guard isCurrent(stopId) else { return }
-                    receivedAt = .now
+                    receivedAt = AppClock.now
                     live = update
                     received = true
                     resubscribe.received()

@@ -10,14 +10,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mihaicrisan.busucluj.R
 import com.mihaicrisan.busucluj.design.DS
 import com.mihaicrisan.busucluj.design.BusuIcons
@@ -25,7 +23,6 @@ import com.mihaicrisan.busucluj.plus.Plus
 import com.mihaicrisan.busucluj.plus.PlusAccess
 import com.mihaicrisan.busucluj.plus.PlusOffer
 import com.mihaicrisan.busucluj.plus.PlusPlan
-import com.mihaicrisan.busucluj.plus.PlusStore
 
 /**
  * Busu+ at the top of Settings: the lockup over [status], one button. Settings
@@ -60,27 +57,25 @@ fun PlusSettingsRow(status: String, onClick: () -> Unit, showsGift: Boolean, mod
 
 /** What the Settings row says under "Busu+": the gift, the cheapest month, or the plan and its next date. */
 @Composable
-fun plusStatus(store: PlusStore): String {
-    val access by store.access.collectAsStateWithLifecycle()
-    val offers = rememberPlusOffers(store)
-    return when (val now = access) {
-        is PlusAccess.Gift -> stringResource(R.string.settings_plus_gift_status, dayText(Plus.giftLastDay(now.until)))
+fun plusStatus(access: PlusAccess, offers: List<PlusOffer>): String {
+    return when (access) {
+        is PlusAccess.Gift -> stringResource(R.string.settings_plus_gift_status, dayText(Plus.giftLastDay(access.until)))
         PlusAccess.Free -> PlusOffer.cheapestMonth(offers)?.let { stringResource(R.string.plus_status_from, it) }
             ?: stringResource(R.string.plus_status_features)
         PlusAccess.Lifetime -> stringResource(R.string.plus_plan_lifetime)
         is PlusAccess.Subscribed -> when {
-            now.plan == PlusPlan.LIFETIME -> stringResource(R.string.plus_plan_lifetime)
-            now.inGrace -> stringResource(R.string.plus_status_billing_issue)
-            now.until == null ->
-                stringResource(if (now.plan == PlusPlan.YEARLY) R.string.plus_status_yearly else R.string.plus_status_monthly)
+            access.plan == PlusPlan.LIFETIME -> stringResource(R.string.plus_plan_lifetime)
+            access.inGrace -> stringResource(R.string.plus_status_billing_issue)
+            access.until == null ->
+                stringResource(if (access.plan == PlusPlan.YEARLY) R.string.plus_status_yearly else R.string.plus_status_monthly)
             else -> stringResource(
                 when {
-                    now.plan == PlusPlan.YEARLY && now.renews -> R.string.plus_status_yearly_renews
-                    now.plan == PlusPlan.YEARLY -> R.string.plus_status_yearly_ends
-                    now.renews -> R.string.plus_status_monthly_renews
+                    access.plan == PlusPlan.YEARLY && access.renews -> R.string.plus_status_yearly_renews
+                    access.plan == PlusPlan.YEARLY -> R.string.plus_status_yearly_ends
+                    access.renews -> R.string.plus_status_monthly_renews
                     else -> R.string.plus_status_monthly_ends
                 },
-                dayText(now.until),
+                dayText(access.until),
             )
         }
     }

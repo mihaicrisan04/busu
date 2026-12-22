@@ -78,7 +78,7 @@ struct ServiceClock: Equatable {
     }
 
     static var now: ServiceClock {
-        ServiceClock(Date())
+        ServiceClock(AppClock.now)
     }
 
     /// The service day after this one.

@@ -54,7 +54,7 @@ struct BusuApp: App {
 
     /// Render navigation-bar titles in the rounded system font (UIKit draws them,
     /// so SwiftUI's app-wide `.fontDesign(.rounded)` doesn't reach them).
-    private static func configureNavigationBarFont() {
+    static func configureNavigationBarFont() {
         func rounded(_ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
             let base = UIFont.systemFont(ofSize: size, weight: weight)
             guard let descriptor = base.fontDescriptor.withDesign(.rounded) else { return base }
