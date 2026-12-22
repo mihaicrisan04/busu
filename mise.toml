@@ -94,6 +94,11 @@ description = "Build the landing and report how every /orar page shows on Google
 dir = "{{config_root}}/apps/landing"
 run = ["bun run build", "bun scripts/seo-report.ts"]
 
+[tasks."landing:weight"]
+description = "Build the landing and check its pages against their HTML, CSS and JS budgets, as CI does"
+dir = "{{config_root}}/apps/landing"
+run = ["bun run build", "bun scripts/check-weight.ts"]
+
 [tasks."app:status"]
 description = "Show busu-cluj.app/status.json as the next landing deploy ships it (forced update + maintenance switch)"
 dir = "{{config_root}}/apps/landing"
