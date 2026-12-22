@@ -15,7 +15,7 @@ bun scripts/check-permissions.ts ios   # entitlements + usage strings vs docs/co
 ```
 
 - When to launch the simulator, and how: `verify-busu` skill ("Pick the surface"). `mise run ios:device` installs on the paired iPhone (signing notes in `README.md`).
-- `ios:shots` draws the app's own views from made-up data, clock pinned and no backend, on the "Busu Tests" simulator: `.build/shots/<screen>-<state>-<light|dark>-<ro|en>.png`. The same code draws the same bytes, so for a before/after pair copy the folder, change the code and run it again. A new picture is one `Shot` in `Tests/Shots/Shots.swift` over the data in `ShotData.swift`; a view that reads the time does it through `AppClock`, so it can be pinned. No map: that needs a real device.
+- `ios:shots` draws the app's own views from made-up data, clock pinned and no backend, on its own "Busu Shots" simulator: `.build/shots/<screen>-<state>-<light|dark>-<ro|en>.png`. The same code draws the same bytes, so for a before/after pair copy the folder, change the code and run it again. A new picture is one `Shot` in `Tests/Shots/Shots.swift` over the data in `ShotData.swift`; a view that reads the time does it through `AppClock`, so it can be pinned. No map: that needs a real device.
 - Builds only use the versions in `Package.resolved` and fail when `project.yml` asks for others: run `ios:packages`, then commit the `Package.resolved` diff. Every worktree on the same `Package.resolved` shares one package folder in `~/Library/Caches/busu-spm`, so call `scripts/xcodebuild.sh` instead of `xcodebuild` for a custom build.
 
 ## CI

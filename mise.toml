@@ -38,7 +38,7 @@ run = "./gradlew --console=plain :app:testDebugUnitTest"
 [tasks."android:shots"]
 description = "Draw the app's screens from made-up data into apps/android/build/shots, light and dark, RO and EN; [screen] draws just that one (app/src/shots)"
 dir = "{{config_root}}/apps/android"
-usage = 'arg "[screen]" help="station, line, search, settings, paywall"'
+usage = 'arg "[screen]" { choices "station" "line" "search" "settings" "paywall" }'
 run = '''
 set -e
 mkdir -p build/shots
@@ -255,13 +255,13 @@ scripts/xcodebuild.sh \
 description = "Draw the app's screens from made-up data into apps/ios/.build/shots, light and dark, RO and EN; [screen] draws just that one (Tests/Shots)"
 dir = "{{config_root}}/apps/ios"
 depends = ["ios:project"]
-usage = 'arg "[screen]" help="station, line, search, settings, paywall"'
+usage = 'arg "[screen]" { choices "station" "line" "search" "settings" "paywall" }'
 run = '''
 set -eo pipefail
 export TEST_RUNNER_BUSU_SHOTS_DIR="$PWD/.build/shots" TEST_RUNNER_BUSU_SHOTS_SCREEN="${usage_screen:-}"
 mkdir -p .build/shots
 rm -f .build/shots/"${usage_screen:-}"*.png
-UDID=$(mise run -q ios:simulator "${BUSU_TEST_SIMULATOR:-Busu Tests}")
+UDID=$(mise run -q ios:simulator "Busu Shots")
 if xcrun simctl boot "$UDID" 2>/dev/null; then trap 'xcrun simctl shutdown "$UDID"' EXIT; fi   # one boot for both languages
 shots() { scripts/xcodebuild.sh -destination "id=$UDID" -derivedDataPath .build "$@" | xcbeautify --quieter; }
 shots build-for-testing

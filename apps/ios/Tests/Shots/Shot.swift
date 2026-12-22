@@ -12,7 +12,8 @@ import UIKit
 struct Shot {
     let screen: String
     let state: String
-    /// Drawn without the status bar's inset, as a sheet pulled all the way up is.
+    /// Drawn as a sheet pulled all the way up is: no status bar inset, and dark
+    /// mode's lighter colours for a raised view.
     let isSheet: Bool
     /// The phone's own unless it's taller, to show what a phone would have to scroll to.
     let height: CGFloat?
@@ -77,6 +78,7 @@ private final class ShotStudio {
     private let window: UIWindow
 
     init(_ shot: Shot, style: UIUserInterfaceStyle) async throws {
+        BusuApp.configureNavigationBarFont()
         AppClock.pinned = ShotData.now
         PlusStore.shared.forcedAccess = .gift
         DebugOverrides.shared.value = shot.override
@@ -89,6 +91,7 @@ private final class ShotStudio {
         let screen = try UIHostingController(rootView: Self.dressed(shot.content(), preferences: shot.preferences))
         if shot.isSheet {
             screen.additionalSafeAreaInsets.top = -window.safeAreaInsets.top
+            screen.traitOverrides.userInterfaceLevel = .elevated
         }
         window.rootViewController = screen
         window.isHidden = false

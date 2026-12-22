@@ -63,13 +63,13 @@ struct SearchView: View {
         onShowStation: @escaping (PlainStop) -> Void,
         mode: Binding<Mode>,
         retaps: Int = 0,
-        query: String = ""
+        initialQuery: String = ""
     ) {
         self.onShowLine = onShowLine
         self.onShowStation = onShowStation
         _mode = mode
         self.retaps = retaps
-        _query = State(initialValue: query)
+        _query = State(initialValue: initialQuery)
         _page = State(initialValue: mode.wrappedValue)
         _settled = State(initialValue: mode.wrappedValue)
         _progress = State(initialValue: PagerProgress(mode.wrappedValue == .lines ? 0 : 1))

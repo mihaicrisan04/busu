@@ -53,7 +53,7 @@ android {
         applicationId = "com.mihaicrisan.busucluj"
         minSdk = 26
         targetSdk = 36
-        versionCode = commitCount
+        versionCode = if (shotsDir == null) commitCount else 1 // Settings shows it: a commit must not change a shot
         versionName = "1.5.0"
 
         buildConfigField("String", "MAPBOX_ACCESS_TOKEN", "\"$mapboxToken\"")

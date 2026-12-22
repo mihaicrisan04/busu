@@ -58,7 +58,7 @@ extension Shot {
     }
 
     static func search(_ query: String) -> some View {
-        SearchView(onShowLine: { _ in }, onShowStation: { _ in }, mode: .constant(.lines), query: query)
+        SearchView(onShowLine: { _ in }, onShowStation: { _ in }, mode: .constant(.lines), initialQuery: query)
     }
 
     static func paywall(_ preset: PaywallPreset) -> some View {
