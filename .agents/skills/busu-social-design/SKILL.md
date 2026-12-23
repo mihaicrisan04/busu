@@ -1,6 +1,6 @@
 ---
 name: busu-social-design
-description: How Busu Cluj social posts look and ship. Layouts at 1080×1440, the TikTok 9:16 frame, type and colour rules, the post manifest in apps/composer/src/social/posts, rendering every platform with mise run social:render, and the QA checklist. Use when building, laying out, resizing or rendering a carousel, slide or post for Instagram, TikTok, Threads, Facebook or X, or when changing the social layouts.
+description: Build and QA Busu social post manifests, layouts and platform renders.
 ---
 
 # Busu social: design and shipping
@@ -18,24 +18,9 @@ Write a post once as a manifest; the composer renders every platform from it. Co
    - `sheet.jpg`: a contact sheet of both frames
 4. QA (below), then show Mihai `sheet.jpg` and `captions.md`. He posts.
 
-## Layouts (`src/social/post.ts` → `Slide`)
+## Layout
 
-| Layout | Use | Fields |
-|---|---|---|
-| `cover` | slide 1, the grid thumbnail; a "swipe →" pill instead of the footer | `hook`, `sub?` "(subline)", `visual?` |
-| `setup` | a few plain lines of context for a guide (rarely needed; never poetic lead-ins) | `lines[]` |
-| `content` | one idea per slide | `kicker?` "01 · …", `title`, `body?[]`, `visual?` |
-| `number` | a big number that is the point | `title?`, `value`, `unit?`, `caption?` |
-| `list` | 3–5 short items with purple bullets | `title`, `items[]` |
-| `cta` | the last slide; no footer | `lead`, `keyword?` (default "link în bio"), `visual?` (default the bu/su icon) |
-| `meme` | a lowercase deadpan one-liner over a visual | `line`, `visual?` |
-| `end` | the meme closer: one line + the icon, no link | `line` |
-
-Visuals: `phone` (a real screen from `assets/app-store/raw/`, rising off the bottom), `glyph` (bus or tram), `icon` (bu/su), `image` (a cutout under `assets/`). There's one visual per slide. No made-up UI widgets (a fake "35 · 2 min" badge was tried and rejected): if it's app UI, use a real screen.
-
-Phone style per post (`phones`): `bleed` (default; 620 px phone rising off the bottom edge), `full` (the whole phone fits under the title), `bare` (the screen without a frame, soft shadow). Variants of one post spread it: `post({ ...intro, slug: "…-full", phones: "full" })`.
-
-Tones: `light` (default, white), `brand` (mid purple; the CTA), `dark` (ink; identity posts). Pixel specs are in `references/components.md`.
+Use the Slide type in `apps/composer/src/social/post.ts` and `references/components.md` for layouts and fields. One visual per slide. Set phones to bleed, full or bare and tones to light, brand or dark.
 
 ## Rules
 

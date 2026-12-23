@@ -1,17 +1,11 @@
 ---
 name: copywriting
-description: Writing, rewriting or reviewing any Busu Cluj copy, in Romanian and English. App strings (iOS xcstrings, Android strings.xml), notifications and permission prompts, the landing site and its help/privacy pages, App Store and Google Play listings, release notes and What's New, status.json messages, social slides and captions. Use for "write copy for", "improve this copy", "rewrite this", "headline", "CTA", "tagline", "this sounds like AI", "make it sound human", "what should this button say", or before shipping any user-facing string. Drafts are free of AI tells in both languages, and every claim is true today.
+description: Write or review Busu user-facing RO and EN copy for apps, landing, stores, releases, email and social.
 ---
 
 # Copywriting (Busu Cluj)
 
-Write Busu copy that is clear, true, and sounds like Mihai: one person in Cluj who built the transit app he wanted. Adapted from coreyhaines31/marketingskills `copywriting` and owned by this repo now, so edit it freely.
-
-## Before writing
-
-1. **Read `docs/copy.md`.** It's the canonical voice (maker in singular, "reminder", "Busu e gratuită", no em dashes) and wins over this skill wherever they differ.
-2. **Read `references/busu.md`.** Product facts, audience, the proof that exists, claims to avoid, and the RO/EN glossary. Ask Mihai only for what's missing from it and the task.
-3. **Find the surface** in the table below and open the existing copy around the spot you're writing. Neighbouring strings set the length, tone and terms.
+Read `docs/copy.md` for voice and `references/busu.md` for facts and glossary. Match nearby strings. The voice guide wins. State the diagnosis in one line. Preserve Mihai's language and angle in drafts. For point edits touch only the requested text.
 
 ## Surfaces
 
@@ -35,34 +29,9 @@ Every string ships in RO and EN, on iOS and Android alike (AGENTS.md → Hit eve
 - **Romanian register:** "tu", short verbs, everyday words. English loanwords people say ("live", "reminder", "feedback", "tap" in posts) beat stilted Romanian ones. Diacritics always (ă â î ș ț, comma-below ș/ț, never cedilla ş/ţ).
 - **Use the glossary** in `references/busu.md`. One word per thing, repeated: a stop is "stație" everywhere, not "stație" here and "oprire" there.
 
-## Diagnose first
-
-| Situation | You were given | Your job |
-|---|---|---|
-| **A. Blank** | a one-line ask, or a new feature with no copy | Build it from `references/busu.md` and the feature. Latitude on angle, none on facts |
-| **B. Mihai's draft** | his wording, rough or not | Keep his angle and vocabulary; fix buried leads, vague lines, AI tells, length |
-| **C. Point edit** | "fix this string", "shorten the subtitle" | Change only that, plus the minimum around it to fit. Leave the rest untouched |
-
-State the diagnosis in one line with the evidence before writing. In B and C, his word choices are voice choices: if he wrote "autobuzele dorm", don't upgrade it to "nu circulă vehicule".
-
 ## Drafting
 
-- **Decompose and lock.** Split the job into units (title, body, button, each bullet). For each, draft two or three candidates, keep the best, fix its worst flaw, lock it. Then read the whole thing once in each language.
-- **Three-question gate**, per line:
-  1. Can the reader picture it? "Vezi unde e autobuzul tău" beats "informații în timp real".
-  2. Can it be proven true or false? "Actualizat la câteva secunde" is a claim; "cea mai bună aplicație" is decoration.
-  3. Could the official Tranzy app or Google Maps say this exact line? Then it fails the swap test.
-  Three passes, keep it. Two, sharpen the weak one. One or none, rewrite it from the facts or flag `[NEED: ...]`.
-- **Ration the punch.** Most lines are plain and specific. A surface gets one or two lines with personality ("Autobuzele dorm", "Busu e la revizie"), usually the title.
-- **Leave-it-alone test.** Before delivering, revert every change you can't give a reason for.
-
-## Principles
-
-- **Clarity over cleverness.** Someone reads this at a stop with a bus coming. If a line needs decoding, it failed.
-- **What the user sees and does, not what the code does.** Release notes describe the change on screen ("Fișa liniei se deschide doar cât să vezi linia"), never the fix ("Am refactorizat sheet-ul").
-- **Specific over vague.** Line numbers, minutes, "la câteva secunde", the SMS number 7479, "vineri dimineața".
-- **True today.** Every claim must hold in the shipped app on both platforms. Unsupported claims don't get written: name the claim, say why, offer the closest true version, and say what would unlock it (a rating count, a usage number from PostHog, Android being live on Play).
-- **Calm and declarative.** No hype, no exclamation marks except in a genuine thank-you ("mulțumesc!"), no emoji in app or store copy.
+Write as one person in Cluj. Describe the visible outcome in concrete terms. Check each claim against both shipped apps. Name gaps as [NEED] and offer a supported alternative. Keep personality to one or two lines per surface. Skip hype, emoji and exclamation marks except genuine thanks. Run the self-check in `references/ai-tells.md` in both languages.
 
 ## UI microcopy
 
@@ -74,19 +43,6 @@ Most Busu copy is UI. For strings inside the apps:
 - **Length:** match the neighbouring strings and the space. Romanian runs ~20–30% longer than English: check the RO string fits wherever the EN one barely does.
 - **Sentence case** everywhere except the listing's section headers, which are uppercase by convention.
 
-## No AI tells (both languages)
-
-Never write:
-
-1. **Contrast reveals.** "It's not X, it's Y" / "Nu e X, e Y", "Nativă, nu un site deghizat", "Live, nu din orar". State Y with its reason.
-2. **Negation lists.** "No X, no Y, no Z" / "Fără X, fără Y, fără Z". Busu's real absences (no account, no ads, location stays on the phone) are selling points: state them **once per surface, in one plain sentence**, next to the CTA or in the closing paragraph. Everywhere else say what happens.
-3. **Trailing pile-ons.** A full claim, then a comma and more clauses. End the sentence at the claim.
-4. **Self-answered questions and colon reveals.** "The result?" / "Rezultatul?", "Partea cea mai bună: …". A question in the reader's voice ("Grăbit?") is fine.
-5. **Stock openers.** "In today's fast-paced world", "Whether you're…", "Say goodbye to", "Imagine…", and their Romanian twins: "Fie că ești…", "Spune adio…", "Imaginează-ți…", "Descoperă…", "Bun venit în era…".
-6. **Em dashes** anywhere in copy.
-
-Full list with Romanian patterns, caps and the self-check: `references/ai-tells.md`. Run its self-check on every draft, in both languages.
-
 ## Landing and store pages
 
 For the landing hero, feature sections and store descriptions, the page frameworks in `references/copy-frameworks.md` apply (the "Now you can" test, discomfort → vision → path, headline formulas). Busu's positioning is in `references/busu.md`; skip the pricing, B2B and testimonial templates, Busu has none of that.
@@ -94,7 +50,5 @@ For the landing hero, feature sections and store descriptions, the page framewor
 ## Output
 
 - **In the repo:** write both languages straight into the files, run the surface's check, and paste its output.
-- **Diagnosis** first, in one line.
 - **High-visibility lines** (landing hero, store subtitle and promo text, a post's hook, a release's first bullet): give two or three options per language with a one-line rationale, recommend one, and write the recommendation into the file.
-- **Point edits (C):** only the changed lines, with a one-line reason each.
-- Flag gaps as `[NEED: ...]` instead of inventing numbers, quotes or features.
+- **Point edits:** only the changed lines, with a one-line reason each.

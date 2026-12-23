@@ -1,39 +1,20 @@
 ---
 name: app-status
-description: Run Busu's remote app switch, busu-cluj.app/status.json. Covers maintenance windows (the apps show "Busu e la revizie" while the backend is down) and forced updates (minVersion), plus checking what's live. Use when Mihai asks to put the app in maintenance, take it out, block old versions, force an update, or asks what the apps currently see.
+description: Check Busu's live status, manage maintenance windows or require a minimum app version.
 ---
 
-# App status: maintenance + forced update
+# App status
 
-How the switch works, the commands and testing: `docs/app-status.md`. This skill is the operator's checklist on top of it.
+See `docs/app-status.md`. A request to change status covers the edit and `mise run landing:deploy`. Other actions such as a migration, PR or merge need their own request.
 
-## Ground rules
-
-- **Mihai asking is the approval** for the edit and the `landing:deploy` that goes with it ("put Busu in maintenance", "require 1.2.0 on iOS"). A Convex deploy, the migration itself or a merge still need their own go.
-- **Deploy from a clean `origin/main`.** `landing:deploy` ships the whole site from the checkout it runs in, so a feature branch or dirty tree ships that work too:
-  ```bash
-  git fetch origin && git worktree add --detach ~/.t3/worktrees/busu-cluj/status origin/main
-  cd ~/.t3/worktrees/busu-cluj/status && mise run worktree:setup   # also copies the env files
-  ```
-  Remove it with `git worktree remove` when done. Never under `/tmp`: worktrees there get deleted mid-task.
-- **`main` is what's live.** Every landing merge redeploys `main`'s `status.json`, so a switch flipped only by hand lasts until the next landing merge.
-- **Messages:** both languages, voice per `docs/copy.md` ("Mut serverul…", "Revin pe la…"). Leave `until` out when there's no honest ETA.
-- **Verify every deploy:** `curl -s https://busu-cluj.app/status.json` shows the change; `curl -sI … | grep -i cache-control` says `max-age=60`. Changes reach open apps within about a minute.
+1. Compare `curl -s https://busu-cluj.app/status.json` with `mise run app:status`. Resolve differences first. Use a clean, current origin/main checkout because the entire site ships. For a fresh worktree run `mise run worktree:setup`. Avoid /tmp.
+2. Make the requested change below. After each deploy read back the live JSON and verify Cache-Control max-age=60.
+3. Landing merges overwrite manual changes. For persistent changes prepare a chore(landing) PR and flag conflicting merges. A maintenance window that opens and closes together needs no commit.
 
 ## Maintenance window
 
-1. `mise run app:maintenance on "<ro>" [HH:MM] --en "<en>"`, `mise run landing:deploy`, verify.
-2. Wait 60–90 s, then tell Mihai it's safe to start. The downtime itself is his, or a separately approved step.
-3. When the backend is confirmed healthy (Better Stack, buses loading): `mise run app:maintenance off`, deploy, verify.
-4. Nothing to commit if on and off happened in the same window. If it stays on longer, open a `chore(landing): …` PR with the change right away and hold other landing merges until it's in.
+Use `mise run app:maintenance on "<ro>" [HH:MM] --en "<en>"` in the voice of `docs/copy.md`. Omit ETA if unknown. Deploy, verify and allow 60–90 seconds for propagation before downtime. Once Better Stack and live buses confirm recovery, use `mise run app:maintenance off`, deploy and verify.
 
-## Forced update (minVersion)
+## Forced update
 
-1. Only gated builds (1.1.0+) can be blocked. Before raising it, pull from PostHog how many active users per platform are below the target (`$app_version` on recent events) and show Mihai. Raising it is his call.
-2. Never set a version that isn't live in that store yet.
-3. One platform at a time: `mise run app:min-version ios 1.2.0`, deploy, verify.
-4. Commit it: a `chore(landing): iOS needs 1.2.0 or newer` PR, so `main` matches what's live.
-
-## Check what's live
-
-`curl -s https://busu-cluj.app/status.json` (what the apps see) vs `mise run app:status` (what the next deploy from this checkout ships). If they differ, reconcile before deploying anything else from the landing site.
+Only builds from 1.1.0 honor the switch. Show active users below the target by platform from recent PostHog events using `$app_version`. Confirm the target is live in that store. Apply one platform at a time with `mise run app:min-version ios 1.2.0` using the requested platform and version, then deploy and verify.
