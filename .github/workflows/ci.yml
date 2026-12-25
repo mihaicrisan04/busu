@@ -4,7 +4,8 @@ name: CI
 # Two required checks that run side by side: `ci` runs `mise run check` (the same lint, typecheck, tests and repo checks
 # as local work), builds the landing and weighs its pages; `android` runs `mise run ci:android`. A job the filter skips reports
 # success, so `changes` failing runs `android` instead of skipping it. iOS builds and tests on Xcode Cloud instead (apps/ios/AGENTS.md), which adds its own check.
-# It runs again on main, because two PRs that each pass can still break each other once both are merged.
+# It runs again on main, because two PRs that each pass can still break each other once both are merged. `android`
+# skips that when the merge left exactly the files its PR already passed with.
 on:
   pull_request:
   push:
@@ -12,7 +13,8 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read # paths-filter lists the PR's files through the API
+  pull-requests: read # paths-filter lists the PR's files through the API; `changes` finds the PR behind a merge
+  checks: read # and whether `android` passed on it
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
@@ -95,10 +97,12 @@ jobs:
     runs-on: ubuntu-slim # one core, a third of the price
     timeout-minutes: 5
     outputs:
-      android: ${{ steps.filter.outputs.android }}
+      android: ${{ steps.filter.outputs.android == 'true' && steps.proven.outputs.android != 'true' }}
     steps:
       - if: github.event_name == 'push' # a PR's files come from the API
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # the merge and its parent
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
@@ -110,6 +114,22 @@ jobs:
               - mise.toml # the job's Java and tasks
               - scripts/check-permissions.ts
               - docs/compliance/permissions.json
+      # The same files in the PR's head and in main mean the PR was up to date, so `android` already ran on exactly this.
+      # Gradle changes still run: only main's runs fill the dependency cache PRs restore.
+      - id: proven
+        if: github.ref == 'refs/heads/main' && steps.filter.outputs.android == 'true'
+        run: |
+          git diff --quiet HEAD^ HEAD -- 'apps/android/*.kts' apps/android/gradle apps/android/gradle.properties || exit 0
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].head.sha // empty') || exit 0
+          [ -n "$head" ] || exit 0
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha) || exit 0
+          [ "$tree" = "$(git rev-parse 'HEAD^{tree}')" ] || exit 0
+          result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/check-runs?check_name=android&filter=latest" --jq '.check_runs[0].conclusion // empty') || exit 0
+          [ "$result" = success ] || exit 0
+          echo "android already passed on these exact files at ${head::8}" >> "$GITHUB_STEP_SUMMARY"
+          echo "android=true" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   android:
     name: android
