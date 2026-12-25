@@ -2,9 +2,9 @@ import CoreLocation
 import Foundation
 
 /// A physical stop, from `actions:getAllStops` — the full reference list (~913),
-/// used to draw the map's station layer. Static data, cached in memory for the
-/// session.
-struct PlainStop: Decodable, Identifiable, Equatable {
+/// used to draw the map's station layer. Saved on the phone by `StopCache`. Equal
+/// only with the same content, so a renamed or moved stop redraws.
+struct PlainStop: Codable, Identifiable, Equatable {
     let _id: String
     let stopId: Int
     let stopName: String
@@ -20,10 +20,6 @@ struct PlainStop: Decodable, Identifiable, Equatable {
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: stopLat, longitude: stopLon)
-    }
-
-    static func == (lhs: PlainStop, rhs: PlainStop) -> Bool {
-        lhs.stopId == rhs.stopId
     }
 }
 

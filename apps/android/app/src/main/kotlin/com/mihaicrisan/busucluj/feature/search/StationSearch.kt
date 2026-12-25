@@ -169,7 +169,7 @@ internal fun StationSearch(
             ),
             verticalArrangement = Arrangement.spacedBy(DS.Space.s),
         ) {
-            val linesLoading = lines.isNullOrEmpty()
+            val linesLoading = lines == null // empty: they failed, so names alone
             val feed = viewModel.feed
             when {
                 stops.isEmpty() && offline -> item(key = "offline") { OfflineStatus(onRetry) }
