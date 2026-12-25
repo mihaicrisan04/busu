@@ -195,7 +195,9 @@ CSVs by `ctp/schedules:fetchSchedules` (cron `sync-schedules`, hourly at :52,
   GitHub to rebuild the landing (`ctp/landingRebuild.ts`, prod only).
 - A service day runs from 03:00 to 03:00 city time (`timetable.ts`).
 - Readers: `queries:routeSchedule` (one line), `queries:daySchedules` (every
-  line for one service day, the Schedules tab), `queries:stopTimetable` /
+  line for one service day, the Schedules tab), `actions:getChangedSchedules`
+  (what differs from a phone's saved copy, matched on `syncedAt`, so every
+  content change must move it), `queries:stopTimetable` /
   `stopDayTimetable` (scheduled passes at a stop: terminal departures plus
   estimated travel time, `network.ts`).
 

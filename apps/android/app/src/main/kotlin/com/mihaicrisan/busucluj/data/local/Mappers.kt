@@ -46,6 +46,7 @@ fun PlainSchedule.toLocal(cachedAt: Long) = LocalSchedule(
     inDepartures = inDepartures,
     outDepartures = outDepartures,
     cachedAt = cachedAt,
+    syncedAt = syncedAt,
 )
 
 /** Cached rows carry no Convex document id; synthesise the logical key instead. */
@@ -60,4 +61,5 @@ fun LocalSchedule.toDto() = PlainSchedule(
     outStopName = outStopName,
     inDepartures = inDepartures,
     outDepartures = outDepartures,
+    syncedAt = syncedAt,
 )

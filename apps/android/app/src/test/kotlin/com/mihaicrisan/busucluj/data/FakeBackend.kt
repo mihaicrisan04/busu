@@ -26,7 +26,8 @@ class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L) {
     val shapeDao = FakeShapeDao()
     val reports = mutableListOf<Pair<Throwable, String>>()
     val convex = convexOver(ffi)
-    val sync = SyncManager(routeDao, stopDao, shapeDao, scheduleDao, FakePrefs(), now = { now })
+    val prefs = FakePrefs()
+    val sync = SyncManager(routeDao, stopDao, shapeDao, scheduleDao, prefs, now = { now })
     val network = MutableStateFlow(true)
     private val reporter = ErrorReporter(isEnabled = { true }, canReachNetwork = { network.value }) { error, context, _ -> reports += error to context }
     val starredRouteIds = MutableStateFlow(emptySet<Int>())
@@ -106,7 +107,12 @@ class FakeScheduleDao : ScheduleDao {
         rows = emptyList()
     }
 
+    override suspend fun delete(routeShortName: String, serviceDay: String) {
+        rows = rows.filter { it.routeShortName != routeShortName || it.serviceDay != serviceDay }
+    }
+
     override suspend fun insert(rows: List<LocalSchedule>) {
+        rows.forEach { delete(it.routeShortName, it.serviceDay) }
         this.rows += rows
     }
 }

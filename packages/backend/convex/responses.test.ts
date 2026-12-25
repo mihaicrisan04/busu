@@ -228,6 +228,12 @@ describe("public responses", () => {
       "getDaySchedules",
       await t.action(api.actions.getDaySchedules, { serviceDay: "lv" }),
     );
+    await matchesFixture(
+      "getChangedSchedules",
+      await t.action(api.actions.getChangedSchedules, {
+        have: [{ syncedAt: NOW - 3_600_000, keys: ["3:lv", "99:lv"] }],
+      }),
+    );
     const stopRoutes = await t.action(api.actions.getStopRoutes, {
       stopIds: [403, 405],
     });
