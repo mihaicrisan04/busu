@@ -170,6 +170,11 @@ val checkReleaseMapboxToken = tasks.register("checkReleaseMapboxToken") {
 
 tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseMapboxToken) }
 
+// tests read resources, assets, the manifest and status.json by path, which Gradle doesn't track: a cached pass could hide a break
+tasks.withType<Test>().configureEach {
+    outputs.doNotCacheIf("tests read files Gradle doesn't track") { true }
+}
+
 if (shotsDir != null) {
     tasks.withType<Test>().configureEach {
         maxHeapSize = "2g"
