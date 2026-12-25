@@ -26,7 +26,7 @@ jobs:
     name: Anything new for Android
     # the weekly build skips itself when nothing Android-relevant changed since the last upload
     if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim # one core, a third of the price
     timeout-minutes: 5
     outputs:
       skip: ${{ steps.check.outputs.skip }}
