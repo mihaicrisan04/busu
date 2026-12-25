@@ -627,7 +627,8 @@ struct ConvexRecoveryTests {
         let rows = await WidgetTimetableSync.currentRows(using: repository, full: false, file: file)
         #expect(Set(rows?.map(\.scheduleKey) ?? []) == ["25:lv"])
         #expect(reads.count("actions:getDaySchedules") == 6)
-        #expect(captures.contexts == ["schedules.day", "schedules.day", "schedules.day"])
+        // the first failed day cancels the others, which then may not report
+        #expect(Set(captures.contexts) == ["schedules.day"])
     }
 
     private func askedVersions() throws -> [Double: [String]] {
