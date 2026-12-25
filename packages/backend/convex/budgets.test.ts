@@ -286,4 +286,4 @@ test("public queries stay inside their read and size budgets", async () => {
       over.push(`${name} sends ${kb} KB, budget ${budget.kb}`);
   }
   expect(over).toEqual([]);
-});
+}, 30_000); // reads a whole city's data: a busy machine needs more than vitest's 5 s

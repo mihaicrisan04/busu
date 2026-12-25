@@ -201,16 +201,20 @@ describe("syncJob", () => {
           )
         : Promise.resolve(json([route])),
     );
-    const started = performance.now();
+    // the 3 s deadlines run out after 30 ms here, so the test doesn't sleep through them
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const deadlines = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation((ms) => timeout(ms / 100));
     expect(
       await t.action(internal.tranzy.routes.fetchRoutes, { scheduled: true }),
     ).toMatchObject({ outcome: "accepted" });
     // in_progress and the terminal check-in each give up after 3s
-    expect(performance.now() - started).toBeLessThan(7_000);
+    expect(deadlines.mock.calls.filter(([ms]) => ms === 3_000)).toHaveLength(2);
     expect(await health(t, "sync-routes")).toMatchObject({
       lastOutcome: "accepted",
     });
-  }, 10_000);
+  });
 });
 
 describe("run ordering", () => {
