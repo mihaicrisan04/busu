@@ -241,6 +241,8 @@ describe("public responses", () => {
   });
 
   test("mutations", async () => {
+    // holds back the vehicles fetch a waking heartbeat schedules
+    vi.useFakeTimers({ now: Date.now() });
     const t = newTest();
     expect(await t.mutation(api.activity.heartbeat, {})).toBeNull();
     await matchesFixture("wake", await t.mutation(api.activity.wake, {}));
