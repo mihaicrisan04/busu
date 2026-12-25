@@ -51,7 +51,7 @@ ls "$PWD"/build/shots/"${usage_screen:-}"*.png
 [tasks."ci:android"]
 description = "What CI proves for Android: build, lint and unit tests in one Gradle run, then the permissions check"
 run = [
-  "apps/android/gradlew -p apps/android --console=plain :app:assembleDebug :app:lintDebug :app:testDebugUnitTest",
+  "apps/android/gradlew -p apps/android --console=plain --build-cache :app:assembleDebug :app:lintDebug :app:testDebugUnitTest",
   "bun scripts/check-permissions.ts android",
 ]
 

@@ -119,9 +119,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # versionCode is the commit count
-          filter: blob:none # commits only; old media blobs stay on GitHub
+        # one commit deep on purpose: versionCode is the commit count and BuildConfig holds it, so a count that grows
+        # with every commit would rebuild everything the cache below could reuse
       - uses: ./.github/actions/setup
         with:
           tools: java bun
@@ -129,4 +128,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
         with:
           cache-provider: basic
+      # Gradle reuses the output of every task whose inputs match main's last run. Main never restores it, so each
+      # run there builds from scratch and saves exactly one full set.
+      - run: rm -rf ~/.gradle/caches/build-cache-1 # setup-gradle's older copy, if it restored one
+      - if: github.ref != 'refs/heads/main'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-${{ github.sha }}
+          restore-keys: gradle-build-
       - run: mise run ci:android
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-${{ github.sha }}
