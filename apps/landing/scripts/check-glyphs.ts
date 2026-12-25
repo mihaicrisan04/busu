@@ -1,50 +1,46 @@
-// Fails when a built page uses a character the site's font lacks: timetable names, release notes and copy.
+// Fails when our copy or release notes use a character the site's font lacks on a built page. One that comes
+// from timetable data only warns: devices show it in their own font, and nobody's PR caused it.
 // Run after `bun run build`. Usage: bun scripts/check-glyphs.ts
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fontCharacters, missingCharacters } from "../src/lib/font-coverage";
+import { fontCharacters, uncovered } from "../src/lib/font-coverage";
 
 const DIST = fileURLToPath(new URL("../dist", import.meta.url));
+const SRC = fileURLToPath(new URL("../src", import.meta.url));
 if (!existsSync(DIST)) {
   console.error("no dist/: run `bun run build` first");
   process.exit(2);
 }
 
-// characters written as &#259; or &#x103; in HTML and \u0103 in scripts; named entities
-// (&nbsp; &amp; &quot;) are all Latin-1, which the font covers
-const decode = (source: string) =>
-  source
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([\da-f]+);|\\u([\da-f]{4})/gi, (_, html, js) =>
-      String.fromCodePoint(Number.parseInt(html ?? js, 16)),
-    );
+const read = (dir: string, wanted: RegExp) =>
+  readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .filter((file) => wanted.test(file))
+    .map((file) => ({ file, text: readFileSync(join(dir, file), "utf8") }));
 
-const files = readdirSync(DIST, { recursive: true, encoding: "utf8" }).filter(
-  (file) => /\.(html|css|js)$/.test(file),
-);
-const pages = files.filter((file) => file.endsWith(".html"));
+const built = read(DIST, /\.(html|css|js)$/);
+const pages = built.filter(({ file }) => file.endsWith(".html"));
 if (!pages.length) {
   console.error("✗ no pages in the build");
   process.exit(1);
 }
 
-const drawn = fontCharacters();
-const missing = new Map<string, string>();
-for (const file of files) {
-  const text = decode(readFileSync(join(DIST, file), "utf8"));
-  for (const char of missingCharacters(text, drawn))
-    if (!missing.has(char)) missing.set(char, file);
-}
+const { copy, data } = uncovered(
+  built,
+  read(SRC, /(?<!\.test)\.(astro|css|ts)$/),
+  fontCharacters(),
+);
 
-for (const [char, file] of missing) {
-  const code = char.codePointAt(0)?.toString(16).toUpperCase().padStart(4, "0");
-  console.log(`✗ the font lacks ${char} (U+${code}), used in ${file}`);
-}
-if (missing.size) {
+const describe = ([char, file]: [string, string]) =>
+  `the font lacks ${char} (U+${char.codePointAt(0)?.toString(16).toUpperCase().padStart(4, "0")}), used in ${file}`;
+const warning = process.env.GITHUB_ACTIONS ? "::warning::" : "! ";
+for (const entry of data)
+  console.log(`${warning}${describe(entry)}, from timetable data`);
+for (const entry of copy) console.log(`✗ ${describe(entry)}`);
+
+if (copy.size || data.size)
   console.log(
     "Add them to scripts/subset-font.sh and run `mise run landing:font`, or to NOT_IN_INTERN if Intern never had them",
   );
-  process.exit(1);
-}
-console.log(`✓ the font draws every character on ${pages.length} pages`);
+else console.log(`✓ the font draws every character on ${pages.length} pages`);
+process.exit(copy.size ? 1 : 0);

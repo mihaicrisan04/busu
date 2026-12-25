@@ -13,8 +13,8 @@ CHARACTERS=(
   U+2032-2033 U+2039-203A U+2212      # primes, single guillemets, minus
   U+20AC U+2122                       # € ™
 )
-# kerning and accents, the colon that sits higher between digits (calt) and tabular-nums (tnum)
-FEATURES=kern,mark,mkmk,ccmp,locl,calt,tnum
+# kerning, Romanian letterforms, the colon that sits higher between digits (calt) and tabular-nums (tnum)
+FEATURES=kern,locl,calt,tnum
 
 fonttools() { uvx --quiet --from fonttools==4.60.1 --with brotli==1.1.0 "$@"; }
 
