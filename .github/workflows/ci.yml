@@ -77,8 +77,21 @@ jobs:
         uses: ./.github/actions/setup
         with:
           tools: bun node actionlint shellcheck
+      # Turbo replays the typecheck and tests of packages whose files, dependencies and lockfile didn't change.
+      # Only main saves: a PR's cache is invisible to other PRs, and all of them can read main's.
+      - if: steps.filter.outputs.check == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
       - if: steps.filter.outputs.check == 'true'
         run: mise run check --continue-on-error # every failing check shows, not just the first
+      - if: steps.filter.outputs.check == 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
       # the /orar pages read the timetables from prod Convex at build time, through the public queries the apps use
       - if: steps.filter.outputs.landing == 'true'
         run: bun run build

@@ -1,5 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["mise.toml"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -13,6 +14,9 @@
     "test": {},
     "@busu/landing#typecheck": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/releases/**"]
+    },
+    "@busu/composer#typecheck": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/landing/src/**"]
     }
   }
 }
