@@ -408,6 +408,9 @@ class TransitDataRepository(
     suspend fun cachedRouteSchedule(routeShortName: String): List<PlainSchedule> =
         sync.getCachedSchedule(routeShortName)
 
+    /** Every saved line's timetable, to show while the day's load is on its way. */
+    suspend fun cachedSchedules(): List<PlainSchedule> = sync.getAllCachedSchedules()
+
     /**
      * The line's current day-split timetable, cached for later. CTP changes
      * timetables without notice, so this always asks the backend; an empty result
@@ -422,8 +425,8 @@ class TransitDataRepository(
 
     /**
      * One service day's rows for every line in a single call — backs the
-     * schedules tab. No cache layer of its own: the tab falls back to the
-     * per-line schedule cache when this fails (null, e.g. offline).
+     * schedules tab. No cache layer of its own: the tab shows the saved
+     * timetables until this answers, and when it fails (null, e.g. offline).
      */
     suspend fun fetchDaySchedules(serviceDay: String): List<PlainSchedule>? =
         attempt("schedules.day") { convex.getDaySchedules(serviceDay) }

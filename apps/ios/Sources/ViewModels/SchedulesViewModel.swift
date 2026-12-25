@@ -1,8 +1,9 @@
 import Foundation
 
 /// Backs the Schedules tab list: one bulk fetch of today's rows for every line
-/// (replacing ~170 per-line calls). When the bulk fetch fails (offline), rows
-/// fall back to the lazy per-line path, which serves the SwiftData cache.
+/// (replacing ~170 per-line calls). The timetables saved on the phone show
+/// until it answers. When it fails (offline), rows fall back to the lazy
+/// per-line path.
 @MainActor
 final class SchedulesViewModel: ObservableObject {
     @Published private var summaries: [Int: RouteScheduleSummary] = [:]
@@ -35,29 +36,44 @@ final class SchedulesViewModel: ObservableObject {
     func loadAll() async {
         let day = day
         await bulkLoad.run { [self] in
-            guard let repository,
-                  let rows = await repository.fetchDaySchedules(serviceDay: day.rawValue),
-                  !rows.isEmpty,
-                  day == self.day
-            else { return false }
-            let byShortName = await Task.detached(priority: .userInitiated) {
-                Dictionary(rows.map { ($0.routeShortName, RouteScheduleSummary($0)) },
-                           uniquingKeysWith: { first, _ in first })
-            }.value
+            guard let repository else { return false }
+            async let fetched = repository.fetchDaySchedules(serviceDay: day.rawValue)
+            await showSaved(from: repository, on: day)
+            guard let rows = await fetched, !rows.isEmpty else { return false }
+            let today = await Self.summaries(of: rows)
             guard day == self.day else { return false }
-            var updated = summaries
-            var ids = Set<Int>()
-            for route in repository.routes {
-                if let today = byShortName[route.shortName] {
-                    updated[route.routeId] = today
-                }
-                ids.insert(route.routeId)
-            }
-            summaries = updated
-            loaded.formUnion(ids)
-            refreshed.formUnion(ids)
+            show(today, for: repository.routes)
+            refreshed.formUnion(repository.routes.map(\.routeId))
             return true
         }
+    }
+
+    /// The saved timetables, all at once so the board sorts once, for the lines
+    /// showing nothing yet.
+    private func showSaved(from repository: TransitDataRepository, on day: ServiceDay) async {
+        let saved = await repository.cachedSchedules()
+        let today = await Self.summaries(of: saved.filter { $0.serviceDay == day.rawValue })
+        let names = Set(saved.map(\.routeShortName))
+        let routes = repository.routes.filter { names.contains($0.shortName) && !loaded.contains($0.routeId) }
+        guard day == self.day, !routes.isEmpty else { return }
+        show(today, for: routes)
+    }
+
+    private static func summaries(of rows: [PlainSchedule]) async -> [String: RouteScheduleSummary] {
+        await Task.detached(priority: .userInitiated) {
+            Dictionary(rows.map { ($0.routeShortName, RouteScheduleSummary($0)) },
+                       uniquingKeysWith: { first, _ in first })
+        }.value
+    }
+
+    /// Publishes `routes` as loaded together; one missing from `today` doesn't run.
+    private func show(_ today: [String: RouteScheduleSummary], for routes: [Route]) {
+        var updated = summaries
+        for route in routes {
+            updated[route.routeId] = today[route.shortName]
+        }
+        summaries = updated
+        loaded.formUnion(routes.map(\.routeId))
     }
 
     /// Per-line fallback — only fires for rows the bulk load didn't cover, i.e.
