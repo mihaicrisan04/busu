@@ -1,7 +1,7 @@
 name: Android Play
 
 # The Android twin of ios-testflight.yml, same triggers: a Play internal testing build of main every Monday
-# (only when apps/android, releases/ or mise.toml changed), on demand (`gh workflow run android-play.yml --ref main`),
+# (only when apps/android or mise.toml changed, a version bump aside), on demand (`gh workflow run android-play.yml --ref main`),
 # and of every vX.Y.Z tag. A tag on a commit that was already uploaded reuses that build.
 # Runs `mise run android:upload` (scripts/play-upload.ts). The upload keystore, its passwords, the Play service
 # account key, the Mapbox token and the Sentry token are secrets of the `play` environment (main and v* tags only);
@@ -39,7 +39,9 @@ jobs:
         uses: ./.github/actions/changed-since-last-run
         with:
           workflow: android-play.yml
-          paths: apps/android releases mise.toml
+          # the notes in releases/ reach the app as whats-new.json, under apps/android
+          paths: apps/android mise.toml
+          ignore-lines: "versionName = "
 
   upload:
     name: Upload to Play internal testing
