@@ -154,6 +154,12 @@ final class ConvexService: ConvexReading {
         }
     }
 
+    /// The backend turned the call down because it doesn't know one of its arguments.
+    static func isRejectedArgument(_ error: Error) -> Bool {
+        guard case let ClientError.ServerError(msg) = error else { return false }
+        return msg.contains("ArgumentValidationError")
+    }
+
     /// the backend only fetches live vehicles and trips while a heartbeat came
     /// in the last ~5min; fire on foreground, repeat while active
     func startHeartbeat() {
