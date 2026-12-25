@@ -407,39 +407,38 @@ final class TransitDataRepository {
     /// in memory and reused across line details (stops are shared between routes).
     /// The lines themselves come from `routeMap`, so 917 stops take 28 KB on the wire, not 243.
     @ObservationIgnored private var stopRouteIds: [Int: [Int]] = [:]
-    /// The full answer for stops with a line this phone doesn't know.
-    @ObservationIgnored private var unknownStopRoutes: [Int: [ConnectingRoute]] = [:]
+    /// The backend's full answer, for stops this phone can't put together itself.
+    @ObservationIgnored private var fullStopRoutes: [Int: [ConnectingRoute]] = [:]
 
     /// The lines serving each requested stop, empty when none does. Only what
     /// isn't cached hits the network; nil when that failed or the caller was
     /// cancelled.
     func fetchStopRoutes(stopIds: [Int]) async -> [Int: [ConnectingRoute]]? {
         do {
-            let missing = stopIds.filter { stopRouteIds[$0] == nil }
-            if !missing.isEmpty {
-                let rows: [[Int]] = try await reader.read(
-                    "actions:getStopRouteIds",
-                    with: ["stopIds": missing.map(Double.init)]
-                )
+            let missing = stopIds.filter { stopRouteIds[$0] == nil && fullStopRoutes[$0] == nil }
+            // ids alone are no use to a phone with no lines
+            if !missing.isEmpty, !routeMap.isEmpty {
+                let rows = try await readStopRouteIds(missing)
                 guard !Task.isCancelled else { return nil }
                 for row in rows {
                     guard let stopId = row.first else { continue }
                     stopRouteIds[stopId] = Array(row.dropFirst())
                 }
-                await routesLoad.settle() // it may bring a new or renamed line
+            }
+            // a line the phone doesn't know may be in a load on its way
+            if stopIds.contains(where: { stopRouteIds[$0] != nil && stopRoutes(at: $0) == nil }) {
+                await routesLoad.settle()
                 guard !Task.isCancelled else { return nil }
             }
-            let unknown = stopIds.filter {
-                stopRouteIds[$0] != nil && knownRoutes(at: $0) == nil && unknownStopRoutes[$0] == nil
-            }
-            if !unknown.isEmpty {
+            let unresolved = stopIds.filter { stopRoutes(at: $0) == nil }
+            if !unresolved.isEmpty {
                 let rows: [PlainStopRoutes] = try await reader.read(
                     "actions:getStopRoutes",
-                    with: ["stopIds": unknown.map(Double.init)]
+                    with: ["stopIds": unresolved.map(Double.init)]
                 )
                 guard !Task.isCancelled else { return nil }
                 for row in rows {
-                    unknownStopRoutes[row.stopId] = row.routes
+                    fullStopRoutes[row.stopId] = row.routes
                 }
             }
         } catch {
@@ -447,8 +446,22 @@ final class TransitDataRepository {
             return nil
         }
         return Dictionary(uniqueKeysWithValues: stopIds.compactMap { id in
-            (knownRoutes(at: id) ?? unknownStopRoutes[id]).map { (id, $0) }
+            stopRoutes(at: id).map { (id, $0) }
         })
+    }
+
+    /// Each row is a stop id, then the ids of the lines serving it; none from a
+    /// backend that doesn't have the function yet.
+    private func readStopRouteIds(_ stopIds: [Int]) async throws -> [[Int]] {
+        do {
+            return try await reader.read("actions:getStopRouteIds", with: ["stopIds": stopIds.map(Double.init)])
+        } catch let error where ConvexService.isUnknownFunction(error) {
+            return []
+        }
+    }
+
+    private func stopRoutes(at stopId: Int) -> [ConnectingRoute]? {
+        knownRoutes(at: stopId) ?? fullStopRoutes[stopId]
     }
 
     /// nil unless this phone knows every line at the stop.

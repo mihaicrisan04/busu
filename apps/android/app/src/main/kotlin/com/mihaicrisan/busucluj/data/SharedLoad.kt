@@ -28,9 +28,9 @@ class SharedLoad(private val scope: CoroutineScope) {
         current.await()
     }
 
-    /** Waits for the load in flight, if any, without starting one. */
+    /** Waits for the load in flight, if any, however it ends, without starting one. */
     suspend fun settle() {
-        synchronized(this) { pending }?.await()
+        synchronized(this) { pending }?.join()
     }
 
     private fun start(load: suspend () -> Boolean): Deferred<Unit> {

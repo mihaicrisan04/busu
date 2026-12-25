@@ -9,7 +9,6 @@ import com.mihaicrisan.busucluj.data.bundleJson
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.localRoute
 import com.mihaicrisan.busucluj.data.scheduleJson
-import com.mihaicrisan.busucluj.data.stopRouteIdsJson
 import com.mihaicrisan.busucluj.data.stopRoutesJson
 import com.mihaicrisan.busucluj.data.tripShapeJson
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.LineViewOrigin
@@ -50,7 +49,6 @@ class MapLineReloadTest {
             bundleJson(routeId, activeDirection = 0, stopIds = listOf(10, 11), shapes = shapes)
         }
         backend.ffi.action("actions:getRouteSchedule") { "[${scheduleJson("1", "lv")}]" }
-        backend.ffi.action("actions:getStopRouteIds") { stopRouteIdsJson(listOf(10, 11)) }
         backend.ffi.action("actions:getStopRoutes") { stopRoutesJson(listOf(10, 11)) }
         return ViewModelProvider(
             store,

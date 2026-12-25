@@ -3,8 +3,11 @@ package com.mihaicrisan.busucluj.data
 import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import dev.convex.android.ClientException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -65,13 +68,35 @@ class StopRoutesTest {
     }
 
     @Test
-    fun `with no lines on the phone, the served stops ask for the full answer`() = runTest {
+    fun `with no lines on the phone, the full answer is asked for directly`() = runTest {
         val backend = backend()
         assertEquals(answer(403, 405, 777), backend.repository.fetchStopRoutes(listOf(403, 405, 777)))
-        assertEquals(listOf(listOf(403, 405)), backend.asked(full))
+        assertEquals(listOf(listOf(403, 405, 777)), backend.asked(full))
+        assertEquals(0, backend.ffi.calls(ids))
 
         backend.repository.fetchStopRoutes(listOf(403, 405, 777))
         assertEquals("kept", 1, backend.ffi.calls(full))
+    }
+
+    @Test
+    fun `a backend without the ids is asked in full`() = runTest {
+        val backend = backend()
+        backend.repository.recover()
+        backend.ffi.action(ids) {
+            throw ClientException.ServerException("[Request ID: 05d1a31f5a121d25] Server Error\nCould not find public function for '$ids'.\n")
+        }
+        assertEquals(answer(403, 405, 777), backend.repository.fetchStopRoutes(listOf(403, 405, 777)))
+        assertEquals(listOf(listOf(403, 405, 777)), backend.asked(full))
+        assertEquals(emptyList<Throwable>(), backend.reported("stops.routes"))
+    }
+
+    @Test
+    fun `any other failure of the ids fails the lookup`() = runTest {
+        val backend = backend()
+        backend.repository.recover()
+        backend.ffi.action(ids) { throw ClientException.ServerException("Server Error") }
+        assertNull(backend.repository.fetchStopRoutes(listOf(403)))
+        assertEquals(0, backend.ffi.calls(full))
     }
 
     @Test
@@ -85,12 +110,13 @@ class StopRoutesTest {
     }
 
     @Test
-    fun `lines still loading are waited for, so a rename in them shows`() = runTest {
+    fun `an unknown line waits for the lines on their way`() = runTest {
         val backend = backend()
-        backend.routeDao.rows = listOf(localRoute(25), localRoute(3), localRoute(7, "M30"))
+        backend.routeDao.rows = listOf(localRoute(25), localRoute(3))
         val gate = CompletableDeferred<Unit>()
         backend.ffi.action(routes) { gate.await(); lines.entries.joinToString(",", "[", "]") { routeJson(it.key, it.value) } }
         backend.repository.start()
+        runCurrent()
         val lookup = async { backend.repository.fetchStopRoutes(listOf(403, 405)) }
         runCurrent()
         assertFalse(lookup.isCompleted)
@@ -101,20 +127,38 @@ class StopRoutesTest {
     }
 
     @Test
-    fun `stops asked before don't wait for a reload of the lines`() = runTest {
+    fun `hung lines hold up neither known stops nor lookups behind one that waits`() = runTest {
         val backend = backend()
-        backend.repository.recover()
-        backend.repository.fetchStopRoutes(listOf(403))
-
-        backend.now += 30L * 24 * 60 * 60 * 1000
+        backend.routeDao.rows = listOf(localRoute(25), localRoute(3))
         backend.ffi.action(routes) { CompletableDeferred<String>().await() }
         backend.repository.start()
         runCurrent()
-        assertEquals(LoadState.LOADING, backend.repository.routesState.value)
-        val lookup = async { backend.repository.fetchStopRoutes(listOf(403)) }
+        val waiting = async { backend.repository.fetchStopRoutes(listOf(405)) }
         runCurrent()
-        assertTrue(lookup.isCompleted)
-        assertEquals(answer(403), lookup.await())
+        assertFalse("line 7 is unknown", waiting.isCompleted)
+
+        val fresh = async { backend.repository.fetchStopRoutes(listOf(403)) }
+        runCurrent()
+        assertTrue(fresh.isCompleted)
+        assertEquals(answer(403), fresh.await())
+        val cached = async { backend.repository.fetchStopRoutes(listOf(403)) }
+        runCurrent()
+        assertTrue(cached.isCompleted)
+        assertEquals(0L, testScheduler.currentTime)
+        waiting.cancel()
+    }
+
+    @Test
+    fun `a load that throws doesn't fail whoever waits for it`() = runTest {
+        val load = SharedLoad(CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)))
+        val gate = CompletableDeferred<Unit>()
+        val owner = async { runCatching { load.run { gate.await(); error("disk full") } } }
+        runCurrent()
+        val waiter = async { runCatching { load.settle() } }
+        runCurrent()
+        gate.complete(Unit)
+        assertTrue(owner.await().isFailure)
+        assertTrue(waiter.await().isSuccess)
     }
 
     @Test
@@ -133,6 +177,9 @@ class StopRoutesTest {
     @Test
     fun `a failed full answer fails the lookup, and the retry asks only for it`() = runTest {
         val backend = backend()
+        backend.routeDao.rows = listOf(localRoute(7))
+        backend.ffi.action(routes) { throw ClientException.ServerException("down") }
+        backend.repository.recover()
         var down = true
         backend.ffi.action(full) {
             if (down) throw ClientException.ServerException("down")

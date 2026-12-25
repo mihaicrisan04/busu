@@ -231,7 +231,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-test("public queries stay inside their read and size budgets", async () => {
+test("public queries stay inside their read and size budgets", {
+  timeout: 30_000, // stopRouteIds alone opens a range per stop
+}, async () => {
   const t = newTest();
   await seed(t);
   const bus = await t.run(
@@ -292,4 +294,4 @@ test("public queries stay inside their read and size budgets", async () => {
       over.push(`${name} sends ${kb} KB, budget ${budget.kb}`);
   }
   expect(over).toEqual([]);
-}, 30_000); // stopRouteIds alone opens a range per stop
+});

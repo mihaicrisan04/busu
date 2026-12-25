@@ -35,7 +35,7 @@ data class PlainStop(
 
 /**
  * The lines that serve a stop (any direction), from `actions:getStopRoutes`:
- * asked only for stops with a line the phone doesn't know.
+ * asked only for stops the phone can't put together from line ids.
  */
 @Serializable
 data class PlainStopRoutes(

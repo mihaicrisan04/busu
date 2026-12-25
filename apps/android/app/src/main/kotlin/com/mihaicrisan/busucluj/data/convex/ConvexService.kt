@@ -50,6 +50,9 @@ internal val Throwable.isDroppedChannel: Boolean get() = when (this) {
     else -> false
 }
 
+/** The backend is older than this function. */
+private val ServerError.isUnknownFunction get() = message.orEmpty().contains("Could not find public function")
+
 /** Up to three attempts, retrying only a dropped channel; each wait is stretched by up to 25%. */
 internal suspend fun <T> retryingDroppedChannel(operation: suspend () -> T): T {
     for (wait in READ_RETRY_DELAYS_MS) {
@@ -155,10 +158,14 @@ class ConvexService(
     suspend fun getStopRoutes(stopIds: List<Int>): List<PlainStopRoutes> =
         read("actions:getStopRoutes", mapOf("stopIds" to stopIds.map(Int::toDouble)))
 
-    /** Each row is a stop id, then the ids of the lines serving it. */
-    suspend fun getStopRouteIds(stopIds: List<Int>): List<List<Int>> =
+    /** Each row is a stop id, then the ids of the lines serving it; null from a backend that doesn't have the function yet. */
+    suspend fun getStopRouteIds(stopIds: List<Int>): List<List<Int>>? = try {
         read<List<List<Double>>>("actions:getStopRouteIds", mapOf("stopIds" to stopIds.map(Int::toDouble)))
             .map { row -> row.map(Double::toInt) }
+    } catch (e: ServerError) {
+        if (!e.isUnknownFunction) throw e
+        null
+    }
 
     // mutations
 

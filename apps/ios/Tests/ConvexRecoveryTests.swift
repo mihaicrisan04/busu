@@ -102,9 +102,8 @@ private func scheduleJSON(firstDeparture: String) -> String {
     #"{"_id":"sc1","routeShortName":"1","serviceDay":"lv","routeLongName":"A - B","serviceName":"Luni-Vineri","serviceStart":"02.11.2026","inStopName":"A","outStopName":"B","inDepartures":["\#(firstDeparture)"],"outDepartures":["07:45"]}"#
 }
 
-/// Stop 1 is served by one line.
 private func connectionsJSON(routeId: Int) -> String {
-    "[[1.0,\(routeId).0]]"
+    "[[1.0,\(routeId).0]]" // stop 1, served by one line
 }
 
 private func route(_ routeId: Int) -> Route {

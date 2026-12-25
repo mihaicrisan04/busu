@@ -12,6 +12,7 @@ private final class Network: ConvexReading {
     var lines = [25: "25", 3: "3", 7: "M31"]
     let served = [403: [25, 3], 405: [7, 3, 25], 777: []]
     var failing: Set<String> = []
+    var missing: Set<String> = []
     /// Holds the lines' answer back while set.
     var holdsLines = false
     private(set) var asked: [String: [[Int]]] = [:]
@@ -26,6 +27,9 @@ private final class Network: ConvexReading {
         asked[name, default: []].append(stops)
         if failing.contains(name) {
             throw ClientError.ServerError(msg: "Server Error")
+        }
+        if missing.contains(name) {
+            throw ClientError.ServerError(msg: "[Request ID: 05d1a31f5a121d25] Server Error\nCould not find public function for '\(name)'.\n")
         }
         let rows: [String]
         switch name {
@@ -75,6 +79,24 @@ struct StopRoutesTests {
         ) { _, _ in }
     }
 
+    /// The phone already holds these lines.
+    private func hold(_ names: [Int: String]) {
+        repository.routeMap = Dictionary(uniqueKeysWithValues: names.map {
+            ($0, Route(routeId: $0, shortName: $1, longName: "Line", routeType: 3))
+        })
+        repository.routes = Array(repository.routeMap.values)
+    }
+
+    /// Starts a load of the lines that stays unanswered while `holdsLines`.
+    private func startHeldLoad() async -> Task<Void, Never> {
+        network.holdsLines = true
+        let load = Task { await repository.loadRoutes() }
+        while network.asked[lines] == nil {
+            await Task.yield()
+        }
+        return load
+    }
+
     @Test func knownLinesComeOutAsTheFullAnswerHasThem() async {
         await repository.loadRoutes()
         #expect(await repository.fetchStopRoutes(stopIds: [403, 405, 777]) == network.expected([403, 405, 777]))
@@ -88,12 +110,27 @@ struct StopRoutesTests {
         #expect(network.asked[ids] == [[403, 777], [405]])
     }
 
-    @Test func withNoLinesOnThePhoneTheServedStopsAskInFull() async {
+    @Test func withNoLinesOnThePhoneTheFullAnswerIsAskedForDirectly() async {
         #expect(await repository.fetchStopRoutes(stopIds: [403, 405, 777]) == network.expected([403, 405, 777]))
-        #expect(network.asked[full] == [[403, 405]])
+        #expect(network.asked[full] == [[403, 405, 777]])
+        #expect(network.asked[ids] == nil)
 
         _ = await repository.fetchStopRoutes(stopIds: [403, 405, 777])
         #expect(network.asked[full]?.count == 1) // kept
+    }
+
+    @Test func aBackendWithoutTheIdsIsAskedInFull() async {
+        hold(network.lines)
+        network.missing = [ids]
+        #expect(await repository.fetchStopRoutes(stopIds: [403, 405, 777]) == network.expected([403, 405, 777]))
+        #expect(network.asked[full] == [[403, 405, 777]])
+    }
+
+    @Test func anyOtherFailureOfTheIdsFailsTheLookup() async {
+        hold(network.lines)
+        network.failing = [ids]
+        #expect(await repository.fetchStopRoutes(stopIds: [403]) == nil)
+        #expect(network.asked[full] == nil)
     }
 
     @Test func aLineThePhoneDoesNotKnowAsksInFullForItsStopsAlone() async {
@@ -104,18 +141,12 @@ struct StopRoutesTests {
         #expect(network.asked[full] == [[405]])
     }
 
-    @Test func linesStillLoadingAreWaitedForSoARenameInThemShows() async throws {
-        for (id, name) in [25: "25", 3: "3", 7: "M30"] {
-            repository.routeMap[id] = Route(routeId: id, shortName: name, longName: "Line", routeType: 3)
-        }
-        repository.routes = Array(repository.routeMap.values)
-        network.holdsLines = true
-        let load = Task { await repository.loadRoutes() }
-        while network.asked[lines] == nil {
-            await Task.yield()
-        }
+    @Test func anUnknownLineWaitsForTheLinesOnTheirWay() async throws {
+        hold([25: "25", 3: "3"])
+        let load = await startHeldLoad()
         let lookup = Task { await repository.fetchStopRoutes(stopIds: [403, 405]) }
         try await Task.sleep(for: .milliseconds(30))
+        #expect(network.asked[ids] == [[403, 405]])
         #expect(network.asked[full] == nil)
 
         network.holdsLines = false
@@ -124,24 +155,21 @@ struct StopRoutesTests {
         #expect(network.asked[full] == nil)
     }
 
-    @Test func stopsAskedBeforeDoNotWaitForTheLines() async {
-        for (id, name) in network.lines {
-            repository.routeMap[id] = Route(routeId: id, shortName: name, longName: "Line", routeType: 3)
-        }
-        _ = await repository.fetchStopRoutes(stopIds: [403])
-
-        network.holdsLines = true
-        let load = Task { await repository.loadRoutes() }
-        while network.asked[lines] == nil {
+    @Test func hungLinesHoldUpNeitherKnownStopsNorLookupsBehindOneThatWaits() async {
+        hold([25: "25", 3: "3"])
+        let load = await startHeldLoad()
+        let waiting = Task { await repository.fetchStopRoutes(stopIds: [405]) } // line 7 is unknown
+        while network.asked[ids] == nil {
             await Task.yield()
         }
-        repository.routeMap = Dictionary(uniqueKeysWithValues: network.lines.map {
-            ($0, Route(routeId: $0, shortName: $1, longName: "Line", routeType: 3))
-        })
+
         #expect(await repository.fetchStopRoutes(stopIds: [403]) == network.expected([403]))
+        #expect(await repository.fetchStopRoutes(stopIds: [403]) == network.expected([403])) // cached
         #expect(repository.routesLoad.state == .loading)
+
         network.holdsLines = false
         await load.value
+        #expect(await waiting.value == network.expected([405]))
     }
 
     @Test func aRenamedLineShowsItsNewNameOnceTheLinesReload() async {
@@ -155,6 +183,7 @@ struct StopRoutesTests {
     }
 
     @Test func aFailedFullAnswerFailsTheLookupAndTheRetryAsksOnlyForIt() async {
+        hold([7: "M31"])
         network.failing = [full]
         #expect(await repository.fetchStopRoutes(stopIds: [403, 777]) == nil)
 

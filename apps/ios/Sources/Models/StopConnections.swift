@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The lines that serve a stop (any direction), from `actions:getStopRoutes`:
-/// asked only for stops with a line the phone doesn't know.
+/// asked only for stops the phone can't put together from line ids.
 struct PlainStopRoutes: Decodable {
     let stopId: Int
     let routes: [ConnectingRoute]
