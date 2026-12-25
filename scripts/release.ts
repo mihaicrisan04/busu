@@ -3,6 +3,7 @@
 //   bun scripts/release.ts bump <x.y.z>     set both app versions (main moves to the next one right after a cut)
 //   bun scripts/release.ts testflight <x.y.z>            What to Test on the tag's build
 //   bun scripts/release.ts upload                        TestFlight build of this checkout (the iOS TestFlight workflow)
+//   bun scripts/release.ts what-to-test                  wait for Apple to process that build, then set What to Test
 //   bun scripts/release.ts submit <x.y.z> [--confirm]    version, What's New, build, phased release; review with --confirm
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -223,9 +224,8 @@ async function testflight(version: string) {
   );
 }
 
-// What the iOS TestFlight workflow runs: a TestFlight build of this checkout, uploaded once.
-// A commit that was already uploaded (the release's QA build) is reused when it gets tagged, so the release ships the build that was tested.
-async function upload() {
+// The build this checkout makes: its number is the commit count, and a tag on it must match the app's version.
+async function checkoutBuild() {
   const version = appVersion("ios") ?? "?";
   const buildNumber = await git("rev-list", "--count", "HEAD");
   const tag = await git(
@@ -238,6 +238,13 @@ async function upload() {
   );
   if (tag && tag !== `v${version}`)
     throw new Error(`${tag} points at a commit whose version is ${version}`);
+  return { version, buildNumber, tag };
+}
+
+// What the iOS TestFlight workflow runs on macOS: a TestFlight build of this checkout, uploaded once.
+// A commit that was already uploaded (the release's QA build) is reused when it gets tagged, so the release ships the build that was tested.
+async function upload() {
+  const { version, buildNumber } = await checkoutBuild();
 
   if (await findBuild(version, buildNumber))
     console.log(
@@ -245,6 +252,12 @@ async function upload() {
     );
   else if ((await $`mise run ios:archive`.nothrow()).exitCode !== 0)
     throw new Error("ios:archive failed");
+}
+
+// The workflow's second half, on Linux because Apple's processing takes minutes and macOS ones cost ten times more:
+// waits until Apple processed this checkout's build, then sets its What to Test.
+async function whatToTest() {
+  const { version, buildNumber, tag } = await checkoutBuild();
 
   let build = await findBuild(version, buildNumber);
   for (let wait = 0; build?.attributes.processingState !== "VALID"; wait++) {
@@ -422,11 +435,12 @@ if (command === "status") await status();
 else if (command === "bump" && argument) bump(argument);
 else if (command === "testflight" && argument) await testflight(argument);
 else if (command === "upload") await upload();
+else if (command === "what-to-test") await whatToTest();
 else if (command === "submit" && argument)
   await submit(argument, flag === "--confirm");
 else {
   console.error(
-    "usage: bun scripts/release.ts status | bump <x.y.z> | testflight <x.y.z> | upload | submit <x.y.z> [--confirm]",
+    "usage: bun scripts/release.ts status | bump <x.y.z> | testflight <x.y.z> | upload | what-to-test | submit <x.y.z> [--confirm]",
   );
   process.exit(2);
 }

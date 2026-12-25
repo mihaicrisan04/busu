@@ -9,7 +9,7 @@ swiftlint = { version = "latest", os = ["macos"] }
 java = "temurin-21"
 actionlint = "1.7.12" # with shellcheck, lints .github in `mise run check`
 shellcheck = "0.11.0"
-"github:rorkai/App-Store-Connect-CLI" = { version = "5.17.1", bin = "asc", os = ["macos"] }
+"github:rorkai/App-Store-Connect-CLI" = { version = "5.17.1", bin = "asc" } # on Linux too: ios-testflight.yml waits for Apple there
 
 [env]
 ANDROID_HOME = "{{ get_env(name='ANDROID_HOME', default=env.HOME ~ '/Library/Android/sdk') }}" # GitHub's Linux runners bring their own SDK
@@ -156,8 +156,12 @@ description = "Set TestFlight What to Test (RO + EN) on the build uploaded from 
 run = "bun scripts/release.ts testflight"
 
 [tasks."release:upload"]
-description = "Upload this checkout to TestFlight unless App Store Connect already has its build, then set What to Test (the iOS TestFlight workflow runs it)"
+description = "Upload this checkout to TestFlight unless App Store Connect already has its build (the iOS TestFlight workflow runs it)"
 run = "bun scripts/release.ts upload"
+
+[tasks."release:what-to-test"]
+description = "Wait until Apple processed this checkout's TestFlight build, then set What to Test (the iOS TestFlight workflow runs it after release:upload)"
+run = "bun scripts/release.ts what-to-test"
 
 [tasks."release:submit"]
 description = "Stage App Store version <x.y.z> (What's New, build, phased release) and dry-run the review submission; --confirm submits"
