@@ -21,7 +21,7 @@ const BUDGETS: Record<keyof typeof queries, { docs: number; kb: number }> = {
   daySchedules: { docs: 105, kb: 155 },
   stopRoutes: { docs: 600, kb: 6 },
   stopArrivals: { docs: 3000, kb: 8 },
-  busStopEtas: { docs: 1950, kb: 2 },
+  busStopEtas: { docs: 980, kb: 2 },
   stopTimetable: { docs: 1950, kb: 5 },
   stopDayTimetable: { docs: 1950, kb: 25 },
   routeBundle: { docs: 1300, kb: 230 },
