@@ -105,6 +105,12 @@ fun scheduleJson(shortName: String, serviceDay: String, departures: List<String>
 fun stopRoutesJson(stopIds: List<Int>) =
     stopIds.joinToString(",", "[", "]") { """{"stopId":$it.0,"routes":[{"routeId":9.0,"routeShortName":"9","routeType":3.0}]}""" }
 
+/** The stops a call asked for. */
+fun Map<String, String>.stopIds() = getValue("stopIds").trim('[', ']').split(",").map { it.toDouble().toInt() }
+
+/** The compact answer for the same stops as [stopRoutesJson]. */
+fun stopRouteIdsJson(stopIds: List<Int>) = stopIds.joinToString(",", "[", "]") { "[$it.0,9.0]" }
+
 /** One direction's polyline under [shapeId], with [points] points (none when the bundle skipped them). */
 fun tripShapeJson(routeId: Int, direction: Int, shapeId: String, points: Int) =
     """{"tripId":"trip-$direction","directionId":$direction.0,"shapeId":"$shapeId","points":[${

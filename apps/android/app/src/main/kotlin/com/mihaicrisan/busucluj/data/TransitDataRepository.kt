@@ -449,23 +449,41 @@ class TransitDataRepository(
 
     // stop → routes
 
-    /** Lines serving each stop, route-agnostic and static — cached in memory and
-     *  reused across line details (stops are shared between routes). Only the
-     *  uncached ids hit the network; the result is the requested subset, or null
-     *  when that lookup failed. */
-    private val stopRoutesCache = mutableMapOf<Int, List<ConnectingRoute>>()
+    /** The ids of the lines serving each stop, route-agnostic and static: cached in memory and
+     *  reused across line details (stops are shared between routes). The lines themselves come
+     *  from [routesById], so 917 stops take 28 KB on the wire, not 243. */
+    private val stopRouteIds = mutableMapOf<Int, List<Int>>()
+
+    /** The full answer for stops with a line this phone doesn't know. */
+    private val unknownStopRoutes = mutableMapOf<Int, List<ConnectingRoute>>()
     private val stopRoutesMutex = Mutex()
 
+    /** The lines serving each requested stop, empty when none does. Only what isn't cached hits
+     *  the network; null when that failed. */
     suspend fun fetchStopRoutes(stopIds: List<Int>): Map<Int, List<ConnectingRoute>>? =
         stopRoutesMutex.withLock {
-            val missing = stopIds.filter { it !in stopRoutesCache }
-            if (missing.isNotEmpty()) {
-                attempt("stops.routes") {
-                    convex.getStopRoutes(missing).forEach { stopRoutesCache[it.stopId] = it.routes }
-                } ?: return@withLock null
+            attempt("stops.routes") {
+                val missing = stopIds.filter { it !in stopRouteIds }
+                if (missing.isNotEmpty()) {
+                    convex.getStopRouteIds(missing).forEach { row -> stopRouteIds[row.first()] = row.drop(1) }
+                    routesLoad.settle() // it may bring a new or renamed line
+                }
+                val unknown = stopIds.filter { it in stopRouteIds && knownRoutes(it) == null && it !in unknownStopRoutes }
+                if (unknown.isNotEmpty()) {
+                    convex.getStopRoutes(unknown).forEach { unknownStopRoutes[it.stopId] = it.routes }
+                }
+                stopIds.mapNotNull { id -> (knownRoutes(id) ?: unknownStopRoutes[id])?.let { id to it } }.toMap()
             }
-            stopIds.mapNotNull { id -> stopRoutesCache[id]?.let { id to it } }.toMap()
         }
+
+    /** null unless this phone knows every line at the stop. */
+    private fun knownRoutes(stopId: Int): List<ConnectingRoute>? {
+        val ids = stopRouteIds[stopId] ?: return null
+        return ids.map { id ->
+            val route = routesById[id] ?: return null
+            ConnectingRoute(route.routeId, route.shortName, route.routeType)
+        }
+    }
 
     // shapes
 

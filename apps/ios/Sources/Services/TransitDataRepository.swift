@@ -403,32 +403,60 @@ final class TransitDataRepository {
 
     // MARK: - Stop → Routes (Connecting Lines)
 
-    /// Lines serving each stop, route-agnostic and static — cached in memory and
-    /// reused across line details (stops are shared between routes). Only the
-    /// uncached ids hit the network; the result is the requested subset, or nil
-    /// when that lookup failed or the caller was cancelled.
-    @ObservationIgnored private var stopRoutesCache: [Int: [ConnectingRoute]] = [:]
+    /// The ids of the lines serving each stop, route-agnostic and static: cached
+    /// in memory and reused across line details (stops are shared between routes).
+    /// The lines themselves come from `routeMap`, so 917 stops take 28 KB on the wire, not 243.
+    @ObservationIgnored private var stopRouteIds: [Int: [Int]] = [:]
+    /// The full answer for stops with a line this phone doesn't know.
+    @ObservationIgnored private var unknownStopRoutes: [Int: [ConnectingRoute]] = [:]
 
+    /// The lines serving each requested stop, empty when none does. Only what
+    /// isn't cached hits the network; nil when that failed or the caller was
+    /// cancelled.
     func fetchStopRoutes(stopIds: [Int]) async -> [Int: [ConnectingRoute]]? {
-        let missing = stopIds.filter { stopRoutesCache[$0] == nil }
-        if !missing.isEmpty {
-            do {
-                let rows: [PlainStopRoutes] = try await reader.read(
-                    "actions:getStopRoutes",
+        do {
+            let missing = stopIds.filter { stopRouteIds[$0] == nil }
+            if !missing.isEmpty {
+                let rows: [[Int]] = try await reader.read(
+                    "actions:getStopRouteIds",
                     with: ["stopIds": missing.map(Double.init)]
                 )
                 guard !Task.isCancelled else { return nil }
                 for row in rows {
-                    stopRoutesCache[row.stopId] = row.routes
+                    guard let stopId = row.first else { continue }
+                    stopRouteIds[stopId] = Array(row.dropFirst())
                 }
-            } catch {
-                report(error, "stops.routes")
-                return nil
+                await routesLoad.settle() // it may bring a new or renamed line
+                guard !Task.isCancelled else { return nil }
             }
+            let unknown = stopIds.filter {
+                stopRouteIds[$0] != nil && knownRoutes(at: $0) == nil && unknownStopRoutes[$0] == nil
+            }
+            if !unknown.isEmpty {
+                let rows: [PlainStopRoutes] = try await reader.read(
+                    "actions:getStopRoutes",
+                    with: ["stopIds": unknown.map(Double.init)]
+                )
+                guard !Task.isCancelled else { return nil }
+                for row in rows {
+                    unknownStopRoutes[row.stopId] = row.routes
+                }
+            }
+        } catch {
+            report(error, "stops.routes")
+            return nil
         }
         return Dictionary(uniqueKeysWithValues: stopIds.compactMap { id in
-            stopRoutesCache[id].map { (id, $0) }
+            (knownRoutes(at: id) ?? unknownStopRoutes[id]).map { (id, $0) }
         })
+    }
+
+    /// nil unless this phone knows every line at the stop.
+    private func knownRoutes(at stopId: Int) -> [ConnectingRoute]? {
+        guard let ids = stopRouteIds[stopId] else { return nil }
+        let routes = ids.compactMap { routeMap[$0] }
+        guard routes.count == ids.count else { return nil }
+        return routes.map { ConnectingRoute(routeId: $0.routeId, routeShortName: $0.shortName, routeType: $0.routeType) }
     }
 
     // MARK: - Shape Cache

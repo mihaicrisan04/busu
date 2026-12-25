@@ -599,6 +599,8 @@ private enum City {
                 json = bundle(routeId: Int(args["routeId"] as? Double ?? 1), tripId: args["tripId"] as? String)
             case "actions:getRouteSchedule":
                 json = schedule(args["routeShortName"] as? String ?? "1")
+            case "actions:getStopRouteIds":
+                json = stopRouteIds(args["stopIds"] as? [Double] ?? [])
             case "actions:getStopRoutes":
                 json = stopRoutes(args["stopIds"] as? [Double] ?? [])
             default:
@@ -640,6 +642,10 @@ private enum City {
                 #"{"_id":"sc\#(shortName)\#(day)","routeShortName":"\#(shortName)","serviceDay":"\#(day)","routeLongName":"A - B","serviceName":"\#(day)","serviceStart":"02.11.2026","inStopName":"End 1","outStopName":"End 0","inDepartures":[\#(departures)],"outDepartures":[\#(departures)]}"#
             }
             return "[\(rows.joined(separator: ","))]"
+        }
+
+        private func stopRouteIds(_ stopIds: [Double]) -> String {
+            "[\(stopIds.map { "[\($0),1,2,3,4]" }.joined(separator: ","))]"
         }
 
         private func stopRoutes(_ stopIds: [Double]) -> String {

@@ -11,6 +11,8 @@ import com.mihaicrisan.busucluj.data.local.ShapeCacheMetadata
 import com.mihaicrisan.busucluj.data.localRoute
 import com.mihaicrisan.busucluj.data.localSchedule
 import com.mihaicrisan.busucluj.data.scheduleJson
+import com.mihaicrisan.busucluj.data.stopIds
+import com.mihaicrisan.busucluj.data.stopRouteIdsJson
 import com.mihaicrisan.busucluj.data.stopRoutesJson
 import com.mihaicrisan.busucluj.data.tripShapeJson
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.LineViewOrigin
@@ -73,11 +75,11 @@ class MapRecoveryTest {
             }
         }
         backend.ffi.action("actions:getRouteSchedule") { if (outage.schedule) throw down else "[${scheduleJson("1", "lv")}]" }
-        backend.ffi.action("actions:getStopRoutes") { args ->
+        backend.ffi.action("actions:getStopRouteIds") { args ->
             if (outage.connections) throw down
-            val ids = args.getValue("stopIds").trim('[', ']').split(",").map { it.toDouble().toInt() }
-            stopRoutesJson(ids)
+            stopRouteIdsJson(args.stopIds())
         }
+        backend.ffi.action("actions:getStopRoutes") { args -> stopRoutesJson(args.stopIds()) }
         val vm = ViewModelProvider(store, viewModelFactory { initializer { MapViewModel(backend.repository, linesOnMap = flowOf(false), openOnLockScreen = {}) } })[MapViewModel::class.java]
         return backend to vm
     }
