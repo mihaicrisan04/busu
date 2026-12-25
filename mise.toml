@@ -108,9 +108,15 @@ dir = "{{config_root}}/apps/landing"
 run = ["bun run build", "bun scripts/seo-report.ts"]
 
 [tasks."landing:weight"]
-description = "Build the landing and check its pages against their HTML, CSS and JS budgets, as CI does"
+description = "Build the landing and check its pages against their HTML, CSS and JS budgets and its font's characters, as CI does"
 dir = "{{config_root}}/apps/landing"
-run = ["bun run build", "bun scripts/check-weight.ts"]
+run = ["bun run build", "bun scripts/check-weight.ts", "bun scripts/check-glyphs.ts"]
+
+[tasks."landing:font"]
+description = "Rebuild the landing's small Intern font from the full one, after adding characters to scripts/subset-font.sh"
+dir = "{{config_root}}/apps/landing"
+tools = { uv = "0.14.0" }
+run = "scripts/subset-font.sh"
 
 [tasks."app:status"]
 description = "Show busu-cluj.app/status.json as the next landing deploy ships it (forced update + maintenance switch)"
