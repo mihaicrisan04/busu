@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
-      android: ${{ steps.filter.outputs.android }}
+      android: ${{ steps.filter.outputs.android == 'true' || steps.mise.outputs.android == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -69,10 +69,20 @@ jobs:
               - bun.lock
             android:
               - *shared
-              - apps/android/**
-              - mise.toml # the job's Java and tasks
+              - apps/android/**/!(*.md)
               - scripts/check-permissions.ts
               - docs/compliance/permissions.json
+            mise:
+              - mise.toml
+      # mise.toml holds every platform's tasks: only the tools, env and tasks the android job uses count
+      - if: steps.filter.outputs.mise == 'true' && steps.filter.outputs.android != 'true'
+        id: mise
+        run: |
+          git fetch --quiet --depth=1 origin "$BASE" || true # a new branch has no base: the script then says true
+          changed=$(python3 .github/scripts/android_mise_changed.py "$BASE") # on its own line, so a crash fails the job
+          echo "android=$changed" | tee -a "$GITHUB_OUTPUT"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
       - if: steps.filter.outputs.check == 'true' || steps.filter.outputs.landing == 'true'
         uses: ./.github/actions/setup
         with:
