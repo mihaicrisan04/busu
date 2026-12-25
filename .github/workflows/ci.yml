@@ -1,9 +1,9 @@
 name: CI
 
 # What every PR proves before it merges, path-filtered so a change only pays for what it touched.
-# Two jobs, both required checks: `ci` runs `mise run check` (the same lint, typecheck, tests and repo checks
+# Two required checks that run side by side: `ci` runs `mise run check` (the same lint, typecheck, tests and repo checks
 # as local work), builds the landing and weighs its pages; `android` runs `mise run ci:android`. A job the filter skips reports
-# success. iOS builds and tests on Xcode Cloud instead (apps/ios/AGENTS.md), which adds its own check.
+# success, so `changes` failing runs `android` instead of skipping it. iOS builds and tests on Xcode Cloud instead (apps/ios/AGENTS.md), which adds its own check.
 # It runs again on main, because two PRs that each pass can still break each other once both are merged.
 on:
   pull_request:
@@ -23,8 +23,6 @@ jobs:
     name: ci
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    outputs:
-      android: ${{ steps.filter.outputs.android }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -67,12 +65,6 @@ jobs:
               - packages/backend/convex/** # the build reads prod's public queries
               - package.json
               - bun.lock
-            android:
-              - *shared
-              - apps/android/**
-              - mise.toml # the job's Java and tasks
-              - scripts/check-permissions.ts
-              - docs/compliance/permissions.json
       - if: steps.filter.outputs.check == 'true' || steps.filter.outputs.landing == 'true'
         uses: ./.github/actions/setup
         with:
@@ -97,10 +89,32 @@ jobs:
           include-hidden-files: true # .well-known/
           retention-days: 3
 
+  # decides whether `android` runs, so it starts within seconds instead of after `ci`
+  changes:
+    name: changes
+    runs-on: ubuntu-slim # one core, a third of the price
+    timeout-minutes: 5
+    outputs:
+      android: ${{ steps.filter.outputs.android }}
+    steps:
+      - if: github.event_name == 'push' # a PR's files come from the API
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            android:
+              - .github/workflows/ci.yml
+              - .github/actions/**
+              - apps/android/**
+              - mise.toml # the job's Java and tasks
+              - scripts/check-permissions.ts
+              - docs/compliance/permissions.json
+
   android:
     name: android
-    needs: ci
-    if: needs.ci.outputs.android == 'true'
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.android != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
