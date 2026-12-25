@@ -346,7 +346,7 @@ private final class FlakyStopRoutes: ConvexReading {
     private(set) var asked = 0
 
     func read<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]) async throws -> T {
-        if name == "actions:getStopRoutes" {
+        if ["actions:getStopRoutes", "actions:getStopRouteIds"].contains(name) {
             asked += 1
             if isDown {
                 throw ClientError.ServerError(msg: "down")
