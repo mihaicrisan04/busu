@@ -150,6 +150,12 @@ describe("waking the vehicles sync", () => {
   test("many phones at once cost one request", async () => {
     await withRoute();
     await Promise.all(Array.from({ length: 50 }, heartbeat));
+    // counted here too: runs started in the same millisecond replace each other
+    // before they reach Tranzy
+    const scheduled = await t.run((ctx) =>
+      ctx.db.system.query("_scheduled_functions").collect(),
+    );
+    expect(scheduled).toHaveLength(1);
     await settle();
     expect(calls).toBe(1);
   });
