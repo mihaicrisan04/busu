@@ -133,8 +133,8 @@ final class LiveActivityPush {
 }
 
 private struct ConvexBackend: LiveActivityPush.Backend {
-    private var client: ConvexClient {
-        ConvexService.shared.client
+    private var client: ConvexCalls {
+        ConvexService.shared.currentClient
     }
 
     func start(_ registration: LiveActivityPush.Registration, pushToken: String) async throws -> String {

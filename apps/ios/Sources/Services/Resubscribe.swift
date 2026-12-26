@@ -69,7 +69,7 @@ extension ConvexService {
         var resubscribe = Resubscribe()
         while !Task.isCancelled {
             do {
-                for try await update in client.subscribe(to: name, with: args, yielding: T.self).values {
+                for try await update in subscribe(to: name, with: args, yielding: T.self).values {
                     resubscribe.received()
                     guard await handle(update) else { return }
                 }
