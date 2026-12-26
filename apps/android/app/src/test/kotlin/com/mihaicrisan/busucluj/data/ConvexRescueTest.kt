@@ -1,5 +1,7 @@
 package com.mihaicrisan.busucluj.data
 
+import com.mihaicrisan.busucluj.data.convex.ConvexConnection
+import com.mihaicrisan.busucluj.data.convex.ConvexService
 import com.mihaicrisan.busucluj.data.convex.HeartbeatHolder
 import dev.convex.android.QuerySubscriber
 import dev.convex.android.WebSocketState.CONNECTED
@@ -11,6 +13,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -22,8 +25,8 @@ import org.junit.Test
 class ConvexRescueTest {
     private fun TestScope.onlinePhone(setUp: FakeFfi.(index: Int) -> Unit = {}) = FakePhone(this, flowOf(true), setUp)
 
-    /** Just past the longest first wait, before a second one can end. */
-    private val firstRescue = 12_001L
+    /** Just past the longest first wait, 200 ms of rest and 12 s of patience, before a second one can end. */
+    private val firstRescue = 12_201L
 
     @Test
     fun `a stuck first attempt gets company, and the first to connect stays`() = runTest {
@@ -213,5 +216,34 @@ class ConvexRescueTest {
         assertEquals(List(50) { "$it" }, buses)
         assertEquals(List(50) { 1 } + 0, phone.clients.map { it.closed })
         assertEquals(List(50) { 0 } + 1, phone.clients.map { it.openSubscriptions })
+    }
+
+    @Test
+    fun `a phone that can't make another client keeps the one it has and its heartbeats`() = runTest {
+        val clients = mutableListOf<FakeFfi>()
+        val connection = ConvexConnection(backgroundScope, now = { currentTime }, open = {
+            check(clients.isEmpty()) { "no threads left" }
+            linkOver(FakeFfi().also { clients += it }, now = { currentTime })
+        })
+        ConvexService(flowOf(true), backgroundScope, connection).startHeartbeat(HeartbeatHolder.APP)
+        advanceTimeBy(200_000)
+        assertEquals("one a minute", 4, clients.single().mutations)
+        assertEquals(0, clients.single().closed)
+    }
+
+    @Test
+    fun `gaps keep growing when the server takes a minute to refuse each attempt`() = runTest {
+        val phone = onlinePhone().apply { open() }
+        repeat(9) {
+            advanceTimeBy(60_000)
+            phone.socket(CONNECTING, phone.clients[0])
+        }
+        val before = phone.clients.size
+        repeat(10) {
+            advanceTimeBy(60_000)
+            phone.socket(CONNECTING, phone.clients[0])
+        }
+        val inTenMinutes = phone.clients.size - before
+        assertTrue("$inTenMinutes extra clients in ten minutes", inTenMinutes <= 10)
     }
 }

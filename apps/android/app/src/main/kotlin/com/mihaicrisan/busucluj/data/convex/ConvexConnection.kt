@@ -156,17 +156,21 @@ class ConvexConnection(
      */
     suspend fun rescueWhenStuck(isOnline: Flow<Boolean>) = combine(current, isOnline, ::Pair).collectLatest { (link, online) ->
         if (!online) return@collectLatest
+        var round = 0 // kept while the link's own attempts fail, so a server that takes long to say no sees longer gaps too
         link.attempt.collectLatest { attempt ->
+            if (attempt == null) round = 0
             if (attempt == null || attempt == 0) return@collectLatest
-            delay(longestRest(attempt) + patience(round = 0))
-            var round = 0
+            delay(longestRest(attempt) + patience(round))
             while (!connectInsteadOf(link, patience(round))) round++
         }
     }
 
-    /** False when the fresh client got stuck as well. */
+    /** False when the fresh client got stuck as well, or the phone had no threads or files left to make one. */
     private suspend fun connectInsteadOf(stuck: ConvexLink, patience: Long): Boolean {
-        val spare = open()
+        val spare = runCatching(open).getOrElse {
+            delay(patience)
+            return false
+        }
         var isUsed = false
         try {
             return coroutineScope {
