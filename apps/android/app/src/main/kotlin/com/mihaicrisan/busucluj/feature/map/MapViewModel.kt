@@ -578,9 +578,9 @@ class MapViewModel(
 
     /** Frames the whole line: now, or once its shape loads. */
     private fun fitToShape() {
-        val loading = _state.value.details.isLoading
-        fitToShapeOnLoad = loading
-        if (!loading) reframeCurrentFocus()
+        val isShown = _state.value.details.bundle != null
+        fitToShapeOnLoad = !isShown
+        if (isShown) reframeCurrentFocus()
     }
 
     /** Centre/fit the top line for the visible strip: the tapped bus, else the
@@ -741,8 +741,10 @@ class MapViewModel(
             val stops = bundle.activeTrip?.let { mapOf(it.directionId to bundle.stops) }.orEmpty()
             if (!isShown) show(line, bundle, stops)
         }
-        updateIfCurrent(line) { it.copy(lineFailed = current == null) }
-        if (current == null) return
+        // a half answer never takes a whole line's place
+        val isUsable = current != null && (saved == null || current.hasEveryPart)
+        updateIfCurrent(line) { it.copy(lineFailed = !isUsable) }
+        if (current == null || !isUsable) return
         show(line, current.bundle, current.directionStops)
         if (current != saved) repository.save(current)
     }

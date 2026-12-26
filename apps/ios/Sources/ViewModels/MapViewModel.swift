@@ -503,8 +503,8 @@ final class MapViewModel {
 
     /// Frames the whole line: now, or once its shape loads.
     private func fitToShape() {
-        fitToShapeOnLoad = details.isLoading
-        if !details.isLoading {
+        fitToShapeOnLoad = details.bundle == nil
+        if !fitToShapeOnLoad {
             reframeCurrentFocus()
         }
     }
@@ -667,8 +667,10 @@ final class MapViewModel {
             show(bundle, stops: bundle.activeTrip.map { [$0.directionId: bundle.stops] } ?? [:], for: selection)
         }
         guard isCurrent(selection) else { return }
-        details.lineFailed = line == nil
-        guard let line else { return }
+        // a half answer never takes a whole line's place
+        let usable = line.flatMap { saved == nil || $0.hasEveryPart ? $0 : nil }
+        details.lineFailed = usable == nil
+        guard let line = usable else { return }
         show(line.bundle, stops: line.directionStops, for: selection)
         if line != saved {
             await repository.save(line)

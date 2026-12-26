@@ -773,7 +773,6 @@ struct ConvexRecoveryTests {
         #expect(map.shownStops.map(\.stopId) == [2])
 
         await reads.answer("actions:getRouteBundle", with: timedOut)
-        await reads.answer("actions:getRouteBundle", trip: "1_1", with: timedOut)
         await until { map.details.lineFailed && !map.details.isLoading }
         #expect(map.shownShapes.count == 2)
         #expect(map.shownStops.map(\.stopId) == [2])
@@ -828,14 +827,36 @@ struct ConvexRecoveryTests {
         await reads.answer("actions:getRouteBundle", with: .success(renamed))
         let before = lineJSON(latitude: 46.77, direction: 1, stopId: 2).replacingOccurrences(of: "Bucium", with: "Old end")
         await reads.answer("actions:getRouteBundle", trip: "1_1", with: .success(before))
-        await reads.answer("actions:getRouteBundle", trip: "1_1", with: .success(lineJSON(latitude: 46.7, direction: 1, stopId: 9)))
-        #expect(await line.value?.directionStops[1]?.map(\.stopId) == [9])
+        #expect(await line.value == nil) // stays failed, so it's asked for again
     }
 
     @Test func aLineMissingItsRouteOrStopsIsNotSaved() async {
         let noRoute = await fetchLine(both: twoWayBundleJSON, returnBundleJSON)
         await repository.save(noRoute!)
         #expect(await repository.savedLine(routeId: 1) == nil)
+    }
+
+    @Test func aLinePickedAgainDuringItsRefreshIsFramedAgain() async throws {
+        await saveLine()
+        let map = await openLineAgain { $0.openLine(route(1), from: .search) }
+        #expect(map.shownStops.map(\.stopId) == [1])
+        let first = map.cameraMove?.id
+        map.openLine(route(1), from: .search)
+        await reads.answer("actions:getRouteBundle", with: .success(lineJSON(latitude: 46.77, direction: 0, stopId: 1)))
+        await reads.answer("actions:getRouteBundle", trip: "1_1", with: .success(lineJSON(latitude: 46.77, direction: 1, stopId: 2)))
+        await until { !map.details.isLoading }
+        #expect(first != nil)
+        #expect(map.cameraMove?.id != first)
+    }
+
+    @Test func anAnswerWithoutTripsKeepsTheSavedLine() async throws {
+        await saveLine()
+        let map = await openLineAgain { $0.openLine(route(1), from: .search) }
+        let empty = #"{"route":\#(routeJSON),"trips":[],"shapes":[],"stops":[]}"#
+        await reads.answer("actions:getRouteBundle", with: .success(empty))
+        await until { !map.details.isLoading }
+        #expect(map.shownStops.map(\.stopId) == [1])
+        #expect(map.details.lineFailed)
     }
 
     private func bus(tripId: String) -> Vehicle {

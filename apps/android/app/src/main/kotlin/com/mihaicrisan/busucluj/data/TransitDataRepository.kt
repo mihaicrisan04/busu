@@ -422,37 +422,22 @@ class TransitDataRepository(
     }
 
     /**
-     * Every direction of the line at once. [onFirst] gets the direction [tripId]
+     * Every direction of the line, one after the other. [onFirst] gets the direction [tripId]
      * runs, with every direction's route, as soon as it's in. null when a part
      * failed.
      */
-    suspend fun fetchLine(routeId: Int, tripId: String?, onFirst: (RouteBundle) -> Unit): FullLine? = coroutineScope {
-        // trip ids are "{routeId}_{direction}"; a wrong guess only costs asking again below
-        val otherTripId = "${routeId}_${if (tripId == "${routeId}_1") 0 else 1}"
-        val guess = async { fetchRouteBundle(routeId, otherTripId, includeShapes = false) }
-        val bundle = fetchRouteBundle(routeId, tripId, includeShapes = true)
-        if (bundle == null) {
-            guess.cancel()
-            return@coroutineScope null
-        }
+    suspend fun fetchLine(routeId: Int, tripId: String?, onFirst: (RouteBundle) -> Unit): FullLine? {
+        val bundle = fetchRouteBundle(routeId, tripId, includeShapes = true) ?: return null
         onFirst(bundle)
-
         val directionStops = mutableMapOf<Int, List<PlainStopWithTime>>()
-        fun add(answer: RouteBundle?) {
+        bundle.activeTrip?.let { directionStops[it.directionId] = bundle.stops }
+        for (trip in bundle.trips.filter { it.directionId !in directionStops }) {
+            val other = fetchRouteBundle(routeId, trip.tripId, includeShapes = false)
             // other trips: the line changed between the two answers
-            if (answer == null || answer.trips != bundle.trips) return
-            answer.activeTrip?.let { directionStops[it.directionId] = answer.stops }
+            if (other == null || other.trips != bundle.trips) return null
+            directionStops[trip.directionId] = other.stops
         }
-        add(bundle)
-        if (bundle.trips.all { it.directionId in directionStops }) {
-            guess.cancel()
-        } else {
-            add(guess.await() ?: return@coroutineScope null)
-        }
-        for (trip in bundle.trips) {
-            if (trip.directionId !in directionStops) add(fetchRouteBundle(routeId, trip.tripId, includeShapes = false))
-        }
-        if (bundle.trips.all { it.directionId in directionStops }) FullLine(bundle, directionStops) else null
+        return FullLine(bundle, directionStops)
     }
 
     // schedules

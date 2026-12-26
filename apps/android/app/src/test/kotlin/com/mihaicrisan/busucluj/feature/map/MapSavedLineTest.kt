@@ -8,9 +8,12 @@ import com.mihaicrisan.busucluj.data.FakeBackend
 import com.mihaicrisan.busucluj.data.bundleJson
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.localRoute
+import com.mihaicrisan.busucluj.data.model.Coordinate
+import com.mihaicrisan.busucluj.data.routeJson
 import com.mihaicrisan.busucluj.data.scheduleJson
 import com.mihaicrisan.busucluj.data.stopRoutesJson
 import com.mihaicrisan.busucluj.data.tripShapeJson
+import com.mihaicrisan.busucluj.map.MapRegion
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.LineViewOrigin
 import dev.convex.android.ClientException
 import java.io.File
@@ -192,5 +195,32 @@ class MapSavedLineTest {
         points = 0
         val (backend, _) = openedBefore()
         assertNull(backend.repository.savedLine(1))
+    }
+
+    @Test
+    fun `an answer without trips keeps the saved line and counts as failed`() = runTest {
+        val (backend, vm) = openedBefore()
+        backend.ffi.action("actions:getRouteBundle") { """{"route":${routeJson(1)},"trips":[],"shapes":[],"stops":[]}""" }
+        vm.openLine(localRoute(1), LineViewOrigin.Search)
+        runCurrent()
+        assertEquals(listOf(3, 3), vm.drawn)
+        assertEquals(listOf(10), vm.listed)
+        assertTrue(vm.state.value.details.lineFailed)
+    }
+
+    @Test
+    fun `a line picked again during its refresh is framed again`() = runTest {
+        val (_, vm) = openedBefore()
+        val held = CompletableDeferred<Unit>()
+        before = { held.await() }
+        vm.openLine(localRoute(1), LineViewOrigin.Search)
+        runCurrent()
+        vm.onRegionChange(MapRegion(Coordinate(40.0, 20.0), 1.0, 1.0))
+        vm.onCenterHandled()
+
+        vm.openLine(localRoute(1), LineViewOrigin.Search)
+        runCurrent()
+        assertTrue(vm.shouldCenter.value)
+        held.complete(Unit)
     }
 }
