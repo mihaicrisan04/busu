@@ -10,6 +10,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
@@ -18,13 +19,17 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** How long the SDK gives one attempt to connect. */
-private const val CONNECT_ATTEMPT_MS = 5_000L
+/**
+ * How long a client gets to connect for the first time before a return may replace it. The SDK
+ * puts no limit on an attempt, and at a 2.6 s round trip DNS, TCP, TLS and the websocket take 10 s.
+ */
+private const val FIRST_CONNECT_MS = 15_000L
 
 /** One SDK client. It connects on its first call and, dropped, waits longer after every failed attempt, up to 15 s. */
 class ConvexLink(val client: ConvexClient, val close: () -> Unit) {
     val calls = MutableStateFlow(0)
     @Volatile var firstCallAt: Long? = null
+    @Volatile var hasConnected = false
 
     companion object {
         /** The SDK keeps its native half to itself, and only that can be closed. */
@@ -48,6 +53,15 @@ class ConvexConnection(
 ) {
     private val current = MutableStateFlow(open())
 
+    init {
+        scope.launch {
+            current.collectLatest { link ->
+                link.client.webSocketStateFlow.first { it == WebSocketState.CONNECTED }
+                link.hasConnected = true
+            }
+        }
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: Flow<WebSocketState> = current.flatMapLatest { it.client.webSocketStateFlow }.distinctUntilChanged()
 
@@ -57,7 +71,8 @@ class ConvexConnection(
         flow {
             link.calls.update { it + 1 }
             try {
-                // counted before this check, so a client is never closed under a call
+                // the client may have been swapped and closed before this call got here; counted
+                // first, so one that passes can't be closed under it
                 if (current.value !== link) awaitCancellation()
                 if (link.firstCallAt == null) link.firstCallAt = now()
                 emitAll(calls(link.client))
@@ -70,12 +85,13 @@ class ConvexConnection(
     /** Only for a [call] that is safe to repeat: one already sent when the client is swapped is sent again. */
     suspend fun <T> repeatable(call: suspend (ConvexClient) -> T): T = stream { client -> flow { emit(call(client)) } }.first()
 
-    /** Leaves a client on its first attempt alone, so quick returns on a slow network can't keep it from connecting. */
+    /** A client still connecting for the first time is left alone, so returning often on a slow network can't keep it from getting there. */
     @Synchronized
     fun reconnectIfDown() {
         val link = current.value
         val firstCallAt = link.firstCallAt ?: return
-        if (link.client.webSocketStateFlow.value == WebSocketState.CONNECTED || now() - firstCallAt < CONNECT_ATTEMPT_MS) return
+        if (link.client.webSocketStateFlow.value == WebSocketState.CONNECTED) return
+        if (!link.hasConnected && now() - firstCallAt < FIRST_CONNECT_MS) return
         current.value = open()
         scope.launch {
             // closing waits for the client's threads, so it's done here and not by whichever call lets go last

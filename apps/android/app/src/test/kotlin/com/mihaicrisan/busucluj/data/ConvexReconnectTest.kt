@@ -161,15 +161,51 @@ class ConvexReconnectTest {
     }
 
     @Test
-    fun `quick returns leave a client on its first attempt alone`() = runTest {
+    fun `returns more than 5 s apart let a slow first connect finish`() = runTest {
         val phone = Phone(this).apply { awayAndCutOff() }
         phone.open()
-        repeat(4) {
+        repeat(2) {
             phone.leave()
-            advanceTimeBy(1_000)
+            advanceTimeBy(6_000)
             phone.open()
         }
+        assertEquals("12 s into its first connect", 2, phone.clients.size)
+        phone.socket(CONNECTED)
+        phone.leave()
+        phone.open()
+        assertEquals(listOf(1, 0), phone.clients.map { it.closed })
+    }
+
+    @Test
+    fun `a client that had connected is replaced however young it is`() = runTest {
+        val phone = Phone(this).apply { open() }
+        phone.socket(CONNECTED)
+        phone.leave()
+        advanceTimeBy(6_000)
+        phone.socket(CONNECTING)
+        phone.open()
         assertEquals(2, phone.clients.size)
+    }
+
+    @Test
+    fun `a call that reaches a client after it was swapped out and closed goes to the next one`() = runTest {
+        val phone = Phone(this) { index ->
+            action(stops) {
+                if (index > 0) return@action "[]"
+                try { awaitCancellation() } finally { withContext(NonCancellable) { delay(1_000) } }
+            }
+        }
+        phone.awayAndCutOff()
+        val read = async { phone.convex.getAllStops() }
+        runCurrent()
+        phone.open() // the read is still letting go of the first client when the second comes and goes
+        phone.socket(CONNECTED)
+        phone.socket(CONNECTING)
+        phone.leave()
+        phone.open()
+        assertEquals(listOf(0, 1, 0), phone.clients.map { it.closed })
+        read.await()
+        assertEquals(listOf(1, 0, 1), phone.clients.map { it.calls(stops) })
     }
 
     @Test
