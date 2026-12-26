@@ -2,6 +2,7 @@ package com.mihaicrisan.busucluj.data
 
 import android.content.SharedPreferences
 import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
+import com.mihaicrisan.busucluj.data.local.LineCache
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.local.LocalSchedule
 import com.mihaicrisan.busucluj.data.local.LocalShape
@@ -11,7 +12,10 @@ import com.mihaicrisan.busucluj.data.local.ShapeCacheMetadata
 import com.mihaicrisan.busucluj.data.local.ShapeDao
 import com.mihaicrisan.busucluj.data.local.SyncManager
 import com.mihaicrisan.busucluj.telemetry.ErrorReporter
+import java.io.File
+import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** A repository over [FakeFfi] and in-memory Room tables, recording what its
@@ -24,13 +28,15 @@ class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L) {
     val reports = mutableListOf<Pair<Throwable, String>>()
     val convex = convexOver(ffi)
     val sync = SyncManager(routeDao, shapeDao, scheduleDao, FakePrefs(), now = { now })
+    val linesDirectory: File = Files.createTempDirectory("lines").toFile().apply { deleteOnExit() }
+    val lines = LineCache(linesDirectory, Dispatchers.Unconfined)
     val network = MutableStateFlow(true)
     private val reporter = ErrorReporter(isEnabled = { true }, canReachNetwork = { network.value }) { error, context, _ -> reports += error to context }
     val starredRouteIds = MutableStateFlow(emptySet<Int>())
 
     /** The day's timetable per stop; none by default, so a station shows its next passes alone. */
     var dayTimetable: suspend (stopId: Int) -> List<StopDayLine> = { emptyList() }
-    val repository = TransitDataRepository(convex, sync, scope, network, reporter::report, starredRouteIds) { stopId, _ ->
+    val repository = TransitDataRepository(convex, sync, lines, scope, network, reporter::report, starredRouteIds) { stopId, _ ->
         dayTimetable(stopId)
     }
 

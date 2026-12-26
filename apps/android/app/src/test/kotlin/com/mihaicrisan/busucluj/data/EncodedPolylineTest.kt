@@ -1,6 +1,7 @@
 package com.mihaicrisan.busucluj.data
 
 import com.mihaicrisan.busucluj.data.convex.dto.decodePolyline
+import com.mihaicrisan.busucluj.data.convex.dto.encodePolyline
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import java.io.File
 import kotlinx.serialization.Serializable
@@ -29,6 +30,13 @@ class EncodedPolylineTest {
     fun `whole lines come back exactly`() {
         fixtures.valid.forEach { case ->
             assertEquals(case.name, case.points.map { (lat, lon) -> Coordinate(lat, lon) }, decodePolyline(case.polyline))
+        }
+    }
+
+    @Test
+    fun `whole lines encode as the backend encodes them`() {
+        fixtures.valid.forEach { case ->
+            assertEquals(case.name, case.polyline, encodePolyline(case.points.map { (lat, lon) -> Coordinate(lat, lon) }))
         }
     }
 

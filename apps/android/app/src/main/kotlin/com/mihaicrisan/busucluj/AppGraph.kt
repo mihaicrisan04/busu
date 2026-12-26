@@ -6,6 +6,7 @@ import com.mihaicrisan.busucluj.data.NetworkMonitor
 import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import com.mihaicrisan.busucluj.data.local.BusuDatabase
+import com.mihaicrisan.busucluj.data.local.LineCache
 import com.mihaicrisan.busucluj.data.local.SyncManager
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStationsStore
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
@@ -17,6 +18,7 @@ import com.mihaicrisan.busucluj.plus.PlusStore
 import com.mihaicrisan.busucluj.telemetry.TransportWatch
 import com.mihaicrisan.busucluj.widget.BusuWidgets
 import com.mihaicrisan.busucluj.widget.WidgetTimetables
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,6 +44,7 @@ class AppGraph(context: Context) {
     val repository = TransitDataRepository(
         convex,
         syncManager,
+        LineCache(File(context.cacheDir, "lines-v1")),
         scope,
         network.isUsable,
         starredRouteIds = database.favoriteRouteDao().observeAll()

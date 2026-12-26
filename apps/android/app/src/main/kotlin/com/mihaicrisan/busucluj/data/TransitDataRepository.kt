@@ -3,13 +3,16 @@ package com.mihaicrisan.busucluj.data
 import com.mihaicrisan.busucluj.data.convex.ConvexHttp
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
+import com.mihaicrisan.busucluj.data.convex.dto.FullLine
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
 import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
 import com.mihaicrisan.busucluj.data.convex.dto.StopPass
 import com.mihaicrisan.busucluj.data.convex.dto.TripShape
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
+import com.mihaicrisan.busucluj.data.local.LineCache
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.local.SyncManager
 import com.mihaicrisan.busucluj.data.model.Coordinate
@@ -81,6 +84,7 @@ private const val STATION_CLOCK_MS = 10_000L
 class TransitDataRepository(
     private val convex: ConvexService,
     private val sync: SyncManager,
+    private val lines: LineCache,
     private val scope: CoroutineScope,
     /** The phone has a usable network ([NetworkMonitor]). */
     private val hasNetwork: StateFlow<Boolean>,
@@ -404,6 +408,53 @@ class TransitDataRepository(
         includeStops: Boolean = true,
     ): RouteBundle? = attempt("route.bundle") { convex.getRouteBundle(routeId, tripId, includeShapes, includeStops) }
 
+    // full lines
+
+    /** The line as it was last opened, to show while the current one loads and when it can't. */
+    suspend fun savedLine(routeId: Int): FullLine? = lines.read(routeId)
+
+    /** Saves the line for its next opening, and its route for the stations it
+     *  serves: a changed route keeps its shape id. */
+    suspend fun save(line: FullLine) {
+        if (!line.hasEveryPart) return
+        lines.write(line)
+        withShapes(line.bundle)
+    }
+
+    /**
+     * Every direction of the line at once. [onFirst] gets the direction [tripId]
+     * runs, with every direction's route, as soon as it's in. null when a part
+     * failed.
+     */
+    suspend fun fetchLine(routeId: Int, tripId: String?, onFirst: (RouteBundle) -> Unit): FullLine? = coroutineScope {
+        // trip ids are "{routeId}_{direction}"; a wrong guess only costs asking again below
+        val otherTripId = "${routeId}_${if (tripId == "${routeId}_1") 0 else 1}"
+        val guess = async { fetchRouteBundle(routeId, otherTripId, includeShapes = false) }
+        val bundle = fetchRouteBundle(routeId, tripId, includeShapes = true)
+        if (bundle == null) {
+            guess.cancel()
+            return@coroutineScope null
+        }
+        onFirst(bundle)
+
+        val directionStops = mutableMapOf<Int, List<PlainStopWithTime>>()
+        fun add(answer: RouteBundle?) {
+            // other trips: the line changed between the two answers
+            if (answer == null || answer.trips != bundle.trips) return
+            answer.activeTrip?.let { directionStops[it.directionId] = answer.stops }
+        }
+        add(bundle)
+        if (bundle.trips.all { it.directionId in directionStops }) {
+            guess.cancel()
+        } else {
+            add(guess.await() ?: return@coroutineScope null)
+        }
+        for (trip in bundle.trips) {
+            if (trip.directionId !in directionStops) add(fetchRouteBundle(routeId, trip.tripId, includeShapes = false))
+        }
+        if (bundle.trips.all { it.directionId in directionStops }) FullLine(bundle, directionStops) else null
+    }
+
     // schedules
 
     /** The line's last fetched timetable, to show while the current one loads and when it can't. */
@@ -475,16 +526,14 @@ class TransitDataRepository(
      * A line's bundle with each direction's polyline. The heavy points are skipped
      * while the shape cache has both directions fresh, probed by the
      * "{routeId}_{direction}" ids shapes follow; a wrong guess (points skipped but
-     * not cached either) asks once more with them. [withPoints] asks for them
-     * outright, as a retry after they failed does. null when the bundle failed.
+     * not cached either) asks once more with them. null when the bundle failed.
      */
     suspend fun fetchRouteWithShapes(
         routeId: Int,
         tripId: String? = null,
-        withPoints: Boolean = false,
         includeStops: Boolean = true,
     ): RouteWithShapes? {
-        val skipsPoints = !withPoints && sync.areShapesFresh(listOf("${routeId}_0", "${routeId}_1"))
+        val skipsPoints = sync.areShapesFresh(listOf("${routeId}_0", "${routeId}_1"))
         val bundle = fetchRouteBundle(routeId, tripId, includeShapes = !skipsPoints, includeStops) ?: return null
         val route = withShapes(bundle)
         if (!skipsPoints || route.coordinates.values.none { it.isEmpty() }) return route

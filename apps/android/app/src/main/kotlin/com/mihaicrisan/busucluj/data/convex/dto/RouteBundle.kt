@@ -17,6 +17,36 @@ data class RouteBundle(
 )
 
 /**
+ * Every direction's route and stops, downloaded together. Shown, saved and
+ * replaced as one, so an old route never meets new stops. Twin of iOS `FullLine`.
+ */
+@Serializable
+data class FullLine(
+    /** Carries every direction's polyline. */
+    val bundle: RouteBundle,
+    val directionStops: Map<Int, List<PlainStopWithTime>>,
+) {
+    /** No direction lacks its route or its stops: worth saving. */
+    val hasEveryPart: Boolean
+        get() = bundle.trips.isNotEmpty() && bundle.trips.all { trip ->
+            !directionStops[trip.directionId].isNullOrEmpty() &&
+                bundle.shapes.any { it.directionId == trip.directionId && it.coordinates().isNotEmpty() }
+        }
+
+    /** As the backend answers for [tripId], or for the line itself when that's null.
+     *  null when the line doesn't run that trip, as far as this copy knows. */
+    fun bundleFor(tripId: String?): RouteBundle? {
+        val trip = if (tripId != null) {
+            bundle.trips.firstOrNull { it.tripId == tripId }
+        } else {
+            bundle.trips.firstOrNull { it.directionId == 0 } ?: bundle.trips.firstOrNull()
+        }
+        val stops = directionStops[trip?.directionId] ?: return null
+        return bundle.copy(activeTrip = trip, stops = stops)
+    }
+}
+
+/**
  * One direction's line: a [polyline], or [points] from a backend that doesn't
  * encode yet. Both are empty when the client requested includeShapes: false (it
  * already has this shape cached).

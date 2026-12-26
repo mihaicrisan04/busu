@@ -69,6 +69,7 @@ final class TransitDataRepository {
     private let capture: (Error, String) -> Void
     private let syncManager: SyncManager
     private let shapeCache: ShapeCache
+    private let lineCache: LineCache
     @ObservationIgnored private var subscriptionTask: Task<Void, Never>?
     @ObservationIgnored private var connectionWatch: AnyCancellable?
     @ObservationIgnored private var offlineTimer: Task<Void, Never>?
@@ -92,6 +93,7 @@ final class TransitDataRepository {
     ) {
         let inMemory = container.configurations.allSatisfy(\.isStoredInMemoryOnly)
         shapeCache = ShapeCache(directory: inMemory ? nil : URL.cachesDirectory.appending(path: "route-geometry-v1"))
+        lineCache = LineCache(directory: inMemory ? nil : URL.cachesDirectory.appending(path: "lines-v1"))
         self.reader = reader
         self.socketState = socketState
         self.networkPath = networkPath
@@ -345,6 +347,51 @@ final class TransitDataRepository {
             report(error, "route.bundle")
             return nil
         }
+    }
+
+    // MARK: - Full Lines
+
+    /// The line as it was last opened, to show while the current one loads and
+    /// when it can't.
+    func savedLine(routeId: Int) async -> FullLine? {
+        await lineCache.read(routeId: routeId)
+    }
+
+    /// Saves the line for its next opening, and its route for the stations it
+    /// serves: a changed route keeps its shape id.
+    func save(_ line: FullLine) async {
+        guard line.hasEveryPart else { return }
+        _ = resolveAndCacheGeometry(for: line.bundle, cached: [:])
+        await lineCache.write(line)
+    }
+
+    /// Every direction of the line at once. `onFirst` gets the direction `tripId`
+    /// runs, with every direction's route, as soon as it's in. nil when a part
+    /// failed.
+    func fetchLine(routeId: Int, tripId: String?, onFirst: (RouteBundle) -> Void) async -> FullLine? {
+        // trip ids are "{routeId}_{direction}"; a wrong guess only costs asking again below
+        let otherTripId = "\(routeId)_\(tripId == "\(routeId)_1" ? 0 : 1)"
+        let guess = Task { await fetchRouteBundle(routeId: routeId, tripId: otherTripId, includeShapes: false) }
+        guard let bundle = await fetchRouteBundle(routeId: routeId, tripId: tripId, includeShapes: true),
+              !Task.isCancelled else { return nil }
+        onFirst(bundle)
+
+        var directionStops: [Int: [PlainStopWithTime]] = [:]
+        func add(_ answer: RouteBundle?) {
+            // other trips: the line changed between the two answers
+            guard let answer, answer.trips == bundle.trips, let direction = answer.activeTrip?.directionId else { return }
+            directionStops[direction] = answer.stops
+        }
+        add(bundle)
+        if bundle.trips.contains(where: { directionStops[$0.directionId] == nil }) {
+            guard let other = await guess.value else { return nil }
+            add(other)
+        }
+        for trip in bundle.trips where directionStops[trip.directionId] == nil {
+            await add(fetchRouteBundle(routeId: routeId, tripId: trip.tripId, includeShapes: false))
+        }
+        let isMissingStops = bundle.trips.contains { directionStops[$0.directionId] == nil }
+        return isMissingStops ? nil : FullLine(bundle: bundle, directionStops: directionStops)
     }
 
     // MARK: - Schedule Cache

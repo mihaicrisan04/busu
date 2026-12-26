@@ -4,7 +4,7 @@ import CoreLocation
 /// with six decimals. fixtures/polylines.json holds the cases both sides pass.
 /// Text that isn't a whole polyline fails to decode, so half a line is never
 /// drawn or cached.
-struct EncodedPolyline: Decodable, Equatable {
+struct EncodedPolyline: Codable, Equatable {
     private static let precision = 1e6
 
     private let text: String
@@ -17,6 +17,11 @@ struct EncodedPolyline: Decodable, Equatable {
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "not a whole polyline")
         }
         self.coordinates = coordinates
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(text)
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {

@@ -1,10 +1,10 @@
 import CoreLocation
 import Foundation
 
-// Plain Decodable DTOs for action results — actions return plain JSON,
-// so no ConvexMobile number wrappers are needed.
+// Plain Codable DTOs for action results — actions return plain JSON,
+// so no ConvexMobile number wrappers are needed. `LineCache` saves them as they are.
 
-struct RouteBundle: Decodable, Equatable {
+struct RouteBundle: Codable, Equatable {
     let route: PlainRoute
     let trips: [PlainTrip]
     let activeTrip: PlainTrip?
@@ -12,10 +12,38 @@ struct RouteBundle: Decodable, Equatable {
     let stops: [PlainStopWithTime]
 }
 
+/// Every direction's route and stops, downloaded together. Shown, saved and
+/// replaced as one, so an old route never meets new stops.
+struct FullLine: Codable, Equatable {
+    /// Carries every direction's polyline.
+    let bundle: RouteBundle
+    let directionStops: [Int: [PlainStopWithTime]]
+
+    /// No direction lacks its route or its stops: worth saving.
+    var hasEveryPart: Bool {
+        !bundle.trips.isEmpty && bundle.trips.allSatisfy { trip in
+            directionStops[trip.directionId]?.isEmpty == false
+                && bundle.shapes.contains { $0.directionId == trip.directionId && !$0.coordinates.isEmpty }
+        }
+    }
+
+    /// As the backend answers for `tripId`, or for the line itself when that's
+    /// nil. nil when the line doesn't run that trip, as far as this copy knows.
+    func bundle(for tripId: String?) -> RouteBundle? {
+        let trip = if let tripId {
+            bundle.trips.first { $0.tripId == tripId }
+        } else {
+            bundle.trips.first { $0.directionId == 0 } ?? bundle.trips.first
+        }
+        guard let trip, let stops = directionStops[trip.directionId] else { return nil }
+        return RouteBundle(route: bundle.route, trips: bundle.trips, activeTrip: trip, shapes: bundle.shapes, stops: stops)
+    }
+}
+
 /// One direction's line: a `polyline`, or `points` from a backend that doesn't
 /// encode yet. Both are empty when the client requested includeShapes: false
 /// (it already has this shape cached).
-struct TripShape: Decodable, Equatable {
+struct TripShape: Codable, Equatable {
     let tripId: String
     let directionId: Int
     let shapeId: String
@@ -28,7 +56,7 @@ struct TripShape: Decodable, Equatable {
     }
 }
 
-struct PlainRoute: Decodable, Equatable {
+struct PlainRoute: Codable, Equatable {
     let _id: String
     let routeId: Int
     let agencyId: Int
@@ -39,7 +67,7 @@ struct PlainRoute: Decodable, Equatable {
     let routeDesc: String?
 }
 
-struct PlainTrip: Decodable, Identifiable, Equatable {
+struct PlainTrip: Codable, Identifiable, Equatable {
     let _id: String
     let routeId: Int
     let tripId: String
@@ -55,7 +83,7 @@ struct PlainTrip: Decodable, Identifiable, Equatable {
     }
 }
 
-struct PlainShapePoint: Decodable, Equatable {
+struct PlainShapePoint: Codable, Equatable {
     let _id: String
     let shapeId: String
     let shapePtLat: Double
@@ -68,7 +96,7 @@ struct PlainShapePoint: Decodable, Equatable {
     }
 }
 
-struct PlainStopWithTime: Decodable, Identifiable, Hashable {
+struct PlainStopWithTime: Codable, Identifiable, Hashable {
     let _id: String
     let stopId: Int
     let stopName: String
