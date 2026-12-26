@@ -250,8 +250,11 @@ final class TransitDataRepository {
         firstBusesTiming = Telemetry.startTiming("first buses on map", operation: "ui.load")
         subscriptionTask = Task {
             await ConvexService.shared.keepSubscribed(
-                to: "queries:liveVehicles",
-                yielding: [Vehicle].self,
+                to: {
+                    VehicleFeed.live.updates { error in
+                        Task { @MainActor in self.report(error, "vehicles.fleet") }
+                    }
+                },
                 report: { report($0, "vehicles.subscribe") }
             ) { update in
                 #if DEBUG
@@ -260,6 +263,7 @@ final class TransitDataRepository {
                 vehicles = update
                 if firstVehicleTickAt == nil {
                     firstVehicleTickAt = .now
+                    Task { await VehicleFeed.live.learn() }
                 }
                 markOnline()
                 if !update.isEmpty {

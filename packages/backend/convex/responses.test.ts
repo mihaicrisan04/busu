@@ -122,6 +122,8 @@ async function seed(t: TestConvex) {
   });
 }
 
+const ID = "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c";
+
 // Ids and creation times differ per run; the decoders only need their type.
 function stable(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stable);
@@ -130,7 +132,7 @@ function stable(value: unknown): unknown {
     Object.entries(value).map(([key, field]) => {
       if (key === "_creationTime") return [key, NOW];
       if ((key === "_id" || key === "vehicleId") && typeof field === "string")
-        return [key, "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c"];
+        return [key, ID];
       return [key, stable(field)];
     }),
   );
@@ -172,6 +174,11 @@ describe("public responses", () => {
     const vehicles = await t.query(api.queries.liveVehicles, {});
     expect(vehicles).toHaveLength(1);
     await matchesFixture("liveVehicles", vehicles);
+    const fleet = await t.query(api.queries.liveFleet, {});
+    await matchesFixture("liveFleet", {
+      ...fleet,
+      vehicles: { ...fleet.vehicles, ids: fleet.vehicles.ids.map(() => ID) },
+    });
 
     const arrivals = await t.query(api.queries.stopArrivals, { stopId: 404 });
     expect(arrivals).toEqual([

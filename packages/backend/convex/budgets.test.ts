@@ -15,6 +15,7 @@ import schema from "./schema";
 // feature really needs the reads, and say why in the PR.
 const BUDGETS: Record<keyof typeof queries, { docs: number; kb: number }> = {
   liveVehicles: { docs: 600, kb: 75 },
+  liveFleet: { docs: 600, kb: 25 },
   routes: { docs: 170, kb: 40 },
   allStops: { docs: 920, kb: 170 },
   routeSchedule: { docs: 3, kb: 6 },
@@ -241,6 +242,7 @@ test("public queries stay inside their read and size budgets", async () => {
     (ctx: QueryCtx) => Promise<unknown>
   > = {
     liveVehicles: (ctx) => ctx.runQuery(api.queries.liveVehicles, {}),
+    liveFleet: (ctx) => ctx.runQuery(api.queries.liveFleet, {}),
     routes: (ctx) => ctx.runQuery(api.queries.routes, {}),
     allStops: (ctx) => ctx.runQuery(api.queries.allStops, {}),
     routeSchedule: (ctx) =>

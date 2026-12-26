@@ -572,9 +572,9 @@ private enum City {
                 _id: "v\(index)", label: nil,
                 latitude: center.latitude + Double(index / 20 - 7) * 0.004 + drift,
                 longitude: center.longitude + Double(index % 20 - 10) * 0.005 + drift,
-                timestamp: "2026-12-07T10:00:\(String(format: "%02d", step % 60))Z", speed: nil,
+                timestamp: "2026-12-07T10:00:\(String(format: "%02d", step % 60))Z",
                 routeId: routeId, tripId: "\(routeId)_0", routeShortName: "\(routeId)", routeColor: nil,
-                routeType: routeId % 7 == 0 ? 0 : 3, wheelchairAccessible: nil, bikeAccessible: nil
+                routeType: routeId % 7 == 0 ? 0 : 3
             )
         }
     }

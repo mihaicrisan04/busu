@@ -84,6 +84,7 @@ class TransitDataRepository(
     private val scope: CoroutineScope,
     /** The phone has a usable network ([NetworkMonitor]). */
     private val hasNetwork: StateFlow<Boolean>,
+    private val vehicleFeed: VehicleFeed,
     private val report: (Throwable, String) -> Unit = Telemetry::report,
     /** The starred lines' route ids: they lead a station's rows. */
     private val starredRouteIds: Flow<Set<Int>> = flowOf(emptySet()),
@@ -181,11 +182,14 @@ class TransitDataRepository(
         }
     }
 
-    private suspend fun collectVehicles() {
-        convex.liveVehicles().resubscribing("vehicles.subscribe").collect { vehicles ->
+    private suspend fun collectVehicles() = coroutineScope {
+        vehicleFeed.updates().resubscribing("vehicles.subscribe").collect { vehicles ->
             _vehicles.value = vehicles
             _hasVehicles.value = vehicles.isNotEmpty()
-            if (_firstVehicleTickAt.value == null) _firstVehicleTickAt.value = System.currentTimeMillis()
+            if (_firstVehicleTickAt.value == null) {
+                _firstVehicleTickAt.value = System.currentTimeMillis()
+                launch { vehicleFeed.learn() }
+            }
             if (vehicles.isNotEmpty()) {
                 firstBusesTiming?.finish()
                 firstBusesTiming = null

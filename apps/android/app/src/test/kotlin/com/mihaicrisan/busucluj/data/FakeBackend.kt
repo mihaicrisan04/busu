@@ -23,14 +23,15 @@ class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L) {
     val shapeDao = FakeShapeDao()
     val reports = mutableListOf<Pair<Throwable, String>>()
     val convex = convexOver(ffi)
-    val sync = SyncManager(routeDao, shapeDao, scheduleDao, FakePrefs(), now = { now })
+    val prefs = FakePrefs()
+    val sync = SyncManager(routeDao, shapeDao, scheduleDao, prefs, now = { now })
     val network = MutableStateFlow(true)
     private val reporter = ErrorReporter(isEnabled = { true }, canReachNetwork = { network.value }) { error, context, _ -> reports += error to context }
     val starredRouteIds = MutableStateFlow(emptySet<Int>())
 
     /** The day's timetable per stop; none by default, so a station shows its next passes alone. */
     var dayTimetable: suspend (stopId: Int) -> List<StopDayLine> = { emptyList() }
-    val repository = TransitDataRepository(convex, sync, scope, network, reporter::report, starredRouteIds) { stopId, _ ->
+    val repository = TransitDataRepository(convex, sync, scope, network, VehicleFeed(convex, prefs), reporter::report, starredRouteIds) { stopId, _ ->
         dayTimetable(stopId)
     }
 
@@ -104,11 +105,12 @@ class FakeShapeDao : ShapeDao {
     }
 }
 
-/** Only what the schedule cache touches; already on the current version, so
+/** Only what the schedule cache and the vehicle feed touch; already on the current version, so
  *  seeded schedule rows aren't purged. */
 class FakePrefs : SharedPreferences {
     private val ints = mutableMapOf("scheduleCacheVersion" to Int.MAX_VALUE)
     private val longs = mutableMapOf<String, Long>()
+    private val booleans = mutableMapOf<String, Boolean>()
 
     override fun getInt(key: String, defValue: Int) = ints[key] ?: defValue
 
@@ -120,7 +122,7 @@ class FakePrefs : SharedPreferences {
         override fun putStringSet(key: String, values: MutableSet<String>?) = this
         override fun putLong(key: String, value: Long) = apply { longs[key] = value }
         override fun putFloat(key: String, value: Float) = this
-        override fun putBoolean(key: String, value: Boolean) = this
+        override fun putBoolean(key: String, value: Boolean) = apply { booleans[key] = value }
         override fun remove(key: String) = apply { longs.remove(key) }
         override fun clear() = this
     }
@@ -130,7 +132,7 @@ class FakePrefs : SharedPreferences {
     override fun getStringSet(key: String, defValues: MutableSet<String>?) = defValues
     override fun getLong(key: String, defValue: Long) = longs[key] ?: defValue
     override fun getFloat(key: String, defValue: Float) = defValue
-    override fun getBoolean(key: String, defValue: Boolean) = defValue
+    override fun getBoolean(key: String, defValue: Boolean) = booleans[key] ?: defValue
     override fun contains(key: String) = key in ints || key in longs
     override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
     override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit

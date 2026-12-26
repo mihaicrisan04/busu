@@ -4,6 +4,7 @@ import android.content.Context
 import com.mihaicrisan.busucluj.data.AppGate
 import com.mihaicrisan.busucluj.data.NetworkMonitor
 import com.mihaicrisan.busucluj.data.TransitDataRepository
+import com.mihaicrisan.busucluj.data.VehicleFeed
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import com.mihaicrisan.busucluj.data.local.BusuDatabase
 import com.mihaicrisan.busucluj.data.local.SyncManager
@@ -31,12 +32,8 @@ import kotlinx.coroutines.launch
 class AppGraph(context: Context) {
     val convex = ConvexService()
     val database = BusuDatabase.create(context)
-    val syncManager = SyncManager(
-        database.routeDao(),
-        database.shapeDao(),
-        database.scheduleDao(),
-        context.getSharedPreferences("sync", Context.MODE_PRIVATE),
-    )
+    private val syncPrefs = context.getSharedPreferences("sync", Context.MODE_PRIVATE)
+    val syncManager = SyncManager(database.routeDao(), database.shapeDao(), database.scheduleDao(), syncPrefs)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val network = NetworkMonitor(context)
     val repository = TransitDataRepository(
@@ -44,6 +41,7 @@ class AppGraph(context: Context) {
         syncManager,
         scope,
         network.isUsable,
+        VehicleFeed(convex, syncPrefs),
         starredRouteIds = database.favoriteRouteDao().observeAll()
             .map { routes -> routes.mapTo(mutableSetOf()) { it.routeId } }
             .shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1),
