@@ -217,6 +217,38 @@ struct StationSnapshotTests {
         #expect(snapshot.passes[0].headsign == nil)
         #expect(snapshot.live[0].headsign == nil)
         #expect(snapshot.stationName == nil)
+        #expect(snapshot.wokenReloadAt == nil)
+    }
+
+    @Test func aFeedThatStaysDownGetsTheShortReloadEveryOtherTime() throws {
+        var snapshot = StationSnapshot()
+        var now = noon
+        var waits: [TimeInterval] = []
+        for _ in 0 ..< 4 {
+            now += 25 // the reload itself
+            waits.append(snapshot.nextReload(isOnlyWoken: true, at: now))
+            now += waits.last!
+            snapshot = try JSONDecoder().decode(StationSnapshot.self, from: JSONEncoder().encode(snapshot))
+        }
+        #expect(waits == [60, 300, 60, 300])
+    }
+
+    @Test func twoWidgetsOnAStationShareTheShortReload() {
+        var snapshot = StationSnapshot()
+        #expect(snapshot.nextReload(isOnlyWoken: true, at: noon) == 60)
+        #expect(snapshot.nextReload(isOnlyWoken: true, at: noon + 1) == 300)
+        #expect(snapshot.nextReload(isOnlyWoken: true, at: noon + 85) == 300)
+    }
+
+    @Test func aReloadThatGotItsBusesWaitsTheUsualTime() {
+        var snapshot = StationSnapshot()
+        #expect(snapshot.nextReload(isOnlyWoken: false, at: noon) == 300)
+        #expect(snapshot.nextReload(isOnlyWoken: true, at: noon + 325) == 60)
+    }
+
+    @Test func aClockSetBackDoesNotBlockTheShortReload() {
+        var snapshot = StationSnapshot(wokenReloadAt: noon + 3600)
+        #expect(snapshot.nextReload(isOnlyWoken: true, at: noon) == 60)
     }
 
     @Test func dayRowsCarryTheirDestinationIntoEveryPass() throws {
@@ -235,7 +267,8 @@ struct StationSnapshotTests {
             passesSavedAt: noon,
             live: [.init(line: "35", routeType: 3, arrival: noon, seenAt: noon)],
             fetchedAt: noon,
-            stationName: "Agronomia"
+            stationName: "Agronomia",
+            wokenReloadAt: noon
         )
         let data = try JSONEncoder().encode(saved)
         #expect(try JSONDecoder().decode(StationSnapshot.self, from: data) == saved)

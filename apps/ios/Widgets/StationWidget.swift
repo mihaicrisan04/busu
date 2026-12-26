@@ -35,15 +35,11 @@ struct StationEntry: TimelineEntry {
 /// live minutes age into estimated clock times and then into the timetable
 /// without waiting on WidgetKit's reload budget. Locked, it fetches nothing.
 struct StationProvider: AppIntentTimelineProvider {
-    private static let reload: TimeInterval = 5 * 60
     /// A purchase reloads every timeline, so a locked one hardly needs to.
     private static let lockedReload: TimeInterval = 6 * 60 * 60
     /// The backend fetches live vehicles only while some client is active: one
     /// sync tick (20 s) after waking it, the first fresh list is in.
     private static let syncTick: Duration = .seconds(21)
-    /// On a slow connection that tick doesn't fit in `loadLimit`. By now the
-    /// backend is awake, so the next reload gets the buses right away.
-    private static let wokenReload: TimeInterval = 60
     /// iOS kills a reload after 30 s (45 s in the background), retries once and
     /// then waits an hour. What isn't in by now falls back on the snapshot.
     private static let loadLimit: Duration = .seconds(25)
@@ -93,8 +89,9 @@ struct StationProvider: AppIntentTimelineProvider {
         if !station.name.isEmpty {
             snapshot.stationName = station.name
         }
-        StationSnapshotStore.save(snapshot, stopId: station.id)
         let now = Date()
+        let nextReload = snapshot.nextReload(isOnlyWoken: isOnlyWoken, at: now)
+        StationSnapshotStore.save(snapshot, stopId: station.id)
         let starred = Set(WidgetTimetableStore.favorites)
         let entries = gate.entryDates(StationCountdown.entryDates(from: now)).map { date in
             gate.isLocked(at: date)
@@ -104,8 +101,7 @@ struct StationProvider: AppIntentTimelineProvider {
                     updatedAt: snapshot.fetchedAt
                 )
         }
-        let next = isOnlyWoken ? Self.wokenReload : Self.reload
-        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(next)))
+        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(nextReload)))
     }
 
     /// Whatever fails to load keeps what the snapshot already had. The station
