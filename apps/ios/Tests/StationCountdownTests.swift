@@ -216,6 +216,7 @@ struct StationSnapshotTests {
         let snapshot = try JSONDecoder().decode(StationSnapshot.self, from: Data(json.utf8))
         #expect(snapshot.passes[0].headsign == nil)
         #expect(snapshot.live[0].headsign == nil)
+        #expect(snapshot.stationName == nil)
     }
 
     @Test func dayRowsCarryTheirDestinationIntoEveryPass() throws {
@@ -233,7 +234,8 @@ struct StationSnapshotTests {
             passes: [.init(line: "25", routeType: 3, at: noon, exact: true)],
             passesSavedAt: noon,
             live: [.init(line: "35", routeType: 3, arrival: noon, seenAt: noon)],
-            fetchedAt: noon
+            fetchedAt: noon,
+            stationName: "Agronomia"
         )
         let data = try JSONEncoder().encode(saved)
         #expect(try JSONDecoder().decode(StationSnapshot.self, from: data) == saved)

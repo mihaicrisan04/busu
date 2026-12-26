@@ -8,6 +8,8 @@ struct StationSnapshot: Codable, Equatable {
     var passesSavedAt: Date?
     var live: [StationCountdown.Arrival] = []
     var fetchedAt: Date?
+    /// For when iOS has cleared the station list; nil in older snapshots.
+    var stationName: String?
 
     /// The day's timetable is fetched again on a new day, once its passes
     /// have run out (past midnight it may still have been the day before's
