@@ -111,12 +111,41 @@ class VehicleFeedTest {
         backend.answer { name, subscriber -> if (name == FLEET) subscriber.onError(UNKNOWN, null) else subscriber.onUpdate(VEHICLES_JSON) }
 
         launchApp(backend)
-        assertEquals("no backoff in between", listOf(FLEET, VEHICLES), asked)
+        assertEquals("no backoff in between", listOf(FLEET, VEHICLES, FLEET), asked)
         assertEquals(1, backend.reported("vehicles.subscribe").size)
         assertEquals(1, backend.ffi.openSubscriptions)
 
         launchApp(backend)
         assertEquals(VEHICLES, asked.first())
+    }
+
+    @Test
+    fun `a question cut short by leaving the app is asked again on return`() = runTest {
+        val backend = backend()
+        backend.answer { name, subscriber -> if (name == VEHICLES) subscriber.onUpdate(VEHICLES_JSON) }
+        launchApp(backend)
+        assertEquals(listOf(VEHICLES, FLEET), asked)
+
+        backend.answer { name, subscriber -> subscriber.onUpdate(if (name == FLEET) FLEET_JSON else VEHICLES_JSON) }
+        launchApp(backend)
+        assertEquals(listOf(VEHICLES, FLEET), asked)
+        launchApp(backend)
+        assertEquals(listOf(FLEET), asked)
+    }
+
+    @Test
+    fun `one server error costs one start, not the whole process`() = runTest {
+        val backend = backend()
+        launchApp(backend)
+        var errors = 1
+        backend.answer { name, subscriber ->
+            if (name == FLEET && errors-- > 0) subscriber.onError("Server Error", null)
+            else subscriber.onUpdate(if (name == FLEET) FLEET_JSON else VEHICLES_JSON)
+        }
+        launchApp(backend)
+        assertEquals(listOf(FLEET, VEHICLES, FLEET), asked)
+        launchApp(backend)
+        assertEquals(listOf(FLEET), asked)
     }
 
     @Test
@@ -127,7 +156,7 @@ class VehicleFeedTest {
             launchApp(backend)
             backend.answer { name, subscriber -> subscriber.onUpdate(if (name == FLEET) broken else VEHICLES_JSON) }
             launchApp(backend)
-            assertEquals(listOf(FLEET, VEHICLES), asked)
+            assertEquals(listOf(FLEET, VEHICLES, FLEET), asked)
             assertEquals(1, backend.ffi.openSubscriptions)
         }
     }

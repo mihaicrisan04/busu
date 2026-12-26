@@ -183,11 +183,14 @@ class TransitDataRepository(
     }
 
     private suspend fun collectVehicles() = coroutineScope {
+        // once per return to the app, so a question cut short is asked again
+        var askedFleet = false
         vehicleFeed.updates().resubscribing("vehicles.subscribe").collect { vehicles ->
             _vehicles.value = vehicles
             _hasVehicles.value = vehicles.isNotEmpty()
-            if (_firstVehicleTickAt.value == null) {
-                _firstVehicleTickAt.value = System.currentTimeMillis()
+            if (_firstVehicleTickAt.value == null) _firstVehicleTickAt.value = System.currentTimeMillis()
+            if (!askedFleet) {
+                askedFleet = true
                 launch { vehicleFeed.learn() }
             }
             if (vehicles.isNotEmpty()) {

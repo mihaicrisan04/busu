@@ -29,7 +29,7 @@ class VehicleFeed(private val convex: ConvexService, private val prefs: SharedPr
         set(value) = prefs.edit { putBoolean(FLEET_SEEN_KEY, value) }
 
     /** Any failure of the newer query but a dropped connection is passed on, then the older
-     *  one takes over at once, and the next launch starts there. */
+     *  one takes over at once, and the next start begins there. */
     fun updates(): Flow<Result<List<Vehicle>>> = flow {
         if (fleetSeen) {
             emitAll(
@@ -47,7 +47,7 @@ class VehicleFeed(private val convex: ConvexService, private val prefs: SharedPr
      *  so it never competes with them. */
     suspend fun learn() {
         if (fleetSeen) return
-        val answer = fleet().catch { /* dropped: the next launch asks again */ }.firstOrNull()
+        val answer = fleet().catch { /* dropped: the next start asks again */ }.firstOrNull()
         if (answer?.isSuccess == true) fleetSeen = true
     }
 
