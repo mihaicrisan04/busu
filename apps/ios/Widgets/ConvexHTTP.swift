@@ -5,6 +5,10 @@ import Foundation
 enum ConvexHTTP {
     static let url = URL(string: Bundle.main.requiredString("BusuConvexURL"))!
 
+    /// URLSession's own 60 s outlasts the 30 s iOS gives a widget to reload. At
+    /// 8 s the station list, the wake and the arrivals fit one after another.
+    private static let timeout: TimeInterval = 8
+
     enum Kind: String {
         case query, mutation, action
     }
@@ -27,6 +31,7 @@ enum ConvexHTTP {
     ) async throws -> Value? {
         var request = URLRequest(url: url.appending(path: "api/\(kind.rawValue)"))
         request.httpMethod = "POST"
+        request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: ["path": path, "args": args, "format": "json"])
         let (data, _) = try await URLSession.shared.data(for: request)

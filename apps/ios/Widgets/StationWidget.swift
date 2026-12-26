@@ -41,6 +41,9 @@ struct StationProvider: AppIntentTimelineProvider {
     /// The backend fetches live vehicles only while some client is active: one
     /// sync tick (20 s) after waking it, the first fresh list is in.
     private static let syncTick: Duration = .seconds(21)
+    /// iOS kills a reload after 30 s (45 s in the background), retries once and
+    /// then waits an hour. What isn't in by now falls back on the snapshot.
+    private static let loadLimit: Duration = .seconds(25)
 
     private struct Wake: Decodable {
         let wasIdle: Bool
@@ -99,8 +102,9 @@ struct StationProvider: AppIntentTimelineProvider {
     /// Whatever fails to load keeps what the snapshot already had.
     private func refreshed(_ snapshot: StationSnapshot, stopId: Int) async -> StationSnapshot {
         var snapshot = snapshot
-        async let live = fetchLive(stopId: stopId)
-        async let passes = snapshot.needsTimetable(at: Date()) ? fetchPasses(stopId: stopId) : nil
+        let needsTimetable = snapshot.needsTimetable(at: Date())
+        async let live = withTimeLimit(Self.loadLimit) { await fetchLive(stopId: stopId) }
+        async let passes = withTimeLimit(Self.loadLimit) { needsTimetable ? await fetchPasses(stopId: stopId) : nil }
         if let (arrivals, fetchedAt) = await live {
             snapshot.live = arrivals
             snapshot.fetchedAt = fetchedAt
