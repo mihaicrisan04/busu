@@ -559,8 +559,9 @@ class MapViewModel(
         mapHeightDp = heightDp
     }
 
+    /** Where the map settled. Ignored while it still has to center: the old spot would replace the new one. */
     fun onRegionChange(region: MapRegion) {
-        _region.value = region
+        if (!_shouldCenter.value) _region.value = region
     }
 
     fun onCenterHandled() {

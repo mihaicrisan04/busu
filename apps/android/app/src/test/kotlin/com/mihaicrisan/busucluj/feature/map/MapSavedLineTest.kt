@@ -223,4 +223,20 @@ class MapSavedLineTest {
         assertTrue(vm.shouldCenter.value)
         held.complete(Unit)
     }
+
+    @Test
+    fun `the map settling before it centers doesn't lose the line's frame`() = runTest {
+        val (_, vm) = openedBefore()
+        vm.openLine(localRoute(1), LineViewOrigin.Search)
+        runCurrent()
+        val frame = vm.region.value
+        val elsewhere = MapRegion(Coordinate(40.0, 20.0), 1.0, 1.0)
+
+        vm.onRegionChange(elsewhere)
+        assertEquals(frame, vm.region.value)
+
+        vm.onCenterHandled()
+        vm.onRegionChange(elsewhere)
+        assertEquals(elsewhere, vm.region.value)
+    }
 }
