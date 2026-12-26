@@ -556,6 +556,30 @@ struct ConvexRecoveryTests {
         await load.value
     }
 
+    @Test func savedTimetablesShowOnceTheLinesArriveWhileTheDayIsStillLoading() async {
+        let schedules = await boardWithASavedLine()
+        repository.routes = []
+        let load = Task { await schedules.loadAll() }
+        await until { reads.count("actions:getDaySchedules") == 1 }
+
+        repository.routes = [route(1), route(2)]
+        let row = Task { await schedules.load(route: route(2)) }
+        await until { schedules.isLoaded(1) }
+        #expect(firstDeparture(schedules) == "07:20")
+        #expect(reads.count("actions:getDaySchedules") == 1)
+
+        await reads.answer("actions:getDaySchedules", with: .success("[\(scheduleJSON(firstDeparture: "07:25"))]"))
+        await load.value
+        await row.value
+        #expect(firstDeparture(schedules) == "07:25")
+    }
+
+    @Test func theWidgetRefreshSavesEveryLineForTheAppToo() async {
+        reads.immediate["actions:getDaySchedules"] = .success("[\(scheduleJSON(firstDeparture: "07:20"))]")
+        await WidgetTimetableSync.refresh(using: repository, force: true)
+        #expect(await repository.cachedSchedules().first?.inDepartures == ["07:20"])
+    }
+
     @Test func savingEveryLineKeepsOnesNeverOpenedAndDropsOnesThatAreGone() async throws {
         reads.immediate["actions:getRouteSchedule"] = .success("[\(scheduleJSON(firstDeparture: "07:20"))]")
         _ = await repository.fetchRouteSchedule(routeShortName: "1")

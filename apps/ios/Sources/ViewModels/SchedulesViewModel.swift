@@ -16,6 +16,7 @@ final class SchedulesViewModel: ObservableObject {
     private weak var repository: TransitDataRepository?
     private var inFlight: Set<Int> = []
     private var bulkLoad = SharedLoad()
+    private var savedLoad = SharedLoad()
 
     func bind(repository: TransitDataRepository) {
         self.repository = repository
@@ -35,28 +36,37 @@ final class SchedulesViewModel: ObservableObject {
     /// fallback kicks in.
     func loadAll() async {
         let day = day
+        async let saved: Void = showSaved(on: day)
         await bulkLoad.run { [self] in
-            guard let repository else { return false }
-            async let fetched = repository.fetchDaySchedules(serviceDay: day.rawValue)
-            await showSaved(from: repository, on: day)
-            guard let rows = await fetched, !rows.isEmpty else { return false }
+            guard let repository,
+                  let rows = await repository.fetchDaySchedules(serviceDay: day.rawValue),
+                  !rows.isEmpty
+            else { return false }
             let today = await Self.summaries(of: rows)
             guard day == self.day else { return false }
             show(today, for: repository.routes)
             refreshed.formUnion(repository.routes.map(\.routeId))
             return true
         }
+        await saved
     }
 
     /// The saved timetables, all at once so the board sorts once, for the lines
-    /// showing nothing yet.
-    private func showSaved(from repository: TransitDataRepository, on day: ServiceDay) async {
-        let saved = await repository.cachedSchedules()
-        let today = await Self.summaries(of: saved.filter { $0.serviceDay == day.rawValue })
-        let names = Set(saved.map(\.routeShortName))
-        let routes = repository.routes.filter { names.contains($0.shortName) && !loaded.contains($0.routeId) }
-        guard day == self.day, !routes.isEmpty else { return }
-        show(today, for: routes)
+    /// showing nothing yet. With no lines to show them on it stays retryable:
+    /// the first rows to appear ask again.
+    private func showSaved(on day: ServiceDay) async {
+        await savedLoad.run { [self] in
+            guard let repository, !repository.routes.isEmpty else { return false }
+            let saved = await repository.cachedSchedules()
+            let today = await Self.summaries(of: saved.filter { $0.serviceDay == day.rawValue })
+            let names = Set(saved.map(\.routeShortName))
+            let routes = repository.routes.filter { names.contains($0.shortName) && !loaded.contains($0.routeId) }
+            guard day == self.day else { return false }
+            if !routes.isEmpty {
+                show(today, for: routes)
+            }
+            return true
+        }
     }
 
     private static func summaries(of rows: [PlainSchedule]) async -> [String: RouteScheduleSummary] {
@@ -108,6 +118,7 @@ final class SchedulesViewModel: ObservableObject {
         loaded = []
         refreshed = []
         bulkLoad = SharedLoad()
+        savedLoad = SharedLoad()
         await loadAll()
     }
 
