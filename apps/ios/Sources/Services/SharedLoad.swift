@@ -13,8 +13,9 @@ final class SharedLoad {
     private var task: Task<Void, Never>?
 
     /// Starts `load` unless it already succeeded or is running, then waits for it.
-    func run(_ load: @escaping @MainActor () async -> Bool) async {
-        if task == nil, state != .loaded {
+    /// `again` starts one that succeeded too, for data that goes out of date.
+    func run(again: Bool = false, _ load: @escaping @MainActor () async -> Bool) async {
+        if task == nil, again || state != .loaded {
             state = .loading
             task = Task {
                 state = await load() ? .loaded : .failed

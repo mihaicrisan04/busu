@@ -70,9 +70,32 @@ class SyncManager(
 
     // stops
 
-    suspend fun storeStops(stops: List<PlainStop>) = stopDao.replaceAll(stops.mapIndexed { index, stop -> stop.toLocal(index) })
+    @Volatile private var stopsDownloadedAt: Long? = null
+    private val stopsDownloadedAtKey = "stopsDownloadedAt"
 
-    suspend fun getAllStops(): List<PlainStop> = stopDao.all().map { it.toDto() }
+    /** False too when [getAllStops] has never run or found nothing. */
+    fun areStopsFresh(ttlMs: Long = CacheTtl.STOPS_MS): Boolean =
+        stopsDownloadedAt?.let { CacheTtl.isFresh(it, now(), ttlMs) } == true
+
+    /** Keeps the [stops] just downloaded. Unless they [changed], only their age is
+     *  written, and an empty feed only counts until the app closes. */
+    suspend fun storeStops(stops: List<PlainStop>, changed: Boolean) {
+        val downloadedAt = now()
+        stopsDownloadedAt = downloadedAt
+        if (stops.isEmpty()) return
+        // a write that fails leaves the old list with its old age
+        if (changed) stopDao.replaceAll(stops.mapIndexed { index, stop -> stop.toLocal(index) })
+        prefs.edit { putLong(stopsDownloadedAtKey, downloadedAt) }
+    }
+
+    /** The next [areStopsFresh] says no, until a download lands. */
+    fun expireStops() {
+        stopsDownloadedAt = null
+    }
+
+    suspend fun getAllStops(): List<PlainStop> = stopDao.all().map { it.toDto() }.also { saved ->
+        stopsDownloadedAt = prefs.getLong(stopsDownloadedAtKey, 0).takeIf { it > 0 && saved.isNotEmpty() }
+    }
 
     // shapes
 

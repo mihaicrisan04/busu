@@ -388,6 +388,7 @@ class MapViewModel(
         if (!isNewScreen) return
         track(AnalyticsEvent.StopViewed(origin))
         TipStore.stationOpened()
+        viewModelScope.launch { repository.refreshStopsIfMissing(station.stopId) }
         lockScreenJob?.cancel()
         lockScreenJob = viewModelScope.launch { openOnLockScreen(station) }
     }

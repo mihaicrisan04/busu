@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** A repository over [FakeFfi] and in-memory Room tables, recording what its
  *  [ErrorReporter] would send: once per context and category. */
-class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L) {
+class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L, val prefs: FakePrefs = FakePrefs()) {
     val ffi = FakeFfi()
     val routeDao = FakeRouteDao()
     val stopDao = FakeStopDao()
@@ -26,7 +26,7 @@ class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L) {
     val shapeDao = FakeShapeDao()
     val reports = mutableListOf<Pair<Throwable, String>>()
     val convex = convexOver(ffi)
-    val sync = SyncManager(routeDao, stopDao, shapeDao, scheduleDao, FakePrefs(), now = { now })
+    val sync = SyncManager(routeDao, stopDao, shapeDao, scheduleDao, prefs, now = { now })
     val network = MutableStateFlow(true)
     private val reporter = ErrorReporter(isEnabled = { true }, canReachNetwork = { network.value }) { error, context, _ -> reports += error to context }
     val starredRouteIds = MutableStateFlow(emptySet<Int>())
