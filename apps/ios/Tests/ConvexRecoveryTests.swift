@@ -386,7 +386,7 @@ struct ConvexRecoveryTests {
         #expect(await StopCache(file: file).read() == repository.allStops)
     }
 
-    @Test func theSameStopsAgainRedrawAndRewriteNothing() async throws {
+    @Test func theSameStopsAgainRedrawNothing() async throws {
         let (repository, file) = try relaunch(savedStops: stopsJSON)
         defer { try? FileManager.default.removeItem(at: file) }
         let load = Task { await repository.loadAllStops() }
@@ -398,7 +398,6 @@ struct ConvexRecoveryTests {
         await load.value
         #expect(repository.stopsLoad.state == .loaded)
         #expect(redraws.withLock { $0 } == 0)
-        #expect(try Data(contentsOf: file) == Data(stopsJSON.utf8))
     }
 
     @Test(arguments: [nil, "", "[{\"stopId\":", "{}"])
@@ -474,6 +473,48 @@ struct ConvexRecoveryTests {
         reads.immediate["actions:getAllStops"] = .success(String(Self.twoStopsJSON))
         await repository.loadAllStops()
         #expect(repository.stopsById[2] != nil)
+    }
+
+    @Test func aSaveThatFailedIsMadeUpForByTheNextDownloadOfTheSameStops() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON)
+        // stands in for a full disk
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.path)
+        defer {
+            try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path)
+            try? FileManager.default.removeItem(at: file)
+        }
+        reads.immediate["actions:getAllStops"] = .success(String(Self.twoStopsJSON))
+        await repository.loadAllStops()
+        #expect(repository.allStops.map(\.stopId) == [1, 2])
+        #expect(await StopCache(file: file).read().map(\.stopId) == [1])
+
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path)
+        clock.now += day
+        await repository.loadAllStops()
+        #expect(await StopCache(file: file).read().map(\.stopId) == [1, 2])
+        #expect(await StopCache(file: file).downloadedAt() == clock.now)
+    }
+
+    @Test func aListThatLostManyStationsIsAskedForAgainAnHourLaterThenTrusted() async throws {
+        let (repository, file) = try relaunch(savedStops: String(Self.twoStopsJSON))
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success(stopsJSON)
+        for (elapsed, downloads) in [(0, 1), (60 * 60 - 1, 1), (1, 2), (day - 1, 2)] {
+            clock.now += elapsed
+            await repository.loadAllStops()
+            #expect(repository.allStops.map(\.stopId) == [1])
+            #expect(reads.count("actions:getAllStops") == downloads)
+        }
+    }
+
+    @Test func aStationTheFeedNeverHasIsAskedForOnceAnHour() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON, age: 60 * 60)
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success(stopsJSON)
+        for _ in 0 ..< 20 {
+            await repository.refreshStopsIfMissing(99)
+        }
+        #expect(reads.count("actions:getAllStops") == 1)
     }
 
     @Test func anyStationOpenedOnTheMapAsksForAListThatHasIt() async throws {

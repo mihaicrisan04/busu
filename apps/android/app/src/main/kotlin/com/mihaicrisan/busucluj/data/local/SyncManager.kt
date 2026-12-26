@@ -77,14 +77,15 @@ class SyncManager(
     fun areStopsFresh(ttlMs: Long = CacheTtl.STOPS_MS): Boolean =
         stopsDownloadedAt?.let { CacheTtl.isFresh(it, now(), ttlMs) } == true
 
-    /** Keeps the [stops] just downloaded. Unless they [changed], only their age is
-     *  written, and an empty feed only counts until the app closes. */
-    suspend fun storeStops(stops: List<PlainStop>, changed: Boolean) {
-        val downloadedAt = now()
+    /** Keeps the [stops] just downloaded. An empty feed only counts until the app
+     *  closes, and a list that [looksCut] is an hour from old, so it's soon asked for again. */
+    suspend fun storeStops(stops: List<PlainStop>, looksCut: Boolean) {
+        val downloadedAt = if (looksCut) now() - CacheTtl.STOPS_MS + CacheTtl.STOPS_MISSING_ONE_MS else now()
         stopsDownloadedAt = downloadedAt
         if (stops.isEmpty()) return
-        // a write that fails leaves the old list with its old age
-        if (changed) stopDao.replaceAll(stops.mapIndexed { index, stop -> stop.toLocal(index) })
+        // written even when nothing changed on screen: an earlier write may have failed.
+        // One that fails leaves the old list with its old age
+        stopDao.replaceAll(stops.mapIndexed { index, stop -> stop.toLocal(index) })
         prefs.edit { putLong(stopsDownloadedAtKey, downloadedAt) }
     }
 

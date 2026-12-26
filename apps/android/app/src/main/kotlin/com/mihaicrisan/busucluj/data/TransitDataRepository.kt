@@ -426,11 +426,12 @@ class TransitDataRepository(
         attempt("cache.stops") { _allStops.value = sync.getAllStops() }
     }
 
-    /** An empty feed leaves the stops alone; the same ones again touch neither the map nor the table. */
+    /** An empty feed leaves the stops alone; the same ones again don't touch the map.
+     *  Losing over 5% at once is likelier a bad hour upstream than closed stations. */
     private suspend fun updateStops(fetched: List<PlainStop>) {
-        val changed = fetched.isNotEmpty() && fetched != _allStops.value
-        if (changed) _allStops.value = fetched
-        attempt("cache.stops") { sync.storeStops(fetched, changed) }
+        val looksCut = fetched.size < _allStops.value.size * 0.95
+        if (fetched.isNotEmpty()) _allStops.value = fetched
+        attempt("cache.stops") { sync.storeStops(fetched, looksCut) }
     }
 
     /** null when the fetch failed (or the line has no bundle), so callers retry it on recovery. */

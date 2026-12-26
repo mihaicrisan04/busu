@@ -74,12 +74,16 @@ class FakeStopDao : StopDao {
     /** Stands in for a table that can't be read. */
     var readError: Exception? = null
 
+    /** Stands in for a full disk. */
+    var writeError: Exception? = null
+
     override suspend fun all(): List<LocalStop> {
         readError?.let { throw it }
         return rows.sortedBy { it.position }
     }
 
     override suspend fun deleteAll() {
+        writeError?.let { throw it }
         rows = emptyList()
     }
 

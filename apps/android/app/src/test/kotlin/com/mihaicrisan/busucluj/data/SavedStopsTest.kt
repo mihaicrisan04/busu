@@ -109,11 +109,10 @@ class SavedStopsTest {
     }
 
     @Test
-    fun `the same stops again reach neither the screens nor the disk`() = runTest {
+    fun `the same stops again don't reach the screens`() = runTest {
         val first = backend()
         first.ffi.action(stops) { "[${stopJson(3)},${stopJson(1)}]" }
         first.repository.recover()
-        assertEquals(1, first.stopDao.writes)
 
         val next = backend()
         next.stopDao.rows = first.stopDao.rows
@@ -122,7 +121,6 @@ class SavedStopsTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { next.repository.allStops.collect(emitted::add) }
         next.repository.recover()
         assertEquals(listOf(emptyList(), first.repository.allStops.value), emitted)
-        assertEquals(0, next.stopDao.writes)
     }
 
     @Test
@@ -275,6 +273,44 @@ class SavedStopsTest {
         map.openStation(PlainStop.unlocated(2, "New"), AnalyticsEvent.StopViewOrigin.Favorites)
         advanceTimeBy(5_001) // no bus feed answers here
         assertEquals(listOf(1, 2), backend.shown)
+    }
+
+    @Test
+    fun `a save that failed is made up for by the next download of the same stops`() = runTest {
+        val backend = relaunch(1, later = CacheTtl.STOPS_MS)
+        backend.stopDao.writeError = IOException("disk full")
+        backend.repository.recover()
+        assertEquals(listOf(1, 2), backend.shown)
+        assertEquals(listOf(1), backend.saved())
+
+        backend.stopDao.writeError = null
+        backend.now += CacheTtl.STOPS_MS
+        backend.repository.recover()
+        assertEquals(listOf(1, 2), backend.saved())
+    }
+
+    @Test
+    fun `a list that lost many stations is asked for again an hour later, then trusted`() = runTest {
+        val backend = relaunch(1, 2, 3, later = CacheTtl.STOPS_MS)
+        backend.repository.recover()
+        assertEquals(listOf(1, 2), backend.shown)
+        backend.now += CacheTtl.STOPS_MISSING_ONE_MS - 1
+        backend.repository.recover()
+        assertEquals(1, backend.ffi.calls(stops))
+        backend.now += 1
+        backend.repository.recover()
+        assertEquals(2, backend.ffi.calls(stops))
+        backend.now += CacheTtl.STOPS_MS - 1
+        backend.repository.recover()
+        assertEquals(2, backend.ffi.calls(stops))
+    }
+
+    @Test
+    fun `a station the feed never has is asked for once an hour however often it opens`() = runTest {
+        val backend = relaunch(1, later = CacheTtl.STOPS_MISSING_ONE_MS)
+        repeat(20) { launch { backend.repository.refreshStopsIfMissing(99) } }
+        advanceTimeBy(10_000)
+        assertEquals(1, backend.ffi.calls(stops))
     }
 
     private fun stopRoutesJson(stopId: Int) =

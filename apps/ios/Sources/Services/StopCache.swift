@@ -33,22 +33,12 @@ actor StopCache {
             let data = try JSONEncoder().encode(stops)
             if let file {
                 try data.write(to: file, options: .atomic)
+                try FileManager.default.setAttributes([.modificationDate: downloadedAt], ofItemAtPath: file.path)
             } else {
                 memory = (data, downloadedAt)
             }
         } catch {
             Telemetry.report(error, "cache.stops")
-            return
-        }
-        confirm(downloadedAt: downloadedAt)
-    }
-
-    /// The saved stops were downloaded again and are the same.
-    func confirm(downloadedAt: Date) {
-        if let file {
-            try? FileManager.default.setAttributes([.modificationDate: downloadedAt], ofItemAtPath: file.path)
-        } else {
-            memory?.downloadedAt = downloadedAt
         }
     }
 }

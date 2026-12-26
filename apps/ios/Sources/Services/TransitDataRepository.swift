@@ -336,15 +336,17 @@ final class TransitDataRepository {
                 let fetched: [PlainStop] = try await reader.read("actions:getAllStops")
                 // an empty feed keeps the saved stops and stays retryable
                 guard !fetched.isEmpty else { return false }
-                let downloadedAt = now()
+                // losing over 5% at once is likelier a bad hour upstream than closed
+                // stations: that list is an hour from old, so it's soon asked for again
+                let looksCut = Double(fetched.count) < Double(allStops.count) * 0.95
+                let downloadedAt = looksCut ? now() - Self.stopsMaxAge + Self.stopsMaxAgeMissingOne : now()
                 stopsDownloadedAt = downloadedAt
-                // the same stops again touch neither the map nor the file's content
+                // the same stops again don't touch the map
                 if fetched != allStops {
                     allStops = fetched
-                    await stopCache.write(fetched, downloadedAt: downloadedAt)
-                } else {
-                    await stopCache.confirm(downloadedAt: downloadedAt)
                 }
+                // written even then: an earlier write may have failed
+                await stopCache.write(fetched, downloadedAt: downloadedAt)
                 return true
             } catch {
                 report(error, "stops.fetchAll")
