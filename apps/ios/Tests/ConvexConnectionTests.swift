@@ -8,7 +8,8 @@ import Testing
 
 /// A client the test connects, drops and answers for.
 private final class FakeClient: ConvexCalls, @unchecked Sendable {
-    let socket = PassthroughSubject<WebSocketState, Never>()
+    /// Keeps the last state for whoever watches a moment after the test sent it.
+    let socket = CurrentValueSubject<WebSocketState?, Never>(nil)
     private let lock = NSLock()
     private var queries: [(name: String, answers: PassthroughSubject<String, ClientError>)] = []
     private var pending: [CheckedContinuation<String, Error>] = []
@@ -23,7 +24,7 @@ private final class FakeClient: ConvexCalls, @unchecked Sendable {
     }
 
     func watchWebSocketState() -> AnyPublisher<WebSocketState, Never> {
-        socket.eraseToAnyPublisher()
+        socket.compactMap { $0 }.eraseToAnyPublisher()
     }
 
     func subscribe<T: Decodable>(to name: String, with _: [String: ConvexEncodable?]?, yielding _: T.Type?) -> AnyPublisher<T, ClientError> {
