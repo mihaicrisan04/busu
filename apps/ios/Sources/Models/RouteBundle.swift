@@ -12,13 +12,20 @@ struct RouteBundle: Decodable, Equatable {
     let stops: [PlainStopWithTime]
 }
 
-// One direction's polyline. `points` is empty when the client requested
-// includeShapes: false (it already has this shape cached).
+/// One direction's line: a `polyline`, or `points` from a backend that doesn't
+/// encode yet. Both are empty when the client requested includeShapes: false
+/// (it already has this shape cached).
 struct TripShape: Decodable, Equatable {
     let tripId: String
     let directionId: Int
     let shapeId: String
     let points: [PlainShapePoint]
+    let polyline: EncodedPolyline?
+
+    /// In drawing order; empty when they were skipped.
+    var coordinates: [CLLocationCoordinate2D] {
+        polyline?.coordinates ?? points.sorted { $0.shapePtSequence < $1.shapePtSequence }.map(\.coordinate)
+    }
 }
 
 struct PlainRoute: Decodable, Equatable {

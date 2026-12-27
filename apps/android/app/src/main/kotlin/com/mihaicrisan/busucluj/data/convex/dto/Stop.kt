@@ -8,8 +8,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * A physical stop, from `actions:getAllStops` — the full reference list (~913),
- * used to draw the map's station layer. Static data, cached in memory for the
- * session.
+ * used to draw the map's station layer. Saved on the phone in the `stops` table.
  */
 @Serializable
 data class PlainStop(
@@ -34,9 +33,8 @@ data class PlainStop(
 }
 
 /**
- * The lines that serve a stop (any direction) — from `actions:getStopRoutes`.
- * Route-agnostic and static, so the repository caches it per stop and reuses it
- * across every line detail.
+ * The lines that serve a stop (any direction), from `actions:getStopRoutes`:
+ * asked only for stops the phone can't put together from line ids.
  */
 @Serializable
 data class PlainStopRoutes(

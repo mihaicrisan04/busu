@@ -23,4 +23,9 @@ final class SharedLoad {
         }
         await task?.value
     }
+
+    /// Waits for the load in flight, if any, without starting one.
+    func settle() async {
+        await task?.value
+    }
 }

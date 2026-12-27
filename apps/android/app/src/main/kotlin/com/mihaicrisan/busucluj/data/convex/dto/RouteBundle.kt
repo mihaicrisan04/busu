@@ -17,8 +17,9 @@ data class RouteBundle(
 )
 
 /**
- * One direction's polyline. `points` is empty when the client requested
- * includeShapes: false (it already has this shape cached).
+ * One direction's line: a [polyline], or [points] from a backend that doesn't
+ * encode yet. Both are empty when the client requested includeShapes: false (it
+ * already has this shape cached).
  */
 @Serializable
 data class TripShape(
@@ -26,7 +27,11 @@ data class TripShape(
     @Serializable(with = ConvexInt::class) val directionId: Int,
     val shapeId: String,
     val points: List<PlainShapePoint>,
-)
+    @Serializable(with = PolylineSerializer::class) val polyline: List<Coordinate>? = null,
+) {
+    /** In drawing order; empty when they were skipped. */
+    fun coordinates(): List<Coordinate> = polyline ?: points.sortedBy { it.shapePtSequence }.map { it.coordinate }
+}
 
 @Serializable
 data class PlainRoute(
