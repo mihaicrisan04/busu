@@ -6,6 +6,7 @@ import type { Id, TableNames } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { ALL_HOURS } from "./etaModel";
 import type * as queries from "./queries";
+import { scheduleKey } from "./schedules";
 import schema from "./schema";
 
 // What each public query may read and send, on a network the size of Cluj's.
@@ -300,4 +301,33 @@ test("public queries stay inside their read and size budgets", async () => {
       over.push(`${name} sends ${kb} KB, budget ${budget.kb}`);
   }
   expect(over).toEqual([]);
+});
+
+// What a phone downloads to bring its saved timetables up to date. One scrape
+// before Christmas 2026 changed 23 of the network's.
+const REFRESH_KB = { nothingChanged: 1, someChanged: 35, noCopy: 460 };
+
+test("a timetable refresh sends only what changed", async () => {
+  const t = newTest();
+  await seed(t);
+  const kb = async (have: { syncedAt: number; keys: string[] }[]) => {
+    const answer = await t.action(api.actions.getChangedSchedules, { have });
+    return Math.ceil(
+      new TextEncoder().encode(JSON.stringify(answer)).length / 1024,
+    );
+  };
+  const rows = await t.run(({ db }) => db.query("schedules").collect());
+  const have = [{ syncedAt: NOW, keys: rows.map(scheduleKey) }];
+  const sizes = {
+    noCopy: await kb([]),
+    nothingChanged: await kb(have),
+    someChanged: 0,
+  };
+  await t.run(async ({ db }) => {
+    for (const row of rows.slice(0, 23))
+      await db.patch(row._id, { syncedAt: NOW + 1 });
+  });
+  sizes.someChanged = await kb(have);
+  for (const [name, budget] of Object.entries(REFRESH_KB))
+    expect(sizes[name as keyof typeof sizes], name).toBeLessThanOrEqual(budget);
 });

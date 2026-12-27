@@ -61,6 +61,8 @@ data class LocalSchedule(
     val inDepartures: List<String>,
     val outDepartures: List<String>,
     val cachedAt: Long,
+    /** The version the backend served; null for a row cached before it was kept. */
+    val syncedAt: Double? = null,
 )
 
 @Entity(tableName = "favorite_routes")

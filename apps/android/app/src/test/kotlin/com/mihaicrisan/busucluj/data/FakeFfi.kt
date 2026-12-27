@@ -97,10 +97,10 @@ fun bundleJson(routeId: Int, activeDirection: Int?, stopIds: List<Int>, shapes: 
      "stops":[${stopIds.mapIndexed { i, id -> stopWithTimeJson(id, i) }.joinToString(",")}]}
 """.trimIndent()
 
-fun scheduleJson(shortName: String, serviceDay: String, departures: List<String> = listOf("05:30", "06:10")) =
+fun scheduleJson(shortName: String, serviceDay: String, departures: List<String> = listOf("05:30", "06:10"), syncedAt: Long = 1) =
     """{"_id":"sch-$shortName-$serviceDay","routeShortName":"$shortName","serviceDay":"$serviceDay","routeLongName":"L",
        "serviceName":"S","serviceStart":"01.09.2026","inStopName":"A","outStopName":"B",
-       "inDepartures":[${departures.joinToString(",") { "\"$it\"" }}],"outDepartures":[]}"""
+       "inDepartures":[${departures.joinToString(",") { "\"$it\"" }}],"outDepartures":[],"syncedAt":$syncedAt.0}"""
 
 fun stopRoutesJson(stopIds: List<Int>) =
     stopIds.joinToString(",", "[", "]") { """{"stopId":$it.0,"routes":[{"routeId":9.0,"routeShortName":"9","routeType":3.0}]}""" }

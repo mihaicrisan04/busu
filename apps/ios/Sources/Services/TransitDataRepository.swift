@@ -421,6 +421,34 @@ final class TransitDataRepository {
         }
     }
 
+    /// What changed since `rows` were served, for every line and service day; an
+    /// empty copy gets everything. So does a backend that doesn't have the
+    /// function yet. nil when the fetch failed.
+    func fetchScheduleChanges(since rows: [PlainSchedule]) async -> ScheduleChanges? {
+        let versions = Dictionary(grouping: rows.filter { $0.syncedAt != nil }) { $0.syncedAt! }
+        // sorted, so the same copy asks the same question and joins a call in flight
+        let have: [ConvexEncodable?] = versions.keys.sorted().map { syncedAt in
+            let keys: [ConvexEncodable?] = versions[syncedAt]!.map(\.scheduleKey).sorted()
+            return ["syncedAt": syncedAt, "keys": keys] as [String: ConvexEncodable?]
+        }
+        do {
+            return try await reader.read("actions:getChangedSchedules", with: ["have": have])
+        } catch let error where ConvexService.isUnknownFunction(error) {
+            return await fetchAllSchedules(replacing: rows)
+        } catch {
+            report(error, "schedules.changed")
+            return nil
+        }
+    }
+
+    private func fetchAllSchedules(replacing rows: [PlainSchedule]) async -> ScheduleChanges? {
+        async let weekday = fetchDaySchedules(serviceDay: ServiceDay.weekday.rawValue)
+        async let saturday = fetchDaySchedules(serviceDay: ServiceDay.saturday.rawValue)
+        async let sunday = fetchDaySchedules(serviceDay: ServiceDay.sunday.rawValue)
+        guard let weekday = await weekday, let saturday = await saturday, let sunday = await sunday else { return nil }
+        return ScheduleChanges(changed: weekday + saturday + sunday, removed: rows.map(\.scheduleKey))
+    }
+
     /// Memo for `firstMorningDeparture`, per service morning.
     @ObservationIgnored private var firstDepartureCache: (morning: Date, departure: Departure)?
 

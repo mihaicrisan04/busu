@@ -6,6 +6,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
+import com.mihaicrisan.busucluj.data.convex.dto.ScheduleChanges
 import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
 import com.mihaicrisan.busucluj.data.convex.dto.StopPass
 import com.mihaicrisan.busucluj.data.convex.dto.TripShape
@@ -451,6 +452,10 @@ class TransitDataRepository(
      */
     suspend fun fetchDaySchedules(serviceDay: String): List<PlainSchedule>? =
         attempt("schedules.day") { convex.getDaySchedules(serviceDay) }
+
+    /** What changed since [saved] was served, for every line and service day; null when the fetch failed. */
+    suspend fun fetchScheduleChanges(saved: List<PlainSchedule>): ScheduleChanges? =
+        attempt("schedules.changed") { convex.getChangedSchedules(saved) }
 
     /** Memo for [firstMorningDeparture], per service morning. */
     private var firstDepartureCache: Pair<LocalDate, Departure>? = null

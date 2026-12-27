@@ -26,10 +26,11 @@ class StringListConverter {
         LocalSchedule::class,
         FavoriteRoute::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // adds the empty stops table
+        AutoMigration(from = 2, to = 3), // adds schedules.syncedAt, null on saved rows
     ],
 )
 @TypeConverters(StringListConverter::class)

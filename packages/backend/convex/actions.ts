@@ -1,7 +1,11 @@
 import { type Infer, v } from "convex/values";
 import { api } from "./_generated/api";
 import { action } from "./_generated/server";
+import { SERVICE_DAYS } from "./ctp/lib";
+import { scheduleKey } from "./schedules";
 import {
+  type ChangedSchedules,
+  changedSchedules,
   type RouteBundle,
   routeBundleResult,
   routeDoc,
@@ -56,6 +60,40 @@ export const getDaySchedules = action({
   returns: v.array(scheduleDoc),
   handler: async (ctx, args): Promise<Schedule[]> => {
     return await ctx.runQuery(api.queries.daySchedules, args);
+  },
+});
+
+// Every line's timetables on all service days, less the ones the phone already
+// has. `have` lists its copy as "line:serviceDay" keys grouped by the `syncedAt`
+// they were served with, and any difference sends the row again, so the answer
+// doesn't depend on clocks or on when the copy was last refreshed. An empty
+// `have` gets everything. Reads the same cached queries as `getDaySchedules`.
+export const getChangedSchedules = action({
+  args: {
+    have: v.array(
+      v.object({ syncedAt: v.number(), keys: v.array(v.string()) }),
+    ),
+  },
+  returns: changedSchedules,
+  handler: async (ctx, { have }): Promise<ChangedSchedules> => {
+    const days: Schedule[][] = await Promise.all(
+      SERVICE_DAYS.map((serviceDay) =>
+        ctx.runQuery(api.queries.daySchedules, { serviceDay }),
+      ),
+    );
+    const rows = days.flat();
+    const served = new Set(rows.map(scheduleKey));
+    const saved = new Map(
+      have.flatMap(({ syncedAt, keys }) =>
+        keys.map((key) => [key, syncedAt] as const),
+      ),
+    );
+    return {
+      changed: rows.filter(
+        (row) => saved.get(scheduleKey(row)) !== row.syncedAt,
+      ),
+      removed: [...saved.keys()].filter((key) => !served.has(key)),
+    };
   },
 });
 

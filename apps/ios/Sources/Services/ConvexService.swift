@@ -160,6 +160,12 @@ final class ConvexService: ConvexReading {
         return msg.contains("ArgumentValidationError")
     }
 
+    /// The backend is older than this function.
+    static func isUnknownFunction(_ error: Error) -> Bool {
+        guard case let ClientError.ServerError(msg) = error else { return false }
+        return msg.contains("Could not find public function")
+    }
+
     /// the backend only fetches live vehicles and trips while a heartbeat came
     /// in the last ~5min; fire on foreground, repeat while active
     func startHeartbeat() {
