@@ -50,6 +50,9 @@ internal val Throwable.isDroppedChannel: Boolean get() = when (this) {
     else -> false
 }
 
+/** The backend turned the call down because it doesn't know one of its arguments. */
+private val ServerError.isRejectedArgument get() = message.orEmpty().contains("ArgumentValidationError")
+
 /** Up to three attempts, retrying only a dropped channel; each wait is stretched by up to 25%. */
 internal suspend fun <T> retryingDroppedChannel(operation: suspend () -> T): T {
     for (wait in READ_RETRY_DELAYS_MS) {
@@ -134,14 +137,20 @@ class ConvexService(
         routeId: Int,
         tripId: String? = null,
         includeShapes: Boolean = true,
-    ): RouteBundle? = read(
-        "actions:getRouteBundle",
-        buildMap {
+        includeStops: Boolean = true,
+    ): RouteBundle? {
+        val args = buildMap {
             put("routeId", routeId.toDouble())
             tripId?.let { put("tripId", it) }
             put("includeShapes", includeShapes)
-        },
-    )
+        }
+        return try {
+            read("actions:getRouteBundle", args + mapOf("encodedShapes" to true, "includeStops" to includeStops))
+        } catch (e: ServerError) {
+            if (!e.isRejectedArgument) throw e
+            read("actions:getRouteBundle", args) // a backend older than the app
+        }
+    }
 
     suspend fun getRouteSchedule(routeShortName: String): List<PlainSchedule> =
         read("actions:getRouteSchedule", mapOf("routeShortName" to routeShortName))

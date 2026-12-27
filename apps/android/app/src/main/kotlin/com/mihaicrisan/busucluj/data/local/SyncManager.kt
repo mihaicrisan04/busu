@@ -4,7 +4,6 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.mihaicrisan.busucluj.data.convex.dto.PlainRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
-import com.mihaicrisan.busucluj.data.convex.dto.PlainShapePoint
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import java.util.concurrent.atomic.AtomicLong
@@ -81,10 +80,9 @@ class SyncManager(
         return allShapesFresh(cached, shapeIds, now())
     }
 
-    suspend fun cacheShape(shapeId: String, points: List<PlainShapePoint>): List<Coordinate> {
-        val sorted = points.sortedBy { it.shapePtSequence }
-        shapeDao.replace(shapeId, sorted.map { it.toLocal() }, now())
-        return sorted.map { it.coordinate }
+    suspend fun cacheShape(shapeId: String, coordinates: List<Coordinate>) {
+        val points = coordinates.mapIndexed { i, at -> LocalShape(shapeId, i, at.latitude, at.longitude) }
+        shapeDao.replace(shapeId, points, now())
     }
 
     suspend fun getCachedShape(shapeId: String): List<Coordinate> =

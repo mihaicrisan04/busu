@@ -13,7 +13,11 @@ import schema from "./schema";
 // again for every open app on each vehicle sync. When one goes over, look for
 // a missing index or an unbounded range first; raise the number only when the
 // feature really needs the reads, and say why in the PR.
-const BUDGETS: Record<keyof typeof queries, { docs: number; kb: number }> = {
+type Read =
+  | keyof typeof queries
+  | "routeBundle, encoded shapes"
+  | "routeBundle, a station's line";
+const BUDGETS: Record<Read, { docs: number; kb: number }> = {
   liveVehicles: { docs: 600, kb: 75 },
   routes: { docs: 170, kb: 40 },
   allStops: { docs: 920, kb: 170 },
@@ -21,10 +25,12 @@ const BUDGETS: Record<keyof typeof queries, { docs: number; kb: number }> = {
   daySchedules: { docs: 105, kb: 155 },
   stopRoutes: { docs: 600, kb: 6 },
   stopArrivals: { docs: 3000, kb: 8 },
-  busStopEtas: { docs: 1950, kb: 2 },
+  busStopEtas: { docs: 980, kb: 2 },
   stopTimetable: { docs: 1950, kb: 5 },
   stopDayTimetable: { docs: 1950, kb: 25 },
   routeBundle: { docs: 1300, kb: 230 },
+  "routeBundle, encoded shapes": { docs: 1300, kb: 8 },
+  "routeBundle, a station's line": { docs: 1300, kb: 5 },
 };
 
 // Prod on 2026-12-22, except shapes: only the lines opened here have points,
@@ -236,10 +242,7 @@ test("public queries stay inside their read and size budgets", async () => {
     async ({ db }) => (await db.query("vehicles").first())?._id,
   );
 
-  const calls: Record<
-    keyof typeof queries,
-    (ctx: QueryCtx) => Promise<unknown>
-  > = {
+  const calls: Record<Read, (ctx: QueryCtx) => Promise<unknown>> = {
     liveVehicles: (ctx) => ctx.runQuery(api.queries.liveVehicles, {}),
     routes: (ctx) => ctx.runQuery(api.queries.routes, {}),
     allStops: (ctx) => ctx.runQuery(api.queries.allStops, {}),
@@ -262,6 +265,17 @@ test("public queries stay inside their read and size budgets", async () => {
     stopDayTimetable: (ctx) =>
       ctx.runQuery(api.queries.stopDayTimetable, { stopId: HUB, now: NOW }),
     routeBundle: (ctx) => ctx.runQuery(api.queries.routeBundle, { routeId: 1 }),
+    "routeBundle, encoded shapes": (ctx) =>
+      ctx.runQuery(api.queries.routeBundle, {
+        routeId: 1,
+        encodedShapes: true,
+      }),
+    "routeBundle, a station's line": (ctx) =>
+      ctx.runQuery(api.queries.routeBundle, {
+        routeId: 1,
+        encodedShapes: true,
+        includeStops: false,
+      }),
   };
 
   const isEmpty = (table: string) =>
@@ -272,7 +286,7 @@ test("public queries stay inside their read and size budgets", async () => {
   const over: string[] = [];
   for (const [name, budget] of Object.entries(BUDGETS)) {
     const { answer, docs, tables } = await t.run((ctx) =>
-      documentsInRangesOf(() => calls[name as keyof typeof queries](ctx)),
+      documentsInRangesOf(() => calls[name as Read](ctx)),
     );
     const bytes = new TextEncoder().encode(JSON.stringify(answer)).length;
     for (const table of tables) {

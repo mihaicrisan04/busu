@@ -10,6 +10,7 @@ import com.mihaicrisan.busucluj.data.local.ShapeCacheMetadata
 import com.mihaicrisan.busucluj.data.localRoute
 import com.mihaicrisan.busucluj.data.model.StationLine
 import com.mihaicrisan.busucluj.data.routeJson
+import com.mihaicrisan.busucluj.data.model.Coordinate
 import com.mihaicrisan.busucluj.data.tripShapeJson
 import com.mihaicrisan.busucluj.station.StationTimes
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.StopViewOrigin
@@ -95,6 +96,22 @@ class StationRouteShapesTest {
         val routes = StationRouteShapes(backend.repository).routes(setOf(key(25, "25_0")))
         assertEquals(listOf("true", "false"), backend.bundleCalls().map { it.getValue("includeShapes") })
         assertEquals(3, routes.single().coordinates.size)
+    }
+
+    @Test
+    fun `an encoded line draws, and draws again from the shape cache`() = runTest {
+        val backend = backend()
+        backend.ffi.action(bundles) { args ->
+            val polyline = if (args.getValue("includeShapes") == "true") "_trexA_fy~k@owH?" else ""
+            assertEquals("true", args.getValue("encodedShapes"))
+            assertEquals("a station has no use for the stops", "false", args.getValue("includeStops"))
+            bundleJson(25, withPoints = false).replace("\"points\":[]", "\"points\":[],\"polyline\":\"$polyline\"")
+        }
+        val line = listOf(Coordinate(46.77, 23.59), Coordinate(46.775, 23.59))
+        repeat(2) {
+            assertEquals(line, StationRouteShapes(backend.repository).routes(setOf(key(25, "25_0"))).single().coordinates)
+        }
+        assertEquals(listOf("true", "false"), backend.bundleCalls().map { it.getValue("includeShapes") })
     }
 
     @Test

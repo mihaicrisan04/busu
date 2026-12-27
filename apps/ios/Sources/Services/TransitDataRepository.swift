@@ -353,8 +353,11 @@ final class TransitDataRepository {
 
     // MARK: - Route Bundle (One-Shot Fetch)
 
-    /// nil when the fetch failed.
-    func fetchRouteBundle(routeId: Int, tripId: String?, includeShapes: Bool) async -> RouteBundle? {
+    /// nil when the fetch failed. `includeStops: false` is for drawing the line
+    /// alone; its `stops` may then be empty.
+    func fetchRouteBundle(
+        routeId: Int, tripId: String?, includeShapes: Bool, includeStops: Bool = true
+    ) async -> RouteBundle? {
         var args: [String: ConvexEncodable?] = [
             // routeId is v.number() (float64) server-side — Int64 would encode
             // as a Convex int64 and fail arg validation.
@@ -365,7 +368,13 @@ final class TransitDataRepository {
             args["tripId"] = tripId
         }
         do {
-            return try await reader.read("actions:getRouteBundle", with: args)
+            do {
+                let compact: [String: ConvexEncodable?] = ["encodedShapes": true, "includeStops": includeStops]
+                return try await reader.read("actions:getRouteBundle", with: args.merging(compact) { $1 })
+            } catch let error where ConvexService.isRejectedArgument(error) {
+                // a backend older than the app
+                return try await reader.read("actions:getRouteBundle", with: args)
+            }
         } catch {
             report(error, "route.bundle")
             return nil
@@ -478,16 +487,17 @@ final class TransitDataRepository {
     /// bundles in arrival order so an older write can't overwrite a newer one.
     func resolveAndCacheGeometry(for bundle: RouteBundle, cached: RouteGeometry) -> RouteGeometry {
         var geometry: RouteGeometry = [:]
+        var isComplete = true
         for shape in bundle.shapes where geometry[shape.shapeId] == nil {
-            if shape.points.isEmpty {
+            let coordinates = shape.coordinates
+            if coordinates.isEmpty {
+                isComplete = false
                 geometry[shape.shapeId] = cached[shape.shapeId]
             } else {
-                geometry[shape.shapeId] = shape.points
-                    .sorted { $0.shapePtSequence < $1.shapePtSequence }
-                    .map(\.coordinate)
+                geometry[shape.shapeId] = coordinates
             }
         }
-        guard !geometry.isEmpty, bundle.shapes.allSatisfy({ !$0.points.isEmpty }),
+        guard !geometry.isEmpty, isComplete,
               Set(bundle.trips.map(\.shapeId)) == Set(geometry.keys) else { return geometry }
 
         let routeId = bundle.route.routeId

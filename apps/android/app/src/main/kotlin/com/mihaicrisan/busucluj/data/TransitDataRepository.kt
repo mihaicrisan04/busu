@@ -417,12 +417,14 @@ class TransitDataRepository(
         attempt("cache.stops") { sync.storeStops(fetched) }
     }
 
-    /** null when the fetch failed (or the line has no bundle), so callers retry it on recovery. */
+    /** null when the fetch failed (or the line has no bundle), so callers retry it on recovery.
+     *  Without [includeStops] its stops may be empty: for drawing the line alone. */
     suspend fun fetchRouteBundle(
         routeId: Int,
         tripId: String? = null,
         includeShapes: Boolean = true,
-    ): RouteBundle? = attempt("route.bundle") { convex.getRouteBundle(routeId, tripId, includeShapes) }
+        includeStops: Boolean = true,
+    ): RouteBundle? = attempt("route.bundle") { convex.getRouteBundle(routeId, tripId, includeShapes, includeStops) }
 
     // schedules
 
@@ -498,12 +500,17 @@ class TransitDataRepository(
      * not cached either) asks once more with them. [withPoints] asks for them
      * outright, as a retry after they failed does. null when the bundle failed.
      */
-    suspend fun fetchRouteWithShapes(routeId: Int, tripId: String? = null, withPoints: Boolean = false): RouteWithShapes? {
+    suspend fun fetchRouteWithShapes(
+        routeId: Int,
+        tripId: String? = null,
+        withPoints: Boolean = false,
+        includeStops: Boolean = true,
+    ): RouteWithShapes? {
         val skipsPoints = !withPoints && sync.areShapesFresh(listOf("${routeId}_0", "${routeId}_1"))
-        val bundle = fetchRouteBundle(routeId, tripId, includeShapes = !skipsPoints) ?: return null
+        val bundle = fetchRouteBundle(routeId, tripId, includeShapes = !skipsPoints, includeStops) ?: return null
         val route = withShapes(bundle)
         if (!skipsPoints || route.coordinates.values.none { it.isEmpty() }) return route
-        return fetchRouteBundle(routeId, tripId, includeShapes = true)?.let { withShapes(it) } ?: route.copy(shapesFailed = true)
+        return fetchRouteBundle(routeId, tripId, includeShapes = true, includeStops)?.let { withShapes(it) } ?: route.copy(shapesFailed = true)
     }
 
     private suspend fun withShapes(bundle: RouteBundle) =
@@ -511,8 +518,12 @@ class TransitDataRepository(
 
     /** A direction's polyline: from the bundle's points, caching them, or from
      *  the cache when the bundle skipped them (empty when it has none either). */
-    private suspend fun shapeCoordinates(shape: TripShape): List<Coordinate> =
-        if (shape.points.isEmpty()) sync.getCachedShape(shape.shapeId) else sync.cacheShape(shape.shapeId, shape.points)
+    private suspend fun shapeCoordinates(shape: TripShape): List<Coordinate> {
+        val coordinates = shape.coordinates()
+        if (coordinates.isEmpty()) return sync.getCachedShape(shape.shapeId)
+        sync.cacheShape(shape.shapeId, coordinates)
+        return coordinates
+    }
 }
 
 /** A line's bundle with its polylines by shape id. [shapesFailed]: some had no
