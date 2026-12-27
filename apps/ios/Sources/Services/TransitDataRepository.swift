@@ -389,6 +389,16 @@ final class TransitDataRepository {
         await syncManager.getCachedSchedule(routeShortName)
     }
 
+    /// Every saved line's timetable, to show while the day's load is on its way.
+    func cachedSchedules() async -> [PlainSchedule] {
+        await syncManager.getCachedSchedules()
+    }
+
+    /// Saves every line's timetable, so one never opened shows offline too.
+    func saveSchedules(_ rows: [PlainSchedule]) async {
+        await syncManager.cacheAllSchedules(rows)
+    }
+
     /// The line's current day-split timetable, cached for later. CTP changes
     /// timetables without notice, so this always asks the backend; an empty
     /// result (no published timetable) replaces the cache too. nil when the
@@ -410,8 +420,8 @@ final class TransitDataRepository {
     }
 
     /// One service day's rows for every line in a single call — backs the
-    /// schedules tab. No cache layer of its own: the tab falls back to the
-    /// per-line schedule cache when this fails (nil, e.g. offline).
+    /// schedules tab. No cache layer of its own: the tab shows the per-line
+    /// schedule cache until this answers, and when it fails (nil, e.g. offline).
     func fetchDaySchedules(serviceDay: String) async -> [PlainSchedule]? {
         do {
             return try await reader.read("actions:getDaySchedules", with: ["serviceDay": serviceDay])

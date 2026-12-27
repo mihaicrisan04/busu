@@ -4,7 +4,8 @@ import WidgetKit
 /// Keeps the widgets' copy of every line's timetable in the App Group: brought
 /// up to date at most twice a day by downloading what changed, or in full on
 /// demand from Settings, with the favourites order rewritten whenever it
-/// changes. The widgets never call the network for schedules.
+/// changes. The widgets never call the network for schedules. The app's own saved
+/// timetables are renewed with it.
 @MainActor
 enum WidgetTimetableSync {
     static let maxAge: TimeInterval = 12 * 60 * 60
@@ -20,6 +21,7 @@ enum WidgetTimetableSync {
         guard let rows = await currentRows(using: repository, full: force || savedAt == nil) else {
             return false
         }
+        await repository.saveSchedules(rows)
         return save(WidgetTimetable(rows: rows))
     }
 

@@ -106,8 +106,8 @@ private func renamedShapeBundleJSON(points: Bool) -> String {
     return #"{"route":\#(routeJSON),"trips":[\#(trip)],"activeTrip":\#(trip),"shapes":[\#(shape)],"stops":[\#(stopJSON)]}"#
 }
 
-private func scheduleJSON(firstDeparture: String) -> String {
-    #"{"_id":"sc1","routeShortName":"1","serviceDay":"lv","routeLongName":"A - B","serviceName":"Luni-Vineri","serviceStart":"02.11.2026","inStopName":"A","outStopName":"B","inDepartures":["\#(firstDeparture)"],"outDepartures":["07:45"]}"#
+private func scheduleJSON(firstDeparture: String, on day: ServiceDay = .weekday) -> String {
+    #"{"_id":"sc1","routeShortName":"1","serviceDay":"\#(day.rawValue)","routeLongName":"A - B","serviceName":"Luni-Vineri","serviceStart":"02.11.2026","inStopName":"A","outStopName":"B","inDepartures":["\#(firstDeparture)"],"outDepartures":["07:45"]}"#
 }
 
 private func servedJSON(_ line: String, _ day: String, _ departure: String, syncedAt: Int, terminal: String = "A") -> String {
@@ -687,6 +687,95 @@ struct ConvexRecoveryTests {
         #expect(schedules.isLoaded(1))
         #expect(reads.count("actions:getRouteSchedule") == 0)
         #expect(reads.count("actions:getDaySchedules") == 1)
+    }
+
+    /// Line 1's timetable saved on the phone, and a Schedules board loading its day.
+    private func boardWithASavedLine(on day: ServiceDay = .current) async -> SchedulesViewModel {
+        repository.routes = [route(1), route(2)]
+        reads.immediate["actions:getRouteSchedule"] = .success("[\(scheduleJSON(firstDeparture: "07:20", on: day))]")
+        _ = await repository.fetchRouteSchedule(routeShortName: "1")
+        let schedules = SchedulesViewModel()
+        schedules.bind(repository: repository)
+        return schedules
+    }
+
+    private func firstDeparture(_ schedules: SchedulesViewModel) -> String? {
+        schedules.summary(for: 1)?.directions.first?.departures.first?.text
+    }
+
+    @Test func aSavedTimetableShowsWhileTheDayIsStillLoadingAndOutlivesItsFailure() async {
+        let schedules = await boardWithASavedLine()
+        let load = Task { await schedules.loadAll() }
+        await until { schedules.isLoaded(1) }
+        #expect(firstDeparture(schedules) == "07:20")
+        #expect(!schedules.isLoaded(2))
+
+        await reads.answer("actions:getDaySchedules", with: timedOut)
+        await load.value
+        #expect(firstDeparture(schedules) == "07:20")
+
+        // recovery still asks for the current timetables
+        let recovery = Task { await schedules.loadAll() }
+        await reads.answer("actions:getDaySchedules", with: .success("[\(scheduleJSON(firstDeparture: "07:25"))]"))
+        await recovery.value
+        #expect(firstDeparture(schedules) == "07:25")
+        #expect(schedules.isLoaded(2))
+    }
+
+    @Test func aSavedLineMissingFromTheDaysAnswerNoLongerRuns() async {
+        let schedules = await boardWithASavedLine()
+        let load = Task { await schedules.loadAll() }
+        await until { schedules.isLoaded(1) }
+        let other = scheduleJSON(firstDeparture: "07:25").replacingOccurrences(of: #""routeShortName":"1""#, with: #""routeShortName":"2""#)
+        await reads.answer("actions:getDaySchedules", with: .success("[\(other)]"))
+        await load.value
+        #expect(schedules.isLoaded(1))
+        #expect(schedules.summary(for: 1) == nil)
+        #expect(schedules.summary(for: 2) != nil)
+    }
+
+    @Test func aSavedLineThatDoesNotRunTodaySaysSoWhileTheDayLoads() async throws {
+        let otherDay = try #require(ServiceDay.allCases.first { $0 != .current })
+        let schedules = await boardWithASavedLine(on: otherDay)
+        let load = Task { await schedules.loadAll() }
+        await until { schedules.isLoaded(1) }
+        #expect(schedules.summary(for: 1) == nil)
+        await reads.answer("actions:getDaySchedules", with: timedOut)
+        await load.value
+    }
+
+    @Test func savedTimetablesShowOnceTheLinesArriveWhileTheDayIsStillLoading() async {
+        let schedules = await boardWithASavedLine()
+        repository.routes = []
+        let load = Task { await schedules.loadAll() }
+        await until { reads.count("actions:getDaySchedules") == 1 }
+
+        repository.routes = [route(1), route(2)]
+        let row = Task { await schedules.load(route: route(2)) }
+        await until { schedules.isLoaded(1) }
+        #expect(firstDeparture(schedules) == "07:20")
+        #expect(reads.count("actions:getDaySchedules") == 1)
+
+        await reads.answer("actions:getDaySchedules", with: .success("[\(scheduleJSON(firstDeparture: "07:25"))]"))
+        await load.value
+        await row.value
+        #expect(firstDeparture(schedules) == "07:25")
+    }
+
+    @Test func theWidgetRefreshSavesEveryLineForTheAppToo() async {
+        reads.immediate["actions:getDaySchedules"] = .success("[\(scheduleJSON(firstDeparture: "07:20"))]")
+        await WidgetTimetableSync.refresh(using: repository, force: true)
+        #expect(await repository.cachedSchedules().first?.inDepartures == ["07:20"])
+    }
+
+    @Test func savingEveryLineKeepsOnesNeverOpenedAndDropsOnesThatAreGone() async throws {
+        reads.immediate["actions:getRouteSchedule"] = .success("[\(scheduleJSON(firstDeparture: "07:20"))]")
+        _ = await repository.fetchRouteSchedule(routeShortName: "1")
+
+        let other = scheduleJSON(firstDeparture: "07:25").replacingOccurrences(of: #""routeShortName":"1""#, with: #""routeShortName":"2""#)
+        await repository.saveSchedules(try JSONDecoder().decode([PlainSchedule].self, from: Data("[\(other)]".utf8)))
+        #expect(await repository.cachedRouteSchedule(routeShortName: "2").map(\.inDepartures) == [["07:25"]])
+        #expect(await repository.cachedRouteSchedule(routeShortName: "1").isEmpty)
     }
 
     @Test func anEmptyTimetableReplacesTheCachedOne() async {
