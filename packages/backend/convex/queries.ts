@@ -173,7 +173,7 @@ export const busStopEtas = query({
   args: { vehicleId: v.string() },
   returns: v.array(busStopEta),
   handler: async (ctx, { vehicleId }) => {
-    const network = await loadNetwork(ctx, Date.now());
+    const network = await loadNetwork(ctx, Date.now(), { allStops: false });
     const vehicles = await networkVehicles(ctx, network);
     const vehicle = vehicles.find((vh) => vh._id === vehicleId);
     return vehicle ? busStopEtaRows(ctx, network, vehicle) : [];
