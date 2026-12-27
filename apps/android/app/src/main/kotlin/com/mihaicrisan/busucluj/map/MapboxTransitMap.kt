@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.node.Ref
+import androidx.compose.ui.platform.LocalContext
 import com.mihaicrisan.busucluj.design.TipMaxWidth
 import com.mihaicrisan.busucluj.design.TipTail
 import com.mihaicrisan.busucluj.feature.tips.AppTip
@@ -177,7 +178,10 @@ fun MapboxTransitMap(
     region: MapRegion,
     shouldCenter: Boolean,
     tracking: LocationTracking,
+    locationAllowed: Boolean,
     modifier: Modifier = Modifier,
+    /** Something opaque is drawn over the whole map, so the location dot has nothing to move for. */
+    isCovered: Boolean = false,
     /** Lifts the logo and attribution off the bottom edge, e.g. over a navigation bar. */
     ornamentsBottomInset: Dp = 0.dp,
     vehiclePinStyle: VehiclePinStyle = VehiclePinStyle.MINIMAL,
@@ -196,6 +200,7 @@ fun MapboxTransitMap(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
     val darkTheme = Busu.colors.isDark
+    val context = LocalContext.current.applicationContext
 
     val mapViewportState = rememberMapViewportState()
     val mapState = rememberMapState()
@@ -210,6 +215,7 @@ fun MapboxTransitMap(
     var stationsTipStop by remember { mutableStateOf<PlainStop?>(null) }
     // the selected bus's chip, which places its age badge
     var selectedChipSize by remember(selectedVehicleId) { mutableStateOf(IntSize.Zero) }
+    val riderLocation = remember(context) { RiderLocationProvider(context) }
     // where the location puck sits, which draws over the station layer
     val puck = remember { Ref<Point>() }
 
@@ -223,6 +229,10 @@ fun MapboxTransitMap(
     val stationsAllowed by rememberUpdatedState(selectionColor == null)
 
     SideEffect { camera.bind(mapView, mapViewportState, density) }
+    SideEffect {
+        riderLocation.isMapCovered = isCovered
+        riderLocation.isAllowed = locationAllowed
+    }
 
     val recluster = {
         val map = mapView?.mapboxMap
@@ -528,6 +538,7 @@ fun MapboxTransitMap(
 
         DisposableMapEffect(Unit) { view ->
             mapView = view
+            view.location.setLocationProvider(riderLocation)
             view.location.updateSettings {
                 enabled = true
                 locationPuck = createDefault2DPuck(true)

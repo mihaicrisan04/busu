@@ -292,6 +292,7 @@ private fun MapTab(
             MapScreen(
                 viewModel = viewModel,
                 isCovered = isCovered || whatsNew != null,
+                isHidden = isCovered,
                 ornamentsBottomInset = navBarHeight,
                 onOpenSettings = onOpenSettings,
                 onLocationDenied = { showLocationAlert = true },
