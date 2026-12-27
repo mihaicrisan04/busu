@@ -38,6 +38,8 @@ export const getRouteBundle = action({
     routeId: v.number(),
     tripId: v.optional(v.string()),
     includeShapes: v.optional(v.boolean()),
+    encodedShapes: v.optional(v.boolean()),
+    includeStops: v.optional(v.boolean()),
   },
   returns: routeBundleResult,
   handler: async (ctx, args): Promise<RouteBundle> => {

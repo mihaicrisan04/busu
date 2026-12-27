@@ -72,7 +72,10 @@ a **shape** is the trip's drawn path, **stops** are physical stations, and
 
 The backend does these joins server-side so the client renders ready-made data —
 see `queries:liveVehicles` (enriched map subscription) and `queries:routeBundle`
-(route + trips + active trip + shape + stops in one read).
+(route + trips + active trip + shape + stops in one read). The apps ask it for
+`encodedShapes` (one `polyline` string per shape, `convex/polyline.ts`) and, when
+only drawing a line, `includeStops: false`. Without those it answers with the
+full rows apps up to 1.4.0 decode.
 
 ## Tables
 

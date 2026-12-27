@@ -127,6 +127,8 @@ export const routeBundleResult = v.union(
         directionId: v.number(),
         shapeId: v.string(),
         points: v.array(shapePointDoc),
+        // instead of `points`, when the caller asked for encodedShapes
+        polyline: v.optional(v.string()),
       }),
     ),
     stops: v.array(

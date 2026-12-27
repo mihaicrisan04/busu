@@ -2,6 +2,7 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
+import { encodePolyline } from "./polyline";
 import schema from "./schema";
 
 // Every public function the apps and the landing decode, run on a realistic
@@ -201,6 +202,25 @@ describe("public responses", () => {
         includeShapes: false,
       }),
     ).toMatchObject({ shapes: [{ points: [] }, { points: [] }] });
+    const line = { routeId: 25, tripId: "25_1" };
+    const plain = await t.query(api.queries.routeBundle, line);
+    const encoded = await t.query(api.queries.routeBundle, {
+      ...line,
+      encodedShapes: true,
+    });
+    expect(encoded).toEqual({
+      ...plain,
+      shapes: plain?.shapes.map((shape) => ({
+        ...shape,
+        points: [],
+        polyline: encodePolyline(
+          shape.points.map((p) => [p.shapePtLat, p.shapePtLon]),
+        ),
+      })),
+    });
+    expect(
+      await t.query(api.queries.routeBundle, { ...line, includeStops: false }),
+    ).toEqual({ ...plain, stops: [] });
     expect(await t.query(api.queries.routeBundle, { routeId: 99 })).toBeNull();
   });
 
@@ -219,6 +239,14 @@ describe("public responses", () => {
     await matchesFixture(
       "getRouteBundle",
       await t.action(api.actions.getRouteBundle, { routeId: 3 }),
+    );
+    await matchesFixture(
+      "getRouteBundleEncoded",
+      await t.action(api.actions.getRouteBundle, {
+        routeId: 3,
+        encodedShapes: true,
+        includeStops: false,
+      }),
     );
     await matchesFixture(
       "getRouteSchedule",

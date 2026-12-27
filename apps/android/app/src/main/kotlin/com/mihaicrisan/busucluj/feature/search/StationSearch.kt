@@ -99,11 +99,10 @@ internal fun StationSearch(
 ) {
     val stops by repository.allStops.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
-    val lines by viewModel.stopLines.collectAsStateWithLifecycle()
-    val all = remember(stops, lines) { StationMatching.results(StationMatching.sortedByName(stops), lines.orEmpty()) }
-    val matches = remember(stops, lines, query) {
-        if (query.isBlank()) emptyList() else StationMatching.results(StationMatching.filter(stops, query), lines.orEmpty())
-    }
+    val stations by viewModel.stations.collectAsStateWithLifecycle()
+    val lines = stations?.lines
+    val all = stations?.results.orEmpty()
+    val matches = remember(all, query) { StationMatching.filter(all, query) }
     val starredResults = remember(starred, all) {
         starred.orEmpty().mapNotNull { fav -> all.firstOrNull { it.stop.stopId == fav.stopId } }
     }
@@ -173,7 +172,7 @@ internal fun StationSearch(
             val feed = viewModel.feed
             when {
                 stops.isEmpty() && offline -> item(key = "offline") { OfflineStatus(onRetry) }
-                stops.isEmpty() -> stationRowsSkeleton()
+                stations == null -> stationRowsSkeleton()
                 query.isBlank() -> {
                     if (nearby.isNotEmpty()) {
                         item(key = "header-nearby") { ListSectionHeader(stringResource(R.string.search_nearby)) }

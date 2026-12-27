@@ -11,6 +11,8 @@ import Testing
 @MainActor
 private final class PendingReads: ConvexReading {
     private(set) var calls: [String] = []
+    /// "name=value", call by call.
+    private(set) var arguments: [[String]] = []
     /// The arguments of the latest call, encoded as they go over the wire.
     private(set) var lastArguments: [String: String] = [:]
     /// Answered on the spot instead of pending.
@@ -23,14 +25,16 @@ private final class PendingReads: ConvexReading {
         let encoded = args.compactMapValues { try? $0?.convexEncode() }
         await MainActor.run { lastArguments = encoded }
         let deadline = await deadline
+        let arguments = args.keys.sorted().map { "\($0)=\((try? args[$0]??.convexEncode()) ?? "null")" }
         return try await ConvexService.retryingDroppedChannel(delays: [.zero, .zero]) {
-            let json = try await ConvexService.withDeadline(deadline) { try await self.attempt(name) }
+            let json = try await ConvexService.withDeadline(deadline) { try await self.attempt(name, arguments) }
             return try JSONDecoder().decode(T.self, from: Data(json.utf8))
         }
     }
 
-    private func attempt(_ name: String) async throws -> String {
+    private func attempt(_ name: String, _ arguments: [String]) async throws -> String {
         calls.append(name)
+        self.arguments.append(arguments)
         if let result = immediate[name] {
             return try result.get()
         }
@@ -627,8 +631,7 @@ struct ConvexRecoveryTests {
         let rows = await WidgetTimetableSync.currentRows(using: repository, full: false, file: file)
         #expect(Set(rows?.map(\.scheduleKey) ?? []) == ["25:lv"])
         #expect(reads.count("actions:getDaySchedules") == 6)
-        // the first failed day cancels the others, which then may not report
-        #expect(Set(captures.contexts) == ["schedules.day"])
+        #expect(captures.contexts == ["schedules.day", "schedules.day", "schedules.day"])
     }
 
     private func askedVersions() throws -> [Double: [String]] {
@@ -720,6 +723,41 @@ struct ConvexRecoveryTests {
         #expect(ready["1_0b"]?.map(\.latitude) == [46.77, 46.78])
         let cached = await repository.cachedShapes(routeId: 1)
         #expect(cached["1_0b"]?.map(\.latitude) == [46.77, 46.78])
+    }
+
+    @Test func anEncodedLineDrawsAndDrawsAgainFromTheCache() async {
+        let line = renamedShapeBundleJSON(points: false)
+        let encoded = line.replacingOccurrences(of: #""points":[]"#, with: #""points":[],"polyline":"_trexA_fy~k@owH?""#)
+        let key = StationRouteKey(routeId: 1, tripId: "1_0", routeType: 3)
+        for answer in [encoded, line] {
+            reads.immediate["actions:getRouteBundle"] = .success(answer)
+            let routes = await StationRouteShapes().routes(for: [key], from: repository)
+            #expect(routes.first?.coordinates.map(\.latitude) == [46.77, 46.775])
+        }
+        #expect(reads.arguments == [
+            ["encodedShapes=true", "includeShapes=true", "includeStops=false", "routeId=1"],
+            ["encodedShapes=true", "includeShapes=false", "includeStops=false", "routeId=1"]
+        ])
+    }
+
+    @Test func anUnreadablePolylineIsAFailedLoad() async {
+        let broken = renamedShapeBundleJSON(points: false)
+            .replacingOccurrences(of: #""points":[]"#, with: #""points":[],"polyline":"_trex""#)
+        reads.immediate["actions:getRouteBundle"] = .success(broken)
+        #expect(await repository.fetchRouteBundle(routeId: 1, tripId: nil, includeShapes: true) == nil)
+    }
+
+    @Test func aBackendThatCannotEncodeShapesIsAskedForThePoints() async {
+        let request = Task { await repository.fetchRouteBundle(routeId: 1, tripId: nil, includeShapes: true) }
+        await reads.answer("actions:getRouteBundle", with: .failure(ClientError.ServerError(
+            msg: "Server Error\nArgumentValidationError: Object contains extra field `encodedShapes`"
+        )))
+        await reads.answer("actions:getRouteBundle", with: .success(renamedShapeBundleJSON(points: true)))
+        #expect(await request.value?.shapes.first?.coordinates.count == 1)
+        #expect(reads.arguments == [
+            ["encodedShapes=true", "includeShapes=true", "includeStops=true", "routeId=1"],
+            ["includeShapes=true", "routeId=1"]
+        ])
     }
 
     @Test func stationRefreshesChangedIDs() async throws {
