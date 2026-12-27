@@ -18,15 +18,21 @@ enum Telemetry {
         UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? false
     }
 
-    static func start() {
+    static func postHogConfig() -> PostHogConfig {
         let config = PostHogConfig(apiKey: AppConfig.postHogKey, host: "https://eu.i.posthog.com")
         config.personProfiles = .never
         config.captureApplicationLifecycleEvents = true
         config.captureScreenViews = false
         config.sessionReplay = false
+        // unused, and on by default: they refetch without a pause while PostHog is blocked (posthog-ios#1177)
+        config.surveys = false
         config.disableGeoIp = true
         config.optOut = !isEnabled
-        PostHogSDK.shared.setup(config)
+        return config
+    }
+
+    static func start() {
+        PostHogSDK.shared.setup(postHogConfig())
         PostHogSDK.shared.register(["environment": AppConfig.environment.rawValue])
         watchForeground()
         _ = NetworkPath.shared // a reading before any read can time out

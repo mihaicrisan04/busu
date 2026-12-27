@@ -779,6 +779,13 @@ struct InFlightCallsTests {
     }
 }
 
+struct PostHogConfigTests {
+    /// Surveys retry in a tight loop while PostHog is blocked, draining the battery.
+    @Test func surveysStayOff() {
+        #expect(!Telemetry.postHogConfig().surveys)
+    }
+}
+
 struct TelemetryCategoryTests {
     @Test func transportOutagesDontShareASlotWithRealBugs() {
         #expect(Telemetry.category(of: ClientError.InternalError(msg: "channel closed")) == .transport)
