@@ -100,6 +100,7 @@ private suspend fun <T> withReadDeadline(operation: suspend () -> T): T =
  * a Convex int64 and fail `v.number()` validation.
  */
 class ConvexService(
+    private val isOnline: Flow<Boolean>,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val connection: ConvexConnection = ConvexConnection(scope),
 ) {
@@ -203,7 +204,7 @@ class ConvexService(
      * The backend's realtime sync crons are armed by activity:heartbeat and
      * disarm ~5min after the last one; fire as soon as anyone needs live data,
      * repeat until nobody does. A connection found down by then is replaced
-     * rather than waited for.
+     * rather than waited for, and one that gets stuck meanwhile is rescued.
      */
     @Synchronized
     fun startHeartbeat(holder: HeartbeatHolder) {
@@ -211,6 +212,7 @@ class ConvexService(
         connection.reconnectIfDown()
         if (heartbeatJob?.isActive == true) return
         heartbeatJob = scope.launch {
+            launch { connection.rescueWhenStuck(isOnline) }
             while (isActive) {
                 runCatching { connection.repeatable { it.mutation<String?>("activity:heartbeat") } }
                 delay(HEARTBEAT_INTERVAL_MS)

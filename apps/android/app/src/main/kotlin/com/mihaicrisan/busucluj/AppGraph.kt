@@ -32,7 +32,8 @@ import kotlinx.coroutines.launch
 
 /** App-wide singletons, created once in [BusuApplication]. */
 class AppGraph(context: Context) {
-    val convex = ConvexService()
+    private val network = NetworkMonitor(context)
+    val convex = ConvexService(network.isValidated)
     val database = BusuDatabase.create(context)
     private val syncPrefs = context.getSharedPreferences("sync", Context.MODE_PRIVATE)
     val syncManager = SyncManager(
@@ -43,7 +44,6 @@ class AppGraph(context: Context) {
         syncPrefs,
     )
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val network = NetworkMonitor(context)
     val repository = TransitDataRepository(
         convex,
         syncManager,

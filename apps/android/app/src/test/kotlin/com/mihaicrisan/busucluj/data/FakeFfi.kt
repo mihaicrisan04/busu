@@ -5,7 +5,6 @@ import com.mihaicrisan.busucluj.data.convex.ConvexLink
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import dev.convex.android.AuthTokenProvider
 import dev.convex.android.ClientException
-import dev.convex.android.ConvexClient
 import dev.convex.android.MobileConvexClientInterface
 import dev.convex.android.NoPointer
 import dev.convex.android.QuerySubscriber
@@ -14,9 +13,10 @@ import dev.convex.android.WebSocketState
 import dev.convex.android.WebSocketStateSubscriber
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.flowOf
 
 /**
- * The Convex FFI boundary, scripted per function name. The real [ConvexClient]
+ * The Convex FFI boundary, scripted per function name. The real ConvexClient
  * and [ConvexService] run on top of it, so nothing native loads and every SDK
  * error shape is the one the app sees.
  */
@@ -36,6 +36,13 @@ class FakeFfi : MobileConvexClientInterface {
     var closed = 0
 
     var socket: WebSocketStateSubscriber? = null
+    private var hasStarted = false
+
+    /** Like the SDK, it starts connecting on its first call. */
+    private fun start() {
+        if (hasStarted) return
+        pushSocket(WebSocketState.CONNECTING)
+    }
 
     fun action(name: String, reply: suspend (Map<String, String>) -> String) {
         actions[name] = reply
@@ -43,15 +50,20 @@ class FakeFfi : MobileConvexClientInterface {
 
     fun calls(name: String) = calls[name] ?: 0
 
-    fun pushSocket(state: WebSocketState) = socket!!.onStateChange(state)
+    fun pushSocket(state: WebSocketState) {
+        hasStarted = true
+        socket!!.onStateChange(state)
+    }
 
     override suspend fun action(name: String, args: Map<String, String>): String {
+        start()
         calls[name] = calls(name) + 1
         callArgs += name to args
         return actions[name]?.invoke(args) ?: "[]"
     }
 
     override suspend fun mutation(name: String, args: Map<String, String>): String {
+        start()
         mutations++
         mutationError?.let { throw it }
         onMutation()
@@ -65,6 +77,7 @@ class FakeFfi : MobileConvexClientInterface {
     override suspend fun setAuthCallback(provider: AuthTokenProvider?) = Unit
 
     override suspend fun subscribe(name: String, args: Map<String, String>, subscriber: QuerySubscriber): SubscriptionHandle {
+        start()
         subscribes++
         onSubscribe(name, subscribes, subscriber)
         return object : SubscriptionHandle(NoPointer) {
@@ -79,10 +92,10 @@ val droppedChannel get() = ClientException.InternalException("channel closed")
 val lostInFlight get() = ClientException.ServerException("Connection lost while action was in flight")
 
 fun convexOver(ffi: FakeFfi, scope: CoroutineScope = CoroutineScope(SupervisorJob())) =
-    ConvexService(scope, ConvexConnection(scope, now = { 0 }, open = { linkOver(ffi) }))
+    ConvexService(isOnline = flowOf(false), scope, ConvexConnection(scope, now = { 0 }, open = { linkOver(ffi) }))
 
-fun linkOver(ffi: FakeFfi) =
-    ConvexLink(ConvexClient("https://unused.invalid", { _, _, socket -> ffi.also { it.socket = socket } }), close = { ffi.closed++ })
+fun linkOver(ffi: FakeFfi, now: () -> Long = { 0 }) =
+    ConvexLink({ _, _, socket -> ffi.also { it.socket = socket } }, now, close = { ffi.closed++ })
 
 fun routeJson(id: Int, shortName: String = "$id") =
     """{"_id":"r$id","routeId":$id.0,"agencyId":2.0,"routeShortName":"$shortName","routeLongName":"Line $shortName","routeType":3.0}"""

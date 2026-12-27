@@ -19,6 +19,10 @@ class NetworkMonitor(context: Context) {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val _isUsable = MutableStateFlow(connectivity.hasUsableNetwork())
     val isUsable: StateFlow<Boolean> = _isUsable.asStateFlow()
+    private val _isValidated = MutableStateFlow(connectivity.getNetworkCapabilities(connectivity.activeNetwork).isValidated)
+
+    /** Android's own check got through: only then is an extra connection attempt worth making. */
+    val isValidated: StateFlow<Boolean> = _isValidated.asStateFlow()
     private val _networkInterface = MutableStateFlow(connectivity.getNetworkCapabilities(connectivity.activeNetwork).networkInterface)
 
     /** What carries the default network's traffic, for transport reports. */
@@ -31,6 +35,7 @@ class NetworkMonitor(context: Context) {
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                 defaultNetwork = network
                 _isUsable.value = capabilities.isUsable
+                _isValidated.value = capabilities.isValidated
                 _networkInterface.value = capabilities.networkInterface
             }
 
@@ -38,6 +43,7 @@ class NetworkMonitor(context: Context) {
                 if (network != defaultNetwork) return
                 defaultNetwork = null
                 _isUsable.value = false
+                _isValidated.value = false
                 _networkInterface.value = NetworkInterface.NONE
             }
         })
@@ -45,6 +51,8 @@ class NetworkMonitor(context: Context) {
 }
 
 fun ConnectivityManager.hasUsableNetwork(): Boolean = getNetworkCapabilities(activeNetwork).isUsable
+
+private val NetworkCapabilities?.isValidated get() = isUsable && this?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
 
 private val NetworkCapabilities?.isUsable get() = this?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
 
