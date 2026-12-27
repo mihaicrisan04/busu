@@ -8,9 +8,8 @@ import UIKit
 struct VehiclePinTests {
     private func bus(_ id: String = "v1", line: String = "25", type: Int = 3, trip: String = "25_0", latitude: Double = 46.77) -> Vehicle {
         Vehicle(
-            _id: id, label: nil, latitude: latitude, longitude: 23.62, timestamp: "2026-12-07T10:00:00Z", speed: nil,
-            routeId: 25, tripId: trip, routeShortName: line, routeColor: nil, routeType: type,
-            wheelchairAccessible: nil, bikeAccessible: nil
+            _id: id, label: nil, latitude: latitude, longitude: 23.62, timestamp: "2026-12-07T10:00:00Z",
+            routeId: 25, tripId: trip, routeShortName: line, routeColor: nil, routeType: type
         )
     }
 

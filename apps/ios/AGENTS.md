@@ -6,7 +6,7 @@ Edit `project.yml` and let XcodeGen regenerate the project. Xcode Cloud needs th
 - `xcshareddata/xcodecloud/manifest.json`
 - `project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
 
-Run `mise run ios:build` after changes, `mise run ios:test` for unit tests and `mise run ios:format` before committing Swift. Check strings and permissions with `bun scripts/check-strings.ts` and `bun scripts/check-permissions.ts ios`. Use `verify-busu` for runtime checks and `mise run ios:device` for the paired phone. Inspect Xcode Cloud's PR tests before merging because the check only runs on iOS changes.
+Run `mise run ios:build` after changes, `mise run ios:test` for unit tests and `mise run ios:format` before committing Swift. While iterating run only the suites you touch, e.g. `mise run ios:test CountdownTests MapPathTests`, then everything once before the PR. Runs wait for the simulator by themselves, so never poll for other `xcodebuild` processes. Check strings and permissions with `bun scripts/check-strings.ts` and `bun scripts/check-permissions.ts ios`. Use `verify-busu` for runtime checks and `mise run ios:device` for the paired phone. Inspect Xcode Cloud's PR tests before merging because the check only runs on iOS changes.
 
 ## UI rules
 

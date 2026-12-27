@@ -20,6 +20,11 @@ class CacheTtlTest {
     }
 
     @Test
+    fun `an entry stamped ahead of a corrected clock is stale`() {
+        assertFalse(CacheTtl.isFresh(now + 1, now, CacheTtl.STOPS_MS))
+    }
+
+    @Test
     fun `shapes are fresh only when every id is cached and young`() {
         val fresh = now - 1000
         assertTrue(allShapesFresh(mapOf("a" to fresh, "b" to fresh), listOf("a", "b"), now))

@@ -4,8 +4,10 @@ import android.content.Context
 import com.mihaicrisan.busucluj.data.AppGate
 import com.mihaicrisan.busucluj.data.NetworkMonitor
 import com.mihaicrisan.busucluj.data.TransitDataRepository
+import com.mihaicrisan.busucluj.data.VehicleFeed
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import com.mihaicrisan.busucluj.data.local.BusuDatabase
+import com.mihaicrisan.busucluj.data.local.LineCache
 import com.mihaicrisan.busucluj.data.local.SyncManager
 import com.mihaicrisan.busucluj.data.prefs.FavoriteStationsStore
 import com.mihaicrisan.busucluj.devtools.DebugOverrides
@@ -17,6 +19,7 @@ import com.mihaicrisan.busucluj.plus.PlusStore
 import com.mihaicrisan.busucluj.telemetry.TransportWatch
 import com.mihaicrisan.busucluj.widget.BusuWidgets
 import com.mihaicrisan.busucluj.widget.WidgetTimetables
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,18 +35,22 @@ class AppGraph(context: Context) {
     private val network = NetworkMonitor(context)
     val convex = ConvexService(network.isValidated)
     val database = BusuDatabase.create(context)
+    private val syncPrefs = context.getSharedPreferences("sync", Context.MODE_PRIVATE)
     val syncManager = SyncManager(
         database.routeDao(),
+        database.stopDao(),
         database.shapeDao(),
         database.scheduleDao(),
-        context.getSharedPreferences("sync", Context.MODE_PRIVATE),
+        syncPrefs,
     )
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val repository = TransitDataRepository(
         convex,
         syncManager,
+        LineCache(File(context.cacheDir, "lines-v1")),
         scope,
         network.isUsable,
+        VehicleFeed(convex, syncPrefs),
         starredRouteIds = database.favoriteRouteDao().observeAll()
             .map { routes -> routes.mapTo(mutableSetOf()) { it.routeId } }
             .shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1),

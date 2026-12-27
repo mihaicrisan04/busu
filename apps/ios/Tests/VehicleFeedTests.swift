@@ -33,9 +33,8 @@ struct VehicleFeedTests {
     private func fleet(_ ids: [String], latitude: Double = 46.77) -> [Vehicle] {
         ids.map {
             Vehicle(
-                _id: $0, label: nil, latitude: latitude, longitude: 23.62, timestamp: "2026-12-07T10:00:00Z", speed: nil,
-                routeId: 25, tripId: "25_0", routeShortName: "25", routeColor: nil, routeType: 3,
-                wheelchairAccessible: nil, bikeAccessible: nil
+                _id: $0, label: nil, latitude: latitude, longitude: 23.62, timestamp: "2026-12-07T10:00:00Z",
+                routeId: 25, tripId: "25_0", routeShortName: "25", routeColor: nil, routeType: 3
             )
         }
     }

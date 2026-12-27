@@ -20,6 +20,9 @@ struct StationSearchView: View {
     @State private var query = ""
     /// Lines per stop for every station, fetched in one batch the repository caches.
     @State private var lines: [Int: [ConnectingRoute]] = [:]
+    @State private var linesFailed = false
+    /// The stations `lines` was fetched for.
+    @State private var stopsWithLines: [PlainStop] = []
     /// Every station by name, built once per load instead of on every keystroke.
     @State private var all: [StationResult] = []
     /// Each section's rows, built when its data changes: the repository's live
@@ -85,15 +88,8 @@ struct StationSearchView: View {
         .onChange(of: favoriteStations.listed) { findStarred() }
         // stations typed past within a keystroke or two never subscribe
         .following(liveStopIds, in: feed, after: .milliseconds(250))
-        .task(id: repository.allStops.count) {
-            guard !repository.allStops.isEmpty else { return }
-            await listAll() // names first; the lines fill in when they arrive
-            guard !Task.isCancelled,
-                  let routes = await repository.fetchStopRoutes(stopIds: repository.allStops.map(\.stopId)),
-                  !Task.isCancelled else { return }
-            lines = routes
-            await listAll()
-        }
+        // offline the saved stations are listed without lines, so a recovery asks for those again
+        .task(id: StationsLoad(stops: repository.allStops, recovery: repository.recoveryToken)) { await load() }
         .onChange(of: isActive) { focused = isActive }
         .onChange(of: retaps) {
             if isActive {
@@ -114,6 +110,21 @@ struct StationSearchView: View {
             findNearby()
         }
         .sensoryFeedback(.selection, trigger: query)
+    }
+
+    private func load() async {
+        let stops = repository.allStops
+        guard stops != stopsWithLines else { return }
+        await listAll() // names first; the lines fill in when they arrive
+        guard !Task.isCancelled else { return }
+        linesFailed = false
+        let routes = await repository.fetchStopRoutes(stopIds: stops.map(\.stopId))
+        guard !Task.isCancelled else { return }
+        linesFailed = routes == nil
+        guard let routes else { return }
+        lines = routes
+        stopsWithLines = stops
+        await listAll()
     }
 
     /// Sorting and matching a thousand names is too slow for the main thread.
@@ -202,7 +213,7 @@ struct StationSearchView: View {
     /// The first `limit` rows; showing one near the end lays out the next page.
     private func pagedRows(_ rows: [StationRow]) -> some View {
         ForEach(rows.prefix(limit)) { row in
-            StationResultRow(result: row.result, linesLoading: lines.isEmpty) { onSelect(row.stop) }
+            StationResultRow(result: row.result, linesLoading: lines.isEmpty && !linesFailed) { onSelect(row.stop) }
                 .equatable()
                 .onAppear {
                     limit = StationPaging.limit(afterShowing: row.position, current: limit, total: rows.count)
@@ -230,6 +241,12 @@ struct StationSearchView: View {
         .padding(.horizontal)
         .padding(.bottom, SearchChrome.queryBarInset)
     }
+}
+
+/// What the list loads for: new stations, or another try at lines that failed.
+private struct StationsLoad: Equatable {
+    let stops: [PlainStop]
+    let recovery: Int
 }
 
 /// A station result: its name and as many of the lines that stop there as fit
