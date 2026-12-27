@@ -17,11 +17,11 @@ struct VehicleFeed {
     static let live = VehicleFeed(
         defaults: .standard,
         fleet: {
-            ConvexService.shared.client.subscribe(to: "queries:liveFleet", yielding: LiveFleet.self)
+            ConvexService.shared.subscribe(to: "queries:liveFleet", yielding: LiveFleet.self)
                 .map(\.vehicles)
                 .eraseToAnyPublisher()
         },
-        vehicles: { ConvexService.shared.client.subscribe(to: "queries:liveVehicles", yielding: [Vehicle].self) }
+        vehicles: { ConvexService.shared.subscribe(to: "queries:liveVehicles", yielding: [Vehicle].self) }
     )
 
     /// Any failure of the newer query but a dropped connection moves on to the

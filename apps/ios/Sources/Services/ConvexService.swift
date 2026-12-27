@@ -15,17 +15,46 @@ extension ConvexReading {
 
 final class ConvexService: ConvexReading {
     static let shared = ConvexService()
-    let client: ConvexClient
+    private let connection = ConvexConnection(
+        open: { ConvexClientWithAuth(deploymentUrl: AppConfig.convexURL.absoluteString, authProvider: NoAccounts()) },
+        isServerAnswering: ConvexService.isAnswering
+    )
     /// Latest WebSocket state — the client only publishes changes, so this keeps
     /// the last one for late subscribers. Nil until the first connect attempt.
     let socketState = CurrentValueSubject<WebSocketState?, Never>(nil)
 
     private var heartbeatTask: Task<Void, Never>?
-    private var socketWatch: AnyCancellable?
+    private var watches: [AnyCancellable] = []
 
     private init() {
-        client = ConvexClient(deploymentUrl: AppConfig.convexURL.absoluteString)
-        socketWatch = client.watchWebSocketState().sink { [socketState] in socketState.send($0) }
+        watches = [
+            connection.state.sink { [socketState] in socketState.send($0) },
+            // the SDK can be most of a minute into its waits by the time the network is back
+            NetworkPath.shared.arrivals.sink { [connection] in connection.reconnectIfDown() }
+        ]
+    }
+
+    /// A mutation that isn't safe to repeat.
+    func mutateOnce<T>(_ call: (ConvexCalls) async throws -> T) async throws -> T {
+        try await connection.once(call)
+    }
+
+    func subscribe<T: Decodable>(
+        to name: String,
+        with args: [String: ConvexEncodable?]? = nil,
+        yielding _: T.Type
+    ) -> AnyPublisher<T, ClientError> {
+        connection.subscribe(to: name, with: args)
+    }
+
+    /// Whether the backend answers a plain request over a connection of its own.
+    static func isAnswering(within limit: Duration) async -> Bool {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForResource = TimeInterval(limit.components.seconds)
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let response = try? await session.data(from: AppConfig.convexURL.appending(path: "version")).1
+        return (response as? HTTPURLResponse)?.statusCode == 200
     }
 
     /// Every action the app calls is a read-only `runQuery` wrapper, so a call
@@ -33,8 +62,8 @@ final class ConvexService: ConvexReading {
     func read<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]) async throws -> T {
         let key = Self.callKey(name, args, T.self)
         return try await Self.retryingDroppedChannel {
-            let call: Task<T, Error> = inFlight.call(key) { [client] in
-                try await client.action(name, with: args)
+            let call: Task<T, Error> = inFlight.call(key) { [connection] in
+                try await connection.repeatable { try await $0.action(name, with: args) }
             }
             return try await Self.withDeadline(Self.readDeadline) { try await call.value }
         }
@@ -43,8 +72,8 @@ final class ConvexService: ConvexReading {
     /// A query's current answer, once: the first value of a subscription,
     /// given up past `readDeadline` like any read.
     func first<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]) async throws -> T {
-        try await Self.withDeadline(Self.readDeadline) { [client] in
-            for try await value in client.subscribe(to: name, with: args, yielding: T.self).values {
+        try await Self.withDeadline(Self.readDeadline) { [self] in
+            for try await value in subscribe(to: name, with: args, yielding: T.self).values {
                 return value
             }
             throw CancellationError()
@@ -53,10 +82,10 @@ final class ConvexService: ConvexReading {
 
     /// A query's answer, again on every change, until the caller stops listening.
     func updates<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]) -> AsyncThrowingStream<T, Error> {
-        AsyncThrowingStream { [client] continuation in
+        AsyncThrowingStream { continuation in
             let feed = Task {
                 do {
-                    for try await update in client.subscribe(to: name, with: args, yielding: T.self).values {
+                    for try await update in subscribe(to: name, with: args, yielding: T.self).values {
                         continuation.yield(update)
                     }
                     continuation.finish()
@@ -167,12 +196,15 @@ final class ConvexService: ConvexReading {
     }
 
     /// the backend only fetches live vehicles and trips while a heartbeat came
-    /// in the last ~5min; fire on foreground, repeat while active
+    /// in the last ~5min; fire on foreground, repeat while active. A connection
+    /// found down by then is replaced, and one that gets stuck meanwhile too.
     func startHeartbeat() {
+        connection.reconnectIfDown()
         guard heartbeatTask == nil else { return }
         heartbeatTask = Task {
+            async let _: Void = connection.rescueWhenStuck(isOnline: NetworkPath.shared.isSatisfied)
             while !Task.isCancelled {
-                try? await client.mutation("activity:heartbeat")
+                try? await connection.repeatable { try await $0.mutation("activity:heartbeat", with: nil) }
                 try? await Task.sleep(for: .seconds(60))
             }
         }

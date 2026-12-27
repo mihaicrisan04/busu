@@ -67,7 +67,7 @@ extension ConvexService {
         report: (Error) -> Void,
         handle: (T) async -> Bool
     ) async {
-        await keepSubscribed(to: { client.subscribe(to: name, with: args, yielding: T.self) }, report: report, handle: handle)
+        await keepSubscribed(to: { subscribe(to: name, with: args, yielding: T.self) }, report: report, handle: handle)
     }
 
     /// The same for a feed that picks its own query; `feed` runs again on every resubscribe.
