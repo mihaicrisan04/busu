@@ -893,7 +893,7 @@ struct ConvexRecoveryTests {
     }
 
     @Test func theWidgetRefreshSavesEveryLineForTheAppToo() async {
-        reads.immediate["actions:getDaySchedules"] = .success("[\(scheduleJSON(firstDeparture: "07:20"))]")
+        reads.immediate["actions:getChangedSchedules"] = .success(#"{"changed":[\#(scheduleJSON(firstDeparture: "07:20"))],"removed":[]}"#)
         await WidgetTimetableSync.refresh(using: repository, force: true)
         #expect(await repository.cachedSchedules().first?.inDepartures == ["07:20"])
     }

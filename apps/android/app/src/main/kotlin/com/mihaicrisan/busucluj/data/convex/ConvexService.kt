@@ -1,6 +1,5 @@
 package com.mihaicrisan.busucluj.data.convex
 
-import com.mihaicrisan.busucluj.BuildConfig
 import com.mihaicrisan.busucluj.data.convex.dto.BusStopEta
 import com.mihaicrisan.busucluj.data.convex.dto.PlainRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
@@ -12,7 +11,6 @@ import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.convex.dto.StopPass
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
 import com.mihaicrisan.busucluj.data.model.ServiceDay
-import dev.convex.android.ConvexClient
 import dev.convex.android.InternalError
 import dev.convex.android.ServerError
 import dev.convex.android.WebSocketState
@@ -31,7 +29,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -102,28 +99,28 @@ private suspend fun <T> withReadDeadline(operation: suspend () -> T): T =
  * a Convex int64 and fail `v.number()` validation.
  */
 class ConvexService(
-    private val client: ConvexClient = ConvexClient(BuildConfig.CONVEX_URL),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val connection: ConvexConnection = ConvexConnection(scope),
 ) {
     private var heartbeatJob: Job? = null
     private val heartbeatHolders = mutableSetOf<HeartbeatHolder>()
     private val inFlight = InFlightReads(scope)
 
-    /** The client's live socket state; it starts out CONNECTING. */
-    val webSocketState: StateFlow<WebSocketState> get() = client.webSocketStateFlow
+    /** The live socket state; it starts out CONNECTING. */
+    val webSocketState: Flow<WebSocketState> get() = connection.state
 
     // subscriptions
 
-    fun liveVehicles(): Flow<Result<List<Vehicle>>> =
-        client.subscribe<List<Vehicle>>("queries:liveVehicles").decodeFailuresAsErrors()
+    private inline fun <reified T> live(name: String, args: Map<String, Any?>? = null): Flow<Result<T>> =
+        connection.stream { it.subscribe<T>(name, args).decodeFailuresAsErrors() }
+
+    fun liveVehicles(): Flow<Result<List<Vehicle>>> = live("queries:liveVehicles")
 
     fun stopArrivals(stopId: Int): Flow<Result<List<StopArrival>>> =
-        client.subscribe<List<StopArrival>>("queries:stopArrivals", mapOf("stopId" to stopId.toDouble()))
-            .decodeFailuresAsErrors()
+        live("queries:stopArrivals", mapOf("stopId" to stopId.toDouble()))
 
     fun busStopEtas(vehicleId: String): Flow<Result<List<BusStopEta>>> =
-        client.subscribe<List<BusStopEta>>("queries:busStopEtas", mapOf("vehicleId" to vehicleId))
-            .decodeFailuresAsErrors()
+        live("queries:busStopEtas", mapOf("vehicleId" to vehicleId))
 
     // actions
 
@@ -132,7 +129,7 @@ class ConvexService(
     private suspend inline fun <reified T> read(name: String, args: Map<String, Any?>? = null): T {
         val key = ReadKey(name, args.orEmpty(), typeOf<T>())
         return retryingDroppedChannel {
-            val call = inFlight.call(key) { client.action<T>(name, args) }
+            val call = inFlight.call(key) { connection.repeatable { it.action<T>(name, args) } }
             withReadDeadline { call.await() }
         }
     }
@@ -202,15 +199,17 @@ class ConvexService(
     /**
      * The backend's realtime sync crons are armed by activity:heartbeat and
      * disarm ~5min after the last one; fire as soon as anyone needs live data,
-     * repeat until nobody does.
+     * repeat until nobody does. A connection found down by then is replaced
+     * rather than waited for.
      */
     @Synchronized
     fun startHeartbeat(holder: HeartbeatHolder) {
         heartbeatHolders += holder
+        connection.reconnectIfDown()
         if (heartbeatJob?.isActive == true) return
         heartbeatJob = scope.launch {
             while (isActive) {
-                runCatching { client.mutation<String?>("activity:heartbeat") }
+                runCatching { connection.repeatable { it.mutation<String?>("activity:heartbeat") } }
                 delay(HEARTBEAT_INTERVAL_MS)
             }
         }

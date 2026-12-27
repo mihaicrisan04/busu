@@ -1,5 +1,7 @@
 package com.mihaicrisan.busucluj.data
 
+import com.mihaicrisan.busucluj.data.convex.ConvexConnection
+import com.mihaicrisan.busucluj.data.convex.ConvexLink
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import dev.convex.android.AuthTokenProvider
 import dev.convex.android.ClientException
@@ -29,6 +31,9 @@ class FakeFfi : MobileConvexClientInterface {
     val openSubscriptions get() = subscribes - cancelledSubscriptions
     var mutations = 0
     var mutationError: Exception? = null
+    var onMutation: suspend () -> Unit = {}
+
+    var closed = 0
 
     var socket: WebSocketStateSubscriber? = null
 
@@ -49,6 +54,7 @@ class FakeFfi : MobileConvexClientInterface {
     override suspend fun mutation(name: String, args: Map<String, String>): String {
         mutations++
         mutationError?.let { throw it }
+        onMutation()
         return "null"
     }
 
@@ -72,10 +78,11 @@ class FakeFfi : MobileConvexClientInterface {
 val droppedChannel get() = ClientException.InternalException("channel closed")
 val lostInFlight get() = ClientException.ServerException("Connection lost while action was in flight")
 
-fun convexOver(ffi: FakeFfi, scope: CoroutineScope = CoroutineScope(SupervisorJob())) = ConvexService(
-    ConvexClient("https://unused.invalid", { _, _, socket -> ffi.also { it.socket = socket } }),
-    scope,
-)
+fun convexOver(ffi: FakeFfi, scope: CoroutineScope = CoroutineScope(SupervisorJob())) =
+    ConvexService(scope, ConvexConnection(scope, now = { 0 }, open = { linkOver(ffi) }))
+
+fun linkOver(ffi: FakeFfi) =
+    ConvexLink(ConvexClient("https://unused.invalid", { _, _, socket -> ffi.also { it.socket = socket } }), close = { ffi.closed++ })
 
 fun routeJson(id: Int, shortName: String = "$id") =
     """{"_id":"r$id","routeId":$id.0,"agencyId":2.0,"routeShortName":"$shortName","routeLongName":"Line $shortName","routeType":3.0}"""
