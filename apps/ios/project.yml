@@ -185,6 +185,9 @@ targets:
       # tests run where the source tree isn't (Xcode Cloud), so the shipped status.json travels in the bundle
       - path: ../landing/public/status.json
         buildPhase: resources
+      # the polylines the backend and Android tests share
+      - path: ../../packages/backend/convex/fixtures/polylines.json
+        buildPhase: resources
     dependencies:
       - target: Busu
     settings:

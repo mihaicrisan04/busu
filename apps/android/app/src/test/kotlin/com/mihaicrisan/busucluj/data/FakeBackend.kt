@@ -5,10 +5,12 @@ import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.local.LocalSchedule
 import com.mihaicrisan.busucluj.data.local.LocalShape
+import com.mihaicrisan.busucluj.data.local.LocalStop
 import com.mihaicrisan.busucluj.data.local.RouteDao
 import com.mihaicrisan.busucluj.data.local.ScheduleDao
 import com.mihaicrisan.busucluj.data.local.ShapeCacheMetadata
 import com.mihaicrisan.busucluj.data.local.ShapeDao
+import com.mihaicrisan.busucluj.data.local.StopDao
 import com.mihaicrisan.busucluj.data.local.SyncManager
 import com.mihaicrisan.busucluj.telemetry.ErrorReporter
 import kotlinx.coroutines.CoroutineScope
@@ -16,14 +18,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** A repository over [FakeFfi] and in-memory Room tables, recording what its
  *  [ErrorReporter] would send: once per context and category. */
-class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L) {
+class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L, val prefs: FakePrefs = FakePrefs()) {
     val ffi = FakeFfi()
     val routeDao = FakeRouteDao()
+    val stopDao = FakeStopDao()
     val scheduleDao = FakeScheduleDao()
     val shapeDao = FakeShapeDao()
     val reports = mutableListOf<Pair<Throwable, String>>()
     val convex = convexOver(ffi)
-    val sync = SyncManager(routeDao, shapeDao, scheduleDao, FakePrefs(), now = { now })
+    val sync = SyncManager(routeDao, stopDao, shapeDao, scheduleDao, prefs, now = { now })
     val network = MutableStateFlow(true)
     private val reporter = ErrorReporter(isEnabled = { true }, canReachNetwork = { network.value }) { error, context, _ -> reports += error to context }
     val starredRouteIds = MutableStateFlow(emptySet<Int>())
@@ -39,6 +42,9 @@ class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L) {
 
 fun localRoute(id: Int, shortName: String = "$id") =
     LocalRoute(routeId = id, agencyId = 2, shortName = shortName, longName = "Line $shortName", routeType = 3, lastSyncedAt = 0)
+
+fun localStop(id: Int, position: Int = 0, name: String = "Stop $id") =
+    LocalStop(stopId = id, position = position, id = "s$id", name = name, latitude = 46.77, longitude = 23.59)
 
 fun localSchedule(shortName: String, serviceDay: String, cachedAt: Long, departures: List<String> = listOf("05:45")) =
     LocalSchedule(shortName, serviceDay, "L", "S", "01.09.2026", "A", "B", departures, emptyList(), cachedAt)
@@ -61,6 +67,32 @@ class FakeRouteDao : RouteDao {
     }
 }
 
+class FakeStopDao : StopDao {
+    var rows = listOf<LocalStop>()
+    var writes = 0
+
+    /** Stands in for a table that can't be read. */
+    var readError: Exception? = null
+
+    /** Stands in for a full disk. */
+    var writeError: Exception? = null
+
+    override suspend fun all(): List<LocalStop> {
+        readError?.let { throw it }
+        return rows.sortedBy { it.position }
+    }
+
+    override suspend fun deleteAll() {
+        writeError?.let { throw it }
+        rows = emptyList()
+    }
+
+    override suspend fun insert(stops: List<LocalStop>) {
+        writes++
+        rows += stops
+    }
+}
+
 class FakeScheduleDao : ScheduleDao {
     var rows = listOf<LocalSchedule>()
 
@@ -78,7 +110,12 @@ class FakeScheduleDao : ScheduleDao {
         rows = emptyList()
     }
 
+    override suspend fun delete(routeShortName: String, serviceDay: String) {
+        rows = rows.filter { it.routeShortName != routeShortName || it.serviceDay != serviceDay }
+    }
+
     override suspend fun insert(rows: List<LocalSchedule>) {
+        rows.forEach { delete(it.routeShortName, it.serviceDay) }
         this.rows += rows
     }
 }

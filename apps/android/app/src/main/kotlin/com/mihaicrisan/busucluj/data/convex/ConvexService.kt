@@ -6,9 +6,11 @@ import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStopRoutes
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
+import com.mihaicrisan.busucluj.data.convex.dto.ScheduleChanges
 import com.mihaicrisan.busucluj.data.convex.dto.StopArrival
 import com.mihaicrisan.busucluj.data.convex.dto.StopPass
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
+import com.mihaicrisan.busucluj.data.model.ServiceDay
 import dev.convex.android.InternalError
 import dev.convex.android.ServerError
 import dev.convex.android.WebSocketState
@@ -20,6 +22,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -46,6 +51,12 @@ internal val Throwable.isDroppedChannel: Boolean get() = when (this) {
     is ServerError -> message == "Connection lost while action was in flight"
     else -> false
 }
+
+/** The backend turned the call down because it doesn't know one of its arguments. */
+private val ServerError.isRejectedArgument get() = message.orEmpty().contains("ArgumentValidationError")
+
+/** The backend is older than this function. */
+private val ServerError.isUnknownFunction get() = message.orEmpty().contains("Could not find public function")
 
 /** Up to three attempts, retrying only a dropped channel; each wait is stretched by up to 25%. */
 internal suspend fun <T> retryingDroppedChannel(operation: suspend () -> T): T {
@@ -131,14 +142,20 @@ class ConvexService(
         routeId: Int,
         tripId: String? = null,
         includeShapes: Boolean = true,
-    ): RouteBundle? = read(
-        "actions:getRouteBundle",
-        buildMap {
+        includeStops: Boolean = true,
+    ): RouteBundle? {
+        val args = buildMap {
             put("routeId", routeId.toDouble())
             tripId?.let { put("tripId", it) }
             put("includeShapes", includeShapes)
-        },
-    )
+        }
+        return try {
+            read("actions:getRouteBundle", args + mapOf("encodedShapes" to true, "includeStops" to includeStops))
+        } catch (e: ServerError) {
+            if (!e.isRejectedArgument) throw e
+            read("actions:getRouteBundle", args) // a backend older than the app
+        }
+    }
 
     suspend fun getRouteSchedule(routeShortName: String): List<PlainSchedule> =
         read("actions:getRouteSchedule", mapOf("routeShortName" to routeShortName))
@@ -146,11 +163,36 @@ class ConvexService(
     suspend fun getDaySchedules(serviceDay: String): List<PlainSchedule> =
         read("actions:getDaySchedules", mapOf("serviceDay" to serviceDay))
 
+    /**
+     * What changed since [saved] was served, for every line and service day; an empty
+     * copy gets everything. So does a backend that doesn't have the function yet.
+     */
+    suspend fun getChangedSchedules(saved: List<PlainSchedule>): ScheduleChanges {
+        val versions = saved.filter { it.syncedAt != null }.groupBy({ it.syncedAt }, { it.key })
+        val have = versions.map { (syncedAt, keys) -> mapOf("syncedAt" to syncedAt, "keys" to keys) }
+        return try {
+            read("actions:getChangedSchedules", mapOf("have" to have))
+        } catch (e: ServerError) {
+            if (!e.isUnknownFunction) throw e
+            val rows = coroutineScope { ServiceDay.entries.map { async { getDaySchedules(it.raw) } }.awaitAll() }.flatten()
+            ScheduleChanges(changed = rows, removed = saved.map { it.key } - rows.map { it.key }.toSet())
+        }
+    }
+
     suspend fun getStopTimetable(stopId: Int): List<StopPass> =
         read("actions:getStopTimetable", mapOf("stopId" to stopId.toDouble()))
 
     suspend fun getStopRoutes(stopIds: List<Int>): List<PlainStopRoutes> =
         read("actions:getStopRoutes", mapOf("stopIds" to stopIds.map(Int::toDouble)))
+
+    /** Each row is a stop id, then the ids of the lines serving it; null from a backend that doesn't have the function yet. */
+    suspend fun getStopRouteIds(stopIds: List<Int>): List<List<Int>>? = try {
+        read<List<List<Double>>>("actions:getStopRouteIds", mapOf("stopIds" to stopIds.map(Int::toDouble)))
+            .map { row -> row.map(Double::toInt) }
+    } catch (e: ServerError) {
+        if (!e.isUnknownFunction) throw e
+        null
+    }
 
     // mutations
 
