@@ -72,9 +72,33 @@ class SyncManager(
 
     // stops
 
-    suspend fun storeStops(stops: List<PlainStop>) = stopDao.replaceAll(stops.mapIndexed { index, stop -> stop.toLocal(index) })
+    @Volatile private var stopsDownloadedAt: Long? = null
+    private val stopsDownloadedAtKey = "stopsDownloadedAt"
 
-    suspend fun getAllStops(): List<PlainStop> = stopDao.all().map { it.toDto() }
+    /** False too when [getAllStops] has never run or found nothing. */
+    fun areStopsFresh(ttlMs: Long = CacheTtl.STOPS_MS): Boolean =
+        stopsDownloadedAt?.let { CacheTtl.isFresh(it, now(), ttlMs) } == true
+
+    /** Keeps the [stops] just downloaded. An empty feed only counts until the app
+     *  closes, and a list that [looksCut] is an hour from old, so it's soon asked for again. */
+    suspend fun storeStops(stops: List<PlainStop>, looksCut: Boolean) {
+        val downloadedAt = if (looksCut) now() - CacheTtl.STOPS_MS + CacheTtl.STOPS_MISSING_ONE_MS else now()
+        stopsDownloadedAt = downloadedAt
+        if (stops.isEmpty()) return
+        // written even when nothing changed on screen: an earlier write may have failed.
+        // One that fails leaves the old list with its old age
+        stopDao.replaceAll(stops.mapIndexed { index, stop -> stop.toLocal(index) })
+        prefs.edit { putLong(stopsDownloadedAtKey, downloadedAt) }
+    }
+
+    /** The next [areStopsFresh] says no, until a download lands. */
+    fun expireStops() {
+        stopsDownloadedAt = null
+    }
+
+    suspend fun getAllStops(): List<PlainStop> = stopDao.all().map { it.toDto() }.also { saved ->
+        stopsDownloadedAt = prefs.getLong(stopsDownloadedAtKey, 0).takeIf { it > 0 && saved.isNotEmpty() }
+    }
 
     // shapes
 

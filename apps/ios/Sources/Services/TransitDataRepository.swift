@@ -46,13 +46,20 @@ final class TransitDataRepository {
     var routeMap: [Int: Route] = [:]
 
     /// All physical stops, behind the map's station layer and station search:
-    /// the saved list at launch, then the one fetched once per session.
+    /// the saved list at launch, downloaded again at most once a day.
     var allStops: [PlainStop] = [] {
         didSet { stopsById = Dictionary(allStops.map { ($0.stopId, $0) }, uniquingKeysWith: { first, _ in first }) }
     }
 
     /// `allStops` by id, the first of any duplicate.
     private(set) var stopsById: [Int: PlainStop] = [:]
+
+    /// When `allStops` was last downloaded; nil asks for it again.
+    @ObservationIgnored private var stopsDownloadedAt: Date?
+    /// A stop added, moved or renamed shows within a day.
+    private static let stopsMaxAge: TimeInterval = 24 * 60 * 60
+    /// The same once the list lacks a station someone opened.
+    private static let stopsMaxAgeMissingOne: TimeInterval = 60 * 60
 
     /// Bumped by every recovery pass. Visible screens key `.task(id:)` on it and
     /// rerun whatever load of theirs failed.
@@ -82,6 +89,7 @@ final class TransitDataRepository {
     private let socketGrace: Duration
     private let networkGrace: Duration
     private let busesFirstLimit: Duration
+    private let now: () -> Date
 
     init(
         container: ModelContainer,
@@ -92,6 +100,7 @@ final class TransitDataRepository {
         networkGrace: Duration = .seconds(2),
         busesFirstLimit: Duration = .seconds(5),
         stopCache: StopCache? = nil,
+        now: @escaping () -> Date = { .now },
         capture: @escaping (Error, String) -> Void = Telemetry.report
     ) {
         let inMemory = container.configurations.allSatisfy(\.isStoredInMemoryOnly)
@@ -103,6 +112,7 @@ final class TransitDataRepository {
         self.socketGrace = socketGrace
         self.networkGrace = networkGrace
         self.busesFirstLimit = busesFirstLimit
+        self.now = now
         self.capture = capture
         syncManager = SyncManager(container: container)
     }
@@ -311,27 +321,54 @@ final class TransitDataRepository {
 
     // MARK: - All Stops (Map Station Layer)
 
+    /// Downloads the stops when none are saved or the saved ones are a day old. A
+    /// failed download leaves them old, so the next recovery asks again.
     func loadAllStops() async {
-        await stopsLoad.run { [self] in
+        await stopsLoad.run(again: !areStopsFresh()) { [self] in
             await showSavedStops()
             if !allStops.isEmpty {
+                if areStopsFresh() {
+                    return true
+                }
                 await waitForBuses()
             }
             do {
                 let fetched: [PlainStop] = try await reader.read("actions:getAllStops")
                 // an empty feed keeps the saved stops and stays retryable
                 guard !fetched.isEmpty else { return false }
-                // the same stops again touch neither the map nor the disk
+                // losing over 5% at once is likelier a bad hour upstream than closed
+                // stations: that list is an hour from old, so it's soon asked for again
+                let looksCut = Double(fetched.count) < Double(allStops.count) * 0.95
+                let downloadedAt = looksCut ? now() - Self.stopsMaxAge + Self.stopsMaxAgeMissingOne : now()
+                stopsDownloadedAt = downloadedAt
+                // the same stops again don't touch the map
                 if fetched != allStops {
                     allStops = fetched
-                    await stopCache.write(fetched)
                 }
+                // written even then: an earlier write may have failed
+                await stopCache.write(fetched, downloadedAt: downloadedAt)
                 return true
             } catch {
                 report(error, "stops.fetchAll")
                 return false
             }
         }
+    }
+
+    /// A station someone opens that the list lacks is newer than the list, so the list
+    /// downloads again: at most hourly, as the feed may leave that stop out.
+    func refreshStopsIfMissing(_ stopId: Int) async {
+        guard stopsById[stopId] == nil else { return }
+        await loadAllStops()
+        guard stopsById[stopId] == nil, stopsLoad.state == .loaded, !areStopsFresh(for: Self.stopsMaxAgeMissingOne) else { return }
+        stopsDownloadedAt = nil
+        await loadAllStops()
+    }
+
+    /// A download time ahead of now was stamped by a clock since corrected: not fresh.
+    private func areStopsFresh(for maxAge: TimeInterval = stopsMaxAge) -> Bool {
+        guard let stopsDownloadedAt else { return false }
+        return (0 ..< maxAge).contains(now().timeIntervalSince(stopsDownloadedAt))
     }
 
     /// With saved stops showing, their refresh lets the first buses go ahead:
@@ -347,6 +384,7 @@ final class TransitDataRepository {
         guard allStops.isEmpty else { return }
         let saved = await stopCache.read()
         if !saved.isEmpty {
+            stopsDownloadedAt = await stopCache.downloadedAt()
             allStops = saved
         }
     }

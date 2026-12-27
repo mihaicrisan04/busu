@@ -92,7 +92,11 @@ struct MapScreen: View {
         }
         // the picker's presenter swaps with the map's sheet, so it closes instead of jumping between them
         .onChange(of: mapVM.path.isEmpty) { showMapType = false }
-        // a widget's station, once the stops hold it: on a cold launch the saved ones, or for a new station the fetched ones
+        // a widget's station, once the stops hold it: on a cold launch the saved ones, for a new station the refreshed ones
+        .task(id: linkedStation?.stopId) {
+            guard let linkedStation else { return }
+            await repository.refreshStopsIfMissing(linkedStation.stopId)
+        }
         .onChange(of: LinkedStation(target: linkedStation, isKnown: isLinkedStationKnown), initial: true) {
             openLinkedStation()
         }

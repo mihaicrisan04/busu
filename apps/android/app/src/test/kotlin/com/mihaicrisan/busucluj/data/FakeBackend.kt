@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** A repository over [FakeFfi] and in-memory Room tables, recording what its
  *  [ErrorReporter] would send: once per context and category. */
-class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L) {
+class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L, val prefs: FakePrefs = FakePrefs()) {
     val ffi = FakeFfi()
     val routeDao = FakeRouteDao()
     val stopDao = FakeStopDao()
@@ -26,7 +26,6 @@ class FakeBackend(scope: CoroutineScope, var now: Long = 1_800_000_000_000L) {
     val shapeDao = FakeShapeDao()
     val reports = mutableListOf<Pair<Throwable, String>>()
     val convex = convexOver(ffi)
-    val prefs = FakePrefs()
     val sync = SyncManager(routeDao, stopDao, shapeDao, scheduleDao, prefs, now = { now })
     val network = MutableStateFlow(true)
     private val reporter = ErrorReporter(isEnabled = { true }, canReachNetwork = { network.value }) { error, context, _ -> reports += error to context }
@@ -75,12 +74,16 @@ class FakeStopDao : StopDao {
     /** Stands in for a table that can't be read. */
     var readError: Exception? = null
 
+    /** Stands in for a full disk. */
+    var writeError: Exception? = null
+
     override suspend fun all(): List<LocalStop> {
         readError?.let { throw it }
         return rows.sortedBy { it.position }
     }
 
     override suspend fun deleteAll() {
+        writeError?.let { throw it }
         rows = emptyList()
     }
 

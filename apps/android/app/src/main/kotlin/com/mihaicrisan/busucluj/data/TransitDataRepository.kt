@@ -11,6 +11,7 @@ import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
 import com.mihaicrisan.busucluj.data.convex.dto.StopPass
 import com.mihaicrisan.busucluj.data.convex.dto.TripShape
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
+import com.mihaicrisan.busucluj.data.local.CacheTtl
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.local.SyncManager
 import com.mihaicrisan.busucluj.data.model.Coordinate
@@ -105,7 +106,7 @@ class TransitDataRepository(
     @Volatile private var routesById: Map<Int, LocalRoute> = emptyMap()
 
     /** All physical stops, behind the map's station layer and station search:
-     *  the saved list at launch, then the one fetched once per session. */
+     *  the saved list at launch, downloaded again at most once a day. */
     private val _allStops = MutableStateFlow<List<PlainStop>>(emptyList())
     val allStops: StateFlow<List<PlainStop>> = _allStops.asStateFlow()
 
@@ -392,10 +393,13 @@ class TransitDataRepository(
 
     fun route(routeId: Int): LocalRoute? = routesById[routeId]
 
+    /** Downloads the stops when none are saved or the saved ones are a day old. A
+     *  failed download leaves them old, so the next recovery asks again. */
     private suspend fun loadAllStops() {
-        if (stopsLoad.state.value == LoadState.LOADED) return
+        if (stopsLoad.state.value == LoadState.LOADED && sync.areStopsFresh()) return
         stopsLoad.run {
             showSavedStops()
+            if (sync.areStopsFresh()) return@run true
             // with saved stops showing, the first buses go ahead: on a slow link they'd queue behind the refresh's 170 KB
             if (_allStops.value.isNotEmpty()) withTimeoutOrNull(BUSES_FIRST_MS) { _firstVehicleTickAt.first { it != null } }
             val fetched = attempt("stops.fetchAll") { convex.getAllStops() }
@@ -404,16 +408,29 @@ class TransitDataRepository(
         }
     }
 
+    /** A station someone opens that the list lacks is newer than the list, so the list
+     *  downloads again: at most hourly, as the feed may leave that stop out. */
+    suspend fun refreshStopsIfMissing(stopId: Int) {
+        if (hasStop(stopId)) return
+        loadAllStops()
+        if (hasStop(stopId) || stopsLoad.state.value != LoadState.LOADED || sync.areStopsFresh(CacheTtl.STOPS_MISSING_ONE_MS)) return
+        sync.expireStops()
+        loadAllStops()
+    }
+
+    private fun hasStop(stopId: Int) = _allStops.value.any { it.stopId == stopId }
+
     private suspend fun showSavedStops() {
         if (_allStops.value.isNotEmpty()) return
         attempt("cache.stops") { _allStops.value = sync.getAllStops() }
     }
 
-    /** An empty feed leaves the stops alone; the same ones again touch neither the map nor the disk. */
+    /** An empty feed leaves the stops alone; the same ones again don't touch the map.
+     *  Losing over 5% at once is likelier a bad hour upstream than closed stations. */
     private suspend fun updateStops(fetched: List<PlainStop>) {
-        if (fetched.isEmpty() || fetched == _allStops.value) return
-        _allStops.value = fetched
-        attempt("cache.stops") { sync.storeStops(fetched) }
+        val looksCut = fetched.size < _allStops.value.size * 0.95
+        if (fetched.isNotEmpty()) _allStops.value = fetched
+        attempt("cache.stops") { sync.storeStops(fetched, looksCut) }
     }
 
     /** null when the fetch failed (or the line has no bundle), so callers retry it on recovery.
