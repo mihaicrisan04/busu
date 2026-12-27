@@ -33,7 +33,13 @@ class AppGraph(context: Context) {
     val convex = ConvexService()
     val database = BusuDatabase.create(context)
     private val syncPrefs = context.getSharedPreferences("sync", Context.MODE_PRIVATE)
-    val syncManager = SyncManager(database.routeDao(), database.shapeDao(), database.scheduleDao(), syncPrefs)
+    val syncManager = SyncManager(
+        database.routeDao(),
+        database.stopDao(),
+        database.shapeDao(),
+        database.scheduleDao(),
+        syncPrefs,
+    )
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val network = NetworkMonitor(context)
     val repository = TransitDataRepository(

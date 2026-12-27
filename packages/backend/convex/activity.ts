@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import {
   internalMutation,
   internalQuery,
@@ -23,6 +24,8 @@ const HEARTBEAT_WRITE_MS = 60_000;
 
 async function recordHeartbeat(ctx: MutationCtx, now: number) {
   const existing = await ctx.db.query("clientActivity").first();
+  const idle = !existing || now - existing.lastSeenAt >= CLIENT_IDLE_MS;
+  if (idle) await syncVehiclesNow(ctx, now);
   if (!existing) {
     await ctx.db.insert("clientActivity", {
       lastSeenAt: now,
@@ -30,15 +33,22 @@ async function recordHeartbeat(ctx: MutationCtx, now: number) {
     });
     return;
   }
-  const sinceLastSeen = now - existing.lastSeenAt;
-  if (sinceLastSeen < HEARTBEAT_WRITE_MS) return;
+  if (now - existing.lastSeenAt < HEARTBEAT_WRITE_MS) return;
   await ctx.db.patch(existing._id, {
     lastSeenAt: now,
-    activatedAt:
-      sinceLastSeen >= CLIENT_IDLE_MS
-        ? now
-        : (existing.activatedAt ?? existing.lastSeenAt),
+    activatedAt: idle ? now : (existing.activatedAt ?? existing.lastSeenAt),
   });
+}
+
+// The heartbeat that ends an idle stretch fetches vehicles at once: the next
+// cron tick is up to 20s away. Not if the sync ran in the last minute, for a
+// Live Activity or a deployment that collects always. A fetch thus only ever
+// follows skipped ticks, so waking over and over costs no more Tranzy requests
+// than staying active.
+async function syncVehiclesNow(ctx: MutationCtx, now: number) {
+  const health = await healthRow(ctx, "sync-vehicles");
+  if (health && now - health.lastAttemptStartedAt <= POSITIONS_STALE_MS) return;
+  await ctx.scheduler.runAfter(0, internal.tranzy.vehicles.fetchVehicles, {});
 }
 
 // clients call this on app-foreground and every ~60s while active
