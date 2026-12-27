@@ -163,7 +163,7 @@ fun SearchScreen(
     val starred by favoriteStations.stations.collectAsStateWithLifecycle<List<FavoriteStation>?>(null)
 
     // warms the lines per station before Stations is picked
-    LaunchedEffect(allStops.size) {
+    LaunchedEffect(allStops) {
         if (allStops.isNotEmpty()) repository.fetchStopRoutes(allStops.map { it.stopId })
     }
 

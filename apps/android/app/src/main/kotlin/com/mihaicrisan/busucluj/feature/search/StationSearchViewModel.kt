@@ -40,14 +40,18 @@ class StationSearchViewModel(
 
     /**
      * The lines stopping at every station, in one batch the repository caches:
-     * null until asked, empty if that failed, asked again each time the list
-     * shows. Kept past the screen, so coming back never lists the stations no
+     * null until asked, the last ones (or empty) if that failed, asked again on recovery and each
+     * time the list shows. Kept past the screen, so coming back never lists the stations no
      * line serves for a moment.
      */
-    private val stopLines: StateFlow<Map<Int, List<ConnectingRoute>>?> = repository.allStops
-        .filter { it.isNotEmpty() }
-        .map { stops -> repository.fetchStopRoutes(stops.map { it.stopId }).orEmpty() }
+    private val stopLines: StateFlow<Map<Int, List<ConnectingRoute>>?> = combine(
+        repository.allStops.filter { it.isNotEmpty() },
+        repository.recoveryToken,
+    ) { stops, _ -> stops }
+        .map { stops -> repository.fetchStopRoutes(stops.map { it.stopId }) ?: lastStopLines() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
+    private fun lastStopLines(): Map<Int, List<ConnectingRoute>> = stopLines.value.orEmpty()
 
     /** Kept past the screen, so the names are folded once per stop list. */
     private val index: StateFlow<List<FoldedStop>?> = repository.allStops

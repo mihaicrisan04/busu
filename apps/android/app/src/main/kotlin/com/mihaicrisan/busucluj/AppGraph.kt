@@ -33,6 +33,7 @@ class AppGraph(context: Context) {
     val database = BusuDatabase.create(context)
     val syncManager = SyncManager(
         database.routeDao(),
+        database.stopDao(),
         database.shapeDao(),
         database.scheduleDao(),
         context.getSharedPreferences("sync", Context.MODE_PRIVATE),

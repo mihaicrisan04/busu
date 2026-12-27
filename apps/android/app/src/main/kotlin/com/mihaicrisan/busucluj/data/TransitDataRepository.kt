@@ -70,6 +70,9 @@ private const val OFFLINE_GRACE_MS = 10_000L
 /** Network drops shorter than this (a wifi to cell handover) never read as offline. */
 private const val NETWORK_GRACE_MS = 2_000L
 
+/** The longest the refresh of saved stops waits for the first buses. */
+private const val BUSES_FIRST_MS = 5_000L
+
 /** How often a station's timetable is read again, and a stop with no scheduled pass left today asks again. */
 private const val TIMETABLE_RECHECK_MS = 15 * 60_000L
 private const val STATION_CLOCK_MS = 10_000L
@@ -102,8 +105,8 @@ class TransitDataRepository(
 
     @Volatile private var routesById: Map<Int, LocalRoute> = emptyMap()
 
-    /** All physical stops, fetched once per session — backs the map's station
-     *  layer. Static reference data; an in-memory cache is enough. */
+    /** All physical stops, behind the map's station layer and station search:
+     *  the saved list at launch, then the one fetched once per session. */
     private val _allStops = MutableStateFlow<List<PlainStop>>(emptyList())
     val allStops: StateFlow<List<PlainStop>> = _allStops.asStateFlow()
 
@@ -392,7 +395,26 @@ class TransitDataRepository(
 
     private suspend fun loadAllStops() {
         if (stopsLoad.state.value == LoadState.LOADED) return
-        stopsLoad.run { attempt("stops.fetchAll") { _allStops.value = convex.getAllStops() } != null }
+        stopsLoad.run {
+            showSavedStops()
+            // with saved stops showing, the first buses go ahead: on a slow link they'd queue behind the refresh's 170 KB
+            if (_allStops.value.isNotEmpty()) withTimeoutOrNull(BUSES_FIRST_MS) { _firstVehicleTickAt.first { it != null } }
+            val fetched = attempt("stops.fetchAll") { convex.getAllStops() }
+            if (fetched != null) updateStops(fetched)
+            fetched != null
+        }
+    }
+
+    private suspend fun showSavedStops() {
+        if (_allStops.value.isNotEmpty()) return
+        attempt("cache.stops") { _allStops.value = sync.getAllStops() }
+    }
+
+    /** An empty feed leaves the stops alone; the same ones again touch neither the map nor the disk. */
+    private suspend fun updateStops(fetched: List<PlainStop>) {
+        if (fetched.isEmpty() || fetched == _allStops.value) return
+        _allStops.value = fetched
+        attempt("cache.stops") { sync.storeStops(fetched) }
     }
 
     /** null when the fetch failed (or the line has no bundle), so callers retry it on recovery.

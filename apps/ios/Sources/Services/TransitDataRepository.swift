@@ -45,8 +45,8 @@ final class TransitDataRepository {
     var routes: [Route] = []
     var routeMap: [Int: Route] = [:]
 
-    /// All physical stops, fetched once per session — backs the map's station
-    /// layer. Static reference data; an in-memory cache is enough.
+    /// All physical stops, behind the map's station layer and station search:
+    /// the saved list at launch, then the one fetched once per session.
     var allStops: [PlainStop] = [] {
         didSet { stopsById = Dictionary(allStops.map { ($0.stopId, $0) }, uniquingKeysWith: { first, _ in first }) }
     }
@@ -69,6 +69,7 @@ final class TransitDataRepository {
     private let capture: (Error, String) -> Void
     private let syncManager: SyncManager
     private let shapeCache: ShapeCache
+    private let stopCache: StopCache
     @ObservationIgnored private var subscriptionTask: Task<Void, Never>?
     @ObservationIgnored private var connectionWatch: AnyCancellable?
     @ObservationIgnored private var offlineTimer: Task<Void, Never>?
@@ -80,6 +81,7 @@ final class TransitDataRepository {
     /// restart, while losing the network outright is certain sooner.
     private let socketGrace: Duration
     private let networkGrace: Duration
+    private let busesFirstLimit: Duration
 
     init(
         container: ModelContainer,
@@ -88,15 +90,19 @@ final class TransitDataRepository {
         networkPath: AnyPublisher<Bool?, Never> = NetworkPath.shared.isSatisfied.eraseToAnyPublisher(),
         socketGrace: Duration = .seconds(10),
         networkGrace: Duration = .seconds(2),
+        busesFirstLimit: Duration = .seconds(5),
+        stopCache: StopCache? = nil,
         capture: @escaping (Error, String) -> Void = Telemetry.report
     ) {
         let inMemory = container.configurations.allSatisfy(\.isStoredInMemoryOnly)
         shapeCache = ShapeCache(directory: inMemory ? nil : URL.cachesDirectory.appending(path: "route-geometry-v1"))
+        self.stopCache = stopCache ?? StopCache(file: inMemory ? nil : URL.cachesDirectory.appending(path: "stops-v1.json"))
         self.reader = reader
         self.socketState = socketState
         self.networkPath = networkPath
         self.socketGrace = socketGrace
         self.networkGrace = networkGrace
+        self.busesFirstLimit = busesFirstLimit
         self.capture = capture
         syncManager = SyncManager(container: container)
     }
@@ -307,13 +313,41 @@ final class TransitDataRepository {
 
     func loadAllStops() async {
         await stopsLoad.run { [self] in
+            await showSavedStops()
+            if !allStops.isEmpty {
+                await waitForBuses()
+            }
             do {
-                allStops = try await reader.read("actions:getAllStops")
+                let fetched: [PlainStop] = try await reader.read("actions:getAllStops")
+                // an empty feed keeps the saved stops and stays retryable
+                guard !fetched.isEmpty else { return false }
+                // the same stops again touch neither the map nor the disk
+                if fetched != allStops {
+                    allStops = fetched
+                    await stopCache.write(fetched)
+                }
                 return true
             } catch {
                 report(error, "stops.fetchAll")
                 return false
             }
+        }
+    }
+
+    /// With saved stops showing, their refresh lets the first buses go ahead:
+    /// on a slow link they'd otherwise queue behind its 170 KB.
+    private func waitForBuses() async {
+        let deadline = ContinuousClock.now + busesFirstLimit
+        while firstVehicleTickAt == nil, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    private func showSavedStops() async {
+        guard allStops.isEmpty else { return }
+        let saved = await stopCache.read()
+        if !saved.isEmpty {
+            allStops = saved
         }
     }
 

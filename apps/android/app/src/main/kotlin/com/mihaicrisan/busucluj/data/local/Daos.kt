@@ -31,6 +31,25 @@ interface RouteDao {
 }
 
 @Dao
+interface StopDao {
+    @Query("SELECT * FROM stops ORDER BY position")
+    suspend fun all(): List<LocalStop>
+
+    @Query("DELETE FROM stops")
+    suspend fun deleteAll()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(stops: List<LocalStop>)
+
+    /** Mirror the feed: stops it no longer lists are dropped. */
+    @Transaction
+    suspend fun replaceAll(stops: List<LocalStop>) {
+        deleteAll()
+        insert(stops)
+    }
+}
+
+@Dao
 interface ShapeDao {
     @Query("SELECT * FROM shapes WHERE shapeId = :shapeId ORDER BY sequence")
     suspend fun points(shapeId: String): List<LocalShape>

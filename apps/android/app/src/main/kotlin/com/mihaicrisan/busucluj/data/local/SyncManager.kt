@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.mihaicrisan.busucluj.data.convex.dto.PlainRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
+import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.sync.Mutex
@@ -15,6 +16,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class SyncManager(
     private val routeDao: RouteDao,
+    private val stopDao: StopDao,
     private val shapeDao: ShapeDao,
     private val scheduleDao: ScheduleDao,
     private val prefs: SharedPreferences,
@@ -64,6 +66,12 @@ class SyncManager(
     }
 
     suspend fun getAllRoutes(): List<LocalRoute> = routeDao.all()
+
+    // stops
+
+    suspend fun storeStops(stops: List<PlainStop>) = stopDao.replaceAll(stops.mapIndexed { index, stop -> stop.toLocal(index) })
+
+    suspend fun getAllStops(): List<PlainStop> = stopDao.all().map { it.toDto() }
 
     // shapes
 

@@ -97,7 +97,8 @@ the **business keys** used for joins — not the Convex `_id`.
   ~4.4 MB total — the heavy table; iOS caches each route’s shapes together in Caches.
 - **stops** — stations. `stopId` PK, `stopName`, `stopLat/Lon`, `stopDesc?`,
   `locationType?` (0–4), `stopCode?`. Index: `by_stop_id`.
-  ~913 rows.
+  ~913 rows. Both apps save the last good list (iOS a file in Caches, Android
+  Room) and refresh it once per launch.
 - **stopTimes** — stop ↔ trip ordering. `tripId`, `stopId`, `stopSequence`,
   `arrivalTime?` / `departureTime?` (`HH:MM:SS`), + GTFS extras. Indexes:
   `by_stop`, `by_trip_sequence`. ~4083 rows.

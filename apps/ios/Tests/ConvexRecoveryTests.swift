@@ -316,6 +316,92 @@ struct ConvexRecoveryTests {
         #expect(captures.contexts == ["stops.fetchAll"])
     }
 
+    // MARK: - Saved stops
+
+    /// A launch with `json` saved by an earlier one, against the same pending backend.
+    private func relaunch(savedStops json: String?, busesFirstLimit: Duration = .zero) throws -> (repository: TransitDataRepository, file: URL) {
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        try json.map { try Data($0.utf8).write(to: file) }
+        let container = try ModelContainer(for: BusuApp.storeSchema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+        let repository = TransitDataRepository(container: container, reader: reads, busesFirstLimit: busesFirstLimit, stopCache: StopCache(file: file)) { [captures] _, context in
+            captures.contexts.append(context)
+        }
+        return (repository, file)
+    }
+
+    @Test func savedStopsShowBeforeTheRefreshAndOutliveItsFailure() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let load = Task { await repository.loadAllStops() }
+        await until { !repository.allStops.isEmpty }
+        #expect(repository.stopsLoad.state == .loading)
+        await until { reads.count("actions:getAllStops") == 1 }
+
+        await reads.answer("actions:getAllStops", with: .failure(ClientError.ServerError(msg: "down")))
+        await load.value
+        #expect(repository.stopsLoad.state == .failed) // so a reconnect asks again
+        #expect(repository.stopsById[1]?.stopName == "Piața Unirii")
+        #expect(await StopCache(file: file).read().map(\.stopId) == [1])
+    }
+
+    @Test func theRefreshOfSavedStopsLetsTheBusesGoFirstButNotForever() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON, busesFirstLimit: .milliseconds(300))
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success(stopsJSON)
+        let load = Task { await repository.loadAllStops() }
+        await until { !repository.allStops.isEmpty }
+        #expect(reads.count("actions:getAllStops") == 0)
+        await load.value // no bus feed ever answers here
+        #expect(reads.count("actions:getAllStops") == 1)
+        #expect(repository.stopsLoad.state == .loaded)
+    }
+
+    @Test func anEmptyAnswerNeverReplacesTheSavedStops() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON)
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success("[]")
+        await repository.loadAllStops()
+        #expect(repository.allStops.map(\.stopId) == [1])
+        #expect(await StopCache(file: file).read().map(\.stopId) == [1])
+        #expect(repository.stopsLoad.state == .failed)
+    }
+
+    @Test func aRefreshDropsRemovedStopsAndTakesRenamedOnes() async throws {
+        let two = stopsJSON.dropLast() + #",{"_id":"s2","stopId":2,"stopName":"Gara","stopLat":46.78,"stopLon":23.58}]"#
+        let (repository, file) = try relaunch(savedStops: String(two))
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success(stopsJSON.replacingOccurrences(of: "Piața Unirii", with: "Unirii Est"))
+        await repository.loadAllStops()
+        #expect(repository.allStops.map(\.stopName) == ["Unirii Est"])
+        #expect(repository.stopsById[2] == nil)
+        #expect(await StopCache(file: file).read() == repository.allStops)
+    }
+
+    @Test func theSameStopsAgainRedrawAndRewriteNothing() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let load = Task { await repository.loadAllStops() }
+        await until { !repository.allStops.isEmpty }
+        let redraws = OSAllocatedUnfairLock(initialState: 0)
+        withObservationTracking { _ = repository.allStops } onChange: { redraws.withLock { $0 += 1 } }
+
+        await reads.answer("actions:getAllStops", with: .success(stopsJSON))
+        await load.value
+        #expect(repository.stopsLoad.state == .loaded)
+        #expect(redraws.withLock { $0 } == 0)
+        #expect(try Data(contentsOf: file) == Data(stopsJSON.utf8))
+    }
+
+    @Test(arguments: [nil, "", "[{\"stopId\":", "{}"])
+    func nothingSavedOrACorruptFileFallsBackToTheNetwork(saved: String?) async throws {
+        let (repository, file) = try relaunch(savedStops: saved)
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success(stopsJSON)
+        await repository.loadAllStops()
+        #expect(repository.allStops.map(\.stopId) == [1])
+        #expect(await StopCache(file: file).read() == repository.allStops)
+    }
+
     @Test func lateSuccessAfterCancellationWritesNothing() async {
         let lookup = Task { await repository.fetchStopRoutes(stopIds: [1]) }
         await until { reads.count("actions:getStopRoutes") == 1 }
