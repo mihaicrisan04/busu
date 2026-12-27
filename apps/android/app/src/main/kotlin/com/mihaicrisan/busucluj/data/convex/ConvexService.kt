@@ -1,6 +1,7 @@
 package com.mihaicrisan.busucluj.data.convex
 
 import com.mihaicrisan.busucluj.data.convex.dto.BusStopEta
+import com.mihaicrisan.busucluj.data.convex.dto.LiveFleet
 import com.mihaicrisan.busucluj.data.convex.dto.PlainRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
@@ -115,6 +116,8 @@ class ConvexService(
         connection.stream { it.subscribe<T>(name, args).decodeFailuresAsErrors() }
 
     fun liveVehicles(): Flow<Result<List<Vehicle>>> = live("queries:liveVehicles")
+
+    fun liveFleet(): Flow<Result<LiveFleet>> = live("queries:liveFleet")
 
     fun stopArrivals(stopId: Int): Flow<Result<List<StopArrival>>> =
         live("queries:stopArrivals", mapOf("stopId" to stopId.toDouble()))

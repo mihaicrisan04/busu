@@ -59,6 +59,27 @@ export const liveVehicle = v.object({
   bikeAccessible: v.optional(v.string()),
 });
 
+// The arrays of `routes` line up with each other, and so do those of
+// `vehicles`; `vehicles.routes` holds positions in the `routes` arrays.
+export const liveFleetResult = v.object({
+  routes: v.object({
+    ids: v.array(v.number()),
+    shortNames: v.array(v.string()),
+    colors: v.array(v.nullable(v.string())),
+    types: v.array(v.number()),
+  }),
+  newestFix: v.number(), // epoch ms
+  vehicles: v.object({
+    ids: v.array(v.id("vehicles")),
+    labels: v.array(v.nullable(v.string())),
+    latitudes: v.array(v.number()),
+    longitudes: v.array(v.number()),
+    secondsBeforeNewest: v.array(v.number()),
+    routes: v.array(v.number()),
+    tripIds: v.array(v.nullable(v.string())),
+  }),
+});
+
 const stopRoute = v.object({
   routeId: v.number(),
   routeShortName: v.string(),

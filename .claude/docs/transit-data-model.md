@@ -71,7 +71,8 @@ a **shape** is the trip's drawn path, **stops** are physical stations, and
 | `stopTimes.stopId` → `stops.stopId` | stopId | `stops.by_stop_id` | stop name + coordinates → timeline |
 
 The backend does these joins server-side so the client renders ready-made data —
-see `queries:liveVehicles` (enriched map subscription) and `queries:routeBundle`
+see `queries:liveVehicles` (enriched map subscription), `queries:liveFleet` (the
+same rows as one array per field, a quarter of the size) and `queries:routeBundle`
 (route + trips + active trip + shape + stops in one read). The apps ask it for
 `encodedShapes` (one `polyline` string per shape, `convex/polyline.ts`) and, when
 only drawing a line, `includeStops: false`. Without those it answers with the
