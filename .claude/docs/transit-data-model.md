@@ -133,8 +133,11 @@ the **business keys** used for joins — not the Convex `_id`.
   is a **GTFS number** (0/1/2). Don't compare either to `"1"`.
 - **Cluj id conventions** (this agency only — don't assume across operators):
   `tripId` is `"{routeId}_{directionId}"` (e.g. `82_0`, `82_1`), and `shapeId`
-  usually equals `tripId`. iOS caches the bundle’s actual shape IDs for 30 days
-  and requests points again if a later bundle names a missing shape.
+  usually equals `tripId`. A changed route keeps its shape id, so a phone can't tell
+  from the id: an opened line saves every direction's route and stops in one file
+  (`LineCache`) and replaces them together each time it opens. A station's faint
+  lines cache routes alone for 30 days and ask for points again if a later bundle
+  names a missing shape.
 - **`trip_id` is optional in Tranzy** — many vehicles have no `tripId`. Fall back
   to `directionId == 0` when resolving a route's "active" trip.
 - **Tranzy's payloads drift**: new fields appear (`agency_fare_url`) and IDs

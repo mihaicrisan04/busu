@@ -17,7 +17,7 @@ private final class PendingReads: ConvexReading {
     private(set) var lastArguments: [String: String] = [:]
     /// Answered on the spot instead of pending.
     var immediate: [String: Result<String, Error>] = [:]
-    private var pending: [(name: String, continuation: CheckedContinuation<String, Error>)] = []
+    private var pending: [(name: String, arguments: [String], continuation: CheckedContinuation<String, Error>)] = []
     /// Stands in for `ConvexService.readDeadline`.
     var deadline = Duration.seconds(5)
 
@@ -38,18 +38,26 @@ private final class PendingReads: ConvexReading {
         if let result = immediate[name] {
             return try result.get()
         }
-        return try await withCheckedThrowingContinuation { pending.append((name, $0)) }
+        return try await withCheckedThrowingContinuation { pending.append((name, arguments, $0)) }
     }
 
     func count(_ name: String) -> Int {
         calls.filter { $0 == name }.count
     }
 
-    /// Resolves the oldest pending attempt at `name`, waiting for one to start.
-    func answer(_ name: String, with result: Result<String, Error>) async {
-        await until { self.pending.contains { $0.name == name } }
-        let index = pending.firstIndex { $0.name == name }!
+    /// Resolves the oldest pending attempt at `name`, for `trip` or for none, waiting for one to start.
+    func answer(_ name: String, trip: String? = nil, with result: Result<String, Error>) async {
+        func matches(_ call: (name: String, arguments: [String], continuation: CheckedContinuation<String, Error>)) -> Bool {
+            call.name == name && call.arguments.first { $0.hasPrefix("tripId=") } == trip.map { "tripId=\"\($0)\"" }
+        }
+        await until { self.pending.contains(where: matches) }
+        let index = pending.firstIndex(where: matches)!
         pending.remove(at: index).continuation.resume(with: result)
+    }
+
+    /// How many times a line's route was asked for.
+    var lineLoads: Int {
+        arguments.filter { $0.contains("includeShapes=true") }.count
     }
 
     /// Resolves every attempt pending at `name`, so a duplicate call fails the
@@ -110,6 +118,17 @@ private func renamedShapeBundleJSON(points: Bool) -> String {
     let shape = #"{"tripId":"1_0","directionId":0,"shapeId":"1_0b","points":[\#(points ? pointJSON("1_0b") : "")]}"#
     let trip = tripJSON.replacingOccurrences(of: #""shapeId":"1_0""#, with: #""shapeId":"1_0b""#)
     return #"{"route":\#(routeJSON),"trips":[\#(trip)],"activeTrip":\#(trip),"shapes":[\#(shape)],"stops":[\#(stopJSON)]}"#
+}
+
+/// Both directions with their points, leading with `direction` and its one stop.
+private func lineJSON(latitude: Double, direction: Int, stopId: Int) -> String {
+    let shapes = [0, 1].map { direction in
+        let points = [pointJSON("1_\(direction)"), pointJSON("1_\(direction)").replacingOccurrences(of: #""shapePtSequence":1"#, with: #""shapePtSequence":2"#)]
+            .joined(separator: ",").replacingOccurrences(of: "46.77", with: "\(latitude)")
+        return #"{"tripId":"1_\#(direction)","directionId":\#(direction),"shapeId":"1_\#(direction)","points":[\#(points)]}"#
+    }.joined(separator: ",")
+    let stop = stopJSON.replacingOccurrences(of: #""stopId":1"#, with: #""stopId":\#(stopId)"#)
+    return #"{"route":\#(routeJSON),"trips":[\#(tripJSON),\#(returnTripJSON)],"activeTrip":\#(direction == 0 ? tripJSON : returnTripJSON),"shapes":[\#(shapes)],"stops":[\#(stop)]}"#
 }
 
 private func scheduleJSON(firstDeparture: String, on day: ServiceDay = .weekday) -> String {
@@ -635,7 +654,7 @@ struct ConvexRecoveryTests {
         map.openLine(route(1), from: .search)
         await reads.answer("actions:getRouteBundle", with: .success(twoWayBundleJSON))
         for _ in 0 ..< 3 {
-            await reads.answer("actions:getRouteBundle", with: dropped) // the other direction
+            await reads.answer("actions:getRouteBundle", trip: "1_1", with: dropped) // the other direction
         }
         await untilTheLoadEnds(map)
         #expect(reads.count("actions:getStopRouteIds") == 1)
@@ -645,12 +664,13 @@ struct ConvexRecoveryTests {
 
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
         map.retryFailedLoads()
-        await reads.answer("actions:getRouteBundle", with: .success(returnBundleJSON))
+        await reads.answer("actions:getRouteBundle", with: .success(twoWayBundleJSON))
+        await reads.answer("actions:getRouteBundle", trip: "1_1", with: .success(returnBundleJSON))
         await until { map.details.directionStops[1] != nil && !map.details.scheduleFailed }
         await until { reads.count("actions:getStopRouteIds") == 2 }
 
-        // the main bundle wasn't refetched, the loaded direction stayed on screen
-        #expect(reads.count("actions:getRouteBundle") == 5)
+        // both directions came again together, the loaded one stayed on screen
+        #expect(reads.lineLoads == 2)
         #expect(map.details.directionStops[0] != nil)
         #expect(map.details.bundle != nil)
     }
@@ -1013,32 +1033,6 @@ struct ConvexRecoveryTests {
         #expect(await repository.cachedShapes(routeId: 1).count == 2)
     }
 
-    @Test func mapRecoveryRefetchesShapePointsThatFailed() async throws {
-        let original = renamedShapeBundleJSON(points: true).replacingOccurrences(of: "1_0b", with: "1_0")
-        let bundle = try JSONDecoder().decode(RouteBundle.self, from: Data(original.utf8))
-        _ = repository.resolveAndCacheGeometry(for: bundle, cached: [:])
-        let map = MapViewModel(retryDelays: [])
-        map.bind(to: repository)
-        reads.immediate["actions:getRouteSchedule"] = .success("[]")
-        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
-
-        map.openLine(route(1), from: .search)
-        await reads.answer("actions:getRouteBundle", with: .success(renamedShapeBundleJSON(points: false)))
-        for _ in 0 ..< 3 {
-            await reads.answer("actions:getRouteBundle", with: dropped) // the points refetch
-        }
-        await untilTheLoadEnds(map)
-        #expect(map.details.shapesFailed)
-        #expect(map.details.shapes.allSatisfy { $0.coordinates.isEmpty })
-
-        map.retryFailedLoads()
-        await reads.answer("actions:getRouteBundle", with: .success(renamedShapeBundleJSON(points: true)))
-        await until { !map.details.shapesFailed }
-        #expect(map.details.shapes.first?.coordinates.count == 1)
-        #expect(map.details.shapes.first?.isActive == true)
-        #expect(map.details.bundle != nil)
-    }
-
     @Test func aLineWhoseBundleFailedAsksAgainByItself() async {
         let map = MapViewModel(retryDelays: [.milliseconds(10), .milliseconds(10)])
         map.bind(to: repository)
@@ -1061,9 +1055,9 @@ struct ConvexRecoveryTests {
         reads.immediate["actions:getRouteBundle"] = timedOut
 
         map.openLine(route(1), from: .search)
-        await until { reads.count("actions:getRouteBundle") == 3 }
+        await until { reads.lineLoads == 3 }
         try await Task.sleep(for: .milliseconds(100))
-        #expect(reads.count("actions:getRouteBundle") == 3)
+        #expect(reads.lineLoads == 3)
 
         reads.immediate["actions:getRouteBundle"] = .success(bundleJSON)
         reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
@@ -1108,7 +1102,7 @@ struct ConvexRecoveryTests {
 
         // the first line's retry was due by now, the second line's is not
         try await Task.sleep(for: .milliseconds(900))
-        #expect(reads.count("actions:getRouteBundle") == 2)
+        #expect(reads.lineLoads == 2)
     }
 
     @Test func aLineOpenedOnItsReturnDirectionDrawsThoseStopsOnceTheyLoad() async {
@@ -1126,7 +1120,7 @@ struct ConvexRecoveryTests {
         #expect(map.details.stops.isEmpty)
         #expect(map.activeDirectionTripIds == ["1_1"])
 
-        await reads.answer("actions:getRouteBundle", with: .success(returnBundleJSON))
+        await reads.answer("actions:getRouteBundle", trip: "1_1", with: .success(returnBundleJSON))
         await until { map.details.directionStops[1] != nil }
         #expect(map.details.stops.map(\.stopId) == [2])
 
@@ -1146,6 +1140,135 @@ struct ConvexRecoveryTests {
         await until { !map.details.isLoading }
         #expect(map.details.direction == 0)
         #expect(map.details.stops.map(\.stopId) == [1])
+    }
+
+    // MARK: - Lines opened before
+
+    /// Line 1 as opened earlier: route and stops of both directions saved.
+    private func saveLine(stopId: Int = 1) async {
+        reads.immediate["actions:getRouteSchedule"] = .success("[]")
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRoutes"] = .success("[]") // stop 2 has no lines
+        let line = await fetchLine(both: lineJSON(latitude: 46.77, direction: 0, stopId: stopId), lineJSON(latitude: 46.77, direction: 1, stopId: 2))
+        await repository.save(line!)
+    }
+
+    private func fetchLine(both main: String, _ other: String) async -> FullLine? {
+        let line = Task { await repository.fetchLine(routeId: 1, tripId: nil) { _ in } }
+        await reads.answer("actions:getRouteBundle", with: .success(main))
+        await reads.answer("actions:getRouteBundle", trip: "1_1", with: .success(other))
+        return await line.value
+    }
+
+    private func openLineAgain(_ open: (MapViewModel) -> Void) async -> MapViewModel {
+        let map = MapViewModel(retryDelays: [])
+        map.bind(to: repository)
+        open(map)
+        await until { reads.lineLoads == 2 }
+        return map
+    }
+
+    @Test func aLineOpenedBeforeShowsWithoutTheNetworkAndStaysWhenItFails() async {
+        await saveLine()
+        let map = await openLineAgain { $0.openLine(route(1), from: .search) }
+        #expect(map.shownShapes.map { $0.coordinates.first?.latitude } == [46.77, 46.77])
+        #expect(map.shownStops.map(\.stopId) == [1])
+        map.selectDirection(1)
+        #expect(map.shownStops.map(\.stopId) == [2])
+
+        await reads.answer("actions:getRouteBundle", with: timedOut)
+        await untilTheLoadEnds(map)
+        #expect(map.details.lineFailed)
+        #expect(map.shownShapes.count == 2)
+        #expect(map.shownStops.map(\.stopId) == [2])
+
+        // back online it corrects itself, on the direction the rider picked
+        map.retryFailedLoads()
+        await reads.answer("actions:getRouteBundle", with: .success(lineJSON(latitude: 46.7, direction: 0, stopId: 8)))
+        await reads.answer("actions:getRouteBundle", trip: "1_1", with: .success(lineJSON(latitude: 46.7, direction: 1, stopId: 9)))
+        await until { !map.details.lineFailed }
+        #expect(map.shownStops.map(\.stopId) == [9])
+        #expect(map.shownShapes.first(where: \.isActive)?.directionId == 1)
+    }
+
+    @Test func aChangedLineReplacesTheSavedOneAllAtOnce() async throws {
+        await saveLine()
+        let map = await openLineAgain { $0.openLine(route(1), from: .search) }
+        await reads.answer("actions:getRouteBundle", with: .success(lineJSON(latitude: 46.7, direction: 0, stopId: 8)))
+        try await Task.sleep(for: .milliseconds(50))
+        // one direction in: still the old route with the old stops
+        #expect(map.shownShapes.first?.coordinates.first?.latitude == 46.77)
+        #expect(map.shownStops.map(\.stopId) == [1])
+
+        await reads.answer("actions:getRouteBundle", trip: "1_1", with: .success(lineJSON(latitude: 46.7, direction: 1, stopId: 9)))
+        await until { map.shownStops.map(\.stopId) == [8] }
+        #expect(map.shownShapes.map { $0.coordinates.first?.latitude } == [46.7, 46.7])
+        #expect(map.details.directionStops[1]?.map(\.stopId) == [9])
+
+        // the next opening starts from the new line, and so does a station's route
+        await until { !map.details.isLoading }
+        #expect(await repository.savedLine(routeId: 1)?.directionStops[0]?.map(\.stopId) == [8])
+        #expect(await repository.cachedShapes(routeId: 1)["1_0"]?.first?.latitude == 46.7)
+    }
+
+    @Test func aTappedBusShowsItsOwnDirectionOfTheSavedLine() async throws {
+        await saveLine()
+        let map = await openLineAgain { $0.selectVehicle(bus(tripId: "1_1")) }
+        #expect(map.shownStops.map(\.stopId) == [2])
+        #expect(map.details.directionStops.keys.sorted() == [1])
+        #expect(map.shownShapes.first(where: \.isActive)?.directionId == 1)
+    }
+
+    @Test func aBusOnATripTheSavedLineLacksWaitsForTheCurrentLine() async throws {
+        await saveLine()
+        let map = await openLineAgain { $0.selectVehicle(bus(tripId: "1_5")) }
+        #expect(map.details.bundle == nil)
+        #expect(map.shownStops.isEmpty)
+    }
+
+    @Test func answersFromBeforeAndAfterAChangeAreNeverPutTogether() async {
+        let line = Task { await repository.fetchLine(routeId: 1, tripId: nil) { _ in } }
+        let renamed = lineJSON(latitude: 46.7, direction: 0, stopId: 8)
+        await reads.answer("actions:getRouteBundle", with: .success(renamed))
+        let before = lineJSON(latitude: 46.77, direction: 1, stopId: 2).replacingOccurrences(of: "Bucium", with: "Old end")
+        await reads.answer("actions:getRouteBundle", trip: "1_1", with: .success(before))
+        #expect(await line.value == nil) // stays failed, so it's asked for again
+    }
+
+    @Test func aLineMissingItsRouteOrStopsIsNotSaved() async {
+        let noRoute = await fetchLine(both: twoWayBundleJSON, returnBundleJSON)
+        await repository.save(noRoute!)
+        #expect(await repository.savedLine(routeId: 1) == nil)
+    }
+
+    @Test func aLinePickedAgainDuringItsRefreshIsFramedAgain() async throws {
+        await saveLine()
+        let map = await openLineAgain { $0.openLine(route(1), from: .search) }
+        #expect(map.shownStops.map(\.stopId) == [1])
+        let first = map.cameraMove?.id
+        map.openLine(route(1), from: .search)
+        await reads.answer("actions:getRouteBundle", with: .success(lineJSON(latitude: 46.77, direction: 0, stopId: 1)))
+        await reads.answer("actions:getRouteBundle", trip: "1_1", with: .success(lineJSON(latitude: 46.77, direction: 1, stopId: 2)))
+        await until { !map.details.isLoading }
+        #expect(first != nil)
+        #expect(map.cameraMove?.id != first)
+    }
+
+    @Test func anAnswerWithoutTripsKeepsTheSavedLine() async throws {
+        await saveLine()
+        let map = await openLineAgain { $0.openLine(route(1), from: .search) }
+        let empty = #"{"route":\#(routeJSON),"trips":[],"shapes":[],"stops":[]}"#
+        await reads.answer("actions:getRouteBundle", with: .success(empty))
+        await until { !map.details.isLoading }
+        #expect(map.shownStops.map(\.stopId) == [1])
+        #expect(map.details.lineFailed)
+    }
+
+    private func bus(tripId: String) -> Vehicle {
+        Vehicle(
+            _id: "v1", label: nil, latitude: 46.77, longitude: 23.59, timestamp: nil,
+            routeId: 1, tripId: tripId, routeShortName: "1", routeColor: nil, routeType: 3
+        )
     }
 }
 

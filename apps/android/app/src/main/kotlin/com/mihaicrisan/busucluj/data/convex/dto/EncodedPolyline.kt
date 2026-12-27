@@ -2,6 +2,7 @@ package com.mihaicrisan.busucluj.data.convex.dto
 
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -19,7 +20,7 @@ object PolylineSerializer : KSerializer<List<Coordinate>> {
     override val descriptor = PrimitiveSerialDescriptor("EncodedPolyline", PrimitiveKind.STRING)
     override fun deserialize(decoder: Decoder) =
         decodePolyline(decoder.decodeString()) ?: throw SerializationException("not a whole polyline")
-    override fun serialize(encoder: Encoder, value: List<Coordinate>) = error("the app only reads polylines")
+    override fun serialize(encoder: Encoder, value: List<Coordinate>) = encoder.encodeString(encodePolyline(value))
 }
 
 /**
@@ -50,4 +51,26 @@ fun decodePolyline(text: String): List<Coordinate>? {
         coordinates += coordinate
     }
     return coordinates
+}
+
+/** The text [decodePolyline] reads back as [coordinates], for saving a line. */
+fun encodePolyline(coordinates: List<Coordinate>): String = buildString {
+    fun appendDelta(delta: Int) {
+        var bits = if (delta < 0) (delta shl 1).inv() else delta shl 1
+        while (bits >= 0x20) {
+            append(Char((0x20 or (bits and 0x1f)) + 63))
+            bits = bits shr 5
+        }
+        append(Char(bits + 63))
+    }
+    var latitude = 0
+    var longitude = 0
+    for (coordinate in coordinates) {
+        val nextLatitude = (coordinate.latitude * PRECISION).roundToInt()
+        val nextLongitude = (coordinate.longitude * PRECISION).roundToInt()
+        appendDelta(nextLatitude - latitude)
+        appendDelta(nextLongitude - longitude)
+        latitude = nextLatitude
+        longitude = nextLongitude
+    }
 }

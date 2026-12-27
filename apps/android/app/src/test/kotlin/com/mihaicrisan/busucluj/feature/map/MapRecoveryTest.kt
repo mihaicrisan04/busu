@@ -7,12 +7,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mihaicrisan.busucluj.data.FakeBackend
 import com.mihaicrisan.busucluj.data.bundleJson
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
-import com.mihaicrisan.busucluj.data.local.ShapeCacheMetadata
 import com.mihaicrisan.busucluj.data.localRoute
 import com.mihaicrisan.busucluj.data.localSchedule
 import com.mihaicrisan.busucluj.data.scheduleJson
 import com.mihaicrisan.busucluj.data.stopRoutesJson
-import com.mihaicrisan.busucluj.data.tripShapeJson
 import com.mihaicrisan.busucluj.telemetry.AnalyticsEvent.LineViewOrigin
 import dev.convex.android.ClientException
 import kotlinx.coroutines.CompletableDeferred
@@ -66,7 +64,7 @@ class MapRecoveryTest {
             when (val trip = args["tripId"]) {
                 null -> if (outage.bundle) throw down else bundleJson(routeId, activeDirection = 0, stopIds = listOf(10, 11))
                 else -> {
-                    val direction = trip.trim('"').removePrefix("trip-").toInt()
+                    val direction = trip.trim('"').last().digitToInt()
                     if (direction == 1 && outage.otherDirection) throw down
                     bundleJson(routeId, activeDirection = direction, stopIds = listOf(20 + direction))
                 }
@@ -111,7 +109,7 @@ class MapRecoveryTest {
     }
 
     @Test
-    fun `a failed other direction retries alone, keeping what loaded`() = runTest {
+    fun `a failed other direction comes with the whole line on recovery, keeping what loaded`() = runTest {
         val outage = Outage().apply { otherDirection = true }
         val (backend, vm) = mapOver(outage)
         vm.openLine(localRoute(1), LineViewOrigin.Search)
@@ -122,7 +120,7 @@ class MapRecoveryTest {
         backend.repository.recover()
         runCurrent()
         assertEquals(setOf(0, 1), vm.state.value.details.directionStops.keys)
-        assertEquals(1, backend.initialBundleCalls())
+        assertEquals(2, backend.initialBundleCalls())
         assertTrue("connections cover the new direction", 21 in vm.state.value.details.stopRoutes)
     }
 
@@ -155,36 +153,6 @@ class MapRecoveryTest {
         backend.repository.recover()
         runCurrent()
         assertEquals(listOf("05:30", "06:10"), vm.state.value.details.schedule.single().inDepartures)
-    }
-
-    @Test
-    fun `a failed shape refetch draws the polylines on recovery, keeping what loaded`() = runTest {
-        val (backend, vm) = mapOver(Outage())
-        // the guessed shape ids are cached and fresh, but the line now runs on shapes the cache lacks
-        listOf("1_0", "1_1").forEach { backend.shapeDao.metadata[it] = ShapeCacheMetadata(it, backend.now, pointCount = 3) }
-        var shapesDown = true
-        backend.ffi.action(bundles) { args ->
-            val withPoints = args.getValue("includeShapes") == "true"
-            if (withPoints && shapesDown) throw down
-            val shapes = (0..1).map { tripShapeJson(1, it, shapeId = "1_${it}b", points = if (withPoints) 3 else 0) }
-            bundleJson(1, activeDirection = 0, stopIds = listOf(10, 11), shapes = shapes)
-        }
-        vm.openLine(localRoute(1), LineViewOrigin.Search)
-        runCurrent()
-        vm.selectDirection(1)
-        assertEquals(listOf(10, 11), vm.state.value.details.stops.map { it.stopId })
-        assertEquals(listOf(0, 0), vm.state.value.details.shapes.map { it.coordinates.size })
-
-        shapesDown = false
-        val calls = backend.ffi.callArgs.size
-        backend.repository.recover()
-        runCurrent()
-        val shapes = vm.state.value.details.shapes
-        assertEquals(listOf(3, 3), shapes.map { it.coordinates.size })
-        assertEquals("the direction on show stays", 1, shapes.single { it.isActive }.directionId)
-        assertEquals(listOf(10, 11), vm.state.value.details.stops.map { it.stopId })
-        val bundleCalls = backend.ffi.callArgs.drop(calls).filter { it.first == bundles }
-        assertEquals(listOf("true"), bundleCalls.map { it.second.getValue("includeShapes") })
     }
 
     @Test
