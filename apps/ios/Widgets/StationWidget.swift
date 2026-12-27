@@ -35,6 +35,9 @@ struct StationEntry: TimelineEntry {
 /// live minutes age into estimated clock times and then into the timetable
 /// without waiting on WidgetKit's reload budget. Locked, it fetches nothing.
 struct StationProvider: AppIntentTimelineProvider {
+    /// Right after an update iOS can hand over a picked station as nil, so
+    /// without one the widget looks again instead of staying empty.
+    private static let stationRetry: TimeInterval = 15 * 60
     /// A purchase reloads every timeline, so a locked one hardly needs to.
     private static let lockedReload: TimeInterval = 6 * 60 * 60
     /// The backend fetches live vehicles only while some client is active: one
@@ -75,7 +78,10 @@ struct StationProvider: AppIntentTimelineProvider {
 
     func timeline(for configuration: StationWidgetIntent, in _: Context) async -> Timeline<StationEntry> {
         guard let station = configuration.station else {
-            return Timeline(entries: [StationEntry(date: Date(), station: nil, rows: [], updatedAt: nil)], policy: .never)
+            return Timeline(
+                entries: [StationEntry(date: Date(), station: nil, rows: [], updatedAt: nil)],
+                policy: .after(Date().addingTimeInterval(Self.stationRetry))
+            )
         }
         let gate = await PlusGate.current()
         guard !gate.isLocked(at: Date()) else {
