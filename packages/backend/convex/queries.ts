@@ -15,6 +15,7 @@ import {
   stopDayLine,
   stopDoc,
   stopPass,
+  stopRouteIdsRow,
   stopRoutesRow,
 } from "./validators/responses";
 import { isLive } from "./vehicles";
@@ -147,6 +148,35 @@ export const stopRoutes = query({
           }
         }
         return { stopId, routes: [...seen.values()] };
+      }),
+    );
+  },
+});
+
+// stopRoutes with only the lines' ids, in the same order, for clients that
+// already hold the lines: 917 stops take 28 KB on the wire instead of 243.
+export const stopRouteIds = query({
+  args: { stopIds: v.array(v.number()) },
+  returns: v.array(stopRouteIdsRow),
+  handler: async (ctx, { stopIds }) => {
+    const [trips, routes] = await Promise.all([
+      ctx.db.query("trips").collect(),
+      ctx.db.query("routes").collect(),
+    ]);
+    const known = new Set(routes.map((r) => r.routeId));
+    const routeByTrip = new Map(trips.map((t) => [t.tripId, t.routeId]));
+
+    return await Promise.all(
+      stopIds.map(async (stopId) => {
+        const times = await ctx.db
+          .query("stopTimes")
+          .withIndex("by_stop", (q) => q.eq("stopId", stopId))
+          .collect();
+        const routeIds = times.flatMap((st) => {
+          const routeId = routeByTrip.get(st.tripId);
+          return routeId !== undefined && known.has(routeId) ? [routeId] : [];
+        });
+        return [stopId, ...new Set(routeIds)];
       }),
     );
   },

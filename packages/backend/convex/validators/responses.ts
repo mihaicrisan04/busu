@@ -71,6 +71,10 @@ export const stopRoutesRow = v.object({
 });
 export type StopRoutes = Infer<typeof stopRoutesRow>;
 
+// [stopId, ...routeIds]: field names on every stop would double the answer
+export const stopRouteIdsRow = v.array(v.number());
+export type StopRouteIds = Infer<typeof stopRouteIdsRow>;
+
 export const stopArrival = v.object({
   vehicleId: v.id("vehicles"),
   label: v.optional(v.string()),

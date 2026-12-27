@@ -474,32 +474,73 @@ final class TransitDataRepository {
 
     // MARK: - Stop → Routes (Connecting Lines)
 
-    /// Lines serving each stop, route-agnostic and static — cached in memory and
-    /// reused across line details (stops are shared between routes). Only the
-    /// uncached ids hit the network; the result is the requested subset, or nil
-    /// when that lookup failed or the caller was cancelled.
-    @ObservationIgnored private var stopRoutesCache: [Int: [ConnectingRoute]] = [:]
+    /// The ids of the lines serving each stop, route-agnostic and static: cached
+    /// in memory and reused across line details (stops are shared between routes).
+    /// The lines themselves come from `routeMap`, so 917 stops take 28 KB on the wire, not 243.
+    @ObservationIgnored private var stopRouteIds: [Int: [Int]] = [:]
+    /// The backend's full answer, for stops this phone can't put together itself.
+    @ObservationIgnored private var fullStopRoutes: [Int: [ConnectingRoute]] = [:]
 
+    /// The lines serving each requested stop, empty when none does. Only what
+    /// isn't cached hits the network; nil when that failed or the caller was
+    /// cancelled.
     func fetchStopRoutes(stopIds: [Int]) async -> [Int: [ConnectingRoute]]? {
-        let missing = stopIds.filter { stopRoutesCache[$0] == nil }
-        if !missing.isEmpty {
-            do {
+        do {
+            let missing = stopIds.filter { stopRouteIds[$0] == nil && fullStopRoutes[$0] == nil }
+            // ids alone are no use to a phone with no lines
+            if !missing.isEmpty, !routeMap.isEmpty {
+                let rows = try await readStopRouteIds(missing)
+                guard !Task.isCancelled else { return nil }
+                for row in rows {
+                    guard let stopId = row.first else { continue }
+                    stopRouteIds[stopId] = Array(row.dropFirst())
+                }
+            }
+            // a line the phone doesn't know may be in a load on its way
+            if stopIds.contains(where: { stopRouteIds[$0] != nil && stopRoutes(at: $0) == nil }) {
+                await routesLoad.settle()
+                guard !Task.isCancelled else { return nil }
+            }
+            let unresolved = stopIds.filter { stopRoutes(at: $0) == nil }
+            if !unresolved.isEmpty {
                 let rows: [PlainStopRoutes] = try await reader.read(
                     "actions:getStopRoutes",
-                    with: ["stopIds": missing.map(Double.init)]
+                    with: ["stopIds": unresolved.map(Double.init)]
                 )
                 guard !Task.isCancelled else { return nil }
                 for row in rows {
-                    stopRoutesCache[row.stopId] = row.routes
+                    fullStopRoutes[row.stopId] = row.routes
                 }
-            } catch {
-                report(error, "stops.routes")
-                return nil
             }
+        } catch {
+            report(error, "stops.routes")
+            return nil
         }
         return Dictionary(uniqueKeysWithValues: stopIds.compactMap { id in
-            stopRoutesCache[id].map { (id, $0) }
+            stopRoutes(at: id).map { (id, $0) }
         })
+    }
+
+    /// Each row is a stop id, then the ids of the lines serving it; none from a
+    /// backend that doesn't have the function yet.
+    private func readStopRouteIds(_ stopIds: [Int]) async throws -> [[Int]] {
+        do {
+            return try await reader.read("actions:getStopRouteIds", with: ["stopIds": stopIds.map(Double.init)])
+        } catch let error where ConvexService.isUnknownFunction(error) {
+            return []
+        }
+    }
+
+    private func stopRoutes(at stopId: Int) -> [ConnectingRoute]? {
+        knownRoutes(at: stopId) ?? fullStopRoutes[stopId]
+    }
+
+    /// nil unless this phone knows every line at the stop.
+    private func knownRoutes(at stopId: Int) -> [ConnectingRoute]? {
+        guard let ids = stopRouteIds[stopId] else { return nil }
+        let routes = ids.compactMap { routeMap[$0] }
+        guard routes.count == ids.count else { return nil }
+        return routes.map { ConnectingRoute(routeId: $0.routeId, routeShortName: $0.shortName, routeType: $0.routeType) }
     }
 
     // MARK: - Shape Cache

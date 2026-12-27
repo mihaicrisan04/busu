@@ -25,6 +25,8 @@ const BUDGETS: Record<Read, { docs: number; kb: number }> = {
   routeSchedule: { docs: 3, kb: 6 },
   daySchedules: { docs: 105, kb: 155 },
   stopRoutes: { docs: 600, kb: 6 },
+  // every stop at once, as Search asks: all of stopTimes, once per static sync
+  stopRouteIds: { docs: 4700, kb: 20 },
   stopArrivals: { docs: 3000, kb: 8 },
   busStopEtas: { docs: 980, kb: 2 },
   stopTimetable: { docs: 1950, kb: 5 },
@@ -236,7 +238,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-test("public queries stay inside their read and size budgets", async () => {
+test("public queries stay inside their read and size budgets", {
+  timeout: 30_000, // stopRouteIds alone opens a range per stop
+}, async () => {
   const t = newTest();
   await seed(t);
   const bus = await t.run(
@@ -254,6 +258,10 @@ test("public queries stay inside their read and size budgets", async () => {
     stopRoutes: (ctx) =>
       ctx.runQuery(api.queries.stopRoutes, {
         stopIds: range(STOPS_PER_TRIP).map((call) => stopOf(0, call)),
+      }),
+    stopRouteIds: (ctx) =>
+      ctx.runQuery(api.queries.stopRouteIds, {
+        stopIds: range(STOPS).map((i) => i + 1),
       }),
     stopArrivals: (ctx) =>
       ctx.runQuery(api.queries.stopArrivals, { stopId: HUB }),

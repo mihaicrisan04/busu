@@ -188,6 +188,15 @@ class ConvexService(
     suspend fun getStopRoutes(stopIds: List<Int>): List<PlainStopRoutes> =
         read("actions:getStopRoutes", mapOf("stopIds" to stopIds.map(Int::toDouble)))
 
+    /** Each row is a stop id, then the ids of the lines serving it; null from a backend that doesn't have the function yet. */
+    suspend fun getStopRouteIds(stopIds: List<Int>): List<List<Int>>? = try {
+        read<List<List<Double>>>("actions:getStopRouteIds", mapOf("stopIds" to stopIds.map(Int::toDouble)))
+            .map { row -> row.map(Double::toInt) }
+    } catch (e: ServerError) {
+        if (!e.isUnknownFunction) throw e
+        null
+    }
+
     // mutations
 
     /**

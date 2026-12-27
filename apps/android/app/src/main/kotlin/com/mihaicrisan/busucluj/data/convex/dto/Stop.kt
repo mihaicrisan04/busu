@@ -33,9 +33,8 @@ data class PlainStop(
 }
 
 /**
- * The lines that serve a stop (any direction) — from `actions:getStopRoutes`.
- * Route-agnostic and static, so the repository caches it per stop and reuses it
- * across every line detail.
+ * The lines that serve a stop (any direction), from `actions:getStopRoutes`:
+ * asked only for stops the phone can't put together from line ids.
  */
 @Serializable
 data class PlainStopRoutes(

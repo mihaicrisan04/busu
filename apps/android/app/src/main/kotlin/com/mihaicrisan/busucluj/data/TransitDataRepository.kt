@@ -61,8 +61,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Reconnects shorter than this (foregrounding, a cell handover) never read as offline. */
@@ -478,23 +476,41 @@ class TransitDataRepository(
 
     // stop → routes
 
-    /** Lines serving each stop, route-agnostic and static — cached in memory and
-     *  reused across line details (stops are shared between routes). Only the
-     *  uncached ids hit the network; the result is the requested subset, or null
-     *  when that lookup failed. */
-    private val stopRoutesCache = mutableMapOf<Int, List<ConnectingRoute>>()
-    private val stopRoutesMutex = Mutex()
+    /** The ids of the lines serving each stop, route-agnostic and static: cached in memory and
+     *  reused across line details (stops are shared between routes). The lines themselves come
+     *  from [routesById], so 917 stops take 28 KB on the wire, not 243. */
+    private val stopRouteIds: MutableMap<Int, List<Int>> = ConcurrentHashMap()
 
-    suspend fun fetchStopRoutes(stopIds: List<Int>): Map<Int, List<ConnectingRoute>>? =
-        stopRoutesMutex.withLock {
-            val missing = stopIds.filter { it !in stopRoutesCache }
-            if (missing.isNotEmpty()) {
-                attempt("stops.routes") {
-                    convex.getStopRoutes(missing).forEach { stopRoutesCache[it.stopId] = it.routes }
-                } ?: return@withLock null
-            }
-            stopIds.mapNotNull { id -> stopRoutesCache[id]?.let { id to it } }.toMap()
+    /** The backend's full answer, for stops this phone can't put together itself. */
+    private val fullStopRoutes: MutableMap<Int, List<ConnectingRoute>> = ConcurrentHashMap()
+
+    /** The lines serving each requested stop, empty when none does. Only what isn't cached hits
+     *  the network; null when that failed. */
+    suspend fun fetchStopRoutes(stopIds: List<Int>): Map<Int, List<ConnectingRoute>>? = attempt("stops.routes") {
+        val missing = stopIds.filter { it !in stopRouteIds && it !in fullStopRoutes }
+        // ids alone are no use to a phone with no lines
+        if (missing.isNotEmpty() && routesById.isNotEmpty()) {
+            convex.getStopRouteIds(missing)?.forEach { row -> stopRouteIds[row.first()] = row.drop(1) }
         }
+        // a line the phone doesn't know may be in a load on its way
+        if (stopIds.any { it in stopRouteIds && stopRoutes(it) == null }) routesLoad.settle()
+        val unresolved = stopIds.filter { stopRoutes(it) == null }
+        if (unresolved.isNotEmpty()) {
+            convex.getStopRoutes(unresolved).forEach { fullStopRoutes[it.stopId] = it.routes }
+        }
+        stopIds.mapNotNull { id -> stopRoutes(id)?.let { id to it } }.toMap()
+    }
+
+    private fun stopRoutes(stopId: Int): List<ConnectingRoute>? = knownRoutes(stopId) ?: fullStopRoutes[stopId]
+
+    /** null unless this phone knows every line at the stop. */
+    private fun knownRoutes(stopId: Int): List<ConnectingRoute>? {
+        val ids = stopRouteIds[stopId] ?: return null
+        return ids.map { id ->
+            val route = routesById[id] ?: return null
+            ConnectingRoute(route.routeId, route.shortName, route.routeType)
+        }
+    }
 
     // shapes
 

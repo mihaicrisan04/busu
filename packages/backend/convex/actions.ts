@@ -10,10 +10,12 @@ import {
   routeBundleResult,
   routeDoc,
   type StopPass,
+  type StopRouteIds,
   type StopRoutes,
   scheduleDoc,
   stopDoc,
   stopPass,
+  stopRouteIdsRow,
   stopRoutesRow,
 } from "./validators/responses";
 
@@ -102,6 +104,18 @@ export const getStopRoutes = action({
   returns: v.array(stopRoutesRow),
   handler: async (ctx, args): Promise<StopRoutes[]> => {
     return await ctx.runQuery(api.queries.stopRoutes, args);
+  },
+});
+
+// Stop ids sorted: phones send the same stops in any order, and the query's
+// answer is only reused for the exact same arguments.
+export const getStopRouteIds = action({
+  args: { stopIds: v.array(v.number()) },
+  returns: v.array(stopRouteIdsRow),
+  handler: async (ctx, { stopIds }): Promise<StopRouteIds[]> => {
+    return await ctx.runQuery(api.queries.stopRouteIds, {
+      stopIds: [...new Set(stopIds)].sort((a, b) => a - b),
+    });
   },
 });
 
