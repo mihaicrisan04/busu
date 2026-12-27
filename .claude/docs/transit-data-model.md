@@ -72,7 +72,10 @@ a **shape** is the trip's drawn path, **stops** are physical stations, and
 
 The backend does these joins server-side so the client renders ready-made data —
 see `queries:liveVehicles` (enriched map subscription) and `queries:routeBundle`
-(route + trips + active trip + shape + stops in one read).
+(route + trips + active trip + shape + stops in one read). The apps ask it for
+`encodedShapes` (one `polyline` string per shape, `convex/polyline.ts`) and, when
+only drawing a line, `includeStops: false`. Without those it answers with the
+full rows apps up to 1.4.0 decode.
 
 ## Tables
 
@@ -94,7 +97,8 @@ the **business keys** used for joins — not the Convex `_id`.
   ~4.4 MB total — the heavy table; iOS caches each route’s shapes together in Caches.
 - **stops** — stations. `stopId` PK, `stopName`, `stopLat/Lon`, `stopDesc?`,
   `locationType?` (0–4), `stopCode?`. Index: `by_stop_id`.
-  ~913 rows.
+  ~913 rows. Both apps save the last good list (iOS a file in Caches, Android
+  Room) and refresh it once per launch.
 - **stopTimes** — stop ↔ trip ordering. `tripId`, `stopId`, `stopSequence`,
   `arrivalTime?` / `departureTime?` (`HH:MM:SS`), + GTFS extras. Indexes:
   `by_stop`, `by_trip_sequence`. ~4083 rows.
@@ -194,7 +198,9 @@ CSVs by `ctp/schedules:fetchSchedules` (cron `sync-schedules`, hourly at :52,
   GitHub to rebuild the landing (`ctp/landingRebuild.ts`, prod only).
 - A service day runs from 03:00 to 03:00 city time (`timetable.ts`).
 - Readers: `queries:routeSchedule` (one line), `queries:daySchedules` (every
-  line for one service day, the Schedules tab), `queries:stopTimetable` /
+  line for one service day, the Schedules tab), `actions:getChangedSchedules`
+  (what differs from a phone's saved copy, matched on `syncedAt`, so every
+  content change must move it), `queries:stopTimetable` /
   `stopDayTimetable` (scheduled passes at a stop: terminal departures plus
   estimated travel time, `network.ts`).
 

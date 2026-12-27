@@ -154,6 +154,12 @@ final class ConvexService: ConvexReading {
         }
     }
 
+    /// The backend turned the call down because it doesn't know one of its arguments.
+    static func isRejectedArgument(_ error: Error) -> Bool {
+        guard case let ClientError.ServerError(msg) = error else { return false }
+        return msg.contains("ArgumentValidationError")
+    }
+
     /// The backend is older than this function.
     static func isUnknownFunction(_ error: Error) -> Bool {
         guard case let ClientError.ServerError(msg) = error else { return false }

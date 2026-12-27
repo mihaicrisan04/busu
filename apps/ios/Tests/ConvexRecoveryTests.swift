@@ -11,22 +11,30 @@ import Testing
 @MainActor
 private final class PendingReads: ConvexReading {
     private(set) var calls: [String] = []
+    /// "name=value", call by call.
+    private(set) var arguments: [[String]] = []
+    /// The arguments of the latest call, encoded as they go over the wire.
+    private(set) var lastArguments: [String: String] = [:]
     /// Answered on the spot instead of pending.
     var immediate: [String: Result<String, Error>] = [:]
     private var pending: [(name: String, continuation: CheckedContinuation<String, Error>)] = []
     /// Stands in for `ConvexService.readDeadline`.
     var deadline = Duration.seconds(5)
 
-    nonisolated func read<T: Decodable>(_ name: String, with _: [String: ConvexEncodable?]) async throws -> T {
+    nonisolated func read<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]) async throws -> T {
+        let encoded = args.compactMapValues { try? $0?.convexEncode() }
+        await MainActor.run { lastArguments = encoded }
         let deadline = await deadline
+        let arguments = args.keys.sorted().map { "\($0)=\((try? args[$0]??.convexEncode()) ?? "null")" }
         return try await ConvexService.retryingDroppedChannel(delays: [.zero, .zero]) {
-            let json = try await ConvexService.withDeadline(deadline) { try await self.attempt(name) }
+            let json = try await ConvexService.withDeadline(deadline) { try await self.attempt(name, arguments) }
             return try JSONDecoder().decode(T.self, from: Data(json.utf8))
         }
     }
 
-    private func attempt(_ name: String) async throws -> String {
+    private func attempt(_ name: String, _ arguments: [String]) async throws -> String {
         calls.append(name)
+        self.arguments.append(arguments)
         if let result = immediate[name] {
             return try result.get()
         }
@@ -100,6 +108,10 @@ private func renamedShapeBundleJSON(points: Bool) -> String {
 
 private func scheduleJSON(firstDeparture: String) -> String {
     #"{"_id":"sc1","routeShortName":"1","serviceDay":"lv","routeLongName":"A - B","serviceName":"Luni-Vineri","serviceStart":"02.11.2026","inStopName":"A","outStopName":"B","inDepartures":["\#(firstDeparture)"],"outDepartures":["07:45"]}"#
+}
+
+private func servedJSON(_ line: String, _ day: String, _ departure: String, syncedAt: Int, terminal: String = "A") -> String {
+    #"{"_id":"\#(line)\#(day)","routeShortName":"\#(line)","serviceDay":"\#(day)","routeLongName":"A - B","serviceName":"","serviceStart":"02.11.2026","inStopName":"\#(terminal)","outStopName":"B","inDepartures":["\#(departure)"],"outDepartures":[],"syncedAt":\#(syncedAt).0}"#
 }
 
 private func connectionsJSON(routeId: Int) -> String {
@@ -313,6 +325,92 @@ struct ConvexRecoveryTests {
         #expect(captures.contexts == ["stops.fetchAll"])
     }
 
+    // MARK: - Saved stops
+
+    /// A launch with `json` saved by an earlier one, against the same pending backend.
+    private func relaunch(savedStops json: String?, busesFirstLimit: Duration = .zero) throws -> (repository: TransitDataRepository, file: URL) {
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        try json.map { try Data($0.utf8).write(to: file) }
+        let container = try ModelContainer(for: BusuApp.storeSchema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+        let repository = TransitDataRepository(container: container, reader: reads, busesFirstLimit: busesFirstLimit, stopCache: StopCache(file: file)) { [captures] _, context in
+            captures.contexts.append(context)
+        }
+        return (repository, file)
+    }
+
+    @Test func savedStopsShowBeforeTheRefreshAndOutliveItsFailure() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let load = Task { await repository.loadAllStops() }
+        await until { !repository.allStops.isEmpty }
+        #expect(repository.stopsLoad.state == .loading)
+        await until { reads.count("actions:getAllStops") == 1 }
+
+        await reads.answer("actions:getAllStops", with: .failure(ClientError.ServerError(msg: "down")))
+        await load.value
+        #expect(repository.stopsLoad.state == .failed) // so a reconnect asks again
+        #expect(repository.stopsById[1]?.stopName == "Piața Unirii")
+        #expect(await StopCache(file: file).read().map(\.stopId) == [1])
+    }
+
+    @Test func theRefreshOfSavedStopsLetsTheBusesGoFirstButNotForever() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON, busesFirstLimit: .milliseconds(300))
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success(stopsJSON)
+        let load = Task { await repository.loadAllStops() }
+        await until { !repository.allStops.isEmpty }
+        #expect(reads.count("actions:getAllStops") == 0)
+        await load.value // no bus feed ever answers here
+        #expect(reads.count("actions:getAllStops") == 1)
+        #expect(repository.stopsLoad.state == .loaded)
+    }
+
+    @Test func anEmptyAnswerNeverReplacesTheSavedStops() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON)
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success("[]")
+        await repository.loadAllStops()
+        #expect(repository.allStops.map(\.stopId) == [1])
+        #expect(await StopCache(file: file).read().map(\.stopId) == [1])
+        #expect(repository.stopsLoad.state == .failed)
+    }
+
+    @Test func aRefreshDropsRemovedStopsAndTakesRenamedOnes() async throws {
+        let two = stopsJSON.dropLast() + #",{"_id":"s2","stopId":2,"stopName":"Gara","stopLat":46.78,"stopLon":23.58}]"#
+        let (repository, file) = try relaunch(savedStops: String(two))
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success(stopsJSON.replacingOccurrences(of: "Piața Unirii", with: "Unirii Est"))
+        await repository.loadAllStops()
+        #expect(repository.allStops.map(\.stopName) == ["Unirii Est"])
+        #expect(repository.stopsById[2] == nil)
+        #expect(await StopCache(file: file).read() == repository.allStops)
+    }
+
+    @Test func theSameStopsAgainRedrawAndRewriteNothing() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let load = Task { await repository.loadAllStops() }
+        await until { !repository.allStops.isEmpty }
+        let redraws = OSAllocatedUnfairLock(initialState: 0)
+        withObservationTracking { _ = repository.allStops } onChange: { redraws.withLock { $0 += 1 } }
+
+        await reads.answer("actions:getAllStops", with: .success(stopsJSON))
+        await load.value
+        #expect(repository.stopsLoad.state == .loaded)
+        #expect(redraws.withLock { $0 } == 0)
+        #expect(try Data(contentsOf: file) == Data(stopsJSON.utf8))
+    }
+
+    @Test(arguments: [nil, "", "[{\"stopId\":", "{}"])
+    func nothingSavedOrACorruptFileFallsBackToTheNetwork(saved: String?) async throws {
+        let (repository, file) = try relaunch(savedStops: saved)
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success(stopsJSON)
+        await repository.loadAllStops()
+        #expect(repository.allStops.map(\.stopId) == [1])
+        #expect(await StopCache(file: file).read() == repository.allStops)
+    }
+
     @Test func lateSuccessAfterCancellationWritesNothing() async {
         let lookup = Task { await repository.fetchStopRoutes(stopIds: [1]) }
         await until { reads.count("actions:getStopRouteIds") == 1 }
@@ -468,6 +566,95 @@ struct ConvexRecoveryTests {
         #expect(reads.count("actions:getRouteSchedule") == calls + 1)
     }
 
+    @Test func aSavedTimetableCopyIsPatchedWithWhatChanged() async throws {
+        let file = URL.temporaryDirectory.appending(path: "\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let changes = "actions:getChangedSchedules"
+        func refresh(full: Bool = false) async -> [String: String]? {
+            let rows = await WidgetTimetableSync.currentRows(using: repository, full: full, file: file)
+            return rows.map { Dictionary(uniqueKeysWithValues: $0.map { ($0.scheduleKey, $0.inDepartures[0]) }) }
+        }
+        func answers(_ changed: [String], removed: String = "") {
+            reads.immediate[changes] = .success(#"{"changed":[\#(changed.joined(separator: ","))],"removed":[\#(removed)]}"#)
+        }
+
+        // no copy: everything, in one call
+        answers([
+            servedJSON("25", "lv", "05:00", syncedAt: 1),
+            servedJSON("25", "s", "06:00", syncedAt: 1),
+            servedJSON("M26", "d", "07:00", syncedAt: 2)
+        ])
+        #expect(await refresh() == ["25:lv": "05:00", "25:s": "06:00", "M26:d": "07:00"])
+        #expect(reads.lastArguments["have"] == "[]")
+        #expect(reads.count(changes) == 1)
+
+        // a failed refresh leaves the copy as it was
+        reads.immediate[changes] = .failure(ClientError.ServerError(msg: "Server Error"))
+        #expect(await refresh() == nil)
+
+        answers([servedJSON("25", "lv", "05:10", syncedAt: 3)], removed: #""M26:d""#)
+        #expect(await refresh() == ["25:lv": "05:10", "25:s": "06:00"])
+        #expect(try askedVersions() == [1: ["25:lv", "25:s"], 2: ["M26:d"]])
+
+        answers([])
+        #expect(await refresh() == ["25:lv": "05:10", "25:s": "06:00"])
+        #expect(try askedVersions() == [1: ["25:s"], 3: ["25:lv"]])
+
+        // an answer that would leave no timetable at all isn't believed
+        answers([], removed: #""25:lv","25:s""#)
+        #expect(await refresh() == nil)
+
+        // forced, unreadable or a week old: everything again
+        answers([servedJSON("25", "lv", "05:20", syncedAt: 4)])
+        #expect(await refresh(full: true) == ["25:lv": "05:20"])
+        #expect(reads.lastArguments["have"] == "[]")
+        #expect(await SavedTimetables.load(from: file, now: .now + SavedTimetables.maxAge) == nil)
+        #expect(await SavedTimetables.load(from: file, now: .now - 60) == nil)
+        try Data("{".utf8).write(to: file)
+        #expect(await refresh() == ["25:lv": "05:20"])
+        #expect(reads.lastArguments["have"] == "[]")
+    }
+
+    @Test func aBackendWithoutTheNewFunctionIsAskedForWholeDays() async throws {
+        let file = URL.temporaryDirectory.appending(path: "\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let saved = try JSONDecoder().decode([PlainSchedule].self, from: Data("[\(servedJSON("99", "lv", "04:00", syncedAt: 1))]".utf8))
+        await SavedTimetables(downloadedAt: .now, rows: saved).save(to: file)
+        reads.immediate["actions:getChangedSchedules"] = .failure(ClientError.ServerError(
+            msg: "[Request ID: 05d1a31f5a121d25] Server Error\nCould not find public function for 'actions:getChangedSchedules'.\n"
+        ))
+
+        reads.immediate["actions:getDaySchedules"] = .failure(ClientError.ServerError(msg: "Server Error"))
+        #expect(await WidgetTimetableSync.currentRows(using: repository, full: false, file: file) == nil)
+        #expect(await SavedTimetables.load(from: file)?.rows == saved)
+
+        reads.immediate["actions:getDaySchedules"] = .success("[\(servedJSON("25", "lv", "05:00", syncedAt: 2))]")
+        let rows = await WidgetTimetableSync.currentRows(using: repository, full: false, file: file)
+        #expect(Set(rows?.map(\.scheduleKey) ?? []) == ["25:lv"])
+        #expect(reads.count("actions:getDaySchedules") == 6)
+        // the first failed day cancels the others, which then may not report
+        #expect(Set(captures.contexts) == ["schedules.day"])
+    }
+
+    private func askedVersions() throws -> [Double: [String]] {
+        struct Group: Decodable {
+            let syncedAt: Double
+            let keys: [String]
+        }
+        let have = try JSONDecoder().decode([Group].self, from: Data(reads.lastArguments["have", default: ""].utf8))
+        return Dictionary(uniqueKeysWithValues: have.map { ($0.syncedAt, $0.keys) })
+    }
+
+    @Test func aPatchedTimetableStillNamesTerminalsAfterTheWeekday() throws {
+        let rows = try ["d", "s", "lv"].map { day in
+            let json = servedJSON("25", day, "05:00", syncedAt: 1, terminal: "from \(day)")
+            return try JSONDecoder().decode(PlainSchedule.self, from: Data(json.utf8))
+        }
+        let line = WidgetTimetable(rows: rows).line("25")
+        #expect(line?.terminals.first?.name == "from lv")
+        #expect(line?.terminals.first?.departures.count == 3)
+    }
+
     @Test func bulkSchedulesPublishTogetherAndKeepTheFirstRowPerName() async {
         repository.routes = (1 ... 170).map(route)
         let schedules = SchedulesViewModel()
@@ -538,6 +725,41 @@ struct ConvexRecoveryTests {
         #expect(ready["1_0b"]?.map(\.latitude) == [46.77, 46.78])
         let cached = await repository.cachedShapes(routeId: 1)
         #expect(cached["1_0b"]?.map(\.latitude) == [46.77, 46.78])
+    }
+
+    @Test func anEncodedLineDrawsAndDrawsAgainFromTheCache() async {
+        let line = renamedShapeBundleJSON(points: false)
+        let encoded = line.replacingOccurrences(of: #""points":[]"#, with: #""points":[],"polyline":"_trexA_fy~k@owH?""#)
+        let key = StationRouteKey(routeId: 1, tripId: "1_0", routeType: 3)
+        for answer in [encoded, line] {
+            reads.immediate["actions:getRouteBundle"] = .success(answer)
+            let routes = await StationRouteShapes().routes(for: [key], from: repository)
+            #expect(routes.first?.coordinates.map(\.latitude) == [46.77, 46.775])
+        }
+        #expect(reads.arguments == [
+            ["encodedShapes=true", "includeShapes=true", "includeStops=false", "routeId=1"],
+            ["encodedShapes=true", "includeShapes=false", "includeStops=false", "routeId=1"]
+        ])
+    }
+
+    @Test func anUnreadablePolylineIsAFailedLoad() async {
+        let broken = renamedShapeBundleJSON(points: false)
+            .replacingOccurrences(of: #""points":[]"#, with: #""points":[],"polyline":"_trex""#)
+        reads.immediate["actions:getRouteBundle"] = .success(broken)
+        #expect(await repository.fetchRouteBundle(routeId: 1, tripId: nil, includeShapes: true) == nil)
+    }
+
+    @Test func aBackendThatCannotEncodeShapesIsAskedForThePoints() async {
+        let request = Task { await repository.fetchRouteBundle(routeId: 1, tripId: nil, includeShapes: true) }
+        await reads.answer("actions:getRouteBundle", with: .failure(ClientError.ServerError(
+            msg: "Server Error\nArgumentValidationError: Object contains extra field `encodedShapes`"
+        )))
+        await reads.answer("actions:getRouteBundle", with: .success(renamedShapeBundleJSON(points: true)))
+        #expect(await request.value?.shapes.first?.coordinates.count == 1)
+        #expect(reads.arguments == [
+            ["encodedShapes=true", "includeShapes=true", "includeStops=true", "routeId=1"],
+            ["includeShapes=true", "routeId=1"]
+        ])
     }
 
     @Test func stationRefreshesChangedIDs() async throws {

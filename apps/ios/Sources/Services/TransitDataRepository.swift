@@ -45,8 +45,8 @@ final class TransitDataRepository {
     var routes: [Route] = []
     var routeMap: [Int: Route] = [:]
 
-    /// All physical stops, fetched once per session — backs the map's station
-    /// layer. Static reference data; an in-memory cache is enough.
+    /// All physical stops, behind the map's station layer and station search:
+    /// the saved list at launch, then the one fetched once per session.
     var allStops: [PlainStop] = [] {
         didSet { stopsById = Dictionary(allStops.map { ($0.stopId, $0) }, uniquingKeysWith: { first, _ in first }) }
     }
@@ -69,6 +69,7 @@ final class TransitDataRepository {
     private let capture: (Error, String) -> Void
     private let syncManager: SyncManager
     private let shapeCache: ShapeCache
+    private let stopCache: StopCache
     @ObservationIgnored private var subscriptionTask: Task<Void, Never>?
     @ObservationIgnored private var connectionWatch: AnyCancellable?
     @ObservationIgnored private var offlineTimer: Task<Void, Never>?
@@ -80,6 +81,7 @@ final class TransitDataRepository {
     /// restart, while losing the network outright is certain sooner.
     private let socketGrace: Duration
     private let networkGrace: Duration
+    private let busesFirstLimit: Duration
 
     init(
         container: ModelContainer,
@@ -88,15 +90,19 @@ final class TransitDataRepository {
         networkPath: AnyPublisher<Bool?, Never> = NetworkPath.shared.isSatisfied.eraseToAnyPublisher(),
         socketGrace: Duration = .seconds(10),
         networkGrace: Duration = .seconds(2),
+        busesFirstLimit: Duration = .seconds(5),
+        stopCache: StopCache? = nil,
         capture: @escaping (Error, String) -> Void = Telemetry.report
     ) {
         let inMemory = container.configurations.allSatisfy(\.isStoredInMemoryOnly)
         shapeCache = ShapeCache(directory: inMemory ? nil : URL.cachesDirectory.appending(path: "route-geometry-v1"))
+        self.stopCache = stopCache ?? StopCache(file: inMemory ? nil : URL.cachesDirectory.appending(path: "stops-v1.json"))
         self.reader = reader
         self.socketState = socketState
         self.networkPath = networkPath
         self.socketGrace = socketGrace
         self.networkGrace = networkGrace
+        self.busesFirstLimit = busesFirstLimit
         self.capture = capture
         syncManager = SyncManager(container: container)
     }
@@ -307,8 +313,19 @@ final class TransitDataRepository {
 
     func loadAllStops() async {
         await stopsLoad.run { [self] in
+            await showSavedStops()
+            if !allStops.isEmpty {
+                await waitForBuses()
+            }
             do {
-                allStops = try await reader.read("actions:getAllStops")
+                let fetched: [PlainStop] = try await reader.read("actions:getAllStops")
+                // an empty feed keeps the saved stops and stays retryable
+                guard !fetched.isEmpty else { return false }
+                // the same stops again touch neither the map nor the disk
+                if fetched != allStops {
+                    allStops = fetched
+                    await stopCache.write(fetched)
+                }
                 return true
             } catch {
                 report(error, "stops.fetchAll")
@@ -317,10 +334,30 @@ final class TransitDataRepository {
         }
     }
 
+    /// With saved stops showing, their refresh lets the first buses go ahead:
+    /// on a slow link they'd otherwise queue behind its 170 KB.
+    private func waitForBuses() async {
+        let deadline = ContinuousClock.now + busesFirstLimit
+        while firstVehicleTickAt == nil, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    private func showSavedStops() async {
+        guard allStops.isEmpty else { return }
+        let saved = await stopCache.read()
+        if !saved.isEmpty {
+            allStops = saved
+        }
+    }
+
     // MARK: - Route Bundle (One-Shot Fetch)
 
-    /// nil when the fetch failed.
-    func fetchRouteBundle(routeId: Int, tripId: String?, includeShapes: Bool) async -> RouteBundle? {
+    /// nil when the fetch failed. `includeStops: false` is for drawing the line
+    /// alone; its `stops` may then be empty.
+    func fetchRouteBundle(
+        routeId: Int, tripId: String?, includeShapes: Bool, includeStops: Bool = true
+    ) async -> RouteBundle? {
         var args: [String: ConvexEncodable?] = [
             // routeId is v.number() (float64) server-side — Int64 would encode
             // as a Convex int64 and fail arg validation.
@@ -331,7 +368,13 @@ final class TransitDataRepository {
             args["tripId"] = tripId
         }
         do {
-            return try await reader.read("actions:getRouteBundle", with: args)
+            do {
+                let compact: [String: ConvexEncodable?] = ["encodedShapes": true, "includeStops": includeStops]
+                return try await reader.read("actions:getRouteBundle", with: args.merging(compact) { $1 })
+            } catch let error where ConvexService.isRejectedArgument(error) {
+                // a backend older than the app
+                return try await reader.read("actions:getRouteBundle", with: args)
+            }
         } catch {
             report(error, "route.bundle")
             return nil
@@ -376,6 +419,34 @@ final class TransitDataRepository {
             report(error, "schedules.day")
             return nil
         }
+    }
+
+    /// What changed since `rows` were served, for every line and service day; an
+    /// empty copy gets everything. So does a backend that doesn't have the
+    /// function yet. nil when the fetch failed.
+    func fetchScheduleChanges(since rows: [PlainSchedule]) async -> ScheduleChanges? {
+        let versions = Dictionary(grouping: rows.filter { $0.syncedAt != nil }) { $0.syncedAt! }
+        // sorted, so the same copy asks the same question and joins a call in flight
+        let have: [ConvexEncodable?] = versions.keys.sorted().map { syncedAt in
+            let keys: [ConvexEncodable?] = versions[syncedAt]!.map(\.scheduleKey).sorted()
+            return ["syncedAt": syncedAt, "keys": keys] as [String: ConvexEncodable?]
+        }
+        do {
+            return try await reader.read("actions:getChangedSchedules", with: ["have": have])
+        } catch let error where ConvexService.isUnknownFunction(error) {
+            return await fetchAllSchedules(replacing: rows)
+        } catch {
+            report(error, "schedules.changed")
+            return nil
+        }
+    }
+
+    private func fetchAllSchedules(replacing rows: [PlainSchedule]) async -> ScheduleChanges? {
+        async let weekday = fetchDaySchedules(serviceDay: ServiceDay.weekday.rawValue)
+        async let saturday = fetchDaySchedules(serviceDay: ServiceDay.saturday.rawValue)
+        async let sunday = fetchDaySchedules(serviceDay: ServiceDay.sunday.rawValue)
+        guard let weekday = await weekday, let saturday = await saturday, let sunday = await sunday else { return nil }
+        return ScheduleChanges(changed: weekday + saturday + sunday, removed: rows.map(\.scheduleKey))
     }
 
     /// Memo for `firstMorningDeparture`, per service morning.
@@ -485,16 +556,17 @@ final class TransitDataRepository {
     /// bundles in arrival order so an older write can't overwrite a newer one.
     func resolveAndCacheGeometry(for bundle: RouteBundle, cached: RouteGeometry) -> RouteGeometry {
         var geometry: RouteGeometry = [:]
+        var isComplete = true
         for shape in bundle.shapes where geometry[shape.shapeId] == nil {
-            if shape.points.isEmpty {
+            let coordinates = shape.coordinates
+            if coordinates.isEmpty {
+                isComplete = false
                 geometry[shape.shapeId] = cached[shape.shapeId]
             } else {
-                geometry[shape.shapeId] = shape.points
-                    .sorted { $0.shapePtSequence < $1.shapePtSequence }
-                    .map(\.coordinate)
+                geometry[shape.shapeId] = coordinates
             }
         }
-        guard !geometry.isEmpty, bundle.shapes.allSatisfy({ !$0.points.isEmpty }),
+        guard !geometry.isEmpty, isComplete,
               Set(bundle.trips.map(\.shapeId)) == Set(geometry.keys) else { return geometry }
 
         let routeId = bundle.route.routeId

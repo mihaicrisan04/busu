@@ -4,7 +4,8 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.mihaicrisan.busucluj.data.convex.dto.PlainRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
-import com.mihaicrisan.busucluj.data.convex.dto.PlainShapePoint
+import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.convex.dto.ScheduleChanges
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.sync.Mutex
@@ -16,6 +17,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class SyncManager(
     private val routeDao: RouteDao,
+    private val stopDao: StopDao,
     private val shapeDao: ShapeDao,
     private val scheduleDao: ScheduleDao,
     private val prefs: SharedPreferences,
@@ -31,6 +33,7 @@ class SyncManager(
     private val scheduleCacheVersion = 2
     private val scheduleCacheVersionKey = "scheduleCacheVersion"
     private val allSchedulesCachedAtKey = "allSchedulesCachedAt"
+    private val allSchedulesDownloadedAtKey = "allSchedulesDownloadedAt"
     private val purgeLock = Mutex()
     private var checkedScheduleCacheVersion = false
     private val scheduleWrites = AtomicLong()
@@ -49,6 +52,7 @@ class SyncManager(
             prefs.edit {
                 putInt(scheduleCacheVersionKey, scheduleCacheVersion)
                 remove(allSchedulesCachedAtKey)
+                remove(allSchedulesDownloadedAtKey)
             }
         }
     }
@@ -66,6 +70,12 @@ class SyncManager(
 
     suspend fun getAllRoutes(): List<LocalRoute> = routeDao.all()
 
+    // stops
+
+    suspend fun storeStops(stops: List<PlainStop>) = stopDao.replaceAll(stops.mapIndexed { index, stop -> stop.toLocal(index) })
+
+    suspend fun getAllStops(): List<PlainStop> = stopDao.all().map { it.toDto() }
+
     // shapes
 
     suspend fun areShapesFresh(shapeIds: List<String>): Boolean {
@@ -73,10 +83,9 @@ class SyncManager(
         return allShapesFresh(cached, shapeIds, now())
     }
 
-    suspend fun cacheShape(shapeId: String, points: List<PlainShapePoint>): List<Coordinate> {
-        val sorted = points.sortedBy { it.shapePtSequence }
-        shapeDao.replace(shapeId, sorted.map { it.toLocal() }, now())
-        return sorted.map { it.coordinate }
+    suspend fun cacheShape(shapeId: String, coordinates: List<Coordinate>) {
+        val points = coordinates.mapIndexed { i, at -> LocalShape(shapeId, i, at.latitude, at.longitude) }
+        shapeDao.replace(shapeId, points, now())
     }
 
     suspend fun getCachedShape(shapeId: String): List<Coordinate> =
@@ -105,10 +114,25 @@ class SyncManager(
         val cachedAt = now()
         scheduleDao.replaceAll(rows.map { it.toLocal(cachedAt) })
         scheduleWrites.incrementAndGet()
+        prefs.edit {
+            putLong(allSchedulesCachedAtKey, cachedAt)
+            putLong(allSchedulesDownloadedAtKey, cachedAt)
+        }
+    }
+
+    /** Brings the copy [cacheAllSchedules] saved up to date with what changed since. */
+    suspend fun applyScheduleChanges(changes: ScheduleChanges) {
+        purgeStaleScheduleCache()
+        val cachedAt = now()
+        scheduleDao.apply(changes.changed.map { it.toLocal(cachedAt) }, changes.removed)
+        scheduleWrites.incrementAndGet()
         prefs.edit { putLong(allSchedulesCachedAtKey, cachedAt) }
     }
 
-    /** When [cacheAllSchedules] last ran, in epoch milliseconds. */
+    /** When every row was last downloaded together, in epoch milliseconds; null for a copy an older version saved. */
+    fun allSchedulesDownloadedAt(): Long? = prefs.getLong(allSchedulesDownloadedAtKey, 0).takeIf { it > 0 }
+
+    /** When the whole copy was last known current, in epoch milliseconds. */
     fun allSchedulesCachedAt(): Long? = prefs.getLong(allSchedulesCachedAtKey, 0).takeIf { it > 0 }
 
     suspend fun getAllCachedSchedules(): List<PlainSchedule> {

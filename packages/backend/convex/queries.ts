@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { busStopEtaRows, stopArrivalRows } from "./arrivals";
 import { loadNetwork, networkVehicles } from "./network";
+import { encodePolyline } from "./polyline";
 import { stopTimetablePasses, stopTripPlans } from "./stopTimetable";
 import { serviceMinutes } from "./timetable";
 import {
@@ -203,7 +204,7 @@ export const busStopEtas = query({
   args: { vehicleId: v.string() },
   returns: v.array(busStopEta),
   handler: async (ctx, { vehicleId }) => {
-    const network = await loadNetwork(ctx, Date.now());
+    const network = await loadNetwork(ctx, Date.now(), { allStops: false });
     const vehicles = await networkVehicles(ctx, network);
     const vehicle = vehicles.find((vh) => vh._id === vehicleId);
     return vehicle ? busStopEtaRows(ctx, network, vehicle) : [];
@@ -273,15 +274,22 @@ export const stopDayTimetable = query({
 // Everything the route sheet needs in one read: route + trips + the trip to
 // render at full opacity (tapped vehicle's tripId if known, else direction 0) +
 // every direction's shape for the map (skippable on client cache hits) + the
-// active trip's stops timeline.
+// active trip's stops timeline (skippable too, for a caller that only draws the
+// line). `encodedShapes` sends each shape as a `polyline` and leaves `points`
+// empty; without it the answer is the one older apps decode.
 export const routeBundle = query({
   args: {
     routeId: v.number(),
     tripId: v.optional(v.string()),
     includeShapes: v.optional(v.boolean()),
+    encodedShapes: v.optional(v.boolean()),
+    includeStops: v.optional(v.boolean()),
   },
   returns: routeBundleResult,
-  handler: async (ctx, { routeId, tripId, includeShapes }) => {
+  handler: async (
+    ctx,
+    { routeId, tripId, includeShapes, encodedShapes, includeStops },
+  ) => {
     const route = await ctx.db
       .query("routes")
       .withIndex("by_route_id", (q) => q.eq("routeId", routeId))
@@ -307,21 +315,26 @@ export const routeBundle = query({
     // when the client already has every direction cached — the per-trip metadata
     // still ships so the client knows which shapeId/direction to render.
     const shapes = await Promise.all(
-      trips.map(async (trip) => ({
-        tripId: trip.tripId,
-        directionId: trip.directionId,
-        shapeId: trip.shapeId,
-        points:
+      trips.map(async ({ tripId, directionId, shapeId }) => {
+        const points =
           includeShapes === false
             ? []
             : await ctx.db
                 .query("shapes")
-                .withIndex("by_shape_sequence", (q) =>
-                  q.eq("shapeId", trip.shapeId),
-                )
-                .collect(),
-      })),
+                .withIndex("by_shape_sequence", (q) => q.eq("shapeId", shapeId))
+                .collect();
+        const shape = { tripId, directionId, shapeId };
+        if (!encodedShapes) return { ...shape, points };
+        const polyline = encodePolyline(
+          points.map((p) => [p.shapePtLat, p.shapePtLon]),
+        );
+        return { ...shape, points: [], polyline };
+      }),
     );
+
+    if (includeStops === false) {
+      return { route, trips, activeTrip, shapes, stops: [] };
+    }
 
     const stopTimes = await ctx.db
       .query("stopTimes")

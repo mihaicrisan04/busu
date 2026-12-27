@@ -37,6 +37,12 @@ export const scheduleDoc = v.object({
   ...schedules.validator.fields,
 });
 
+export const changedSchedules = v.object({
+  changed: v.array(scheduleDoc),
+  removed: v.array(v.string()), // "line:serviceDay"
+});
+export type ChangedSchedules = Infer<typeof changedSchedules>;
+
 export const liveVehicle = v.object({
   _id: v.id("vehicles"),
   label: v.optional(v.string()),
@@ -125,6 +131,8 @@ export const routeBundleResult = v.union(
         directionId: v.number(),
         shapeId: v.string(),
         points: v.array(shapePointDoc),
+        // instead of `points`, when the caller asked for encodedShapes
+        polyline: v.optional(v.string()),
       }),
     ),
     stops: v.array(
