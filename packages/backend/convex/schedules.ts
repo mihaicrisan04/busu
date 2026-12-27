@@ -51,7 +51,8 @@ async function lineTripStarts(
 // the keys whose fetch failed this run, which stay as stored and out of the
 // mirror. Every other stored timetable is gone from CTP and is deleted.
 // Each timetable is stored oriented to the line's GTFS directions.
-// `syncedAt` moves only when a timetable's content changes.
+// `syncedAt` moves only when a timetable's content changes, and a stored row's
+// always moves up: `getChangedSchedules` tells two versions apart by it.
 export const updateSchedules = internalMutation({
   args: {
     schedules: v.array(scheduleValidator),
@@ -81,7 +82,11 @@ export const updateSchedules = internalMutation({
       );
       const doc = byKey.get(scheduleKey(schedule));
       const unchanged = doc && !hasChanges(doc, schedule);
-      return { ...schedule, syncedAt: unchanged ? doc.syncedAt : syncedAt };
+      if (unchanged) return { ...schedule, syncedAt: doc.syncedAt };
+      return {
+        ...schedule,
+        syncedAt: Math.max(syncedAt, (doc?.syncedAt ?? 0) + 1),
+      };
     });
 
     const counts = await mirrorSnapshot(

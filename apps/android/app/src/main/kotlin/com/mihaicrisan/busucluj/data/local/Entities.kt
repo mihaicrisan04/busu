@@ -16,6 +16,17 @@ data class LocalRoute(
     val lastSyncedAt: Long,
 )
 
+/** A stop of the last good list. [position] is its place in the feed, so the saved list equals the fetched one. */
+@Entity(tableName = "stops")
+data class LocalStop(
+    @PrimaryKey val stopId: Int,
+    val position: Int,
+    val id: String,
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+)
+
 @Entity(tableName = "shapes", primaryKeys = ["shapeId", "sequence"])
 data class LocalShape(
     val shapeId: String,
@@ -50,6 +61,8 @@ data class LocalSchedule(
     val inDepartures: List<String>,
     val outDepartures: List<String>,
     val cachedAt: Long,
+    /** The version the backend served; null for a row cached before it was kept. */
+    val syncedAt: Double? = null,
 )
 
 @Entity(tableName = "favorite_routes")

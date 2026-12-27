@@ -57,8 +57,8 @@ enum ShotData {
     /// Out on line 25, halfway between its fourth and fifth stops.
     static let bus = Vehicle(
         _id: "bus-25", label: nil, latitude: latitude(atStop: 3.5), longitude: 23.6, timestamp: "2026-12-15T08:23:40Z",
-        speed: nil, routeId: line.routeId, tripId: "25_0", routeShortName: line.shortName, routeColor: nil,
-        routeType: line.routeType, wheelchairAccessible: nil, bikeAccessible: nil
+        routeId: line.routeId, tripId: "25_0", routeShortName: line.shortName, routeColor: nil,
+        routeType: line.routeType
     )
 
     static let busMinutes = [4: 1, 5: 3, 6: 6, 7: 8, 8: 11]

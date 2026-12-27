@@ -16,14 +16,11 @@ struct VehicleClusterEngineTests {
             latitude: origin.latitude + north / metersPerDegree,
             longitude: origin.longitude + east / (metersPerDegree * cos(origin.latitude * .pi / 180)),
             timestamp: nil,
-            speed: nil,
             routeId: 1,
             tripId: nil,
             routeShortName: "1",
             routeColor: nil,
-            routeType: 3,
-            wheelchairAccessible: nil,
-            bikeAccessible: nil
+            routeType: 3
         )
     }
 

@@ -35,7 +35,6 @@ struct StationEntry: TimelineEntry {
 /// live minutes age into estimated clock times and then into the timetable
 /// without waiting on WidgetKit's reload budget. Locked, it fetches nothing.
 struct StationProvider: AppIntentTimelineProvider {
-    private static let reload: TimeInterval = 5 * 60
     /// Right after an update iOS can hand over a picked station as nil, so
     /// without one the widget looks again instead of staying empty.
     private static let stationRetry: TimeInterval = 15 * 60
@@ -44,6 +43,9 @@ struct StationProvider: AppIntentTimelineProvider {
     /// The backend fetches live vehicles only while some client is active: one
     /// sync tick (20 s) after waking it, the first fresh list is in.
     private static let syncTick: Duration = .seconds(21)
+    /// iOS kills a reload after 30 s (45 s in the background), retries once and
+    /// then waits an hour. What isn't in by now falls back on the snapshot.
+    private static let loadLimit: Duration = .seconds(25)
 
     private struct Wake: Decodable {
         let wasIdle: Bool
@@ -87,9 +89,15 @@ struct StationProvider: AppIntentTimelineProvider {
                 entries: [.locked(station, at: Date())], policy: .after(Date().addingTimeInterval(Self.lockedReload))
             )
         }
-        let snapshot = await refreshed(StationSnapshotStore.load(stopId: station.id), stopId: station.id)
-        StationSnapshotStore.save(snapshot, stopId: station.id)
+        var (snapshot, isOnlyWoken) = await refreshed(
+            StationSnapshotStore.load(stopId: station.id), stopId: station.id
+        )
+        if !station.name.isEmpty {
+            snapshot.stationName = station.name
+        }
         let now = Date()
+        let nextReload = snapshot.nextReload(isOnlyWoken: isOnlyWoken, at: now)
+        StationSnapshotStore.save(snapshot, stopId: station.id)
         let starred = Set(WidgetTimetableStore.favorites)
         let entries = gate.entryDates(StationCountdown.entryDates(from: now)).map { date in
             gate.isLocked(at: date)
@@ -99,15 +107,22 @@ struct StationProvider: AppIntentTimelineProvider {
                     updatedAt: snapshot.fetchedAt
                 )
         }
-        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(Self.reload)))
+        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(nextReload)))
     }
 
-    /// Whatever fails to load keeps what the snapshot already had.
-    private func refreshed(_ snapshot: StationSnapshot, stopId: Int) async -> StationSnapshot {
+    /// Whatever fails to load keeps what the snapshot already had. The station
+    /// list is refreshed here too, as iOS may suspend the widget right after.
+    private func refreshed(
+        _ snapshot: StationSnapshot, stopId: Int
+    ) async -> (snapshot: StationSnapshot, isOnlyWoken: Bool) {
         var snapshot = snapshot
-        async let live = fetchLive(stopId: stopId)
-        async let passes = snapshot.needsTimetable(at: Date()) ? fetchPasses(stopId: stopId) : nil
-        if let (arrivals, fetchedAt) = await live {
+        let needsTimetable = snapshot.needsTimetable(at: Date())
+        let deadline = ContinuousClock.now + Self.loadLimit
+        async let stationList: Void? = withTimeLimit(until: deadline) { await StationDirectory.refreshIfExpired() }
+        async let passes = withTimeLimit(until: deadline) { needsTimetable ? await fetchPasses(stopId: stopId) : nil }
+        let wasIdle = await withTimeLimit(until: deadline) { await wake() } == true
+        let live = await withTimeLimit(until: deadline) { await fetchLive(stopId: stopId, wasIdle: wasIdle) }
+        if let (arrivals, fetchedAt) = live {
             snapshot.live = arrivals
             snapshot.fetchedAt = fetchedAt
         }
@@ -115,11 +130,12 @@ struct StationProvider: AppIntentTimelineProvider {
             snapshot.passes = passes
             snapshot.passesSavedAt = Date()
         }
-        return snapshot
+        await stationList
+        return (snapshot, isOnlyWoken: wasIdle && live == nil)
     }
 
-    private func fetchLive(stopId: Int) async -> ([StationCountdown.Arrival], Date)? {
-        if await wake() {
+    private func fetchLive(stopId: Int, wasIdle: Bool) async -> ([StationCountdown.Arrival], Date)? {
+        if wasIdle {
             try? await Task.sleep(for: Self.syncTick)
         }
         guard let rows = try? await ConvexHTTP.call(

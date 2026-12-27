@@ -63,6 +63,20 @@ const health = (t: TestConvex, job: string) =>
       .unique(),
   );
 
+// a client seen just now, without the vehicles fetch a waking heartbeat starts
+const clientSeen = (t: TestConvex) =>
+  t.run(async (ctx) => {
+    const lastSeenAt = Date.now();
+    const row = await ctx.db.query("clientActivity").first();
+    if (row) await ctx.db.patch(row._id, { lastSeenAt });
+    else {
+      await ctx.db.insert("clientActivity", {
+        lastSeenAt,
+        activatedAt: lastSeenAt,
+      });
+    }
+  });
+
 // the in-memory event throttle is per job + reason; give every test its own hour
 let hour = 0;
 beforeEach(() => {
@@ -271,7 +285,7 @@ describe("realtime incidents", () => {
   // one scheduled vehicles tick at `at`, with a client active
   async function tick(t: TestConvex, at: number) {
     vi.setSystemTime(at);
-    await t.mutation(api.activity.heartbeat, {});
+    await clientSeen(t);
     try {
       return await t.action(internal.tranzy.vehicles.fetchVehicles, {
         scheduled: true,
@@ -449,9 +463,9 @@ describe("realtime-health", () => {
     await check(t);
     expect(sentry.upstreamCalls).toEqual(["https://heartbeat.test/ping"]);
 
-    await t.mutation(api.activity.heartbeat, {});
+    await clientSeen(t);
     vi.setSystemTime(start + 4 * 60_000);
-    await t.mutation(api.activity.heartbeat, {});
+    await clientSeen(t);
     expect(await check(t)).toEqual(["sync-vehicles"]);
     expect(sentry.upstreamCalls).toHaveLength(1);
   });
@@ -460,7 +474,7 @@ describe("realtime-health", () => {
     const t = newTest();
     const sentry = stubFetch(() => json([]));
     const start = Date.now();
-    await t.mutation(api.activity.heartbeat, {});
+    await clientSeen(t);
     await t.mutation(internal.syncHealth.record, {
       job: "sync-vehicles",
       startedAt: start,
@@ -476,7 +490,7 @@ describe("realtime-health", () => {
     expect(await check(t)).toEqual([]);
 
     vi.setSystemTime(start + 4 * 60_000);
-    await t.mutation(api.activity.heartbeat, {});
+    await clientSeen(t);
     expect(await check(t)).toEqual(["sync-vehicles"]);
     expect(sentry.checkIns().map((c) => c.payload.status)).toEqual([
       "ok",
@@ -492,7 +506,7 @@ describe("realtime-health", () => {
       startedAt: Date.now() - 3_600_000,
       outcome: "accepted",
     });
-    await t.mutation(api.activity.heartbeat, {});
+    await clientSeen(t);
     expect(await check(t)).toEqual([]);
   });
 
@@ -500,7 +514,7 @@ describe("realtime-health", () => {
     const t = newTest();
     stubFetch(() => json([]));
     const start = Date.now();
-    await t.mutation(api.activity.heartbeat, {});
+    await clientSeen(t);
     await t.mutation(internal.syncHealth.record, {
       job: "sync-trips",
       startedAt: start,
@@ -522,7 +536,7 @@ describe("realtime-health", () => {
     const at = async (target: number) => {
       for (; minute <= target; minute += 2) {
         vi.setSystemTime(start + minute * 60_000);
-        await t.mutation(api.activity.heartbeat, {});
+        await clientSeen(t);
       }
     };
     await at(12);
@@ -619,7 +633,7 @@ describe("realtime gate", () => {
   test("an active client lets the scheduled run through", async () => {
     const t = newTest();
     stubFetch(() => json([]));
-    await t.mutation(api.activity.heartbeat, {});
+    await clientSeen(t);
     expect(
       await t.action(internal.tranzy.trips.fetchTrips, { scheduled: true }),
     ).toEqual({ outcome: "degraded", reason: "empty feed" });
@@ -658,7 +672,7 @@ describe("realtime gate", () => {
       expect(await fetchVehicles(t)).toEqual({ outcome: "idle" });
       expect(sentry.upstreamCalls).toEqual([]);
 
-      await t.mutation(api.activity.heartbeat, {});
+      await clientSeen(t);
       await fetchVehicles(t);
       expect(sentry.upstreamCalls).toEqual(["https://tranzy.test/vehicles"]);
     });
@@ -703,6 +717,11 @@ describe("syncHealth.record", () => {
 });
 
 describe("heartbeat", () => {
+  // holds back the vehicles fetch it schedules
+  beforeEach(() => {
+    vi.useFakeTimers({ now: Date.now() });
+  });
+
   test("activatedAt moves only when a heartbeat ends an idle stretch", async () => {
     const t = newTest();
     const activity = () =>

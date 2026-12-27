@@ -1,6 +1,6 @@
 package com.mihaicrisan.busucluj.data.local
 
-/** Cache lifetimes, ported 1:1 from the iOS SyncManager. */
+/** Cache lifetimes, the same as on iOS (SyncManager, StopCache). */
 object CacheTtl {
     const val ROUTES_MS = 2 * 60 * 1000L
 
@@ -8,7 +8,14 @@ object CacheTtl {
      *  show a stale polyline forever. */
     const val SHAPES_MS = 30L * 24 * 60 * 60 * 1000
 
-    fun isFresh(cachedAt: Long, now: Long, ttlMs: Long): Boolean = now - cachedAt < ttlMs
+    /** The station list: a stop added, moved or renamed shows within a day. */
+    const val STOPS_MS = 24 * 60 * 60 * 1000L
+
+    /** The list lacks a station someone opened, so it's out of date sooner. */
+    const val STOPS_MISSING_ONE_MS = 60 * 60 * 1000L
+
+    /** A time ahead of [now] was stamped by a clock since corrected: not fresh. */
+    fun isFresh(cachedAt: Long, now: Long, ttlMs: Long): Boolean = now - cachedAt in 0 until ttlMs
 }
 
 /**
