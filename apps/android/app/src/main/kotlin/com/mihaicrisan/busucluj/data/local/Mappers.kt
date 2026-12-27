@@ -2,7 +2,6 @@ package com.mihaicrisan.busucluj.data.local
 
 import com.mihaicrisan.busucluj.data.convex.dto.PlainRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
-import com.mihaicrisan.busucluj.data.convex.dto.PlainShapePoint
 
 fun PlainRoute.toLocal(syncedAt: Long) = LocalRoute(
     routeId = routeId,
@@ -13,14 +12,6 @@ fun PlainRoute.toLocal(syncedAt: Long) = LocalRoute(
     routeColor = routeColor,
     routeDesc = routeDesc,
     lastSyncedAt = syncedAt,
-)
-
-fun PlainShapePoint.toLocal() = LocalShape(
-    shapeId = shapeId,
-    sequence = shapePtSequence,
-    latitude = shapePtLat,
-    longitude = shapePtLon,
-    distTraveled = shapeDistTraveled,
 )
 
 fun PlainSchedule.toLocal(cachedAt: Long) = LocalSchedule(
