@@ -90,6 +90,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
 
 private enum class AppTab { Map, Schedules, Search }
 
@@ -167,7 +168,8 @@ fun AppTabHost(
     LaunchedEffect(stationToOpen) {
         val (stopId, origin) = stationToOpen ?: return@LaunchedEffect
         tab = AppTab.Map
-        // a cold start has no stops yet: the station opens, centred, once they land
+        // it opens, centred, once the stops hold it: on a cold start the saved ones, for a new station the refreshed ones
+        launch { graph.repository.refreshStopsIfMissing(stopId) }
         val stop = graph.repository.allStops.mapNotNull { stops -> stops.firstOrNull { it.stopId == stopId } }.first()
         showStation(stop, origin)
         onStationOpened()

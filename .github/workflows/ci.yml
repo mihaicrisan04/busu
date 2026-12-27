@@ -70,6 +70,7 @@ jobs:
             android:
               - *shared
               - apps/android/**
+              - packages/backend/convex/fixtures/polylines.json # its unit tests decode it
               - mise.toml # the job's Java and tasks
               - scripts/check-permissions.ts
               - docs/compliance/permissions.json

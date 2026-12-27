@@ -118,7 +118,7 @@ private const val ARROWS_FADE = 0.15
 @MapboxMapComposable
 @OptIn(MapboxDelicateApi::class)
 internal fun RouteOverlay(shapes: List<RouteShape>, color: Color, splitIndex: Int?, visibleMeters: () -> Double?) {
-    val geometry = remember(routeSignature(shapes, splitIndex)) { splitRoute(shapes, splitIndex) }
+    val geometry = remember(shapes, splitIndex) { splitRoute(shapes, splitIndex) }
 
     val inactiveSource = rememberGeoJsonSourceState(sourceId = InactiveStroke.source)
     // trimming a line needs its metrics
@@ -143,7 +143,7 @@ internal fun RouteOverlay(shapes: List<RouteShape>, color: Color, splitIndex: In
 
     val animated = rememberAnimationsEnabled()
     val drawIn = remember { Animatable(1f) }
-    val drawnShapes = remember { Ref<Set<String>>() }
+    val drawnShapes = remember { Ref<Set<Int>>() }
     val latestGeometry by rememberUpdatedState(geometry)
     // straight into the style: the draw-in recomposes nothing
     fun restyle() {
@@ -222,8 +222,8 @@ private data class RouteGeometry(
     val traveledMeters: Double,
     val upcomingMeters: Double,
     /** Every drawn direction's shape, and the active one's. */
-    val shapeKeys: Set<String>,
-    val activeKey: String?,
+    val shapeKeys: Set<Int>,
+    val activeKey: Int?,
 )
 
 private const val METERS_PER_DEGREE = 111_320.0
@@ -234,16 +234,8 @@ internal fun List<Coordinate>.meters(): Double = zipWithNext { a, b ->
     hypot(east, b.latitude - a.latitude) * METERS_PER_DEGREE
 }.sum().coerceAtLeast(1.0)
 
-private fun RouteShape.key(): String {
-    val first = coordinates.first()
-    return "${coordinates.size}:${first.latitude}:${first.longitude}"
-}
-
-private fun routeSignature(shapes: List<RouteShape>, splitIndex: Int?) =
-    shapes.joinToString(";") { shape ->
-        val first = shape.coordinates.firstOrNull()
-        "${shape.isActive}:${shape.coordinates.size}:${first?.latitude}:${first?.longitude}"
-    } + "|$splitIndex"
+/** Over every point: a detour can keep a line's start and number of points. */
+private fun RouteShape.key(): Int = coordinates.hashCode()
 
 private fun splitRoute(shapes: List<RouteShape>, splitIndex: Int?): RouteGeometry {
     val active = shapes.firstOrNull { it.isActive && it.coordinates.isNotEmpty() }

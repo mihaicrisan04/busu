@@ -264,6 +264,54 @@ struct RenderBudgetTests {
         #expect(stage.mapVM.stationRoutes[450] == nil)
     }
 
+    // MARK: - Stops refreshed over the saved ones
+
+    @Test func aStationARefreshMovesOrDropsNeverStaysOnTheMap() async throws {
+        let stage = try await Stage()
+        defer { stage.close() }
+        stage.mount(stage.mapScreen)
+        await stage.settle(for: .seconds(2))
+        let map = try #require(stage.window.firstSubview(of: MKMapView.self))
+        map.setRegion(MKCoordinateRegion(center: City.center, latitudinalMeters: 300, longitudinalMeters: 300), animated: false)
+        await stage.settle(for: .seconds(1))
+        func drawn(_ stopId: Int) -> [StationAnnotation] {
+            map.annotations.compactMap { $0 as? StationAnnotation }.filter { $0.stop.stopId == stopId }
+        }
+        let middle = City.stops[465]
+        #expect(drawn(465).map(\.title) == [middle.stopName])
+
+        let moved = PlainStop(
+            _id: middle._id, stopId: 465, stopName: "Renamed", stopDesc: nil,
+            stopLat: middle.stopLat + 0.0003, stopLon: middle.stopLon, locationType: nil, stopCode: nil
+        )
+        stage.repository.allStops[465] = moved
+        await stage.settle(for: .seconds(1))
+        #expect(drawn(465).map(\.title) == ["Renamed"])
+        #expect(drawn(465).map(\.coordinate.latitude) == [moved.stopLat])
+
+        stage.repository.allStops.remove(at: 465)
+        await stage.settle(for: .seconds(1))
+        #expect(drawn(465).isEmpty)
+    }
+
+    @Test func linesThatFailedOfflineAreAskedForAgainOnRecoveryAndOnlyThen() async throws {
+        let reads = FlakyStopRoutes()
+        let stage = try await Stage(reader: reads)
+        defer { stage.close() }
+        stage.mount(StationSearchView(isActive: false, retaps: 0, onSelect: { _ in }))
+        await stage.settle(for: .seconds(1))
+        #expect(reads.asked == 1)
+
+        reads.isDown = false
+        await stage.repository.recover()
+        await stage.settle(for: .seconds(1))
+        #expect(reads.asked == 2)
+
+        await stage.repository.recover()
+        await stage.settle(for: .seconds(1))
+        #expect(reads.asked == 2)
+    }
+
     // MARK: - The other tabs
 
     @Test func aBusTickLeavesSchedulesAndSearchAlone() async throws {
@@ -292,6 +340,22 @@ struct RenderBudgetTests {
     }
 }
 
+/// The city's reads, with the lines per station failing until `isDown` clears.
+private final class FlakyStopRoutes: ConvexReading {
+    var isDown = true
+    private(set) var asked = 0
+
+    func read<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]) async throws -> T {
+        if ["actions:getStopRoutes", "actions:getStopRouteIds"].contains(name) {
+            asked += 1
+            if isDown {
+                throw ClientError.ServerError(msg: "down")
+            }
+        }
+        return try await City.Reads().read(name, with: args)
+    }
+}
+
 // MARK: - Stage
 
 /// The screens' dependencies over a synthetic city, in the test host's window.
@@ -311,7 +375,7 @@ private final class Stage {
     private var preferences: [String: Any?] = [:]
     private var arrivalFeeds: [AsyncThrowingStream<[StopArrival], Error>.Continuation] = []
 
-    init(bound: Bool = true) async throws {
+    init(bound: Bool = true, reader: ConvexReading = City.Reads()) async throws {
         let schema = Schema([LocalRoute.self, LocalShape.self, ShapeCacheMetadata.self, LocalSchedule.self, FavoriteRoute.self])
         let container = try ModelContainer(
             for: schema,
@@ -319,9 +383,10 @@ private final class Stage {
         )
         repository = TransitDataRepository(
             container: container,
-            reader: City.Reads(),
+            reader: reader,
             socketState: Just(WebSocketState?.none).eraseToAnyPublisher(),
             networkPath: Just(Bool?.none).eraseToAnyPublisher(),
+            busesFirstLimit: .zero,
             capture: { _, _ in }
         )
         favorites = FavoritesManager(container: container)
@@ -572,9 +637,9 @@ private enum City {
                 _id: "v\(index)", label: nil,
                 latitude: center.latitude + Double(index / 20 - 7) * 0.004 + drift,
                 longitude: center.longitude + Double(index % 20 - 10) * 0.005 + drift,
-                timestamp: "2026-12-07T10:00:\(String(format: "%02d", step % 60))Z", speed: nil,
+                timestamp: "2026-12-07T10:00:\(String(format: "%02d", step % 60))Z",
                 routeId: routeId, tripId: "\(routeId)_0", routeShortName: "\(routeId)", routeColor: nil,
-                routeType: routeId % 7 == 0 ? 0 : 3, wheelchairAccessible: nil, bikeAccessible: nil
+                routeType: routeId % 7 == 0 ? 0 : 3
             )
         }
     }
@@ -599,6 +664,8 @@ private enum City {
                 json = bundle(routeId: Int(args["routeId"] as? Double ?? 1), tripId: args["tripId"] as? String)
             case "actions:getRouteSchedule":
                 json = schedule(args["routeShortName"] as? String ?? "1")
+            case "actions:getStopRouteIds":
+                json = stopRouteIds(args["stopIds"] as? [Double] ?? [])
             case "actions:getStopRoutes":
                 json = stopRoutes(args["stopIds"] as? [Double] ?? [])
             default:
@@ -640,6 +707,10 @@ private enum City {
                 #"{"_id":"sc\#(shortName)\#(day)","routeShortName":"\#(shortName)","serviceDay":"\#(day)","routeLongName":"A - B","serviceName":"\#(day)","serviceStart":"02.11.2026","inStopName":"End 1","outStopName":"End 0","inDepartures":[\#(departures)],"outDepartures":[\#(departures)]}"#
             }
             return "[\(rows.joined(separator: ","))]"
+        }
+
+        private func stopRouteIds(_ stopIds: [Double]) -> String {
+            "[\(stopIds.map { "[\($0),1,2,3,4]" }.joined(separator: ","))]"
         }
 
         private func stopRoutes(_ stopIds: [Double]) -> String {

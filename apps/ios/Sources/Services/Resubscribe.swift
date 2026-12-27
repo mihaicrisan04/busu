@@ -1,3 +1,4 @@
+import Combine
 import ConvexMobile
 import Foundation
 
@@ -66,10 +67,20 @@ extension ConvexService {
         report: (Error) -> Void,
         handle: (T) async -> Bool
     ) async {
+        await keepSubscribed(to: { subscribe(to: name, with: args, yielding: T.self) }, report: report, handle: handle)
+    }
+
+    /// The same for a feed that picks its own query; `feed` runs again on every resubscribe.
+    @MainActor
+    func keepSubscribed<T>(
+        to feed: () -> AnyPublisher<T, ClientError>,
+        report: (Error) -> Void,
+        handle: (T) async -> Bool
+    ) async {
         var resubscribe = Resubscribe()
         while !Task.isCancelled {
             do {
-                for try await update in subscribe(to: name, with: args, yielding: T.self).values {
+                for try await update in feed().values {
                     resubscribe.received()
                     guard await handle(update) else { return }
                 }

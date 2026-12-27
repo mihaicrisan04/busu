@@ -23,7 +23,12 @@ data class PlainSchedule(
     val outStopName: String,
     val inDepartures: List<String>,
     val outDepartures: List<String>,
+    /** The version the backend served: a changed row never keeps its value. null for a row cached before it was kept. */
+    val syncedAt: Double? = null,
 ) {
+    /** The backend's `scheduleKey`. */
+    val key: String get() = "$routeShortName:$serviceDay"
+
     /**
      * Departures for a direction: the backend orients timetables so 0 is `in`
      * and 1 is `out`. Unless [fallingBack] is off, an empty column falls back
@@ -36,3 +41,7 @@ data class PlainSchedule(
         return (if (primary.isEmpty() && fallingBack) fallback else primary).toDepartures()
     }
 }
+
+/** `actions:getChangedSchedules`: what differs from a saved copy of every line's timetables. */
+@Serializable
+data class ScheduleChanges(val changed: List<PlainSchedule>, val removed: List<String>)

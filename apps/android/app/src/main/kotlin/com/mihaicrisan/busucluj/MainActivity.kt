@@ -116,8 +116,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        graph.repository.start()
+        // first, so what starts next is asked on a connection that's up or on its way
         graph.convex.startHeartbeat(HeartbeatHolder.APP)
+        graph.repository.start()
         graph.appGate.start()
         lifecycleScope.launch(Dispatchers.IO) { Telemetry.registerWidgetCensus(WidgetCensus.current(applicationContext)) }
         lifecycleScope.launch {
