@@ -47,6 +47,8 @@ internal class RiderLocationProvider(private val source: LocationProvider) : Loc
         }
 
         override fun onBearingUpdated(vararg bearing: Double, options: (ValueAnimator.() -> Unit)?) {
+            // a phone with a broken compass sends NaN, which crashes Mapbox once the map follows the rider
+            if (bearing.last().isNaN()) return
             if (isMapCovered) missedBearing = bearing.last() else map.onBearingUpdated(*bearing, options = options)
         }
 

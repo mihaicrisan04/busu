@@ -99,4 +99,17 @@ class RiderLocationProviderTest {
         phone.fix(home)
         assertEquals(listOf(home), dot.places)
     }
+
+    @Test
+    fun `a broken compass reading never reaches the map`() {
+        provider.isAllowed = true
+        provider.registerLocationConsumer(dot)
+        phone.turn(Double.NaN)
+        phone.turn(10.0)
+        provider.isMapCovered = true
+        phone.turn(Double.NaN)
+        provider.isMapCovered = false
+        phone.turn(20.0)
+        assertEquals(listOf(10.0, 20.0), dot.bearings)
+    }
 }
