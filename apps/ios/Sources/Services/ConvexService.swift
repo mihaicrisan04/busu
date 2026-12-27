@@ -30,15 +30,13 @@ final class ConvexService: ConvexReading {
         watches = [
             connection.state.sink { [socketState] in socketState.send($0) },
             // the SDK can be most of a minute into its waits by the time the network is back
-            NetworkPath.shared.isSatisfied.removeDuplicates().dropFirst().filter { $0 == true }
-                .sink { [connection] _ in connection.reconnectIfDown() }
+            NetworkPath.shared.arrivals.sink { [connection] in connection.reconnectIfDown() }
         ]
     }
 
-    /// For a mutation that isn't safe to repeat: it stays with this client
-    /// even if a fresh one takes over meanwhile.
-    var currentClient: ConvexCalls {
-        connection.client
+    /// A mutation that isn't safe to repeat.
+    func mutateOnce<T>(_ call: (ConvexCalls) async throws -> T) async throws -> T {
+        try await connection.once(call)
     }
 
     func subscribe<T: Decodable>(
@@ -192,9 +190,7 @@ final class ConvexService: ConvexReading {
         connection.reconnectIfDown()
         guard heartbeatTask == nil else { return }
         heartbeatTask = Task {
-            async let _: Void = connection.rescueWhenStuck(
-                isOnline: NetworkPath.shared.isSatisfied.map { $0 != false }.eraseToAnyPublisher()
-            )
+            async let _: Void = connection.rescueWhenStuck(isOnline: NetworkPath.shared.isSatisfied)
             while !Task.isCancelled {
                 try? await connection.repeatable { try await $0.mutation("activity:heartbeat", with: nil) }
                 try? await Task.sleep(for: .seconds(60))

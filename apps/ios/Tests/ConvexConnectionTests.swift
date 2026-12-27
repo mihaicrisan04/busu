@@ -2,6 +2,7 @@
 import Combine
 import ConvexMobile
 import Foundation
+import Network
 import os
 import Testing
 
@@ -55,9 +56,11 @@ private final class FakeClient: ConvexCalls, @unchecked Sendable {
 
 /// A connection over fake clients, and a server that answers plain requests or doesn't.
 private final class Rig: @unchecked Sendable {
-    private let clients = OSAllocatedUnfairLock(initialState: [FakeClient]())
+    /// Only the newest, so a replaced one goes away like the SDK's.
+    private let clients = OSAllocatedUnfairLock(initialState: (opened: 0, newest: FakeClient?.none))
     private let server = OSAllocatedUnfairLock(initialState: (answers: false, asked: 0))
-    let isOnline = CurrentValueSubject<Bool, Never>(true)
+    let isOnline = CurrentValueSubject<Bool?, Never>(true)
+    private let waits = OSAllocatedUnfairLock(initialState: [Int]())
     private(set) var connection: ConvexConnection!
     private var rescue: Task<Void, Never>?
 
@@ -65,21 +68,25 @@ private final class Rig: @unchecked Sendable {
         connection = ConvexConnection(
             open: { [clients] in
                 let client = FakeClient()
-                clients.withLock { $0.append(client) }
+                clients.withLock { $0 = ($0.opened + 1, client) }
                 return client
             },
             isServerAnswering: { [server] _ in
                 server.withLock { $0.asked += 1; return $0.answers }
             },
-            patience: { _ in .milliseconds(40) }
+            patience: { [waits] round in
+                waits.withLock { $0.append(round) }
+                return .milliseconds(40)
+            }
         )
     }
 
     deinit { rescue?.cancel() }
 
-    var opened: Int { clients.withLock { $0.count } }
-    var newest: FakeClient { clients.withLock { $0.last! } }
+    var opened: Int { clients.withLock { $0.opened } }
+    var newest: FakeClient { clients.withLock { $0.newest! } }
     var timesAsked: Int { server.withLock { $0.asked } }
+    var rounds: [Int] { waits.withLock { $0 } }
 
     func answers(_ answers: Bool) {
         server.withLock { $0.answers = answers }
@@ -87,17 +94,13 @@ private final class Rig: @unchecked Sendable {
 
     func startRescuing() {
         rescue = Task { [connection, isOnline] in
-            await connection!.rescueWhenStuck(isOnline: isOnline.eraseToAnyPublisher())
+            await connection!.rescueWhenStuck(isOnline: isOnline)
         }
     }
 
     func stopRescuing() async {
         rescue?.cancel()
         await rescue?.value
-    }
-
-    func forgetClients() {
-        clients.withLock { $0 = [] }
     }
 }
 
@@ -203,6 +206,70 @@ struct ConvexReconnectTests {
         #expect(try await read.value == "new")
     }
 
+    /// A Live Activity registered while the connection is stuck.
+    @Test func aCallThatMustNotRepeatWaitsForTheFreshClientAndIsSentOnce() async throws {
+        let rig = Rig()
+        let start = Task { try await rig.connection.once { client -> String in try await client.mutation("start", with: nil) } }
+        let first = rig.newest
+        await until { first.timesStarted == 1 }
+        first.socket.send(.connecting)
+        first.socket.send(.connecting)
+        rig.connection.reconnectIfDown()
+        let second = rig.newest
+        second.socket.send(.connected)
+        await until { second.calls == 1 }
+        #expect(first.calls == 0)
+        second.socket.send(.connecting)
+        rig.connection.reconnectIfDown()
+        rig.newest.socket.send(.connected)
+        await aWhile()
+        #expect(rig.newest.calls == 0)
+        second.answer(.success("id"))
+        #expect(try await start.value == "id")
+    }
+
+    @Test func aCallThatMustNotRepeatGivesUpWithItsCaller() async {
+        let rig = Rig()
+        let start = Task { try await rig.connection.once { client -> String in try await client.mutation("start", with: nil) } }
+        await until { rig.newest.timesStarted == 1 }
+        rig.newest.socket.send(.connecting)
+        start.cancel()
+        await #expect(throws: CancellationError.self) { try await start.value }
+        rig.newest.socket.send(.connected)
+        await aWhile()
+        #expect(rig.newest.calls == 0)
+    }
+
+    /// A heartbeat pending on a dropped client keeps it alive.
+    @Test func onlySoManyReplacedClientsLinger() async {
+        let rig = Rig()
+        let heartbeat = Task { try await rig.connection.repeatable { client -> String in try await client.mutation("heartbeat", with: nil) } }
+        var lingering: [FakeClient] = []
+        for _ in 0 ..< ConvexConnection.maxLingering {
+            let client = rig.newest
+            client.socket.send(.connected)
+            await until { client.calls == 1 }
+            client.socket.send(.connecting)
+            rig.connection.reconnectIfDown()
+            lingering.append(client)
+        }
+        #expect(rig.opened == ConvexConnection.maxLingering + 1)
+
+        let last = rig.newest
+        rig.answers(true)
+        rig.startRescuing()
+        last.socket.send(.connecting)
+        rig.connection.reconnectIfDown()
+        await until { rig.timesAsked >= 2 }
+        #expect(rig.opened == ConvexConnection.maxLingering + 1)
+
+        // one hung attempt ends, and the rescue it held up goes ahead
+        lingering.removeFirst().answer(.success("late"))
+        await until { rig.opened == ConvexConnection.maxLingering + 2 }
+        heartbeat.cancel()
+        lingering.forEach { $0.answer(.success("late")) }
+    }
+
     /// The SDK holds on to a client for as long as a call on it is pending.
     @Test func nothingIsAskedOfAClientThatIsDown() async {
         let rig = Rig()
@@ -253,7 +320,6 @@ struct ConvexReconnectTests {
         first?.socket.send(.connecting)
         first?.socket.send(.connecting)
         rig.connection.reconnectIfDown()
-        rig.forgetClients()
         await until { first == nil }
     }
 }
@@ -284,6 +350,18 @@ struct ConvexRescueTests {
         #expect(rig.opened == 2)
     }
 
+    /// At launch the first attempt starts while the rescue does.
+    @Test func anAttemptThatStartsTogetherWithTheRescueIsNoticed() async {
+        let rigs = (0 ..< 300).map { _ in Rig() }
+        for rig in rigs {
+            rig.answers(true)
+            rig.startRescuing()
+            usleep(.random(in: 0 ... 60)) // so some land in the middle of its start
+            rig.newest.socket.send(.connecting)
+        }
+        await until { rigs.allSatisfy { $0.opened == 2 } }
+    }
+
     @Test func nothingIsTriedWithoutANetwork() async {
         let rig = Rig()
         rig.answers(true)
@@ -303,8 +381,8 @@ struct ConvexRescueTests {
         rig.startRescuing()
         for _ in 0 ..< 8 {
             rig.newest.socket.send(.connecting)
-            try? await Task.sleep(for: .milliseconds(60))
         }
+        await aWhile()
         #expect(rig.opened == 1)
         #expect(rig.timesAsked == 0)
     }
@@ -319,6 +397,22 @@ struct ConvexRescueTests {
             rig.newest.socket.send(.connecting)
             await until { rig.opened == opened + 1 }
         }
+    }
+
+    /// Stuck once, connected for a while, then stuck again.
+    @Test func patienceStartsOverOnceAClientHasConnected() async {
+        let rig = Rig()
+        rig.answers(true)
+        rig.startRescuing()
+        rig.newest.socket.send(.connecting)
+        await until { rig.opened == 2 }
+        rig.newest.socket.send(.connecting)
+        rig.newest.socket.send(.connected)
+        await aWhile()
+        let before = rig.rounds.count
+        rig.newest.socket.send(.connecting)
+        await until { rig.opened == 3 }
+        #expect(rig.rounds.dropFirst(before).allSatisfy { $0 == 0 })
     }
 
     @Test func itStopsInTheBackground() async {
@@ -375,5 +469,68 @@ struct ConnectProgressTests {
         progress.changed(to: .connecting, at: start)
         #expect(!progress.isWorthReplacing(at: start + .seconds(14)))
         #expect(progress.isWorthReplacing(at: start + .seconds(15)))
+    }
+}
+
+struct NetworkArrivalTests {
+    private func reading(_ interface: NetworkReading.Interface, isExpensive: Bool = false) -> NetworkReading {
+        NetworkReading(interface: interface, isExpensive: isExpensive, isConstrained: false)
+    }
+
+    private func reconnecting(_ rig: Rig, on readings: CurrentValueSubject<NetworkReading?, Never>) -> AnyCancellable {
+        NetworkPath.arrivals(readings).sink { rig.connection.reconnectIfDown() }
+    }
+
+    @Test func aFlappingNetworkLeavesAConnectionThatIsUpAlone() {
+        let rig = Rig(), readings = CurrentValueSubject<NetworkReading?, Never>(nil)
+        let watch = reconnecting(rig, on: readings)
+        rig.newest.socket.send(.connecting)
+        rig.newest.socket.send(.connected)
+        for _ in 0 ..< 20 {
+            [.wifi, .cellular, .offline, .other].forEach { readings.send(reading($0)) }
+        }
+        #expect(rig.opened == 1)
+        watch.cancel()
+    }
+
+    @Test func aFlappingNetworkDoesNotKeepAFreshClientFromConnecting() {
+        let rig = Rig(), readings = CurrentValueSubject<NetworkReading?, Never>(nil)
+        let watch = reconnecting(rig, on: readings)
+        readings.send(reading(.wifi))
+        rig.newest.socket.send(.connecting)
+        rig.newest.socket.send(.connected)
+        rig.newest.socket.send(.connecting)
+        readings.send(reading(.cellular))
+        #expect(rig.opened == 2)
+        rig.newest.socket.send(.connecting)
+        for _ in 0 ..< 20 {
+            [.wifi, .cellular, .offline].forEach { readings.send(reading($0)) }
+        }
+        #expect(rig.opened == 2)
+        watch.cancel()
+    }
+
+    /// A VPN's path also lists the network it runs over.
+    @Test func aVPNOverTheSameNetworkIsNotASwitch() {
+        let withVPN = NetworkReading.Interface.of(satisfied: true) { [.other, .wifi].contains($0) }
+        let without = NetworkReading.Interface.of(satisfied: true) { $0 == .wifi }
+        #expect(withVPN == without)
+    }
+
+    /// Wi-Fi without internet to cellular never passes through "no network".
+    @Test func aReturnAndASwitchCountButARepeatedReadingDoesNot() {
+        let readings = CurrentValueSubject<NetworkReading?, Never>(nil)
+        var arrivals = 0
+        let watch = NetworkPath.arrivals(readings).sink { arrivals += 1 }
+        readings.send(reading(.wifi))
+        readings.send(reading(.wifi, isExpensive: true))
+        #expect(arrivals == 0)
+        readings.send(reading(.cellular))
+        #expect(arrivals == 1)
+        readings.send(reading(.offline))
+        #expect(arrivals == 1)
+        readings.send(reading(.cellular))
+        #expect(arrivals == 2)
+        watch.cancel()
     }
 }

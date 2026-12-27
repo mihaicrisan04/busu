@@ -36,8 +36,12 @@ extension ConvexClientWithAuth: ConvexCalls where T == Void {
 /// until it's up, so calls wait here for the connection instead.
 final class ConvexLink {
     let client: ConvexCalls
-    /// How many clients in a row got stuck before this one.
-    let stuckBefore: Int
+    private let stuckBefore: Int
+    /// How many clients in a row got stuck before this one, none once it has connected.
+    var stuckInARow: Int {
+        progress.value.hasConnected ? 0 : stuckBefore
+    }
+
     let progress = CurrentValueSubject<ConnectProgress, Never>(ConnectProgress())
     private var watch: AnyCancellable?
     private let connecting = OSAllocatedUnfairLock(initialState: false)
@@ -122,6 +126,15 @@ final class ConvexConnection {
     private let isServerAnswering: (_ within: Duration) async -> Bool
     private let patience: (_ round: Int) -> Duration
     private let replacing = NSLock()
+    /// Replaced clients, guarded by `replacing`. A heartbeat sent just before a
+    /// drop keeps its client, threads and all, until that client's attempt ends.
+    private var replaced: [Weak] = []
+    /// More of them than this and the client in use stays, stuck or not.
+    static let maxLingering = 4
+
+    private struct Weak {
+        weak var client: ConvexCalls?
+    }
 
     init(
         open: @escaping () -> ConvexCalls,
@@ -141,10 +154,6 @@ final class ConvexConnection {
         .seconds(8 << min(round, 2)) * Double.random(in: 1 ... 1.5)
     }
 
-    var client: ConvexCalls {
-        current.value.client
-    }
-
     var state: AnyPublisher<WebSocketState, Never> {
         current.map(\.progress).switchToLatest().compactMap(\.state).eraseToAnyPublisher()
     }
@@ -158,6 +167,16 @@ final class ConvexConnection {
             }
             .switchToLatest()
             .eraseToAnyPublisher()
+    }
+
+    /// For a call that isn't safe to repeat: it waits for whichever client gets
+    /// up first and stays with that one, which sends it again only as the same
+    /// request.
+    func once<T>(_ call: (ConvexCalls) async throws -> T) async throws -> T {
+        for await client in current.map(\.connected).switchToLatest().first().values {
+            return try await call(client)
+        }
+        throw CancellationError()
     }
 
     /// Only for a call that is safe to repeat: one still pending when a fresh
@@ -195,45 +214,53 @@ final class ConvexConnection {
     /// SDK, which tries again by itself. One that is stuck is given up once the
     /// server answers a plain request: that went through everything a connection
     /// needs, and started later.
-    func rescueWhenStuck(isOnline: AnyPublisher<Bool, Never>) async {
+    func rescueWhenStuck(isOnline: CurrentValueSubject<Bool?, Never>) async {
         var rescue: Task<Void, Never>?
         defer { rescue?.cancel() }
-        let changes = current
-            .map { link in link.progress.map { (link, $0) } }
-            .switchToLatest()
-            .combineLatest(isOnline.removeDuplicates())
+        // only that something changed: Combine can deliver two changes from two threads
+        // the wrong way round, so what to do is read afresh
+        let changes = current.map(\.progress).switchToLatest().map { _ in }
+            .merge(with: isOnline.removeDuplicates().map { _ in })
             .buffer(size: 1, prefetch: .byRequest, whenFull: .dropOldest)
-        for await ((link, progress), online) in changes.values {
+        for await _ in changes.values {
             rescue?.cancel()
-            guard online, progress.state == .connecting else { continue }
+            let link = current.value, progress = link.progress.value
+            guard isOnline.value != false, progress.state == .connecting else { continue }
             rescue = Task { await replaceOnceAnswered(link, after: progress.longestRest) }
         }
     }
 
     private func replaceOnceAnswered(_ link: ConvexLink, after rest: Duration) async {
-        var round = link.stuckBefore
+        var round = link.stuckInARow
         try? await Task.sleep(for: rest + patience(round))
         while !Task.isCancelled {
             let limit = patience(round)
             let nextTry = ContinuousClock.now + limit
-            if await isServerAnswering(limit) {
-                guard !Task.isCancelled else { return }
-                return replace(link, stuckBefore: link.stuckBefore + 1)
+            if await isServerAnswering(limit), !Task.isCancelled, replace(link, stuckBefore: link.stuckInARow + 1) {
+                return
             }
             try? await Task.sleep(until: nextTry)
             round += 1
         }
     }
 
-    private func replace(_ link: ConvexLink, stuckBefore: Int) {
-        replacing.withLock {
-            guard current.value === link, link.progress.value.state != .connected else { return }
+    @discardableResult
+    private func replace(_ link: ConvexLink, stuckBefore: Int) -> Bool {
+        let isReplaced = replacing.withLock {
+            replaced.removeAll { $0.client == nil }
+            guard current.value === link, link.progress.value.state != .connected,
+                  replaced.count < Self.maxLingering
+            else { return false }
+            replaced.append(Weak(client: link.client))
             current.send(ConvexLink(client: open(), stuckBefore: stuckBefore))
+            return true
         }
-        // letting go of the last reference waits for the client's threads, so never on the caller's
-        Task.detached(priority: .utility) {
-            try? await Task.sleep(for: .seconds(1))
+        guard isReplaced else { return false }
+        // letting go of the last reference waits for the client's threads, a hung name
+        // lookup too, so never on the caller's or one of the few that tasks share
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 1) {
             withExtendedLifetime(link) {}
         }
+        return true
     }
 }
