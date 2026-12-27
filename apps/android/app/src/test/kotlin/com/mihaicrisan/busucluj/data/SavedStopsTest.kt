@@ -148,18 +148,18 @@ class SavedStopsTest {
         val backend = backend(1)
         backend.ffi.action(stops) { throw ClientException.ServerException("down") }
         backend.ffi.action("actions:getStopRoutes") { stopRoutesJson(1) }
-        val viewModel = StationSearchViewModel(backend.repository)
-        backgroundScope.launch { viewModel.stopLines.collect {} }
+        val viewModel = StationSearchViewModel(backend.repository, UnconfinedTestDispatcher(testScheduler))
+        backgroundScope.launch { viewModel.stations.collect {} }
         backend.repository.start()
         runCurrent()
-        assertEquals(setOf(1), viewModel.stopLines.value!!.keys)
+        assertEquals(setOf(1), viewModel.stations.value!!.lines!!.keys)
 
         backend.ffi.action(stops) { "[${stopJson(1)},${stopJson(2)}]" }
         backend.ffi.action("actions:getStopRoutes") { throw ClientException.ServerException("down") }
         backend.repository.recover()
         runCurrent()
         assertEquals(listOf(1, 2), backend.shown)
-        assertEquals(setOf(1), viewModel.stopLines.value!!.keys)
+        assertEquals(setOf(1), viewModel.stations.value!!.lines!!.keys)
     }
 
     // once a day
@@ -321,17 +321,17 @@ class SavedStopsTest {
         val backend = backend(1)
         backend.ffi.action(stops) { "[${stopJson(1)}]" }
         backend.ffi.action("actions:getStopRoutes") { throw ClientException.ServerException("down") }
-        val viewModel = StationSearchViewModel(backend.repository)
-        backgroundScope.launch { viewModel.stopLines.collect {} }
+        val viewModel = StationSearchViewModel(backend.repository, UnconfinedTestDispatcher(testScheduler))
+        backgroundScope.launch { viewModel.stations.collect {} }
         backend.repository.start()
         runCurrent()
-        assertTrue(viewModel.stopLines.value!!.isEmpty())
+        assertTrue(viewModel.stations.value!!.lines!!.isEmpty())
 
         // the stops come back the same, so they alone wouldn't ask again
         backend.ffi.action("actions:getStopRoutes") { stopRoutesJson(1) }
         backend.ffi.pushSocket(WebSocketState.CONNECTING)
         backend.ffi.pushSocket(WebSocketState.CONNECTED)
         advanceTimeBy(11_000)
-        assertEquals(listOf("25"), viewModel.stopLines.value!!.getValue(1).map { it.routeShortName })
+        assertEquals(listOf("25"), viewModel.stations.value!!.lines!!.getValue(1).map { it.routeShortName })
     }
 }

@@ -11,22 +11,30 @@ import Testing
 @MainActor
 private final class PendingReads: ConvexReading {
     private(set) var calls: [String] = []
+    /// "name=value", call by call.
+    private(set) var arguments: [[String]] = []
+    /// The arguments of the latest call, encoded as they go over the wire.
+    private(set) var lastArguments: [String: String] = [:]
     /// Answered on the spot instead of pending.
     var immediate: [String: Result<String, Error>] = [:]
     private var pending: [(name: String, continuation: CheckedContinuation<String, Error>)] = []
     /// Stands in for `ConvexService.readDeadline`.
     var deadline = Duration.seconds(5)
 
-    nonisolated func read<T: Decodable>(_ name: String, with _: [String: ConvexEncodable?]) async throws -> T {
+    nonisolated func read<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]) async throws -> T {
+        let encoded = args.compactMapValues { try? $0?.convexEncode() }
+        await MainActor.run { lastArguments = encoded }
         let deadline = await deadline
+        let arguments = args.keys.sorted().map { "\($0)=\((try? args[$0]??.convexEncode()) ?? "null")" }
         return try await ConvexService.retryingDroppedChannel(delays: [.zero, .zero]) {
-            let json = try await ConvexService.withDeadline(deadline) { try await self.attempt(name) }
+            let json = try await ConvexService.withDeadline(deadline) { try await self.attempt(name, arguments) }
             return try JSONDecoder().decode(T.self, from: Data(json.utf8))
         }
     }
 
-    private func attempt(_ name: String) async throws -> String {
+    private func attempt(_ name: String, _ arguments: [String]) async throws -> String {
         calls.append(name)
+        self.arguments.append(arguments)
         if let result = immediate[name] {
             return try result.get()
         }
@@ -104,12 +112,16 @@ private func renamedShapeBundleJSON(points: Bool) -> String {
     return #"{"route":\#(routeJSON),"trips":[\#(trip)],"activeTrip":\#(trip),"shapes":[\#(shape)],"stops":[\#(stopJSON)]}"#
 }
 
-private func scheduleJSON(firstDeparture: String) -> String {
-    #"{"_id":"sc1","routeShortName":"1","serviceDay":"lv","routeLongName":"A - B","serviceName":"Luni-Vineri","serviceStart":"02.11.2026","inStopName":"A","outStopName":"B","inDepartures":["\#(firstDeparture)"],"outDepartures":["07:45"]}"#
+private func scheduleJSON(firstDeparture: String, on day: ServiceDay = .weekday) -> String {
+    #"{"_id":"sc1","routeShortName":"1","serviceDay":"\#(day.rawValue)","routeLongName":"A - B","serviceName":"Luni-Vineri","serviceStart":"02.11.2026","inStopName":"A","outStopName":"B","inDepartures":["\#(firstDeparture)"],"outDepartures":["07:45"]}"#
+}
+
+private func servedJSON(_ line: String, _ day: String, _ departure: String, syncedAt: Int, terminal: String = "A") -> String {
+    #"{"_id":"\#(line)\#(day)","routeShortName":"\#(line)","serviceDay":"\#(day)","routeLongName":"A - B","serviceName":"","serviceStart":"02.11.2026","inStopName":"\#(terminal)","outStopName":"B","inDepartures":["\#(departure)"],"outDepartures":[],"syncedAt":\#(syncedAt).0}"#
 }
 
 private func connectionsJSON(routeId: Int) -> String {
-    #"[{"stopId":1,"routes":[{"routeId":\#(routeId),"routeShortName":"\#(routeId)","routeType":3}]}]"#
+    "[[1.0,\(routeId).0]]" // stop 1, served by one line
 }
 
 private func route(_ routeId: Int) -> Route {
@@ -141,6 +153,7 @@ struct ConvexRecoveryTests {
         ) { [captures] _, context in
             captures.contexts.append(context)
         }
+        repository.routeMap = [1: route(1), 2: route(2)] // the lines `connectionsJSON` names
     }
 
     @Test func reconnectRetriesWhatFailedWhileTheBackendWasDown() async throws {
@@ -530,26 +543,26 @@ struct ConvexRecoveryTests {
 
     @Test func lateSuccessAfterCancellationWritesNothing() async {
         let lookup = Task { await repository.fetchStopRoutes(stopIds: [1]) }
-        await until { reads.count("actions:getStopRoutes") == 1 }
+        await until { reads.count("actions:getStopRouteIds") == 1 }
         lookup.cancel()
-        await reads.answer("actions:getStopRoutes", with: .success(connectionsJSON(routeId: 1)))
+        await reads.answer("actions:getStopRouteIds", with: .success(connectionsJSON(routeId: 1)))
         #expect(await lookup.value == nil)
 
         // nothing was cached, so the next lookup asks again
         let retry = Task { await repository.fetchStopRoutes(stopIds: [1]) }
-        await reads.answer("actions:getStopRoutes", with: .success(connectionsJSON(routeId: 1)))
+        await reads.answer("actions:getStopRouteIds", with: .success(connectionsJSON(routeId: 1)))
         #expect(await retry.value?[1]?.map(\.routeId) == [1])
         #expect(captures.contexts.isEmpty)
     }
 
     @Test func cancelledCallerStopsRetryingAndReportsNothing() async {
         let lookup = Task { await repository.fetchStopRoutes(stopIds: [1]) }
-        await until { reads.count("actions:getStopRoutes") == 1 }
+        await until { reads.count("actions:getStopRouteIds") == 1 }
         lookup.cancel()
-        await reads.answer("actions:getStopRoutes", with: dropped)
+        await reads.answer("actions:getStopRouteIds", with: dropped)
 
         #expect(await lookup.value == nil)
-        #expect(reads.count("actions:getStopRoutes") == 1)
+        #expect(reads.count("actions:getStopRouteIds") == 1)
         #expect(captures.contexts.isEmpty)
     }
 
@@ -580,22 +593,22 @@ struct ConvexRecoveryTests {
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
         reads.immediate["actions:getRouteBundle"] = .success(bundleJSON)
-        reads.immediate["actions:getStopRoutes"] = dropped
+        reads.immediate["actions:getStopRouteIds"] = dropped
 
         map.openLine(route(1), from: .search)
         await until { map.details.stopRoutesFailed }
 
-        reads.immediate["actions:getStopRoutes"] = nil
+        reads.immediate["actions:getStopRouteIds"] = nil
         map.retryFailedLoads()
-        await until { reads.count("actions:getStopRoutes") == 4 }
+        await until { reads.count("actions:getStopRouteIds") == 4 }
         map.openLine(route(2), from: .search)
-        await until { reads.count("actions:getStopRoutes") == 5 }
+        await until { reads.count("actions:getStopRouteIds") == 5 }
 
-        await reads.answer("actions:getStopRoutes", with: .success(connectionsJSON(routeId: 1)))
+        await reads.answer("actions:getStopRouteIds", with: .success(connectionsJSON(routeId: 1)))
         try await Task.sleep(for: .milliseconds(50))
         #expect(map.details.stopRoutes.isEmpty)
 
-        await reads.answer("actions:getStopRoutes", with: .success(connectionsJSON(routeId: 2)))
+        await reads.answer("actions:getStopRouteIds", with: .success(connectionsJSON(routeId: 2)))
         await until { !map.details.stopRoutes.isEmpty }
         #expect(map.selection?.routeId == 2)
         #expect(map.details.stopRoutes[1]?.map(\.routeId) == [2])
@@ -617,7 +630,7 @@ struct ConvexRecoveryTests {
         let map = MapViewModel(retryDelays: [])
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .failure(ClientError.ServerError(msg: "Server Error"))
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
 
         map.openLine(route(1), from: .search)
         await reads.answer("actions:getRouteBundle", with: .success(twoWayBundleJSON))
@@ -625,7 +638,7 @@ struct ConvexRecoveryTests {
             await reads.answer("actions:getRouteBundle", with: dropped) // the other direction
         }
         await untilTheLoadEnds(map)
-        #expect(reads.count("actions:getStopRoutes") == 1)
+        #expect(reads.count("actions:getStopRouteIds") == 1)
         #expect(map.details.scheduleFailed)
         #expect(map.details.directionStops[1] == nil)
         #expect(map.details.directionStops[0] != nil)
@@ -634,7 +647,7 @@ struct ConvexRecoveryTests {
         map.retryFailedLoads()
         await reads.answer("actions:getRouteBundle", with: .success(returnBundleJSON))
         await until { map.details.directionStops[1] != nil && !map.details.scheduleFailed }
-        await until { reads.count("actions:getStopRoutes") == 2 }
+        await until { reads.count("actions:getStopRouteIds") == 2 }
 
         // the main bundle wasn't refetched, the loaded direction stayed on screen
         #expect(reads.count("actions:getRouteBundle") == 5)
@@ -650,7 +663,7 @@ struct ConvexRecoveryTests {
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .failure(ClientError.ServerError(msg: "Server Error"))
         reads.immediate["actions:getRouteBundle"] = .success(bundleJSON)
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
         map.openLine(route(1), from: .search)
         await untilTheLoadEnds(map)
         #expect(map.details.scheduleFailed)
@@ -681,6 +694,95 @@ struct ConvexRecoveryTests {
         // refreshed rows aren't fetched again
         await schedules.load(route: route(1))
         #expect(reads.count("actions:getRouteSchedule") == calls + 1)
+    }
+
+    @Test func aSavedTimetableCopyIsPatchedWithWhatChanged() async throws {
+        let file = URL.temporaryDirectory.appending(path: "\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let changes = "actions:getChangedSchedules"
+        func refresh(full: Bool = false) async -> [String: String]? {
+            let rows = await WidgetTimetableSync.currentRows(using: repository, full: full, file: file)
+            return rows.map { Dictionary(uniqueKeysWithValues: $0.map { ($0.scheduleKey, $0.inDepartures[0]) }) }
+        }
+        func answers(_ changed: [String], removed: String = "") {
+            reads.immediate[changes] = .success(#"{"changed":[\#(changed.joined(separator: ","))],"removed":[\#(removed)]}"#)
+        }
+
+        // no copy: everything, in one call
+        answers([
+            servedJSON("25", "lv", "05:00", syncedAt: 1),
+            servedJSON("25", "s", "06:00", syncedAt: 1),
+            servedJSON("M26", "d", "07:00", syncedAt: 2)
+        ])
+        #expect(await refresh() == ["25:lv": "05:00", "25:s": "06:00", "M26:d": "07:00"])
+        #expect(reads.lastArguments["have"] == "[]")
+        #expect(reads.count(changes) == 1)
+
+        // a failed refresh leaves the copy as it was
+        reads.immediate[changes] = .failure(ClientError.ServerError(msg: "Server Error"))
+        #expect(await refresh() == nil)
+
+        answers([servedJSON("25", "lv", "05:10", syncedAt: 3)], removed: #""M26:d""#)
+        #expect(await refresh() == ["25:lv": "05:10", "25:s": "06:00"])
+        #expect(try askedVersions() == [1: ["25:lv", "25:s"], 2: ["M26:d"]])
+
+        answers([])
+        #expect(await refresh() == ["25:lv": "05:10", "25:s": "06:00"])
+        #expect(try askedVersions() == [1: ["25:s"], 3: ["25:lv"]])
+
+        // an answer that would leave no timetable at all isn't believed
+        answers([], removed: #""25:lv","25:s""#)
+        #expect(await refresh() == nil)
+
+        // forced, unreadable or a week old: everything again
+        answers([servedJSON("25", "lv", "05:20", syncedAt: 4)])
+        #expect(await refresh(full: true) == ["25:lv": "05:20"])
+        #expect(reads.lastArguments["have"] == "[]")
+        #expect(await SavedTimetables.load(from: file, now: .now + SavedTimetables.maxAge) == nil)
+        #expect(await SavedTimetables.load(from: file, now: .now - 60) == nil)
+        try Data("{".utf8).write(to: file)
+        #expect(await refresh() == ["25:lv": "05:20"])
+        #expect(reads.lastArguments["have"] == "[]")
+    }
+
+    @Test func aBackendWithoutTheNewFunctionIsAskedForWholeDays() async throws {
+        let file = URL.temporaryDirectory.appending(path: "\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let saved = try JSONDecoder().decode([PlainSchedule].self, from: Data("[\(servedJSON("99", "lv", "04:00", syncedAt: 1))]".utf8))
+        await SavedTimetables(downloadedAt: .now, rows: saved).save(to: file)
+        reads.immediate["actions:getChangedSchedules"] = .failure(ClientError.ServerError(
+            msg: "[Request ID: 05d1a31f5a121d25] Server Error\nCould not find public function for 'actions:getChangedSchedules'.\n"
+        ))
+
+        reads.immediate["actions:getDaySchedules"] = .failure(ClientError.ServerError(msg: "Server Error"))
+        #expect(await WidgetTimetableSync.currentRows(using: repository, full: false, file: file) == nil)
+        #expect(await SavedTimetables.load(from: file)?.rows == saved)
+
+        reads.immediate["actions:getDaySchedules"] = .success("[\(servedJSON("25", "lv", "05:00", syncedAt: 2))]")
+        let rows = await WidgetTimetableSync.currentRows(using: repository, full: false, file: file)
+        #expect(Set(rows?.map(\.scheduleKey) ?? []) == ["25:lv"])
+        #expect(reads.count("actions:getDaySchedules") == 6)
+        // the first failed day cancels the others, which then may not report
+        #expect(Set(captures.contexts) == ["schedules.day"])
+    }
+
+    private func askedVersions() throws -> [Double: [String]] {
+        struct Group: Decodable {
+            let syncedAt: Double
+            let keys: [String]
+        }
+        let have = try JSONDecoder().decode([Group].self, from: Data(reads.lastArguments["have", default: ""].utf8))
+        return Dictionary(uniqueKeysWithValues: have.map { ($0.syncedAt, $0.keys) })
+    }
+
+    @Test func aPatchedTimetableStillNamesTerminalsAfterTheWeekday() throws {
+        let rows = try ["d", "s", "lv"].map { day in
+            let json = servedJSON("25", day, "05:00", syncedAt: 1, terminal: "from \(day)")
+            return try JSONDecoder().decode(PlainSchedule.self, from: Data(json.utf8))
+        }
+        let line = WidgetTimetable(rows: rows).line("25")
+        #expect(line?.terminals.first?.name == "from lv")
+        #expect(line?.terminals.first?.departures.count == 3)
     }
 
     @Test func bulkSchedulesPublishTogetherAndKeepTheFirstRowPerName() async {
@@ -715,6 +817,95 @@ struct ConvexRecoveryTests {
         #expect(schedules.isLoaded(1))
         #expect(reads.count("actions:getRouteSchedule") == 0)
         #expect(reads.count("actions:getDaySchedules") == 1)
+    }
+
+    /// Line 1's timetable saved on the phone, and a Schedules board loading its day.
+    private func boardWithASavedLine(on day: ServiceDay = .current) async -> SchedulesViewModel {
+        repository.routes = [route(1), route(2)]
+        reads.immediate["actions:getRouteSchedule"] = .success("[\(scheduleJSON(firstDeparture: "07:20", on: day))]")
+        _ = await repository.fetchRouteSchedule(routeShortName: "1")
+        let schedules = SchedulesViewModel()
+        schedules.bind(repository: repository)
+        return schedules
+    }
+
+    private func firstDeparture(_ schedules: SchedulesViewModel) -> String? {
+        schedules.summary(for: 1)?.directions.first?.departures.first?.text
+    }
+
+    @Test func aSavedTimetableShowsWhileTheDayIsStillLoadingAndOutlivesItsFailure() async {
+        let schedules = await boardWithASavedLine()
+        let load = Task { await schedules.loadAll() }
+        await until { schedules.isLoaded(1) }
+        #expect(firstDeparture(schedules) == "07:20")
+        #expect(!schedules.isLoaded(2))
+
+        await reads.answer("actions:getDaySchedules", with: timedOut)
+        await load.value
+        #expect(firstDeparture(schedules) == "07:20")
+
+        // recovery still asks for the current timetables
+        let recovery = Task { await schedules.loadAll() }
+        await reads.answer("actions:getDaySchedules", with: .success("[\(scheduleJSON(firstDeparture: "07:25"))]"))
+        await recovery.value
+        #expect(firstDeparture(schedules) == "07:25")
+        #expect(schedules.isLoaded(2))
+    }
+
+    @Test func aSavedLineMissingFromTheDaysAnswerNoLongerRuns() async {
+        let schedules = await boardWithASavedLine()
+        let load = Task { await schedules.loadAll() }
+        await until { schedules.isLoaded(1) }
+        let other = scheduleJSON(firstDeparture: "07:25").replacingOccurrences(of: #""routeShortName":"1""#, with: #""routeShortName":"2""#)
+        await reads.answer("actions:getDaySchedules", with: .success("[\(other)]"))
+        await load.value
+        #expect(schedules.isLoaded(1))
+        #expect(schedules.summary(for: 1) == nil)
+        #expect(schedules.summary(for: 2) != nil)
+    }
+
+    @Test func aSavedLineThatDoesNotRunTodaySaysSoWhileTheDayLoads() async throws {
+        let otherDay = try #require(ServiceDay.allCases.first { $0 != .current })
+        let schedules = await boardWithASavedLine(on: otherDay)
+        let load = Task { await schedules.loadAll() }
+        await until { schedules.isLoaded(1) }
+        #expect(schedules.summary(for: 1) == nil)
+        await reads.answer("actions:getDaySchedules", with: timedOut)
+        await load.value
+    }
+
+    @Test func savedTimetablesShowOnceTheLinesArriveWhileTheDayIsStillLoading() async {
+        let schedules = await boardWithASavedLine()
+        repository.routes = []
+        let load = Task { await schedules.loadAll() }
+        await until { reads.count("actions:getDaySchedules") == 1 }
+
+        repository.routes = [route(1), route(2)]
+        let row = Task { await schedules.load(route: route(2)) }
+        await until { schedules.isLoaded(1) }
+        #expect(firstDeparture(schedules) == "07:20")
+        #expect(reads.count("actions:getDaySchedules") == 1)
+
+        await reads.answer("actions:getDaySchedules", with: .success("[\(scheduleJSON(firstDeparture: "07:25"))]"))
+        await load.value
+        await row.value
+        #expect(firstDeparture(schedules) == "07:25")
+    }
+
+    @Test func theWidgetRefreshSavesEveryLineForTheAppToo() async {
+        reads.immediate["actions:getDaySchedules"] = .success("[\(scheduleJSON(firstDeparture: "07:20"))]")
+        await WidgetTimetableSync.refresh(using: repository, force: true)
+        #expect(await repository.cachedSchedules().first?.inDepartures == ["07:20"])
+    }
+
+    @Test func savingEveryLineKeepsOnesNeverOpenedAndDropsOnesThatAreGone() async throws {
+        reads.immediate["actions:getRouteSchedule"] = .success("[\(scheduleJSON(firstDeparture: "07:20"))]")
+        _ = await repository.fetchRouteSchedule(routeShortName: "1")
+
+        let other = scheduleJSON(firstDeparture: "07:25").replacingOccurrences(of: #""routeShortName":"1""#, with: #""routeShortName":"2""#)
+        await repository.saveSchedules(try JSONDecoder().decode([PlainSchedule].self, from: Data("[\(other)]".utf8)))
+        #expect(await repository.cachedRouteSchedule(routeShortName: "2").map(\.inDepartures) == [["07:25"]])
+        #expect(await repository.cachedRouteSchedule(routeShortName: "1").isEmpty)
     }
 
     @Test func anEmptyTimetableReplacesTheCachedOne() async {
@@ -753,6 +944,41 @@ struct ConvexRecoveryTests {
         #expect(ready["1_0b"]?.map(\.latitude) == [46.77, 46.78])
         let cached = await repository.cachedShapes(routeId: 1)
         #expect(cached["1_0b"]?.map(\.latitude) == [46.77, 46.78])
+    }
+
+    @Test func anEncodedLineDrawsAndDrawsAgainFromTheCache() async {
+        let line = renamedShapeBundleJSON(points: false)
+        let encoded = line.replacingOccurrences(of: #""points":[]"#, with: #""points":[],"polyline":"_trexA_fy~k@owH?""#)
+        let key = StationRouteKey(routeId: 1, tripId: "1_0", routeType: 3)
+        for answer in [encoded, line] {
+            reads.immediate["actions:getRouteBundle"] = .success(answer)
+            let routes = await StationRouteShapes().routes(for: [key], from: repository)
+            #expect(routes.first?.coordinates.map(\.latitude) == [46.77, 46.775])
+        }
+        #expect(reads.arguments == [
+            ["encodedShapes=true", "includeShapes=true", "includeStops=false", "routeId=1"],
+            ["encodedShapes=true", "includeShapes=false", "includeStops=false", "routeId=1"]
+        ])
+    }
+
+    @Test func anUnreadablePolylineIsAFailedLoad() async {
+        let broken = renamedShapeBundleJSON(points: false)
+            .replacingOccurrences(of: #""points":[]"#, with: #""points":[],"polyline":"_trex""#)
+        reads.immediate["actions:getRouteBundle"] = .success(broken)
+        #expect(await repository.fetchRouteBundle(routeId: 1, tripId: nil, includeShapes: true) == nil)
+    }
+
+    @Test func aBackendThatCannotEncodeShapesIsAskedForThePoints() async {
+        let request = Task { await repository.fetchRouteBundle(routeId: 1, tripId: nil, includeShapes: true) }
+        await reads.answer("actions:getRouteBundle", with: .failure(ClientError.ServerError(
+            msg: "Server Error\nArgumentValidationError: Object contains extra field `encodedShapes`"
+        )))
+        await reads.answer("actions:getRouteBundle", with: .success(renamedShapeBundleJSON(points: true)))
+        #expect(await request.value?.shapes.first?.coordinates.count == 1)
+        #expect(reads.arguments == [
+            ["encodedShapes=true", "includeShapes=true", "includeStops=true", "routeId=1"],
+            ["includeShapes=true", "routeId=1"]
+        ])
     }
 
     @Test func stationRefreshesChangedIDs() async throws {
@@ -794,7 +1020,7 @@ struct ConvexRecoveryTests {
         let map = MapViewModel(retryDelays: [])
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
 
         map.openLine(route(1), from: .search)
         await reads.answer("actions:getRouteBundle", with: .success(renamedShapeBundleJSON(points: false)))
@@ -817,7 +1043,7 @@ struct ConvexRecoveryTests {
         let map = MapViewModel(retryDelays: [.milliseconds(10), .milliseconds(10)])
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
 
         map.openLine(route(1), from: .search)
         await reads.answer("actions:getRouteBundle", with: timedOut)
@@ -840,7 +1066,7 @@ struct ConvexRecoveryTests {
         #expect(reads.count("actions:getRouteBundle") == 3)
 
         reads.immediate["actions:getRouteBundle"] = .success(bundleJSON)
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
         map.retryFailedLoads()
         await until { map.details.bundle != nil }
     }
@@ -849,7 +1075,7 @@ struct ConvexRecoveryTests {
         let map = MapViewModel(retryDelays: [])
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
 
         map.openLine(route(1), from: .search)
         await reads.answer("actions:getRouteBundle", with: timedOut)
@@ -870,7 +1096,7 @@ struct ConvexRecoveryTests {
         let map = MapViewModel(retryDelays: [.milliseconds(1500)])
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
 
         map.openLine(route(1), from: .search)
         await reads.answer("actions:getRouteBundle", with: timedOut)
@@ -889,7 +1115,7 @@ struct ConvexRecoveryTests {
         let map = MapViewModel(retryDelays: [])
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
 
         map.openLine(route(1), direction: 1, from: .schedules)
         #expect(map.details.direction == 1)
@@ -914,7 +1140,7 @@ struct ConvexRecoveryTests {
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
         reads.immediate["actions:getRouteBundle"] = .success(bundleJSON)
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
 
         map.openLine(route(1), from: .search)
         await until { !map.details.isLoading }

@@ -110,7 +110,12 @@ class FakeScheduleDao : ScheduleDao {
         rows = emptyList()
     }
 
+    override suspend fun delete(routeShortName: String, serviceDay: String) {
+        rows = rows.filter { it.routeShortName != routeShortName || it.serviceDay != serviceDay }
+    }
+
     override suspend fun insert(rows: List<LocalSchedule>) {
+        rows.forEach { delete(it.routeShortName, it.serviceDay) }
         this.rows += rows
     }
 }

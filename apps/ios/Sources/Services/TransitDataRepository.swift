@@ -391,8 +391,11 @@ final class TransitDataRepository {
 
     // MARK: - Route Bundle (One-Shot Fetch)
 
-    /// nil when the fetch failed.
-    func fetchRouteBundle(routeId: Int, tripId: String?, includeShapes: Bool) async -> RouteBundle? {
+    /// nil when the fetch failed. `includeStops: false` is for drawing the line
+    /// alone; its `stops` may then be empty.
+    func fetchRouteBundle(
+        routeId: Int, tripId: String?, includeShapes: Bool, includeStops: Bool = true
+    ) async -> RouteBundle? {
         var args: [String: ConvexEncodable?] = [
             // routeId is v.number() (float64) server-side — Int64 would encode
             // as a Convex int64 and fail arg validation.
@@ -403,7 +406,13 @@ final class TransitDataRepository {
             args["tripId"] = tripId
         }
         do {
-            return try await reader.read("actions:getRouteBundle", with: args)
+            do {
+                let compact: [String: ConvexEncodable?] = ["encodedShapes": true, "includeStops": includeStops]
+                return try await reader.read("actions:getRouteBundle", with: args.merging(compact) { $1 })
+            } catch let error where ConvexService.isRejectedArgument(error) {
+                // a backend older than the app
+                return try await reader.read("actions:getRouteBundle", with: args)
+            }
         } catch {
             report(error, "route.bundle")
             return nil
@@ -416,6 +425,16 @@ final class TransitDataRepository {
     /// and when it can't.
     func cachedRouteSchedule(routeShortName: String) async -> [PlainSchedule] {
         await syncManager.getCachedSchedule(routeShortName)
+    }
+
+    /// Every saved line's timetable, to show while the day's load is on its way.
+    func cachedSchedules() async -> [PlainSchedule] {
+        await syncManager.getCachedSchedules()
+    }
+
+    /// Saves every line's timetable, so one never opened shows offline too.
+    func saveSchedules(_ rows: [PlainSchedule]) async {
+        await syncManager.cacheAllSchedules(rows)
     }
 
     /// The line's current day-split timetable, cached for later. CTP changes
@@ -439,8 +458,8 @@ final class TransitDataRepository {
     }
 
     /// One service day's rows for every line in a single call — backs the
-    /// schedules tab. No cache layer of its own: the tab falls back to the
-    /// per-line schedule cache when this fails (nil, e.g. offline).
+    /// schedules tab. No cache layer of its own: the tab shows the per-line
+    /// schedule cache until this answers, and when it fails (nil, e.g. offline).
     func fetchDaySchedules(serviceDay: String) async -> [PlainSchedule]? {
         do {
             return try await reader.read("actions:getDaySchedules", with: ["serviceDay": serviceDay])
@@ -448,6 +467,34 @@ final class TransitDataRepository {
             report(error, "schedules.day")
             return nil
         }
+    }
+
+    /// What changed since `rows` were served, for every line and service day; an
+    /// empty copy gets everything. So does a backend that doesn't have the
+    /// function yet. nil when the fetch failed.
+    func fetchScheduleChanges(since rows: [PlainSchedule]) async -> ScheduleChanges? {
+        let versions = Dictionary(grouping: rows.filter { $0.syncedAt != nil }) { $0.syncedAt! }
+        // sorted, so the same copy asks the same question and joins a call in flight
+        let have: [ConvexEncodable?] = versions.keys.sorted().map { syncedAt in
+            let keys: [ConvexEncodable?] = versions[syncedAt]!.map(\.scheduleKey).sorted()
+            return ["syncedAt": syncedAt, "keys": keys] as [String: ConvexEncodable?]
+        }
+        do {
+            return try await reader.read("actions:getChangedSchedules", with: ["have": have])
+        } catch let error where ConvexService.isUnknownFunction(error) {
+            return await fetchAllSchedules(replacing: rows)
+        } catch {
+            report(error, "schedules.changed")
+            return nil
+        }
+    }
+
+    private func fetchAllSchedules(replacing rows: [PlainSchedule]) async -> ScheduleChanges? {
+        async let weekday = fetchDaySchedules(serviceDay: ServiceDay.weekday.rawValue)
+        async let saturday = fetchDaySchedules(serviceDay: ServiceDay.saturday.rawValue)
+        async let sunday = fetchDaySchedules(serviceDay: ServiceDay.sunday.rawValue)
+        guard let weekday = await weekday, let saturday = await saturday, let sunday = await sunday else { return nil }
+        return ScheduleChanges(changed: weekday + saturday + sunday, removed: rows.map(\.scheduleKey))
     }
 
     /// Memo for `firstMorningDeparture`, per service morning.
@@ -475,32 +522,73 @@ final class TransitDataRepository {
 
     // MARK: - Stop → Routes (Connecting Lines)
 
-    /// Lines serving each stop, route-agnostic and static — cached in memory and
-    /// reused across line details (stops are shared between routes). Only the
-    /// uncached ids hit the network; the result is the requested subset, or nil
-    /// when that lookup failed or the caller was cancelled.
-    @ObservationIgnored private var stopRoutesCache: [Int: [ConnectingRoute]] = [:]
+    /// The ids of the lines serving each stop, route-agnostic and static: cached
+    /// in memory and reused across line details (stops are shared between routes).
+    /// The lines themselves come from `routeMap`, so 917 stops take 28 KB on the wire, not 243.
+    @ObservationIgnored private var stopRouteIds: [Int: [Int]] = [:]
+    /// The backend's full answer, for stops this phone can't put together itself.
+    @ObservationIgnored private var fullStopRoutes: [Int: [ConnectingRoute]] = [:]
 
+    /// The lines serving each requested stop, empty when none does. Only what
+    /// isn't cached hits the network; nil when that failed or the caller was
+    /// cancelled.
     func fetchStopRoutes(stopIds: [Int]) async -> [Int: [ConnectingRoute]]? {
-        let missing = stopIds.filter { stopRoutesCache[$0] == nil }
-        if !missing.isEmpty {
-            do {
+        do {
+            let missing = stopIds.filter { stopRouteIds[$0] == nil && fullStopRoutes[$0] == nil }
+            // ids alone are no use to a phone with no lines
+            if !missing.isEmpty, !routeMap.isEmpty {
+                let rows = try await readStopRouteIds(missing)
+                guard !Task.isCancelled else { return nil }
+                for row in rows {
+                    guard let stopId = row.first else { continue }
+                    stopRouteIds[stopId] = Array(row.dropFirst())
+                }
+            }
+            // a line the phone doesn't know may be in a load on its way
+            if stopIds.contains(where: { stopRouteIds[$0] != nil && stopRoutes(at: $0) == nil }) {
+                await routesLoad.settle()
+                guard !Task.isCancelled else { return nil }
+            }
+            let unresolved = stopIds.filter { stopRoutes(at: $0) == nil }
+            if !unresolved.isEmpty {
                 let rows: [PlainStopRoutes] = try await reader.read(
                     "actions:getStopRoutes",
-                    with: ["stopIds": missing.map(Double.init)]
+                    with: ["stopIds": unresolved.map(Double.init)]
                 )
                 guard !Task.isCancelled else { return nil }
                 for row in rows {
-                    stopRoutesCache[row.stopId] = row.routes
+                    fullStopRoutes[row.stopId] = row.routes
                 }
-            } catch {
-                report(error, "stops.routes")
-                return nil
             }
+        } catch {
+            report(error, "stops.routes")
+            return nil
         }
         return Dictionary(uniqueKeysWithValues: stopIds.compactMap { id in
-            stopRoutesCache[id].map { (id, $0) }
+            stopRoutes(at: id).map { (id, $0) }
         })
+    }
+
+    /// Each row is a stop id, then the ids of the lines serving it; none from a
+    /// backend that doesn't have the function yet.
+    private func readStopRouteIds(_ stopIds: [Int]) async throws -> [[Int]] {
+        do {
+            return try await reader.read("actions:getStopRouteIds", with: ["stopIds": stopIds.map(Double.init)])
+        } catch let error where ConvexService.isUnknownFunction(error) {
+            return []
+        }
+    }
+
+    private func stopRoutes(at stopId: Int) -> [ConnectingRoute]? {
+        knownRoutes(at: stopId) ?? fullStopRoutes[stopId]
+    }
+
+    /// nil unless this phone knows every line at the stop.
+    private func knownRoutes(at stopId: Int) -> [ConnectingRoute]? {
+        guard let ids = stopRouteIds[stopId] else { return nil }
+        let routes = ids.compactMap { routeMap[$0] }
+        guard routes.count == ids.count else { return nil }
+        return routes.map { ConnectingRoute(routeId: $0.routeId, routeShortName: $0.shortName, routeType: $0.routeType) }
     }
 
     // MARK: - Shape Cache
@@ -516,16 +604,17 @@ final class TransitDataRepository {
     /// bundles in arrival order so an older write can't overwrite a newer one.
     func resolveAndCacheGeometry(for bundle: RouteBundle, cached: RouteGeometry) -> RouteGeometry {
         var geometry: RouteGeometry = [:]
+        var isComplete = true
         for shape in bundle.shapes where geometry[shape.shapeId] == nil {
-            if shape.points.isEmpty {
+            let coordinates = shape.coordinates
+            if coordinates.isEmpty {
+                isComplete = false
                 geometry[shape.shapeId] = cached[shape.shapeId]
             } else {
-                geometry[shape.shapeId] = shape.points
-                    .sorted { $0.shapePtSequence < $1.shapePtSequence }
-                    .map(\.coordinate)
+                geometry[shape.shapeId] = coordinates
             }
         }
-        guard !geometry.isEmpty, bundle.shapes.allSatisfy({ !$0.points.isEmpty }),
+        guard !geometry.isEmpty, isComplete,
               Set(bundle.trips.map(\.shapeId)) == Set(geometry.keys) else { return geometry }
 
         let routeId = bundle.route.routeId

@@ -91,6 +91,9 @@ interface ScheduleDao {
     @Query("DELETE FROM schedules")
     suspend fun deleteAll()
 
+    @Query("DELETE FROM schedules WHERE routeShortName = :routeShortName AND serviceDay = :serviceDay")
+    suspend fun delete(routeShortName: String, serviceDay: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(rows: List<LocalSchedule>)
 
@@ -105,6 +108,13 @@ interface ScheduleDao {
     suspend fun replaceAll(rows: List<LocalSchedule>) {
         deleteAll()
         insert(rows)
+    }
+
+    /** Touches only the [changed] rows and the [removed] "line:serviceDay" keys, so a line page's save meanwhile stays. */
+    @Transaction
+    suspend fun apply(changed: List<LocalSchedule>, removed: List<String>) {
+        removed.forEach { delete(it.substringBeforeLast(':'), it.substringAfterLast(':')) }
+        insert(changed)
     }
 }
 

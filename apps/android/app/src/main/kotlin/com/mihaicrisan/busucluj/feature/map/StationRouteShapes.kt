@@ -44,7 +44,7 @@ class StationRouteShapes(private val repository: TransitDataRepository) {
     }
 
     private suspend fun load(routeId: Int): Line? {
-        val route = repository.fetchRouteWithShapes(routeId)?.takeUnless { it.shapesFailed } ?: return null
+        val route = repository.fetchRouteWithShapes(routeId, includeStops = false)?.takeUnless { it.shapesFailed } ?: return null
         return Line(route.bundle.trips.associate { it.tripId to it.shapeId }, route.coordinates)
     }
 }
