@@ -6,6 +6,7 @@ import type { Id, TableNames } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { ALL_HOURS } from "./etaModel";
 import type * as queries from "./queries";
+import { scheduleKey } from "./schedules";
 import schema from "./schema";
 
 // What each public query may read and send, on a network the size of Cluj's.
@@ -19,13 +20,16 @@ type Read =
   | "routeBundle, a station's line";
 const BUDGETS: Record<Read, { docs: number; kb: number }> = {
   liveVehicles: { docs: 600, kb: 75 },
+  liveFleet: { docs: 600, kb: 25 },
   routes: { docs: 170, kb: 40 },
   allStops: { docs: 920, kb: 170 },
   routeSchedule: { docs: 3, kb: 6 },
   daySchedules: { docs: 105, kb: 155 },
   stopRoutes: { docs: 600, kb: 6 },
+  // every stop at once, as Search asks: all of stopTimes, once per static sync
+  stopRouteIds: { docs: 4700, kb: 20 },
   stopArrivals: { docs: 3000, kb: 8 },
-  busStopEtas: { docs: 1950, kb: 2 },
+  busStopEtas: { docs: 980, kb: 2 },
   stopTimetable: { docs: 1950, kb: 5 },
   stopDayTimetable: { docs: 1950, kb: 25 },
   routeBundle: { docs: 1300, kb: 230 },
@@ -235,7 +239,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-test("public queries stay inside their read and size budgets", async () => {
+test("public queries stay inside their read and size budgets", {
+  timeout: 30_000, // stopRouteIds alone opens a range per stop
+}, async () => {
   const t = newTest();
   await seed(t);
   const bus = await t.run(
@@ -244,6 +250,7 @@ test("public queries stay inside their read and size budgets", async () => {
 
   const calls: Record<Read, (ctx: QueryCtx) => Promise<unknown>> = {
     liveVehicles: (ctx) => ctx.runQuery(api.queries.liveVehicles, {}),
+    liveFleet: (ctx) => ctx.runQuery(api.queries.liveFleet, {}),
     routes: (ctx) => ctx.runQuery(api.queries.routes, {}),
     allStops: (ctx) => ctx.runQuery(api.queries.allStops, {}),
     routeSchedule: (ctx) =>
@@ -253,6 +260,10 @@ test("public queries stay inside their read and size budgets", async () => {
     stopRoutes: (ctx) =>
       ctx.runQuery(api.queries.stopRoutes, {
         stopIds: range(STOPS_PER_TRIP).map((call) => stopOf(0, call)),
+      }),
+    stopRouteIds: (ctx) =>
+      ctx.runQuery(api.queries.stopRouteIds, {
+        stopIds: range(STOPS).map((i) => i + 1),
       }),
     stopArrivals: (ctx) =>
       ctx.runQuery(api.queries.stopArrivals, { stopId: HUB }),
@@ -300,4 +311,33 @@ test("public queries stay inside their read and size budgets", async () => {
       over.push(`${name} sends ${kb} KB, budget ${budget.kb}`);
   }
   expect(over).toEqual([]);
+});
+
+// What a phone downloads to bring its saved timetables up to date. One scrape
+// before Christmas 2026 changed 23 of the network's.
+const REFRESH_KB = { nothingChanged: 1, someChanged: 35, noCopy: 460 };
+
+test("a timetable refresh sends only what changed", async () => {
+  const t = newTest();
+  await seed(t);
+  const kb = async (have: { syncedAt: number; keys: string[] }[]) => {
+    const answer = await t.action(api.actions.getChangedSchedules, { have });
+    return Math.ceil(
+      new TextEncoder().encode(JSON.stringify(answer)).length / 1024,
+    );
+  };
+  const rows = await t.run(({ db }) => db.query("schedules").collect());
+  const have = [{ syncedAt: NOW, keys: rows.map(scheduleKey) }];
+  const sizes = {
+    noCopy: await kb([]),
+    nothingChanged: await kb(have),
+    someChanged: 0,
+  };
+  await t.run(async ({ db }) => {
+    for (const row of rows.slice(0, 23))
+      await db.patch(row._id, { syncedAt: NOW + 1 });
+  });
+  sizes.someChanged = await kb(have);
+  for (const [name, budget] of Object.entries(REFRESH_KB))
+    expect(sizes[name as keyof typeof sizes], name).toBeLessThanOrEqual(budget);
 });

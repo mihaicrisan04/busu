@@ -4,6 +4,8 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.mihaicrisan.busucluj.data.convex.dto.PlainRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
+import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.convex.dto.ScheduleChanges
 import com.mihaicrisan.busucluj.data.model.Coordinate
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.sync.Mutex
@@ -15,6 +17,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class SyncManager(
     private val routeDao: RouteDao,
+    private val stopDao: StopDao,
     private val shapeDao: ShapeDao,
     private val scheduleDao: ScheduleDao,
     private val prefs: SharedPreferences,
@@ -30,6 +33,7 @@ class SyncManager(
     private val scheduleCacheVersion = 2
     private val scheduleCacheVersionKey = "scheduleCacheVersion"
     private val allSchedulesCachedAtKey = "allSchedulesCachedAt"
+    private val allSchedulesDownloadedAtKey = "allSchedulesDownloadedAt"
     private val purgeLock = Mutex()
     private var checkedScheduleCacheVersion = false
     private val scheduleWrites = AtomicLong()
@@ -48,6 +52,7 @@ class SyncManager(
             prefs.edit {
                 putInt(scheduleCacheVersionKey, scheduleCacheVersion)
                 remove(allSchedulesCachedAtKey)
+                remove(allSchedulesDownloadedAtKey)
             }
         }
     }
@@ -64,6 +69,36 @@ class SyncManager(
     }
 
     suspend fun getAllRoutes(): List<LocalRoute> = routeDao.all()
+
+    // stops
+
+    @Volatile private var stopsDownloadedAt: Long? = null
+    private val stopsDownloadedAtKey = "stopsDownloadedAt"
+
+    /** False too when [getAllStops] has never run or found nothing. */
+    fun areStopsFresh(ttlMs: Long = CacheTtl.STOPS_MS): Boolean =
+        stopsDownloadedAt?.let { CacheTtl.isFresh(it, now(), ttlMs) } == true
+
+    /** Keeps the [stops] just downloaded. An empty feed only counts until the app
+     *  closes, and a list that [looksCut] is an hour from old, so it's soon asked for again. */
+    suspend fun storeStops(stops: List<PlainStop>, looksCut: Boolean) {
+        val downloadedAt = if (looksCut) now() - CacheTtl.STOPS_MS + CacheTtl.STOPS_MISSING_ONE_MS else now()
+        stopsDownloadedAt = downloadedAt
+        if (stops.isEmpty()) return
+        // written even when nothing changed on screen: an earlier write may have failed.
+        // One that fails leaves the old list with its old age
+        stopDao.replaceAll(stops.mapIndexed { index, stop -> stop.toLocal(index) })
+        prefs.edit { putLong(stopsDownloadedAtKey, downloadedAt) }
+    }
+
+    /** The next [areStopsFresh] says no, until a download lands. */
+    fun expireStops() {
+        stopsDownloadedAt = null
+    }
+
+    suspend fun getAllStops(): List<PlainStop> = stopDao.all().map { it.toDto() }.also { saved ->
+        stopsDownloadedAt = prefs.getLong(stopsDownloadedAtKey, 0).takeIf { it > 0 && saved.isNotEmpty() }
+    }
 
     // shapes
 
@@ -103,10 +138,25 @@ class SyncManager(
         val cachedAt = now()
         scheduleDao.replaceAll(rows.map { it.toLocal(cachedAt) })
         scheduleWrites.incrementAndGet()
+        prefs.edit {
+            putLong(allSchedulesCachedAtKey, cachedAt)
+            putLong(allSchedulesDownloadedAtKey, cachedAt)
+        }
+    }
+
+    /** Brings the copy [cacheAllSchedules] saved up to date with what changed since. */
+    suspend fun applyScheduleChanges(changes: ScheduleChanges) {
+        purgeStaleScheduleCache()
+        val cachedAt = now()
+        scheduleDao.apply(changes.changed.map { it.toLocal(cachedAt) }, changes.removed)
+        scheduleWrites.incrementAndGet()
         prefs.edit { putLong(allSchedulesCachedAtKey, cachedAt) }
     }
 
-    /** When [cacheAllSchedules] last ran, in epoch milliseconds. */
+    /** When every row was last downloaded together, in epoch milliseconds; null for a copy an older version saved. */
+    fun allSchedulesDownloadedAt(): Long? = prefs.getLong(allSchedulesDownloadedAtKey, 0).takeIf { it > 0 }
+
+    /** When the whole copy was last known current, in epoch milliseconds. */
     fun allSchedulesCachedAt(): Long? = prefs.getLong(allSchedulesCachedAtKey, 0).takeIf { it > 0 }
 
     suspend fun getAllCachedSchedules(): List<PlainSchedule> {

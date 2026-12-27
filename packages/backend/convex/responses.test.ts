@@ -123,6 +123,8 @@ async function seed(t: TestConvex) {
   });
 }
 
+const ID = "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c";
+
 // Ids and creation times differ per run; the decoders only need their type.
 function stable(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stable);
@@ -131,22 +133,23 @@ function stable(value: unknown): unknown {
     Object.entries(value).map(([key, field]) => {
       if (key === "_creationTime") return [key, NOW];
       if ((key === "_id" || key === "vehicleId") && typeof field === "string")
-        return [key, "jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c"];
+        return [key, ID];
       return [key, stable(field)];
     }),
   );
 }
 
-// JSON as biome formats it: short arrays of plain values on one line
+// JSON as biome formats it: short arrays of plain values, or of arrays of
+// them, on one line
 function toJson(value: unknown, indent = "", prefix = ""): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   const inner = `${indent}  `;
   if (Array.isArray(value)) {
     if (value.length === 0) return "[]";
-    const plain = value.every(
-      (item) => item === null || typeof item !== "object",
-    );
-    const inline = `[${value.map((item) => JSON.stringify(item)).join(", ")}]`;
+    const plain = value
+      .flat()
+      .every((item) => item === null || typeof item !== "object");
+    const inline = `[${value.map((item) => toJson(item)).join(", ")}]`;
     if (plain && indent.length + prefix.length + inline.length + 1 <= 80)
       return inline;
     return `[\n${value.map((item) => inner + toJson(item, inner)).join(",\n")}\n${indent}]`;
@@ -173,6 +176,11 @@ describe("public responses", () => {
     const vehicles = await t.query(api.queries.liveVehicles, {});
     expect(vehicles).toHaveLength(1);
     await matchesFixture("liveVehicles", vehicles);
+    const fleet = await t.query(api.queries.liveFleet, {});
+    await matchesFixture("liveFleet", {
+      ...fleet,
+      vehicles: { ...fleet.vehicles, ids: fleet.vehicles.ids.map(() => ID) },
+    });
 
     const arrivals = await t.query(api.queries.stopArrivals, { stopId: 404 });
     expect(arrivals).toEqual([
@@ -256,11 +264,21 @@ describe("public responses", () => {
       "getDaySchedules",
       await t.action(api.actions.getDaySchedules, { serviceDay: "lv" }),
     );
+    await matchesFixture(
+      "getChangedSchedules",
+      await t.action(api.actions.getChangedSchedules, {
+        have: [{ syncedAt: NOW - 3_600_000, keys: ["3:lv", "99:lv"] }],
+      }),
+    );
     const stopRoutes = await t.action(api.actions.getStopRoutes, {
       stopIds: [403, 405],
     });
     expect(stopRoutes.map((row) => row.routes.length)).toEqual([2, 1]);
     await matchesFixture("getStopRoutes", stopRoutes);
+    await matchesFixture(
+      "getStopRouteIds",
+      await t.action(api.actions.getStopRouteIds, { stopIds: [403, 405] }),
+    );
     const passes = await t.action(api.actions.getStopTimetable, {
       stopId: 403,
     });
@@ -268,7 +286,53 @@ describe("public responses", () => {
     await matchesFixture("getStopTimetable", passes);
   });
 
+  test("route ids per stop name the same lines, in the same order", async () => {
+    const t = newTest();
+    await seed(t);
+    await t.run(async (ctx) => {
+      // a stop no line serves, a trip whose line is gone, one stop time whose
+      // trip is gone, and a line calling twice at one stop
+      await ctx.db.insert("trips", {
+        routeId: 99,
+        tripId: "99_0",
+        tripHeadsign: "Gone",
+        directionId: 0,
+        shapeId: "S99_0",
+      });
+      for (const [tripId, stopId] of [
+        ["99_0", 403],
+        ["missing", 403],
+        ["3_0", 403],
+        ["3_0", 405],
+      ] as const)
+        await ctx.db.insert("stopTimes", { tripId, stopId, stopSequence: 9 });
+    });
+
+    const stopIds = [405, 777, 401, 403, 402, 404, 403];
+    const routes = new Map(
+      (await t.query(api.queries.routes, {})).map((r) => [r.routeId, r]),
+    );
+    const rows = await t.action(api.actions.getStopRouteIds, { stopIds });
+    const joined = rows.map(([stopId, ...routeIds]) => ({
+      stopId,
+      routes: routeIds.map((routeId) => ({
+        routeId,
+        routeShortName: routes.get(routeId)?.routeShortName,
+        routeType: routes.get(routeId)?.routeType,
+      })),
+    }));
+
+    const sorted = [401, 402, 403, 404, 405, 777];
+    expect(joined).toEqual(
+      await t.action(api.actions.getStopRoutes, { stopIds: sorted }),
+    );
+    expect(rows[rows.length - 1]).toEqual([777]);
+    expect(rows.find(([id]) => id === 405)).toEqual([405, 25, 3]);
+  });
+
   test("mutations", async () => {
+    // holds back the vehicles fetch a waking heartbeat schedules
+    vi.useFakeTimers({ now: Date.now() });
     const t = newTest();
     expect(await t.mutation(api.activity.heartbeat, {})).toBeNull();
     await matchesFixture("wake", await t.mutation(api.activity.wake, {}));

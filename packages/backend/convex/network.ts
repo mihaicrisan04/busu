@@ -18,11 +18,12 @@ import {
 
 // The network as one transaction sees it at `now`: the static tables read
 // once, and every trip model, segment set and stop's trips built from them.
+// Stops left out of `loadNetwork` are read one by one when a trip calls there.
 export type Network = {
   now: number;
   routes: Map<number, Doc<"routes">>;
   trips: Map<string, Doc<"trips">>;
-  stops: Map<number, Doc<"stops">>;
+  stops: Map<number, Promise<Doc<"stops"> | null>>;
   clocks: Map<number | string, ServiceClock>;
   models: Map<string, Promise<TripModel | null>>;
   segments: Map<string, Promise<Segments>>;
@@ -34,18 +35,19 @@ export type Network = {
 export async function loadNetwork(
   ctx: QueryCtx,
   now: number,
+  { allStops = true } = {},
 ): Promise<Network> {
   const [routes, trips, stops, agencies] = await Promise.all([
     ctx.db.query("routes").collect(),
     ctx.db.query("trips").collect(),
-    ctx.db.query("stops").collect(),
+    allStops ? ctx.db.query("stops").collect() : [],
     ctx.db.query("agencies").collect(),
   ]);
   return {
     now,
     routes: new Map(routes.map((r) => [r.routeId, r])),
     trips: new Map(trips.map((t) => [t.tripId, t])),
-    stops: new Map(stops.map((s) => [s.stopId, s])),
+    stops: new Map(stops.map((s) => [s.stopId, Promise.resolve(s)])),
     clocks: new Map(
       agencies.flatMap((a) =>
         a.agencyTimezone
@@ -118,9 +120,18 @@ export function tripModel(
       .query("stopTimes")
       .withIndex("by_trip_sequence", (q) => q.eq("tripId", tripId))
       .collect();
-    const stops = times.flatMap((st): ChainStop[] => {
-      const stop = network.stops.get(st.stopId);
-      return stop
+    const calls = await Promise.all(
+      times.map(({ stopId }) =>
+        memo(network.stops, stopId, () =>
+          ctx.db
+            .query("stops")
+            .withIndex("by_stop_id", (q) => q.eq("stopId", stopId))
+            .first(),
+        ),
+      ),
+    );
+    const stops = calls.flatMap((stop): ChainStop[] =>
+      stop
         ? [
             {
               stopId: stop.stopId,
@@ -129,8 +140,8 @@ export function tripModel(
               lon: stop.stopLon,
             },
           ]
-        : [];
-    });
+        : [],
+    );
     if (stops.length < 2) return null;
     return {
       trip,

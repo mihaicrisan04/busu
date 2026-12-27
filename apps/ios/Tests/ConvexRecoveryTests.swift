@@ -13,6 +13,8 @@ private final class PendingReads: ConvexReading {
     private(set) var calls: [String] = []
     /// "name=value", call by call.
     private(set) var arguments: [[String]] = []
+    /// The arguments of the latest call, encoded as they go over the wire.
+    private(set) var lastArguments: [String: String] = [:]
     /// Answered on the spot instead of pending.
     var immediate: [String: Result<String, Error>] = [:]
     private var pending: [(name: String, arguments: [String], continuation: CheckedContinuation<String, Error>)] = []
@@ -20,6 +22,8 @@ private final class PendingReads: ConvexReading {
     var deadline = Duration.seconds(5)
 
     nonisolated func read<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]) async throws -> T {
+        let encoded = args.compactMapValues { try? $0?.convexEncode() }
+        await MainActor.run { lastArguments = encoded }
         let deadline = await deadline
         let arguments = args.keys.sorted().map { "\($0)=\((try? args[$0]??.convexEncode()) ?? "null")" }
         return try await ConvexService.retryingDroppedChannel(delays: [.zero, .zero]) {
@@ -64,6 +68,12 @@ private final class PendingReads: ConvexReading {
         }
         pending.removeAll { $0.name == name }
     }
+}
+
+private let day: TimeInterval = 24 * 60 * 60
+
+private final class Clock {
+    var now = Date(timeIntervalSince1970: 1_800_000_000)
 }
 
 private final class Captures {
@@ -121,12 +131,16 @@ private func lineJSON(latitude: Double, direction: Int, stopId: Int) -> String {
     return #"{"route":\#(routeJSON),"trips":[\#(tripJSON),\#(returnTripJSON)],"activeTrip":\#(direction == 0 ? tripJSON : returnTripJSON),"shapes":[\#(shapes)],"stops":[\#(stop)]}"#
 }
 
-private func scheduleJSON(firstDeparture: String) -> String {
-    #"{"_id":"sc1","routeShortName":"1","serviceDay":"lv","routeLongName":"A - B","serviceName":"Luni-Vineri","serviceStart":"02.11.2026","inStopName":"A","outStopName":"B","inDepartures":["\#(firstDeparture)"],"outDepartures":["07:45"]}"#
+private func scheduleJSON(firstDeparture: String, on day: ServiceDay = .weekday) -> String {
+    #"{"_id":"sc1","routeShortName":"1","serviceDay":"\#(day.rawValue)","routeLongName":"A - B","serviceName":"Luni-Vineri","serviceStart":"02.11.2026","inStopName":"A","outStopName":"B","inDepartures":["\#(firstDeparture)"],"outDepartures":["07:45"]}"#
+}
+
+private func servedJSON(_ line: String, _ day: String, _ departure: String, syncedAt: Int, terminal: String = "A") -> String {
+    #"{"_id":"\#(line)\#(day)","routeShortName":"\#(line)","serviceDay":"\#(day)","routeLongName":"A - B","serviceName":"","serviceStart":"02.11.2026","inStopName":"\#(terminal)","outStopName":"B","inDepartures":["\#(departure)"],"outDepartures":[],"syncedAt":\#(syncedAt).0}"#
 }
 
 private func connectionsJSON(routeId: Int) -> String {
-    #"[{"stopId":1,"routes":[{"routeId":\#(routeId),"routeShortName":"\#(routeId)","routeType":3}]}]"#
+    "[[1.0,\(routeId).0]]" // stop 1, served by one line
 }
 
 private func route(_ routeId: Int) -> Route {
@@ -137,6 +151,7 @@ private func route(_ routeId: Int) -> Route {
 struct ConvexRecoveryTests {
     private let reads = PendingReads()
     private let captures = Captures()
+    private let clock = Clock()
     private let socket = PassthroughSubject<WebSocketState?, Never>()
     private let path = PassthroughSubject<Bool?, Never>()
     private let repository: TransitDataRepository
@@ -157,6 +172,7 @@ struct ConvexRecoveryTests {
         ) { [captures] _, context in
             captures.contexts.append(context)
         }
+        repository.routeMap = [1: route(1), 2: route(2)] // the lines `connectionsJSON` names
     }
 
     @Test func reconnectRetriesWhatFailedWhileTheBackendWasDown() async throws {
@@ -335,28 +351,237 @@ struct ConvexRecoveryTests {
         #expect(captures.contexts == ["stops.fetchAll"])
     }
 
+    // MARK: - Saved stops
+
+    /// A launch with `json` saved by an earlier one, against the same pending backend.
+    /// The stops were downloaded `age` ago by the clock: long enough to refresh, unless a test says otherwise.
+    private func relaunch(
+        savedStops json: String?, age: TimeInterval = 2 * day, busesFirstLimit: Duration = .zero
+    ) throws -> (repository: TransitDataRepository, file: URL) {
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        try json.map { try Data($0.utf8).write(to: file) }
+        if json != nil {
+            try FileManager.default.setAttributes([.modificationDate: clock.now.addingTimeInterval(-age)], ofItemAtPath: file.path)
+        }
+        let container = try ModelContainer(for: BusuApp.storeSchema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+        let repository = TransitDataRepository(container: container, reader: reads, busesFirstLimit: busesFirstLimit, stopCache: StopCache(file: file), now: { [clock] in clock.now }) { [captures] _, context in
+            captures.contexts.append(context)
+        }
+        return (repository, file)
+    }
+
+    @Test func savedStopsShowBeforeTheRefreshAndOutliveItsFailure() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let load = Task { await repository.loadAllStops() }
+        await until { !repository.allStops.isEmpty }
+        #expect(repository.stopsLoad.state == .loading)
+        await until { reads.count("actions:getAllStops") == 1 }
+
+        await reads.answer("actions:getAllStops", with: .failure(ClientError.ServerError(msg: "down")))
+        await load.value
+        #expect(repository.stopsLoad.state == .failed) // so a reconnect asks again
+        #expect(repository.stopsById[1]?.stopName == "Piața Unirii")
+        #expect(await StopCache(file: file).read().map(\.stopId) == [1])
+    }
+
+    @Test func theRefreshOfSavedStopsLetsTheBusesGoFirstButNotForever() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON, busesFirstLimit: .milliseconds(300))
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success(stopsJSON)
+        let load = Task { await repository.loadAllStops() }
+        await until { !repository.allStops.isEmpty }
+        #expect(reads.count("actions:getAllStops") == 0)
+        await load.value // no bus feed ever answers here
+        #expect(reads.count("actions:getAllStops") == 1)
+        #expect(repository.stopsLoad.state == .loaded)
+    }
+
+    @Test func anEmptyAnswerNeverReplacesTheSavedStops() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON)
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success("[]")
+        await repository.loadAllStops()
+        #expect(repository.allStops.map(\.stopId) == [1])
+        #expect(await StopCache(file: file).read().map(\.stopId) == [1])
+        #expect(repository.stopsLoad.state == .failed)
+    }
+
+    @Test func aRefreshDropsRemovedStopsAndTakesRenamedOnes() async throws {
+        let two = stopsJSON.dropLast() + #",{"_id":"s2","stopId":2,"stopName":"Gara","stopLat":46.78,"stopLon":23.58}]"#
+        let (repository, file) = try relaunch(savedStops: String(two))
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success(stopsJSON.replacingOccurrences(of: "Piața Unirii", with: "Unirii Est"))
+        await repository.loadAllStops()
+        #expect(repository.allStops.map(\.stopName) == ["Unirii Est"])
+        #expect(repository.stopsById[2] == nil)
+        #expect(await StopCache(file: file).read() == repository.allStops)
+    }
+
+    @Test func theSameStopsAgainRedrawNothing() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let load = Task { await repository.loadAllStops() }
+        await until { !repository.allStops.isEmpty }
+        let redraws = OSAllocatedUnfairLock(initialState: 0)
+        withObservationTracking { _ = repository.allStops } onChange: { redraws.withLock { $0 += 1 } }
+
+        await reads.answer("actions:getAllStops", with: .success(stopsJSON))
+        await load.value
+        #expect(repository.stopsLoad.state == .loaded)
+        #expect(redraws.withLock { $0 } == 0)
+    }
+
+    @Test(arguments: [nil, "", "[{\"stopId\":", "{}"])
+    func nothingSavedOrACorruptFileFallsBackToTheNetwork(saved: String?) async throws {
+        let (repository, file) = try relaunch(savedStops: saved)
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success(stopsJSON)
+        await repository.loadAllStops()
+        #expect(repository.allStops.map(\.stopId) == [1])
+        #expect(await StopCache(file: file).read() == repository.allStops)
+    }
+
+    private static let twoStopsJSON = stopsJSON.dropLast() + #",{"_id":"s2","stopId":2,"stopName":"Gara","stopLat":46.78,"stopLon":23.58}]"#
+
+    @Test func aLaunchWithinADayDownloadsNoStops() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON, age: day - 1)
+        defer { try? FileManager.default.removeItem(at: file) }
+        await repository.loadAllStops()
+        #expect(repository.allStops.map(\.stopId) == [1])
+        #expect(repository.stopsLoad.state == .loaded)
+        #expect(reads.count("actions:getAllStops") == 0)
+    }
+
+    /// A day old, or stamped by a clock that has since gone back.
+    @Test(arguments: [day, -1])
+    func oldStopsDownloadAgainAndThenCountAsTodays(age: TimeInterval) async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON, age: age)
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success(stopsJSON)
+        await repository.loadAllStops()
+        #expect(reads.count("actions:getAllStops") == 1)
+        #expect(await StopCache(file: file).downloadedAt() == clock.now) // though they were the same
+        await repository.loadAllStops()
+        #expect(reads.count("actions:getAllStops") == 1)
+    }
+
+    @Test func aSessionOpenForDaysDownloadsTheStopsAgainEvenAfterAFailure() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON, age: 0)
+        defer { try? FileManager.default.removeItem(at: file) }
+        await repository.loadAllStops()
+        #expect(reads.count("actions:getAllStops") == 0)
+
+        clock.now += day
+        reads.immediate["actions:getAllStops"] = .failure(ClientError.ServerError(msg: "down"))
+        await repository.loadAllStops()
+        #expect(repository.stopsLoad.state == .failed)
+        #expect(repository.allStops.map(\.stopId) == [1])
+
+        reads.immediate["actions:getAllStops"] = .success(String(Self.twoStopsJSON))
+        await repository.loadAllStops()
+        #expect(repository.allStops.map(\.stopId) == [1, 2])
+        #expect(await StopCache(file: file).downloadedAt() == clock.now)
+    }
+
+    @Test func aStationTheSavedListLacksDownloadsItAtMostHourly() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON, age: 60 * 60)
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success(String(Self.twoStopsJSON))
+        await repository.refreshStopsIfMissing(1)
+        #expect(reads.count("actions:getAllStops") == 0)
+        await repository.refreshStopsIfMissing(2)
+        #expect(repository.stopsById[2]?.stopName == "Gara")
+        await repository.refreshStopsIfMissing(3) // not in the feed either
+        #expect(reads.count("actions:getAllStops") == 1)
+    }
+
+    @Test func aMissingStationWhoseDownloadFailedArrivesOnTheNextRecovery() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON, age: 60 * 60)
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .failure(ClientError.ServerError(msg: "down"))
+        await repository.refreshStopsIfMissing(2)
+        #expect(repository.allStops.map(\.stopId) == [1])
+        reads.immediate["actions:getAllStops"] = .success(String(Self.twoStopsJSON))
+        await repository.loadAllStops()
+        #expect(repository.stopsById[2] != nil)
+    }
+
+    @Test func aSaveThatFailedIsMadeUpForByTheNextDownloadOfTheSameStops() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON)
+        // stands in for a full disk
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.path)
+        defer {
+            try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path)
+            try? FileManager.default.removeItem(at: file)
+        }
+        reads.immediate["actions:getAllStops"] = .success(String(Self.twoStopsJSON))
+        await repository.loadAllStops()
+        #expect(repository.allStops.map(\.stopId) == [1, 2])
+        #expect(await StopCache(file: file).read().map(\.stopId) == [1])
+
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path)
+        clock.now += day
+        await repository.loadAllStops()
+        #expect(await StopCache(file: file).read().map(\.stopId) == [1, 2])
+        #expect(await StopCache(file: file).downloadedAt() == clock.now)
+    }
+
+    @Test func aListThatLostManyStationsIsAskedForAgainAnHourLaterThenTrusted() async throws {
+        let (repository, file) = try relaunch(savedStops: String(Self.twoStopsJSON))
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success(stopsJSON)
+        for (elapsed, downloads) in [(0, 1), (60 * 60 - 1, 1), (1, 2), (day - 1, 2)] {
+            clock.now += elapsed
+            await repository.loadAllStops()
+            #expect(repository.allStops.map(\.stopId) == [1])
+            #expect(reads.count("actions:getAllStops") == downloads)
+        }
+    }
+
+    @Test func aStationTheFeedNeverHasIsAskedForOnceAnHour() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON, age: 60 * 60)
+        defer { try? FileManager.default.removeItem(at: file) }
+        reads.immediate["actions:getAllStops"] = .success(stopsJSON)
+        for _ in 0 ..< 20 {
+            await repository.refreshStopsIfMissing(99)
+        }
+        #expect(reads.count("actions:getAllStops") == 1)
+    }
+
+    @Test func anyStationOpenedOnTheMapAsksForAListThatHasIt() async throws {
+        let (repository, file) = try relaunch(savedStops: stopsJSON, age: 60 * 60)
+        defer { try? FileManager.default.removeItem(at: file) }
+        await repository.loadAllStops()
+        reads.immediate["actions:getAllStops"] = .success(String(Self.twoStopsJSON))
+        let map = MapViewModel(retryDelays: [])
+        map.bind(to: repository)
+        map.openStation(PlainStop(favorite: FavoriteStation(stopId: 2, name: "Gara"), in: repository.stopsById), from: .favorites)
+        await until { repository.stopsById[2] != nil }
+    }
+
     @Test func lateSuccessAfterCancellationWritesNothing() async {
         let lookup = Task { await repository.fetchStopRoutes(stopIds: [1]) }
-        await until { reads.count("actions:getStopRoutes") == 1 }
+        await until { reads.count("actions:getStopRouteIds") == 1 }
         lookup.cancel()
-        await reads.answer("actions:getStopRoutes", with: .success(connectionsJSON(routeId: 1)))
+        await reads.answer("actions:getStopRouteIds", with: .success(connectionsJSON(routeId: 1)))
         #expect(await lookup.value == nil)
 
         // nothing was cached, so the next lookup asks again
         let retry = Task { await repository.fetchStopRoutes(stopIds: [1]) }
-        await reads.answer("actions:getStopRoutes", with: .success(connectionsJSON(routeId: 1)))
+        await reads.answer("actions:getStopRouteIds", with: .success(connectionsJSON(routeId: 1)))
         #expect(await retry.value?[1]?.map(\.routeId) == [1])
         #expect(captures.contexts.isEmpty)
     }
 
     @Test func cancelledCallerStopsRetryingAndReportsNothing() async {
         let lookup = Task { await repository.fetchStopRoutes(stopIds: [1]) }
-        await until { reads.count("actions:getStopRoutes") == 1 }
+        await until { reads.count("actions:getStopRouteIds") == 1 }
         lookup.cancel()
-        await reads.answer("actions:getStopRoutes", with: dropped)
+        await reads.answer("actions:getStopRouteIds", with: dropped)
 
         #expect(await lookup.value == nil)
-        #expect(reads.count("actions:getStopRoutes") == 1)
+        #expect(reads.count("actions:getStopRouteIds") == 1)
         #expect(captures.contexts.isEmpty)
     }
 
@@ -387,22 +612,22 @@ struct ConvexRecoveryTests {
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
         reads.immediate["actions:getRouteBundle"] = .success(bundleJSON)
-        reads.immediate["actions:getStopRoutes"] = dropped
+        reads.immediate["actions:getStopRouteIds"] = dropped
 
         map.openLine(route(1), from: .search)
         await until { map.details.stopRoutesFailed }
 
-        reads.immediate["actions:getStopRoutes"] = nil
+        reads.immediate["actions:getStopRouteIds"] = nil
         map.retryFailedLoads()
-        await until { reads.count("actions:getStopRoutes") == 4 }
+        await until { reads.count("actions:getStopRouteIds") == 4 }
         map.openLine(route(2), from: .search)
-        await until { reads.count("actions:getStopRoutes") == 5 }
+        await until { reads.count("actions:getStopRouteIds") == 5 }
 
-        await reads.answer("actions:getStopRoutes", with: .success(connectionsJSON(routeId: 1)))
+        await reads.answer("actions:getStopRouteIds", with: .success(connectionsJSON(routeId: 1)))
         try await Task.sleep(for: .milliseconds(50))
         #expect(map.details.stopRoutes.isEmpty)
 
-        await reads.answer("actions:getStopRoutes", with: .success(connectionsJSON(routeId: 2)))
+        await reads.answer("actions:getStopRouteIds", with: .success(connectionsJSON(routeId: 2)))
         await until { !map.details.stopRoutes.isEmpty }
         #expect(map.selection?.routeId == 2)
         #expect(map.details.stopRoutes[1]?.map(\.routeId) == [2])
@@ -424,7 +649,7 @@ struct ConvexRecoveryTests {
         let map = MapViewModel(retryDelays: [])
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .failure(ClientError.ServerError(msg: "Server Error"))
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
 
         map.openLine(route(1), from: .search)
         await reads.answer("actions:getRouteBundle", with: .success(twoWayBundleJSON))
@@ -432,7 +657,7 @@ struct ConvexRecoveryTests {
             await reads.answer("actions:getRouteBundle", trip: "1_1", with: dropped) // the other direction
         }
         await untilTheLoadEnds(map)
-        #expect(reads.count("actions:getStopRoutes") == 1)
+        #expect(reads.count("actions:getStopRouteIds") == 1)
         #expect(map.details.scheduleFailed)
         #expect(map.details.directionStops[1] == nil)
         #expect(map.details.directionStops[0] != nil)
@@ -442,7 +667,7 @@ struct ConvexRecoveryTests {
         await reads.answer("actions:getRouteBundle", with: .success(twoWayBundleJSON))
         await reads.answer("actions:getRouteBundle", trip: "1_1", with: .success(returnBundleJSON))
         await until { map.details.directionStops[1] != nil && !map.details.scheduleFailed }
-        await until { reads.count("actions:getStopRoutes") == 2 }
+        await until { reads.count("actions:getStopRouteIds") == 2 }
 
         // both directions came again together, the loaded one stayed on screen
         #expect(reads.lineLoads == 2)
@@ -458,7 +683,7 @@ struct ConvexRecoveryTests {
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .failure(ClientError.ServerError(msg: "Server Error"))
         reads.immediate["actions:getRouteBundle"] = .success(bundleJSON)
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
         map.openLine(route(1), from: .search)
         await untilTheLoadEnds(map)
         #expect(map.details.scheduleFailed)
@@ -489,6 +714,95 @@ struct ConvexRecoveryTests {
         // refreshed rows aren't fetched again
         await schedules.load(route: route(1))
         #expect(reads.count("actions:getRouteSchedule") == calls + 1)
+    }
+
+    @Test func aSavedTimetableCopyIsPatchedWithWhatChanged() async throws {
+        let file = URL.temporaryDirectory.appending(path: "\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let changes = "actions:getChangedSchedules"
+        func refresh(full: Bool = false) async -> [String: String]? {
+            let rows = await WidgetTimetableSync.currentRows(using: repository, full: full, file: file)
+            return rows.map { Dictionary(uniqueKeysWithValues: $0.map { ($0.scheduleKey, $0.inDepartures[0]) }) }
+        }
+        func answers(_ changed: [String], removed: String = "") {
+            reads.immediate[changes] = .success(#"{"changed":[\#(changed.joined(separator: ","))],"removed":[\#(removed)]}"#)
+        }
+
+        // no copy: everything, in one call
+        answers([
+            servedJSON("25", "lv", "05:00", syncedAt: 1),
+            servedJSON("25", "s", "06:00", syncedAt: 1),
+            servedJSON("M26", "d", "07:00", syncedAt: 2)
+        ])
+        #expect(await refresh() == ["25:lv": "05:00", "25:s": "06:00", "M26:d": "07:00"])
+        #expect(reads.lastArguments["have"] == "[]")
+        #expect(reads.count(changes) == 1)
+
+        // a failed refresh leaves the copy as it was
+        reads.immediate[changes] = .failure(ClientError.ServerError(msg: "Server Error"))
+        #expect(await refresh() == nil)
+
+        answers([servedJSON("25", "lv", "05:10", syncedAt: 3)], removed: #""M26:d""#)
+        #expect(await refresh() == ["25:lv": "05:10", "25:s": "06:00"])
+        #expect(try askedVersions() == [1: ["25:lv", "25:s"], 2: ["M26:d"]])
+
+        answers([])
+        #expect(await refresh() == ["25:lv": "05:10", "25:s": "06:00"])
+        #expect(try askedVersions() == [1: ["25:s"], 3: ["25:lv"]])
+
+        // an answer that would leave no timetable at all isn't believed
+        answers([], removed: #""25:lv","25:s""#)
+        #expect(await refresh() == nil)
+
+        // forced, unreadable or a week old: everything again
+        answers([servedJSON("25", "lv", "05:20", syncedAt: 4)])
+        #expect(await refresh(full: true) == ["25:lv": "05:20"])
+        #expect(reads.lastArguments["have"] == "[]")
+        #expect(await SavedTimetables.load(from: file, now: .now + SavedTimetables.maxAge) == nil)
+        #expect(await SavedTimetables.load(from: file, now: .now - 60) == nil)
+        try Data("{".utf8).write(to: file)
+        #expect(await refresh() == ["25:lv": "05:20"])
+        #expect(reads.lastArguments["have"] == "[]")
+    }
+
+    @Test func aBackendWithoutTheNewFunctionIsAskedForWholeDays() async throws {
+        let file = URL.temporaryDirectory.appending(path: "\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let saved = try JSONDecoder().decode([PlainSchedule].self, from: Data("[\(servedJSON("99", "lv", "04:00", syncedAt: 1))]".utf8))
+        await SavedTimetables(downloadedAt: .now, rows: saved).save(to: file)
+        reads.immediate["actions:getChangedSchedules"] = .failure(ClientError.ServerError(
+            msg: "[Request ID: 05d1a31f5a121d25] Server Error\nCould not find public function for 'actions:getChangedSchedules'.\n"
+        ))
+
+        reads.immediate["actions:getDaySchedules"] = .failure(ClientError.ServerError(msg: "Server Error"))
+        #expect(await WidgetTimetableSync.currentRows(using: repository, full: false, file: file) == nil)
+        #expect(await SavedTimetables.load(from: file)?.rows == saved)
+
+        reads.immediate["actions:getDaySchedules"] = .success("[\(servedJSON("25", "lv", "05:00", syncedAt: 2))]")
+        let rows = await WidgetTimetableSync.currentRows(using: repository, full: false, file: file)
+        #expect(Set(rows?.map(\.scheduleKey) ?? []) == ["25:lv"])
+        #expect(reads.count("actions:getDaySchedules") == 6)
+        // the first failed day cancels the others, which then may not report
+        #expect(Set(captures.contexts) == ["schedules.day"])
+    }
+
+    private func askedVersions() throws -> [Double: [String]] {
+        struct Group: Decodable {
+            let syncedAt: Double
+            let keys: [String]
+        }
+        let have = try JSONDecoder().decode([Group].self, from: Data(reads.lastArguments["have", default: ""].utf8))
+        return Dictionary(uniqueKeysWithValues: have.map { ($0.syncedAt, $0.keys) })
+    }
+
+    @Test func aPatchedTimetableStillNamesTerminalsAfterTheWeekday() throws {
+        let rows = try ["d", "s", "lv"].map { day in
+            let json = servedJSON("25", day, "05:00", syncedAt: 1, terminal: "from \(day)")
+            return try JSONDecoder().decode(PlainSchedule.self, from: Data(json.utf8))
+        }
+        let line = WidgetTimetable(rows: rows).line("25")
+        #expect(line?.terminals.first?.name == "from lv")
+        #expect(line?.terminals.first?.departures.count == 3)
     }
 
     @Test func bulkSchedulesPublishTogetherAndKeepTheFirstRowPerName() async {
@@ -523,6 +837,95 @@ struct ConvexRecoveryTests {
         #expect(schedules.isLoaded(1))
         #expect(reads.count("actions:getRouteSchedule") == 0)
         #expect(reads.count("actions:getDaySchedules") == 1)
+    }
+
+    /// Line 1's timetable saved on the phone, and a Schedules board loading its day.
+    private func boardWithASavedLine(on day: ServiceDay = .current) async -> SchedulesViewModel {
+        repository.routes = [route(1), route(2)]
+        reads.immediate["actions:getRouteSchedule"] = .success("[\(scheduleJSON(firstDeparture: "07:20", on: day))]")
+        _ = await repository.fetchRouteSchedule(routeShortName: "1")
+        let schedules = SchedulesViewModel()
+        schedules.bind(repository: repository)
+        return schedules
+    }
+
+    private func firstDeparture(_ schedules: SchedulesViewModel) -> String? {
+        schedules.summary(for: 1)?.directions.first?.departures.first?.text
+    }
+
+    @Test func aSavedTimetableShowsWhileTheDayIsStillLoadingAndOutlivesItsFailure() async {
+        let schedules = await boardWithASavedLine()
+        let load = Task { await schedules.loadAll() }
+        await until { schedules.isLoaded(1) }
+        #expect(firstDeparture(schedules) == "07:20")
+        #expect(!schedules.isLoaded(2))
+
+        await reads.answer("actions:getDaySchedules", with: timedOut)
+        await load.value
+        #expect(firstDeparture(schedules) == "07:20")
+
+        // recovery still asks for the current timetables
+        let recovery = Task { await schedules.loadAll() }
+        await reads.answer("actions:getDaySchedules", with: .success("[\(scheduleJSON(firstDeparture: "07:25"))]"))
+        await recovery.value
+        #expect(firstDeparture(schedules) == "07:25")
+        #expect(schedules.isLoaded(2))
+    }
+
+    @Test func aSavedLineMissingFromTheDaysAnswerNoLongerRuns() async {
+        let schedules = await boardWithASavedLine()
+        let load = Task { await schedules.loadAll() }
+        await until { schedules.isLoaded(1) }
+        let other = scheduleJSON(firstDeparture: "07:25").replacingOccurrences(of: #""routeShortName":"1""#, with: #""routeShortName":"2""#)
+        await reads.answer("actions:getDaySchedules", with: .success("[\(other)]"))
+        await load.value
+        #expect(schedules.isLoaded(1))
+        #expect(schedules.summary(for: 1) == nil)
+        #expect(schedules.summary(for: 2) != nil)
+    }
+
+    @Test func aSavedLineThatDoesNotRunTodaySaysSoWhileTheDayLoads() async throws {
+        let otherDay = try #require(ServiceDay.allCases.first { $0 != .current })
+        let schedules = await boardWithASavedLine(on: otherDay)
+        let load = Task { await schedules.loadAll() }
+        await until { schedules.isLoaded(1) }
+        #expect(schedules.summary(for: 1) == nil)
+        await reads.answer("actions:getDaySchedules", with: timedOut)
+        await load.value
+    }
+
+    @Test func savedTimetablesShowOnceTheLinesArriveWhileTheDayIsStillLoading() async {
+        let schedules = await boardWithASavedLine()
+        repository.routes = []
+        let load = Task { await schedules.loadAll() }
+        await until { reads.count("actions:getDaySchedules") == 1 }
+
+        repository.routes = [route(1), route(2)]
+        let row = Task { await schedules.load(route: route(2)) }
+        await until { schedules.isLoaded(1) }
+        #expect(firstDeparture(schedules) == "07:20")
+        #expect(reads.count("actions:getDaySchedules") == 1)
+
+        await reads.answer("actions:getDaySchedules", with: .success("[\(scheduleJSON(firstDeparture: "07:25"))]"))
+        await load.value
+        await row.value
+        #expect(firstDeparture(schedules) == "07:25")
+    }
+
+    @Test func theWidgetRefreshSavesEveryLineForTheAppToo() async {
+        reads.immediate["actions:getChangedSchedules"] = .success(#"{"changed":[\#(scheduleJSON(firstDeparture: "07:20"))],"removed":[]}"#)
+        await WidgetTimetableSync.refresh(using: repository, force: true)
+        #expect(await repository.cachedSchedules().first?.inDepartures == ["07:20"])
+    }
+
+    @Test func savingEveryLineKeepsOnesNeverOpenedAndDropsOnesThatAreGone() async throws {
+        reads.immediate["actions:getRouteSchedule"] = .success("[\(scheduleJSON(firstDeparture: "07:20"))]")
+        _ = await repository.fetchRouteSchedule(routeShortName: "1")
+
+        let other = scheduleJSON(firstDeparture: "07:25").replacingOccurrences(of: #""routeShortName":"1""#, with: #""routeShortName":"2""#)
+        await repository.saveSchedules(try JSONDecoder().decode([PlainSchedule].self, from: Data("[\(other)]".utf8)))
+        #expect(await repository.cachedRouteSchedule(routeShortName: "2").map(\.inDepartures) == [["07:25"]])
+        #expect(await repository.cachedRouteSchedule(routeShortName: "1").isEmpty)
     }
 
     @Test func anEmptyTimetableReplacesTheCachedOne() async {
@@ -634,7 +1037,7 @@ struct ConvexRecoveryTests {
         let map = MapViewModel(retryDelays: [.milliseconds(10), .milliseconds(10)])
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
 
         map.openLine(route(1), from: .search)
         await reads.answer("actions:getRouteBundle", with: timedOut)
@@ -657,7 +1060,7 @@ struct ConvexRecoveryTests {
         #expect(reads.lineLoads == 3)
 
         reads.immediate["actions:getRouteBundle"] = .success(bundleJSON)
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
         map.retryFailedLoads()
         await until { map.details.bundle != nil }
     }
@@ -666,7 +1069,7 @@ struct ConvexRecoveryTests {
         let map = MapViewModel(retryDelays: [])
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
 
         map.openLine(route(1), from: .search)
         await reads.answer("actions:getRouteBundle", with: timedOut)
@@ -687,7 +1090,7 @@ struct ConvexRecoveryTests {
         let map = MapViewModel(retryDelays: [.milliseconds(1500)])
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
 
         map.openLine(route(1), from: .search)
         await reads.answer("actions:getRouteBundle", with: timedOut)
@@ -706,7 +1109,7 @@ struct ConvexRecoveryTests {
         let map = MapViewModel(retryDelays: [])
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
 
         map.openLine(route(1), direction: 1, from: .schedules)
         #expect(map.details.direction == 1)
@@ -731,7 +1134,7 @@ struct ConvexRecoveryTests {
         map.bind(to: repository)
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
         reads.immediate["actions:getRouteBundle"] = .success(bundleJSON)
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
 
         map.openLine(route(1), from: .search)
         await until { !map.details.isLoading }
@@ -744,7 +1147,8 @@ struct ConvexRecoveryTests {
     /// Line 1 as opened earlier: route and stops of both directions saved.
     private func saveLine(stopId: Int = 1) async {
         reads.immediate["actions:getRouteSchedule"] = .success("[]")
-        reads.immediate["actions:getStopRoutes"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRouteIds"] = .success(connectionsJSON(routeId: 1))
+        reads.immediate["actions:getStopRoutes"] = .success("[]") // stop 2 has no lines
         let line = await fetchLine(both: lineJSON(latitude: 46.77, direction: 0, stopId: stopId), lineJSON(latitude: 46.77, direction: 1, stopId: 2))
         await repository.save(line!)
     }
@@ -773,7 +1177,8 @@ struct ConvexRecoveryTests {
         #expect(map.shownStops.map(\.stopId) == [2])
 
         await reads.answer("actions:getRouteBundle", with: timedOut)
-        await until { map.details.lineFailed && !map.details.isLoading }
+        await untilTheLoadEnds(map)
+        #expect(map.details.lineFailed)
         #expect(map.shownShapes.count == 2)
         #expect(map.shownStops.map(\.stopId) == [2])
 
@@ -861,9 +1266,8 @@ struct ConvexRecoveryTests {
 
     private func bus(tripId: String) -> Vehicle {
         Vehicle(
-            _id: "v1", label: nil, latitude: 46.77, longitude: 23.59, timestamp: nil, speed: nil,
-            routeId: 1, tripId: tripId, routeShortName: "1", routeColor: nil, routeType: 3,
-            wheelchairAccessible: nil, bikeAccessible: nil
+            _id: "v1", label: nil, latitude: 46.77, longitude: 23.59, timestamp: nil,
+            routeId: 1, tripId: tripId, routeShortName: "1", routeColor: nil, routeType: 3
         )
     }
 }

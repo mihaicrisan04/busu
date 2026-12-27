@@ -7,3 +7,7 @@
 -dontwarn java.awt.GraphicsEnvironment
 -dontwarn java.awt.HeadlessException
 -dontwarn java.awt.Window
+
+# Glance draws widgets through WorkManager, which creates its input merger by class name; WorkManager 2.7's
+# own rule keeps only the class, and since AGP 9 that drops the constructor: widgets never draw
+-keepclassmembers class * extends androidx.work.InputMerger { <init>(); }

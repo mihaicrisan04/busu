@@ -7,6 +7,9 @@ inputs:
   paths:
     description: Paths to compare, space-separated.
     required: true
+  ignore-lines:
+    description: Regex of lines whose changes don't count, e.g. the version a release bumps.
+    required: true
   token:
     description: Token gh lists the runs with.
     default: ${{ github.token }}
@@ -24,11 +27,12 @@ runs:
         GH_REPO: ${{ github.repository }}
         WORKFLOW: ${{ inputs.workflow }}
         WATCHED_PATHS: ${{ inputs.paths }}
+        IGNORE_LINES: ${{ inputs.ignore-lines }}
       run: |
         read -ra paths <<< "$WATCHED_PATHS"
         if last=$(gh run list --workflow "$WORKFLOW" --branch main --status success --limit 1 --json headSha --jq '.[0].headSha') &&
-          [ -n "$last" ] && git diff --quiet "$last" HEAD -- "${paths[@]}"; then
-          echo "nothing in $WATCHED_PATHS changed since ${last::8}" >> "$GITHUB_STEP_SUMMARY"
+          [ -n "$last" ] && git diff --quiet --ignore-matching-lines="$IGNORE_LINES" "$last" HEAD -- "${paths[@]}"; then
+          echo "nothing but the version in $WATCHED_PATHS changed since ${last::8}" >> "$GITHUB_STEP_SUMMARY"
           echo "skip=true" >> "$GITHUB_OUTPUT"
         else
           echo "skip=false" >> "$GITHUB_OUTPUT"

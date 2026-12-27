@@ -171,6 +171,7 @@ class ConvexReadRetryTest {
             "actions:getRouteSchedule" to { convex.getRouteSchedule("1") },
             "actions:getDaySchedules" to { convex.getDaySchedules("lv") },
             "actions:getStopRoutes" to { convex.getStopRoutes(listOf(1)) },
+            "actions:getStopRouteIds" to { convex.getStopRouteIds(listOf(1)) },
         )
         reads.forEach { (name, read) ->
             failing(name, times = 1, reply = if (name == "actions:getRouteBundle") "null" else "[]")

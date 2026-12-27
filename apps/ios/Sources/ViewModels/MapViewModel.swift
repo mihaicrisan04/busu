@@ -337,6 +337,9 @@ final class MapViewModel {
         setPath(under + [.station(station)])
         Telemetry.track(.stopViewed(from: origin))
         AppTips.stationWasOpened()
+        if let repository {
+            Task { await repository.refreshStopsIfMissing(station.stopId) }
+        }
     }
 
     /// A starred station can arrive before the stops that locate it.
