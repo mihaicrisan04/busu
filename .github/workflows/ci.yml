@@ -1,9 +1,9 @@
 name: CI
 
 # What every PR proves before it merges, path-filtered so a change only pays for what it touched.
-# Two jobs, both required checks: `ci` runs `mise run check` (the same lint, typecheck, tests and repo checks
+# Two required checks that run side by side: `ci` runs `mise run check` (the same lint, typecheck, tests and repo checks
 # as local work), builds the landing and weighs its pages; `android` runs `mise run ci:android`. A job the filter skips reports
-# success. iOS builds and tests on Xcode Cloud instead (apps/ios/AGENTS.md), which adds its own check.
+# success, so `changes` failing runs `android` instead of skipping it. iOS builds and tests on Xcode Cloud instead (apps/ios/AGENTS.md), which adds its own check.
 # It runs again on main, because two PRs that each pass can still break each other once both are merged.
 on:
   pull_request:
@@ -23,8 +23,6 @@ jobs:
     name: ci
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    outputs:
-      android: ${{ steps.filter.outputs.android }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -67,13 +65,6 @@ jobs:
               - packages/backend/convex/** # the build reads prod's public queries
               - package.json
               - bun.lock
-            android:
-              - *shared
-              - apps/android/**
-              - packages/backend/convex/fixtures/polylines.json # its unit tests decode it
-              - mise.toml # the job's Java and tasks
-              - scripts/check-permissions.ts
-              - docs/compliance/permissions.json
       - if: steps.filter.outputs.check == 'true' || steps.filter.outputs.landing == 'true'
         uses: ./.github/actions/setup
         with:
@@ -98,17 +89,52 @@ jobs:
           include-hidden-files: true # .well-known/
           retention-days: 3
 
+  # decides whether `android` runs, so it starts within seconds instead of after `ci`
+  changes:
+    name: changes
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      # only a clear "no" skips the job: a step that fails or says nothing runs it
+      android: ${{ steps.filter.outputs.android == 'false' && (steps.filter.outputs.mise == 'false' || steps.mise.outputs.android == 'false') && 'false' || 'true' }}
+    steps:
+      - if: github.event_name == 'push' # a PR's files come from the API
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            android:
+              - .github/workflows/ci.yml
+              - .github/actions/**
+              - apps/android/**/!(*.md)
+              - packages/backend/convex/fixtures/polylines.json # its unit tests decode it
+              - scripts/check-permissions.ts
+              - docs/compliance/permissions.json
+            mise:
+              - mise.toml
+      # mise.toml holds every platform's tasks: only the tools, env and tasks the android job uses count
+      - if: github.event_name == 'pull_request' && steps.filter.outputs.mise == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: steps.filter.outputs.mise == 'true'
+        id: mise
+        run: |
+          git fetch --quiet --depth=1 origin "$BASE" || true # a new branch has no base: the script then says true
+          changed=$(python3 .github/scripts/android_mise_changed.py "$BASE") # on its own line, so a crash fails the step
+          echo "android=$changed" | tee -a "$GITHUB_OUTPUT"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+
   android:
     name: android
-    needs: ci
-    if: needs.ci.outputs.android == 'true'
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.android != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # versionCode is the commit count
-          filter: blob:none # commits only; old media blobs stay on GitHub
+        # one commit deep on purpose: versionCode is the commit count and BuildConfig holds it, so a count that grows
+        # with every commit would rebuild everything the cache below could reuse
       - uses: ./.github/actions/setup
         with:
           tools: java bun
@@ -116,4 +142,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
         with:
           cache-provider: basic
+      # Gradle reuses the output of every task whose inputs match main's last run. Main never restores it, so each
+      # run there builds from scratch and saves exactly one full set.
+      - run: rm -rf ~/.gradle/caches/build-cache-1 # setup-gradle's older copy, if it restored one
+      - if: github.ref != 'refs/heads/main'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-${{ github.sha }}
+          restore-keys: gradle-build-
       - run: mise run ci:android
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-${{ github.sha }}
