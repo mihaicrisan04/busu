@@ -8,7 +8,7 @@ const modules = import.meta.glob("./**/*.ts");
 const newTest = () => convexTest(schema, modules);
 type TestConvex = ReturnType<typeof newTest>;
 
-type Sent = { type: string; payload: Record<string, unknown> };
+type Sent = { payload: Record<string, unknown> };
 
 // Routes every outbound request: Sentry envelopes are captured, everything
 // else (Tranzy, ctpcj.ro) goes to `upstream`.
@@ -18,10 +18,10 @@ function stubFetch(upstream: (url: string) => Response | Promise<Response>) {
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.startsWith("https://sentry.test/")) {
-      const [, header, payload] = String(init?.body)
+      const [, , payload] = String(init?.body)
         .split("\n")
         .map((line) => JSON.parse(line));
-      sent.push({ type: header.type, payload });
+      sent.push({ payload });
       return new Response("{}");
     }
     upstreamCalls.push(url);
@@ -29,8 +29,7 @@ function stubFetch(upstream: (url: string) => Response | Promise<Response>) {
   });
   return {
     upstreamCalls,
-    checkIns: () => sent.filter((s) => s.type === "check_in"),
-    events: () => sent.filter((s) => s.type === "event"),
+    events: () => sent,
   };
 }
 
@@ -96,7 +95,7 @@ afterEach(() => {
 });
 
 describe("syncJob", () => {
-  test("a scheduled accepted run records health and checks in ok", async () => {
+  test("a scheduled accepted run records health", async () => {
     const t = newTest();
     const sentry = stubFetch(() => json([route]));
 
@@ -105,35 +104,12 @@ describe("syncJob", () => {
     });
 
     expect(result).toEqual({ outcome: "accepted", count: 1 });
-    const [inProgress, ok] = sentry.checkIns().map((c) => c.payload);
-    expect(inProgress).toMatchObject({
-      monitor_slug: "sync-routes",
-      status: "in_progress",
-      environment: "test",
-      monitor_config: {
-        schedule: { type: "crontab", value: "7 * * * *" },
-        failure_issue_threshold: 2,
-        recovery_threshold: 1,
-      },
-    });
-    expect(ok).toMatchObject({
-      check_in_id: inProgress.check_in_id,
-      status: "ok",
-    });
-    expect(ok.monitor_config).toBeUndefined();
     expect(sentry.events()).toEqual([]);
     expect(await health(t, "sync-routes")).toMatchObject({
       lastOutcome: "accepted",
       lastAcceptedAt: Date.now(),
       consecutiveFailures: 0,
     });
-  });
-
-  test("a manual run never checks in", async () => {
-    const t = newTest();
-    const sentry = stubFetch(() => json([route]));
-    await t.action(internal.tranzy.routes.fetchRoutes, {});
-    expect(sentry.checkIns()).toEqual([]);
   });
 
   test("an empty feed is degraded and leaves the data alone", async () => {
@@ -148,12 +124,6 @@ describe("syncJob", () => {
       await t.action(internal.tranzy.routes.fetchRoutes, { scheduled: true }),
     ).toEqual({ outcome: "degraded", reason: "empty feed" });
 
-    expect(sentry.checkIns().map((c) => c.payload.status)).toEqual([
-      "in_progress",
-      "ok",
-      "in_progress",
-      "error",
-    ]);
     expect(sentry.events().map((e) => e.payload)).toMatchObject([
       {
         level: "warning",
@@ -184,10 +154,6 @@ describe("syncJob", () => {
       consecutiveFailures: 1,
       failureSince: Date.now(),
     });
-    expect(sentry.checkIns().map((c) => c.payload.status)).toEqual([
-      "in_progress",
-      "error",
-    ]);
     expect(sentry.events().map((e) => e.payload.tags)).toEqual([
       { job: "sync-routes", problem: "config", notify: "false" },
     ]);
@@ -198,7 +164,7 @@ describe("syncJob", () => {
     const t = newTest();
     const sentry = stubFetch(() => json([]));
     await t.action(internal.tranzy.routes.fetchRoutes, { scheduled: true });
-    expect([...sentry.checkIns(), ...sentry.events()]).toEqual([]);
+    expect(sentry.events()).toEqual([]);
     expect(await health(t, "sync-routes")).toMatchObject({
       lastOutcome: "degraded",
     });
@@ -213,16 +179,16 @@ describe("syncJob", () => {
               reject(init.signal?.reason),
             ),
           )
-        : Promise.resolve(json([route])),
+        : Promise.resolve(json([])),
     );
     const started = performance.now();
     expect(
       await t.action(internal.tranzy.routes.fetchRoutes, { scheduled: true }),
-    ).toMatchObject({ outcome: "accepted" });
-    // in_progress and the terminal check-in each give up after 3s
-    expect(performance.now() - started).toBeLessThan(7_000);
+    ).toMatchObject({ outcome: "degraded" });
+    // the event gives up after 3s
+    expect(performance.now() - started).toBeLessThan(4_000);
     expect(await health(t, "sync-routes")).toMatchObject({
-      lastOutcome: "accepted",
+      lastOutcome: "degraded",
     });
   }, 10_000);
 });
@@ -241,10 +207,6 @@ describe("run ordering", () => {
       await t.action(internal.tranzy.routes.fetchRoutes, { scheduled: true }),
     ).toEqual({ outcome: "idle", reason: "superseded" });
     expect(await t.run((ctx) => ctx.db.query("routes").collect())).toEqual([]);
-    expect(sentry.checkIns().map((c) => c.payload.status)).toEqual([
-      "in_progress",
-      "error",
-    ]);
     expect(sentry.events()).toEqual([]);
   });
 });
@@ -360,7 +322,7 @@ describe("realtime incidents", () => {
     expect(sentry.events().length).toBeGreaterThan(1);
   });
 
-  test("a static job never opens an incident: its monitor owns the alert", async () => {
+  test("a static job never opens an incident: the static-health heartbeat owns the alert", async () => {
     const t = newTest();
     const sentry = stubFetch(() => json([{ ...route, route_type: 99 }]));
     await expect(
@@ -442,19 +404,6 @@ describe("realtime-health", () => {
   const check = (t: TestConvex) =>
     t.action(internal.realtimeHealth.check, { scheduled: true });
 
-  test("checks in ok while no client is active", async () => {
-    const t = newTest();
-    const sentry = stubFetch(() => json([]));
-    expect(await check(t)).toEqual([]);
-    expect(sentry.checkIns().map((c) => c.payload)).toMatchObject([
-      {
-        monitor_slug: "realtime-health",
-        status: "ok",
-        monitor_config: { schedule: { type: "interval", value: 5 } },
-      },
-    ]);
-  });
-
   test("pings the heartbeat while healthy and stops when a job is stale", async () => {
     vi.stubEnv("HEARTBEAT_URL", "https://heartbeat.test/ping");
     const t = newTest();
@@ -470,9 +419,9 @@ describe("realtime-health", () => {
     expect(sentry.upstreamCalls).toHaveLength(1);
   });
 
-  test("errors when clients are active but a job stopped producing", async () => {
+  test("is stale when clients are active but a job stopped producing", async () => {
     const t = newTest();
-    const sentry = stubFetch(() => json([]));
+    stubFetch(() => json([]));
     const start = Date.now();
     await clientSeen(t);
     await t.mutation(internal.syncHealth.record, {
@@ -492,10 +441,6 @@ describe("realtime-health", () => {
     vi.setSystemTime(start + 4 * 60_000);
     await clientSeen(t);
     expect(await check(t)).toEqual(["sync-vehicles"]);
-    expect(sentry.checkIns().map((c) => c.payload.status)).toEqual([
-      "ok",
-      "error",
-    ]);
   });
 
   test("counts from when clients came back, not from the last idle run", async () => {
@@ -609,6 +554,108 @@ describe("realtime-health", () => {
       vi.setSystemTime(Date.UTC(2026, 10, 4, 2, 34));
       expect(await check(t)).toEqual(["sync-vehicles"]);
     });
+  });
+});
+
+describe("static-health", () => {
+  const url = "https://heartbeat.test/static";
+  const hourly = [
+    "sync-routes",
+    "sync-stops",
+    "sync-stop-times",
+    "sync-schedules",
+  ] as const;
+  const daily = ["sync-shapes", "sync-agencies"] as const;
+  const check = (t: TestConvex, scheduled = true) =>
+    t.action(internal.staticHealth.check, { scheduled });
+  const record = (
+    t: TestConvex,
+    jobs: readonly ((typeof hourly)[number] | (typeof daily)[number])[],
+    outcome: "accepted" | "degraded" | "failed" = "accepted",
+  ) =>
+    Promise.all(
+      jobs.map((job) =>
+        t.mutation(internal.syncHealth.record, {
+          job,
+          startedAt: Date.now(),
+          outcome,
+        }),
+      ),
+    );
+  const pass = (minutes: number) =>
+    vi.setSystemTime(Date.now() + minutes * 60_000);
+
+  beforeEach(() => {
+    vi.stubEnv("SYNC_HEARTBEAT_URL", url);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  test("pings while every job has a recent accepted run", async () => {
+    const t = newTest();
+    const { upstreamCalls } = stubFetch(() => json([]));
+    await record(t, [...hourly, ...daily]);
+    expect(await check(t)).toEqual([]);
+    expect(upstreamCalls).toEqual([url]);
+  });
+
+  test.each(["degraded", "failed"] as const)(
+    "one %s timetable run still pings, a second in a row stops it",
+    async (outcome) => {
+      const t = newTest();
+      const { upstreamCalls } = stubFetch(() => json([]));
+      const others = hourly.filter((job) => job !== "sync-schedules");
+      await record(t, [...hourly, ...daily]);
+
+      pass(60);
+      await record(t, others);
+      await record(t, ["sync-schedules"], outcome);
+      pass(59);
+      expect(await check(t)).toEqual([]);
+      expect(upstreamCalls).toHaveLength(1);
+
+      pass(1);
+      await record(t, others);
+      await record(t, ["sync-schedules"], outcome);
+      pass(31);
+      expect(await check(t)).toEqual(["sync-schedules"]);
+      expect(upstreamCalls).toHaveLength(1);
+
+      await record(t, ["sync-schedules"]);
+      expect(await check(t)).toEqual([]);
+      expect(upstreamCalls).toHaveLength(2);
+    },
+  );
+
+  test("a daily job that stops running goes stale after a missed day", async () => {
+    const t = newTest();
+    stubFetch(() => json([]));
+    await record(t, daily);
+    pass(24 * 60);
+    await record(t, ["sync-shapes"], "degraded");
+    // shapes confirms a held change about an hour later
+    pass(65);
+    await record(t, hourly);
+    expect(await check(t)).toEqual([]);
+    pass(56);
+    expect(await check(t)).toEqual([...daily]);
+  });
+
+  test("a job that never succeeded is stale", async () => {
+    const t = newTest();
+    const { upstreamCalls } = stubFetch(() => json([]));
+    await record(t, hourly);
+    expect(await check(t)).toEqual([...daily]);
+    expect(upstreamCalls).toEqual([]);
+  });
+
+  test("a manual check never pings, nor does one with no heartbeat set", async () => {
+    const t = newTest();
+    const { upstreamCalls } = stubFetch(() => json([]));
+    await record(t, [...hourly, ...daily]);
+    await check(t, false);
+    vi.stubEnv("SYNC_HEARTBEAT_URL", undefined);
+    await check(t);
+    expect(upstreamCalls).toEqual([]);
   });
 });
 

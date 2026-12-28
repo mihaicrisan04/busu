@@ -2,9 +2,9 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { ActionCtx } from "./_generated/server";
 import { collectsAlways } from "./activity";
-import { type MonitorConfig, newId, sendCheckIn, sendEvent } from "./sentry";
+import { sendEvent } from "./sentry";
 import { isSuperseded, type Notify, type Problem } from "./syncHealth";
-import { isStaticJob, STATIC_JOBS, type SyncJob } from "./syncSchedules";
+import { isStaticJob, type SyncJob } from "./syncSchedules";
 import {
   TranzyConfigError,
   TranzyContractError,
@@ -12,9 +12,9 @@ import {
 } from "./tranzy/lib";
 
 // Who alerts for what (everything else is a diagnostic tagged notify:"false"):
-// - static jobs: their Sentry cron monitor, from the check-ins below;
+// - static jobs: the static-health heartbeat (staticHealth.ts);
 // - realtime jobs running but failing: the incident kept in syncHealth;
-// - realtime jobs not running at all: the realtime-health monitor.
+// - realtime jobs not running at all: the realtime-health heartbeat.
 
 export type SyncResult = {
   outcome: "accepted" | "degraded" | "idle";
@@ -23,7 +23,7 @@ export type SyncResult = {
 };
 
 // Only the native crons pass `scheduled: true`; a manual `convex run` never
-// checks in to a monitor and skips the realtime activity gate.
+// pings a heartbeat and skips the realtime activity gate.
 export const syncArgs = { scheduled: v.optional(v.boolean()) };
 
 // What a handler knows about its run: `startedAt` identifies it to every
@@ -57,19 +57,6 @@ function classify(job: SyncJob, error: unknown): Problem {
   }
   const name = error instanceof Error ? error.name : "Error";
   return { kind: "bug", fingerprint: ["sync-bug", job, name] };
-}
-
-function monitorConfig(job: SyncJob): MonitorConfig | undefined {
-  if (!isStaticJob(job)) return undefined;
-  const { cronspec, maxRuntimeMinutes, failureThreshold } = STATIC_JOBS[job];
-  return {
-    schedule: { type: "crontab", value: cronspec },
-    checkin_margin: 5,
-    max_runtime: maxRuntimeMinutes,
-    failure_issue_threshold: failureThreshold,
-    recovery_threshold: 1,
-    timezone: "UTC",
-  };
 }
 
 async function recordHealth(
@@ -161,29 +148,8 @@ export function syncJob(
     }
 
     const startedAt = Date.now();
-    const config = scheduled ? monitorConfig(job) : undefined;
-    const checkInId = newId();
-    // not awaited before the work: a slow Sentry never delays the sync
-    const inProgress =
-      config &&
-      sendCheckIn({
-        check_in_id: checkInId,
-        monitor_slug: job,
-        status: "in_progress",
-        monitor_config: config,
-      });
-    const finish = async (status: "ok" | "error") => {
-      if (!config) return;
-      await inProgress;
-      await sendCheckIn({
-        check_in_id: checkInId,
-        monitor_slug: job,
-        status,
-        duration: (Date.now() - startedAt) / 1000,
-      });
-    };
 
-    // persists the outcome first, then reports it and checks in
+    // persists the outcome first, then reports it
     const settle = async (
       outcome: "accepted" | "degraded" | "failed",
       problem: Problem | null,
@@ -197,10 +163,7 @@ export function syncJob(
         outcome,
         problem ?? undefined,
       );
-      await Promise.all([
-        report(job, notify, problem, message, error),
-        finish(outcome === "accepted" ? "ok" : "error"),
-      ]);
+      await report(job, notify, problem, message, error);
     };
 
     let result: SyncResult;
@@ -208,11 +171,8 @@ export function syncJob(
       await ctx.runMutation(internal.syncHealth.begin, { job, startedAt });
       result = await handler(ctx, { startedAt });
     } catch (error) {
-      // the replacement (usually a manual run) never checks in, so the
-      // scheduled slot can't claim a success it didn't see
       if (isSuperseded(error)) {
         console.warn(`${job}: a newer run took over, this one stopped writing`);
-        await finish("error");
         return { outcome: "idle", reason: "superseded" };
       }
       console.error(`${job} failed:`, error);
