@@ -7,8 +7,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Mirrors queries:liveVehicles — the backend only emits in-service vehicles with
- * coordinates and a resolvable route, enriched with route identity.
+ * A row of queries:liveVehicles, and of queries:liveFleet through [LiveFleet]. The
+ * backend only emits in-service vehicles with coordinates and a resolvable route,
+ * enriched with route identity.
  */
 @Serializable
 data class Vehicle(

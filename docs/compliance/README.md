@@ -1,34 +1,15 @@
 # Compliance records
 
-Evidence and paperwork for store review, kept in-repo so any submission can
-point at it. `permissions.json` is the snapshot `scripts/check-permissions.ts`
-compares the iOS permissions against.
+Evidence for store review. This repo is public, so git holds only what anyone may read. Screenshots of developer accounts live in iCloud under `assets/compliance/` (see `docs/media.md`), and `.gitignore` keeps images out of this folder.
 
-## `tranzy/` — third-party data authorization (guideline 5.2.2)
+## In git
 
-App Review can demand proof we're allowed to use Tranzy/CTP data. Drop here,
-exported from apps.tranzy.ai while logged in:
+- `permissions.json`: the snapshot `scripts/check-permissions.ts` compares the iOS permissions against.
+- `tranzy/`: proof that Busu may use Tranzy and CTP data (guideline 5.2.2). `portal-terms.pdf` has the general terms, `ctp-cluj-agency-terms.pdf` the CTP Cluj ones, and `notes.md` what they require, including the attribution.
 
-- `portal-terms.pdf` — the general Tranzy portal T&C
-- `ctp-cluj-agency-terms.pdf` — the CTP Cluj per-agency terms accepted at
-  API-key creation
-- `account-key-page.png` — screenshot of the account page showing the issued
-  key. **Crop or blur the key value itself** — this folder is committed; only
-  the fact that a key was issued matters, never the secret.
-- note in `notes.md` whether the terms require in-app attribution ("data
-  provided by …") — decides the about-screen credit.
+## In `assets/compliance/`
 
-## `apple/` — developer account paperwork
-
-- enrollment confirmation (individual account)
-- DSA status (screenshot of the compliance page). Busu was a non-trader through 1.2; trader status for Busu+ is still pending (no verification code arrives; Apple Support case 103025483589, BUSU-56)
-- Small Business Program confirmation (approved 2026-12-12, screenshot still to add)
-- anything App Review sends worth keeping (rejection/resolution threads)
-
-## `google/`: Play Console paperwork
-
-- payments profile (screenshot), for trader status and paid products
-
-## `revenuecat/`: Busu+ processor
-
-- the signed data processing agreement (screenshot)
+- `tranzy/`: the account page that lists the issued API keys. Crop or blur a key value if one is ever visible.
+- `apple/`: agreements, tax form status and DSA status. Busu was a non-trader through 1.2. Trader status for Busu+ is still pending (BUSU-56). The Small Business Program was approved on 2026-12-12, and its screenshot is still to add. Keep anything App Review sends here too.
+- `google/`: the Play payments profile, for trader status and paid products.
+- `revenuecat/`: the data processing agreement for Busu+.

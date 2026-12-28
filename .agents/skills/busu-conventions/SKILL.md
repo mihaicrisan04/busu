@@ -1,5 +1,5 @@
 ---
-name: busu-cluj-conventions
+name: busu-conventions
 description: Busu branches, commits and PRs. Use with the global commit skill.
 ---
 

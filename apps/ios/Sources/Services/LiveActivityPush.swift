@@ -133,10 +133,6 @@ final class LiveActivityPush {
 }
 
 private struct ConvexBackend: LiveActivityPush.Backend {
-    private var client: ConvexClient {
-        ConvexService.shared.client
-    }
-
     func start(_ registration: LiveActivityPush.Registration, pushToken: String) async throws -> String {
         var args: [String: ConvexEncodable?] = [
             "platform": "ios",
@@ -156,14 +152,16 @@ private struct ConvexBackend: LiveActivityPush.Backend {
         if let appUserId = registration.appUserId {
             args["appUserId"] = appUserId
         }
-        return try await client.mutation("liveActivities:start", with: args)
+        return try await ConvexService.shared.mutateOnce { try await $0.mutation("liveActivities:start", with: args) }
     }
 
     func updateToken(id: String, pushToken: String) async throws {
-        try await client.mutation("liveActivities:updateToken", with: ["id": id, "pushToken": pushToken])
+        try await ConvexService.shared.mutateOnce {
+            try await $0.mutation("liveActivities:updateToken", with: ["id": id, "pushToken": pushToken])
+        }
     }
 
     func end(id: String) async throws {
-        try await client.mutation("liveActivities:end", with: ["id": id])
+        try await ConvexService.shared.mutateOnce { try await $0.mutation("liveActivities:end", with: ["id": id]) }
     }
 }

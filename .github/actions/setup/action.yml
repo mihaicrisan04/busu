@@ -1,5 +1,5 @@
 name: Setup
-description: Only the mise tools a job names, then the JS workspaces through bun with a cache.
+description: Only the mise tools a job names, then the JS workspaces through bun.
 inputs:
   tools:
     description: mise tools to install, space-separated (e.g. "bun java"). Nothing else in mise.toml gets installed.
@@ -16,12 +16,7 @@ runs:
     # tasks would otherwise install every tool mise.toml lists, Java included, on first use
     - run: echo "MISE_AUTO_INSTALL=false" >> "$GITHUB_ENV"
       shell: bash
-    - if: inputs.bun-install == 'true'
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ~/.bun/install/cache
-        key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-        restore-keys: bun-${{ runner.os }}-
+    # no cache: restoring bun's 577 MB one took 12-24 s, a cold install takes about 6 s
     - if: inputs.bun-install == 'true'
       run: bun install --frozen-lockfile
       shell: bash

@@ -52,8 +52,8 @@ data class SchedulesUiState(
 
 /**
  * Backs the schedules list: one bulk fetch of today's rows for every line
- * (replacing ~170 per-line calls). When the bulk fetch fails (offline), rows fall
- * back to the lazy per-line path, which serves the Room cache. Whatever failed
+ * (replacing ~170 per-line calls). The timetables saved on the phone show until it
+ * answers. When it fails (offline), rows fall back to the lazy per-line path. Whatever failed
  * loads again on recovery. It also holds the starred stations' live lines
  * ([stationFeed]), so a lazy row scrolling in and out keeps its buses.
  */
@@ -68,7 +68,7 @@ class SchedulesViewModel(
     /** The service day the summaries were asked for; a new one (at 03:00) loads them again. */
     private var summariesDay = ServiceClock.now().day
 
-    /** Per-line fallback results by route id; a null summary means no service today. */
+    /** Saved and per-line fallback timetables by route id; a null summary means no service today. */
     private val lineSummaries = MutableStateFlow<Map<Int, RouteScheduleSummary?>>(emptyMap())
     private val bulkLoad = SharedLoad(viewModelScope)
     private val inFlight = mutableSetOf<Int>()
@@ -105,7 +105,8 @@ class SchedulesViewModel(
                 emptyMap()
             } else {
                 routes.mapNotNull { route ->
-                    (day?.get(route.shortName) ?: lines[route.routeId])?.let { route.routeId to it }
+                    // the day's answer covers every line: one it lacks no longer runs, whatever was saved
+                    (if (day != null) day[route.shortName] else lines[route.routeId])?.let { route.routeId to it }
                 }.toMap()
             }
             val order = soonestFirst(summaryMap, now)
@@ -167,11 +168,24 @@ class SchedulesViewModel(
         val day = ServiceClock.now().day
         if (daySummaries.value?.day == day) return
         bulkLoad.run {
+            viewModelScope.launch { showSaved(day) }
             val rows = repository.fetchDaySchedules(day.raw)
             if (rows.isNullOrEmpty()) return@run false
             daySummaries.value = DaySummaries(day, rows.associateBy({ it.routeShortName }, { it.toSummary() }))
             true
         }
+    }
+
+    /** Every saved line at once, on screen or not, so the soonest come first. Rows already showing stay. */
+    private suspend fun showSaved(day: ServiceDay) {
+        val saved = repository.cachedSchedules().groupBy { it.routeShortName }
+        if (day != summariesDay) return
+        val summaries = repository.routes.value.mapNotNull { route ->
+            saved[route.shortName]?.let { rows ->
+                route.routeId to rows.firstOrNull { it.serviceDay == day.raw }?.toSummary()
+            }
+        }.toMap()
+        lineSummaries.update { summaries + it }
     }
 
     /**

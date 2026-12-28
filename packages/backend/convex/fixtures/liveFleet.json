@@ -1,0 +1,18 @@
+{
+  "newestFix": 1793613570000,
+  "routes": {
+    "colors": ["#E4002B"],
+    "ids": [25],
+    "shortNames": ["25"],
+    "types": [3]
+  },
+  "vehicles": {
+    "ids": ["jd7c5wq0k4y1m8g2z6r3t9n5xs7a2b4c"],
+    "labels": ["851"],
+    "latitudes": [46.7475],
+    "longitudes": [23.6],
+    "routes": [0],
+    "secondsBeforeNewest": [0],
+    "tripIds": ["25_0"]
+  }
+}

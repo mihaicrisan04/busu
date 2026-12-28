@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
@@ -70,6 +71,8 @@ fun MapScreen(
     viewModel: MapViewModel,
     modifier: Modifier = Modifier,
     isCovered: Boolean = false,
+    /** Covered by a full screen that leaves none of the map in sight. */
+    isHidden: Boolean = false,
     /** The navigation bar's height when shown: the map runs under it, its ornaments stay above. */
     ornamentsBottomInset: Dp = 0.dp,
     onOpenSettings: () -> Unit = {},
@@ -99,6 +102,12 @@ fun MapScreen(
         if (granted) tracking = tracking.next() else onLocationDenied()
     }
 
+    // allowed meanwhile in onboarding or the system settings
+    LifecycleResumeEffect(Unit) {
+        granted = context.hasLocationPermission()
+        onPauseOrDispose {}
+    }
+
     val selectionColor = state.selection?.let { Busu.colors.forLine(transitMode(it.routeType), it.shortName) }
 
     val density = LocalDensity.current
@@ -121,6 +130,8 @@ fun MapScreen(
             region = region,
             shouldCenter = shouldCenter,
             tracking = tracking,
+            locationAllowed = granted,
+            isCovered = isHidden,
             ornamentsBottomInset = ornamentsBottomInset,
             vehiclePinStyle = if (detailedMarkers) VehiclePinStyle.DETAILED else VehiclePinStyle.MINIMAL,
             showsTraffic = mapType == MapType.TRAFFIC,
