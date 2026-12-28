@@ -39,6 +39,14 @@ __pycache__/
 
 # media lives in iCloud Drive ("Busu Media"); assets is a symlink to it, see docs/media.md
 /assets
+# store account screenshots go to assets/compliance
+/docs/compliance/**/*.png
+/docs/compliance/**/*.jpg
+/docs/compliance/**/*.jpeg
+
+# local plans and research; plans live in Linear
+/.claude/plans/
+/.research/
 
 # python bytecode
 __pycache__/
