@@ -189,6 +189,11 @@ run = "bun scripts/whats-new.ts"
 description = "Say whether a PR is low-risk enough for an agent to merge (scripts/lib/self-merge.ts); --confirm squash-merges it"
 run = "bun scripts/self-merge.ts"
 
+[tasks."readme:render"]
+description = "Draw the pictures in README.md and README.ro.md into docs/images/readme, then check they line up; run it after editing either file (needs gh and Chrome)"
+dir = "{{config_root}}/apps/composer"
+run = ["bun src/readme/render.ts", "bun src/readme/check.ts"]
+
 [tasks."social:render"]
 description = "Render social posts for every platform into assets/social/<slug>/ (apps/composer/src/social/posts; SLUG=<slug> for one)"
 dir = "{{config_root}}/apps/composer"
