@@ -5,6 +5,7 @@
 
 import { existsSync } from "node:fs";
 import { $ } from "bun";
+import { strippedConstructors } from "./lib/r8-mapping";
 import { appVersion } from "./lib/release";
 import { HELD, openEdit, releaseNotes } from "./play";
 
@@ -17,9 +18,15 @@ const version = appVersion("android");
 if (!version) throw new Error("no versionName in build.gradle.kts");
 if ((await $`git status --porcelain`.text()).trim())
   throw new Error("uncommitted changes: Play builds come from commits only");
-const versionCode = Number((await $`git rev-list --count HEAD`.text()).trim());
+// 1.4.1 sets its versionCode by hand, because main already used this branch's commit count
+const versionCode = Number(
+  (await Bun.file(`${ANDROID}/build.gradle.kts`).text()).match(
+    /versionCode = (\d+)/,
+  )?.[1],
+);
+if (!versionCode) throw new Error("no versionCode in build.gradle.kts");
 const sha = (await $`git rev-parse --short HEAD`.text()).trim();
-// versionCode = commit count is one commit per number only along main; a release branch reuses main's numbers
+// a versionCode stands for one commit only along main, so an uploaded one can't be reused here
 const onMain =
   (await $`git merge-base --is-ancestor HEAD origin/main`.nothrow())
     .exitCode === 0;
@@ -37,6 +44,11 @@ else {
   if ((await $`mise run android:bundle`.nothrow()).exitCode !== 0)
     throw new Error("android:bundle failed");
   if (!existsSync(MAPPING)) throw new Error(`no R8 mapping at ${MAPPING}`);
+  const stripped = strippedConstructors(await Bun.file(MAPPING).text());
+  if (stripped.length)
+    throw new Error(
+      `R8 stripped the constructor of ${stripped.join(", ")}, so home screen widgets would never draw: keep it in ${ANDROID}/proguard-rules.pro`,
+    );
   console.log(`uploading build ${versionCode} of ${version}`);
   await edit.uploadBundle(Bun.file(AAB), Bun.file(MAPPING), versionCode);
 }

@@ -1,0 +1,13 @@
+version: 1.4.1
+released: null
+platforms: [android]
+notes:
+  ro:
+    - Widgeturile de pe ecranul principal se încarcă din nou. În 1.4.0 rămâneau blocate pe rotița de încărcare.
+    - Am reparat și un caz în care aplicația se putea închide singură în fundal din cauza widgeturilor.
+  en:
+    - Home screen widgets load again. In 1.4.0 they stayed stuck on the loading spinner.
+    - I also fixed a case where widgets could make the app crash in the background.
+testers:
+  ro: Adaugă câte un widget din fiecare fel, repornește telefonul și spune-mi dacă se încarcă.
+  en: Add one widget of each kind, restart your phone and tell me if they load.

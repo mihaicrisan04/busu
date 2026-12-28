@@ -21,10 +21,6 @@ val keystoreProps = loadProperties("keystore.properties")
 val mapboxToken: String = localProps.getProperty("MAPBOX_ACCESS_TOKEN")?.takeIf { it.isNotBlank() }
     ?: providers.environmentVariable("MAPBOX_ACCESS_TOKEN").orNull
     ?: ""
-// every upload needs a higher versionCode; the commit count only grows, and
-// matches the iOS build number scheme (mise run ios:archive)
-val commitCount: Int = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
-    .standardOutput.asText.get().trim().toInt()
 
 // locales_config.xml is the one list of languages the app offers
 val appLocales: List<String> = Regex("""android:name="([^"]+)"""")
@@ -49,8 +45,9 @@ android {
         applicationId = "com.mihaicrisan.busucluj"
         minSdk = 26
         targetSdk = 36
-        versionCode = commitCount
-        versionName = "1.4.0"
+        // main already uploaded 587, past this branch's commit count, and its next build is over 616
+        versionCode = 600
+        versionName = "1.4.1"
 
         buildConfigField("String", "MAPBOX_ACCESS_TOKEN", "\"$mapboxToken\"")
         // public, write-only client keys, shared by debug and release (tagged by ENVIRONMENT)
