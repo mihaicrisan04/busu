@@ -95,7 +95,8 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:
-      android: ${{ steps.filter.outputs.android }}
+      # only a clear "no" skips the job: a step that fails or says nothing runs it
+      android: ${{ steps.filter.outputs.android == 'false' && (steps.filter.outputs.mise == 'false' || steps.mise.outputs.android == 'false') && 'false' || 'true' }}
     steps:
       - if: github.event_name == 'push' # a PR's files come from the API
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -106,11 +107,23 @@ jobs:
             android:
               - .github/workflows/ci.yml
               - .github/actions/**
-              - apps/android/**
+              - apps/android/**/!(*.md)
               - packages/backend/convex/fixtures/polylines.json # its unit tests decode it
-              - mise.toml # the job's Java and tasks
               - scripts/check-permissions.ts
               - docs/compliance/permissions.json
+            mise:
+              - mise.toml
+      # mise.toml holds every platform's tasks: only the tools, env and tasks the android job uses count
+      - if: github.event_name == 'pull_request' && steps.filter.outputs.mise == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: steps.filter.outputs.mise == 'true'
+        id: mise
+        run: |
+          git fetch --quiet --depth=1 origin "$BASE" || true # a new branch has no base: the script then says true
+          changed=$(python3 .github/scripts/android_mise_changed.py "$BASE") # on its own line, so a crash fails the step
+          echo "android=$changed" | tee -a "$GITHUB_OUTPUT"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
 
   android:
     name: android
