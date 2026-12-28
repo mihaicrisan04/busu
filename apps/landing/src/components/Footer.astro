@@ -10,7 +10,7 @@ interface Props {
 }
 const { locale, platform = "ios", altPath } = Astro.props;
 const s = t(locale);
-const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
+const icon = platform === "android" ? "/icon-android.png" : "/icon-288.png";
 const linksBeforeContact = [
   { href: APP_STORE_URL, label: "App Store" },
   { href: PLAY_STORE_URL, label: "Google Play" },

@@ -13,7 +13,7 @@ interface Props {
 }
 const { locale, platform = "ios", altPath, pinned = false } = Astro.props;
 const s = t(locale);
-const icon = platform === "android" ? "/icon-android.png" : "/icon.png";
+const icon = platform === "android" ? "/icon-android.png" : "/icon-288.png";
 ---
 
 <nav class:list={["nav-pill", { shown: pinned }]} id="nav" data-pinned={pinned || undefined} aria-label="Main">
