@@ -1,0 +1,60 @@
+{
+  "valid": [
+    {
+      "name": "empty",
+      "points": [],
+      "polyline": ""
+    },
+    {
+      "name": "a single point",
+      "points": [[46.770014, 23.599987]],
+      "polyline": "{trexAevl_l@"
+    },
+    {
+      "name": "negative deltas",
+      "points": [[46.770014, 23.599987], [46.769, 23.59], [46.75, 23.5]],
+      "polyline": "{trexAevl_l@j~@doRnbd@~wnD"
+    },
+    {
+      "name": "duplicate points",
+      "points": [[46.77, 23.59], [46.77, 23.59], [46.770001, 23.59]],
+      "polyline": "_trexA_fy~k@??A?"
+    },
+    {
+      "name": "west and south of zero",
+      "points": [[-33.86882, -70.5], [0, 0], [-1e-6, 1e-6]],
+      "polyline": "f`er_A~h~meCg`er_A_i~meC@A"
+    },
+    {
+      "name": "the edges of the map",
+      "points": [[90, 180], [-90, -180]],
+      "polyline": "_gdtjD_oiivI~niivI~~ssmT"
+    }
+  ],
+  "malformed": [
+    {
+      "name": "a latitude without its longitude",
+      "polyline": "_trex"
+    },
+    {
+      "name": "cut in the middle of a number",
+      "polyline": "{trexAevl_l@j~@doRnbd@~wn"
+    },
+    {
+      "name": "a character outside the alphabet",
+      "polyline": "{tr xAevl_l@j~@doRnbd@~wnD"
+    },
+    {
+      "name": "a character above the alphabet",
+      "polyline": "{tréxAevl_l@j~@doRnbd@~wnD"
+    },
+    {
+      "name": "a number that never ends",
+      "polyline": "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+    },
+    {
+      "name": "off the map",
+      "polyline": "_keqlD_fy~k@"
+    }
+  ]
+}

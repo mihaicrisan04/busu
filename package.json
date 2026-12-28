@@ -1,5 +1,6 @@
 {
-  "name": "busu-cluj",
+  "name": "busu",
+  "license": "AGPL-3.0-only",
   "private": true,
   "packageManager": "bun@1.3.14",
   "workspaces": [

@@ -193,6 +193,36 @@ class SchedulesRecoveryTest {
     }
 
     @Test
+    fun `every saved line shows while the day is still loading, on screen or not`() = runTest {
+        val backend = loadedBackend()
+        backend.scheduleDao.rows = listOf(localSchedule("1", today, cachedAt = 0), localSchedule("2", today, cachedAt = 0))
+        backend.ffi.action(day) { CompletableDeferred<String>().await() }
+        val vm = schedules(backend)
+        vm.loadAll()
+        runCurrent()
+        assertNotNull(vm.row(1).summary)
+        assertNotNull(vm.row(2).summary)
+    }
+
+    @Test
+    fun `a saved line missing from the day's answer no longer runs`() = runTest {
+        val backend = loadedBackend()
+        backend.scheduleDao.rows = listOf(localSchedule("1", today, cachedAt = 0))
+        val dayGate = CompletableDeferred<Unit>()
+        backend.ffi.action(day) { dayGate.await(); "[${scheduleJson("2", today)}]" }
+        val vm = schedules(backend)
+        vm.loadAll()
+        runCurrent()
+        assertNotNull(vm.row(1).summary)
+
+        dayGate.complete(Unit)
+        runCurrent()
+        assertTrue(vm.row(1).isLoaded)
+        assertNull(vm.row(1).summary)
+        assertNotNull(vm.row(2).summary)
+    }
+
+    @Test
     fun `a failed row fetch frees its slot for the next try`() = runTest {
         val backend = loadedBackend()
         val vm = schedules(backend)

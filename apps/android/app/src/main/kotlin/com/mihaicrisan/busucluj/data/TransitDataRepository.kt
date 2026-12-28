@@ -3,13 +3,18 @@ package com.mihaicrisan.busucluj.data
 import com.mihaicrisan.busucluj.data.convex.ConvexHttp
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
+import com.mihaicrisan.busucluj.data.convex.dto.FullLine
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
 import com.mihaicrisan.busucluj.data.convex.dto.PlainStop
+import com.mihaicrisan.busucluj.data.convex.dto.PlainStopWithTime
 import com.mihaicrisan.busucluj.data.convex.dto.RouteBundle
+import com.mihaicrisan.busucluj.data.convex.dto.ScheduleChanges
 import com.mihaicrisan.busucluj.data.convex.dto.StopDayLine
 import com.mihaicrisan.busucluj.data.convex.dto.StopPass
 import com.mihaicrisan.busucluj.data.convex.dto.TripShape
 import com.mihaicrisan.busucluj.data.convex.dto.Vehicle
+import com.mihaicrisan.busucluj.data.local.CacheTtl
+import com.mihaicrisan.busucluj.data.local.LineCache
 import com.mihaicrisan.busucluj.data.local.LocalRoute
 import com.mihaicrisan.busucluj.data.local.SyncManager
 import com.mihaicrisan.busucluj.data.model.Coordinate
@@ -60,8 +65,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Reconnects shorter than this (foregrounding, a cell handover) never read as offline. */
@@ -69,6 +72,9 @@ private const val OFFLINE_GRACE_MS = 10_000L
 
 /** Network drops shorter than this (a wifi to cell handover) never read as offline. */
 private const val NETWORK_GRACE_MS = 2_000L
+
+/** The longest the refresh of saved stops waits for the first buses. */
+private const val BUSES_FIRST_MS = 5_000L
 
 /** How often a station's timetable is read again, and a stop with no scheduled pass left today asks again. */
 private const val TIMETABLE_RECHECK_MS = 15 * 60_000L
@@ -81,9 +87,11 @@ private const val STATION_CLOCK_MS = 10_000L
 class TransitDataRepository(
     private val convex: ConvexService,
     private val sync: SyncManager,
+    private val lines: LineCache,
     private val scope: CoroutineScope,
     /** The phone has a usable network ([NetworkMonitor]). */
     private val hasNetwork: StateFlow<Boolean>,
+    private val vehicleFeed: VehicleFeed,
     private val report: (Throwable, String) -> Unit = Telemetry::report,
     /** The starred lines' route ids: they lead a station's rows. */
     private val starredRouteIds: Flow<Set<Int>> = flowOf(emptySet()),
@@ -102,8 +110,8 @@ class TransitDataRepository(
 
     @Volatile private var routesById: Map<Int, LocalRoute> = emptyMap()
 
-    /** All physical stops, fetched once per session — backs the map's station
-     *  layer. Static reference data; an in-memory cache is enough. */
+    /** All physical stops, behind the map's station layer and station search:
+     *  the saved list at launch, downloaded again at most once a day. */
     private val _allStops = MutableStateFlow<List<PlainStop>>(emptyList())
     val allStops: StateFlow<List<PlainStop>> = _allStops.asStateFlow()
 
@@ -181,11 +189,17 @@ class TransitDataRepository(
         }
     }
 
-    private suspend fun collectVehicles() {
-        convex.liveVehicles().resubscribing("vehicles.subscribe").collect { vehicles ->
+    private suspend fun collectVehicles() = coroutineScope {
+        // once per return to the app, so a question cut short is asked again
+        var askedFleet = false
+        vehicleFeed.updates().resubscribing("vehicles.subscribe").collect { vehicles ->
             _vehicles.value = vehicles
             _hasVehicles.value = vehicles.isNotEmpty()
             if (_firstVehicleTickAt.value == null) _firstVehicleTickAt.value = System.currentTimeMillis()
+            if (!askedFleet) {
+                askedFleet = true
+                launch { vehicleFeed.learn() }
+            }
             if (vehicles.isNotEmpty()) {
                 firstBusesTiming?.finish()
                 firstBusesTiming = null
@@ -390,23 +404,95 @@ class TransitDataRepository(
 
     fun route(routeId: Int): LocalRoute? = routesById[routeId]
 
+    /** Downloads the stops when none are saved or the saved ones are a day old. A
+     *  failed download leaves them old, so the next recovery asks again. */
     private suspend fun loadAllStops() {
-        if (stopsLoad.state.value == LoadState.LOADED) return
-        stopsLoad.run { attempt("stops.fetchAll") { _allStops.value = convex.getAllStops() } != null }
+        if (stopsLoad.state.value == LoadState.LOADED && sync.areStopsFresh()) return
+        stopsLoad.run {
+            showSavedStops()
+            if (sync.areStopsFresh()) return@run true
+            // with saved stops showing, the first buses go ahead: on a slow link they'd queue behind the refresh's 170 KB
+            if (_allStops.value.isNotEmpty()) withTimeoutOrNull(BUSES_FIRST_MS) { _firstVehicleTickAt.first { it != null } }
+            val fetched = attempt("stops.fetchAll") { convex.getAllStops() }
+            if (fetched != null) updateStops(fetched)
+            fetched != null
+        }
     }
 
-    /** null when the fetch failed (or the line has no bundle), so callers retry it on recovery. */
+    /** A station someone opens that the list lacks is newer than the list, so the list
+     *  downloads again: at most hourly, as the feed may leave that stop out. */
+    suspend fun refreshStopsIfMissing(stopId: Int) {
+        if (hasStop(stopId)) return
+        loadAllStops()
+        if (hasStop(stopId) || stopsLoad.state.value != LoadState.LOADED || sync.areStopsFresh(CacheTtl.STOPS_MISSING_ONE_MS)) return
+        sync.expireStops()
+        loadAllStops()
+    }
+
+    private fun hasStop(stopId: Int) = _allStops.value.any { it.stopId == stopId }
+
+    private suspend fun showSavedStops() {
+        if (_allStops.value.isNotEmpty()) return
+        attempt("cache.stops") { _allStops.value = sync.getAllStops() }
+    }
+
+    /** An empty feed leaves the stops alone; the same ones again don't touch the map.
+     *  Losing over 5% at once is likelier a bad hour upstream than closed stations. */
+    private suspend fun updateStops(fetched: List<PlainStop>) {
+        val looksCut = fetched.size < _allStops.value.size * 0.95
+        if (fetched.isNotEmpty()) _allStops.value = fetched
+        attempt("cache.stops") { sync.storeStops(fetched, looksCut) }
+    }
+
+    /** null when the fetch failed (or the line has no bundle), so callers retry it on recovery.
+     *  Without [includeStops] its stops may be empty: for drawing the line alone. */
     suspend fun fetchRouteBundle(
         routeId: Int,
         tripId: String? = null,
         includeShapes: Boolean = true,
-    ): RouteBundle? = attempt("route.bundle") { convex.getRouteBundle(routeId, tripId, includeShapes) }
+        includeStops: Boolean = true,
+    ): RouteBundle? = attempt("route.bundle") { convex.getRouteBundle(routeId, tripId, includeShapes, includeStops) }
+
+    // full lines
+
+    /** The line as it was last opened, to show while the current one loads and when it can't. */
+    suspend fun savedLine(routeId: Int): FullLine? = lines.read(routeId)
+
+    /** Saves the line for its next opening, and its route for the stations it
+     *  serves: a changed route keeps its shape id. */
+    suspend fun save(line: FullLine) {
+        if (!line.hasEveryPart) return
+        lines.write(line)
+        withShapes(line.bundle)
+    }
+
+    /**
+     * Every direction of the line, one after the other. [onFirst] gets the direction [tripId]
+     * runs, with every direction's route, as soon as it's in. null when a part
+     * failed.
+     */
+    suspend fun fetchLine(routeId: Int, tripId: String?, onFirst: (RouteBundle) -> Unit): FullLine? {
+        val bundle = fetchRouteBundle(routeId, tripId, includeShapes = true) ?: return null
+        onFirst(bundle)
+        val directionStops = mutableMapOf<Int, List<PlainStopWithTime>>()
+        bundle.activeTrip?.let { directionStops[it.directionId] = bundle.stops }
+        for (trip in bundle.trips.filter { it.directionId !in directionStops }) {
+            val other = fetchRouteBundle(routeId, trip.tripId, includeShapes = false)
+            // other trips: the line changed between the two answers
+            if (other == null || other.trips != bundle.trips) return null
+            directionStops[trip.directionId] = other.stops
+        }
+        return FullLine(bundle, directionStops)
+    }
 
     // schedules
 
     /** The line's last fetched timetable, to show while the current one loads and when it can't. */
     suspend fun cachedRouteSchedule(routeShortName: String): List<PlainSchedule> =
         sync.getCachedSchedule(routeShortName)
+
+    /** Every saved line's timetable, to show while the day's load is on its way. */
+    suspend fun cachedSchedules(): List<PlainSchedule> = sync.getAllCachedSchedules()
 
     /**
      * The line's current day-split timetable, cached for later. CTP changes
@@ -422,11 +508,15 @@ class TransitDataRepository(
 
     /**
      * One service day's rows for every line in a single call — backs the
-     * schedules tab. No cache layer of its own: the tab falls back to the
-     * per-line schedule cache when this fails (null, e.g. offline).
+     * schedules tab. No cache layer of its own: the tab shows the saved
+     * timetables until this answers, and when it fails (null, e.g. offline).
      */
     suspend fun fetchDaySchedules(serviceDay: String): List<PlainSchedule>? =
         attempt("schedules.day") { convex.getDaySchedules(serviceDay) }
+
+    /** What changed since [saved] was served, for every line and service day; null when the fetch failed. */
+    suspend fun fetchScheduleChanges(saved: List<PlainSchedule>): ScheduleChanges? =
+        attempt("schedules.changed") { convex.getChangedSchedules(saved) }
 
     /** Memo for [firstMorningDeparture], per service morning. */
     private var firstDepartureCache: Pair<LocalDate, Departure>? = null
@@ -449,23 +539,41 @@ class TransitDataRepository(
 
     // stop → routes
 
-    /** Lines serving each stop, route-agnostic and static — cached in memory and
-     *  reused across line details (stops are shared between routes). Only the
-     *  uncached ids hit the network; the result is the requested subset, or null
-     *  when that lookup failed. */
-    private val stopRoutesCache = mutableMapOf<Int, List<ConnectingRoute>>()
-    private val stopRoutesMutex = Mutex()
+    /** The ids of the lines serving each stop, route-agnostic and static: cached in memory and
+     *  reused across line details (stops are shared between routes). The lines themselves come
+     *  from [routesById], so 917 stops take 28 KB on the wire, not 243. */
+    private val stopRouteIds: MutableMap<Int, List<Int>> = ConcurrentHashMap()
 
-    suspend fun fetchStopRoutes(stopIds: List<Int>): Map<Int, List<ConnectingRoute>>? =
-        stopRoutesMutex.withLock {
-            val missing = stopIds.filter { it !in stopRoutesCache }
-            if (missing.isNotEmpty()) {
-                attempt("stops.routes") {
-                    convex.getStopRoutes(missing).forEach { stopRoutesCache[it.stopId] = it.routes }
-                } ?: return@withLock null
-            }
-            stopIds.mapNotNull { id -> stopRoutesCache[id]?.let { id to it } }.toMap()
+    /** The backend's full answer, for stops this phone can't put together itself. */
+    private val fullStopRoutes: MutableMap<Int, List<ConnectingRoute>> = ConcurrentHashMap()
+
+    /** The lines serving each requested stop, empty when none does. Only what isn't cached hits
+     *  the network; null when that failed. */
+    suspend fun fetchStopRoutes(stopIds: List<Int>): Map<Int, List<ConnectingRoute>>? = attempt("stops.routes") {
+        val missing = stopIds.filter { it !in stopRouteIds && it !in fullStopRoutes }
+        // ids alone are no use to a phone with no lines
+        if (missing.isNotEmpty() && routesById.isNotEmpty()) {
+            convex.getStopRouteIds(missing)?.forEach { row -> stopRouteIds[row.first()] = row.drop(1) }
         }
+        // a line the phone doesn't know may be in a load on its way
+        if (stopIds.any { it in stopRouteIds && stopRoutes(it) == null }) routesLoad.settle()
+        val unresolved = stopIds.filter { stopRoutes(it) == null }
+        if (unresolved.isNotEmpty()) {
+            convex.getStopRoutes(unresolved).forEach { fullStopRoutes[it.stopId] = it.routes }
+        }
+        stopIds.mapNotNull { id -> stopRoutes(id)?.let { id to it } }.toMap()
+    }
+
+    private fun stopRoutes(stopId: Int): List<ConnectingRoute>? = knownRoutes(stopId) ?: fullStopRoutes[stopId]
+
+    /** null unless this phone knows every line at the stop. */
+    private fun knownRoutes(stopId: Int): List<ConnectingRoute>? {
+        val ids = stopRouteIds[stopId] ?: return null
+        return ids.map { id ->
+            val route = routesById[id] ?: return null
+            ConnectingRoute(route.routeId, route.shortName, route.routeType)
+        }
+    }
 
     // shapes
 
@@ -473,15 +581,18 @@ class TransitDataRepository(
      * A line's bundle with each direction's polyline. The heavy points are skipped
      * while the shape cache has both directions fresh, probed by the
      * "{routeId}_{direction}" ids shapes follow; a wrong guess (points skipped but
-     * not cached either) asks once more with them. [withPoints] asks for them
-     * outright, as a retry after they failed does. null when the bundle failed.
+     * not cached either) asks once more with them. null when the bundle failed.
      */
-    suspend fun fetchRouteWithShapes(routeId: Int, tripId: String? = null, withPoints: Boolean = false): RouteWithShapes? {
-        val skipsPoints = !withPoints && sync.areShapesFresh(listOf("${routeId}_0", "${routeId}_1"))
-        val bundle = fetchRouteBundle(routeId, tripId, includeShapes = !skipsPoints) ?: return null
+    suspend fun fetchRouteWithShapes(
+        routeId: Int,
+        tripId: String? = null,
+        includeStops: Boolean = true,
+    ): RouteWithShapes? {
+        val skipsPoints = sync.areShapesFresh(listOf("${routeId}_0", "${routeId}_1"))
+        val bundle = fetchRouteBundle(routeId, tripId, includeShapes = !skipsPoints, includeStops) ?: return null
         val route = withShapes(bundle)
         if (!skipsPoints || route.coordinates.values.none { it.isEmpty() }) return route
-        return fetchRouteBundle(routeId, tripId, includeShapes = true)?.let { withShapes(it) } ?: route.copy(shapesFailed = true)
+        return fetchRouteBundle(routeId, tripId, includeShapes = true, includeStops)?.let { withShapes(it) } ?: route.copy(shapesFailed = true)
     }
 
     private suspend fun withShapes(bundle: RouteBundle) =
@@ -489,8 +600,12 @@ class TransitDataRepository(
 
     /** A direction's polyline: from the bundle's points, caching them, or from
      *  the cache when the bundle skipped them (empty when it has none either). */
-    private suspend fun shapeCoordinates(shape: TripShape): List<Coordinate> =
-        if (shape.points.isEmpty()) sync.getCachedShape(shape.shapeId) else sync.cacheShape(shape.shapeId, shape.points)
+    private suspend fun shapeCoordinates(shape: TripShape): List<Coordinate> {
+        val coordinates = shape.coordinates()
+        if (coordinates.isEmpty()) return sync.getCachedShape(shape.shapeId)
+        sync.cacheShape(shape.shapeId, coordinates)
+        return coordinates
+    }
 }
 
 /** A line's bundle with its polylines by shape id. [shapesFailed]: some had no

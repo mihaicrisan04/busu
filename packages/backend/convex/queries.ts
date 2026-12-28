@@ -1,11 +1,13 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
+import { type QueryCtx, query } from "./_generated/server";
 import { busStopEtaRows, stopArrivalRows } from "./arrivals";
 import { loadNetwork, networkVehicles } from "./network";
+import { encodePolyline } from "./polyline";
 import { stopTimetablePasses, stopTripPlans } from "./stopTimetable";
 import { serviceMinutes } from "./timetable";
 import {
   busStopEta,
+  liveFleetResult,
   liveVehicle,
   routeBundleResult,
   routeDoc,
@@ -14,48 +16,88 @@ import {
   stopDayLine,
   stopDoc,
   stopPass,
+  stopRouteIdsRow,
   stopRoutesRow,
 } from "./validators/responses";
 import { isLive } from "./vehicles";
 
-// Map subscription: only displayable vehicles (in service, resolvable route,
-// has coordinates, recent fix), enriched with route identity so the client
-// never joins. Freshness is judged whenever the query re-runs, i.e. on each
-// sync tick that changes any vehicle.
+// Only displayable vehicles (in service, resolvable route, has coordinates,
+// recent fix), enriched with route identity so the client never joins.
+// Freshness is judged whenever the query re-runs, i.e. on each sync tick that
+// changes any vehicle.
+async function displayableVehicles(ctx: QueryCtx) {
+  const [vehicles, routes] = await Promise.all([
+    ctx.db.query("vehicles").collect(),
+    ctx.db.query("routes").collect(),
+  ]);
+  const routesById = new Map(routes.map((r) => [r.routeId, r]));
+  const now = Date.now();
+
+  return vehicles.flatMap((vehicle) => {
+    if (!isLive(vehicle, now)) return [];
+    const route = routesById.get(vehicle.routeId);
+    if (!route) return [];
+
+    return [
+      {
+        _id: vehicle._id,
+        label: vehicle.label,
+        latitude: vehicle.latitude,
+        longitude: vehicle.longitude,
+        timestamp: vehicle.timestamp,
+        speed: vehicle.speed,
+        routeId: vehicle.routeId,
+        tripId: vehicle.tripId,
+        routeShortName: route.routeShortName,
+        routeColor: route.routeColor,
+        routeType: route.routeType,
+        wheelchairAccessible: vehicle.wheelchairAccessible,
+        bikeAccessible: vehicle.bikeAccessible,
+      },
+    ];
+  });
+}
+
+// For live.json, MCP, shipped apps, and newer apps until they have seen
+// liveFleet answer.
 export const liveVehicles = query({
   args: {},
   returns: v.array(liveVehicle),
+  handler: displayableVehicles,
+});
+
+// The same vehicles in the same order for the apps' map, about a quarter of
+// the size: one array per field, and each route's identity once.
+export const liveFleet = query({
+  args: {},
+  returns: liveFleetResult,
   handler: async (ctx) => {
-    const [vehicles, routes] = await Promise.all([
-      ctx.db.query("vehicles").collect(),
-      ctx.db.query("routes").collect(),
-    ]);
-    const routesById = new Map(routes.map((r) => [r.routeId, r]));
-    const now = Date.now();
+    const vehicles = await displayableVehicles(ctx);
+    const routes = [
+      ...new Map(vehicles.map((vh) => [vh.routeId, vh])).values(),
+    ];
+    const routeIndex = new Map(routes.map((r, index) => [r.routeId, index]));
+    const fixes = vehicles.map((vh) => Date.parse(vh.timestamp));
+    const newestFix = Math.max(0, ...fixes);
 
-    return vehicles.flatMap((vehicle) => {
-      if (!isLive(vehicle, now)) return [];
-      const route = routesById.get(vehicle.routeId);
-      if (!route) return [];
-
-      return [
-        {
-          _id: vehicle._id,
-          label: vehicle.label,
-          latitude: vehicle.latitude,
-          longitude: vehicle.longitude,
-          timestamp: vehicle.timestamp,
-          speed: vehicle.speed,
-          routeId: vehicle.routeId,
-          tripId: vehicle.tripId,
-          routeShortName: route.routeShortName,
-          routeColor: route.routeColor,
-          routeType: route.routeType,
-          wheelchairAccessible: vehicle.wheelchairAccessible,
-          bikeAccessible: vehicle.bikeAccessible,
-        },
-      ];
-    });
+    return {
+      routes: {
+        ids: routes.map((r) => r.routeId),
+        shortNames: routes.map((r) => r.routeShortName),
+        colors: routes.map((r) => r.routeColor ?? null),
+        types: routes.map((r) => r.routeType),
+      },
+      newestFix,
+      vehicles: {
+        ids: vehicles.map((vh) => vh._id),
+        labels: vehicles.map((vh) => vh.label ?? null),
+        latitudes: vehicles.map((vh) => vh.latitude),
+        longitudes: vehicles.map((vh) => vh.longitude),
+        secondsBeforeNewest: fixes.map((fix) => (newestFix - fix) / 1000),
+        routes: vehicles.flatMap((vh) => routeIndex.get(vh.routeId) ?? []),
+        tripIds: vehicles.map((vh) => vh.tripId ?? null),
+      },
+    };
   },
 });
 
@@ -151,6 +193,35 @@ export const stopRoutes = query({
   },
 });
 
+// stopRoutes with only the lines' ids, in the same order, for clients that
+// already hold the lines: 917 stops take 28 KB on the wire instead of 243.
+export const stopRouteIds = query({
+  args: { stopIds: v.array(v.number()) },
+  returns: v.array(stopRouteIdsRow),
+  handler: async (ctx, { stopIds }) => {
+    const [trips, routes] = await Promise.all([
+      ctx.db.query("trips").collect(),
+      ctx.db.query("routes").collect(),
+    ]);
+    const known = new Set(routes.map((r) => r.routeId));
+    const routeByTrip = new Map(trips.map((t) => [t.tripId, t.routeId]));
+
+    return await Promise.all(
+      stopIds.map(async (stopId) => {
+        const times = await ctx.db
+          .query("stopTimes")
+          .withIndex("by_stop", (q) => q.eq("stopId", stopId))
+          .collect();
+        const routeIds = times.flatMap((st) => {
+          const routeId = routeByTrip.get(st.tripId);
+          return routeId !== undefined && known.has(routeId) ? [routeId] : [];
+        });
+        return [stopId, ...new Set(routeIds)];
+      }),
+    );
+  },
+});
+
 // Live, ETA-ordered list of buses approaching a stop. Reads `vehicles`, so as a
 // Convex query it re-runs on every realtime sync → subscribers get live updates.
 // Tranzy gives positions, not predictions: see arrivals.ts for the model.
@@ -173,7 +244,7 @@ export const busStopEtas = query({
   args: { vehicleId: v.string() },
   returns: v.array(busStopEta),
   handler: async (ctx, { vehicleId }) => {
-    const network = await loadNetwork(ctx, Date.now());
+    const network = await loadNetwork(ctx, Date.now(), { allStops: false });
     const vehicles = await networkVehicles(ctx, network);
     const vehicle = vehicles.find((vh) => vh._id === vehicleId);
     return vehicle ? busStopEtaRows(ctx, network, vehicle) : [];
@@ -243,15 +314,22 @@ export const stopDayTimetable = query({
 // Everything the route sheet needs in one read: route + trips + the trip to
 // render at full opacity (tapped vehicle's tripId if known, else direction 0) +
 // every direction's shape for the map (skippable on client cache hits) + the
-// active trip's stops timeline.
+// active trip's stops timeline (skippable too, for a caller that only draws the
+// line). `encodedShapes` sends each shape as a `polyline` and leaves `points`
+// empty; without it the answer is the one older apps decode.
 export const routeBundle = query({
   args: {
     routeId: v.number(),
     tripId: v.optional(v.string()),
     includeShapes: v.optional(v.boolean()),
+    encodedShapes: v.optional(v.boolean()),
+    includeStops: v.optional(v.boolean()),
   },
   returns: routeBundleResult,
-  handler: async (ctx, { routeId, tripId, includeShapes }) => {
+  handler: async (
+    ctx,
+    { routeId, tripId, includeShapes, encodedShapes, includeStops },
+  ) => {
     const route = await ctx.db
       .query("routes")
       .withIndex("by_route_id", (q) => q.eq("routeId", routeId))
@@ -277,21 +355,26 @@ export const routeBundle = query({
     // when the client already has every direction cached — the per-trip metadata
     // still ships so the client knows which shapeId/direction to render.
     const shapes = await Promise.all(
-      trips.map(async (trip) => ({
-        tripId: trip.tripId,
-        directionId: trip.directionId,
-        shapeId: trip.shapeId,
-        points:
+      trips.map(async ({ tripId, directionId, shapeId }) => {
+        const points =
           includeShapes === false
             ? []
             : await ctx.db
                 .query("shapes")
-                .withIndex("by_shape_sequence", (q) =>
-                  q.eq("shapeId", trip.shapeId),
-                )
-                .collect(),
-      })),
+                .withIndex("by_shape_sequence", (q) => q.eq("shapeId", shapeId))
+                .collect();
+        const shape = { tripId, directionId, shapeId };
+        if (!encodedShapes) return { ...shape, points };
+        const polyline = encodePolyline(
+          points.map((p) => [p.shapePtLat, p.shapePtLon]),
+        );
+        return { ...shape, points: [], polyline };
+      }),
     );
+
+    if (includeStops === false) {
+      return { route, trips, activeTrip, shapes, stops: [] };
+    }
 
     const stopTimes = await ctx.db
       .query("stopTimes")
