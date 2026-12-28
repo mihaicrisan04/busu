@@ -1,8 +1,8 @@
 ---
 // hand + iPhone composite, joi.software-style. Layer geometry lives in
 // .phone-stage (global.css). Screen is overscanned 7px into the bezel to hide
-// the frame's red-key blend ring. Screens are baked per locale — see
-// assets/screenshots/README.md.
+// the frame's red-key blend ring. Screens are baked per locale by
+// scripts/bake-screens.ts. Lazy, so a hidden platform never downloads.
 import type { Locale } from "../i18n";
 
 export type Platform = "ios" | "android";
@@ -10,33 +10,34 @@ export type Platform = "ios" | "android";
 interface Props {
   locale: Locale;
   platform?: Platform;
+  class?: string;
 }
-const { locale, platform = "ios" } = Astro.props;
+const { locale, platform = "ios", class: className } = Astro.props;
 ---
 
-<section class="px-3 sm:px-6" aria-hidden="true">
+<section class:list={["px-3 sm:px-6", className]} aria-hidden="true">
   <div class="phone-section relative mx-auto flex max-w-7xl justify-center overflow-hidden rounded-section bg-mist">
     <div class:list={["phone-stage", platform === "android" && "phone-stage-android"]}>
       {
         platform === "android" ? (
           <picture class="frame">
             <source srcset={`/screen-android-${locale}.avif`} type="image/avif" />
-            <img src={`/screen-android-${locale}.webp`} alt="" width="825" height="1760" class="w-full" />
+            <img src={`/screen-android-${locale}.webp`} alt="" width="825" height="1760" loading="lazy" class="w-full" />
           </picture>
         ) : (
           <>
             <picture class="screen">
               <source srcset={`/screen-map-${locale}.avif`} type="image/avif" />
-              <img src={`/screen-map-${locale}.webp`} alt="" width="764" height="1640" class="w-full" />
+              <img src={`/screen-map-${locale}.webp`} alt="" width="764" height="1640" loading="lazy" class="w-full" />
             </picture>
             <picture class="frame">
               <source srcset="/phone-frame.avif" type="image/avif" />
-              <img src="/phone-frame.png" alt="" width="823" height="1663" class="w-full" />
+              <img src="/phone-frame.png" alt="" width="823" height="1663" loading="lazy" class="w-full" />
             </picture>
           </>
         )
       }
-      <img src="/hand.avif" alt="" width="1670" height="2835" class="hand" />
+      <img src="/hand.avif" alt="" width="1670" height="2835" loading="lazy" class="hand" />
     </div>
     <div class="stage-fade"></div>
   </div>

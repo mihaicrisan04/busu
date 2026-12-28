@@ -112,6 +112,11 @@ description = "Build the landing and check its pages against their HTML, CSS and
 dir = "{{config_root}}/apps/landing"
 run = ["bun run build", "bun scripts/check-weight.ts", "bun scripts/check-glyphs.ts"]
 
+[tasks."landing:screens"]
+description = "Put the raw app captures from assets/screenshots into phone frames for the landing (apps/landing/public/screens)"
+dir = "{{config_root}}/apps/landing"
+run = "bun scripts/bake-screens.ts"
+
 [tasks."landing:font"]
 description = "Rebuild the landing's small Intern font from the full one, after adding characters to scripts/subset-font.sh"
 dir = "{{config_root}}/apps/landing"

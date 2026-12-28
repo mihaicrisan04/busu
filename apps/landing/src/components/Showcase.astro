@@ -1,54 +1,46 @@
 ---
 import type { Locale } from "../i18n";
 import { t } from "../i18n";
-import Screen from "./Screen.astro";
-
 import type { Platform } from "./PhoneHand.astro";
+import Screen from "./Screen.astro";
 
 interface Props {
   locale: Locale;
+  // without one, visitors on a phone see their own platform and computers the iPhone
   platform?: Platform;
 }
 const { locale, platform } = Astro.props;
 const s = t(locale).showcase;
+const platforms: Platform[] = platform ? [platform] : ["ios", "android"];
+
+// Busu+ is free for everyone until then; rebuilt twice a day, so the line leaves by itself
+const giftEndsAt = new Date("2027-03-09T00:00:00+02:00");
+const plusBody = Date.now() < giftEndsAt.getTime() ? `${s.plus.body} ${s.plus.gift}` : s.plus.body;
+
 const cards = [
-  { copy: s.favourites, screen: "schedules" },
-  { copy: s.search, screen: "search" },
-  { copy: s.tickets, screen: "tickets" },
-  { copy: s.vinereaVerde, screen: "vinerea-verde", purple: true },
+  { screen: "station", title: s.station.title, body: s.station.body, wide: true },
+  { screen: "line", title: s.line.title, body: s.line.body },
+  { screen: "busu-plus", title: s.plus.title, body: plusBody, color: "showcase-lilac" },
+  { screen: "friday", title: s.friday.title, body: s.friday.body, wide: true, color: "showcase-green" },
 ];
 ---
 
-<section class="mx-auto grid max-w-7xl gap-4 px-3 sm:px-6 md:grid-cols-2">
-  <article class="showcase-card showcase-wide reveal md:col-span-2">
-    <div class="feature-copy">
-      <h3 class="text-2xl font-extrabold tracking-tight sm:text-4xl">{s.routes.title}</h3>
-      <p class="mt-3 max-w-md text-base font-medium leading-snug text-ink/60 sm:text-lg">{s.routes.body}</p>
-    </div>
-    <div class="showcase-pair showcase-pair-full">
-      <Screen locale={locale} platform={platform} name="station" alt={s.routes.title} class="showcase-screen" />
-      <Screen locale={locale} platform={platform} name="route" alt={s.routes.title} class="showcase-screen" />
-    </div>
-  </article>
-  {
-    cards.map(({ copy, screen, purple }) => (
-      <article class:list={["showcase-card", { "showcase-purple": purple }, "reveal"]}>
-        <div class="feature-copy">
-          <h3 class="text-2xl font-extrabold tracking-tight sm:text-3xl">{copy.title}</h3>
-          <p class={`mt-2 max-w-md text-base font-medium leading-snug ${purple ? "text-white/75" : "text-ink/60"} sm:text-lg`}>{copy.body}</p>
-        </div>
-        <Screen locale={locale} platform={platform} name={screen} alt={copy.title} class="showcase-screen" />
-      </article>
-    ))
-  }
-  <article class="showcase-card showcase-wide showcase-dark reveal md:col-span-2">
-    <div class="feature-copy">
-      <h3 class="text-2xl font-extrabold tracking-tight sm:text-3xl">{s.dark.title}</h3>
-      <p class="mt-2 max-w-md text-base font-medium leading-snug text-white/60 sm:text-lg">{s.dark.body}</p>
-    </div>
-    <div class="showcase-pair">
-      <Screen locale={locale} platform={platform} name="map-dark" alt={s.dark.title} class="showcase-screen" />
-      <Screen locale={locale} platform={platform} name="line-dark" alt={s.dark.title} class="showcase-screen" />
-    </div>
-  </article>
+<section class="px-3 pt-4 sm:px-6">
+  <div class="mx-auto grid max-w-7xl gap-4 md:grid-cols-2">
+    {
+      cards.map(({ screen, title, body, wide, color }) => (
+        <article class:list={["showcase-card reveal", `showcase-${screen}`, wide && "showcase-wide md:col-span-2", color]}>
+          <div class="showcase-copy">
+            <h2 class="text-2xl font-extrabold tracking-tight sm:text-4xl">{title}</h2>
+            <p class="mt-3 max-w-md text-base font-medium leading-snug sm:text-lg">{body}</p>
+          </div>
+          <div class="showcase-screens">
+            {platforms.map((os) => (
+              <Screen locale={locale} platform={os} name={screen} class={platform ? undefined : `for-${os}`} />
+            ))}
+          </div>
+        </article>
+      ))
+    }
+  </div>
 </section>

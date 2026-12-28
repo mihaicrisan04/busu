@@ -23,11 +23,6 @@ export const strings = {
       { top: "Cu date de la", bottom: "Tranzy" },
       { top: "Făcut pentru", bottom: "Cluj‑Napoca" },
     ],
-    statements: [
-      "Datele Tranzy sunt bune. Aplicația nu. Busu ia aceleași date și le pune într-o formă pe care chiar o poți folosi.",
-      "Fiecare autobuz, tramvai și troleibuz din Cluj, live. Alegi linia, vezi stațiile și știi exact unde ți-e autobuzul.",
-      "Busu e gratuită. Fără cont, fără reclame.",
-    ],
     speed: {
       pre: "Și e rapidă.",
       title: "Super [rapidă]",
@@ -37,60 +32,28 @@ export const strings = {
         "Nativă, nu un site deghizat",
       ],
     },
-    features: {
-      title: "Tot ce-ți trebuie, la un tap",
-      items: [
-        {
-          screen: "map",
-          title: "Harta live",
-          body: "Toate vehiculele din oraș, actualizate la câteva secunde. Atingi unul și vezi traseul.",
-        },
-        {
-          screen: "timetable",
-          title: "Orarul complet",
-          body: "Luni–vineri, sâmbătă și duminică, cu următoarea cursă evidențiată. Direct pe ecranul liniei.",
-        },
-        {
-          screen: "stops",
-          title: "Stațiile pe traseu",
-          body: "Toate opririle, cu liniile care trec prin fiecare. Atingi o stație și vezi ce urmează.",
-        },
-        {
-          screen: "stop",
-          title: "Sosiri în stație",
-          body: "Cine vine, în cât timp și la câte stații distanță e. Live, nu din orar.",
-        },
-      ],
-    },
     showcase: {
-      routes: {
-        title: "Grăbit? Vezi pe unde merge fiecare linie",
-        body: "Ești în stație și trebuie să ajungi undeva repede. Atingi liniile care trec pe acolo și vezi dintr-o privire traseul real al fiecăreia, ca să o alegi pe cea care te duce cel mai aproape.",
+      station: {
+        title: "Ce bus vine în stația ta",
+        body: "Toate autobuzele care vin spre tine, pe hartă și în listă, cu minutele până ajung.",
       },
-      favourites: {
-        title: "Liniile tale",
-        body: "Salvezi o linie cu o stea și o ai mereu sus în Orare, cu următoarea plecare.",
+      line: {
+        title: "Urmărești autobuzul stație cu stație",
+        body: "Vezi unde e, în câte minute ajunge și când pleacă următorul.",
       },
-      search: {
-        title: "Căutare rapidă",
-        body: "Tastezi numărul liniei și gata. Fără tastatură întreagă, fără scroll.",
+      plus: {
+        title: "Vezi autobuzul fără să deschizi Busu",
+        body: "Minutele până vine, pe ecranul principal și pe cel de blocare, cu Busu+.",
+        gift: "Cadou până pe 8 martie 2027.",
       },
-      tickets: {
-        title: "Biletul, la un tap",
-        body: "SMS sau 24pay, direct din app. Fără să cauți numărul prin poze vechi.",
-      },
-      vinereaVerde: {
+      friday: {
         title: "Vinerea e pe gratis",
-        body: "Vinerea Verde: transportul din Cluj e gratuit. Busu îți dă un reminder vineri dimineața, să lași mașina acasă.",
-      },
-      dark: {
-        title: "Mod întunecat",
-        body: "Mod întunecat pentru tot: hartă, orare, ecranul liniei.",
+        body: "De Vinerea Verde, Busu se face verde și îți poate da un reminder să lași mașina acasă.",
       },
     },
     finalTitle: "Ia-o până nu-ți pleacă autobuzul",
-    finalMeta: "Gratuită · Fără cont · iOS 18+ · Android 8+",
-    androidBadge: "Nou: Busu e și pe Android",
+    finalMeta:
+      "Harta, sosirile și orarele rămân gratuite · Fără cont · Fără reclame",
     navContact: "Contact",
     contactCopied: "Email copiat!",
     navToggle: "EN",
@@ -399,10 +362,9 @@ export const strings = {
     android: {
       title: "Busu Cluj pe Android · autobuzele din Cluj, live pe hartă",
       description:
-        "Busu e pe Google Play: fiecare autobuz, tramvai și troleibuz din Cluj‑Napoca, live pe hartă. Gratuită, fără cont.",
+        "Busu e pe Google Play: fiecare autobuz, tramvai și troleibuz din Cluj‑Napoca, live pe hartă. Harta și orarele sunt gratuite, fără cont.",
       headline: "Busu e [bus]\npe Android [tram]",
-      sub: "Aceeași hartă live, cu fiecare autobuz, tramvai și troleibuz din Cluj. Gratuită și fără cont, direct din Google Play.",
-      finalMeta: "Gratuită · Fără cont · Android 8+",
+      sub: "Aceeași hartă live, cu fiecare autobuz, tramvai și troleibuz din Cluj. Harta, sosirile și orarele sunt gratuite, fără cont.",
     },
   },
   en: {
@@ -422,11 +384,6 @@ export const strings = {
       { top: "Powered by", bottom: "Tranzy" },
       { top: "Built for", bottom: "Cluj‑Napoca" },
     ],
-    statements: [
-      "Tranzy's data is great. The app isn't. Busu takes the same data and puts it in a form you can actually use.",
-      "Every bus, tram and trolleybus in Cluj, live. Pick your line, see the stops, and know exactly where your bus is.",
-      "Busu is free. No account, no ads.",
-    ],
     speed: {
       pre: "Oh, and it's fast.",
       title: "Fast as [f*ck]",
@@ -436,60 +393,28 @@ export const strings = {
         "Native, not a website in a trench coat",
       ],
     },
-    features: {
-      title: "Everything you need, one tap away",
-      items: [
-        {
-          screen: "map",
-          title: "Live map",
-          body: "Every vehicle in the city, refreshed every few seconds. Tap one to see its route.",
-        },
-        {
-          screen: "timetable",
-          title: "Full timetable",
-          body: "Weekdays, Saturday and Sunday, with the next departure highlighted. Right inside the line sheet.",
-        },
-        {
-          screen: "stops",
-          title: "Stops along the route",
-          body: "Every stop, with the lines that pass through it. Tap one to see what's coming.",
-        },
-        {
-          screen: "stop",
-          title: "Stop arrivals",
-          body: "What's coming, in how long, and how many stops away. Live, not from the schedule.",
-        },
-      ],
-    },
     showcase: {
-      routes: {
-        title: "In a rush? See where every line goes",
-        body: "You're at the stop and need to get somewhere fast. Tap the lines that pass through and see each one's real route at a glance, so you pick the one that gets you closest.",
+      station: {
+        title: "See which bus is coming to your stop",
+        body: "Every bus on its way to you, on the map and in the list, with the minutes until it gets there.",
       },
-      favourites: {
-        title: "Your lines",
-        body: "Star a line and it stays at the top of Schedules, next departure included.",
+      line: {
+        title: "Follow your bus, stop by stop",
+        body: "See where it is, how many minutes away it is and when the next one leaves.",
       },
-      search: {
-        title: "Quick search",
-        body: "Type the line number and you're there. No full keyboard, no scrolling.",
+      plus: {
+        title: "See your bus without opening Busu",
+        body: "The minutes until it comes, on your home screen and lock screen, with Busu+.",
+        gift: "Free until March 8, 2027.",
       },
-      tickets: {
-        title: "Your ticket, one tap away",
-        body: "SMS or 24pay, straight from the app. No digging for the number in old screenshots.",
-      },
-      vinereaVerde: {
+      friday: {
         title: "Fridays are free",
-        body: "Vinerea Verde: public transport in Cluj is free on Fridays. Busu nudges you Friday morning to leave the car at home.",
-      },
-      dark: {
-        title: "Dark mode",
-        body: "Dark mode for everything: map, schedules, line sheet.",
+        body: "On Vinerea Verde, Cluj’s free-transport Fridays, Busu turns green and can remind you to leave the car at home.",
       },
     },
     finalTitle: "Get it before your bus leaves",
-    finalMeta: "Free · No account · iOS 18+ · Android 8+",
-    androidBadge: "New: Busu is on Android",
+    finalMeta:
+      "The map, arrivals and timetables stay free · No account · No ads",
     navContact: "Contact",
     contactCopied: "Email copied!",
     navToggle: "RO",
@@ -797,10 +722,9 @@ export const strings = {
     android: {
       title: "Busu Cluj for Android · every bus in Cluj, live on your map",
       description:
-        "Busu is on Google Play: every bus, tram and trolleybus in Cluj‑Napoca, live on the map. Free, no account.",
+        "Busu is on Google Play: every bus, tram and trolleybus in Cluj‑Napoca, live on the map. The map and timetables are free, no account.",
       headline: "Busu is [bus]\non Android [tram]",
-      sub: "The same live map, with every bus, tram and trolleybus in Cluj. Free, no account, right on Google Play.",
-      finalMeta: "Free · No account · Android 8+",
+      sub: "The same live map, with every bus, tram and trolleybus in Cluj. The map, arrivals and timetables are free, no account.",
     },
   },
 } as const;

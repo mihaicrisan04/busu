@@ -3,13 +3,13 @@ import type { Locale } from "../i18n";
 import { otherLocale, pagePath, t } from "../i18n";
 import Base from "../layouts/Base.astro";
 import DownloadButton from "./DownloadButton.astro";
-import Features from "./Features.astro";
 import FinalCta from "./FinalCta.astro";
 import Footer from "./Footer.astro";
 import HeroTitle from "./HeroTitle.astro";
 import Nav from "./Nav.astro";
 import PhoneHand from "./PhoneHand.astro";
 import Showcase from "./Showcase.astro";
+import Speed from "./Speed.astro";
 import TunePanel from "./TunePanel.astro";
 
 interface Props {
@@ -32,7 +32,7 @@ const altPath = pagePath(otherLocale(locale), "android");
       <DownloadButton locale={locale} store="google-play" id="download" size="lg" class="enter" />
     </header>
     <PhoneHand locale={locale} platform="android" />
-    <Features locale={locale} platform="android" class="pt-[14vh]" />
+    <Speed locale={locale} />
     <Showcase locale={locale} platform="android" />
     <FinalCta locale={locale} platform="android" />
   </main>
