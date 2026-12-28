@@ -44,9 +44,9 @@ data class WidgetTimetable(
         /** What a widget shows before you pick a line or have a favorite: one of Cluj's busiest lines. */
         const val DEFAULT_LINE = "25"
 
-        /** Folds per-day rows (`actions:getDaySchedules`) into one entry per line. */
+        /** Folds per-day rows into one entry per line, named by its earliest service day. */
         fun lines(rows: List<PlainSchedule>): List<Line> = rows.groupBy { it.routeShortName }.map { (name, days) ->
-            val first = days.first()
+            val first = days.minBy { row -> ServiceDay.entries.indexOfFirst { it.raw == row.serviceDay } }
             Line(
                 shortName = name,
                 terminals = listOf(

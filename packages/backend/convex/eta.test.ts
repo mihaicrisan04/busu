@@ -925,6 +925,11 @@ describe("a run onto the next trip", () => {
 });
 
 describe("wake", () => {
+  // holds back the vehicles fetch it schedules
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+  });
+
   const vehiclesAcceptedAt = (t: TestConvex, at: number) =>
     t.run((ctx) =>
       ctx.db.insert("syncHealth", {

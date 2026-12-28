@@ -92,8 +92,12 @@ struct MapScreen: View {
         }
         // the picker's presenter swaps with the map's sheet, so it closes instead of jumping between them
         .onChange(of: mapVM.path.isEmpty) { showMapType = false }
-        // a widget's station, once the stops have loaded on a cold launch
-        .onChange(of: LinkedStation(target: linkedStation, stopsLoaded: !repository.allStops.isEmpty), initial: true) {
+        // a widget's station, once the stops hold it: on a cold launch the saved ones, for a new station the refreshed ones
+        .task(id: linkedStation?.stopId) {
+            guard let linkedStation else { return }
+            await repository.refreshStopsIfMissing(linkedStation.stopId)
+        }
+        .onChange(of: LinkedStation(target: linkedStation, isKnown: isLinkedStationKnown), initial: true) {
             openLinkedStation()
         }
         #if DEBUG
@@ -161,6 +165,10 @@ struct MapScreen: View {
             center: fix.coordinate,
             span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)
         ))
+    }
+
+    private var isLinkedStationKnown: Bool {
+        linkedStation.map { repository.stopsById[$0.stopId] != nil } ?? false
     }
 
     /// Settings or the map type picker closes first, and this runs again once it has: one view can't
@@ -299,8 +307,8 @@ private struct PresentedPath: Identifiable {
     }
 }
 
-/// When a linked station can open: it's set, and the stops it's looked up in have loaded.
+/// When a linked station can open: it's set, and the stops loaded so far hold it.
 private struct LinkedStation: Equatable {
     let target: StationLink.Target?
-    let stopsLoaded: Bool
+    let isKnown: Bool
 }

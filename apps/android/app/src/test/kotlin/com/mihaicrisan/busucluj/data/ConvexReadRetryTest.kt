@@ -132,6 +132,29 @@ class ConvexReadRetryTest {
     }
 
     @Test
+    fun `a backend that can't encode shapes is asked for the points`() = runTest {
+        ffi.action("actions:getRouteBundle") { args ->
+            if ("encodedShapes" in args || "includeStops" in args) {
+                throw ClientException.ServerException("Server Error\nArgumentValidationError: Object contains extra field `encodedShapes`")
+            }
+            bundleJson(1, activeDirection = 0, stopIds = emptyList(), shapes = listOf(tripShapeJson(1, 0, "1_0", points = 3)))
+        }
+        assertEquals(3, convex.getRouteBundle(1)?.shapes?.single()?.coordinates()?.size)
+        assertEquals(2, ffi.calls("actions:getRouteBundle"))
+
+        ffi.action("actions:getRouteBundle") { throw ClientException.ServerException("boom") }
+        assertThrows<ServerError> { convex.getRouteBundle(2) }
+        assertEquals("any other error isn't asked again", 3, ffi.calls("actions:getRouteBundle"))
+    }
+
+    @Test
+    fun `an unreadable polyline is a failed read`() = runTest {
+        val shape = tripShapeJson(1, 0, "1_0", points = 0).replace("\"points\":[]", "\"points\":[],\"polyline\":\"_trex\"")
+        ffi.action("actions:getRouteBundle") { bundleJson(1, activeDirection = 0, stopIds = emptyList(), shapes = listOf(shape)) }
+        assertThrows<InternalError> { convex.getRouteBundle(1) }
+    }
+
+    @Test
     fun `a reply that can't be decoded is not retried`() = runTest {
         ffi.action("actions:getAllStops") { "{}" }
         val error = assertThrows<InternalError> { convex.getAllStops() }
@@ -148,6 +171,7 @@ class ConvexReadRetryTest {
             "actions:getRouteSchedule" to { convex.getRouteSchedule("1") },
             "actions:getDaySchedules" to { convex.getDaySchedules("lv") },
             "actions:getStopRoutes" to { convex.getStopRoutes(listOf(1)) },
+            "actions:getStopRouteIds" to { convex.getStopRouteIds(listOf(1)) },
         )
         reads.forEach { (name, read) ->
             failing(name, times = 1, reply = if (name == "actions:getRouteBundle") "null" else "[]")

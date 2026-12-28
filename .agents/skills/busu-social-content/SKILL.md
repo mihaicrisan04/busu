@@ -1,11 +1,9 @@
 ---
 name: busu-social-content
-description: What Busu Cluj posts on social media and how it's written. Post formats (framework, tier list, reverse psychology, countdown, meme, identity photo, product, founder story) with slide-by-slide recipes, hooks, RO/EN copy voice, captions per platform and the weekly mix. Use when planning posts, writing carousel copy, hooks or captions for Instagram, TikTok, Threads, Facebook or X, or deciding what to post next. Also for posts outside our accounts: Reddit, Facebook groups, WhatsApp, student orgs, press and their tracked store links.
+description: Plan Busu social posts, hooks, carousels, captions, off-account distribution and tracked links.
 ---
 
 # Busu social: content
-
-The model is Papanca (@papanca.io, 139K followers): white editorial carousels that people save, posted daily on one locked template, with the product appearing only on the last slide. Their design is borrowed, adapted to our brand. The topics are Cluj commuting.
 
 ## Workflow
 
@@ -32,17 +30,8 @@ Cluj commuters: students (UBB, UTCN, UMF; 70–100k), Erasmus students (EN), peo
 
 Recurring hook: **Vinerea Verde**. Every Thursday evening or Friday morning, a "transportul e gratuit azi" post or story.
 
-## Copy rules
+## Copy
 
-Load the `copywriting` skill before writing any slide or caption; its No AI Tells rules hold in Romanian too. The rules below win where they differ.
+Follow `copywriting` with these social exceptions. Write RO first and EN for Erasmus or tourists. Keep each slide understandable alone. Use a 2–5 word inner title and at most one body line for guides. Product slides get only a title and real screenshot. Skip motivational intros. Use “link în bio” on the CTA. Verify current fares, SMS, lines and Friday rules against the app and `docs/app-store/listing.md`.
 
-- **Minimal (Mihai, 2026-10-28).** Less text than Papanca. A title of 2–5 words per slide; body lines only when a guide truly needs them, and then one line. The visual carries the slide.
-- **Product posts are screenshot-led:** a short title and a real screen, nothing else. The screens show what the app does (live buses, routes, timetables; bonus: favourites, the Friday reminder).
-- **No motivational poetry or empathy lead-ins** ("Stai în stație. Nu știi dacă…"). Go straight to the point after the cover.
-- Second person, calm, declarative. Numbers instead of adjectives. No hype, no exclamation marks.
-- Every slide must make sense as a screenshot on its own.
-- The CTA slide is "link în bio" (decided 2026-10-28; a comment-keyword DM automation may come later).
-- RO first, EN when the post targets Erasmus or tourists. Mihai's voice (singular, "scrie-mi", "reminder", no em dashes).
-- Facts must be true today: ticket prices, the SMS number (7479), line numbers and the Vinerea Verde rules come from the app and `docs/app-store/listing.md`. When unsure, ask.
-
-References: `references/distribution.md` (Reddit, Facebook groups and other channels, campaign links, angles that make people try it), `references/formats.md` (recipes), `references/captions.md` (per platform), `references/inspiration.md` (what Papanca does and why it works; the raw research is local in `.claude/scratch/marketing/papanca/`).
+See `references/distribution.md` for outside channels and tracked links, and `references/inspiration.md` for examples.

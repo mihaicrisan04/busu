@@ -4,6 +4,8 @@ import { z } from "astro/zod";
 import {
   APP_STORE_LIMIT,
   appStoreText,
+  NOTE_MAX_LENGTH,
+  NOTES_MAX_BULLETS,
   PLAY_LIMIT,
   playText,
   WHATS_NEW_ACTIONS,
@@ -20,6 +22,11 @@ import {
 const perLanguage = <T extends z.ZodType>(value: T) =>
   z.object({ ro: value, en: value }).strict();
 
+const note = z
+  .string()
+  .min(1)
+  .max(NOTE_MAX_LENGTH)
+  .regex(/^[^—]*$/, "no em dashes (docs/copy.md)");
 const text = perLanguage(z.string().min(1));
 const tab = perLanguage(z.string().min(1).max(WHATS_NEW_TAB_MAX));
 
@@ -31,7 +38,7 @@ const releases = defineCollection({
       // set when the version reaches users; the changelog hides it until then
       released: z.coerce.date().nullable(),
       platforms: z.array(z.enum(["ios", "android"])).min(1),
-      notes: perLanguage(z.array(z.string().min(1)).min(1)),
+      notes: perLanguage(z.array(note).min(1).max(NOTES_MAX_BULLETS)),
       play: perLanguage(z.string()).optional(),
       testers: perLanguage(z.string()).partial().optional(),
       highlights: z

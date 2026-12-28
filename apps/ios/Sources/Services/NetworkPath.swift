@@ -10,6 +10,20 @@ final class NetworkPath {
     /// What carries the traffic, for transport reports. Nil until the first reading.
     let reading = CurrentValueSubject<NetworkReading?, Never>(nil)
 
+    /// Each time the phone is back on a network, or moves to another one.
+    var arrivals: AnyPublisher<Void, Never> {
+        Self.arrivals(reading)
+    }
+
+    static func arrivals(_ readings: some Publisher<NetworkReading?, Never>) -> AnyPublisher<Void, Never> {
+        readings.compactMap { $0?.interface }
+            .removeDuplicates()
+            .dropFirst()
+            .filter { $0 != .offline }
+            .map { _ in }
+            .eraseToAnyPublisher()
+    }
+
     private let monitor = NWPathMonitor()
 
     private init() {

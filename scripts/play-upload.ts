@@ -5,6 +5,7 @@
 
 import { existsSync } from "node:fs";
 import { $ } from "bun";
+import { strippedConstructors } from "./lib/r8-mapping";
 import { appVersion } from "./lib/release";
 import { HELD, openEdit, releaseNotes } from "./play";
 
@@ -37,6 +38,11 @@ else {
   if ((await $`mise run android:bundle`.nothrow()).exitCode !== 0)
     throw new Error("android:bundle failed");
   if (!existsSync(MAPPING)) throw new Error(`no R8 mapping at ${MAPPING}`);
+  const stripped = strippedConstructors(await Bun.file(MAPPING).text());
+  if (stripped.length)
+    throw new Error(
+      `R8 stripped the constructor of ${stripped.join(", ")}, so home screen widgets would never draw: keep it in ${ANDROID}/proguard-rules.pro`,
+    );
   console.log(`uploading build ${versionCode} of ${version}`);
   await edit.uploadBundle(Bun.file(AAB), Bun.file(MAPPING), versionCode);
 }

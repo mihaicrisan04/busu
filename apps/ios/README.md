@@ -11,8 +11,9 @@ mise install            # once: xcodegen, xcbeautify, swiftformat, swiftlint
 xcodebuild -downloadPlatform iOS   # once per Xcode update: simulator runtime
 mise run ios:generate   # project.yml -> Busu.xcodeproj
 mise run ios:build      # regenerate + build for the simulator, pretty output
-mise run ios:test       # unit tests on a dedicated "Busu Tests" simulator
+mise run ios:test       # unit tests on a dedicated "Busu Tests" simulator; name suites to run only those
 mise run ios:run        # build + install + launch on the busu-dev simulator
+mise run ios:packages   # after a package change in project.yml (--update: newest versions)
 mise run ios:lsp        # configure xcode-build-server for editor autocomplete
 ```
 

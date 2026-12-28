@@ -53,11 +53,11 @@ final class StationRouteShapes {
                 group.addTask {
                     let cached = await repository.cachedShapes(routeId: routeId)
                     guard var bundle = await repository.fetchRouteBundle(
-                        routeId: routeId, tripId: nil, includeShapes: cached.isEmpty
+                        routeId: routeId, tripId: nil, includeShapes: cached.isEmpty, includeStops: false
                     ) else { return nil }
                     if !cached.isEmpty, bundle.shapes.contains(where: { cached[$0.shapeId] == nil }) {
                         guard let refreshed = await repository.fetchRouteBundle(
-                            routeId: routeId, tripId: nil, includeShapes: true
+                            routeId: routeId, tripId: nil, includeShapes: true, includeStops: false
                         ) else { return nil }
                         bundle = refreshed
                     }

@@ -77,6 +77,8 @@ export type Highlights = {
   }[];
 };
 
+export const NOTES_MAX_BULLETS = 9;
+export const NOTE_MAX_LENGTH = 200;
 export const APP_STORE_LIMIT = 4000;
 export const PLAY_LIMIT = 500;
 

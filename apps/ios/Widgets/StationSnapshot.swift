@@ -8,6 +8,15 @@ struct StationSnapshot: Codable, Equatable {
     var passesSavedAt: Date?
     var live: [StationCountdown.Arrival] = []
     var fetchedAt: Date?
+    /// For when iOS has cleared the station list; nil in older snapshots.
+    var stationName: String?
+    /// When a reload last asked for the next one after `wokenReload`.
+    var wokenReloadAt: Date?
+
+    static let reload: TimeInterval = 5 * 60
+    /// On a slow connection, waking an idle backend leaves no time to wait for
+    /// its buses. By now it's awake, so the next reload gets them right away.
+    static let wokenReload: TimeInterval = 60
 
     /// The day's timetable is fetched again on a new day, once its passes
     /// have run out (past midnight it may still have been the day before's
@@ -17,6 +26,16 @@ struct StationSnapshot: Codable, Equatable {
         return !calendar.isDate(passesSavedAt, inSameDayAs: date)
             || !passes.contains { $0.at > date }
             || passes.contains { $0.headsign == nil }
+    }
+
+    /// How long until the next reload. While the bus feed is down the backend
+    /// looks idle every time, so the short wait is never used twice in a row,
+    /// also by two widgets on the same station, which share this snapshot.
+    mutating func nextReload(isOnlyWoken: Bool, at date: Date) -> TimeInterval {
+        let sinceWoken = wokenReloadAt.map { date.timeIntervalSince($0) }
+        guard isOnlyWoken, sinceWoken.map({ !(0 ..< Self.reload).contains($0) }) ?? true else { return Self.reload }
+        wokenReloadAt = date
+        return Self.wokenReload
     }
 
     /// As many rows as the large widget shows; the medium one takes the first three.
