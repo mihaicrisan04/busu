@@ -6,6 +6,7 @@ import android.app.ActivityManager.RunningAppProcessInfo
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
+import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.edit
@@ -26,11 +27,19 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
+ * Whether this is one of the devices Play tries every uploaded build on. Some
+ * have Test Lab's setting; the rest only give themselves away by a model name
+ * no phone has (a real OnePlus 8 Pro says IN2020, IN2021, IN2023 or IN2025).
+ */
+internal fun isPlayRobot(testLabSetting: String?, model: String): Boolean =
+    testLabSetting == "true" || model == "OnePlus8Pro"
+
+/**
  * Anonymous product analytics (PostHog, EU cloud) and crash + error reporting
  * (Sentry), behind the single "Share anonymous data" switch. No identify
  * calls, person profiles, screenshots or session replay: events carry a random
- * install id and nothing that links them to a person. Play's pre-launch robots
- * run on Firebase Test Lab and never send anything, whatever the switch says.
+ * install id and nothing that links them to a person. Play's test robots
+ * ([isPlayRobot]) never send anything, whatever the switch says.
  */
 // holds only the application context, which lives as long as the process
 @SuppressLint("StaticFieldLeak")
@@ -39,7 +48,7 @@ object Telemetry {
 
     private lateinit var app: Context
     private lateinit var prefs: SharedPreferences
-    private var onTestLab = false
+    private var onPlayRobot = false
     private val errors = ErrorReporter(
         isEnabled = { sending && Sentry.isEnabled() },
         canReachNetwork = { isVisible() && app.getSystemService(ConnectivityManager::class.java).hasUsableNetwork() },
@@ -64,7 +73,7 @@ object Telemetry {
         app = context.applicationContext
         prefs = app.getSharedPreferences("telemetry", Context.MODE_PRIVATE)
         _enabled.value = prefs.getBoolean(ENABLED_KEY, false)
-        onTestLab = Settings.System.getString(app.contentResolver, "firebase.test.lab") == "true"
+        onPlayRobot = isPlayRobot(Settings.System.getString(app.contentResolver, "firebase.test.lab"), Build.MODEL)
 
         val config = PostHogAndroidConfig(BuildConfig.POSTHOG_KEY, "https://eu.i.posthog.com").apply {
             personProfiles = PersonProfiles.NEVER
@@ -102,9 +111,9 @@ object Telemetry {
         }
     }
 
-    /** The user's choice, overruled on Test Lab devices. */
+    /** The user's choice, overruled on Play's robots. */
     val sending: Boolean
-        get() = _enabled.value && !onTestLab
+        get() = _enabled.value && !onPlayRobot
 
     private fun startSentry() {
         SentryAndroid.init(app) { options ->
