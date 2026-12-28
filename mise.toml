@@ -237,9 +237,8 @@ rm -rf "$LIBRARY/Application Support/PRBPosterExtensionDataStore" "$LIBRARY/Cach
 echo "Cleared the poster store of $usage_name; it is rebuilt on the next boot"
 '''
 
-# temp: proving an iOS-only edit skips android
 [tasks."ios:build"]
-description = "TEMP Regenerate the project and build the iOS app for the simulator (no Xcode needed)"
+description = "Regenerate the project and build the iOS app for the simulator (no Xcode needed)"
 dir = "{{config_root}}/apps/ios"
 depends = ["ios:project"]
 run = """
