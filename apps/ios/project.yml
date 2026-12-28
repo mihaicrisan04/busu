@@ -12,7 +12,7 @@ options:
 # taps open the app with (one per bundle id, so dev and release don't clash)
 settings:
   base:
-    MARKETING_VERSION: 1.5.0
+    MARKETING_VERSION: 1.6.0
     CURRENT_PROJECT_VERSION: 1
   configs:
     debug:
