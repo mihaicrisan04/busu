@@ -25,10 +25,10 @@ updates:
     groups:
       js:
         update-types: [minor, patch]
-    # the landing stays on TypeScript 6 until @astrojs/check supports 7
+    # TypeScript moves by hand: the landing stays on 6 until @astrojs/check supports 7, and the other packages are on 7.
+    # Ignoring only majors didn't hold: 7.0 -> 7.1 counted as a minor and took the landing along (#340).
     ignore:
       - dependency-name: typescript
-        update-types: [version-update:semver-major]
 
   - package-ecosystem: gradle
     directory: /apps/android
