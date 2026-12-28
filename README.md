@@ -24,3 +24,7 @@ mise run android:build       # Android debug APK
 ```
 
 `AGENTS.md` is the map for working in this repo: every area, its rules and how to verify a change.
+
+## License
+
+[AGPL-3.0](LICENSE), with extra permissions for app stores and closed SDKs. The Busu name, logo and the transit data aren't included: see [NOTICE.md](NOTICE.md). Issues are welcome, code contributions not yet ([CONTRIBUTING.md](CONTRIBUTING.md)).

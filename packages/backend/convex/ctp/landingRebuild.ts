@@ -1,6 +1,6 @@
 import { postBestEffort } from "../outbound";
 
-const REPO = "mihaicrisan04/busu-cluj";
+const REPO = "mihaicrisan04/busu";
 
 // landing-deploy.yml rebuilds busu-cluj.app on this event; only prod has the token
 export async function requestLandingRebuild(reason: string) {
