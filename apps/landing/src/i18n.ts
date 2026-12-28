@@ -35,20 +35,24 @@ export const strings = {
     showcase: {
       station: {
         title: "Ce bus vine în stația ta",
-        body: "Toate autobuzele care vin spre tine, pe hartă și în listă, cu minutele până ajung.",
+        body: "Toate autobuzele, tramvaiele și troleibuzele care vin spre tine, pe hartă și în listă, cu minutele până ajung.",
+        alt: "Stația Memorandumului Nord în Busu: harta live și minutele până vine fiecare autobuz",
       },
       line: {
         title: "Urmărești autobuzul stație cu stație",
-        body: "Vezi unde e, în câte minute ajunge și când pleacă următorul.",
+        body: "Vezi unde e pe traseu, în câte minute ajunge și orarul complet al liniei.",
+        alt: "Linia 25 în Busu: stațiile de pe traseu, autobuzul live și minutele până la fiecare stație",
       },
       plus: {
         title: "Vezi autobuzul fără să deschizi Busu",
         body: "Minutele până vine, pe ecranul principal și pe cel de blocare, cu Busu+.",
+        alt: "Widget Busu cu următoarele autobuze din stația Memorandumului Nord",
         gift: "Cadou până pe 8 martie 2027.",
       },
       friday: {
         title: "Vinerea e pe gratis",
         body: "De Vinerea Verde, Busu se face verde și îți poate da un reminder să lași mașina acasă.",
+        alt: "Tramvaiul 102 pe harta din Cluj, cu linia în verde de Vinerea Verde",
       },
     },
     finalTitle: "Ia-o până nu-ți pleacă autobuzul",
@@ -396,20 +400,24 @@ export const strings = {
     showcase: {
       station: {
         title: "See which bus is coming to your stop",
-        body: "Every bus on its way to you, on the map and in the list, with the minutes until it gets there.",
+        body: "Every bus, tram and trolleybus on its way to you, on the map and in the list, with the minutes until it gets there.",
+        alt: "Memorandumului Nord stop in Busu: the live map and the minutes until each bus",
       },
       line: {
         title: "Follow your bus, stop by stop",
-        body: "See where it is, how many minutes away it is and when the next one leaves.",
+        body: "See where it is on the route, how many minutes away it is and the line’s full timetable.",
+        alt: "Line 25 in Busu: the stops along the route, the live bus and the minutes to each stop",
       },
       plus: {
         title: "See your bus without opening Busu",
         body: "The minutes until it comes, on your home screen and lock screen, with Busu+.",
+        alt: "Busu widget with the next buses at the Memorandumului Nord stop",
         gift: "Free until March 8, 2027.",
       },
       friday: {
         title: "Fridays are free",
         body: "On Vinerea Verde, Cluj’s free-transport Fridays, Busu turns green and can remind you to leave the car at home.",
+        alt: "Tram 102 on the map of Cluj, its line in green for Vinerea Verde",
       },
     },
     finalTitle: "Get it before your bus leaves",

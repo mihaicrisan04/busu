@@ -18,17 +18,17 @@ const giftEndsAt = new Date("2027-03-09T00:00:00+02:00");
 const plusBody = Date.now() < giftEndsAt.getTime() ? `${s.plus.body} ${s.plus.gift}` : s.plus.body;
 
 const cards = [
-  { screen: "station", title: s.station.title, body: s.station.body, wide: true },
-  { screen: "line", title: s.line.title, body: s.line.body },
-  { screen: "busu-plus", title: s.plus.title, body: plusBody, color: "showcase-lilac" },
-  { screen: "friday", title: s.friday.title, body: s.friday.body, wide: true, color: "showcase-green" },
+  { screen: "station", title: s.station.title, alt: s.station.alt, body: s.station.body, wide: true },
+  { screen: "line", title: s.line.title, alt: s.line.alt, body: s.line.body },
+  { screen: "busu-plus", title: s.plus.title, alt: s.plus.alt, body: plusBody, color: "showcase-lilac" },
+  { screen: "friday", title: s.friday.title, alt: s.friday.alt, body: s.friday.body, wide: true, color: "showcase-green" },
 ];
 ---
 
 <section class="px-3 pt-4 sm:px-6">
   <div class="mx-auto grid max-w-7xl gap-4 md:grid-cols-2">
     {
-      cards.map(({ screen, title, body, wide, color }) => (
+      cards.map(({ screen, title, alt, body, wide, color }) => (
         <article class:list={["showcase-card reveal", `showcase-${screen}`, wide && "showcase-wide md:col-span-2", color]}>
           <div class="showcase-copy">
             <h2 class="text-2xl font-extrabold tracking-tight sm:text-4xl">{title}</h2>
@@ -36,7 +36,7 @@ const cards = [
           </div>
           <div class="showcase-screens">
             {platforms.map((os) => (
-              <Screen locale={locale} platform={os} name={screen} class={platform ? undefined : `for-${os}`} />
+              <Screen locale={locale} platform={os} name={screen} alt={alt} class={platform ? undefined : `for-${os}`} />
             ))}
           </div>
         </article>
