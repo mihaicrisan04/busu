@@ -10,6 +10,7 @@ const root = join(import.meta.dir, "..");
 const DOCS = [
   "**/AGENTS.md",
   "**/README.md",
+  "README.ro.md",
   ".agents/skills/*/SKILL.md",
   ".claude/docs/*.md",
   "docs/*.md",
