@@ -248,8 +248,7 @@ export type BusView =
   | { status: "lost" };
 
 export type View =
-  | { kind: "station"; rows: StationRow[] }
-  | { kind: "bus"; bus: BusView };
+  { kind: "station"; rows: StationRow[] } | { kind: "bus"; bus: BusView };
 
 export type Push = {
   event: "update" | "end";
