@@ -1,6 +1,6 @@
 ---
 // App captures in phone frames, made by scripts/bake-screens.ts. The Android
-// Busu+ one is the widget alone. Decorative: the card beside it says it all.
+// Busu+ one is the widget alone. The alt text is also what image search reads.
 import type { Locale } from "../i18n";
 import type { Platform } from "./PhoneHand.astro";
 
@@ -8,9 +8,10 @@ interface Props {
   locale: Locale;
   platform: Platform;
   name: string;
+  alt: string;
   class?: string;
 }
-const { locale, platform, name, class: className } = Astro.props;
+const { locale, platform, name, alt, class: className } = Astro.props;
 const isWidget = platform === "android" && name === "busu-plus";
 const size = isWidget ? { w: 946, h: 588 } : platform === "android" ? { w: 640, h: 1365 } : { w: 640, h: 1293 };
 const src = `/screens/${platform}/${locale}/${name}`;
@@ -19,6 +20,6 @@ const src = `/screens/${platform}/${locale}/${name}`;
 <figure class:list={["screen-frame", isWidget && "screen-widget", className]}>
   <picture>
     <source srcset={`${src}.avif`} type="image/avif" />
-    <img src={`${src}.webp`} alt="" width={size.w} height={size.h} loading="lazy" decoding="async" />
+    <img src={`${src}.webp`} alt={alt} width={size.w} height={size.h} loading="lazy" decoding="async" />
   </picture>
 </figure>
