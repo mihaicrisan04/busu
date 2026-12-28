@@ -40,9 +40,9 @@ Mihai, alone, in Cluj. The maker speaks in the singular ("scrie-mi", "te anunț"
 
 There are no user counts, ratings or testimonials in the repo. Flag `[NEED: ...]` rather than writing "mii de clujeni" or a quote.
 
-## Busu+ (ships with 1.3.0, not live yet)
+## Busu+ (live since 1.3.0, 2026-12-05)
 
-The paid tier. Don't mention it on a public surface before 1.3.0 is out.
+The paid tier, on both apps.
 
 - **The promise:** free tells you when your bus comes; Busu+ shows you without opening the app.
 - **The line** (Settings, What's New, store listings, landing; anywhere Busu+ is introduced without a picture):
@@ -63,7 +63,7 @@ The paid tier. Don't mention it on a public surface before 1.3.0 is out.
 - **Affiliation.** Busu is independent and not affiliated with CTP Cluj-Napoca. Never imply it's official.
 - **Platforms or features that haven't shipped.** Copy describes the build users can install.
 - **Ticket sales.** Busu opens the official SMS and 24pay channels; Busu+ is the only thing paid in the app.
-- **"Busu e gratuită" without scope** once Busu+ ships. On surfaces that also mention Busu+, say what stays free.
+- **"Busu e gratuită" without scope.** On surfaces that also mention Busu+, say what stays free.
 - **Superlatives** ("cea mai bună", "cea mai precisă") with nothing to back them.
 
 ## Glossary

@@ -2,31 +2,29 @@
 import type { Locale } from "../i18n";
 import { t } from "../i18n";
 import DownloadButton from "./DownloadButton.astro";
+import type { Platform } from "./PhoneHand.astro";
 import StoreButtons from "./StoreButtons.astro";
 
 interface Props {
   locale: Locale;
-  platform?: "ios" | "android";
+  platform?: Platform;
 }
-const { locale, platform = "ios" } = Astro.props;
+const { locale, platform } = Astro.props;
 const s = t(locale);
+const icon = platform === "android" ? "/icon-android.png" : "/icon-288.png";
 ---
 
-{
-  platform === "android" ? (
-    <section class="flex flex-col items-center gap-8 px-5 pb-[20vh] pt-[22vh] text-center">
-      <h2 class="display reveal text-[clamp(2.2rem,5vw,4.2rem)]">{s.finalTitle}</h2>
-      <DownloadButton locale={locale} store="google-play" size="lg" class="reveal" />
-      <p class="reveal text-sm font-bold text-muted sm:text-base">{s.android.finalMeta}</p>
-    </section>
-  ) : (
-    <section class="px-3 pb-[14vh] pt-[16vh] sm:px-6">
-      <div class="cta-card reveal mx-auto max-w-7xl">
-        <img src="/icon-288.png" alt="" width="96" height="96" class="app-icon size-20 sm:size-24" loading="lazy" />
-        <h2 class="display max-w-4xl text-[clamp(2.4rem,6.4vw,5.5rem)]">{s.finalTitle}</h2>
+<section class="px-3 pb-12 pt-4 sm:px-6">
+  <div class="cta-card reveal mx-auto max-w-7xl">
+    <img src={icon} alt="" width="96" height="96" class="app-icon size-20 sm:size-24" loading="lazy" />
+    <h2 class="display max-w-4xl text-[clamp(2.4rem,6.4vw,5.5rem)]">{s.finalTitle}</h2>
+    {
+      platform === "android" ? (
+        <DownloadButton locale={locale} store="google-play" size="lg" class="mt-4" />
+      ) : (
         <StoreButtons locale={locale} class="mt-4" />
-        <p class="text-sm font-bold text-deep/60 sm:text-base">{s.finalMeta}</p>
-      </div>
-    </section>
-  )
-}
+      )
+    }
+    <p class="text-balance text-sm font-bold text-deep sm:text-base">{s.finalMeta}</p>
+  </div>
+</section>

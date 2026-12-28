@@ -1,32 +1,24 @@
 ---
-// iPhone 17 Pro capture baked into the bezel (public/phone-frame.png) by the
-// bake in assets/screenshots/README.md; files live in public/screens/<locale>/
+// App captures in phone frames, made by scripts/bake-screens.ts. The Android
+// Busu+ one is the widget alone. Decorative: the card beside it says it all.
 import type { Locale } from "../i18n";
 import type { Platform } from "./PhoneHand.astro";
 
 interface Props {
   locale: Locale;
-  platform?: Platform;
+  platform: Platform;
   name: string;
-  alt: string;
   class?: string;
-  eager?: boolean;
 }
-const { locale, platform = "ios", name, alt, class: className, eager } = Astro.props;
-const dir = platform === "android" ? `android/${locale}` : locale;
-const size = platform === "android" ? { w: 640, h: 1365 } : { w: 640, h: 1293 };
+const { locale, platform, name, class: className } = Astro.props;
+const isWidget = platform === "android" && name === "busu-plus";
+const size = isWidget ? { w: 946, h: 588 } : platform === "android" ? { w: 640, h: 1365 } : { w: 640, h: 1293 };
+const src = `/screens/${platform}/${locale}/${name}`;
 ---
 
-<figure class:list={["screen-frame", className]}>
+<figure class:list={["screen-frame", isWidget && "screen-widget", className]}>
   <picture>
-    <source srcset={`/screens/${dir}/${name}.avif`} type="image/avif" />
-    <img
-      src={`/screens/${dir}/${name}.webp`}
-      alt={alt}
-      width={size.w}
-      height={size.h}
-      loading={eager ? "eager" : "lazy"}
-      decoding="async"
-    />
+    <source srcset={`${src}.avif`} type="image/avif" />
+    <img src={`${src}.webp`} alt="" width={size.w} height={size.h} loading="lazy" decoding="async" />
   </picture>
 </figure>

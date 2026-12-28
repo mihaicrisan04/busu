@@ -2,7 +2,6 @@
 import type { Locale } from "../i18n";
 import { otherLocale, pagePath } from "../i18n";
 import Base from "../layouts/Base.astro";
-import Features from "./Features.astro";
 import FinalCta from "./FinalCta.astro";
 import Footer from "./Footer.astro";
 import Hero from "./Hero.astro";
@@ -10,7 +9,6 @@ import Nav from "./Nav.astro";
 import PhoneHand from "./PhoneHand.astro";
 import Showcase from "./Showcase.astro";
 import Speed from "./Speed.astro";
-import Statements from "./Statements.astro";
 
 interface Props {
   locale: Locale;
@@ -24,10 +22,9 @@ const altPath = pagePath(otherLocale(locale));
   <Nav locale={locale} altPath={altPath} />
   <main>
     <Hero locale={locale} />
-    <PhoneHand locale={locale} />
-    <Statements locale={locale} />
+    <PhoneHand locale={locale} class="for-ios" />
+    <PhoneHand locale={locale} platform="android" class="for-android" />
     <Speed locale={locale} />
-    <Features locale={locale} class="pt-[20vh]" />
     <Showcase locale={locale} />
     <FinalCta locale={locale} />
   </main>
