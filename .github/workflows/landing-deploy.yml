@@ -56,6 +56,9 @@ jobs:
           key: landing-maps-${{ github.run_id }}
           restore-keys: landing-maps-
       - run: bun run build
+      # a new character in the timetables shows as a warning here, and never holds back the deploy
+      - run: bun scripts/check-glyphs.ts
+        continue-on-error: true
       - run: bunx wrangler deploy | tee "$RUNNER_TEMP/wrangler.log"
       - name: Check the site and status.json answer
         run: |

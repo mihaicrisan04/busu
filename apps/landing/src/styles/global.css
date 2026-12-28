@@ -47,15 +47,16 @@
     BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-/* Intern variable, weight 100–900 and optical size 14–32, self-hosted
-   (OFL, public/fonts/Intern-OFL.txt). Not preloaded: a preload would make
-   Apple devices fetch a font they never use */
+/* Intern variable, weight 400–900 and optical size 14–32, self-hosted
+   (OFL, public/fonts/Intern-OFL.txt) and cut to RO and EN characters by
+   scripts/subset-font.sh. Not preloaded: a preload would make Apple devices
+   fetch a font they never use */
 @font-face {
   font-family: Intern;
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 400 900;
   font-display: swap;
-  src: url("../assets/fonts/intern-variable.woff2") format("woff2");
+  src: url("../assets/fonts/intern-latin.woff2") format("woff2");
 }
 
 html {
