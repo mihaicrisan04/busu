@@ -88,15 +88,20 @@ export function parseScheduleCsv(csv: string): ParsedSchedule | null {
 
 export type ScheduleFetch =
   | { kind: "ok"; schedule: ParsedSchedule }
+  | { kind: "notRunning" }
   | { kind: "noTimetable" }
   | { kind: "failed"; reason: string };
 
 // covers headers and body: the signal also aborts res.text()
 const FETCH_TIMEOUT_MS = 15_000;
 
-// Fetch + parse one (line, day) CSV. A 404 or a file without times is CTP
-// saying the line doesn't run that day (common for weekend files); anything
-// else that isn't a parsable timetable is a failure the caller has to weigh.
+// CTP's own words, in place of the times, for a day the line doesn't run
+const NOT_RUNNING_RE = /nu circul/i;
+
+// Fetch + parse one (line, day) CSV. "Nu circula" is CTP saying the line
+// doesn't run that day. A 404 or a file without times usually means the same
+// (common for weekend files) but can also be a broken upload; anything else
+// that isn't a parsable timetable is a failure. The caller weighs both.
 export async function fetchSchedule(
   code: string,
   day: ServiceDay,
@@ -107,11 +112,13 @@ export async function fetchSchedule(
     });
     if (res.status === 404) return { kind: "noTimetable" };
     if (!res.ok) return { kind: "failed", reason: `HTTP ${res.status}` };
-    const schedule = parseScheduleCsv(await res.text());
+    const csv = await res.text();
+    const schedule = parseScheduleCsv(csv);
     if (!schedule) return { kind: "failed", reason: "unparsable CSV" };
-    return schedule.inDepartures.length + schedule.outDepartures.length > 0
-      ? { kind: "ok", schedule }
-      : { kind: "noTimetable" };
+    if (schedule.inDepartures.length + schedule.outDepartures.length > 0) {
+      return { kind: "ok", schedule };
+    }
+    return { kind: NOT_RUNNING_RE.test(csv) ? "notRunning" : "noTimetable" };
   } catch (error) {
     return { kind: "failed", reason: String(error) };
   }

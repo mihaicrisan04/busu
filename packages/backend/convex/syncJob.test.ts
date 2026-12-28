@@ -779,16 +779,15 @@ describe("fetchSchedules", () => {
         });
       }
     });
-  const notRunning = [
-    ...csv.split("\n").slice(0, 5),
-    "Nu circula,Nu circula",
-  ].join("\n");
+  const noTimes = csv.split("\n").slice(0, 5).join("\n");
+  const notRunning = `${noTimes}\nNu circula,Nu circula`;
   const ctp =
-    (byDay: Record<string, number | "notRunning">) =>
+    (byDay: Record<string, number | "notRunning" | "noTimes">) =>
     (url: string): Response => {
       const day = url.match(/orar_M43_(\w+)\.csv$/)?.[1] ?? "";
       const status = byDay[day] ?? 404;
       if (status === "notRunning") return new Response(notRunning);
+      if (status === "noTimes") return new Response(noTimes);
       return new Response(status === 200 ? csv : "", { status });
     };
 
@@ -857,9 +856,83 @@ describe("fetchSchedules", () => {
       await t.action(internal.ctp.schedules.fetchSchedules, {}),
     ).toMatchObject({
       outcome: "degraded",
-      reason: "1 timetables failed: M43:s",
+      reason: "1 timetables failed: M43:s (HTTP 503)",
     });
     expect(await stored(t)).toEqual(["lv", "s"]);
+  });
+
+  // 35 lost its weekday timetable over Christmas 2026, until CTP's next file
+  test.each([404, "noTimes"] as const)(
+    "a weekday timetable that vanishes (%s) while the weekend stays is kept",
+    async (lv) => {
+      const t = newTest();
+      await seed(t, ["lv", "s", "d"]);
+      stubFetch(ctp({ lv, s: 200, d: 200 }));
+      for (let run = 0; run < 2; run++) {
+        expect(
+          await t.action(internal.ctp.schedules.fetchSchedules, {}),
+        ).toMatchObject({
+          outcome: "degraded",
+          reason: "1 timetables failed: M43:lv (weekday timetable vanished)",
+        });
+        expect(await stored(t)).toEqual(["lv", "s", "d"]);
+        vi.setSystemTime(Date.now() + 3_600_000);
+      }
+    },
+  );
+
+  // several lines, so one deletion isn't held for a second run
+  test("a vanished weekday is kept when the weekend fetch fails too", async () => {
+    const t = newTest();
+    await seed(t, ["lv", "s"]);
+    const others = ["1", "2", "3", "4", "5", "6"];
+    await t.run(async (ctx) => {
+      const route = await ctx.db.query("routes").first();
+      const schedule = await ctx.db.query("schedules").first();
+      if (!route || !schedule) throw new Error("not seeded");
+      const { _id: _r, _creationTime: _rc, ...routeFields } = route;
+      const { _id: _s, _creationTime: _sc, ...scheduleFields } = schedule;
+      for (const [i, routeShortName] of others.entries()) {
+        await ctx.db.insert("routes", {
+          ...routeFields,
+          routeId: i + 2,
+          routeShortName,
+        });
+        await ctx.db.insert("schedules", { ...scheduleFields, routeShortName });
+      }
+    });
+    const m43 = ctp({ lv: 404, s: 503 });
+    stubFetch((url) => {
+      if (url.includes("orar_M43_")) return m43(url);
+      return url.endsWith("_lv.csv")
+        ? new Response(csv)
+        : new Response("", { status: 404 });
+    });
+    expect(
+      await t.action(internal.ctp.schedules.fetchSchedules, {}),
+    ).toMatchObject({ outcome: "degraded", count: others.length });
+    expect(await stored(t)).toEqual(["lv", "s", ...others.map(() => "lv")]);
+  });
+
+  test("a weekday CTP marks as not running is deleted", async () => {
+    const t = newTest();
+    await seed(t, ["lv", "s", "d"]);
+    stubFetch(ctp({ lv: "notRunning", s: 200, d: 200 }));
+    await t.action(internal.ctp.schedules.fetchSchedules, {});
+    vi.setSystemTime(Date.now() + 3_600_000);
+    expect(
+      await t.action(internal.ctp.schedules.fetchSchedules, {}),
+    ).toMatchObject({ outcome: "accepted", count: 2 });
+    expect(await stored(t)).toEqual(["s", "d"]);
+  });
+
+  test("a weekend-only line without a weekday file is accepted", async () => {
+    const t = newTest();
+    await seed(t, ["s", "d"]);
+    stubFetch(ctp({ lv: 404, s: 200, d: 200 }));
+    expect(
+      await t.action(internal.ctp.schedules.fetchSchedules, {}),
+    ).toMatchObject({ outcome: "accepted", count: 2 });
   });
 
   test("no timetables at all is degraded", async () => {

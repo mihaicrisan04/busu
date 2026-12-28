@@ -19,7 +19,9 @@ const FETCH_CONCURRENCY = 16;
 // Lines come from our own `routes` table — routeShortName doubles as the CTP
 // CSV code — so we only fetch (and trivially join) lines we actually display.
 // A timetable CTP no longer serves (404, "Nu circula") is deleted; one whose
-// fetch failed stays served and degrades the run. Manual run:
+// fetch failed stays served and degrades the run. So does a weekday timetable
+// that vanishes without "Nu circula" while the line's weekend is still there:
+// that's a broken upload, not a line that stopped running. Manual run:
 // `bunx convex run ctp/schedules:fetchSchedules` (writes data, needs approval
 // per CLAUDE.md).
 export const fetchSchedules = internalAction({
@@ -50,9 +52,32 @@ export const fetchSchedules = internalAction({
             ? [{ routeShortName, serviceDay, ...result.schedule }]
             : [],
       );
-      const failed = results.flatMap(({ result, ...task }) =>
-        result.kind === "failed" ? [{ ...task, reason: result.reason }] : [],
+      const storedWeekdays = new Set(
+        (
+          await ctx.runQuery(api.queries.daySchedules, { serviceDay: "lv" })
+        ).map((s) => s.routeShortName),
       );
+      // a weekend fetch that failed says nothing about the line having stopped
+      const stillThere = new Set(
+        results
+          .filter(
+            ({ result }) => result.kind === "ok" || result.kind === "failed",
+          )
+          .map((r) => r.routeShortName),
+      );
+      const failed = results.flatMap(({ result, ...task }) => {
+        if (result.kind === "failed") {
+          return [{ ...task, reason: result.reason }];
+        }
+        const vanished =
+          result.kind === "noTimetable" &&
+          task.serviceDay === "lv" &&
+          storedWeekdays.has(task.routeShortName) &&
+          stillThere.has(task.routeShortName);
+        return vanished
+          ? [{ ...task, reason: "weekday timetable vanished" }]
+          : [];
+      });
       for (const task of failed) {
         console.warn(`${scheduleKey(task)} failed: ${task.reason}`);
       }
@@ -77,7 +102,10 @@ export const fetchSchedules = internalAction({
       if (failed.length > 0) {
         return {
           outcome: "degraded",
-          reason: `${failed.length} timetables failed: ${failed.slice(0, 5).map(scheduleKey).join(", ")}`,
+          reason: `${failed.length} timetables failed: ${failed
+            .slice(0, 5)
+            .map((task) => `${scheduleKey(task)} (${task.reason})`)
+            .join(", ")}`,
           count: schedules.length,
         };
       }

@@ -198,7 +198,8 @@ CSVs by `ctp/schedules:fetchSchedules` (cron `sync-schedules`, hourly at :52,
 - Rows are **oriented at ingest**: `in` is GTFS direction 0's terminal, matched
   against each trip's first stop (`schedules.ts`, `timetable.ts`).
 - The lines fetched are the ones in `routes`; a timetable CTP stops serving is
-  deleted, one whose fetch failed stays as stored. A changed timetable asks
+  deleted, one whose fetch failed stays as stored. So does a weekday one that
+  vanishes without "Nu circula" while the weekend stays. A changed timetable asks
   GitHub to rebuild the landing (`ctp/landingRebuild.ts`, prod only).
 - A service day runs from 03:00 to 03:00 city time (`timetable.ts`).
 - Readers: `queries:routeSchedule` (one line), `queries:daySchedules` (every
