@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.node.Ref
+import androidx.compose.ui.platform.LocalContext
 import com.mihaicrisan.busucluj.design.TipMaxWidth
 import com.mihaicrisan.busucluj.design.TipTail
 import com.mihaicrisan.busucluj.feature.tips.AppTip
@@ -43,8 +44,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -177,7 +181,10 @@ fun MapboxTransitMap(
     region: MapRegion,
     shouldCenter: Boolean,
     tracking: LocationTracking,
+    locationAllowed: Boolean,
     modifier: Modifier = Modifier,
+    /** Something opaque is drawn over the whole map, so the location dot has nothing to move for. */
+    isCovered: Boolean = false,
     /** Lifts the logo and attribution off the bottom edge, e.g. over a navigation bar. */
     ornamentsBottomInset: Dp = 0.dp,
     vehiclePinStyle: VehiclePinStyle = VehiclePinStyle.MINIMAL,
@@ -196,6 +203,7 @@ fun MapboxTransitMap(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
     val darkTheme = Busu.colors.isDark
+    val context = LocalContext.current.applicationContext
 
     val mapViewportState = rememberMapViewportState()
     val mapState = rememberMapState()
@@ -210,6 +218,7 @@ fun MapboxTransitMap(
     var stationsTipStop by remember { mutableStateOf<PlainStop?>(null) }
     // the selected bus's chip, which places its age badge
     var selectedChipSize by remember(selectedVehicleId) { mutableStateOf(IntSize.Zero) }
+    val riderLocation = remember(context) { RiderLocationProvider(context) }
     // where the location puck sits, which draws over the station layer
     val puck = remember { Ref<Point>() }
 
@@ -223,6 +232,10 @@ fun MapboxTransitMap(
     val stationsAllowed by rememberUpdatedState(selectionColor == null)
 
     SideEffect { camera.bind(mapView, mapViewportState, density) }
+    SideEffect {
+        riderLocation.isMapCovered = isCovered
+        riderLocation.isAllowed = locationAllowed
+    }
 
     val recluster = {
         val map = mapView?.mapboxMap
@@ -528,6 +541,7 @@ fun MapboxTransitMap(
 
         DisposableMapEffect(Unit) { view ->
             mapView = view
+            view.location.setLocationProvider(riderLocation)
             view.location.updateSettings {
                 enabled = true
                 locationPuck = createDefault2DPuck(true)
@@ -646,8 +660,24 @@ private fun MarkerAnnotation(
                 offsetY(offsetY)
             }
         },
-        content = content,
+        content = {
+            content()
+            ReleaseOnRemoval()
+        },
     )
+}
+
+/**
+ * Mapbox has each annotation's [ComposeView] watch the activity's lifecycle and never stop, which would keep
+ * every marker that ever joined the map in memory. Replacing the strategy ends the watching. Mapbox 11.24
+ * does this itself: drop it with that upgrade.
+ */
+@Composable
+private fun ReleaseOnRemoval() {
+    val host = LocalView.current.parent as? ComposeView ?: return
+    DisposableEffect(host) {
+        onDispose { host.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow) }
+    }
 }
 
 /** Room the stations tip needs over a station: its bubble's height clear of the top controls, and a margin over the bottom bar. */

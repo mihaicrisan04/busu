@@ -11,5 +11,5 @@ Use the following lifecycle for authorized tracker changes.
 
 1. Capture in Backlog with Area labels (`ios`, `android`, `backend`, `landing`, `composer`, `ci`, `dev`). Add Feature, Bug or Improvement when useful. Use relations for dependencies.
 2. Keep Needs decision until Mihai resolves the questions. Approved work moves to Todo.
-3. Move to In Progress on the generated branch. Follow `busu-cluj-conventions`. GitHub moves linked PRs to In Review.
+3. Move to In Progress on the generated branch. Follow `busu-conventions`. GitHub moves linked PRs to In Review.
 4. Before merge record what shipped and deviations. Link leftovers via related to. Merging completes the issue. Cancel superseded work.

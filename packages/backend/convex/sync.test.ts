@@ -94,5 +94,16 @@ describe("liveVehicles", () => {
     });
     const live = await t.query(api.queries.liveVehicles, {});
     expect(live.map((v) => v.label)).toEqual(["fresh"]);
+    const { vehicles } = await t.query(api.queries.liveFleet, {});
+    expect(vehicles.labels).toEqual(["fresh"]);
   });
+});
+
+test("liveFleet sends nothing odd when no bus is out", async () => {
+  const fleet = await convexTest(schema, modules).query(
+    api.queries.liveFleet,
+    {},
+  );
+  expect(fleet.newestFix).toBe(0);
+  expect(Object.values(fleet.vehicles)).toEqual(Array(7).fill([]));
 });

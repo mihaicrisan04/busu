@@ -15,7 +15,7 @@ Primary language **Romanian**, plus **English (U.S.)**. Screenshots: `ro/01–07
 | Content rights | Contains third-party content: **yes**, and I have the rights (Tranzy open-data terms) |
 | Age rating | answer every question **No / None** → 4+ (no web browser, no user-to-user messaging, no UGC, no ads, no gambling, no medical) |
 | Price | Free, all territories (Busu+ in-app purchases from 1.3) |
-| DSA | non-trader today; **trader** before Busu+ sells in the EU (phone verification stuck with Apple Support, case 103025483589, BUSU-56) |
+| DSA | non-trader today; **trader** before Busu+ sells in the EU (phone verification stuck with Apple Support, BUSU-56) |
 | Commission | 15%, App Store Small Business Program since 2026-12-12 |
 | Copyright | 2026 Mihai Crișan |
 
