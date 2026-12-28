@@ -74,6 +74,14 @@ crons.interval(
   scheduled,
 );
 
+// owns every alert for the static jobs above (see staticHealth.ts)
+crons.interval(
+  "static-health",
+  { minutes: 10 },
+  internal.staticHealth.check,
+  scheduled,
+);
+
 // ends Live Activities at expiry even while the vehicles sync is idle; the
 // sync pushes their updates on its own ticks
 crons.interval(

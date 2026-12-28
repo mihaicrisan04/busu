@@ -37,7 +37,7 @@ Convex env vars: print names only, through a parser. `convex env list | cut -d= 
 
 ## Health in one pass
 
-1. Better Stack: `incidents` and `heartbeats` (monitors `busu prod API`, `vps Dokploy panel`; heartbeats `busu prod realtime sync`, `busu prod backup`).
+1. Better Stack: `incidents` and `heartbeats` (monitors `busu prod API`, `vps Dokploy panel`; heartbeats `busu prod realtime sync`, `busu prod scheduled syncs`, `busu prod backup`).
 2. `curl -s https://api.busu-cluj.app/version`: 200 + version is up; **404 means Traefik has no healthy backend**, i.e. the container is down or restarting.
 3. `mise run vps:report`. Alarm: pressure `some avg10` > 10, swap > 80%, a backend whose RSS+swap is far above its idle (~0.3 GiB prod).
 4. `journalctl -k --since -1d | grep -i oom` for OOM kills; `last -x reboot` for reboots.
@@ -52,6 +52,7 @@ For exports, sizing and backup failures, read [storage notes](storage.md). Avoid
 | prod 404 for minutes, heartbeat missed | backend restarting or OOM-killed | OOM in `journalctl -k`; what ran just before (export, deploy, cron) |
 | prod timeouts, Dokploy panel timeouts too | whole box swapping | `vps:report`; check what besides prod grew (Dokploy, leftovers) |
 | backend RSS+swap many GiB at idle | leftover from an export or a big query | a restart at night drops it (only when requested) |
+| scheduled syncs heartbeat down | a routes, stops, stop times, shapes, agencies or timetable sync keeps failing | `static jobs out of date` in the backend logs names it; the reason is in Sentry `busu-backend` |
 | backup heartbeat down | export failed a check, or R2 unreachable | `ssh mihais-vps 'journalctl -u busu-backup -n 50'` |
 | disk > 85% | old export blobs, docker images, logs | `du` on volumes and `docker system df` before any requested deletion |
 

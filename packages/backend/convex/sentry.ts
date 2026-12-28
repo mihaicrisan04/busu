@@ -1,32 +1,11 @@
-// A minimal Sentry client for the backend: events and cron check-ins, each one
-// envelope POST. Sends nothing unless both SENTRY_DSN and SENTRY_ENVIRONMENT
-// are set, so a deployment never reports under a guessed environment. Sends
-// are best-effort: they never throw and give up after 3 s.
+// A minimal Sentry client for the backend: each event is one envelope POST.
+// Sends nothing unless both SENTRY_DSN and SENTRY_ENVIRONMENT are set, so a
+// deployment never reports under a guessed environment. Sends are best-effort:
+// they never throw and give up after 3 s.
 
 const SEND_TIMEOUT_MS = 3_000;
 
-export const newId = () => crypto.randomUUID().replaceAll("-", "");
-
-export type MonitorConfig = {
-  schedule:
-    | { type: "crontab"; value: string }
-    | { type: "interval"; value: number; unit: "minute" };
-  checkin_margin: number;
-  max_runtime: number;
-  failure_issue_threshold: number;
-  recovery_threshold: number;
-  timezone: "UTC";
-};
-
-export type CheckIn = {
-  check_in_id: string;
-  monitor_slug: string;
-  status: "in_progress" | "ok" | "error";
-  duration?: number;
-  monitor_config?: MonitorConfig;
-};
-
-async function send(type: "event" | "check_in", payload: object) {
+export async function sendEvent(event: object) {
   const dsn = process.env.SENTRY_DSN;
   const environment = process.env.SENTRY_ENVIRONMENT;
   if (!dsn || !environment) return;
@@ -34,8 +13,14 @@ async function send(type: "event" | "check_in", payload: object) {
     const { protocol, host, username, pathname } = new URL(dsn);
     const body = [
       { dsn, sent_at: new Date().toISOString() },
-      { type },
-      { ...payload, environment },
+      { type: "event" },
+      {
+        event_id: crypto.randomUUID().replaceAll("-", ""),
+        timestamp: Date.now() / 1000,
+        platform: "javascript",
+        ...event,
+        environment,
+      },
     ]
       .map((line) => JSON.stringify(line))
       .join("\n");
@@ -52,22 +37,9 @@ async function send(type: "event" | "check_in", payload: object) {
       },
     );
     if (!response.ok) {
-      console.error(`Sentry rejected ${type}:`, response.status);
+      console.error("Sentry rejected event:", response.status);
     }
   } catch (error) {
-    console.error(`Sentry ${type} send failed:`, String(error));
+    console.error("Sentry event send failed:", String(error));
   }
-}
-
-export function sendEvent(event: object) {
-  return send("event", {
-    event_id: newId(),
-    timestamp: Date.now() / 1000,
-    platform: "javascript",
-    ...event,
-  });
-}
-
-export function sendCheckIn(checkIn: CheckIn) {
-  return send("check_in", checkIn);
 }

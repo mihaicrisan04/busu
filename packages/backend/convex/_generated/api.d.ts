@@ -48,6 +48,7 @@ import type * as realtimeHealth from "../realtimeHealth.js";
 import type * as schedules from "../schedules.js";
 import type * as sentry from "../sentry.js";
 import type * as shapes from "../shapes.js";
+import type * as staticHealth from "../staticHealth.js";
 import type * as stopTimetable from "../stopTimetable.js";
 import type * as sync from "../sync.js";
 import type * as syncHealth from "../syncHealth.js";
@@ -119,6 +120,7 @@ declare const fullApi: ApiFromModules<{
   schedules: typeof schedules;
   sentry: typeof sentry;
   shapes: typeof shapes;
+  staticHealth: typeof staticHealth;
   stopTimetable: typeof stopTimetable;
   sync: typeof sync;
   syncHealth: typeof syncHealth;

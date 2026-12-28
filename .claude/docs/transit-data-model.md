@@ -177,7 +177,7 @@ mutation (`syncShape`) and lists stored shapes in `shapeCatalog`, so nothing
 scans the ~120k-point table. A shape absent from the feed, or shrinking below
 70% of its stored points, changes only when two consecutive runs agree.
 Every job is a native cron in `crons.ts` (scheduled runs pass
-`scheduled: true`, which gates the realtime jobs and Sentry check-ins), and
+`scheduled: true`, which gates the realtime jobs and heartbeat pings), and
 each run records its outcome in `syncHealth`. To seed a fresh deployment
 manually: `bunx convex run tranzy/stops:fetchStops` (likewise `fetchStopTimes`,
 `fetchAgencies`, `fetchRoutes`, `fetchTrips`, `fetchShapes`) — **data-mutating,

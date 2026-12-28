@@ -6,7 +6,6 @@ import {
 } from "./_generated/server";
 import { CLIENT_IDLE_MS, collectsAlways } from "./activity";
 import { serviceHoursStart } from "./calendar";
-import { newId, sendCheckIn } from "./sentry";
 import { healthRow } from "./syncHealth";
 import { syncArgs } from "./syncJob";
 import type { RealtimeJob } from "./syncSchedules";
@@ -15,18 +14,18 @@ import { storedThrottle } from "./tranzy/usage";
 // Owns "the realtime jobs aren't running": while they should run, a job with
 // no accepted run within its allowance (counted from when they should have
 // started) and no recently failing incident means its cron stopped. Failing runs
-// are left to the job's own incident. Checks in ok while idle too, so a dead
-// checker still shows up as a missed check-in.
+// are left to the job's own incident. Pings while idle too, so a dead checker
+// still shows up as a missed ping.
 const ALLOWANCE_MS: Record<RealtimeJob, number> = {
   "sync-vehicles": 3 * 60_000,
   "sync-trips": 15 * 60_000,
 };
 const RECENT_FAILURE_MS = 10 * 60_000;
 
-// Better Stack heartbeat: pinged only when nothing is stale, so a dead backend,
-// a dead cron and a stalled feed all end the same way, as a missed ping.
-async function pingHeartbeat() {
-  const url = process.env.HEARTBEAT_URL;
+// Better Stack heartbeats: pinged only when nothing is stale, so a dead
+// backend, a dead cron and a stalled feed all end the same way, as a missed
+// ping.
+export async function pingHeartbeat(url: string | undefined) {
   if (!url) return;
   try {
     await fetch(url, { signal: AbortSignal.timeout(3_000) });
@@ -76,22 +75,7 @@ export const check = internalAction({
   handler: async (ctx, { scheduled = false }): Promise<string[]> => {
     const stale = await ctx.runQuery(internal.realtimeHealth.staleJobs, {});
     if (stale.length > 0) console.warn("realtime jobs not running:", stale);
-    if (scheduled) {
-      if (stale.length === 0) await pingHeartbeat();
-      await sendCheckIn({
-        check_in_id: newId(),
-        monitor_slug: "realtime-health",
-        status: stale.length > 0 ? "error" : "ok",
-        monitor_config: {
-          schedule: { type: "interval", value: 5, unit: "minute" },
-          checkin_margin: 5,
-          max_runtime: 1,
-          failure_issue_threshold: 1,
-          recovery_threshold: 1,
-          timezone: "UTC",
-        },
-      });
-    }
+    else if (scheduled) await pingHeartbeat(process.env.HEARTBEAT_URL);
     return stale;
   },
 });
