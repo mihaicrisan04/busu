@@ -139,7 +139,7 @@ jobs:
           key: gradle-build-${{ github.sha }}
           restore-keys: gradle-build-
       - run: mise run ci:android
-      - if: github.ref == 'refs/heads/main'
+      - if: always() # TEMP: measuring, dropped before merge
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.gradle/caches/build-cache-1
