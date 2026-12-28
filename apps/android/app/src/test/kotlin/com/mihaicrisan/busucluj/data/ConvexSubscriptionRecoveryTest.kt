@@ -25,12 +25,14 @@ class ConvexSubscriptionRecoveryTest {
 
     private fun TestScope.backend() = FakeBackend(backgroundScope)
 
-    /** When each subscribe call happened, in virtual ms. */
+    /** When each subscribe call happened, in virtual ms; the vehicle feed's one question about the newer query stays unanswered. */
     private fun TestScope.recordSubscribes(backend: FakeBackend, script: suspend (attempt: Int, QuerySubscriber) -> Unit): List<Long> {
         val at = mutableListOf<Long>()
-        backend.ffi.onSubscribe = { _, attempt, subscriber ->
-            at += testScheduler.currentTime
-            script(attempt, subscriber)
+        backend.ffi.onSubscribe = { name, attempt, subscriber ->
+            if (name != "queries:liveFleet") {
+                at += testScheduler.currentTime
+                script(attempt, subscriber)
+            }
         }
         return at
     }

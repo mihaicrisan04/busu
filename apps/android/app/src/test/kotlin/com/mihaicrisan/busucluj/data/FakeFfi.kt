@@ -1,9 +1,10 @@
 package com.mihaicrisan.busucluj.data
 
+import com.mihaicrisan.busucluj.data.convex.ConvexConnection
+import com.mihaicrisan.busucluj.data.convex.ConvexLink
 import com.mihaicrisan.busucluj.data.convex.ConvexService
 import dev.convex.android.AuthTokenProvider
 import dev.convex.android.ClientException
-import dev.convex.android.ConvexClient
 import dev.convex.android.MobileConvexClientInterface
 import dev.convex.android.NoPointer
 import dev.convex.android.QuerySubscriber
@@ -12,9 +13,10 @@ import dev.convex.android.WebSocketState
 import dev.convex.android.WebSocketStateSubscriber
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.flowOf
 
 /**
- * The Convex FFI boundary, scripted per function name. The real [ConvexClient]
+ * The Convex FFI boundary, scripted per function name. The real ConvexClient
  * and [ConvexService] run on top of it, so nothing native loads and every SDK
  * error shape is the one the app sees.
  */
@@ -29,8 +31,18 @@ class FakeFfi : MobileConvexClientInterface {
     val openSubscriptions get() = subscribes - cancelledSubscriptions
     var mutations = 0
     var mutationError: Exception? = null
+    var onMutation: suspend () -> Unit = {}
+
+    var closed = 0
 
     var socket: WebSocketStateSubscriber? = null
+    private var hasStarted = false
+
+    /** Like the SDK, it starts connecting on its first call. */
+    private fun start() {
+        if (hasStarted) return
+        pushSocket(WebSocketState.CONNECTING)
+    }
 
     fun action(name: String, reply: suspend (Map<String, String>) -> String) {
         actions[name] = reply
@@ -38,17 +50,23 @@ class FakeFfi : MobileConvexClientInterface {
 
     fun calls(name: String) = calls[name] ?: 0
 
-    fun pushSocket(state: WebSocketState) = socket!!.onStateChange(state)
+    fun pushSocket(state: WebSocketState) {
+        hasStarted = true
+        socket!!.onStateChange(state)
+    }
 
     override suspend fun action(name: String, args: Map<String, String>): String {
+        start()
         calls[name] = calls(name) + 1
         callArgs += name to args
         return actions[name]?.invoke(args) ?: "[]"
     }
 
     override suspend fun mutation(name: String, args: Map<String, String>): String {
+        start()
         mutations++
         mutationError?.let { throw it }
+        onMutation()
         return "null"
     }
 
@@ -59,6 +77,7 @@ class FakeFfi : MobileConvexClientInterface {
     override suspend fun setAuthCallback(provider: AuthTokenProvider?) = Unit
 
     override suspend fun subscribe(name: String, args: Map<String, String>, subscriber: QuerySubscriber): SubscriptionHandle {
+        start()
         subscribes++
         onSubscribe(name, subscribes, subscriber)
         return object : SubscriptionHandle(NoPointer) {
@@ -72,10 +91,11 @@ class FakeFfi : MobileConvexClientInterface {
 val droppedChannel get() = ClientException.InternalException("channel closed")
 val lostInFlight get() = ClientException.ServerException("Connection lost while action was in flight")
 
-fun convexOver(ffi: FakeFfi, scope: CoroutineScope = CoroutineScope(SupervisorJob())) = ConvexService(
-    ConvexClient("https://unused.invalid", { _, _, socket -> ffi.also { it.socket = socket } }),
-    scope,
-)
+fun convexOver(ffi: FakeFfi, scope: CoroutineScope = CoroutineScope(SupervisorJob())) =
+    ConvexService(isOnline = flowOf(false), scope, ConvexConnection(scope, now = { 0 }, open = { linkOver(ffi) }))
+
+fun linkOver(ffi: FakeFfi, now: () -> Long = { 0 }) =
+    ConvexLink({ _, _, socket -> ffi.also { it.socket = socket } }, now, close = { ffi.closed++ })
 
 fun routeJson(id: Int, shortName: String = "$id") =
     """{"_id":"r$id","routeId":$id.0,"agencyId":2.0,"routeShortName":"$shortName","routeLongName":"Line $shortName","routeType":3.0}"""
@@ -97,13 +117,16 @@ fun bundleJson(routeId: Int, activeDirection: Int?, stopIds: List<Int>, shapes: 
      "stops":[${stopIds.mapIndexed { i, id -> stopWithTimeJson(id, i) }.joinToString(",")}]}
 """.trimIndent()
 
-fun scheduleJson(shortName: String, serviceDay: String, departures: List<String> = listOf("05:30", "06:10")) =
+fun scheduleJson(shortName: String, serviceDay: String, departures: List<String> = listOf("05:30", "06:10"), syncedAt: Long = 1) =
     """{"_id":"sch-$shortName-$serviceDay","routeShortName":"$shortName","serviceDay":"$serviceDay","routeLongName":"L",
        "serviceName":"S","serviceStart":"01.09.2026","inStopName":"A","outStopName":"B",
-       "inDepartures":[${departures.joinToString(",") { "\"$it\"" }}],"outDepartures":[]}"""
+       "inDepartures":[${departures.joinToString(",") { "\"$it\"" }}],"outDepartures":[],"syncedAt":$syncedAt.0}"""
 
 fun stopRoutesJson(stopIds: List<Int>) =
     stopIds.joinToString(",", "[", "]") { """{"stopId":$it.0,"routes":[{"routeId":9.0,"routeShortName":"9","routeType":3.0}]}""" }
+
+/** The stops a call asked for. */
+fun Map<String, String>.stopIds() = getValue("stopIds").trim('[', ']').split(",").map { it.toDouble().toInt() }
 
 /** One direction's polyline under [shapeId], with [points] points (none when the bundle skipped them). */
 fun tripShapeJson(routeId: Int, direction: Int, shapeId: String, points: Int) =

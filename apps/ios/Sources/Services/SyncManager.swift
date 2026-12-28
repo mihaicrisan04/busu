@@ -72,15 +72,19 @@ actor SyncManager {
 
     func cacheSchedule(_ routeShortName: String, rows: [PlainSchedule]) async {
         let name = routeShortName
+        replaceSchedules(FetchDescriptor(predicate: #Predicate { $0.routeShortName == name }), with: rows)
+    }
+
+    /// Replaces the whole cache with every line's timetable.
+    func cacheAllSchedules(_ rows: [PlainSchedule]) async {
+        replaceSchedules(FetchDescriptor(), with: rows)
+    }
+
+    private func replaceSchedules(_ replaced: FetchDescriptor<LocalSchedule>, with rows: [PlainSchedule]) {
+        purgeStaleScheduleCache()
         do {
             let context = ModelContext(container)
-
-            let existing = try context.fetch(
-                FetchDescriptor<LocalSchedule>(
-                    predicate: #Predicate { $0.routeShortName == name }
-                )
-            )
-            for row in existing {
+            for row in try context.fetch(replaced) {
                 context.delete(row)
             }
 
@@ -114,6 +118,13 @@ actor SyncManager {
             predicate: #Predicate { $0.routeShortName == name }
         )
         guard let rows = try? context.fetch(descriptor) else { return [] }
+        return rows.map { PlainSchedule(local: $0) }
+    }
+
+    /// Every cached line's timetable.
+    func getCachedSchedules() async -> [PlainSchedule] {
+        purgeStaleScheduleCache()
+        guard let rows = try? ModelContext(container).fetch(FetchDescriptor<LocalSchedule>()) else { return [] }
         return rows.map { PlainSchedule(local: $0) }
     }
 

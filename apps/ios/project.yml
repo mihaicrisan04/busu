@@ -27,7 +27,8 @@ settings:
 packages:
   ConvexMobile:
     url: https://github.com/get-convex/convex-swift
-    # exact: ConvexService.isDroppedChannel matches this SDK's error text
+    # exact: ConvexService.isDroppedChannel matches this SDK's error text, and
+    # ConvexConnection is timed by how it retries and reports connecting
     exactVersion: "0.9.0"
   PostHog:
     url: https://github.com/PostHog/posthog-ios
@@ -184,6 +185,9 @@ targets:
       - path: Tests
       # tests run where the source tree isn't (Xcode Cloud), so the shipped status.json travels in the bundle
       - path: ../landing/public/status.json
+        buildPhase: resources
+      # the polylines the backend and Android tests share
+      - path: ../../packages/backend/convex/fixtures/polylines.json
         buildPhase: resources
     dependencies:
       - target: Busu

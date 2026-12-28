@@ -51,7 +51,7 @@ ls "$PWD"/build/shots/"${usage_screen:-}"*.png
 [tasks."ci:android"]
 description = "What CI proves for Android: build, lint and unit tests in one Gradle run, then the permissions check"
 run = [
-  "apps/android/gradlew -p apps/android --console=plain :app:assembleDebug :app:lintDebug :app:testDebugUnitTest",
+  "apps/android/gradlew -p apps/android --console=plain --build-cache :app:assembleDebug :app:lintDebug :app:testDebugUnitTest",
   "bun scripts/check-permissions.ts android",
 ]
 
@@ -249,15 +249,25 @@ scripts/xcodebuild.sh \
 """
 
 [tasks."ios:test"]
-description = "Run the unit tests on a dedicated simulator (Busu Tests, or $BUSU_TEST_SIMULATOR), so the one you're using is left alone"
+description = "Run the unit tests, or only the suites named, on a dedicated simulator (Busu Tests, or $BUSU_TEST_SIMULATOR). Runs that share it take turns"
 dir = "{{config_root}}/apps/ios"
 depends = ["ios:project"]
+usage = 'arg "[suite]" var=#true help="Suites to run, e.g. CountdownTests; none runs everything"'
 run = '''
 set -eo pipefail
+only=()
+for suite in ${usage_suite:-}; do
+  # xcodebuild passes a run whose filter matches nothing
+  [[ "$suite" == *Tests ]] && grep -rqE "(struct|class) $suite\b" Tests || { echo "no suite $suite in apps/ios/Tests" >&2; exit 1; }
+  only+=("-only-testing:BusuTests/$suite")
+done
 UDID=$(mise run -q ios:simulator "${BUSU_TEST_SIMULATOR:-Busu Tests}")
-scripts/xcodebuild.sh \
-  -destination "id=$UDID" \
-  -derivedDataPath .build test | xcbeautify
+scripts/xcodebuild.sh -destination "id=$UDID" -derivedDataPath .build build-for-testing | xcbeautify --quieter
+
+# two runs on one simulator kill each other. The kernel drops the lock once this run is gone, killed or not
+exec 8> "$HOME/Library/Caches/busu-tests-$UDID.lock"
+lockf -s -t 0 8 || { echo "Waiting for another test run on this simulator" >&2; lockf 8; }
+scripts/xcodebuild.sh -destination "id=$UDID" -derivedDataPath .build "${only[@]}" test-without-building 8>&- | xcbeautify
 '''
 
 [tasks."ios:shots"]

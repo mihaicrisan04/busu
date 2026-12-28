@@ -18,9 +18,8 @@ struct MapPathTests {
 
     private func bus(_ id: String, line routeId: Int) -> Vehicle {
         Vehicle(
-            _id: id, label: nil, latitude: 46.78, longitude: 23.6, timestamp: nil, speed: nil,
-            routeId: routeId, tripId: nil, routeShortName: "\(routeId)", routeColor: nil, routeType: 3,
-            wheelchairAccessible: nil, bikeAccessible: nil
+            _id: id, label: nil, latitude: 46.78, longitude: 23.6, timestamp: nil,
+            routeId: routeId, tripId: nil, routeShortName: "\(routeId)", routeColor: nil, routeType: 3
         )
     }
 
