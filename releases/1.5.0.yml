@@ -1,0 +1,26 @@
+version: 1.5.0
+released: null
+platforms: [ios, android]
+notes:
+  ro:
+    - Stațiile apar pe hartă și în Căutare imediat ce deschizi aplicația, chiar și fără internet. Prima dată după actualizare, Busu trebuie să le descarce.
+    - O linie pe care ai mai deschis-o apare pe loc, cu traseul și stațiile ei, chiar și fără internet.
+    - Orarele salvate pe telefon apar imediat și când serverul nu răspunde. Înainte puteai aștepta și o jumătate de minut.
+    - Când revine semnalul sau te întorci în aplicație, autobuzele reapar mai repede. Am reparat și cazuri în care conexiunea rămânea blocată.
+    - Pozițiile live ale autobuzelor consumă cam un sfert din datele mobile de până acum.
+    - Când ai semnal slab, o stație se deschide mai repede, iar traseele liniilor de acolo se încarcă mult mai ușor.
+    - Pe iPhone, widgetul unei stații încearcă din nou după câteva minute dacă ai avut semnal slab. Înainte putea rămâne o oră fără autobuze live.
+  en:
+    - Stops show on the map and in Search as soon as you open the app, even offline. The first time after updating, Busu has to download them.
+    - A line you’ve opened before shows right away, with its route and stops, even offline.
+    - Timetables saved on your phone show right away even when the server doesn’t answer. Before, you could wait up to half a minute.
+    - When your signal returns or you come back to the app, buses reappear faster. I also fixed cases where the connection stayed stuck.
+    - Live bus positions use about a quarter of the mobile data they used before.
+    - On a weak signal, a stop opens faster and the routes of its lines load much more easily.
+    - On iPhone, a stop’s widget tries again after a few minutes if your signal was weak. Before, it could go an hour without live buses.
+play:
+  ro: "Stațiile și liniile pe care le-ai mai deschis apar imediat, chiar și fără internet. Orarele salvate se văd și când serverul nu răspunde. Când te întorci în aplicație, autobuzele reapar mai repede, iar pozițiile lor consumă cam un sfert din datele mobile de până acum. Căutarea stațiilor nu se mai blochează când scrii, iar punctul cu locația ta apare imediat după ce îi dai voie."
+  en: "Stops and lines you’ve opened before show right away, even offline. Saved timetables show even when the server doesn’t answer. When you come back to the app, buses reappear faster, and their positions use about a quarter of the mobile data they did. Stop search no longer freezes while you type, and your location dot shows as soon as you allow it."
+testers:
+  ro: "Deschide aplicația o dată cu internet și intră pe câteva linii. Închide-o, pornește modul avion și deschide-o iar: stațiile, liniile și orarele ar trebui să apară. Apoi oprește modul avion și spune-mi cât durează până revin autobuzele."
+  en: "Open the app once with internet and open a few lines. Close it, turn on airplane mode and open it again: stops, lines and timetables should show. Then turn airplane mode off and tell me how long the buses take to come back."
