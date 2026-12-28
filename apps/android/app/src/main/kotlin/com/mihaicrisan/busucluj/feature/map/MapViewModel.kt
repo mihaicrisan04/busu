@@ -3,7 +3,6 @@ package com.mihaicrisan.busucluj.feature.map
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.mihaicrisan.busucluj.data.RouteWithShapes
 import com.mihaicrisan.busucluj.data.TransitDataRepository
 import com.mihaicrisan.busucluj.data.convex.dto.ConnectingRoute
 import com.mihaicrisan.busucluj.data.convex.dto.PlainSchedule
@@ -107,26 +106,26 @@ data class LineDetails(
     val isLoading: Boolean = true,
     /** Parts that failed to load: recovery reruns just those. */
     val scheduleFailed: Boolean = false,
-    val shapesFailed: Boolean = false,
+    /** The line's route and stops didn't all load; what shows may be the saved copy. */
+    val lineFailed: Boolean = false,
     val stopRoutesFailed: Boolean = false,
 ) {
     /** Nothing failed or is still on its way: good to show again as it is. */
     val isComplete: Boolean
         get() = bundle != null && !isLoading && stopRoutes.isNotEmpty() &&
-            !stopRoutesFailed && !scheduleFailed && !shapesFailed
+            !stopRoutesFailed && !scheduleFailed && !lineFailed
 
-    /** The bundle landed: the direction to show is the one asked for when the
-     *  line runs it, else the one the bundle leads with. */
-    fun withBundle(bundle: RouteBundle): LineDetails {
-        val active = bundle.activeTrip?.directionId
-        val directionStops = if (active == null) directionStops else directionStops + (active to bundle.stops)
-        val shown = direction?.takeIf { asked -> bundle.trips.any { it.directionId == asked } } ?: active
+    /** The line's route and stops, put on show together. The direction to show is
+     *  the one asked for when the line runs it, else the one the bundle leads with. */
+    fun withLine(bundle: RouteBundle, directionStops: Map<Int, List<PlainStopWithTime>>): LineDetails {
+        if (bundle == this.bundle && directionStops == this.directionStops) return this
+        val shown = direction?.takeIf { asked -> bundle.trips.any { it.directionId == asked } } ?: bundle.activeTrip?.directionId
         return copy(
             bundle = bundle,
             direction = shown,
             directionStops = directionStops,
             stops = shown?.let { directionStops[it] }.orEmpty(),
-        )
+        ).withShapes(bundle.shapes.map { RouteShape(it.coordinates(), isActive = false, directionId = it.directionId) })
     }
 
     /** The polylines, the one of the direction on show active. */
@@ -388,6 +387,7 @@ class MapViewModel(
         if (!isNewScreen) return
         track(AnalyticsEvent.StopViewed(origin))
         TipStore.stationOpened()
+        viewModelScope.launch { repository.refreshStopsIfMissing(station.stopId) }
         lockScreenJob?.cancel()
         lockScreenJob = viewModelScope.launch { openOnLockScreen(station) }
     }
@@ -560,8 +560,9 @@ class MapViewModel(
         mapHeightDp = heightDp
     }
 
+    /** Where the map settled. Ignored while it still has to center: the old spot would replace the new one. */
     fun onRegionChange(region: MapRegion) {
-        _region.value = region
+        if (!_shouldCenter.value) _region.value = region
     }
 
     fun onCenterHandled() {
@@ -579,9 +580,9 @@ class MapViewModel(
 
     /** Frames the whole line: now, or once its shape loads. */
     private fun fitToShape() {
-        val loading = _state.value.details.isLoading
-        fitToShapeOnLoad = loading
-        if (!loading) reframeCurrentFocus()
+        val isShown = _state.value.details.bundle != null
+        fitToShapeOnLoad = !isShown
+        if (isShown) reframeCurrentFocus()
     }
 
     /** Centre/fit the top line for the visible strip: the tapped bus, else the
@@ -676,17 +677,12 @@ class MapViewModel(
         if (loadJob?.isActive == true) return
         if (!hasFailedLoads(line)) return
         val details = detailsOf(line) ?: return
-        val bundle = details.bundle
-        if (bundle == null) updateIfCurrent(line) { it.copy(isLoading = true) }
+        val retryLine = details.lineFailed || details.bundle == null
+        if (details.bundle == null) updateIfCurrent(line) { it.copy(isLoading = true) }
         loadJob = viewModelScope.launch {
             coroutineScope {
                 if (details.scheduleFailed) launch { loadSchedule(line) }
-                if (bundle == null) {
-                    loadDetails(line)
-                } else {
-                    if (details.shapesFailed) launch { reloadShapes(line) }
-                    loadOtherDirections(line, bundle)
-                }
+                if (retryLine) loadDetails(line)
             }
             updateIfCurrent(line) { it.copy(isLoading = false) }
             loadStopRoutes(line)
@@ -697,9 +693,7 @@ class MapViewModel(
     /** Something of [line] is still missing once its load has ended. */
     private fun hasFailedLoads(line: RouteSelection): Boolean {
         val details = detailsOf(line) ?: return false
-        val bundle = details.bundle ?: return true
-        return details.scheduleFailed || details.shapesFailed || details.stopRoutesFailed ||
-            missingDirections(line, bundle).isNotEmpty()
+        return details.bundle == null || details.scheduleFailed || details.lineFailed || details.stopRoutesFailed
     }
 
     /** A failed load is usually a slow moment on the backend: [line] asks again
@@ -735,44 +729,40 @@ class MapViewModel(
         updateIfCurrent(line) { it.copy(schedule = rows ?: it.schedule, scheduleFailed = rows == null) }
     }
 
+    /** The line as it was last opened first, then the current one in its place: all
+     *  of it at once, so an old route is never drawn with new stops. A failed fetch
+     *  keeps what shows and stays retryable. */
     private suspend fun loadDetails(line: RouteSelection) {
-        val route = repository.fetchRouteWithShapes(line.routeId, line.tripId) ?: return
-        updateIfCurrent(line) { it.withBundle(route.bundle).withShapes(route.shapes()).copy(shapesFailed = route.shapesFailed) }
+        val saved = repository.savedLine(line.routeId)
+        if (detailsOf(line)?.bundle == null) {
+            saved?.bundleFor(line.tripId)?.let { show(line, it, saved.directionStops) }
+        }
 
-        // a screen pushed on top meanwhile keeps the camera
+        val isShown = detailsOf(line)?.bundle != null
+        val current = repository.fetchLine(line.routeId, line.tripId) { bundle ->
+            val stops = bundle.activeTrip?.let { mapOf(it.directionId to bundle.stops) }.orEmpty()
+            if (!isShown) show(line, bundle, stops)
+        }
+        // a half answer never takes a whole line's place
+        val isUsable = current != null && (saved == null || current.hasEveryPart)
+        updateIfCurrent(line) { it.copy(lineFailed = !isUsable) }
+        if (current == null || !isUsable) return
+        show(line, current.bundle, current.directionStops)
+        if (current != saved) repository.save(current)
+    }
+
+    /** Puts [line]'s route and stops on screen together. A tapped bus only gets its
+     *  own direction's stops; the line itself pages between them. */
+    private fun show(line: RouteSelection, bundle: RouteBundle, stops: Map<Int, List<PlainStopWithTime>>) {
+        val isFirst = detailsOf(line)?.bundle == null
+        val shown = if (line.tappedVehicleId == null) stops else stops.filterKeys { it == bundle.activeTrip?.directionId }
+        updateIfCurrent(line) { it.withLine(bundle, shown) }
+
+        // the camera frames a line once; a screen pushed on top meanwhile keeps it
         val hasLiveVehicle = repository.vehicles.value.any { it.routeId == line.routeId }
-        if (_state.value.selection == line && (fitToShapeOnLoad || (line.tappedVehicleId == null && !hasLiveVehicle))) {
+        if (isFirst && _state.value.selection == line && (fitToShapeOnLoad || (line.tappedVehicleId == null && !hasLiveVehicle))) {
             fitToActiveShape(_state.value.details.shapes)
             fitToShapeOnLoad = false
-        }
-
-        loadOtherDirections(line, route.bundle)
-    }
-
-    /** Recovery: only the polylines, keeping the stops and the direction on show. */
-    private suspend fun reloadShapes(line: RouteSelection) {
-        val route = repository.fetchRouteWithShapes(line.routeId, line.tripId, withPoints = true) ?: return
-        updateIfCurrent(line) { it.withShapes(route.shapes()).copy(shapesFailed = route.shapesFailed) }
-    }
-
-    /** Route view only: the other directions' stops, so the sheet can page between them. */
-    private fun missingDirections(line: RouteSelection, bundle: RouteBundle) =
-        if (line.tappedVehicleId == null) {
-            val loaded = detailsOf(line)?.directionStops.orEmpty()
-            bundle.trips.filter { it.directionId !in loaded }
-        } else {
-            emptyList()
-        }
-
-    private suspend fun loadOtherDirections(line: RouteSelection, bundle: RouteBundle) {
-        missingDirections(line, bundle).forEach { trip ->
-            val other = repository.fetchRouteBundle(line.routeId, trip.tripId, includeShapes = false) ?: return@forEach
-            updateIfCurrent(line) {
-                it.copy(
-                    directionStops = it.directionStops + (trip.directionId to other.stops),
-                    stops = if (trip.directionId == it.direction) other.stops else it.stops,
-                )
-            }
         }
     }
 
@@ -783,11 +773,6 @@ class MapViewModel(
         if (stopIds.isEmpty()) return
         val connections = repository.fetchStopRoutes(stopIds)
         updateIfCurrent(line) { it.copy(stopRoutes = connections ?: it.stopRoutes, stopRoutesFailed = connections == null) }
-    }
-
-    /** Each direction's polyline; which one is active is set as they land, so a flip meanwhile still wins. */
-    private fun RouteWithShapes.shapes(): List<RouteShape> = bundle.shapes.map { shape ->
-        RouteShape(coordinates[shape.shapeId].orEmpty(), isActive = false, directionId = shape.directionId)
     }
 }
 

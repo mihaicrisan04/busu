@@ -6,7 +6,7 @@ struct RouteLineSnapshot: Equatable {
     let routeId: Int
     let activeDirection: Int?
     /// Each drawn direction's shape, as a key that changes when its points do.
-    let shapeKeys: [Int: String]
+    let shapeKeys: [Int: Int]
 
     /// Nil while there is nothing to draw: no line, or none of its shapes has points yet.
     init?(routeId: Int?, shapes: [RouteShape]) {
@@ -17,9 +17,14 @@ struct RouteLineSnapshot: Equatable {
         shapeKeys = Dictionary(drawn.map { ($0.directionId, Self.key(for: $0.coordinates)) }) { first, _ in first }
     }
 
-    private static func key(for coordinates: [CLLocationCoordinate2D]) -> String {
-        let first = coordinates[0]
-        return "\(coordinates.count):\(first.latitude):\(first.longitude)"
+    /// Over every point: a detour can keep a line's start and number of points.
+    private static func key(for coordinates: [CLLocationCoordinate2D]) -> Int {
+        var hasher = Hasher()
+        for point in coordinates {
+            hasher.combine(point.latitude)
+            hasher.combine(point.longitude)
+        }
+        return hasher.finalize()
     }
 }
 

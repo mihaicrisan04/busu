@@ -47,6 +47,13 @@ struct RouteLineChangeTests {
         #expect(RouteLineChange.between(line(bothWays), line(rerouted)) == .replace)
     }
 
+    @Test func aDetourWithTheSameStartAndPointCountReplacesIt() {
+        var detour = shape(0, active: true).coordinates
+        detour[1].longitude += 0.002
+        let rerouted = [RouteShape(coordinates: detour, isActive: true, directionId: 0), shape(1, active: false)]
+        #expect(RouteLineChange.between(line(bothWays), line(rerouted)) == .replace)
+    }
+
     @Test func flippingTheDirectionSwitchesIt() {
         let flipped = [shape(0, active: false), shape(1, active: true)]
         #expect(RouteLineChange.between(line(bothWays), line(flipped)) == .switchDirection)

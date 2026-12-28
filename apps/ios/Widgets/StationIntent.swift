@@ -15,9 +15,13 @@ struct StationEntity: AppEntity {
 }
 
 struct StationQuery: EntityStringQuery {
+    /// Runs before every reload, on its time: what's saved answers at once.
     func entities(for identifiers: [Int]) async throws -> [StationEntity] {
-        let stations = await StationDirectory.stations()
-        return identifiers.map { id in stations.first { $0.id == id } ?? StationEntity(id: id, name: "") }
+        var entities: [StationEntity] = []
+        for id in identifiers {
+            await entities.append(StationEntity(id: id, name: StationDirectory.name(of: id)))
+        }
+        return entities
     }
 
     func suggestedEntities() async throws -> [StationEntity] {
@@ -46,6 +50,8 @@ enum StationDirectory {
         let stopName: String
     }
 
+    /// The reload still has its own loading to do after this.
+    private static let nameLimit: Duration = .seconds(3)
     private static let maxAge: TimeInterval = 7 * 24 * 60 * 60
 
     private static var fileURL: URL? {
@@ -53,6 +59,7 @@ enum StationDirectory {
             .appendingPathComponent("stations.json")
     }
 
+    /// For the picker, which has nothing to show without them, so it waits.
     static func stations() async -> [StationEntity] {
         var stops = cached(fresh: true)
         if stops == nil {
@@ -61,6 +68,22 @@ enum StationDirectory {
         return (stops ?? [])
             .map { StationEntity(id: $0.stopId, name: $0.stopName) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    static func name(of stopId: Int) async -> String {
+        let saved = cached(fresh: false)?.first { $0.stopId == stopId }?.stopName
+            ?? StationSnapshotStore.load(stopId: stopId).stationName
+        if let saved {
+            return saved
+        }
+        let stops = await withTimeLimit(until: .now + nameLimit) { await fetched() }
+        return stops?.first { $0.stopId == stopId }?.stopName ?? ""
+    }
+
+    static func refreshIfExpired() async {
+        if cached(fresh: true) == nil {
+            _ = await fetched()
+        }
     }
 
     private static func cached(fresh: Bool) -> [Stop]? {

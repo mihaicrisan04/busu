@@ -92,7 +92,7 @@ jobs:
   # decides whether `android` runs, so it starts within seconds instead of after `ci`
   changes:
     name: changes
-    runs-on: ubuntu-slim # one core, a third of the price
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:
       android: ${{ steps.filter.outputs.android }}
@@ -107,6 +107,7 @@ jobs:
               - .github/workflows/ci.yml
               - .github/actions/**
               - apps/android/**
+              - packages/backend/convex/fixtures/polylines.json # its unit tests decode it
               - mise.toml # the job's Java and tasks
               - scripts/check-permissions.ts
               - docs/compliance/permissions.json

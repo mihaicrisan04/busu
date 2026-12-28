@@ -902,6 +902,15 @@ struct TransitMapView: UIViewRepresentable {
             )
         }
 
+        /// False once its station left the layer, or was renamed or moved by a refresh.
+        private static func isUpToDate(_ annotation: MKAnnotation, for item: StationItem?) -> Bool {
+            switch item {
+            case let .station(stop): (annotation as? StationAnnotation)?.stop == stop
+            case let .cluster(_, _, members): (annotation as? StationClusterAnnotation)?.members == members
+            case nil: false
+            }
+        }
+
         /// Diff the station layer and animate it the way the buses move: a
         /// station joining a group slides into it and fades, a station leaving
         /// one slides out from where the group stood, groups pop in and shrink
@@ -929,7 +938,7 @@ struct TransitMapView: UIViewRepresentable {
             }
 
             var leaving: [(MKAnnotation, CLLocationCoordinate2D?)] = []
-            for (id, annotation) in currentStations where wanted[id] == nil {
+            for (id, annotation) in currentStations where !Self.isUpToDate(annotation, for: wanted[id]) {
                 let destination = (annotation as? StationAnnotation).flatMap { headed[$0.stop.stopId] }
                 leaving.append((annotation, destination))
                 currentStations.removeValue(forKey: id)

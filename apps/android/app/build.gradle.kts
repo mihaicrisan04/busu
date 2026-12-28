@@ -224,5 +224,6 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.sqlite.bundled.jvm) // runs the Room migrations without a device
     if (shotsDir != null) testImplementation(libs.robolectric)
 }

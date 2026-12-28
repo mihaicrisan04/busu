@@ -42,6 +42,7 @@ import type * as plus_rest from "../plus/rest.js";
 import type * as plus_state from "../plus/state.js";
 import type * as plus_stats from "../plus/stats.js";
 import type * as plus_webhook from "../plus/webhook.js";
+import type * as polyline from "../polyline.js";
 import type * as queries from "../queries.js";
 import type * as realtimeHealth from "../realtimeHealth.js";
 import type * as schedules from "../schedules.js";
@@ -112,6 +113,7 @@ declare const fullApi: ApiFromModules<{
   "plus/state": typeof plus_state;
   "plus/stats": typeof plus_stats;
   "plus/webhook": typeof plus_webhook;
+  polyline: typeof polyline;
   queries: typeof queries;
   realtimeHealth: typeof realtimeHealth;
   schedules: typeof schedules;

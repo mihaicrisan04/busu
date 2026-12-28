@@ -2,7 +2,7 @@
 
 Before editing, read the area's AGENTS.md under `apps/`, `packages/` or `infra/`. Workflow changes also use `infra/AGENTS.md`. Look up transit joins in `.claude/docs/transit-data-model.md`. Cluj timetables come from ctpcj.ro, live vehicles from Tranzy. Keep city facts centralized per app and providers configurable.
 
-Use `working-with-plans` for Linear (BUSU), `busu-cluj-conventions` for branches and PRs, `busu-design` for visuals, `copywriting` for user-facing text and `release` for shipping. Keep media in the shared iCloud `assets/` outside git (`docs/media.md`).
+Use `working-with-plans` for Linear (BUSU), `busu-conventions` for branches and PRs, `busu-design` for visuals, `copywriting` for user-facing text and `release` for shipping. Keep media in the shared iCloud `assets/` outside git (`docs/media.md`).
 
 ## Verify and deploy
 
