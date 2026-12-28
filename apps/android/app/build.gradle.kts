@@ -54,7 +54,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = if (shotsDir == null) commitCount else 1 // Settings shows it: a commit must not change a shot
-        versionName = "1.5.0"
+        versionName = "1.6.0"
 
         buildConfigField("String", "MAPBOX_ACCESS_TOKEN", "\"$mapboxToken\"")
         // public, write-only client keys, shared by debug and release (tagged by ENVIRONMENT)
